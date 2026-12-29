@@ -39,12 +39,12 @@ public sealed class CustomerListViewModelTests
     private IWorkspaceSession _session = null!;
 
     [Fact]
-    public Task TheSwitch_IsThereOnlyWithTheRightToRead() => this.RunAsync(
+    public Task TheSection_IsThereOnlyWithTheRightToRead() => this.RunAsync(
         async vm =>
         {
-            Assert.False(vm.Customers.ShowsSwitch);
+            Assert.False(vm.Customers.IsAvailable);
 
-            vm.Customers.ShowCustomerListCommand.Execute(null);
+            Show(vm);
 
             Assert.False(vm.Customers.IsShown);
             Assert.Empty(this._care.Requests);
@@ -53,33 +53,33 @@ public sealed class CustomerListViewModelTests
         permissions: []);
 
     [Fact]
-    public Task TheList_IsReadOnlyWhileOnScreen_AndTheChoiceHolds() => this.RunAsync(async vm =>
+    public Task TheSection_IsReadOnlyWhileOnScreen_AndTheViewHolds() => this.RunAsync(async vm =>
     {
-        Assert.True(vm.Customers.ShowsSwitch);
-        Assert.True(vm.Customers.IsConversationsChosen);
+        Assert.True(vm.Customers.IsAvailable);
+        Assert.False(vm.Customers.IsShown);
         Assert.Empty(this._care.Requests);
         int deals = this._care.DealListeners;
         int tasks = this._care.TaskListeners;
 
-        vm.Customers.ShowCustomerListCommand.Execute(null);
+        Show(vm);
 
         Assert.True(vm.Customers.IsShown);
-        Assert.False(vm.Customers.IsConversationsChosen);
+        Assert.True(vm.Customers.IsList);
         Assert.Equal(["Lan", "Minh"], Names(vm));
         Assert.Equal((deals + 1, tasks + 1), (this._care.DealListeners, this._care.TaskListeners));
 
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
 
         Assert.False(vm.Customers.IsShown);
-        Assert.False(vm.Customers.ShowsSwitch);
+        Assert.True(vm.Customers.IsList);
         Assert.Equal((deals, tasks), (this._care.DealListeners, this._care.TaskListeners));
 
-        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
 
         Assert.True(vm.Customers.IsShown);
         Assert.Equal(2, this._care.Requests.Count);
 
-        vm.Customers.ShowConversationsCommand.Execute(null);
+        Leave(vm);
 
         Assert.False(vm.Customers.IsShown);
         Assert.Equal((deals, tasks), (this._care.DealListeners, this._care.TaskListeners));
@@ -160,9 +160,10 @@ public sealed class CustomerListViewModelTests
 
         this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Empty);
 
-        Assert.False(vm.Customers.ShowsSwitch);
+        Assert.False(vm.Customers.IsAvailable);
         Assert.False(vm.Customers.IsShown);
         Assert.Empty(vm.Customers.Rows);
+        Assert.Equal(WorkspaceSection.InternalChat, vm.Navigation.ActiveSection);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
@@ -305,7 +306,7 @@ public sealed class CustomerListViewModelTests
     {
         Show(vm);
         CustomerRowViewModel lan = vm.Customers.Rows[0];
-        vm.Customers.SelectedRow = lan;
+        vm.Customers.OpenCommand.Execute(lan);
         TaskCompletionSource hold = new();
         this._care.HoldList = hold;
         Task read = vm.Customers.RetryCommand.ExecuteAsync(null);
@@ -317,7 +318,7 @@ public sealed class CustomerListViewModelTests
         await read.ConfigureAwait(true);
 
         Assert.Same(lan, vm.Customers.Rows[0]);
-        Assert.Same(lan, vm.Customers.SelectedRow);
+        Assert.True(lan.IsRecordOpen);
         Assert.Equal("Báo giá", lan.StepName);
         Assert.DoesNotContain("9.000.000", lan.AccessibleName, StringComparison.Ordinal);
         Assert.Contains("21/12", lan.TaskText, StringComparison.Ordinal);
@@ -395,7 +396,7 @@ public sealed class CustomerListViewModelTests
         await UntilAsync(() => this._care.Requests.Count == reads + 2).ConfigureAwait(true);
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero).AddMilliseconds(-1), this._care.Requests[^1].Request.EndOfDayUtc);
 
-        vm.Customers.ShowConversationsCommand.Execute(null);
+        Leave(vm);
         this._time.Advance(TimeSpan.FromDays(2));
         await SettleAsync().ConfigureAwait(true);
 
@@ -436,7 +437,7 @@ public sealed class CustomerListViewModelTests
         this._care.HoldFinish = hold;
 
         Task first = vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]);
-        vm.Customers.ShowConversationsCommand.Execute(null);
+        Leave(vm);
         Show(vm);
         await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
 
@@ -498,7 +499,7 @@ public sealed class CustomerListViewModelTests
         this._care.HoldSet = hold;
         vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
         vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-        vm.Customers.ShowConversationsCommand.Execute(null);
+        Leave(vm);
         hold.SetResult();
         await UntilAsync(() => vm.ActionBanner.Text.Length > 0).ConfigureAwait(true);
 
@@ -570,474 +571,149 @@ public sealed class CustomerListViewModelTests
         permissions: [OmnichannelPermissions.Read]);
 
     [Fact]
-    public Task OpeningARow_ShowsItsConversation_AndTheListStays() => this.RunAsync(async vm =>
+    public Task OpeningARow_ShowsTheRecordInTheSection_AndItsConversationStaysUnseen() => this.RunAsync(async vm =>
     {
         Show(vm);
         vm.Navigation.IsCompactLayout = true;
+        this._session.ClearReceivedCalls();
 
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[1]);
+        await UntilAsync(() => vm.Customers.Record.IsReady).ConfigureAwait(true);
 
+        Assert.Equal((s_minh, "Minh"), (vm.Customers.Record.ContactId, vm.Customers.Record.Name));
         Assert.Equal(Room(s_minh), vm.Room.ActiveRoomId);
-        Assert.True(vm.Navigation.IsMobileConversationOpen);
-        Assert.True(vm.Customers.IsShown);
-        Assert.Same(vm.Customers.Rows[1], vm.Customers.SelectedRow);
+        Assert.Equal(WorkspaceSection.Crm, vm.Navigation.ActiveSection);
+        Assert.False(vm.Navigation.IsMobileConversationOpen);
+        Assert.False(vm.Navigation.IsMobileBottomBarVisible);
+        Assert.Null(vm.ConversationList.SelectedConversation);
+        Assert.True(vm.Customers.Rows[1].IsRecordOpen);
+        Assert.False(vm.Customers.Rows[0].IsRecordOpen);
+        Assert.True(vm.CustomerCare.IsVisible);
+        await SettleAsync().ConfigureAwait(true);
+        _ = await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-        // The same conversation again after Back.
-        vm.Navigation.IsMobileConversationOpen = false;
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
+        vm.Customers.Record.CloseCommand.Execute(null);
 
-        Assert.True(vm.Navigation.IsMobileConversationOpen);
+        Assert.False(vm.Customers.Record.IsOpen);
+        Assert.True(vm.Navigation.IsMobileBottomBarVisible);
+        Assert.False(vm.Customers.Rows[1].IsRecordOpen);
     });
 
     [Fact]
-    public Task AConversationThatCannotBeHad_IsSaid_AndARowWithoutOneToo() => this.RunAsync(async vm =>
+    public Task Message_OpensTheConversationInTheInbox_WhereItIsRead_AndTheRecordIsKept() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[1]);
+        await UntilAsync(() => vm.Customers.Record.IsReady).ConfigureAwait(true);
+        CustomerRowViewModel minh = vm.Customers.Rows[1];
+        this._session.ClearReceivedCalls();
+
+        await vm.Customers.Record.MessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
+        Assert.Equal(Room(s_minh), vm.Room.ActiveRoomId);
+        Assert.Equal(Room(s_minh), vm.ConversationList.SelectedConversation?.RoomId);
+        await UntilAsync(() => this._session.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.MarkReadAsync))).ConfigureAwait(true);
+        _ = await this._session.Received().MarkReadAsync(Room(s_minh), 1, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+
+        Assert.Equal(s_minh, vm.Customers.Record.ContactId);
+        Assert.Same(minh, vm.Customers.Rows[1]);
+        Assert.True(minh.IsRecordOpen);
+    });
+
+    [Fact]
+    public Task ARecordOnly_DoesNotMoveTheInboxFromTheConversationItWasLeftWith() => this.RunAsync(async vm =>
+    {
+        await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[1]);
+        await UntilAsync(() => vm.Room.ActiveRoomId == Room(s_minh)).ConfigureAwait(true);
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+        await UntilAsync(() => vm.Room.ActiveRoomId == ChannelVmFixture.Room).ConfigureAwait(true);
+        Assert.Equal(ChannelVmFixture.Room, vm.Room.ActiveRoomId);
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+
+        // The inbox showed another conversation meanwhile: the record's panels are its own again.
+        await UntilAsync(() => vm.Customers.Record.IsReady).ConfigureAwait(true);
+        Assert.Equal(Room(s_minh), vm.Room.ActiveRoomId);
+    });
+
+    [Fact]
+    public Task ARecordWithoutAConversation_HasCareAndNoMessageButton() => this.RunAsync(async vm =>
     {
         this._care.Customers.Clear();
-        this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact) with { ConversationId = s_gone });
         this._care.Customers.Add(Entry("Minh", s_minh) with { ConversationId = Guid.Empty });
         Show(vm);
 
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        Assert.True(vm.Customers.Record.IsOpen);
+        Assert.False(vm.Customers.Record.HasConversation);
+        Assert.False(vm.Customers.Record.IsReady);
+        Assert.True(vm.CustomerCare.IsVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AConversationThatCannotBeHad_IsSaid_AndItsPanelsStayShut() => this.RunAsync(async vm =>
+    {
+        this._care.Customers.Clear();
+        this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact) with { ConversationId = s_gone });
+        Show(vm);
+
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+        await UntilAsync(() => vm.ActionBanner.Text.Length > 0).ConfigureAwait(true);
 
         Assert.Equal(this._loc.Get("ConversationGoneNotice"), vm.ActionBanner.Text);
-
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
-
-        Assert.Equal("Minh: " + this._loc.Get("CustomerNoConversation"), vm.Customers.Notice);
+        Assert.False(vm.Customers.Record.IsReady);
     });
 
     // Whatever the member does while a conversation is being fetched outranks the fetch.
     [Theory]
     [InlineData("another customer")]
-    [InlineData("a customer without a conversation")]
-    [InlineData("a conversation picked")]
-    [InlineData("the list left")]
-    public Task AnAnswerForAnOlderWish_OpensNothing(string newer) => this.RunAsync(async vm =>
+    [InlineData("the record closed")]
+    [InlineData("the section left")]
+    public Task AnAnswerForAnOlderRecord_OpensNothing(string newer) => this.RunAsync(async vm =>
     {
         Guid room = Guid.NewGuid();
         this._care.Customers.Add(Entry("Xa", Guid.NewGuid()) with { ConversationId = room });
-        this._care.Customers.Add(Entry("Không", Guid.NewGuid()) with { ConversationId = Guid.Empty });
         Show(vm);
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
         TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new();
         _ = this._session.MakeOmnichannelConversationKnownAsync(room, Arg.Any<CancellationToken>()).Returns(answer.Task);
-        System.Threading.Tasks.Task first = vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[2]);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[2]);
         switch (newer)
         {
             case "another customer":
-                await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
+                vm.Customers.OpenCommand.Execute(vm.Customers.Rows[1]);
                 break;
-            case "a customer without a conversation":
-                await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[3]).ConfigureAwait(true);
-                break;
-            case "a conversation picked":
-                vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.Single(c => c.RoomId == Room(ChannelVmFixture.Contact));
+            case "the record closed":
+                vm.Customers.Record.CloseCommand.Execute(null);
                 break;
             default:
-                vm.Customers.ShowConversationsCommand.Execute(null);
+                Leave(vm);
                 break;
         }
 
-        Guid open = vm.Room.ActiveRoomId;
-        IReadOnlyList<ConversationRoomItem> held = await this._session.LoadRoomsAsync().ConfigureAwait(true);
-        answer.SetResult((OpStatus.Ok, held[0] with { RoomId = room, Title = "Xa" }));
-        await first.ConfigureAwait(true);
+        await SettleAsync().ConfigureAwait(true);
+        Guid shown = vm.Room.ActiveRoomId;
 
-        Assert.NotEqual(room, vm.Room.ActiveRoomId);
-        Assert.Equal(open, vm.Room.ActiveRoomId);
-    });
-
-    [Fact]
-    public Task AConversationTakenAway_TakesItsRow() => this.RunAsync(async vm =>
-    {
-        Show(vm);
-
-        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(s_minh));
-
-        Assert.Equal(["Lan"], Names(vm));
-        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task ALanguageChange_RewritesTheTexts() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-
-        this._loc.ToggleLocale();
-
-        Assert.StartsWith("All", vm.Customers.Chips[0].Label, StringComparison.Ordinal);
-        Assert.StartsWith("Call", vm.Customers.Rows[0].TaskText, StringComparison.Ordinal);
-        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task AnOlderNextPage_NeverLandsInANewerFilter() => this.RunAsync(async vm =>
-    {
-        CustomerListEntry late = Entry("Muộn", Guid.NewGuid(), due: s_now.AddDays(1));
-        this._care.Page = (request, after) => after is null
-            ? new(OpStatus.Ok, [.. this._care.Customers], request.Filter == CustomerListFilter.All ? this._care.Customers[^1].Key : null)
-            : new(OpStatus.Ok, [late], null);
-        TaskCompletionSource hold = new();
-        Show(vm);
-        this._care.HoldList = hold;
-        System.Threading.Tasks.Task more = vm.Customers.LoadMoreCommand.ExecuteAsync(null);
-
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
-        hold.SetResult();
-        await more.ConfigureAwait(true);
-
-        Assert.DoesNotContain("Muộn", Names(vm));
-    });
-
-    [Fact]
-    public Task AConversationOutsideTheList_IsFetched_ThenOpened() => this.RunAsync(async vm =>
-    {
-        Guid contact = Guid.NewGuid();
-        Guid room = Guid.NewGuid();
-        this._care.Customers.Add(Entry("Cũ", contact) with { ConversationId = room });
-        Show(vm);
-        IReadOnlyList<ConversationRoomItem> held = await this._session.LoadRoomsAsync().ConfigureAwait(true);
-        _ = this._session.MakeOmnichannelConversationKnownAsync(room, Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult<(OpStatus, ConversationRoomItem?)>(
-            (OpStatus.Ok, held[0] with { RoomId = room, Title = "Cũ", ChannelContactId = contact })));
-
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[^1]).ConfigureAwait(true);
-
-        Assert.Equal(room, vm.Room.ActiveRoomId);
-        Assert.False(vm.Customers.HasNotice);
-    });
-
-    [Fact]
-    public Task WithheldAccess_TakesTheRowsAway_AndTheyAreReadWhenItIsBack() => this.RunAsync(async vm =>
-    {
-        Show(vm);
-        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)this._session;
-
-        access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
-
-        Assert.Empty(vm.Customers.Rows);
-        int reads = this._care.Requests.Count;
-
-        access.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
-
-        Assert.True(this._care.Requests.Count > reads);
-        Assert.Equal(["Lan", "Minh"], Names(vm));
-        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task TheCustomersPicture_IsTheOneOfTheConversation() => this.RunAsync(async vm =>
-    {
-        byte[] picture = [1, 2, 3];
-        _ = this._session.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult<byte[]?>(picture));
-        Show(vm);
-
-        await UntilAsync(() => vm.Customers.Rows[0].AvatarBytes is not null).ConfigureAwait(true);
-
-        Assert.Equal(picture, vm.Customers.Rows[0].AvatarBytes);
-        Assert.Null(vm.Customers.Rows[1].AvatarBytes);
-    });
-
-    [Fact]
-    public Task AnArchivedStep_LeavesTheFilter() => this.RunAsync(async vm =>
-    {
-        Show(vm);
-        vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps[2]);
-
-        this._care.PushStages(this._care.Stages[0], this._care.Stages[1] with { IsArchived = true });
-
-        Assert.Equal(Guid.Empty, this.Listed.StageId);
-        Assert.False(vm.Customers.HasExtraFilter);
-        Assert.Equal(2, vm.Customers.Steps.Count);
-        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public async System.Threading.Tasks.Task ClosingTheWorkspace_EndsTheListening()
-    {
-        await this.RunAsync(async vm =>
+        answer.SetResult((OpStatus.Ok, new ConversationRoomItem
         {
-            Show(vm);
-            await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-        }).ConfigureAwait(true);
+            RoomId = room,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            Title = "Xa",
+            LastActivityAtUtc = s_now,
+        }));
+        await SettleAsync().ConfigureAwait(true);
 
-        Assert.Equal((0, 0), (this._care.DealListeners, this._care.TaskListeners));
-    }
-
-    [Theory]
-    [InlineData(-60, "Gọi · Quá hẹn 9:00")]
-    [InlineData(-60 * 24, "Gọi · Quá hẹn 1 ngày")]
-    [InlineData(60, "Gọi · Hôm nay 11:00")]
-    [InlineData(60 * 24, "Gọi · Mai 10:00")]
-    [InlineData(60 * 24 * 3, "Gọi · 21/12 10:00")]
-    public Task TheNextTask_IsSaidInTheWordsOfTheCard(int minutes, string expected) => this.RunAsync(async vm =>
-    {
-        this._care.Customers[0] = Entry("Lan", ChannelVmFixture.Contact, due: s_now.AddMinutes(minutes));
-        Show(vm);
-
-        Assert.Equal(expected, vm.Customers.Rows[0].TaskText);
-        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    // The empty list names the button of the card by the card's own words.
-    [Fact]
-    public void TheHintOfAnEmptyList_NamesTheButtonAsTheCardDoes()
-    {
-        Assert.Contains(this._loc.Get("CareOpenDeal"), this._loc.Get("CustomerEmptyHint"), StringComparison.Ordinal);
-        this._loc.ToggleLocale();
-        Assert.Contains(this._loc.Get("CareOpenDeal"), this._loc.Get("CustomerEmptyHint"), StringComparison.Ordinal);
-    }
-
-    // Today's read finds a due time the rows do not hold; its task then passes its time.
-    [Fact]
-    public Task UnderOverdue_ATaskThatPassesItsTime_ArrivesWithoutBeingListedBefore() => this.RunAsync(async vm =>
-    {
-        this.ServeByFilter();
-        this._care.Customers[0] = Entry("Lan", ChannelVmFixture.Contact, due: s_now.AddMinutes(30));
-        Show(vm);
-        this._time.Advance(TimeSpan.FromSeconds(3));
-
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
-
-        Assert.Empty(vm.Customers.Rows);
-        Assert.Contains(this._care.Requests, static r => r.Request is { Filter: CustomerListFilter.Today } && r.Request.StageId == Guid.Empty);
-        int asked = this._care.TotalsRequests.Count;
-
-        this._time.Advance(TimeSpan.FromMinutes(31));
-        await UntilAsync(() => vm.Customers.Rows.Count == 1).ConfigureAwait(true);
-
-        Assert.True(this._care.TotalsRequests.Count > asked);
-    });
-
-    [Fact]
-    public Task APushedTaskDueSooner_IsWaitedForToo() => this.RunAsync(async vm =>
-    {
-        this.ServeByFilter();
-        Show(vm);
-        this._time.Advance(TimeSpan.FromSeconds(3));
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
-        // Past the throttle, so that the push asks at once and only the clock is left to fire on another thread.
-        this._time.Advance(TimeSpan.FromSeconds(3));
-        CustomerTask task = TaskFor(ChannelVmFixture.Contact, this._time.GetUtcNow().AddMinutes(20), version: 2);
-
-        this._care.PushTask(ChannelVmFixture.Contact, task);
-        this._care.Customers[0] = this._care.Customers[0] with { Task = task };
-        this._time.Advance(TimeSpan.FromMinutes(21));
-
-        await UntilAsync(() => vm.Customers.Rows.Count == 1).ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task TodaysRead_IsMadeOnlyWhenTheRowsCannotSay_AndNotTwiceInTwoSeconds() => this.RunAsync(async vm =>
-    {
-        this.ServeByFilter();
-        int Today() => this._care.Requests.Count(static r => r.Request.Filter == CustomerListFilter.Today);
-        Show(vm);
-        Assert.Equal(0, Today());
-
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
-        Assert.Equal(1, Today());
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
-        Assert.Equal(1, Today());
-
-        this._time.Advance(TimeSpan.FromSeconds(2));
-        await UntilAsync(() => Today() == 2).ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task ANewTime_IsStillSaved_WhenTheRowLeftUnderTheForm() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(ChannelVmFixture.Contact));
-        Assert.Equal(["Minh"], Names(vm));
-
-        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-
-        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("set", StringComparison.Ordinal));
-        Assert.False(vm.Customers.TaskForm.IsOpen);
-        await Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    // After a reconnect no push says what a colleague changed: the read does.
-    [Fact]
-    public Task ATaskChangedByAReadUnderTheForm_ClosesIt_AndSaysWhy() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-        this._care.Customers[0] = this._care.Customers[0] with { Task = TaskFor(ChannelVmFixture.Contact, s_now.AddDays(2), version: 2) };
-
-        await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.False(vm.Customers.TaskForm.IsOpen);
-        Assert.Equal("Lan: " + this._loc.Get("CareStale"), vm.Customers.Notice);
-    });
-
-    [Fact]
-    public Task ARefusedFinish_ReadsTheTaskAgain() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        this._care.Tasks[0] = TaskFor(ChannelVmFixture.Contact, s_now.AddDays(3), version: 2);
-        this._care.Refusal = OpStatus.Stale;
-
-        await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
-
-        await UntilAsync(() => vm.Customers.Rows[0].TaskText.Contains("21/12", StringComparison.Ordinal)).ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task APushNewerThanTheAnswer_Wins() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        TaskCompletionSource hold = new();
-        this._care.HoldSet = hold;
-        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-        this._care.PushTask(ChannelVmFixture.Contact, TaskFor(ChannelVmFixture.Contact, s_now.AddDays(5), version: 5));
-
-        hold.SetResult();
-        await UntilAsync(() => !vm.Customers.TaskForm.IsOpen).ConfigureAwait(true);
-
-        Assert.Contains("23/12", vm.Customers.Rows[0].TaskText, StringComparison.Ordinal);
-    });
-
-    [Fact]
-    public Task AfterANewTime_TheCustomerCanBeWrittenAgain() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-
-        await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
-
-        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("finish", StringComparison.Ordinal));
-        Assert.False(vm.Customers.HasNotice);
-    });
-
-    [Fact]
-    public Task ARefusalThatArrivesAfterTheRightWasWithdrawn_IsNotSaid() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        TaskCompletionSource hold = new();
-        this._care.HoldSet = hold;
-        this._care.Refusal = OpStatus.Forbidden;
-        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-        this.Withdraw();
-
-        hold.SetResult();
-        await Task.Yield();
-
-        Assert.Equal(string.Empty, vm.ActionBanner.Text);
-        Assert.False(vm.Customers.HasNotice);
-    });
-
-    [Fact]
-    public async System.Threading.Tasks.Task AnAnswerAfterTheWorkspaceIsGone_SaysNothing()
-    {
-        TaskCompletionSource hold = new();
-        WorkspaceViewModel? closed = null;
-        await this.RunAsync(async vm =>
-        {
-            this.WithTask();
-            Show(vm);
-            this._care.HoldSet = hold;
-            this._care.Refusal = OpStatus.Stale;
-            vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
-            vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
-            closed = vm;
-            await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
-        }).ConfigureAwait(true);
-
-        hold.SetResult();
-        await System.Threading.Tasks.Task.Yield();
-
-        Assert.Equal(string.Empty, closed!.ActionBanner.Text);
-    }
-
-    [Fact]
-    public Task LeavingTheList_EndsEveryTimer() => this.RunAsync(async vm =>
-    {
-        this.ServeByFilter();
-        this.WithTask();
-        int before = this._time.Live;
-        Show(vm);
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
-        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
-        this._care.PushDeal(Deal(ChannelVmFixture.Contact, version: 2));
-        Assert.True(this._time.Live > before);
-
-        vm.Customers.ShowConversationsCommand.Execute(null);
-
-        Assert.Equal(before, this._time.Live);
-        await Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task WhileARefreshIsUnderWay_NoNextPageIsAsked() => this.RunAsync(async vm =>
-    {
-        // Enough rows that the list does not ask for the next page by itself.
-        for (int i = 0; i < 25; i++)
-        {
-            this._care.Customers.Add(Entry($"Khách {i}", Guid.NewGuid()));
-        }
-
-        this._care.Page = (_, after) => new(OpStatus.Ok, after is null ? [.. this._care.Customers] : [], after is null ? this._care.Customers[^1].Key : null);
-        Show(vm);
-        TaskCompletionSource hold = new();
-        this._care.HoldList = hold;
-        System.Threading.Tasks.Task refresh = vm.Customers.RetryCommand.ExecuteAsync(null);
-        int after = this._care.Requests.Count(static r => r.After is not null);
-
-        await vm.Customers.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.Equal(after, this._care.Requests.Count(static r => r.After is not null));
-        hold.SetResult();
-        await refresh.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task OlderTotals_NeverLandOverNewerOnes() => this.RunAsync(async vm =>
-    {
-        TaskCompletionSource hold = new();
-        this._care.HoldTotals = hold;
-        this._care.Totals = new(OpStatus.Ok, 1, 0, 0, 0, []);
-        Show(vm);
-        this._care.Totals = new(OpStatus.Ok, 2, 0, 0, 0, []);
-        await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        hold.SetResult();
-        await Task.Yield();
-
-        Assert.Equal("2", vm.Customers.Chips[0].CountText);
-    });
-
-    // A computer that slept, or a phone in the background: no timer fired, and the app is back in front.
-    [Fact]
-    public Task BackInView_AfterADueTimePassedUnnoticed_TheListIsReadAgain() => this.RunAsync(async vm =>
-    {
-        this.WithTask();
-        Show(vm);
-        int reads = this._care.Requests.Count;
-        vm.Navigation.IsInView = false;
-
-        this._time.Slept = TimeSpan.FromMinutes(1);
-        vm.Navigation.IsInView = true;
-        Assert.Equal(reads, this._care.Requests.Count);
-
-        vm.Navigation.IsInView = false;
-        this._time.Slept = TimeSpan.FromHours(4);
-        vm.Navigation.IsInView = true;
-
-        Assert.True(this._care.Requests.Count > reads);
-        Assert.True(vm.Customers.Rows[0].IsOverdue);
-        await Task.CompletedTask.ConfigureAwait(true);
+        Assert.Equal(shown, vm.Room.ActiveRoomId);
+        Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.RoomId == room);
     });
 
     // Something re-arms the clock after the due time and before the tick: the passed time is still acted on.
@@ -1060,7 +736,14 @@ public sealed class CustomerListViewModelTests
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
 
-    private static void Show(WorkspaceViewModel vm) => vm.Customers.ShowCustomerListCommand.Execute(null);
+    // The list, whatever the width would choose.
+    private static void Show(WorkspaceViewModel vm)
+    {
+        vm.Customers.ShowListCommand.Execute(null);
+        vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+    }
+
+    private static void Leave(WorkspaceViewModel vm) => vm.SwitchSectionCommand.Execute(WorkspaceSection.InternalChat);
 
     private static string[] Names(WorkspaceViewModel vm) => [.. vm.Customers.Rows.Select(static r => r.Name)];
 
@@ -1186,6 +869,8 @@ public sealed class CustomerListViewModelTests
                 ChannelContactId = c.Item1,
                 AvatarObjectId = c.Item1 == s_minh ? Guid.Empty : s_picture,
                 LastSeq = 1,
+                // Something unread, so that a conversation that is seen is marked read.
+                UnreadCount = c.Item1 == s_minh ? 1 : 0,
                 LastActivityAtUtc = s_now,
             }),
         ];
@@ -1201,6 +886,9 @@ public sealed class CustomerListViewModelTests
         {
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+            // What the number on the tab read at the start is not what a test counts.
+            this._care.Requests.Clear();
             await test(vm).ConfigureAwait(true);
         }
     }

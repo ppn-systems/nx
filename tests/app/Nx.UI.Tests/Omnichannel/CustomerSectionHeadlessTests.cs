@@ -23,8 +23,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Shell.Platform;
-using Nx.UI.Components.Behaviors;
-using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -38,9 +36,9 @@ using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
 
-/// <summary>The customers screen as a member uses it: the switch, the chips, the rows and what a row offers.</summary>
+/// <summary>The customers section as a member uses it: the list, the board, the record and what a card offers.</summary>
 [Collection("Headless")]
-public sealed class CustomerListViewHeadlessTests
+public sealed class CustomerSectionHeadlessTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000e302");
@@ -50,28 +48,6 @@ public sealed class CustomerListViewHeadlessTests
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly FakeCustomerCareClient _care = new();
     private readonly LocalizationService _loc = new();
-
-    [Fact]
-    public Task TheSwitch_PutsTheCustomersInPlaceOfTheConversations() => this.RunAsync(320, async (vm, window, view) =>
-    {
-        Assert.True(Find<Border>(view, "CustomerViewSwitch").IsEffectivelyVisible);
-        Assert.Equal("Hội thoại, Đã chọn", Name(view, "ConversationsViewButton"));
-        Assert.Equal("Khách hàng", Name(view, "CustomersViewButton"));
-        Assert.True(Find<ListBox>(view, "ConversationsListBox").IsEffectivelyVisible);
-
-        Press(window, Find<Button>(view, "CustomersViewButton"));
-
-        Assert.Equal("Khách hàng, Đã chọn", Name(view, "CustomersViewButton"));
-        Assert.False(Find<ListBox>(view, "ConversationsListBox").IsEffectivelyVisible);
-        Assert.False(Find<TextBox>(view, "SearchInput").IsEffectivelyVisible);
-        Assert.True(Find<ListBox>(view, "CustomerListBox").IsEffectivelyVisible);
-
-        Press(window, Find<Button>(view, "ConversationsViewButton"));
-
-        Assert.True(Find<ListBox>(view, "ConversationsListBox").IsEffectivelyVisible);
-        Assert.False(Find<CustomerListView>(view, "CustomerList").IsEffectivelyVisible);
-        await Task.CompletedTask.ConfigureAwait(true);
-    });
 
     [Fact]
     public Task TheChipsAndTheRows_ShowTheirTexts_AndSayThem() => this.ShowAsync(320, async (vm, window, view) =>
@@ -103,22 +79,52 @@ public sealed class CustomerListViewHeadlessTests
     });
 
     [Fact]
-    public Task OnAPhone_ATapOpensTheConversation_AndBackReturnsToTheSamePlace() => this.ShowAsync(360, async (vm, window, view) =>
+    public Task OnAPhone_ATapOpensTheRecordAsAPage_AndClosingItReturnsToTheSamePlace() => this.ShowAsync(360, async (vm, window, view) =>
     {
         vm.Navigation.IsCompactLayout = true;
+        vm.Customers.ShowListCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
         Tap(window, Items(view)[2]);
 
-        Assert.Equal(s_minhRoom, vm.Room.ActiveRoomId);
-        Assert.True(vm.Navigation.IsMobileConversationOpen);
-        Assert.Same(vm.Customers.Rows[2], vm.Customers.SelectedRow);
+        Assert.Equal(s_minh, vm.Customers.Record.ContactId);
+        CustomerRecordView record = view.GetVisualDescendants().OfType<CustomerRecordView>().Single();
+        Assert.True(record.IsEffectivelyVisible);
+        Assert.Equal(view.Bounds.Width, record.Bounds.Width);
+        Assert.False(Find<Panel>(view, "CustomerMain").IsEffectivelyVisible);
+        Assert.False(Find<Button>(record, "CustomerRecordCloseButton").IsEffectivelyVisible);
+        Assert.True(Find<Button>(record, "CustomerRecordBackButton").Bounds.Height >= 44);
+        Assert.True(Find<Button>(record, "CustomerMessageButton").Bounds.Height >= 44);
 
-        vm.Navigation.IsMobileConversationOpen = false;
-        Dispatcher.UIThread.RunJobs();
+        Press(window, Find<Button>(record, "CustomerRecordBackButton"));
 
-        Assert.True(Find<ListBox>(view, "CustomerListBox").IsEffectivelyVisible);
-        Assert.Same(vm.Customers.Rows[2], Find<ListBox>(view, "CustomerListBox").SelectedItem);
+        Assert.False(vm.Customers.Record.IsOpen);
+        Assert.False(record.IsEffectivelyVisible);
+        Assert.True(Find<Panel>(view, "CustomerMain").IsEffectivelyVisible);
+        Assert.Equal(3, Items(view).Length);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OnADesktop_TheRecordStandsBesideTheList_WithTheWholeCard() => this.ShowAsync(1100, async (vm, window, view) =>
+    {
+        Tap(window, Items(view)[0]);
+
+        CustomerRecordView record = view.GetVisualDescendants().OfType<CustomerRecordView>().Single();
+        Assert.True(record.IsEffectivelyVisible);
+        Assert.True(Find<Panel>(view, "CustomerMain").IsEffectivelyVisible);
+        Assert.Equal(360, record.Bounds.Width);
+        Assert.Equal("Lan", Find<TextBlock>(record, "CustomerRecordName").Text);
+        Assert.True(Find<Control>(record, "CustomerRecordIdentity").IsEffectivelyVisible);
+        Assert.True(Find<Control>(record, "CustomerRecordPanels").IsEffectivelyVisible);
+        Assert.True(Find<Control>(record, "CareBody").IsEffectivelyVisible);
+        Assert.False(Find<Control>(record, "CustomerRecordNoConversation").IsEffectivelyVisible);
+        Assert.Equal("Đóng hồ sơ", AutomationProperties.GetName(Find<Button>(record, "CustomerRecordCloseButton")));
+        Assert.Equal("Nhắn tin", AutomationProperties.GetName(Find<Button>(record, "CustomerMessageButton")));
+
+        Press(window, Find<Button>(record, "CustomerMessageButton"));
+
+        Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
@@ -130,14 +136,14 @@ public sealed class CustomerListViewHeadlessTests
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(s_minhRoom, vm.Room.ActiveRoomId);
+        Assert.Equal(s_minh, vm.Customers.Record.ContactId);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
     [Fact]
     public Task TheMenuKey_OffersTheTwoActionsOfTheTask_AndARowWithoutOneOffersNone() => this.ShowAsync(320, async (vm, window, view) =>
     {
-        CustomerListView list = Find<CustomerListView>(view, "CustomerList");
+        CustomerColumnView list = Find<CustomerColumnView>(view, "CustomerListColumn");
         _ = Items(view)[2].Focus();
         window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
@@ -156,11 +162,11 @@ public sealed class CustomerListViewHeadlessTests
         items[1].Command!.Execute(items[1].CommandParameter);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(Find<Control>(list, "CustomerRescheduleDialog").IsEffectivelyVisible);
-        Assert.Equal("Dời hẹn: Lan", Find<TextBlock>(list, "CustomerRescheduleTitle").Text);
+        Assert.True(Find<Control>(view, "CustomerRescheduleDialog").IsEffectivelyVisible);
+        Assert.Equal("Dời hẹn: Lan", Find<TextBlock>(view, "CustomerRescheduleTitle").Text);
 
         // Tab stays inside, in both directions.
-        Control dialog = Find<Control>(list, "CustomerRescheduleDialog");
+        Control dialog = Find<Control>(view, "CustomerRescheduleDialog");
         foreach (RawInputModifiers modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
         {
             for (int i = 0; i < 12; i++)
@@ -176,7 +182,7 @@ public sealed class CustomerListViewHeadlessTests
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.False(Find<Control>(list, "CustomerRescheduleDialog").IsEffectivelyVisible);
+        Assert.False(Find<Control>(view, "CustomerRescheduleDialog").IsEffectivelyVisible);
 
         items[0].Command!.Execute(items[0].CommandParameter);
         Dispatcher.UIThread.RunJobs();
@@ -188,7 +194,7 @@ public sealed class CustomerListViewHeadlessTests
     [Fact]
     public Task ARightClickAndALongPress_OpenTheSameMenu() => this.ShowAsync(320, async (vm, window, view) =>
     {
-        CustomerListView list = Find<CustomerListView>(view, "CustomerList");
+        CustomerColumnView list = Find<CustomerColumnView>(view, "CustomerListColumn");
         ListBoxItem lan = Items(view)[0];
         Avalonia.Point centre = lan.TranslatePoint(new Avalonia.Point(lan.Bounds.Width / 2, lan.Bounds.Height / 2), window)!.Value;
 
@@ -197,15 +203,9 @@ public sealed class CustomerListViewHeadlessTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(list.RowMenu!.IsOpen);
-        Guid open = vm.Room.ActiveRoomId;
         ContextMenu first = list.RowMenu;
         first.Close();
         Dispatcher.UIThread.RunJobs();
-
-        // Another conversation is open, so that opening this one would show.
-        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[2]).ConfigureAwait(true);
-        Dispatcher.UIThread.RunJobs();
-        open = vm.Room.ActiveRoomId;
 
         // A finger that stays down; the mouse stands in for it, as the headless platform has no touch.
         foreach (InputElement part in lan.GetVisualDescendants().OfType<InputElement>().Prepend(lan))
@@ -228,8 +228,8 @@ public sealed class CustomerListViewHeadlessTests
         Dispatcher.UIThread.RunJobs();
         window.MouseUp(centre, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-        // Neither opens the conversation.
-        Assert.Equal(open, vm.Room.ActiveRoomId);
+        // Neither opens the record.
+        Assert.False(vm.Customers.Record.IsOpen);
     });
 
     [Fact]
@@ -239,12 +239,12 @@ public sealed class CustomerListViewHeadlessTests
         this._care.Page = (_, after) => after is null
             ? new(OpStatus.Ok, many, many[^1].Key)
             : new(OpStatus.Ok, [], null);
-        Press(window, Find<Button>(view, "CustomersViewButton"));
+        Open(vm, list: true);
 
         Assert.Equal(500, vm.Customers.Rows.Count);
         Assert.InRange(Items(view).Length, 1, 40);
 
-        ScrollViewer scroll = Find<ListBox>(view, "CustomerListBox").GetVisualDescendants().OfType<ScrollViewer>().First();
+        ScrollViewer scroll = Cards(view).GetVisualDescendants().OfType<ScrollViewer>().First();
         for (int i = 0; i < 20; i++)
         {
             scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height);
@@ -265,15 +265,16 @@ public sealed class CustomerListViewHeadlessTests
     });
 
     [Fact]
-    public Task AtTheListsOwnWidth_AllFourChipsAreInSight_AndTheChosenViewIsRaised() => this.ShowAsync(320, async (vm, window, view) =>
+    public Task At320_AllFourChipsAreInSight_AndTheChosenViewIsRaised() => this.ShowAsync(320, async (vm, window, view) =>
     {
         ScrollViewer chips = Find<ScrollViewer>(view, "CustomerChipScroll");
         Assert.True(chips.Extent.Width <= chips.Viewport.Width, $"{chips.Extent.Width} in {chips.Viewport.Width}");
 
-        Border track = Find<Border>(view, "CustomerViewSwitch");
-        Color chosen = Assert.IsType<ISolidColorBrush>(Find<Button>(view, "CustomersViewButton").Background, exactMatch: false).Color;
-        Assert.NotEqual(Assert.IsType<ISolidColorBrush>(track.Background, exactMatch: false).Color, chosen);
-        Assert.NotEqual(Colors.Transparent, chosen);
+        Button chosen = Find<Button>(view, "ListViewButton");
+        Assert.Equal("Danh sách, Đã chọn", AutomationProperties.GetName(chosen));
+        Assert.Equal("Bảng", AutomationProperties.GetName(Find<Button>(view, "BoardViewButton")));
+        Color raised = Assert.IsType<ISolidColorBrush>(chosen.Background, exactMatch: false).Color;
+        Assert.NotEqual(Colors.Transparent, raised);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
@@ -295,38 +296,13 @@ public sealed class CustomerListViewHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
-    // The app gives a view its workspace after it is built, and another one when the account is switched.
     [Fact]
-    public Task TheEndOfTheList_FollowsTheWorkspaceTheViewIsGiven() => this.RunAsync(320, async (vm, window, view) =>
-    {
-        CustomerListView list = new();
-        Window other = new() { Width = 320, Height = 600, Content = list };
-        _ = other.Themed();
-        other.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        list.DataContext = vm;
-        Dispatcher.UIThread.RunJobs();
-
-        ScrollViewer scroll = Find<ListBox>(list, "CustomerListBox").GetVisualDescendants().OfType<ScrollViewer>().First();
-        Assert.Same(vm.Customers.LoadMoreCommand, ScrollEndBehavior.GetCommand(scroll));
-        other.Close();
-        await Task.CompletedTask.ConfigureAwait(true);
-    });
-
-    [Fact]
-    public Task TheSelectedRow_StaysSelected_WhenAReadMovesIt_AndTheListDoesNotJump() => this.RunAsync(320, async (vm, window, view) =>
+    public Task AReadThatMovesACard_DoesNotMoveTheList() => this.RunAsync(320, async (vm, window, view) =>
     {
         List<CustomerListEntry> many = [.. Enumerable.Range(0, 60).Select(i => Entry($"Khách {i}", Guid.CreateVersion7(), Guid.Empty))];
         this._care.Page = (_, _) => new(OpStatus.Ok, many, null);
-        Press(window, Find<Button>(view, "CustomersViewButton"));
-        ListBox box = Find<ListBox>(view, "CustomerListBox");
-        CustomerRowViewModel chosen = vm.Customers.Rows[12];
-        vm.Customers.SelectedRow = chosen;
-        Dispatcher.UIThread.RunJobs();
-        ScrollViewer scroll = box.GetVisualDescendants().OfType<ScrollViewer>().First();
-        scroll.Offset = scroll.Offset.WithY(0);
-        Dispatcher.UIThread.RunJobs();
+        Open(vm, list: true);
+        ScrollViewer scroll = Cards(view).GetVisualDescendants().OfType<ScrollViewer>().First();
 
         int[] places = [50, 12, 40, 12];
         foreach (int to in places)
@@ -337,12 +313,10 @@ public sealed class CustomerListViewHeadlessTests
             await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Same(chosen, vm.Customers.SelectedRow);
-            Assert.Same(chosen, box.SelectedItem);
             Assert.Equal(0, scroll.Offset.Y);
         }
 
-        // The keyboard still brings the row it reaches into sight.
+        // The keyboard still brings the card it reaches into sight.
         _ = Items(view)[0].Focus();
         for (int i = 0; i < 30; i++)
         {
@@ -358,8 +332,8 @@ public sealed class CustomerListViewHeadlessTests
     public Task EachState_SaysWhatItIs() => this.RunAsync(320, async (vm, window, view) =>
     {
         this._care.Customers.Clear();
-        Press(window, Find<Button>(view, "CustomersViewButton"));
-        CustomerListView list = Find<CustomerListView>(view, "CustomerList");
+        Open(vm, list: true);
+        Control list = view;
 
         Assert.True(Find<TextBlock>(list, "CustomerEmpty").IsEffectivelyVisible);
         ViewPictures.Save(window, "desktop-empty");
@@ -377,6 +351,153 @@ public sealed class CustomerListViewHeadlessTests
         Assert.False(Find<Control>(list, "CustomerOfflineStrip").IsEffectivelyVisible);
     });
 
+    [Fact]
+    public Task TheBoard_HasAColumnForEachStep_WithItsCards() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+
+        CustomerColumnView[] columns = Columns(view);
+        Assert.Equal(["Mới", "Báo giá"], columns.Select(static c => Find<TextBlock>(c, "ColumnName").Text!));
+        Assert.Equal(["Lan", "Hoa", "Minh"], Names(columns[0]));
+        Assert.Empty(Names(columns[1]));
+        Assert.True(Find<Control>(columns[0], "ColumnHeader").IsEffectivelyVisible);
+        Assert.False(Card(columns[0], "Lan").GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Name == "CustomerStep").IsEffectivelyVisible);
+        Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBlock>(), static t => t.Text?.Contains("45.000.000", StringComparison.Ordinal) == true);
+        ViewPictures.Save(window, "desktop-board");
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ACardDraggedToAnotherColumn_MovesThere_AndOpensNothing() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        CustomerColumnView[] columns = Columns(view);
+        Avalonia.Point from = Centre(Card(columns[0], "Minh"), window);
+        Avalonia.Point to = Centre(columns[1], window);
+
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + new Avalonia.Point(20, 0), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("drop", Find<Border>(columns[1], "ColumnFrame").Classes);
+        window.MouseUp(to, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        _ = Assert.Single(this._care.Calls, c => c.StartsWith($"move 1 {FakeCustomerCareClient.Quoting}", StringComparison.Ordinal));
+        Assert.Equal(["Minh"], Names(columns[1]));
+        Assert.DoesNotContain("drop", Find<Border>(columns[1], "ColumnFrame").Classes);
+        Assert.False(vm.Customers.Record.IsOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ACardDroppedOnItsOwnColumn_StaysAndNothingIsSent() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        CustomerColumnView[] columns = Columns(view);
+        Avalonia.Point from = Centre(Card(columns[0], "Minh"), window);
+
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + new Avalonia.Point(0, -30), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(from + new Avalonia.Point(0, -30), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain(this._care.Calls, c => c.StartsWith("move", StringComparison.Ordinal));
+        Assert.False(vm.Customers.Record.IsOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ControlAndAnArrow_MoveTheFocusedCard_AndTheFocusGoesWithIt() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        CustomerColumnView[] columns = Columns(view);
+        _ = Card(columns[0], "Minh").GetVisualAncestors().OfType<ListBoxItem>().First().Focus();
+
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Control);
+        window.KeyReleaseQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Minh"], Names(columns[1]));
+        ListBoxItem focused = Assert.IsType<ListBoxItem>(window.FocusManager.GetFocusedElement());
+        Assert.Equal("Minh", Assert.IsType<CustomerRowViewModel>(focused.DataContext).Name);
+
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Control);
+        window.KeyReleaseQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(Names(columns[1]));
+        Assert.Equal(2, this._care.Calls.Count(c => c.StartsWith("move", StringComparison.Ordinal)));
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheMenuOfACard_OffersTheOtherSteps() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        CustomerColumnView[] columns = Columns(view);
+        _ = Card(columns[0], "Minh").GetVisualAncestors().OfType<ListBoxItem>().First().Focus();
+
+        window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        MenuItem entry = Assert.Single(columns[0].RowMenu!.Items.OfType<MenuItem>());
+        Assert.Equal("Chuyển sang Báo giá", entry.Header);
+        entry.Command!.Execute(entry.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Minh"], Names(columns[1]));
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OnAPhone_TheBoardShowsOneStep_WithTheStepsInALine() => this.RunAsync(390, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        vm.Navigation.IsCompactLayout = true;
+        Open(vm, list: false);
+
+        Button[] steps = [.. Find<ItemsControl>(view, "CustomerStepLine").GetVisualDescendants().OfType<Button>()];
+        Assert.Equal(["Mới: 2 khách, Đã chọn", "Báo giá: 0 khách"], steps.Select(AutomationProperties.GetName));
+        Assert.All(steps, static b => Assert.True(b.Bounds.Height >= 44));
+        CustomerColumnView column = Find<CustomerColumnView>(view, "CustomerStepColumn");
+        Assert.True(column.IsEffectivelyVisible);
+        Assert.Equal(["Lan", "Hoa", "Minh"], Names(column));
+        Assert.False(Find<ScrollViewer>(view, "CustomerBoard").IsEffectivelyVisible);
+        ViewPictures.Save(window, "phone390-step");
+
+        Press(window, steps[1]);
+
+        Assert.Empty(Names(column));
+        Assert.Equal("Báo giá", Find<TextBlock>(column, "ColumnName").Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TwoHundredCardsInAColumn_BuildOnlyWhatIsOnScreen() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        List<CustomerListEntry> many = [.. Enumerable.Range(0, 200).Select(i => Entry($"Khách {i}", Guid.CreateVersion7(), Guid.Empty))];
+        this._care.Page = (request, _) => new(OpStatus.Ok, request.StageId == FakeCustomerCareClient.New ? many : [], null);
+        Open(vm, list: false);
+
+        CustomerColumnView column = Columns(view)[0];
+        Assert.Equal(200, vm.Customers.Columns[0].Rows.Count);
+
+        // Counted: the containers that exist, at the top and after scrolling to the end.
+        Assert.InRange(column.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 40);
+        ScrollViewer scroll = Find<ListBox>(column, "CardList").GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height);
+        Dispatcher.UIThread.RunJobs();
+        Assert.InRange(column.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 40);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
     // The offline showcase, and the pictures of the screen for a pull request.
     [Theory]
     [InlineData("desktop", 320, false)]
@@ -390,8 +511,8 @@ public sealed class CustomerListViewHeadlessTests
             {
                 vm.Navigation.IsCompactLayout = compact;
                 await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                ConversationListView view = new() { DataContext = vm };
+                Open(vm, list: true);
+                CustomerSectionView view = new() { DataContext = vm };
                 Window window = new() { Width = width, Height = 640, Content = view };
                 _ = window.Themed();
                 Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
@@ -401,7 +522,6 @@ public sealed class CustomerListViewHeadlessTests
                 Dispatcher.UIThread.RunJobs();
                 try
                 {
-                    Press(window, Find<Button>(view, "CustomersViewButton"));
                     Assert.Equal(["Tất cả 5", "Quá hẹn 2", "Hôm nay 1", "Chưa hẹn 1"], vm.Customers.Chips.Select(static c => $"{c.Label} {c.CountText}"));
                     Assert.Equal(5, vm.Customers.Rows.Count);
                     ViewPictures.Save(window, $"{device}-full");
@@ -426,10 +546,26 @@ public sealed class CustomerListViewHeadlessTests
         where T : Control
         => root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
 
-    private static string? Name(Control root, string button) => AutomationProperties.GetName(Find<Button>(root, button));
+    private static ListBox Cards(Control view)
+        => Find<ListBox>(Find<CustomerColumnView>(view, "CustomerListColumn"), "CardList");
 
     private static ListBoxItem[] Items(Control view)
-        => [.. Find<ListBox>(view, "CustomerListBox").GetVisualDescendants().OfType<ListBoxItem>().OrderBy(static i => i.Bounds.Y)];
+        => [.. Cards(view).GetVisualDescendants().OfType<ListBoxItem>().OrderBy(static i => i.Bounds.Y)];
+
+    private static void Open(WorkspaceViewModel vm, bool list)
+    {
+        if (list)
+        {
+            vm.Customers.ShowListCommand.Execute(null);
+        }
+        else
+        {
+            vm.Customers.ShowBoardCommand.Execute(null);
+        }
+
+        vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static string[] Texts(Control row, params string[] names) => [.. names.Select(n => Find<TextBlock>(row, n).Text!)];
 
@@ -449,6 +585,33 @@ public sealed class CustomerListViewHeadlessTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    // Lan, Hoa and Minh each with an open deal on the first step.
+    private void WithDeals()
+    {
+        foreach (CustomerListEntry entry in this._care.Customers)
+        {
+            this._care.Deals.Add(entry.Deal!);
+        }
+
+        this._care.Page = (request, _) => new(
+            OpStatus.Ok, [.. this._care.Customers.Where(e => request.StageId == Guid.Empty || e.Deal!.StageId == request.StageId)], null);
+        this._care.Totals = new(OpStatus.Ok, 3, 1, 1, 1, [new(FakeCustomerCareClient.New, 2, 7_000_000)]);
+    }
+
+    private static CustomerColumnView[] Columns(Control view)
+        => [.. Find<ScrollViewer>(view, "CustomerBoard").GetVisualDescendants().OfType<CustomerColumnView>()];
+
+    private static string[] Names(CustomerColumnView column)
+        => [.. column.GetVisualDescendants().OfType<ListBoxItem>().Where(static i => i.IsEffectivelyVisible).OrderBy(static i => i.Bounds.Y)
+            .Select(static i => ((CustomerRowViewModel)i.DataContext!).Name)];
+
+    private static Border Card(CustomerColumnView column, string name)
+        => column.GetVisualDescendants().OfType<Border>()
+            .First(b => b.Classes.Contains("card") && b.DataContext is CustomerRowViewModel row && row.Name == name);
+
+    private static Avalonia.Point Centre(Control target, Window window)
+        => target.TranslatePoint(new Avalonia.Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+
     private static Guid Room(Guid contact) => contact == s_minh ? s_minhRoom : ChannelVmFixture.Room;
 
     private static CustomerListEntry Entry(
@@ -462,11 +625,11 @@ public sealed class CustomerListViewHeadlessTests
             due is { } at ? new CustomerTask(contact, contact, room, FollowUpKind.Call, string.Empty, at, 1, null) : null,
             new CustomerListKey(contact, due is not null, due?.ToUnixTimeMilliseconds() ?? 0));
 
-    // Shows the customer list with the three customers: one for today, one overdue, one without a task.
+    // Shows the list with the three customers: one for today, one overdue, one without a task.
     private Task ShowAsync(double width, Func<WorkspaceViewModel, Window, Control, Task> test)
         => this.RunAsync(width, async (vm, window, view) =>
         {
-            Press(window, Find<Button>(view, "CustomersViewButton"));
+            Open(vm, list: true);
             await test(vm, window, view).ConfigureAwait(true);
         });
 
@@ -507,7 +670,7 @@ public sealed class CustomerListViewHeadlessTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                ConversationListView view = new() { DataContext = vm };
+                CustomerSectionView view = new() { DataContext = vm };
                 Window window = new() { Width = width, Height = 700, Content = view };
                 _ = window.Themed();
                 window.Show();

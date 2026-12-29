@@ -318,8 +318,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
-            this.Customers.OnPermissionsChanged();
             this.CustomerDue.Reload();
+            this.Customers.OnPermissionsChanged();
 
             // Without the right the section is not there, so it is left.
             if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
@@ -396,8 +396,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.MessageTimeline.RetryFailedMedia();
                 _stageCatalog.Reload();
                 this.CustomerCare.Reload();
-                this.Customers.Reload();
                 this.CustomerDue.Reload();
+                this.Customers.Reload();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;

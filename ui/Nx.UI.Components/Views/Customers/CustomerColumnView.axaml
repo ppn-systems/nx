@@ -36,7 +36,7 @@
             <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
         </Style>
-        <Style Selector=":is(UserControl).board StackPanel.step">
+        <Style Selector=":is(UserControl).board Panel.step">
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="Border.column.drop">
@@ -89,13 +89,15 @@
                                                                      AvatarSize="18" InitialsFontSize="8" />
                                     </Grid>
                                     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <StackPanel Classes="step" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" MaxWidth="120">
+                                        <Panel Classes="step">
+                                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" MaxWidth="120">
                                             <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                                                      Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                             <TextBlock x:Name="CustomerStep" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="12" MaxWidth="108" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
                                         </StackPanel>
+                                        </Panel>
                                         <TextBlock x:Name="CustomerTask" Grid.Column="1" Classes="task" Classes.overdue="{Binding IsOverdue}"
                                                    Text="{Binding TaskText}" AutomationProperties.AccessibilityView="Raw"
                                                    FontSize="12" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
