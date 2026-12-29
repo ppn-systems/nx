@@ -24,10 +24,12 @@ Server và mọi app phải cùng một phiên bản. Các image của một phi
 
 Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
-- `<Brand>-<version>-windows-x64.msi` (bộ cài đặt chính chuẩn Windows Installer / WiX v5, cài Offline 100% qua `msiexec.exe` chính chủ của Microsoft; bao gồm giao diện đọc và chấp nhận Điều khoản sử dụng & Chính sách bảo vệ dữ liệu cá nhân song ngữ Việt/Anh, tùy chọn thư mục cài đặt mặc định `C:\Program Files\<Brand>`, và hỗ trợ cài âm thầm `/qn` cho doanh nghiệp / Group Policy / Intune).
-- `<Brand>-Install.exe` (Native AOT gọn nhẹ dùng cho cài nhanh từ kênh `channel-stable` hoặc GitHub Releases: khi mở trực tiếp sẽ cho chọn phiên bản phát hành và phạm vi cài đặt `%LocalAppData%\Programs\<Brand>` hoặc `C:\Program Files\<Brand>`, hỗ trợ `--silent` / `--version <ver>` để cài tự động, `--apply-staged` để cập nhật trong app với rollback an toàn, và `--uninstall` để gỡ cài đặt mà vẫn giữ nguyên dữ liệu mã hóa).
-- `<Brand>-<version>-windows-x64.zip` (gói portable kèm sẵn `<Brand>-Install.exe` để tự cập nhật trong app với cơ chế rollback tự động).
-- Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.
+- `<Brand>-<version>-windows-x64.msi`: MSI nhỏ, chỉ đặt `<Brand>-Install.exe` vào `%ProgramFiles%\<Brand> Setup` sau khi người dùng chấp nhận điều khoản tiếng Anh, rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps.
+- `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị.
+- `<Brand>-<version>-windows-x64.zip`: gói mà bộ cài đặt và bản cập nhật trong app tải về, kèm `<Brand>-Install.exe`.
+- Cài âm thầm từ dấu nhắc đã nâng quyền: `<Brand>-Install.exe --install --silent [--version <phiên bản>]` và `<Brand>-Install.exe --uninstall --silent`. `msiexec /qn` một mình chỉ đặt bộ cài đặt, không cài app; nếu máy còn MSI đầy đủ cũ thì MSI mới gỡ app đó, nên phải chạy tiếp lệnh cài âm thầm.
+- Cài đè lên bản cài theo người dùng ở `%LocalAppData%\Programs\<Brand>` thì bản cũ được gỡ.
+- Gỡ cài đặt giữ lại dữ liệu ở `%LocalAppData%\<Company>\<Product>`, trừ khi người dùng đánh dấu ô xóa dữ liệu.
 - Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và cập nhật lên release cố định `channel-stable` để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 - Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.

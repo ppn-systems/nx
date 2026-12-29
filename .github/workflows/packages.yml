@@ -430,7 +430,7 @@ jobs:
           $run.WaitForExit()
 
           $msiOut = "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.msi"
-          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -PayloadDir "$app" -OutputMsi "$msiOut"
+          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -InstallerExe "$installOut/$appName-Install.exe" -OutputMsi "$msiOut"
 
           if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |

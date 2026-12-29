@@ -5,8 +5,9 @@
     [Parameter(Mandatory = $true)]
     [string]$Version,
 
+    # The published <Brand>-Install.exe, the one file the MSI places.
     [Parameter(Mandatory = $true)]
-    [string]$PayloadDir,
+    [string]$InstallerExe,
 
     [Parameter(Mandatory = $true)]
     [string]$OutputMsi
@@ -15,56 +16,43 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
+# The terms are written as headings (#, ##, ###), list items (- ) and one paragraph a line.
 function ConvertTo-RtfText {
-    param([string]$PlainText)
+    param([string]$Markup)
 
-    $sb = [System.Text.StringBuilder]::new()
-    $null = $sb.Append('{\rtf1\ansi\ansicpg1252\uc1\deff0{\fonttbl{\f0\fnil\fcharset0 Segoe UI;}}\viewkind4\pard\f0\fs19 ')
+    function Get-Escaped {
+        param([string]$Text)
 
-    $normalized = $PlainText.Replace("`r`n", "`n").Replace("`r", "`n")
-    $lines = $normalized.Split("`n")
-    foreach ($line in $lines) {
-        $trimmed = $line.TrimStart()
-        $isHeading = $trimmed.StartsWith('====') -or
-                     $trimmed.StartsWith('----') -or
-                     $trimmed.StartsWith('PHẦN ') -or
-                     $trimmed.StartsWith('PART ') -or
-                     $trimmed.StartsWith('ĐIỀU ') -or
-                     $trimmed.StartsWith('ARTICLE ') -or
-                     $trimmed.StartsWith('MỤC ') -or
-                     $trimmed.StartsWith('CLAUSE ')
-
-        if ($isHeading) {
-            $null = $sb.Append('{\b ')
-        }
-
-        foreach ($ch in $line.ToCharArray()) {
+        $escaped = [System.Text.StringBuilder]::new()
+        foreach ($ch in $Text.ToCharArray()) {
             $code = [int][char]$ch
-            if ($ch -eq '\') {
-                $null = $sb.Append('\\')
-            } elseif ($ch -eq '{') {
-                $null = $sb.Append('\{')
-            } elseif ($ch -eq '}') {
-                $null = $sb.Append('\}')
+            if ($ch -eq '\' -or $ch -eq '{' -or $ch -eq '}') {
+                $null = $escaped.Append('\').Append($ch)
             } elseif ($code -gt 127) {
-                if ($code -gt 32767) {
-                    $code -= 65536
-                }
-                $null = $sb.Append("\u$code?")
+                if ($code -gt 32767) { $code -= 65536 }
+                $null = $escaped.Append("\u$code?")
             } else {
-                $null = $sb.Append($ch)
+                $null = $escaped.Append($ch)
             }
         }
-
-        if ($isHeading) {
-            $null = $sb.Append('}')
-        }
-
-        $null = $sb.Append("\par`r`n")
+        return $escaped.ToString()
     }
 
-    $null = $sb.Append('}')
-    return $sb.ToString()
+    $rtf = [System.Text.StringBuilder]::new()
+    $null = $rtf.AppendLine('{\rtf1\ansi\ansicpg1252\uc1\deff0{\fonttbl{\f0\fnil\fcharset0 Segoe UI;}}\viewkind4\f0\fs18')
+    foreach ($line in ($Markup -split "`r?`n")) {
+        $paragraph = switch -Regex ($line) {
+            '^\s*$' { $null; break }
+            '^# (.*)' { '\pard\sa160\b\fs26 ' + (Get-Escaped $Matches[1]) + '\b0\fs18\par'; break }
+            '^## (.*)' { '\pard\sb120\sa120\b\fs21 ' + (Get-Escaped $Matches[1]) + '\b0\fs18\par'; break }
+            '^### (.*)' { '\pard\sa80\b ' + (Get-Escaped $Matches[1]) + '\b0\par'; break }
+            '^- (.*)' { '\pard\fi-180\li360\sa60 \bullet\tab ' + (Get-Escaped $Matches[1]) + '\par'; break }
+            default { '\pard\sa120 ' + (Get-Escaped $line) + '\par' }
+        }
+        if ($paragraph) { $null = $rtf.AppendLine($paragraph) }
+    }
+    $null = $rtf.Append('}')
+    return $rtf.ToString()
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -76,7 +64,6 @@ $manufacturer = "PPN Systems"
 $storageCompany = "PPNSystems"
 $storageProduct = "Nx"
 $assemblyName = "Nx"
-$applicationId = "com.ppnsys.nx"
 $iconPath = Join-Path $repoRoot "docs\assets\logo.ico"
 
 if ($normalizedBrand -ne "nx") {
@@ -92,7 +79,6 @@ if ($normalizedBrand -ne "nx") {
     $storageProduct = $pg.BrandStorageProduct
     $manufacturer = if ($storageCompany -eq "PPNSystems") { "PPN Systems" } else { $storageCompany }
     $assemblyName = $pg.BrandAssemblyName
-    $applicationId = $pg.BrandApplicationId
     $iconPath = Join-Path $repoRoot "brands\$normalizedBrand\desktop\logo.ico"
 }
 
@@ -100,11 +86,8 @@ if (-not (Test-Path $iconPath)) {
     throw "Brand icon not found at $iconPath"
 }
 
-$resolvedPayload = (Resolve-Path $PayloadDir).Path
-$exeName = "$assemblyName.exe"
-if (-not (Test-Path (Join-Path $resolvedPayload $exeName))) {
-    throw "Expected application executable '$exeName' inside $resolvedPayload"
-}
+$installerPath = (Resolve-Path $InstallerExe).Path
+$installerName = "$assemblyName-Install.exe"
 
 $cleanVersion = $Version.Trim().TrimStart('v', 'V')
 $numericPart = ($cleanVersion -split '[-+]')[0]
@@ -129,28 +112,16 @@ if (-not [string]::IsNullOrWhiteSpace($outputParent)) {
     $null = New-Item -ItemType Directory -Path $outputParent -Force
 }
 
-$viPath = Join-Path $repoRoot "installer\legal\terms-and-privacy.vi.txt"
-$enPath = Join-Path $repoRoot "installer\legal\terms-and-privacy.en.txt"
-if (-not (Test-Path $viPath) -or -not (Test-Path $enPath)) {
-    throw "Missing canonical legal policy templates under installer\legal\."
-}
-
-$installBinPath = "%LocalAppData%\Programs\$displayName"
-$machineInstallBinPath = "%ProgramFiles%\$displayName"
-$localDataPath = "%LocalAppData%\$storageCompany\$storageProduct"
-$licenseEmail = "ppn.system@gmail.com"
-
-$combinedLegal = (Get-Content $viPath -Raw -Encoding UTF8) + "`r`n`r`n" + (Get-Content $enPath -Raw -Encoding UTF8)
-$renderedLegal = $combinedLegal.
+$termsPath = Join-Path $repoRoot "installer\legal\terms-and-privacy.en.txt"
+$terms = (Get-Content $termsPath -Raw -Encoding UTF8).
     Replace("{{PRODUCT_NAME}}", $displayName).
     Replace("{{PUBLISHER_NAME}}", $manufacturer).
-    Replace("{{INSTALL_BIN_PATH}}", $installBinPath).
-    Replace("{{MACHINE_INSTALL_BIN_PATH}}", $machineInstallBinPath).
-    Replace("{{LOCAL_DATA_PATH}}", $localDataPath).
-    Replace("{{LICENSE_CONTACT_EMAIL}}", $licenseEmail)
+    Replace("{{INSTALL_BIN_PATH}}", "%ProgramFiles%\$assemblyName").
+    Replace("{{LOCAL_DATA_PATH}}", "%LocalAppData%\$storageCompany\$storageProduct").
+    Replace("{{LICENSE_CONTACT_EMAIL}}", "ppn.system@gmail.com")
 
 $licenseRtfPath = Join-Path ([System.IO.Path]::GetTempPath()) ("nx-license-" + [Guid]::NewGuid().ToString("N") + ".rtf")
-[System.IO.File]::WriteAllText($licenseRtfPath, (ConvertTo-RtfText -PlainText $renderedLegal), [System.Text.Encoding]::ASCII)
+[System.IO.File]::WriteAllText($licenseRtfPath, (ConvertTo-RtfText -Markup $terms), [System.Text.Encoding]::ASCII)
 
 $extList = wix extension list --global 2>$null
 if (-not ($extList -match 'WixToolset\.UI\.wixext')) {
@@ -167,10 +138,9 @@ try {
         -d UpgradeCode="$upgradeCode" `
         -d BrandSlug="$normalizedBrand" `
         -d AssemblyName="$assemblyName" `
-        -d ExeName="$exeName" `
-        -d ApplicationId="$applicationId" `
+        -d InstallerName="$installerName" `
         -d IconPath="$iconPath" `
-        -d PayloadDir="$resolvedPayload" `
+        -d InstallerPath="$installerPath" `
         -d LicenseRtfPath="$licenseRtfPath" `
         -o $OutputMsi
 } finally {
