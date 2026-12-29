@@ -59,7 +59,8 @@ internal static class Startup
         Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
         ICustomerListService? customerListService = null,
-        IInboxFilterService? inboxFilterService = null)
+        IInboxFilterService? inboxFilterService = null,
+        ICustomerBookService? customerBookService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -129,6 +130,7 @@ internal static class Startup
             Omnichannel = omnichannelService,
             CareReports = careReportService,
             CustomerList = customerListService,
+            CustomerBook = customerBookService,
             InboxFilters = inboxFilterService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,

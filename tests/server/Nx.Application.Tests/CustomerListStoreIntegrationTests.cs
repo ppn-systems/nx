@@ -169,6 +169,19 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACustomerWithoutConversation_IsSeenByTheMemberWhoAddedThem()
+    {
+        Tenant tenant = await this.SeedTenantAsync("added").ConfigureAwait(true);
+        Guid agent = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid contact = Guid.CreateVersion7();
+        await this.ExecAsync($"INSERT INTO omni_contact (organization_id, id, display_name, created_by_member_id) VALUES ('{tenant.Id.Value}', '{contact}', 'Khách', '{agent}')").ConfigureAwait(true);
+        await this.ExecAsync($"INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, opened_at, changed_at) VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', '{contact}', '{tenant.Stage}', '{tenant.Account}', now(), now())").ConfigureAwait(true);
+
+        Assert.Equal([contact], await this.PageAllAsync(tenant, Agent(agent), CustomerListFilter.All).ConfigureAwait(true));
+        Assert.Empty(await this.PageAllAsync(tenant, Agent(tenant.Member), CustomerListFilter.All).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task TheStepFilter_AndTheStepTotals_CountOpenDealsOnly()
     {
         Tenant tenant = await this.SeedTenantAsync("steps").ConfigureAwait(true);

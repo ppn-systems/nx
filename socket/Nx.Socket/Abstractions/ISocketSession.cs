@@ -78,6 +78,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Gets the client of the list of customers in care.</summary>
     ICustomerSocketClient Customers { get; }
 
+    /// <summary>Gets the client of the book of all customers.</summary>
+    ICustomerBookClient CustomerBook { get; }
+
     /// <summary>Quick replies.</summary>
     IQuickReplySocketClient QuickReplies { get; }
 

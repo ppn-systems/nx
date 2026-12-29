@@ -205,6 +205,12 @@ internal static partial class DataSubjectSql
             phone = NULL,
             avatar_object_id = NULL,
             avatar_source_hash = NULL,
+            birth_day = 0,
+            birth_month = 0,
+            birth_year = 0,
+            email = '',
+            gender = 0,
+            details_version = details_version + 1,
             updated_at = CASE WHEN erased_at IS NULL THEN $3 ELSE updated_at END,
             erased_at = COALESCE(erased_at, $3)
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2);

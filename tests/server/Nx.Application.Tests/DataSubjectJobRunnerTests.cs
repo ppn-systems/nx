@@ -331,7 +331,7 @@ public sealed class DataSubjectJobRunnerTests
         f.Store.SeedContactExport(
             f.Organization,
             contact,
-            [new DataSubjectExportContact(contact, null, new string('x', 100_000), null, "Customer", null, 0, false, s_now, s_now)],
+            [new DataSubjectExportContact(contact, null, new string('x', 100_000), null, "Customer", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0)],
             [direct],
             [.. Enumerable.Range(1, 500).Select(n => new DataSubjectExportContactMessage(conversation, n, Guid.CreateVersion7(), 1, s_now, null, Guid.NewGuid().ToString(), 0))]);
         int builds = 0;
@@ -344,8 +344,8 @@ public sealed class DataSubjectJobRunnerTests
                     f.Organization,
                     root,
                     [
-                        new DataSubjectExportContact(root, null, "Survivor", null, "Survivor", null, 0, false, s_now, s_now),
-                        new DataSubjectExportContact(contact, root, "Customer", null, "Customer", null, 0, false, s_now, s_now),
+                        new DataSubjectExportContact(root, null, "Survivor", null, "Survivor", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0),
+                        new DataSubjectExportContact(contact, root, "Customer", null, "Customer", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0),
                     ],
                     [],
                     []);
@@ -385,12 +385,12 @@ public sealed class DataSubjectJobRunnerTests
     {
         Fixture f = new();
         (DataSubjectRequest request, Guid contact) = await f.InsertContactExportAsync().ConfigureAwait(true);
-        List<DataSubjectExportContact> family = [new(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now)];
+        List<DataSubjectExportContact> family = [new(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0)];
         int builds = 0;
         f.Store.BeforeContactExportConversations = () =>
         {
             builds++;
-            family.Add(new(Guid.CreateVersion7(), contact, "Another", null, "Another", null, 0, false, s_now, s_now));
+            family.Add(new(Guid.CreateVersion7(), contact, "Another", null, "Another", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0));
             f.Store.SeedContactExport(f.Organization, contact, [.. family], [], []);
         };
 
@@ -445,7 +445,7 @@ public sealed class DataSubjectJobRunnerTests
             this.Store.SeedContactExport(
                 this.Organization,
                 contact,
-                [new DataSubjectExportContact(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now)],
+                [new DataSubjectExportContact(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now, 0, 0, 0, string.Empty, 0)],
                 [new DataSubjectExportContactConversation(conversation, contact, 1, s_now, s_now)],
                 [
                     new DataSubjectExportContactMessage(conversation, 1, Guid.CreateVersion7(), 1, s_now, null, "question", 0),

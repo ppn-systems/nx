@@ -21,6 +21,9 @@ public sealed record ContactProfile
     /// <summary>Gets the phone, or empty.</summary>
     public string Phone { get; init; } = string.Empty;
 
+    /// <summary>Gets the member who added the contact by hand; empty for one a channel made.</summary>
+    public Guid CreatedByMemberId { get; init; }
+
     /// <summary>Gets the ids of the contact's conversations.</summary>
     public IReadOnlyList<Guid> ConversationIds { get; init; } = [];
 }

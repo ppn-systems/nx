@@ -71,11 +71,19 @@ Left out on purpose:
 - Names and topics of rooms the member created or changed: the room records only who created it, so a later edit cannot be attributed.
 - Which conversations the member filed under each private label: the file holds the labels only.
 
+## The book of all customers
+
+The server keeps, beside a contact's name and phone, what a member records about the customer: birthday (day and month, the year only if given), e-mail address and gender, plus the member who added a customer by hand and the time of the customer's newest message.
+
+- **Access:** reading needs `omnichannel.conversation.read`, adding and changing `omnichannel.conversation.handle`; without `omnichannel.conversation.assign` a member sees the contacts of conversations they may see and the contacts they added that have no conversation. The list carries a phone number only as its last three digits.
+- **Logs and audit:** no name, phone number, e-mail address, birthday or search text is written to a log or an audit payload.
+- **Erasure and export:** erasing a contact empties birthday, e-mail address and gender. The export of one customer holds them.
+
 ## Export of one customer's data
 
 A member with `compliance.export` asks for it from the customer's details in the app and, like a member export, downloads it on the portal's data-requests page (the requester only). It is refused for an erased contact and allowed under a legal hold. A contact merged into another is exported as that one, with everything merged into it.
 
-It holds the contact's fields and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. A recalled message is marked and keeps the text the server still holds, as in the member export. Left out: group conversations and channel account secrets.
+It holds the contact's fields (birthday, e-mail address and gender included) and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. A recalled message is marked and keeps the text the server still holds, as in the member export. Left out: group conversations and channel account secrets.
 
 ## Residual data, for counsel to confirm
 

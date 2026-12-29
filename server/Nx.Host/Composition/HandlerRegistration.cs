@@ -186,6 +186,11 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelCustomerHandlers(customerListService, registry));
         }
 
+        if (services.CustomerBook is { } customerBookService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelCustomerBookHandlers(customerBookService, registry));
+        }
+
         if (services.InboxFilters is { } inboxFilterService)
         {
             _ = builder.MapHandlers(() => new OmnichannelInboxFilterHandlers(inboxFilterService, registry));

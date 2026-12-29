@@ -70,6 +70,13 @@ Nx.Contracts.Omnichannel.Conversations.C2S.GetInboxCounts.ChannelAccountIds | ar
 Nx.Contracts.Omnichannel.Conversations.C2S.ListInboxConversations.ChannelAccountIds | array | const=20
 Nx.Contracts.Omnichannel.Conversations.C2S.ListInboxConversations.TagIds | array | const=10
 Nx.Contracts.Omnichannel.Conversations.C2S.SetConversationAssignees.AssigneeMemberIds | array | const=20
+Nx.Contracts.Omnichannel.Customers.C2S.CreateCustomer.DisplayName | chars | const=164
+Nx.Contracts.Omnichannel.Customers.C2S.CreateCustomer.Email | chars | const=318
+Nx.Contracts.Omnichannel.Customers.C2S.CreateCustomer.PhoneNumber | chars | const=96
+Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook.ChannelAccountIds | array | const=20
+Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook.TagIds | array | const=10
+Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook.Text | chars | const=164
+Nx.Contracts.Omnichannel.Customers.C2S.SetCustomerDetails.Email | chars | const=318
 Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealStages.StageIds | array | const=8
 Nx.Contracts.Omnichannel.Deals.C2S.UpdateDeal.Need | chars | const=264
 Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage.Name | chars | const=104

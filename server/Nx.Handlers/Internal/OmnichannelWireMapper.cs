@@ -5,15 +5,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
-using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags;
@@ -277,6 +279,66 @@ internal static class OmnichannelWireMapper
                 FollowUp = ToWire(customer.FollowUp),
             }),
         ];
+    }
+
+    public static CustomerBookRowWire[] ToWire(IReadOnlyList<CustomerBookRow> customers)
+    {
+        ArgumentNullException.ThrowIfNull(customers);
+        return
+        [
+            .. customers.Select(static customer => new CustomerBookRowWire
+            {
+                ContactId = customer.ContactId,
+                DisplayName = customer.DisplayName,
+                MaskedPhone = customer.MaskedPhone,
+                ChannelKinds = [.. customer.ChannelKinds],
+                StageId = customer.StageId,
+                TagIds = [.. customer.TagIds],
+                AssigneeMemberIds = [.. customer.AssigneeMemberIds],
+                TimesBought = customer.TimesBought,
+                LastPurchaseAtUnixMs = customer.LastPurchaseAt?.ToUnixTimeMilliseconds() ?? 0,
+                LastMessageAtUnixMs = customer.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,
+                AddedAtUnixMs = customer.AddedAt.ToUnixTimeMilliseconds(),
+                ConversationId = customer.ConversationId,
+            }),
+        ];
+    }
+
+    public static CustomerDetailsWire ToWire(CustomerDetails? details)
+        => details is null
+            ? new CustomerDetailsWire()
+            : new CustomerDetailsWire
+            {
+                Version = details.Version,
+                BirthDay = details.BirthDay,
+                BirthMonth = details.BirthMonth,
+                BirthYear = details.BirthYear,
+                Email = details.Email,
+                Gender = details.Gender,
+            };
+
+    public static CustomerDetailsInput ToDetailsInput(byte day, byte month, short year, string email, MemberGender gender)
+        => new(day, month, year, email, gender);
+
+    public static CustomerBookRequest ToRequest(ListCustomerBook packet)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        return new(
+            packet.Text,
+            packet.StageId,
+            packet.TagIds,
+            packet.AssigneeMemberId,
+            packet.Unassigned,
+            packet.Phone,
+            packet.ChannelAccountIds,
+            packet.Bought,
+            packet.AddedFromUnixMs,
+            packet.AddedToUnixMs,
+            packet.Order,
+            packet.Ascending,
+            packet.AfterContactId,
+            packet.AfterPosition,
+            packet.Limit);
     }
 
     public static CustomerStageTotalWire[] ToWire(IReadOnlyList<CustomerStageTotal> stages)
