@@ -379,7 +379,7 @@ public sealed class InboxFilterViewModelTests
             Assert.Equal(2, _inbox.Reads.Count);
 
             // Read again from the top: page by page until as many rows as were held.
-            scene.Time.Advance(TimeSpan.FromSeconds(3));
+            scene.Time.Advance(TimeSpan.FromSeconds(5));
             Push(scene, Room(1));
             await UntilAsync(() => _inbox.Reads.Count == 4).ConfigureAwait(true);
             Assert.Equal((null, key), (_inbox.Reads[2].After, _inbox.Reads[3].After));
@@ -696,6 +696,139 @@ public sealed class InboxFilterViewModelTests
             Push(scene, Room(1, static r => r with { LastActivityAtUtc = SectionScene.Now.AddMinutes(5) }));
 
             Assert.Equal([Id(2), Id(1)], Rows(scene));
+        }
+    }
+
+    [Fact]
+    public async Task AMarkerOfARowTheListDoesNotHold_ChangesItsRow()
+    {
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            _inbox.Answer = static (_, _) => FakeInboxClient.Page(Unread(7), Unread(8));
+            Tab(scene, ConversationFilterKind.Unread);
+
+            _inbox.Change(Unread(7) with { IsPinned = true });
+            Assert.True(List(scene).Conversations[0].IsPinned);
+
+            _inbox.Change(Room(7));
+            Assert.Equal([Id(8)], Rows(scene));
+        }
+    }
+
+    [Fact]
+    public async Task ARowReadOnThisDevice_LeavesTheUnreadRows()
+    {
+        SectionScene scene = await this.StartAsync(arrange: static s =>
+        {
+            s.Rooms[s.Rooms.FindIndex(r => r.RoomId == Id(1))] = Unread(1);
+            _ = s.Session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        }).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            _inbox.Answer = static (_, _) => FakeInboxClient.Page(Unread(1), Unread(8));
+            Tab(scene, ConversationFilterKind.Unread);
+            Assert.Equal([Id(1), Id(8)], Rows(scene));
+
+            await List(scene).MarkAllConversationsReadCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal([Id(8)], Rows(scene));
+        }
+    }
+
+    [Fact]
+    public async Task APushDuringARead_BelowTheLastRowRead_WaitsForItsPage()
+    {
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            static ConversationRoomItem At(int number, int minutes) => Room(number, r => r with { LastActivityAtUtc = SectionScene.Now.AddMinutes(-minutes) });
+            InboxKey key = new(Id(21), 1);
+            _inbox.Answer = (_, after) => after is null
+                ? new InboxPage(OpStatus.Ok, [At(20, 1), At(21, 2)], key)
+                : FakeInboxClient.Page(At(30, 3), At(40, 4));
+            TaskCompletionSource held = new();
+            _inbox.Hold = held;
+            Charge(scene, 2);
+            Push(scene, At(40, 4));
+            held.SetResult();
+            await UntilAsync(() => Rows(scene).Contains(Id(21))).ConfigureAwait(true);
+
+            await Inbox(scene).LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal([Id(20), Id(21), Id(30), Id(40)], Rows(scene));
+        }
+    }
+
+    [Fact]
+    public async Task TheRowOnScreen_ThatALaterPageLists_StaysWhenAnotherIsOpened()
+    {
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            InboxKey key = new(Id(20), 1);
+            bool pushedDown = false;
+            _inbox.Answer = (_, after) => after is not null
+                ? FakeInboxClient.Page(Room(21), Room(1), Room(22))
+                : new InboxPage(OpStatus.Ok, pushedDown ? [Room(5), Room(20), Room(23)] : [Room(5), Room(1), Room(20)], key);
+            Phone(scene, InboxPhoneFilter.WithPhone);
+            scene.Workspace.Room.ActiveRoomId = Id(1);
+
+            pushedDown = true;
+            scene.Time.Advance(TimeSpan.FromSeconds(3));
+            Push(scene, Room(5));
+            await UntilAsync(() => _inbox.Reads.Count == 2).ConfigureAwait(true);
+            await Inbox(scene).LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal([Id(5), Id(20), Id(23), Id(21), Id(1), Id(22)], Rows(scene));
+
+            scene.Workspace.Room.ActiveRoomId = Id(20);
+
+            Assert.Equal([Id(5), Id(20), Id(23), Id(21), Id(1), Id(22)], Rows(scene));
+        }
+    }
+
+    [Fact]
+    public async Task ACountThatAnswersAfterTheRightWentAway_IsNotShown()
+    {
+        _inbox.Totals = new InboxTotals(OpStatus.Ok, 4, 5, 6);
+        TaskCompletionSource held = new();
+        _inbox.HoldTotals = held;
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            Assert.Equal(1, _inbox.TotalReads);
+            OmnichannelPermissionSet none = Granted();
+            _ = scene.Session.OmnichannelPermissions.Returns(none);
+            scene.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(none);
+
+            held.SetResult();
+            await Task.Delay(50).ConfigureAwait(true);
+
+            Assert.DoesNotContain(List(scene).FilterTabs, static t => t.HasCount);
+        }
+    }
+
+    [Fact]
+    public async Task TheGapBetweenRereads_GrowsWithThePagesShown()
+    {
+        SectionScene scene = await this.StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            InboxKey key = new(Id(2), 1);
+            _inbox.Answer = (_, after) => after is null
+                ? new InboxPage(OpStatus.Ok, [Room(1), Room(2)], key)
+                : FakeInboxClient.Page(Room(3));
+            Tab(scene, ConversationFilterKind.NotAnswered);
+            await Inbox(scene).LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(2, _inbox.Reads.Count);
+
+            Push(scene, Room(1));
+            scene.Time.Advance(TimeSpan.FromSeconds(3.9));
+            await Task.Delay(50).ConfigureAwait(true);
+            Assert.Equal(2, _inbox.Reads.Count);
+
+            scene.Time.Advance(TimeSpan.FromSeconds(0.2));
+            await UntilAsync(() => _inbox.Reads.Count == 4).ConfigureAwait(true);
         }
     }
 

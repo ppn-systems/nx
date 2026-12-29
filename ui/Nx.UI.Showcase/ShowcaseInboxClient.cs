@@ -20,6 +20,14 @@ internal sealed class ShowcaseInboxClient(
     IReadOnlyList<ConversationLabelItem> labels) : IInboxClient
 {
     /// <inheritdoc />
+    // The Showcase session holds every conversation, so its own events say what changed.
+    public event Action<ConversationRoomItem>? RowChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
     public Task<InboxPage> LoadAsync(InboxFilter filter, InboxKey? after, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);

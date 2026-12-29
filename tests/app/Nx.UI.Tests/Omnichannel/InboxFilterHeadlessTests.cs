@@ -208,12 +208,27 @@ public sealed class InboxFilterHeadlessTests
             Assert.True(strip.IsEffectivelyVisible);
             Button retry = stage.Named<Button>("InboxFilterRetryButton");
             Assert.Equal("Thử lại", ControlAutomationPeer.CreatePeerForElement(retry).GetName());
+            Assert.Equal(28, retry.Bounds.Height);
 
             stage.Client.Answer = static (_, _) => FakeInboxClient.Page();
             stage.Press(retry);
 
             Assert.False(strip.IsEffectivelyVisible);
             Assert.Equal(2, stage.Client.Reads.Count);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    [Fact]
+    public Task OnAPhone_RetryIsTallEnoughToTouch()
+        => RunAsync(390, true, async stage =>
+        {
+            stage.Client.Answer = static (_, _) => FakeInboxClient.Failed();
+            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
+            stage.Settle();
+
+            Button retry = stage.Named<Button>("InboxFilterRetryButton");
+            Assert.True(retry.IsEffectivelyVisible);
+            Assert.True(retry.Bounds.Height >= 44, $"retry is {retry.Bounds.Height} high");
             await Task.CompletedTask.ConfigureAwait(true);
         });
 

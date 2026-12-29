@@ -142,6 +142,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     private Action<ConversationSnapshot>? _conversation;
     private Action<ChannelAccountSnapshot>? _channelAccount;
     private Action<Guid>? _conversationRemoved;
+    private Action<ConversationMarkerSnapshot>? _conversationMarker;
     private Action<IReadOnlyList<TagSnapshot>>? _tags;
     private Action<ChannelContactSnapshot>? _channelContact;
     private Action<string[]>? _memberPermissions;
@@ -196,6 +197,12 @@ internal sealed class SessionHarness : IAsyncDisposable
             {
                 _conversationRemoved = ci.Arg<Action<Guid>>();
                 return this.Subscribed("SubscribeConversationRemovals");
+            });
+        _ = this.Socket.Conversations.SubscribeConversationMarkerChanges(Arg.Any<Action<ConversationMarkerSnapshot>>())
+            .Returns(ci =>
+            {
+                _conversationMarker = ci.Arg<Action<ConversationMarkerSnapshot>>();
+                return Substitute.For<IDisposable>();
             });
         _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
             .Returns(ci =>
@@ -302,6 +309,8 @@ internal sealed class SessionHarness : IAsyncDisposable
     public void PushConversation(ConversationSnapshot push) => _conversation!(push);
 
     public void PushConversationRemoved(Guid conversationId) => _conversationRemoved!(conversationId);
+
+    public void PushConversationMarker(ConversationMarkerSnapshot push) => _conversationMarker!(push);
 
     public void PushChannelAccount(ChannelAccountSnapshot push) => _channelAccount!(push);
 

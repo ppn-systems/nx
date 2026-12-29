@@ -278,18 +278,20 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     /// <summary>
-    /// The server says the member can no longer see the conversation: it goes as a gone one does. Nothing happens for a
-    /// conversation that is not held.
+    /// The server says the member can no longer see the conversation: it goes as a gone one does. One that is not held
+    /// is announced too, because the filtered inbox may show it.
     /// </summary>
     public async Task DropRemovedAsync(Guid roomId)
     {
-        if (!channelRooms.Take(roomId))
+        bool announced = channelRooms.IsTaken(roomId);
+        bool held = channelRooms.Take(roomId);
+        if (!held && announced)
         {
             return;
         }
 
         // Asked of the store before anything of a later push, so that a conversation given back at once stays.
-        Task removal = this.RemoveStoredAsync(roomId);
+        Task removal = held ? this.RemoveStoredAsync(roomId) : Task.CompletedTask;
         if (!state.IsDisposed)
         {
             this.ConversationGone?.Invoke(roomId);

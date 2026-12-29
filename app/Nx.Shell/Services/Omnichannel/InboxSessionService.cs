@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,6 +32,12 @@ internal sealed class InboxSessionService(
     LocalizationService loc) : IInboxClient
 {
     private const int PageSize = 50;
+
+    // The rows answered, in memory only: a marker can be set on one the session does not hold.
+    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _listed = new();
+
+    /// <inheritdoc />
+    public event Action<ConversationRoomItem>? RowChanged;
 
     /// <inheritdoc />
     public async Task<InboxPage> LoadAsync(InboxFilter filter, InboxKey? after, CancellationToken ct = default)
@@ -71,9 +79,16 @@ internal sealed class InboxSessionService(
             return new InboxPage(OpStatus.Forbidden, [], null);
         }
 
+        ConversationRoomItem[] rows =
+            [.. outcome.Conversations.Select(c => OmnichannelModelMapper.MapConversation(c, names, loc, isSendUnavailable(c.ChannelAccountId)))];
+        foreach (ConversationRoomItem row in rows)
+        {
+            _listed[row.RoomId] = row;
+        }
+
         return new InboxPage(
             OpStatus.Ok,
-            [.. outcome.Conversations.Select(c => OmnichannelModelMapper.MapConversation(c, names, loc, isSendUnavailable(c.ChannelAccountId)))],
+            rows,
             outcome.Next is null ? null : new InboxKey(outcome.Next.ConversationId, outcome.Next.Position));
     }
 
@@ -90,6 +105,32 @@ internal sealed class InboxSessionService(
             static status => new InboxCountsOutcome(status, 0, 0, 0),
             ct).ConfigureAwait(false);
         return new InboxTotals(outcome.Status, outcome.NotAnswered, outcome.Unread, outcome.Unassigned);
+    }
+
+    /// <summary>A conversation a page of this session listed, while the member may still read it.</summary>
+    internal bool TryGetListed(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room)
+    {
+        room = null;
+        return this.MayRead && _listed.TryGetValue(roomId, out room);
+    }
+
+    /// <summary>
+    /// Changes a listed row. It is announced only when the session does not hold the conversation: a held one is
+    /// announced by the session itself.
+    /// </summary>
+    internal void Change(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, bool announce)
+    {
+        if (!this.TryGetListed(roomId, out ConversationRoomItem? room))
+        {
+            return;
+        }
+
+        ConversationRoomItem changed = update(room);
+        _listed[roomId] = changed;
+        if (announce)
+        {
+            this.RowChanged?.Invoke(changed);
+        }
     }
 
     private bool MayRead => !isWithheld() && state.OmnichannelPermissions.CanRead;

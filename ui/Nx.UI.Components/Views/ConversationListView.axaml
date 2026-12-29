@@ -10,6 +10,9 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <UserControl.Styles>
         <!-- With the customer inbox's filters the line holds three tabs and two buttons, also at 320. -->
+        <Style Selector="Button#InboxFilterRetryButton">
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
         <Style Selector="Grid#InboxFilterStrip.touch Button, Grid.touch Button.tab, Grid.touch Button#InboxFilterButton, Grid.touch Button#ConversationMoreButton">
             <Setter Property="MinHeight" Value="44" />
         </Style>
@@ -557,7 +560,7 @@
                 <TextBlock Text="{Binding L.InboxNoAnswer}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"
                            VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                 <Button x:Name="InboxFilterRetryButton" Grid.Column="1" Classes="tab" Command="{Binding ConversationList.Inbox.RetryCommand}"
-                        AutomationProperties.Name="{Binding L.InboxRetry}" Padding="10,4" MinHeight="28"
+                        AutomationProperties.Name="{Binding L.InboxRetry}" Padding="10,4"
                         VerticalContentAlignment="Center" CornerRadius="{DynamicResource Nx.RadiusSmall}" FontSize="12"
                         Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}">
                     <TextBlock Text="{Binding L.InboxRetry}" AutomationProperties.AccessibilityView="Raw" />

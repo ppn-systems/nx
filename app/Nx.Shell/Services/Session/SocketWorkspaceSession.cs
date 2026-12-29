@@ -55,6 +55,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly PollSessionService _polls;
     private readonly ChannelRecallSessionService _channelRecall;
     private readonly ConversationMarkerSessionService _markers;
+    private readonly InboxSessionService _inbox;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private bool _disposed;
@@ -99,10 +100,14 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             (roomId, messageId, poll) => this.PollChanged?.Invoke(roomId, messageId, poll));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
-        _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _messageActions = new MessageActionSessionService(socket.Messages);
+        _inbox = new InboxSessionService(
+            socket.Conversations, this, () => this.IsCustomerAccessWithheld,
+            _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
+        this.InboxClient = _inbox;
+        _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time, _inbox);
         _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _roomSync = new RoomSyncSessionService(socket.Rooms, socket.Messages, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
@@ -145,9 +150,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         CustomerCareSessionService care = new(
             socket.Deals, socket.FollowUps, this, _channelRoomStore, socket.Customers, _memberDirectory.ResolveNamesAsync);
         this.CustomerCareClient = care;
-        this.InboxClient = new InboxSessionService(
-            socket.Conversations, this, () => this.IsCustomerAccessWithheld,
-            _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
         _subscriptions.Add(_socket.Deals.SubscribeDealChanged(care.OnDealPush));
         _subscriptions.Add(_socket.FollowUps.SubscribeFollowUpChanged(care.OnTaskPush));
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);

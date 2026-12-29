@@ -60,6 +60,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     // A conversation the server no longer lists, kept while it is the one on screen.
     private Guid _kept;
     private InboxKey? _failedAfter;
+    private int _pages;
     private DateTimeOffset _readAt = DateTimeOffset.MinValue;
     private DateTimeOffset _totalsAt = DateTimeOffset.MinValue;
     private CancellationTokenSource? _rereadTimer;
@@ -116,6 +117,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             new(() => this.ChooseDates(Dates.Range)),
         ];
         this.Search = new MemberSearch(session, localization, time, this.ShowColleagues);
+        _client?.RowChanged += this.OnRowChanged;
+
         _tags.MaxCheckedFilters = ComposerLimits.MaxInboxTags;
         _tags.FilterRefused += this.OnTagRefused;
         _navigation.PropertyChanged += this.OnNavigationChanged;
@@ -316,6 +319,14 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         }
     }
 
+    // A marker of a row the conversation list does not hold: the row changes as a pushed one does.
+    private void OnRowChanged(ConversationRoomItem room)
+        => _dispatcher.Post(() =>
+        {
+            this.OnConversationPushed(room);
+            _rowsChanged();
+        });
+
     /// <summary>The server no longer shows the member this conversation.</summary>
     internal void OnConversationGone(Guid roomId)
     {
@@ -417,6 +428,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         this.StopRereadTimer();
         this.StopTotalsTimer();
         this.Search.Close();
+        _client?.RowChanged -= this.OnRowChanged;
+
         _tags.FilterRefused -= this.OnTagRefused;
         _navigation.PropertyChanged -= this.OnNavigationChanged;
         _room.PropertyChanged -= this.OnRoomChanged;
@@ -626,6 +639,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _generation++;
         _held = [];
         _next = null;
+        _pages = 0;
         _kept = Guid.Empty;
         _answered = false;
         _reading = false;
@@ -662,6 +676,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         List<ConversationRoomItem> read = [];
         InboxKey? key = after;
         InboxPage page;
+        int pages = 0;
         do
         {
             InboxKey? from = key;
@@ -678,6 +693,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
                 break;
             }
 
+            pages++;
             read.AddRange(page.Conversations);
             key = page.Next;
         }
@@ -697,9 +713,9 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         }
         else
         {
-            this.Land(read, after);
             _next = key;
-            _answered = true;
+            _pages = after is null ? pages : _pages + pages;
+            this.Land(read, after);
         }
 
         if (_rereadWanted)
@@ -713,6 +729,14 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private void Land(List<ConversationRoomItem> read, InboxKey? after)
     {
         List<Entry> landed = after is null ? [] : _held;
+
+        // A later page lists the row that was only kept for being on screen: it takes its own place.
+        if (after is not null && read.Exists(r => r.RoomId == _kept))
+        {
+            _ = landed.RemoveAll(e => e.Room.RoomId == _kept);
+            _kept = Guid.Empty;
+        }
+
         HashSet<Guid> held = [.. landed.Select(static e => e.Room.RoomId)];
         foreach (ConversationRoomItem room in read)
         {
@@ -795,7 +819,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             return;
         }
 
-        TimeSpan wait = _readAt + s_rereadGap - _time.GetUtcNow();
+        // A reread asks every page shown again, so the gap grows with them.
+        TimeSpan wait = _readAt + (s_rereadGap * Math.Max(1, _pages)) - _time.GetUtcNow();
         if (wait <= TimeSpan.Zero)
         {
             _ = this.ReadAsync(after: null, _held.Count);

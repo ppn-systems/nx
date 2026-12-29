@@ -173,6 +173,105 @@ public sealed class InboxSessionTests
         Assert.Equal(unavailable, Assert.Single(page.Conversations).IsExternalSendUnavailable);
     }
 
+    [Fact]
+    public async Task ARemovalOfARowOnlyTheFilterHolds_IsAnnounced()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_listed)).ConfigureAwait(true);
+            List<Guid> gone = [];
+            h.Session.OmnichannelConversationGone += gone.Add;
+
+            h.PushConversationRemoved(s_found);
+            h.PushConversationRemoved(s_found);
+
+            Assert.Equal([s_found], gone);
+        }
+    }
+
+    [Fact]
+    public async Task PinAndMarkUnread_OnARowOnlyTheFilterHolds_AreMarkers_AndNothingIsStored()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        SessionHarness h = new(s_read, store: store);
+        await using (h.ConfigureAwait(true))
+        {
+            (List<ConversationRoomItem> changed, List<ConversationRoomItem> pushed) = await ListUnheldAsync(h).ConfigureAwait(true);
+            _ = h.Socket.Conversations
+                .SetConversationMarkerAsync(s_found, Arg.Any<ConversationMarkerKind>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(OpStatus.Ok));
+
+            OpStatus pin = await h.Session.SetRoomPreferenceAsync(s_found, isPinned: true, 0, isHidden: false).ConfigureAwait(true);
+            OpStatus unread = await h.Session.SetOmnichannelManualUnreadAsync(s_found, unread: true).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Ok, OpStatus.Ok), (pin, unread));
+            _ = await h.Socket.Conversations.Received(1)
+                .SetConversationMarkerAsync(s_found, ConversationMarkerKind.Pin, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Socket.Rooms.DidNotReceiveWithAnyArgs().SetRoomPreferenceAsync(default, default, default, default).ConfigureAwait(true);
+            Assert.Equal((true, false), (changed[0].IsPinned, changed[0].IsMarkedUnread));
+            Assert.Equal((true, true), (changed[^1].IsPinned, changed[^1].IsMarkedUnread));
+
+            // Pinned already: the same pin again asks nothing.
+            _ = await h.Session.SetRoomPreferenceAsync(s_found, isPinned: true, 0, isHidden: false).ConfigureAwait(true);
+            _ = await h.Socket.Conversations.Received(1)
+                .SetConversationMarkerAsync(s_found, ConversationMarkerKind.Pin, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            Assert.Empty(pushed);
+            Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), static r => r.RoomId == s_found);
+        }
+    }
+
+    [Fact]
+    public async Task AMarkerPush_ForARowOnlyTheFilterHolds_ChangesIt()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            (List<ConversationRoomItem> changed, List<ConversationRoomItem> pushed) = await ListUnheldAsync(h).ConfigureAwait(true);
+
+            h.PushConversationMarker(new ConversationMarkerSnapshot(s_found, Pinned: true, MutedUntilUnixMs: 0, ManualUnread: true));
+
+            ConversationRoomItem row = Assert.Single(changed);
+            Assert.Equal((s_found, true, true), (row.RoomId, row.IsPinned, row.IsMarkedUnread));
+            Assert.Empty(pushed);
+
+            // Without the right to read, a listed row says nothing any more.
+            h.PushMemberPermissions();
+            h.PushConversationMarker(new ConversationMarkerSnapshot(s_found, Pinned: false, MutedUntilUnixMs: 0, ManualUnread: false));
+            _ = Assert.Single(changed);
+        }
+    }
+
+    [Fact]
+    public async Task AHeldRow_IsAnnouncedByTheSessionAlone()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            (List<ConversationRoomItem> changed, List<ConversationRoomItem> pushed) = await ListUnheldAsync(h, held: s_found).ConfigureAwait(true);
+
+            h.PushConversationMarker(new ConversationMarkerSnapshot(s_found, Pinned: true, MutedUntilUnixMs: 0, ManualUnread: false));
+
+            Assert.Empty(changed);
+            Assert.True(Assert.Single(pushed).IsPinned);
+        }
+    }
+
+    // A page that lists s_found, which the session holds only when told to.
+    private static async Task<(List<ConversationRoomItem> Changed, List<ConversationRoomItem> Pushed)> ListUnheldAsync(SessionHarness h, Guid? held = null)
+    {
+        await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(held ?? s_listed)).ConfigureAwait(true);
+        _ = h.Socket.Conversations.ListInboxAsync(Arg.Any<InboxListQuery>(), Arg.Any<InboxPageKey?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new InboxListOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_found)], null)));
+        _ = await h.Session.InboxClient.LoadAsync(new InboxFilter(), after: null).ConfigureAwait(true);
+        List<ConversationRoomItem> changed = [];
+        List<ConversationRoomItem> pushed = [];
+        h.Session.InboxClient.RowChanged += changed.Add;
+        h.Session.OmnichannelConversationChanged += pushed.Add;
+        return (changed, pushed);
+    }
+
     private static IConversationSocketClient Listing()
     {
         IConversationSocketClient socket = Substitute.For<IConversationSocketClient>();

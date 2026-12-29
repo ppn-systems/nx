@@ -14,6 +14,8 @@ namespace Nx.UI.Tests.Fixtures;
 /// <summary>A filtered inbox whose answers are in the test's hands, with every request recorded.</summary>
 internal sealed class FakeInboxClient : IInboxClient
 {
+    public event Action<ConversationRoomItem>? RowChanged;
+
     public List<(InboxFilter Filter, InboxKey? After)> Reads { get; } = [];
 
     public int TotalReads { get; private set; }
@@ -22,6 +24,11 @@ internal sealed class FakeInboxClient : IInboxClient
     public Func<InboxFilter, InboxKey?, InboxPage> Answer { get; set; } = static (_, _) => Page();
 
     public InboxTotals Totals { get; set; } = new(OpStatus.Ok, 0, 0, 0);
+
+    /// <summary>Holds the next count until the test lets it go.</summary>
+    public TaskCompletionSource? HoldTotals { get; set; }
+
+    public void Change(ConversationRoomItem room) => this.RowChanged?.Invoke(room);
 
     /// <summary>Holds the next read until the test lets it go; the answer is the one set when it was asked.</summary>
     public TaskCompletionSource? Hold { get; set; }
@@ -43,9 +50,16 @@ internal sealed class FakeInboxClient : IInboxClient
         return page;
     }
 
-    public Task<InboxTotals> LoadTotalsAsync(CancellationToken ct = default)
+    public async Task<InboxTotals> LoadTotalsAsync(CancellationToken ct = default)
     {
         this.TotalReads++;
-        return Task.FromResult(this.Totals);
+        InboxTotals totals = this.Totals;
+        if (this.HoldTotals is { } hold)
+        {
+            this.HoldTotals = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return totals;
     }
 }
