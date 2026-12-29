@@ -50,9 +50,6 @@ public sealed class OrganizationSettingsScreen
     /// <summary>Gets a value indicating whether the server value has been loaded.</summary>
     public bool IsLoaded { get; private set; }
 
-    /// <summary>Gets a value indicating whether the settings are loading.</summary>
-    public bool IsLoading { get; private set; }
-
     /// <summary>Gets a value indicating whether a save request is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
@@ -116,7 +113,7 @@ public sealed class OrganizationSettingsScreen
         }
 
         await _loads.RunAsync(
-            v => this.IsLoading = v,
+            static _ => { },
             k => this.LoadErrorKey = k,
             async ticket =>
             {

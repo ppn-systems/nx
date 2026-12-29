@@ -90,6 +90,10 @@ public sealed class AvailabilityScreen : IDisposable
     private bool _namesRefused;
     private MemberReading? _directory;
     private bool _listsRead;
+    // Set while every list is read again; what the last reading said stands until this one has ended.
+    private bool _listsDue;
+    private Dictionary<Guid, RoutingSettingsSnapshot>? _shownSettings;
+    private bool _firstReadingDone;
 
     /// <summary>Initializes the screen.</summary>
     public AvailabilityScreen(
@@ -117,7 +121,7 @@ public sealed class AvailabilityScreen : IDisposable
     /// <summary>Raised after any observable state change.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets a value indicating whether the first reading is running.</summary>
+    /// <summary>Gets a value indicating whether the first reading of the agents, their names or the agent lists is running.</summary>
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether the agents were read at least once.</summary>
@@ -152,7 +156,7 @@ public sealed class AvailabilityScreen : IDisposable
         => this.IsLoaded && _directory is not null && this.Rows.Any(static r => r.Name is null && r.Blocker != AgentBlocker.Inactive);
 
     /// <summary>Gets a value indicating whether a channel manager's agent lists are only partly read.</summary>
-    public bool ListsIncomplete => this.IsLoaded && this.CanManage && !_listsRead;
+    public bool ListsIncomplete => this.IsLoaded && this.CanManage && !_listsRead && !_listsDue;
 
     /// <summary>Gets a value indicating whether the member manages channel accounts.</summary>
     public bool CanManage => _can(AdminPermissions.ChannelAccountManage);
@@ -179,7 +183,7 @@ public sealed class AvailabilityScreen : IDisposable
     public int ReadyOnlineCount => this.Counted().Count(static r => r.Blocker == AgentBlocker.None && r.IsOnline);
 
     /// <summary>Gets a value indicating whether the reading is current and nobody can receive customers.</summary>
-    public bool NobodyReady => this.IsLoaded && !this.IsStale && this.ReadyCount == 0;
+    public bool NobodyReady => this.IsLoaded && !this.IsLoading && !this.IsStale && this.ReadyCount == 0;
 
     /// <summary>Gets every agent, those who need attention first.</summary>
     public IReadOnlyList<AvailabilityRow> Rows
@@ -251,7 +255,7 @@ public sealed class AvailabilityScreen : IDisposable
 
         this.Attach(routing);
         int generation = ++_generation;
-        this.IsLoading = !this.IsLoaded;
+        this.IsLoading = !_firstReadingDone;
         this.ErrorKey = null;
         this.Pending = null;
         this.RaiseChanged();
@@ -261,17 +265,26 @@ public sealed class AvailabilityScreen : IDisposable
             return;
         }
 
-        this.IsLoading = false;
-        this.RaiseChanged();
         if (read)
         {
+            this.RaiseChanged();
             // What was read before stays on screen, but every list counts as unread until it is read again.
             _freshLists.Clear();
-            _listsRead = false;
+            _listsDue = true;
+            _shownSettings ??= new(_settings);
             _askedNames.Clear();
             _lookedUp.Clear();
             await this.ReadRestAsync(true, generation, ct).ConfigureAwait(false);
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            _firstReadingDone = true;
         }
+
+        this.IsLoading = false;
+        this.RaiseChanged();
     }
 
     /// <summary>Reads again only what is missing.</summary>
@@ -400,9 +413,10 @@ public sealed class AvailabilityScreen : IDisposable
     {
         string? name = _directory?.NameOf(agent.MemberId);
         bool active = _directory?.IsInactive(agent.MemberId) != true;
-        List<RoutingSettingsSnapshot> on = [.. _settings.Values.Where(s => s.Agents.Any(a => a.MemberId == agent.MemberId))];
+        Dictionary<Guid, RoutingSettingsSnapshot> settings = _shownSettings ?? _settings;
+        List<RoutingSettingsSnapshot> on = [.. settings.Values.Where(s => s.Agents.Any(a => a.MemberId == agent.MemberId))];
         // An empty list that shares by itself gives nobody anything; an empty manual one leaves everybody free to take it.
-        bool openList = _settings.Values.Any(static s => s.Agents.Count == 0 && !AgentReadiness.SharesByItself(s));
+        bool openList = settings.Values.Any(static s => s.Agents.Count == 0 && !AgentReadiness.SharesByItself(s));
         return new AvailabilityRow(
             agent.MemberId,
             name,
@@ -410,7 +424,7 @@ public sealed class AvailabilityScreen : IDisposable
             agent.IsOnline,
             agent.Unreplied,
             AgentReadiness.Of(agent, active, on),
-            _listsRead && _settings.Count > 0 && !openList && on.Count == 0);
+            _listsRead && settings.Count > 0 && !openList && on.Count == 0);
     }
 
     private AvailabilityChange? RiskOf(Guid memberId, AgentAvailability state)
@@ -420,7 +434,8 @@ public sealed class AvailabilityScreen : IDisposable
             return null;
         }
 
-        if (this.ListsIncomplete)
+        // A change is judged by what is known now: while the lists are read again, that is not yet enough.
+        if (this.CanManage && (!_listsRead || _listsDue))
         {
             return new AvailabilityChange(memberId, state, AvailabilityRisk.Unknown);
         }
@@ -519,9 +534,14 @@ public sealed class AvailabilityScreen : IDisposable
             await this.TryReadNamesAsync(generation, ct).ConfigureAwait(false);
         }
 
-        if (this.CanManage && !_listsRead)
+        if (this.CanManage && (!_listsRead || _listsDue))
         {
             await this.ReadListsAsync(ct).ConfigureAwait(false);
+            if (generation == _generation && _listsDue)
+            {
+                // The reading ended without every list.
+                this.EndListReading(false);
+            }
         }
 
         if (generation == _generation)
@@ -645,7 +665,7 @@ public sealed class AvailabilityScreen : IDisposable
             return true;
         }
 
-        _listsRead = true;
+        this.EndListReading(true);
         this.RaiseChanged();
         return false;
     }
@@ -725,6 +745,13 @@ public sealed class AvailabilityScreen : IDisposable
         _listsRead = false;
         this.RaiseChanged();
         _ = this.ReadListsAsync(CancellationToken.None);
+    }
+
+    private void EndListReading(bool complete)
+    {
+        _listsRead = complete;
+        _listsDue = false;
+        _shownSettings = null;
     }
 
     private void RaiseChanged() => this.Changed?.Invoke();
