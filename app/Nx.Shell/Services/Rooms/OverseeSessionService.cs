@@ -39,6 +39,9 @@ internal sealed class OverseeSessionService
     private DateTimeOffset _listedAt;
     private int _listed;
 
+    // How often the listing was closed: an answer asked for before a close is not kept.
+    private int _closings;
+
     public OverseeSessionService(IOverseeSocketClient socket, IWorkspaceSessionState state, LocalizationService loc, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -63,12 +66,24 @@ internal sealed class OverseeSessionService
     /// <summary>Whether the latest message load of the room was refused or failed.</summary>
     public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
 
+    /// <summary>Forgets the listed rooms and every message read of them.</summary>
+    public void Close()
+    {
+        lock (_lock)
+        {
+            _closings++;
+            _messages.Clear();
+            _failedLoads.Clear();
+        }
+    }
+
     /// <summary>Lists reviewable rooms (audited) and remembers their ids so later loads are routed here.</summary>
     public async Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListRoomsAsync(
         Guid afterRoomId,
         int limit,
         CancellationToken ct)
     {
+        int asked = this.Closings();
         OverseeRoomsOutcome outcome = await _socket.ListOverseeRoomsAsync(afterRoomId, limit, ct).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
@@ -78,6 +93,12 @@ internal sealed class OverseeSessionService
         List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
         lock (_lock)
         {
+            // Closed meanwhile: nobody wants this page, and nothing of it is remembered.
+            if (asked != _closings)
+            {
+                return (OpStatus.Ok, false, []);
+            }
+
             if (afterRoomId == Guid.Empty)
             {
                 _listedAt = _time.GetUtcNow();
@@ -96,6 +117,7 @@ internal sealed class OverseeSessionService
                     Topic = room.Topic,
                     AvatarColorIndex = AvatarPalette.FromId(room.RoomId),
                     IsOverseeReadOnly = true,
+                    IsDeleted = room.IsDeleted,
                     LastSeq = room.LastSeq,
                     LastReadSeq = room.LastSeq,
                     MemberCount = room.MemberCount,
@@ -114,6 +136,7 @@ internal sealed class OverseeSessionService
         int limit,
         CancellationToken ct)
     {
+        int asked = this.Closings();
         OverseeHistoryOutcome outcome = await _socket
             .ReadOverseeRoomHistoryAsync(roomId, beforeRoomSeq, limit <= 0 ? DefaultPageLimit : limit, ct)
             .ConfigureAwait(false);
@@ -126,6 +149,11 @@ internal sealed class OverseeSessionService
         List<ChatMessageItem> page = [.. outcome.Messages.Select(m => WorkspaceModelMapper.MapMessage(m, account.MemberId, account.DisplayName, _loc))];
         lock (_lock)
         {
+            if (asked != _closings)
+            {
+                return (OpStatus.Stale, false, []);
+            }
+
             if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? known))
             {
                 known = [];
@@ -145,5 +173,13 @@ internal sealed class OverseeSessionService
         (OpStatus status, _, IReadOnlyList<ChatMessageItem> messages) = await this.ReadHistoryAsync(roomId, 0, DefaultPageLimit, ct).ConfigureAwait(false);
         _failedLoads[roomId] = status != OpStatus.Ok;
         return status == OpStatus.Ok ? messages : [];
+    }
+
+    private int Closings()
+    {
+        lock (_lock)
+        {
+            return _closings;
+        }
     }
 }

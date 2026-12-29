@@ -327,6 +327,7 @@ internal static class ChatWireMapper
                 Topic = room.Topic,
                 LastSeq = room.LastSeq,
                 MemberCount = room.MemberCount,
+                IsDeleted = room.IsDeleted,
             };
         }
 

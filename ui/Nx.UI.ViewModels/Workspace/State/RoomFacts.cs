@@ -55,6 +55,7 @@ internal static class RoomFacts
         Of(static r => r.NotifyLevel, static (r, v) => r with { NotifyLevel = v }),
         Of(static r => r.IsSharingBlocked, static (r, v) => r with { IsSharingBlocked = v }),
         Of(static r => r.IsClosed, static (r, v) => r with { IsClosed = v }),
+        Of(static r => r.IsDeleted, static (r, v) => r with { IsDeleted = v }),
     ];
 
     public static ulong Changed(ConversationRoomItem before, ConversationRoomItem after)

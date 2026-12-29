@@ -27,6 +27,7 @@ public sealed partial class OverseeViewModel : ObservableObject
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
+    private readonly Action _close;
     private readonly ActionNotice _notice;
     private int _listing;
 
@@ -35,16 +36,19 @@ public sealed partial class OverseeViewModel : ObservableObject
         IWorkspaceSession session,
         LocalizationService localization,
         Action<IReadOnlyList<ConversationRoomItem>> apply,
+        Action close,
         ActionNotice notice)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(apply);
+        ArgumentNullException.ThrowIfNull(close);
         ArgumentNullException.ThrowIfNull(notice);
         _notice = notice;
         _session = session;
         _loc = localization;
         _apply = apply;
+        _close = close;
     }
 
     /// <summary>Raised after the rooms of a listing just opened are in the conversation list.</summary>
@@ -63,6 +67,16 @@ public sealed partial class OverseeViewModel : ObservableObject
     /// <summary>Localized status line: empty, denied or blank.</summary>
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
+
+    /// <summary>True while overseen rooms are in the conversation list: the entry closes the listing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EntryLabel))]
+    public partial bool IsOpen { get; internal set; }
+
+    /// <summary>Name of the entry: what pressing it does.</summary>
+    public string EntryLabel => this.IsOpen ? _loc.OverseeCloseLabel : _loc.OverseeEntryLabel;
+
+    internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.EntryLabel));
 
     /// <summary>Forgets the listing: the reloaded room list no longer holds its rooms, so there is no next page of it.</summary>
     internal void Forget()
@@ -83,11 +97,25 @@ public sealed partial class OverseeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void DismissStatus() => this.StatusText = string.Empty;
+    internal void DismissStatus() => this.StatusText = string.Empty;
 
-    /// <summary>Loads the audited room list and merges the rooms into the conversation list.</summary>
+    /// <summary>Opens the listing, or closes it while its rooms are in the conversation list.</summary>
     [RelayCommand]
-    public async Task OpenAsync(CancellationToken ct = default)
+    private Task ToggleAsync(CancellationToken ct)
+    {
+        if (!this.IsOpen)
+        {
+            return this.OpenAsync(ct);
+        }
+
+        // Forgotten first, so that a page still on its way is dropped.
+        this.Forget();
+        _close();
+        return Task.CompletedTask;
+    }
+
+    // Loads the audited room list and merges the rooms into the conversation list.
+    private async Task OpenAsync(CancellationToken ct)
     {
         if (!this.IsAvailable)
         {

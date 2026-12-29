@@ -233,6 +233,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomChannelBadge = ChannelPresentationTable.For(room.ExternalChannel).BadgeText;
         this.ShowsUnofficialChannelBadge = ChannelRiskPolicy.ShowsUnofficialBadge(room);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
+        this.IsOverseenRoomDeleted = room.IsDeleted;
         if (IsRestricted(room))
         {
             // Before the composer goes, and also from one restricted room to another, where nothing else changes.
@@ -324,6 +325,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.Board.Items.Clear();
         this.IsGroupOrChannel = false;
         this.IsOverseeReadOnly = false;
+        this.IsOverseenRoomDeleted = false;
         this.IsRoomClosed = false;
         this.IsPostingRestricted = false;
         this.CanManageActiveRoom = false;
@@ -750,6 +752,11 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [ObservableProperty]
     public partial bool IsOverseeReadOnly { get; set; }
 
+    /// <summary>True when the active overseen room was deleted.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OverseeBannerText))]
+    public partial bool IsOverseenRoomDeleted { get; private set; }
+
     partial void OnIsOverseeReadOnlyChanged(bool value)
     {
         _ = value;
@@ -781,5 +788,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     public bool HasSelectedRoom => this.ActiveRoomId != Guid.Empty;
 
     /// <summary>Localized audited Oversee banner text.</summary>
-    public string OverseeBannerText => _loc.Get("OverseeBannerText");
+    public string OverseeBannerText
+        => this.IsOverseenRoomDeleted
+            ? $"{_loc.OverseeDeletedRoom}. {_loc.Get("OverseeBannerText")}"
+            : _loc.Get("OverseeBannerText");
 }
