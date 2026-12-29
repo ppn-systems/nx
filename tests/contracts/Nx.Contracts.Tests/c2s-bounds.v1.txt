@@ -82,6 +82,7 @@ Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealStages.StageIds | array | const=8
 Nx.Contracts.Omnichannel.Deals.C2S.UpdateDeal.Need | chars | const=264
 Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage.Name | chars | const=104
 Nx.Contracts.Omnichannel.FollowUps.C2S.FinishFollowUp.NextNote | chars | const=264
+Nx.Contracts.Omnichannel.FollowUps.C2S.SetContactFollowUp.Note | chars | const=264
 Nx.Contracts.Omnichannel.FollowUps.C2S.SetFollowUp.Note | chars | const=264
 Nx.Contracts.Omnichannel.FriendRequests.C2S.FindChannelFriendByPhone.Phone | chars | const=24
 Nx.Contracts.Omnichannel.FriendRequests.C2S.SendChannelFriendRequest.Greeting | chars | const=184

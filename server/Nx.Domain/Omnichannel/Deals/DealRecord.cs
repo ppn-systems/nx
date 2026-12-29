@@ -33,7 +33,7 @@ public sealed record DealRecord
     /// <summary>Gets the member who opened the deal; <see langword="null"/> = the system.</summary>
     public Guid? OpenedBy { get; init; }
 
-    /// <summary>Gets the channel account the deal began on.</summary>
+    /// <summary>Gets the channel account the deal began on; empty for a customer without a conversation.</summary>
     public Guid ChannelAccountId { get; init; }
 
     /// <summary>Gets when the deal was opened.</summary>

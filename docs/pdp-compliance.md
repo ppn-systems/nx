@@ -85,6 +85,8 @@ A member with `compliance.export` asks for it from the customer's details in the
 
 It holds the contact's fields (birthday, e-mail address and gender included) and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. A recalled message is marked and keeps the text the server still holds, as in the member export. Left out: group conversations and channel account secrets.
 
+A deal or a follow-up of a customer with no conversation, such as one added by hand, is exported like the others, with no channel and an empty conversation, and erasure scrubs its note and need with the rest.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.

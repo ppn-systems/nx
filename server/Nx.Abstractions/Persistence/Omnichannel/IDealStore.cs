@@ -33,7 +33,9 @@ public interface IDealStore
 
     /// <summary>
     /// Opens a deal at the first step for a contact that is neither merged nor erased, on the channel account of
-    /// <paramref name="conversationId"/>, which must be a direct conversation of that contact.
+    /// <paramref name="conversationId"/>, which must be a direct conversation of that contact. An empty one names the contact
+    /// alone: the account is that of its newest direct conversation, none for a contact without a conversation, and a group
+    /// is <see cref="DealWriteStatus.NotFound"/>.
     /// </summary>
     Task<DealWriteResult> OpenAsync(OrganizationId organizationId, Guid contactId, Guid conversationId, MemberId by, DateTimeOffset now, CancellationToken ct = default);
 

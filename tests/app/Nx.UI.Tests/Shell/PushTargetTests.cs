@@ -61,6 +61,26 @@ public sealed class PushTargetTests
     }
 
     [Theory]
+    [InlineData(Room, true)]
+    [InlineData(null, false)]
+    [InlineData("00000000-0000-0000-0000-000000000000", false)]
+    public void Parse_ReadsTheCustomerPayload_OnlyWithAContact(string? contact, bool isTarget)
+    {
+        Dictionary<string, string?> values = new()
+        {
+            ["v"] = "1",
+            ["kind"] = "customer",
+            ["organization"] = Organization,
+            ["contact"] = contact,
+            ["reason"] = "11",
+        };
+
+        PushTarget? target = PushTarget.Parse(key => values.GetValueOrDefault(key));
+
+        Assert.Equal(isTarget ? new CustomerPushTarget(Guid.Parse(Organization), Guid.Parse(Room)) : null, target);
+    }
+
+    [Theory]
     [InlineData(null, "chat", Organization, Room)]
     [InlineData("2", "chat", Organization, Room)]
     [InlineData("1", null, Organization, Room)]

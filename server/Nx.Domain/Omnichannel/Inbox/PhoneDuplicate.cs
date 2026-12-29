@@ -6,5 +6,8 @@ using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel.Inbox;
 
-/// <summary>Another contact with the same phone number, and the newest conversation of it that the caller may see.</summary>
+/// <summary>
+/// Another contact with the same phone number, and the newest conversation of it that the caller may see. A contact
+/// with no conversation has <see cref="Guid.Empty"/> for the conversation and its account, and no channel.
+/// </summary>
 public sealed record PhoneDuplicate(Guid ContactId, string DisplayName, Guid ConversationId, Guid ChannelAccountId, ChannelKind ChannelKind);

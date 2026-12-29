@@ -386,8 +386,14 @@ public sealed class CustomerRecordScreen : IDisposable
         }
 
         Guid conversation = draft.IsMove && this.OpenTask is { } open ? open.ConversationId : _conversationId;
+        Guid contact = this.ContactId;
+        FollowUpDraft written = new(draft.Kind, note, due, draft.MemberId);
+        // A task of a customer without a conversation is moved by naming the customer.
         if (!await this.WriteTaskAsync(
-            client => client.SetFollowUpAsync(conversation, new FollowUpDraft(draft.Kind, note, due, draft.MemberId), ct), ct).ConfigureAwait(false))
+            client => conversation == Guid.Empty
+                ? client.SetContactFollowUpAsync(contact, written, ct)
+                : client.SetFollowUpAsync(conversation, written, ct),
+            ct).ConfigureAwait(false))
         {
             return false;
         }

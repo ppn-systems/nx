@@ -102,32 +102,36 @@ internal static class InboxQuerySql
 
     // $1 organization, $2 member, $3 apply visibility, $4 contact (a root), $5 limit. The other contacts with its phone
     // number, found through ix_omni_contact_phone_digits; the stored number is already normalized. Eight digits is the
-    // shortest number VietnamesePhoneDetector stores. The conversation of each is the newest one the member may see, and a
-    // contact with none is not told of.
+    // shortest number VietnamesePhoneDetector stores. A contact is told of when the member may see it, with the newest
+    // conversation they may see, or with none when it has none.
     internal const string ListPhoneDuplicates = $"""
-        SELECT o.id, o.display_name, v.id, v.channel_account_id, a.channel_kind
+        SELECT ct.id, ct.display_name,
+               COALESCE(v.id, '00000000-0000-0000-0000-000000000000'::uuid),
+               COALESCE(v.channel_account_id, '00000000-0000-0000-0000-000000000000'::uuid),
+               COALESCE(a.channel_kind, 0::smallint)
         FROM omni_contact AS me
-        JOIN omni_contact AS o
-          ON o.organization_id = $1 AND o.phone_digits = me.phone_digits AND o.id <> me.id
-        JOIN LATERAL (
+        JOIN omni_contact AS ct
+          ON ct.organization_id = $1 AND ct.phone_digits = me.phone_digits AND ct.id <> me.id
+        LEFT JOIN LATERAL (
             SELECT c.id, c.channel_account_id, c.last_message_at
             FROM omni_conversation AS c
             {ConversationVisibilitySqlColumns.RoutingJoin}
-            WHERE c.organization_id = $1 AND c.contact_id = o.id
+            WHERE c.organization_id = $1 AND c.contact_id = ct.id
               AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
             ORDER BY c.last_message_at DESC NULLS LAST, c.id
             LIMIT 1
         ) AS v ON true
-        JOIN omni_channel_account AS a
+        LEFT JOIN omni_channel_account AS a
           ON a.organization_id = $1 AND a.id = v.channel_account_id
         WHERE me.organization_id = $1 AND me.id = $4
           AND length(me.phone_digits) >= 8
-          AND o.merged_into_id IS NULL
-          AND o.erased_at IS NULL
+          AND ct.merged_into_id IS NULL
+          AND ct.erased_at IS NULL
+          AND (NOT $3::boolean OR {ContactVisibilitySqlColumns.VisibleContact})
           AND NOT EXISTS (
               SELECT 1 FROM omni_conversation AS g
-              WHERE g.organization_id = $1 AND g.contact_id IN (me.id, o.id) AND g.kind = {ChannelConversationKindGroup})
-        ORDER BY v.last_message_at DESC NULLS LAST, o.id
+              WHERE g.organization_id = $1 AND g.contact_id IN (me.id, ct.id) AND g.kind = {ChannelConversationKindGroup})
+        ORDER BY v.last_message_at DESC NULLS LAST, ct.id
         LIMIT $5;
         """;
 

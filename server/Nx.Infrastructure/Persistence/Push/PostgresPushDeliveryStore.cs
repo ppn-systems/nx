@@ -101,6 +101,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
                         Reason = (NotificationReason)claimed.GetInt16(5),
                         Attempts = claimed.GetInt16(6),
                         ConversationId = await claimed.IsDBNullAsync(7, ct).ConfigureAwait(false) ? Guid.Empty : claimed.GetGuid(7),
+                        ContactId = await claimed.IsDBNullAsync(8, ct).ConfigureAwait(false) ? Guid.Empty : claimed.GetGuid(8),
                     });
                 }
             }

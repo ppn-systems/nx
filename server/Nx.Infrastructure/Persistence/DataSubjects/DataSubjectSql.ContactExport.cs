@@ -72,19 +72,21 @@ internal static partial class DataSubjectSql
         """;
 
     internal const string ListExportContactDeals = """
-        SELECT d.id, d.contact_id, s.name, a.channel_kind, d.need, d.amount, d.outcome, d.lost_reason,
+        SELECT d.id, d.contact_id, s.name, COALESCE(a.channel_kind, 0::smallint), d.need, d.amount, d.outcome, d.lost_reason,
                d.opened_at, d.changed_at, d.closed_at
         FROM omni_deal d
         JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id
-        JOIN omni_channel_account a ON a.organization_id = d.organization_id AND a.id = d.channel_account_id
-        WHERE d.organization_id = $1 AND s.organization_id = $1 AND a.organization_id = $1
+        LEFT JOIN omni_channel_account a
+               ON a.organization_id = $1 AND a.organization_id = d.organization_id AND a.id = d.channel_account_id
+        WHERE d.organization_id = $1 AND s.organization_id = $1
           AND d.contact_id = ANY($2::uuid[]) AND d.id > $3::uuid
         ORDER BY d.id
         LIMIT $4;
         """;
 
     internal const string ListExportContactFollowUps = """
-        SELECT id, contact_id, conversation_id, kind, note, due_at, created_at, fired_at, done_at, cancelled_at
+        SELECT id, contact_id, COALESCE(conversation_id, '00000000-0000-0000-0000-000000000000'::uuid),
+               kind, note, due_at, created_at, fired_at, done_at, cancelled_at
         FROM omni_follow_up
         WHERE organization_id = $1 AND contact_id = ANY($2::uuid[]) AND id > $3::uuid
         ORDER BY id

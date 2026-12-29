@@ -19,7 +19,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// Handles the follow-up packets (<c>0x40B0–0x40B6</c>). Handlers with a typed reply carry no
+/// Handles the follow-up packets (<c>0x40B0–0x40B8</c>). Handlers with a typed reply carry no
 /// <c>[RequirePermission]</c>: the service enforces the node and replies with the typed packet carrying <c>Forbidden</c>.
 /// Notes are never logged.
 /// </summary>
@@ -136,6 +136,32 @@ public sealed class OmnichannelFollowUpHandlers
             _registry,
             (_service, followUpId, version),
             static (rc, state, ct) => state._service.CancelAsync(rc, state.followUpId, state.version, ct));
+    }
+
+    /// <summary>Opcode <c>0x40B8</c>. Sets the follow-up of a customer named alone.</summary>
+    [PacketOpcode(OmnichannelOpCode.SetContactFollowUp)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleSetForContactAsync(IPacketContext<SetContactFollowUp> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        SetContactFollowUp packet = context.Packet;
+        Guid contactId = packet.ContactId;
+        (FollowUpKind Kind, string Note, long Due, Guid Member) asked =
+            (packet.Kind, packet.Note ?? string.Empty, packet.DueAtUnixMs, packet.MemberId);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, contactId, asked),
+            static (rc, state, ct) => state._service.SetForContactAsync(rc, state.contactId, Read(state.asked), ct),
+            static (SetFollowUpReply reply, FollowUpResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.FollowUp = OmnichannelWireMapper.ToWire(state.Status == OpStatus.Ok ? state.Open : null);
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     private static FollowUpRequest Read((FollowUpKind Kind, string Note, long Due, Guid Member) asked)

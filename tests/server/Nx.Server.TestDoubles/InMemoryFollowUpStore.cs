@@ -85,6 +85,28 @@ public sealed class InMemoryFollowUpStore : IFollowUpStore
     }
 
     /// <inheritdoc />
+    /// <remarks>It knows no contacts, so it takes any contact that has no conversation.</remarks>
+    public Task<FollowUpWrite> SetForContactAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        FollowUpInput input,
+        MemberId createdBy,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        if (_conversations.SnapshotConversations(organizationId).Any(c => c.ContactId == contactId))
+        {
+            return Task.FromResult(new FollowUpWrite(OpStatus.Conflict, contactId, null));
+        }
+
+        lock (_gate)
+        {
+            _ = this.OpenOf(organizationId, contactId) is { } open && Close(open);
+            return Task.FromResult(new FollowUpWrite(OpStatus.Ok, contactId, this.Add(organizationId, contactId, Guid.Empty, input, createdBy, now)));
+        }
+    }
+
+    /// <inheritdoc />
     public Task<FollowUpWrite> FinishAsync(
         OrganizationId organizationId,
         Guid followUpId,

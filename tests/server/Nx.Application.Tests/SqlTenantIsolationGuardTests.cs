@@ -296,7 +296,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         string sql = InboxQuerySql.ListPhoneDuplicates;
 
         Assert.Contains("me.organization_id = $1", sql, StringComparison.Ordinal);
-        Assert.Contains("ON o.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("ON ct.organization_id = $1", sql, StringComparison.Ordinal);
         Assert.Contains("c.organization_id = $1", sql, StringComparison.Ordinal);
         Assert.Contains("ON a.organization_id = $1", sql, StringComparison.Ordinal);
         Assert.Contains("g.organization_id = $1", sql, StringComparison.Ordinal);

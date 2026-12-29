@@ -22,6 +22,8 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>PostgreSQL <see cref="IFollowUpStore"/> under forced row-level security.</summary>
 public sealed class PostgresFollowUpStore : IFollowUpStore
 {
+    private const int MaxWriteAttempts = 4;
+
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresFollowUpStore"/>.</summary>
@@ -105,6 +107,42 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
     }
 
     /// <inheritdoc />
+    public async Task<FollowUpWrite> SetForContactAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        FollowUpInput input,
+        MemberId createdBy,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            if (!await LockContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false))
+            {
+                return Refused(OpStatus.NotFound);
+            }
+
+            using (NpgsqlCommand has = Command(session, FollowUpSql.HasConversation, organizationId, contactId))
+            {
+                if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+                {
+                    return Refused(OpStatus.Conflict);
+                }
+            }
+
+            using (NpgsqlCommand cancel = Command(session, FollowUpSql.CancelOpenOfContact, organizationId, contactId, now))
+            {
+                _ = await cancel.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            FollowUpRecord made = await InsertAsync(session, organizationId, contactId, Guid.Empty, input, createdBy, now, ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new FollowUpWrite(OpStatus.Ok, made.ContactId, made);
+        }
+    }
+
+    /// <inheritdoc />
     public Task<FollowUpWrite> FinishAsync(
         OrganizationId organizationId,
         Guid followUpId,
@@ -165,7 +203,17 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
             }
 
-            if (followUp is null || await LockConversationAsync(session, organizationId, followUp.ConversationId, ct).ConfigureAwait(false) is null)
+            if (followUp is null)
+            {
+                return null;
+            }
+
+            // The locks a writer takes first: the conversation, or without one the contact.
+            FollowUpRecord seen = followUp;
+            bool held = seen.ConversationId == Guid.Empty
+                ? await LockContactAsync(session, organizationId, seen.ContactId, ct).ConfigureAwait(false)
+                : await LockConversationAsync(session, organizationId, seen.ConversationId, ct).ConfigureAwait(false) is not null;
+            if (!held)
             {
                 return null;
             }
@@ -175,7 +223,8 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 followUp = await FollowUpSessionQueries.ReadOneAsync(claim, ct).ConfigureAwait(false);
             }
 
-            if (followUp is null)
+            // A merge that gave it a conversation meanwhile: the next pass takes the locks of where it is now.
+            if (followUp is null || followUp.ConversationId != seen.ConversationId)
             {
                 return null;
             }
@@ -183,15 +232,25 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             (bool tell, bool hasDevice) = await ReadRecipientAsync(session, organizationId, followUp, now, ct).ConfigureAwait(false);
             if (tell && hasDevice)
             {
-                using NpgsqlCommand push = Command(
-                    session,
-                    CustomerPushSql.InsertPush,
-                    organizationId,
-                    followUp.ConversationId,
-                    now,
-                    new[] { Guid.CreateVersion7() },
-                    new[] { followUp.MemberId },
-                    (short)NotificationReason.FollowUpDue);
+                using NpgsqlCommand push = followUp.ConversationId == Guid.Empty
+                    ? Command(
+                        session,
+                        CustomerPushSql.InsertContactPush,
+                        organizationId,
+                        followUp.ContactId,
+                        now,
+                        Guid.CreateVersion7(),
+                        followUp.MemberId,
+                        (short)NotificationReason.FollowUpDue)
+                    : Command(
+                        session,
+                        CustomerPushSql.InsertPush,
+                        organizationId,
+                        followUp.ConversationId,
+                        now,
+                        new[] { Guid.CreateVersion7() },
+                        new[] { followUp.MemberId },
+                        (short)NotificationReason.FollowUpDue);
                 _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -205,7 +264,8 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         }
     }
 
-    // Finish and cancel. The conversation lock holds back a merge, so the contact read after it stays the right one.
+    // Finish and cancel. The conversation lock holds back a merge, so the contact read after it stays the right one. Without a
+    // conversation the contact lock does, and a merge that came first starts the write over.
     private async Task<FollowUpWrite> CloseAsync(
         OrganizationId organizationId,
         Guid followUpId,
@@ -216,62 +276,94 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         DateTimeOffset now,
         CancellationToken ct)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
+        for (int attempt = 0; attempt < MaxWriteAttempts; attempt++)
         {
-            FollowUpRecord? followUp;
-            using (NpgsqlCommand read = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+            OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+            await using (session.ConfigureAwait(false))
             {
-                followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
-            }
+                FollowUpRecord? followUp;
+                using (NpgsqlCommand read = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+                {
+                    followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
+                }
 
-            if (followUp is null)
-            {
-                return Refused(OpStatus.NotFound);
-            }
+                if (followUp is null)
+                {
+                    return Refused(OpStatus.NotFound);
+                }
 
-            // The next one may point at another conversation of the contact. It is held before the contact, and the two in
-            // id order as a merge takes them: a message being stored on it holds it and then wants the contact.
-            Guid other = following is { } next && next.ConversationId != followUp.ConversationId ? next.ConversationId : Guid.Empty;
-            bool otherFirst = other != Guid.Empty && other.CompareTo(followUp.ConversationId) < 0;
-            if (otherFirst)
-            {
-                await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
-            }
+                // The next one may point at another conversation of the contact. It is held before the contact, and the two
+                // in id order as a merge takes them: a message being stored on it holds it and then wants the contact.
+                Guid other = following is { } next && next.ConversationId != followUp.ConversationId ? next.ConversationId : Guid.Empty;
+                Guid contactId = followUp.ContactId;
+                if (followUp.ConversationId == Guid.Empty)
+                {
+                    if (other != Guid.Empty)
+                    {
+                        await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
+                    }
 
-            if (await LockConversationAsync(session, organizationId, followUp.ConversationId, ct).ConfigureAwait(false) is not { } conversation)
-            {
-                return Refused(OpStatus.NotFound);
-            }
+                    bool writable = await LockContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
+                    using (NpgsqlCommand again = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+                    {
+                        FollowUpRecord? held = await FollowUpSessionQueries.ReadOneAsync(again, ct).ConfigureAwait(false);
+                        if (held is null || held.ContactId != contactId || held.ConversationId != Guid.Empty)
+                        {
+                            continue;
+                        }
+                    }
 
-            if (other != Guid.Empty && !otherFirst)
-            {
-                await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
-            }
+                    if (!writable)
+                    {
+                        return Refused(OpStatus.NotFound);
+                    }
+                }
+                else
+                {
+                    bool otherFirst = other != Guid.Empty && other.CompareTo(followUp.ConversationId) < 0;
+                    if (otherFirst)
+                    {
+                        await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
+                    }
 
-            if (!await LockContactAsync(session, organizationId, conversation.ContactId, ct).ConfigureAwait(false))
-            {
-                return Refused(OpStatus.NotFound);
-            }
+                    if (await LockConversationAsync(session, organizationId, followUp.ConversationId, ct).ConfigureAwait(false) is not { } conversation)
+                    {
+                        return Refused(OpStatus.NotFound);
+                    }
 
-            int written;
-            using (NpgsqlCommand close = Command(session, statement, organizationId, parameters))
-            {
-                written = await close.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+                    if (other != Guid.Empty && !otherFirst)
+                    {
+                        await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
+                    }
 
-            if (written == 0)
-            {
-                using NpgsqlCommand open = Command(session, FollowUpSql.GetOpen, organizationId, conversation.ContactId);
-                return new FollowUpWrite(OpStatus.Stale, conversation.ContactId, await FollowUpSessionQueries.ReadOneAsync(open, ct).ConfigureAwait(false));
-            }
+                    contactId = conversation.ContactId;
+                    if (!await LockContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false))
+                    {
+                        return Refused(OpStatus.NotFound);
+                    }
+                }
 
-            FollowUpRecord? made = following is { } input
-                ? await InsertAsync(session, organizationId, conversation.ContactId, input.ConversationId == Guid.Empty ? followUp.ConversationId : input.ConversationId, input, by, now, ct).ConfigureAwait(false)
-                : null;
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return new FollowUpWrite(OpStatus.Ok, conversation.ContactId, made);
+                int written;
+                using (NpgsqlCommand close = Command(session, statement, organizationId, parameters))
+                {
+                    written = await close.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                if (written == 0)
+                {
+                    using NpgsqlCommand open = Command(session, FollowUpSql.GetOpen, organizationId, contactId);
+                    return new FollowUpWrite(OpStatus.Stale, contactId, await FollowUpSessionQueries.ReadOneAsync(open, ct).ConfigureAwait(false));
+                }
+
+                FollowUpRecord? made = following is { } input
+                    ? await InsertAsync(session, organizationId, contactId, input.ConversationId == Guid.Empty ? followUp.ConversationId : input.ConversationId, input, by, now, ct).ConfigureAwait(false)
+                    : null;
+                await session.CommitAsync(ct).ConfigureAwait(false);
+                return new FollowUpWrite(OpStatus.Ok, contactId, made);
+            }
         }
+
+        throw new InvalidOperationException("The follow-up kept moving while it was changed.");
     }
 
     private static async Task<(Guid ContactId, bool Direct)?> LockConversationAsync(
@@ -316,7 +408,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             organizationId,
             Guid.CreateVersion7(),
             contactId,
-            conversationId,
+            conversationId == Guid.Empty ? DBNull.Value : conversationId,
             (short)input.Kind,
             input.Note,
             input.DueAt,
@@ -326,7 +418,8 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         return (await FollowUpSessionQueries.ReadOneAsync(cmd, ct).ConfigureAwait(false))!;
     }
 
-    // Whether the member may be told: active, may read customer conversations, and may see this one.
+    // Whether the member may be told: active, may read customer conversations, and may see this one, or without one the
+    // contact.
     private static async Task<(bool Tell, bool HasDevice)> ReadRecipientAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
@@ -334,12 +427,16 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         DateTimeOffset now,
         CancellationToken ct)
     {
+        bool direct = followUp.ConversationId != Guid.Empty;
         OrganizationRole role;
         OrganizationCapabilities capabilities;
-        Guid[] assignees;
-        VisibilityMode visibility;
+        Guid[] assignees = [];
+        VisibilityMode visibility = VisibilityMode.AssignedOnly;
+        bool seesContact = false;
         bool hasDevice;
-        using (NpgsqlCommand cmd = Command(session, FollowUpSql.GetRecipient, organizationId, followUp.ConversationId, followUp.MemberId))
+        using (NpgsqlCommand cmd = direct
+            ? Command(session, FollowUpSql.GetRecipient, organizationId, followUp.ConversationId, followUp.MemberId)
+            : Command(session, FollowUpSql.GetContactRecipient, organizationId, followUp.MemberId, followUp.ContactId))
         {
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -351,9 +448,17 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
 
                 role = (OrganizationRole)reader.GetInt16(0);
                 capabilities = (OrganizationCapabilities)reader.GetInt32(1);
-                assignees = await reader.GetFieldValueAsync<Guid[]>(2, ct).ConfigureAwait(false);
-                visibility = (VisibilityMode)(byte)reader.GetInt16(3);
-                hasDevice = reader.GetBoolean(4);
+                if (direct)
+                {
+                    assignees = await reader.GetFieldValueAsync<Guid[]>(2, ct).ConfigureAwait(false);
+                    visibility = (VisibilityMode)(byte)reader.GetInt16(3);
+                    hasDevice = reader.GetBoolean(4);
+                }
+                else
+                {
+                    seesContact = reader.GetBoolean(2);
+                    hasDevice = reader.GetBoolean(3);
+                }
             }
         }
 
@@ -362,7 +467,9 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             .ConfigureAwait(false);
         bool tell = permissions is not null
             && permissions.HasPermission(Permissions.OmnichannelConversationRead)
-            && VisibilityPolicy.CanSee(visibility, permissions.HasPermission(Permissions.OmnichannelConversationAssign), assignees, followUp.MemberId);
+            && (direct
+                ? VisibilityPolicy.CanSee(visibility, permissions.HasPermission(Permissions.OmnichannelConversationAssign), assignees, followUp.MemberId)
+                : seesContact || permissions.HasPermission(Permissions.OmnichannelConversationAssign));
         return (tell, hasDevice);
     }
 

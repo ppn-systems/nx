@@ -40,6 +40,23 @@ public sealed class FollowUpPushPayloadTests
         Assert.Equal(["1", "conversation", Organization, Conversation, "10"], message.Data.Select(static p => p.Value));
     }
 
+    // A customer without a conversation is named by the contact id alone, with the same fixed text.
+    [Theory]
+    [InlineData("vi-VN", "Đã đến giờ chăm sóc khách hàng")]
+    [InlineData("en-US", "A customer follow-up is due")]
+    public void TheMessageAboutACustomerWithoutAConversation_HoldsTheContactIdAndTheReason(string locale, string body)
+    {
+        Guid contact = Guid.CreateVersion7();
+
+        PushMessage message = PushPayloadBuilder.Build(
+            Samples.Entry(NotificationReason.FollowUpDue) with { ConversationId = Guid.Empty, ContactId = contact }, locale);
+
+        Assert.Equal(("Nx", body), (message.Title, message.Body));
+        Assert.Equal(["v", "kind", "organization", "contact", "reason"], message.Data.Select(static p => p.Key));
+        Assert.Equal(["1", "customer", Organization, contact.ToString("D"), "10"], message.Data.Select(static p => p.Value));
+        Assert.All(message.Data, static p => Assert.Contains(p.Key, PushPayloadBuilder.AllowedKeys));
+    }
+
     [Fact]
     public async Task Fcm_SendsNothingElse()
     {

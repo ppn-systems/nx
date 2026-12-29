@@ -81,7 +81,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     public event Func<Guid, Task>? ChannelOpened;
 
     /// <summary>Raised when the name of a customer with the same number is tapped, with its conversation.</summary>
-    public event Func<Guid, Task>? DuplicateOpened;
+    public event Func<PhoneDuplicateItem, Task>? DuplicateOpened;
 
     /// <summary>Raised after the omnichannel rights changed.</summary>
     public event Action? PermissionsChanged;
@@ -749,7 +749,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _session,
         _loc,
         () => this.CanMergeCustomer,
-        roomId => this.DuplicateOpened?.Invoke(roomId) ?? Task.CompletedTask,
+        duplicate => this.DuplicateOpened?.Invoke(duplicate) ?? Task.CompletedTask,
         this.OmnichannelMerge);
 
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>

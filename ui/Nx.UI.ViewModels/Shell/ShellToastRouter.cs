@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading.Tasks;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
@@ -113,25 +114,28 @@ public sealed class ShellToastRouter
 
     /// <summary>Announces that a customer task became due, under the same rules as a message.</summary>
     /// <param name="scopeKey">The scope that received it.</param>
-    /// <param name="roomId">The customer's conversation.</param>
+    /// <param name="roomId">The customer's conversation, or <see cref="Guid.Empty"/> for a customer without one.</param>
+    /// <param name="contactId">The customer.</param>
     /// <param name="customer">The customer's name.</param>
     /// <param name="kind">The kind of task.</param>
-    public void NotifyDueTask(string scopeKey, Guid roomId, string customer, string kind)
+    public void NotifyDueTask(string scopeKey, Guid roomId, Guid contactId, string customer, string kind)
     {
         if (_settings.EnableNotifications && this.Native is { } native)
         {
-            native.NotifyDueTask(scopeKey, roomId, customer, kind);
+            native.NotifyDueTask(scopeKey, roomId, contactId, customer, kind);
             return;
         }
 
-        if (this.Announces(scopeKey, roomId))
+        // Without a conversation there is no room that could be on screen: the contact stands in, and matches none.
+        if (this.Announces(scopeKey, roomId == Guid.Empty ? contactId : roomId))
         {
             _toast.ShowArrival(
                 scopeKey,
                 roomId,
                 _loc.Get("CareDueTitle"),
                 _loc.Format("CareDueTextFormat", customer, kind),
-                playSound: _settings.EnableNotificationSound);
+                playSound: _settings.EnableNotificationSound,
+                open: roomId != Guid.Empty ? null : () => _active()?.ShowCustomerRecordAsync(contactId) ?? Task.CompletedTask);
         }
     }
 

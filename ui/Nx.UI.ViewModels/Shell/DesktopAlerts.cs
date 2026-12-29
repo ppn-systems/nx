@@ -138,12 +138,15 @@ internal sealed class DesktopAlerts
 
     /// <summary>Raises the notification of a customer task that became due, one of its own like a reminder's.</summary>
     /// <param name="scopeKey">The scope that received it.</param>
-    /// <param name="roomId">The customer's conversation.</param>
+    /// <param name="roomId">The customer's conversation, or <see cref="Guid.Empty"/> for a customer without one.</param>
+    /// <param name="contactId">The customer.</param>
     /// <param name="customer">The customer's name.</param>
     /// <param name="kind">The kind of task.</param>
-    public void NotifyDueTask(string scopeKey, Guid roomId, string customer, string kind)
+    public void NotifyDueTask(string scopeKey, Guid roomId, Guid contactId, string customer, string kind)
     {
-        if (this.AlertOf(scopeKey, roomId, AlertKind.Task) is var (alert, _))
+        // Each customer without a conversation has a notification of its own.
+        (Guid id, AlertKind of) = roomId == Guid.Empty ? (contactId, AlertKind.RecordTask) : (roomId, AlertKind.Task);
+        if (this.AlertOf(scopeKey, id, of) is var (alert, _))
         {
             this.Show(alert, NameOrBrand(customer), _loc.Format("CareDueTextFormat", _loc.Get("CareDueTitle"), kind));
         }
@@ -159,8 +162,8 @@ internal sealed class DesktopAlerts
         if (!_alerts.TryGetValue((scopeKey, roomId, kind), out Alert? alert))
         {
             // A task names a customer's conversation, which the list may not hold; a tap then asks for it.
-            PushTarget target = kind == AlertKind.Task
-                ? new ConversationPushTarget(subject.OrganizationId, roomId)
+            PushTarget target = kind == AlertKind.Task ? new ConversationPushTarget(subject.OrganizationId, roomId)
+                : kind == AlertKind.RecordTask ? new CustomerPushTarget(subject.OrganizationId, roomId)
                 : new RoomPushTarget(subject.OrganizationId, roomId);
             alert = new Alert(_notifier.Create(), target);
             _alerts.Add((scopeKey, roomId, kind), alert);
@@ -211,6 +214,9 @@ internal sealed class DesktopAlerts
         Message,
         Reminder,
         Task,
+
+        // A task of a customer without a conversation, held by the contact's id.
+        RecordTask,
     }
 
     private sealed class Alert(IDesktopNotification notification, PushTarget target)

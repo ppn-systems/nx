@@ -19,7 +19,8 @@ public sealed record FollowUpList(FollowUpRecord? Open, IReadOnlyList<FollowUpRe
 /// <summary>Result of a follow-up write.</summary>
 /// <param name="Status">
 /// <see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown, of another organization, or an erased customer),
-/// <see cref="OpStatus.Invalid"/> (a group conversation) or <see cref="OpStatus.Stale"/> (no longer open at that version).
+/// <see cref="OpStatus.Invalid"/> (a group conversation), <see cref="OpStatus.Stale"/> (no longer open at that version) or
+/// <see cref="OpStatus.Conflict"/> (<see cref="IFollowUpStore.SetForContactAsync"/> only).
 /// </param>
 /// <param name="ContactId">The contact whose open follow-up this is about; empty for a refusal that found none.</param>
 /// <param name="Open">The open follow-up after the call; after <see cref="OpStatus.Ok"/> or <see cref="OpStatus.Stale"/> only.</param>
@@ -46,6 +47,18 @@ public interface IFollowUpStore
     Task<FollowUpWrite> SetAsync(
         OrganizationId organizationId,
         Guid conversationId,
+        FollowUpInput input,
+        MemberId createdBy,
+        DateTimeOffset now,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Makes the open follow-up of a contact without any conversation and cancels the one that was open, in one
+    /// transaction. <see cref="OpStatus.Conflict"/> when the contact has a conversation: the follow-up belongs in it.
+    /// </summary>
+    Task<FollowUpWrite> SetForContactAsync(
+        OrganizationId organizationId,
+        Guid contactId,
         FollowUpInput input,
         MemberId createdBy,
         DateTimeOffset now,
@@ -85,7 +98,7 @@ public interface IFollowUpStore
 
     /// <summary>
     /// Fires one due follow-up: stamps it and, in the same transaction, queues the push for its member. A member who is
-    /// not active or may not read the conversation gets none. Returns the follow-up only when its member is to be told;
+    /// not active or may not see the conversation, or without one the contact, gets none. Returns the follow-up only when its member is to be told;
     /// <see langword="null"/> also when it is no longer open and due, so two passes fire it once.
     /// </summary>
     Task<FollowUpRecord?> FireAsync(OrganizationId organizationId, Guid followUpId, DateTimeOffset now, CancellationToken ct = default);

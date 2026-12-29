@@ -78,6 +78,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
         Guid contactId,
         FollowUpRecord? open,
         IReadOnlyList<ConversationSummary> conversations,
+        Guid addedBy,
         CancellationToken ct = default)
     {
         lock (_gate)

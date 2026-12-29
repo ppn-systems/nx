@@ -70,15 +70,9 @@ public sealed class PostgresDealStore : IDealStore
                 return new DealWriteResult(DealWriteStatus.NotFound, null);
             }
 
-            Guid accountId;
-            using (NpgsqlCommand find = DealSessionQueries.Command(session, DealSql.FindDirectConversationAccount, organizationId.Value, conversationId, contactId))
+            if (await FindAccountAsync(session, organizationId, contactId, conversationId, ct).ConfigureAwait(false) is not { } accountId)
             {
-                if (await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is not Guid found)
-                {
-                    return new DealWriteResult(DealWriteStatus.NotFound, null);
-                }
-
-                accountId = found;
+                return new DealWriteResult(DealWriteStatus.NotFound, null);
             }
 
             await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
@@ -246,6 +240,35 @@ public sealed class PostgresDealStore : IDealStore
                 return new DealWriteResult(DealWriteStatus.Ok, reopened);
             },
             ct);
+
+    // The account a new deal of the locked contact begins on: that of the named direct conversation, or without one that of
+    // the contact's newest direct conversation, and Guid.Empty for a contact without any. Null when there is no such
+    // conversation, and for a group.
+    private static async Task<Guid?> FindAccountAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid contactId,
+        Guid conversationId,
+        CancellationToken ct)
+    {
+        if (conversationId != Guid.Empty)
+        {
+            using NpgsqlCommand find = DealSessionQueries.Command(session, DealSql.FindDirectConversationAccount, organizationId.Value, conversationId, contactId);
+            return await find.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
+        }
+
+        using NpgsqlCommand newest = DealSessionQueries.Command(session, DealSql.FindContactAccount, organizationId.Value, contactId);
+        NpgsqlDataReader reader = await newest.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return Guid.Empty;
+            }
+
+            return reader.GetBoolean(1) ? reader.GetGuid(0) : null;
+        }
+    }
 
     private static async Task<(bool Merged, bool Erased)?> LockContactAsync(
         OrganizationDbSession session,

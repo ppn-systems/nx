@@ -114,14 +114,15 @@ public sealed class MessagingService : FirebaseMessagingService
         }
     }
 
-    // One per organization and room, the same in every process: notifications must not overwrite each other's target.
+    // One per organization and room or customer, the same in every process: notifications must not overwrite each other's target.
     private static int RequestCode(IDictionary<string, string> data)
     {
         _ = data.TryGetValue("organization", out string? organization);
         _ = data.TryGetValue("room", out string? room);
+        _ = data.TryGetValue("contact", out string? contact);
 
         int code = 0;
-        foreach (char c in string.Concat(organization, "/", room))
+        foreach (char c in string.Concat(organization, "/", room, contact))
         {
             code = unchecked((31 * code) + c);
         }

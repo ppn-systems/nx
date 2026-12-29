@@ -356,6 +356,7 @@ public sealed class InboundMessageFanOutTests
                 Arg.Is<IReadOnlyList<DealRecord>>(d => d.Count == 1 && d[0].Id == deal.Id),
                 Arg.Any<IReadOnlyList<ConversationSummary>>(),
                 true,
+                Arg.Any<Guid>(),
                 Arg.Any<CancellationToken>())
             .ConfigureAwait(true);
         Assert.Empty(this._logger.Entries);
