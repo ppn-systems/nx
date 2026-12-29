@@ -30,6 +30,8 @@ Nx.Contracts.Omnichannel.Contacts.ContactWire | 0:ContactId:Guid | 1:DisplayName
 Nx.Contracts.Omnichannel.Contacts.PhoneDuplicateWire | 0:ContactId:Guid | 1:DisplayName:String | 2:ConversationId:Guid | 3:ChannelAccountId:Guid | 4:ChannelKind:ChannelKind
 Nx.Contracts.Omnichannel.Conversations.ConversationWire | 0:ConversationId:Guid | 1:ChannelAccountId:Guid | 2:Channel:ChannelKind | 3:ContactId:Guid | 4:ContactDisplayName:String | 5:ContactAvatarObjectId:Guid | 6:State:ConversationState | 7:LastSeq:Int64 | 8:LastReadSeq:Int64 | 9:UnreadCount:Int32 | 10:LastMessageAtUnixMs:Int64 | 11:LastMessagePreview:String | 12:AssigneeMemberIds:Guid[] | 13:TagIds:Guid[] | 14:Kind:ChannelConversationKind | 15:GroupMemberCount:Int32 | 16:Pinned:Boolean | 17:MutedUntilUnixMs:Int64 | 18:ManualUnread:Boolean | 19:ReplyDeadlineAtUnixMs:Int64 | 20:LastModSeq:Int64 | 21:OpenDealStageId:Guid | 22:FollowUpDueAtUnixMs:Int64
 Nx.Contracts.Omnichannel.Conversations.GroupParticipantWire | 0:ProviderUserId:String | 1:DisplayName:String | 2:LastMessageAtUnixMs:Int64
+Nx.Contracts.Omnichannel.Customers.CustomerBookRowWire | 0:ContactId:Guid | 1:DisplayName:String | 2:MaskedPhone:String | 3:ChannelKinds:ChannelKind[] | 4:StageId:Guid | 5:TagIds:Guid[] | 6:AssigneeMemberIds:Guid[] | 7:TimesBought:Int32 | 8:LastPurchaseAtUnixMs:Int64 | 9:LastMessageAtUnixMs:Int64 | 10:AddedAtUnixMs:Int64 | 11:ConversationId:Guid
+Nx.Contracts.Omnichannel.Customers.CustomerDetailsWire | 0:Version:Int64 | 1:BirthDay:Byte | 2:BirthMonth:Byte | 3:BirthYear:Int16 | 4:Email:String | 5:Gender:MemberGender
 Nx.Contracts.Omnichannel.Customers.CustomerStageTotalWire | 0:StageId:Guid | 1:OpenDeals:Int32 | 2:Amount:Int64
 Nx.Contracts.Omnichannel.Customers.CustomerWire | 0:ContactId:Guid | 1:DisplayName:String | 2:ConversationId:Guid | 3:ChannelKind:ChannelKind | 4:AssigneeMemberIds:Guid[] | 5:LastMessageAtUnixMs:Int64 | 6:Deal:DealWire | 7:FollowUp:FollowUpWire
 Nx.Contracts.Omnichannel.Deals.DealStageWire | 0:StageId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:SortOrder:Int32 | 4:IsArchived:Boolean
@@ -92,6 +94,8 @@ enum Nx.Contracts.Omnichannel.Conversations.ConversationHistoryLoadState : Byte 
 enum Nx.Contracts.Omnichannel.Conversations.ConversationMarkerKind : Byte | Pin=1 | Mute=2 | ManualUnread=3
 enum Nx.Contracts.Omnichannel.Conversations.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
 enum Nx.Contracts.Omnichannel.Conversations.InboxPhoneFilter : Byte | Any=0 | WithPhone=1 | WithoutPhone=2
+enum Nx.Contracts.Omnichannel.Customers.CustomerBookOrder : Byte | LastMessage=0 | Name=1 | TimesBought=2 | LastPurchase=3 | Added=4
+enum Nx.Contracts.Omnichannel.Customers.CustomerBoughtFilter : Byte | Any=0 | Bought=1 | NotBought=2
 enum Nx.Contracts.Omnichannel.Customers.CustomerListFilter : Byte | All=0 | Overdue=1 | Today=2 | WithoutFollowUp=3
 enum Nx.Contracts.Omnichannel.Deals.DealLostReason : Byte | None=0 | Price=1 | NotNow=2 | BoughtElsewhere=3 | NoAnswer=4 | Other=5 | Merged=6
 enum Nx.Contracts.Omnichannel.Deals.DealOutcome : Byte | Open=0 | Won=1 | Lost=2

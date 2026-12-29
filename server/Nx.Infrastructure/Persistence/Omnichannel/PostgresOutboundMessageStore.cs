@@ -246,8 +246,12 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 }
             }
 
-            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
+            using (NpgsqlBatch append = new(session.Connection, session.Transaction))
             {
+                NpgsqlBatchCommand hold = new(MessageAppendSql.LockConversationContact);
+                Add(hold, organizationId.Value);
+                Add(hold, conversationId);
+                NpgsqlBatchCommand update = new(MessageAppendSql.UpdateConversationAfterMessage);
                 Add(update, organizationId.Value);
                 Add(update, conversationId);
                 Add(update, seq);
@@ -257,7 +261,9 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
                 Add(update, isOutbound);
                 Add(update, messageId);
                 Add(update, senderMemberId.Value);
-                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                append.BatchCommands.Add(hold);
+                append.BatchCommands.Add(update);
+                _ = await append.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
@@ -302,5 +308,8 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
     }
 
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

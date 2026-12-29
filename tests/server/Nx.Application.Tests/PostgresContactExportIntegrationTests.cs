@@ -201,9 +201,15 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
                 ["avatar_object_id"] = "hasPicture",
                 ["created_at"] = "createdAt",
                 ["updated_at"] = "updatedAt",
+                ["birth_day"] = "birthDay",
+                ["birth_month"] = "birthMonth",
+                ["birth_year"] = "birthYear",
+                ["email"] = "email",
+                ["gender"] = "gender",
             },
-            // The tenant; the digits of the phone; a hash of the picture's address; set only when nothing is exported.
-            ["organization_id", "phone_digits", "avatar_source_hash", "erased_at"]).ConfigureAwait(true);
+            // The tenant; the digits of the phone; a hash of the picture's address; set only when nothing is exported; the counter
+            // of concurrent edits; members are never named; a copy of the conversations' times; the name folded for search.
+            ["organization_id", "phone_digits", "avatar_source_hash", "erased_at", "details_version", "created_by_member_id", "last_message_at", "name_folded"]).ConfigureAwait(true);
         await this.AssertColumnsAsync(
             "omni_deal",
             Assert.Single(await RowsAsync(zip, "deals.json").ConfigureAwait(true)),

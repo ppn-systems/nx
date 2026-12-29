@@ -383,6 +383,11 @@ internal sealed class ContactExportWriter
         w.WriteString("phone", c.Phone);
         w.WriteString("phoneSource", c.PhoneSource switch { 1 => "customer-message", 2 => "agent", _ => "none" });
         w.WriteBoolean("hasPicture", c.HasPicture);
+        w.WriteNumber("birthDay", c.BirthDay);
+        w.WriteNumber("birthMonth", c.BirthMonth);
+        w.WriteNumber("birthYear", c.BirthYear);
+        w.WriteString("email", c.Email);
+        w.WriteNumber("gender", c.Gender);
         w.WriteString("createdAt", Iso(c.CreatedAt));
         w.WriteString("updatedAt", Iso(c.UpdatedAt));
         w.WriteEndObject();

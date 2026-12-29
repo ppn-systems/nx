@@ -1,0 +1,277 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Tags;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Customers;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel.Customers;
+using Nx.Domain.Omnichannel.Inbox;
+
+namespace Nx.Application.Omnichannel.Customers;
+
+/// <summary>
+/// The book of all customers. Who sees which customer is decided by the store's statements for the list and by
+/// <see cref="ConversationAccess.CanSeeContactAsync"/> for one customer. Names, phone numbers, e-mails, birthdays and
+/// search texts are never logged.
+/// </summary>
+public sealed class CustomerBookService : ICustomerBookService
+{
+    private readonly ICustomerBookStore _book;
+    private readonly IInboxQueryStore _inbox;
+    private readonly IMemberDirectoryReader _members;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="CustomerBookService"/>.</summary>
+    public CustomerBookService(ICustomerBookStore book, IInboxQueryStore inbox, IMemberDirectoryReader members, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(book);
+        ArgumentNullException.ThrowIfNull(inbox);
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _book = book;
+        _inbox = inbox;
+        _members = members;
+        _time = time;
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerBookResult> ListAsync(RequestContext context, CustomerBookRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new CustomerBookResult(gate, null, null);
+        }
+
+        if (!TryReadQuery(request, out CustomerBookQuery? query))
+        {
+            return new CustomerBookResult(OpStatus.Invalid, null, null);
+        }
+
+        CustomerBookScope scope = new(context.MemberId.Value, context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign));
+        CustomerBookCursor? after = request.AfterContactId == Guid.Empty
+            ? null
+            : new CustomerBookCursor(request.AfterContactId, request.AfterPosition, request.AfterName ?? string.Empty);
+        CustomerBookPage page = await _book
+            .ListAsync(context.OrganizationId, scope, query, after, CustomerBookRules.ClampLimit(request.Limit), ct)
+            .ConfigureAwait(false);
+        CustomerBookCount? count = after is null
+            ? await _book.CountAsync(context.OrganizationId, scope, query, ct).ConfigureAwait(false)
+            : null;
+        return new CustomerBookResult(OpStatus.Ok, page, count);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerDetailsResult> GetDetailsAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
+    {
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new CustomerDetailsResult(gate, null);
+        }
+
+        if (contactId == Guid.Empty)
+        {
+            return new CustomerDetailsResult(OpStatus.Invalid, null);
+        }
+
+        // The survivor of a merge: that is where the details are.
+        if (await this.SeenContactAsync(context, contactId, ct).ConfigureAwait(false) is not { } profile
+            || await _book.GetDetailsAsync(context.OrganizationId, profile.Id, ct).ConfigureAwait(false) is not { } read)
+        {
+            return new CustomerDetailsResult(OpStatus.NotFound, null);
+        }
+
+        return read.IsGroup
+            ? new CustomerDetailsResult(OpStatus.Invalid, null)
+            : new CustomerDetailsResult(OpStatus.Ok, read.Details);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerDetailsResult> SetDetailsAsync(
+        RequestContext context,
+        Guid contactId,
+        long version,
+        CustomerDetailsInput input,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new CustomerDetailsResult(gate, null);
+        }
+
+        if (contactId == Guid.Empty || !TryReadDetails(input, version, out CustomerDetails? details))
+        {
+            return new CustomerDetailsResult(OpStatus.Invalid, null);
+        }
+
+        if (await this.SeenContactAsync(context, contactId, ct).ConfigureAwait(false) is null)
+        {
+            return new CustomerDetailsResult(OpStatus.NotFound, null);
+        }
+
+        // The id the caller named, not the survivor: a form of a merged contact must not be saved over it.
+        CustomerDetailsWriteResult written = await _book
+            .SetDetailsAsync(context.OrganizationId, contactId, details, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        OpStatus status = written.Status switch
+        {
+            CustomerDetailsWriteStatus.Ok => OpStatus.Ok,
+            CustomerDetailsWriteStatus.Stale => OpStatus.Stale,
+            CustomerDetailsWriteStatus.Merged => OpStatus.Conflict,
+            CustomerDetailsWriteStatus.NotFound => OpStatus.NotFound,
+            CustomerDetailsWriteStatus.Group => OpStatus.Invalid,
+            _ => OpStatus.NotFound,
+        };
+        return new CustomerDetailsResult(status, written.Details);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerCreateResult> CreateAsync(
+        RequestContext context,
+        string displayName,
+        string phone,
+        CustomerDetailsInput input,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new CustomerCreateResult(gate, Guid.Empty);
+        }
+
+        string name = (displayName ?? string.Empty).Trim();
+        string rawPhone = (phone ?? string.Empty).Trim();
+        if (name.Length == 0
+            || name.Length > InboxService.MaxDisplayNameLength
+            || rawPhone.Length > IdentityValidationPolicy.MaxPhoneNumberLength
+            || !TryReadDetails(input, 0, out CustomerDetails? details))
+        {
+            return new CustomerCreateResult(OpStatus.Invalid, Guid.Empty);
+        }
+
+        string normalized = string.Empty;
+        if (rawPhone.Length > 0 && !VietnamesePhoneDetector.TryNormalize(rawPhone, out normalized))
+        {
+            return new CustomerCreateResult(OpStatus.Invalid, Guid.Empty);
+        }
+
+        NewCustomer customer = new(Guid.CreateVersion7(), name, normalized, details, context.MemberId.Value, _time.GetUtcNow());
+        IReadOnlyList<Guid> holders = await _book.CreateAsync(context.OrganizationId, customer, ct).ConfigureAwait(false);
+        if (holders.Count == 0)
+        {
+            return new CustomerCreateResult(OpStatus.Ok, customer.ContactId);
+        }
+
+        // Only a holder the caller may see is named.
+        foreach (Guid holder in holders)
+        {
+            if (await this.SeenContactAsync(context, holder, ct).ConfigureAwait(false) is not null)
+            {
+                return new CustomerCreateResult(OpStatus.Conflict, holder);
+            }
+        }
+
+        return new CustomerCreateResult(OpStatus.Conflict, Guid.Empty);
+    }
+
+    private static bool TryReadDetails(
+        CustomerDetailsInput input,
+        long version,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CustomerDetails? details)
+    {
+        details = null;
+        string rawEmail = (input.Email ?? string.Empty).Trim();
+        string email = string.Empty;
+        if (!Enum.IsDefined(input.Gender)
+            || !CustomerBookRules.IsValidBirthday(input.BirthDay, input.BirthMonth, input.BirthYear)
+            || (rawEmail.Length > 0 && !EmailAddressNormalizer.TryNormalize(rawEmail, out email)))
+        {
+            return false;
+        }
+
+        details = new CustomerDetails(version, input.BirthDay, input.BirthMonth, input.BirthYear, email, input.Gender);
+        return true;
+    }
+
+    private static bool TryReadQuery(CustomerBookRequest request, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CustomerBookQuery? query)
+    {
+        query = null;
+        string text = (request.Text ?? string.Empty).Trim();
+        if (text.Length > CustomerBookRules.MaxTextLength
+            || !Enum.IsDefined(request.Phone)
+            || !Enum.IsDefined(request.Bought)
+            || !Enum.IsDefined(request.Order)
+            || (request.Order == CustomerBookOrder.LastMessage && request.Ascending)
+            || (request.Unassigned && request.AssigneeMemberId != Guid.Empty)
+            || !TryReadInstant(request.AddedFromUnixMs, out DateTimeOffset? from)
+            || !TryReadInstant(request.AddedToUnixMs, out DateTimeOffset? to)
+            || (from is not null && to is not null && to <= from))
+        {
+            return false;
+        }
+
+        query = new CustomerBookQuery
+        {
+            Text = text,
+            StageId = request.StageId,
+            TagIds = [.. (request.TagIds ?? []).Distinct()],
+            AssigneeMemberId = request.AssigneeMemberId,
+            Unassigned = request.Unassigned,
+            Phone = request.Phone,
+            ChannelAccountIds = [.. (request.ChannelAccountIds ?? []).Distinct()],
+            Bought = request.Bought,
+            AddedFrom = from,
+            AddedTo = to,
+            Order = request.Order,
+            Ascending = request.Ascending,
+        };
+        return true;
+    }
+
+    // 0 = no bound.
+    private static bool TryReadInstant(long unixMs, out DateTimeOffset? instant)
+    {
+        instant = null;
+        if (unixMs == 0)
+        {
+            return true;
+        }
+
+        if (unixMs < 0 || unixMs > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+        {
+            return false;
+        }
+
+        instant = DateTimeOffset.FromUnixTimeMilliseconds(unixMs);
+        return true;
+    }
+
+    // A contact the caller cannot see answers like one that does not exist.
+    private async Task<ContactProfile?> SeenContactAsync(RequestContext context, Guid contactId, CancellationToken ct)
+    {
+        ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
+        return profile is not null && await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false)
+            ? profile
+            : null;
+    }
+}

@@ -299,6 +299,30 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>ListPhoneDuplicates</c>.</summary>
     public const ushort ListPhoneDuplicatesReply = 0x40F1;
 
+    /// <summary>Client request reading a page of the book of all customers.</summary>
+    public const ushort ListCustomerBook = 0x40F2;
+
+    /// <summary>Reply to <c>ListCustomerBook</c>.</summary>
+    public const ushort ListCustomerBookReply = 0x40F3;
+
+    /// <summary>Client request adding a customer by hand.</summary>
+    public const ushort CreateCustomer = 0x40F4;
+
+    /// <summary>Reply to <c>CreateCustomer</c>.</summary>
+    public const ushort CreateCustomerReply = 0x40F5;
+
+    /// <summary>Client request reading the details of a customer.</summary>
+    public const ushort GetCustomerDetails = 0x40F6;
+
+    /// <summary>Reply to <c>GetCustomerDetails</c>.</summary>
+    public const ushort GetCustomerDetailsReply = 0x40F7;
+
+    /// <summary>Client request replacing the details of a customer.</summary>
+    public const ushort SetCustomerDetails = 0x40F8;
+
+    /// <summary>Reply to <c>SetCustomerDetails</c>.</summary>
+    public const ushort SetCustomerDetailsReply = 0x40F9;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

@@ -94,7 +94,7 @@ internal static class InboxQuerySql
     internal const string GetContactProfile = $"""
         {ResolveChain},
         root AS (SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1)
-        SELECT ct.id, ct.display_name, COALESCE(ct.phone, ''),
+        SELECT ct.id, ct.display_name, COALESCE(ct.phone, ''), ct.created_by_member_id,
                COALESCE((SELECT array_agg(v.id ORDER BY v.id) FROM omni_conversation AS v WHERE v.organization_id = $1 AND v.contact_id = ct.id), ARRAY[]::uuid[])
         FROM root
         JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = root.id;
@@ -220,5 +220,37 @@ internal static class InboxQuerySql
             ORDER BY phone_source DESC, id
             LIMIT 1) AS s
         WHERE t.organization_id = $1 AND t.id = $3 AND (t.phone IS NULL OR t.phone = '');
+        """;
+
+    // $2 source roots, $3 survivor, $4 now. The survivor keeps its details and takes only what it does not have, each from
+    // the source with the smallest id that has it; the birthday is taken whole. The version moves so that a form opened
+    // before the merge cannot write over what arrived.
+    internal const string FillSurvivorDetails = """
+        UPDATE omni_contact AS t
+        SET birth_day = f.birth_day, birth_month = f.birth_month, birth_year = f.birth_year, email = f.email, gender = f.gender,
+            details_version = t.details_version + 1, updated_at = $4
+        FROM (
+            SELECT CASE WHEN me.birth_day = 0 THEN COALESCE(b.birth_day, me.birth_day) ELSE me.birth_day END AS birth_day,
+                   CASE WHEN me.birth_day = 0 THEN COALESCE(b.birth_month, me.birth_month) ELSE me.birth_month END AS birth_month,
+                   CASE WHEN me.birth_day = 0 THEN COALESCE(b.birth_year, me.birth_year) ELSE me.birth_year END AS birth_year,
+                   CASE WHEN me.email = '' THEN COALESCE(e.email, '') ELSE me.email END AS email,
+                   CASE WHEN me.gender = 0 THEN COALESCE(g.gender, me.gender) ELSE me.gender END AS gender
+            FROM omni_contact AS me
+            LEFT JOIN LATERAL (
+                SELECT birth_day, birth_month, birth_year FROM omni_contact
+                WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND birth_day <> 0
+                ORDER BY id LIMIT 1) AS b ON true
+            LEFT JOIN LATERAL (
+                SELECT email FROM omni_contact
+                WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND email <> ''
+                ORDER BY id LIMIT 1) AS e ON true
+            LEFT JOIN LATERAL (
+                SELECT gender FROM omni_contact
+                WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND gender <> 0
+                ORDER BY id LIMIT 1) AS g ON true
+            WHERE me.organization_id = $1 AND me.id = $3) AS f
+        WHERE t.organization_id = $1 AND t.id = $3
+          AND (t.birth_day, t.birth_month, t.birth_year, t.email, t.gender)
+              IS DISTINCT FROM (f.birth_day, f.birth_month, f.birth_year, f.email, f.gender);
         """;
 }
