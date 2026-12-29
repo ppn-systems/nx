@@ -91,4 +91,41 @@ public interface IDataSubjectExportReader
         short afterOrdinal,
         int limit,
         CancellationToken ct);
+
+    /// <summary>Lists the contact and every contact merged into it, or, for a merged id, the same of the contact it was merged into.</summary>
+    Task<IReadOnlyList<DataSubjectExportContact>> ListExportContactsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
+
+    /// <summary>Lists the channel identities of the contacts.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactIdentity>> ListExportContactIdentitiesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default);
+
+    /// <summary>Lists the direct conversations of the contacts; group conversations are left out.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactConversation>> ListExportContactConversationsAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default);
+
+    /// <summary>Keyset page of messages, or of internal notes, ordered by <c>(conversation_id, seq)</c>.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactMessage>> ListExportContactMessagesAsync(
+        OrganizationId organizationId,
+        Guid[] conversationIds,
+        bool internalNotes,
+        Guid afterConversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Keyset page of the files of messages and notes, ordered by <c>(conversation_id, seq)</c>.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactAttachment>> ListExportContactAttachmentsAsync(
+        OrganizationId organizationId,
+        Guid[] conversationIds,
+        Guid afterConversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Lists the tags of the conversations.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactTag>> ListExportContactTagsAsync(OrganizationId organizationId, Guid[] conversationIds, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the deals of the contacts, ordered by id.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactDeal>> ListExportContactDealsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, int limit, CancellationToken ct = default);
+
+    /// <summary>Keyset page of the follow-ups of the contacts, ordered by id.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default);
 }

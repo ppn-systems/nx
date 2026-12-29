@@ -293,6 +293,7 @@ public sealed class DataRequestsScreen : IDisposable
         ArgumentNullException.ThrowIfNull(item);
         return _can(AdminPermissions.ExportMember)
             && item.Kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport
+                or DataSubjectRequestKind.ContactExport
             && item.Status == DataSubjectRequestStatus.Completed
             && item.ExpiresAtUnixMs > _time.GetUtcNow().ToUnixTimeMilliseconds();
     }
@@ -423,6 +424,7 @@ public sealed class DataRequestsScreen : IDisposable
             DataSubjectRequestKind.ContactErasure => "Dsr_Kind_ContactErasure",
             DataSubjectRequestKind.GroupSenderExport => "Dsr_Kind_GroupSenderExport",
             DataSubjectRequestKind.GroupSenderErasure => "Dsr_Kind_GroupSenderErasure",
+            DataSubjectRequestKind.ContactExport => "Dsr_Kind_ContactExport",
             _ => "Dsr_Kind_Export",
         };
 
@@ -430,7 +432,7 @@ public sealed class DataRequestsScreen : IDisposable
     public static string? SubjectKey(DataSubjectRequestKind kind)
         => kind switch
         {
-            DataSubjectRequestKind.ContactErasure => "Dsr_Subject_Contact",
+            DataSubjectRequestKind.ContactErasure or DataSubjectRequestKind.ContactExport => "Dsr_Subject_Contact",
             DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.GroupSenderErasure => "Dsr_Subject_GroupSender",
             DataSubjectRequestKind.Export or DataSubjectRequestKind.MemberErasure => null,
             _ => null,

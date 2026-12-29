@@ -27,7 +27,7 @@ public sealed record DataSubjectRequest
     /// <summary>Gets the subject member (kinds 1 and 2).</summary>
     public MemberId? SubjectMemberId { get; init; }
 
-    /// <summary>Gets the subject customer contact (kind 3).</summary>
+    /// <summary>Gets the subject customer contact (kinds 3 and 6).</summary>
     public Guid? SubjectContactId { get; init; }
 
     /// <summary>Gets the channel account of a group sender (kinds 4 and 5).</summary>

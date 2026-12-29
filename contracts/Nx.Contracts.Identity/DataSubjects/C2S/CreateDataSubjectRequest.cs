@@ -11,7 +11,7 @@ using Nx.Contracts.Common.Wire;
 namespace Nx.Contracts.Identity.DataSubjects.C2S;
 
 /// <summary>
-/// Organization-admin request creating a member export, a member erasure, a customer-contact erasure, or a Zalo group-sender export or anonymisation (kinds 4 and 5).
+/// Organization-admin request creating a member export, a member erasure, a customer-contact export or erasure, or a Zalo group-sender export or anonymisation (kinds 4 and 5).
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -35,7 +35,7 @@ public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubj
     [SerializeOrder(1)]
     public Guid TargetMemberId { get; set; }
 
-    /// <summary>Subject customer contact (kind 3), otherwise empty.</summary>
+    /// <summary>Subject customer contact (kinds 3 and 6), otherwise empty.</summary>
     [SerializeOrder(2)]
     public Guid TargetContactId { get; set; }
 

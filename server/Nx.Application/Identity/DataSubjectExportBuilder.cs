@@ -74,6 +74,11 @@ public sealed class DataSubjectExportBuilder
             return await new GroupSenderExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
         }
 
+        if (request.Kind == DataSubjectRequestKind.ContactExport)
+        {
+            return await new ContactExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
+        }
+
         if (request.SubjectMemberId is not { } member)
         {
             throw new ArgumentException("An export request needs a subject member.", nameof(request));

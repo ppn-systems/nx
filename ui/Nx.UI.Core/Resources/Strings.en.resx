@@ -3369,6 +3369,39 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Not pasted: an amount is whole dong, at most 13 digits</value>
   </data>
+  <data name="CustomerExportMenu" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="CustomerExportEntry" xml:space="preserve">
+    <value>Export customer data</value>
+  </data>
+  <data name="CustomerExportExplanation" xml:space="preserve">
+    <value>The server makes a file of this customer's personal data in the background. Only the person who asked for it can download it, in the admin portal under Data requests.</value>
+  </data>
+  <data name="CustomerExportConfirm" xml:space="preserve">
+    <value>Make the file</value>
+  </data>
+  <data name="CustomerExportClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CustomerExportSending" xml:space="preserve">
+    <value>Sending the request…</value>
+  </data>
+  <data name="CustomerExportRequested" xml:space="preserve">
+    <value>Request received. If a colleague asked first and the file is already being made, only they can download it.</value>
+  </data>
+  <data name="CustomerExportForbidden" xml:space="preserve">
+    <value>You are not allowed to export customer data.</value>
+  </data>
+  <data name="CustomerExportNotFound" xml:space="preserve">
+    <value>This customer was not found.</value>
+  </data>
+  <data name="CustomerExportErased" xml:space="preserve">
+    <value>This customer's data was erased, so there is nothing to export.</value>
+  </data>
+  <data name="CustomerExportFailed" xml:space="preserve">
+    <value>The request could not be sent. Try again.</value>
+  </data>
   <data name="ConversationGoneNotice" xml:space="preserve">
     <value>This conversation can no longer be opened.</value>
   </data>
