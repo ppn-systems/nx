@@ -204,6 +204,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the tag client of the live connection, or null.</summary>
     public ITagSocketClient? Tags => _session?.Tags;
 
+    /// <summary>Gets the deal client of the live connection, or null.</summary>
+    public IDealSocketClient? Deals => _session?.Deals;
+
     /// <summary>Gets the announcement client of the live session, or null.</summary>
     public IAnnouncementSocketClient? Announcements => _session?.Announcements;
 

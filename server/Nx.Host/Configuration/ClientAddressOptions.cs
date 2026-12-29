@@ -122,7 +122,9 @@ internal sealed class ClientAddressOptions
     /// Writes the trusted list (or an empty file) where Nalix reads it; replaces any different content atomically.
     /// A file that already holds the list is left alone, because Nalix watches it and Windows refuses to replace a file that is open.
     /// </summary>
-    internal void WriteTrustedProxiesFile(string directory)
+    /// <param name="directory">The folder Nalix reads the list from.</param>
+    /// <param name="betweenAttempts">The wait after a refused replacement; null sleeps for the retry delay.</param>
+    internal void WriteTrustedProxiesFile(string directory, Action? betweenAttempts = null)
     {
         _ = Directory.CreateDirectory(directory);
         StringBuilder content = new();
@@ -142,7 +144,7 @@ internal sealed class ClientAddressOptions
         try
         {
             File.WriteAllBytes(temp, bytes);
-            Replace(temp, target);
+            Replace(temp, target, betweenAttempts ?? (static () => Thread.Sleep(ReplaceRetryDelayMilliseconds)));
         }
         catch
         {
@@ -155,7 +157,7 @@ internal sealed class ClientAddressOptions
     /// Moves over the target. On Windows that is refused while Nalix reads the old file (it shares no delete access),
     /// so a refusal is retried a few times; the last one propagates and the start fails.
     /// </summary>
-    private static void Replace(string source, string target)
+    private static void Replace(string source, string target, Action betweenAttempts)
     {
         for (int attempt = 1; ; attempt++)
         {
@@ -166,7 +168,7 @@ internal sealed class ClientAddressOptions
             }
             catch (Exception ex) when (attempt < MaxReplaceAttempts && ex is IOException or UnauthorizedAccessException)
             {
-                Thread.Sleep(ReplaceRetryDelayMilliseconds);
+                betweenAttempts();
             }
         }
     }

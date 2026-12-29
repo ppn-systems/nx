@@ -31,6 +31,8 @@ internal enum RealtimeOperation
     TagsChanged,
     ConversationTagsChanged,
     ChannelContactChanged,
+    FollowUpChanged,
+    FollowUpDue,
     QuickRepliesChanged,
     AudienceResolution,
     AudienceFanOutManagers, AudienceFanOutAssignee,
@@ -40,6 +42,7 @@ internal enum RealtimeOperation
     AnnouncementsChanged,
     PasswordGateReleased,
     RoomMembersChanged,
+    DealsChanged, DealStagesChanged,
 }
 
 /// <summary>

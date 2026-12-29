@@ -8,12 +8,16 @@ namespace Nx.Host.Composition;
 /// <summary>The omnichannel notifiers of one built host, for composition to hand each consumer the ones it calls.</summary>
 /// <param name="Conversations">Conversations and their messages.</param>
 /// <param name="Contacts">Contacts.</param>
+/// <param name="FollowUps">The follow-up notifier.</param>
 /// <param name="Catalogs">Tag and quick-reply catalogs.</param>
 /// <param name="Routing">Routing settings and agent availability.</param>
 /// <param name="ChannelAccounts">Channel accounts.</param>
+/// <param name="Deals">Deals and their steps.</param>
 internal sealed record OmnichannelNotifiers(
     IConversationRealtimeNotifier Conversations,
     IContactRealtimeNotifier Contacts,
+    IFollowUpRealtimeNotifier FollowUps,
     ICatalogRealtimeNotifier Catalogs,
     IRoutingRealtimeNotifier Routing,
-    IChannelAccountRealtimeNotifier ChannelAccounts);
+    IChannelAccountRealtimeNotifier ChannelAccounts,
+    IDealRealtimeNotifier Deals);

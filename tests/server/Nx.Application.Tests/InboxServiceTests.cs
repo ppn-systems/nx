@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
+using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -22,9 +24,11 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
+using System.Threading;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -43,6 +47,7 @@ public sealed class InboxServiceTests
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryInboxQueryStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
+    private readonly IDealRealtimeNotifier _deals = Substitute.For<IDealRealtimeNotifier>();
 
     private InboxService? _service;
 
@@ -262,11 +267,44 @@ public sealed class InboxServiceTests
     }
 
     [Fact]
+    public async Task MergeContacts_PublishesTheDealsTheMergeChanged_WithEveryRowOfTheSurvivor()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        Guid survivorId = Guid.CreateVersion7();
+        Guid sourceId = Guid.CreateVersion7();
+        ContactProfile survivor = new() { Id = survivorId, DisplayName = "Kept", ConversationIds = [Guid.CreateVersion7()] };
+        DealRecord deal = new()
+        {
+            Id = Guid.CreateVersion7(),
+            ContactId = survivorId,
+            StageId = Guid.CreateVersion7(),
+            ChannelAccountId = s_account,
+        };
+        IInboxQueryStore inbox = Substitute.For<IInboxQueryStore>();
+        _ = inbox.GetContactAsync(s_organization, survivorId, Arg.Any<CancellationToken>()).Returns(survivor);
+        _ = inbox.GetContactAsync(s_organization, sourceId, Arg.Any<CancellationToken>()).Returns(new ContactProfile { Id = sourceId, DisplayName = "Gone" });
+        _ = inbox.GetRowsAsync(s_organization, Arg.Any<MemberId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _ = inbox.MergeContactsAsync(s_organization, Arg.Any<MemberId>(), survivorId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(new MergeContactsOutcome(OpStatus.Ok, survivor, [], [sourceId], [deal]));
+        InboxService service = new(inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
+
+        Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, survivorId, [sourceId]).ConfigureAwait(true));
+
+        await _deals.Received(1).PublishDealsChangedAsync(
+            s_organization,
+            Arg.Is<IReadOnlyList<DealRecord>>(d => d.Count == 1 && d[0] == deal),
+            Arg.Any<IReadOnlyList<ConversationSummary>>(),
+            true,
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await inbox.Received().GetRowsAsync(s_organization, MemberId.Empty, survivor.ConversationIds, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task MergeContacts_LogsIdsOnly_NoNamesOrPhones()
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
         CapturingInboxLogger logger = new();
-        InboxService service = new(_inbox, _identity, _realtime, _time, logger);
+        InboxService service = new(_inbox, _identity, _realtime, _deals, _realtime, _time, logger);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, source, "Nguyễn Thị Hương", "0912345678").ConfigureAwait(true));
@@ -464,7 +502,7 @@ public sealed class InboxServiceTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 

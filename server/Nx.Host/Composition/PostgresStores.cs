@@ -37,11 +37,20 @@ internal sealed record PostgresStores
     /// <summary>Gets the tag store.</summary>
     public required PostgresTagStore Tags { get; init; }
 
+    /// <summary>Gets the deal store.</summary>
+    public required PostgresDealStore Deals { get; init; }
+
+    /// <summary>Gets the deal step store.</summary>
+    public required PostgresDealStageStore DealStages { get; init; }
+
     /// <summary>Gets the quick-reply store.</summary>
     public required PostgresQuickReplyStore QuickReplies { get; init; }
 
     /// <summary>Gets the inbox query store.</summary>
     public required PostgresInboxQueryStore InboxQuery { get; init; }
+
+    /// <summary>Gets the follow-up store.</summary>
+    public required PostgresFollowUpStore FollowUps { get; init; }
 
     /// <summary>Gets the push delivery store.</summary>
     public required PostgresPushDeliveryStore Push { get; init; }
@@ -74,8 +83,11 @@ internal sealed record PostgresStores
             Omnichannel = omnichannel,
             Routing = routing,
             Tags = tags,
+            Deals = new PostgresDealStore(dataSource),
+            DealStages = new PostgresDealStageStore(dataSource),
             QuickReplies = quickReplies,
             InboxQuery = inboxQuery,
+            FollowUps = new PostgresFollowUpStore(dataSource),
             Push = push,
             Audience = audience,
         };

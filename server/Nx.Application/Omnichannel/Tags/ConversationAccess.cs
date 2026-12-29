@@ -1,13 +1,20 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Chat;
+using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel.Tags;
 
@@ -30,5 +37,46 @@ internal static class ConversationAccess
         }
 
         return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
+    }
+
+    /// <summary>Assigners see every contact; others need visibility of at least one of the contact's conversations.</summary>
+    public static async Task<bool> CanSeeContactAsync(
+        IInboxQueryStore inbox,
+        RequestContext context,
+        ContactProfile profile,
+        CancellationToken ct)
+    {
+        if (context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            return true;
+        }
+
+        IReadOnlyList<Guid> visible = await ListVisibleAsync(inbox, context.OrganizationId, context.MemberId, profile.ConversationIds, firstFound: true, ct)
+            .ConfigureAwait(false);
+        return visible.Count > 0;
+    }
+
+    /// <summary>
+    /// Those of the conversations that a member without the assign permission sees; with <paramref name="firstFound"/>, only
+    /// up to the first chunk that holds one.
+    /// </summary>
+    public static async Task<IReadOnlyList<Guid>> ListVisibleAsync(
+        IInboxQueryStore inbox,
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<Guid> conversationIds,
+        bool firstFound,
+        CancellationToken ct)
+    {
+        List<Guid> found = [];
+        for (int offset = 0; offset < conversationIds.Count && !(firstFound && found.Count > 0); offset += InboxService.MaxBulkConversations)
+        {
+            Guid[] chunk = [.. conversationIds.Skip(offset).Take(InboxService.MaxBulkConversations)];
+            found.AddRange(await inbox
+                .ListVisibleConversationIdsAsync(organizationId, memberId, applyVisibility: true, chunk, ct)
+                .ConfigureAwait(false));
+        }
+
+        return found;
     }
 }

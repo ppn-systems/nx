@@ -376,7 +376,7 @@ public sealed class ProviderTests
 
                 // Each kind carries exactly its own ids: a room and sequence, a customer conversation, or neither.
                 string kind = reason == NotificationReason.Announcement ? "announcement"
-                    : reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned ? "conversation"
+                    : reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned or NotificationReason.FollowUpDue ? "conversation"
                     : "chat";
                 string[] ids = kind == "chat" ? ["room", "seq"] : kind == "conversation" ? ["conversation"] : [];
                 string[] keys = [.. PushPayloadBuilder.AllowedKeys.Where(k => k is not ("room" or "seq" or "conversation") || ids.Contains(k))];

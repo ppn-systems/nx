@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Conversations;
 
+using Nx.Domain.Omnichannel.Deals;
+
 namespace Nx.Domain.Omnichannel;
 
 /// <summary>Result of applying one inbound provider message.</summary>
@@ -17,4 +19,6 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Kind">Kind of the conversation the message belongs to.</param>
 /// <param name="FromAccount">True when the connected account itself wrote the message; such a message is never distributed.</param>
 /// <param name="ClearedAssignees">The assignees this message took off a resolved conversation it reopened; <see langword="null"/> when it took none off.</param>
-public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, InboundPlacement Placement, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct, bool FromAccount = false, IReadOnlyList<Guid>? ClearedAssignees = null);
+/// <param name="OpenedDeal">The deal this message opened for a customer who started a conversation; publish it after commit.</param>
+/// <param name="DealFailure">The database error code of a deal that could not be opened; the message is stored all the same.</param>
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, InboundPlacement Placement, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct, bool FromAccount = false, IReadOnlyList<Guid>? ClearedAssignees = null, DealRecord? OpenedDeal = null, string? DealFailure = null);

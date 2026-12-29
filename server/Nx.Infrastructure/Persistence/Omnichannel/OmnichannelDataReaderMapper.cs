@@ -88,6 +88,8 @@ internal static class OmnichannelDataReaderMapper
                 ManualUnread = reader.GetBoolean(24),
             },
             ChannelKind = (ChannelKind)(byte)reader.GetInt16(25),
+            OpenDealStageId = await reader.ReadNullableGuidAsync(27, ct).ConfigureAwait(false),
+            FollowUpDueAt = await reader.ReadNullableDateTimeOffsetAsync(28, ct).ConfigureAwait(false),
         };
     }
 

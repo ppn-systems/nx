@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -333,12 +334,14 @@ public sealed class ConversationHistoryViewModelTests
         }
     }
 
-    // Continuations of the fake clock may run on the thread pool; yield until the condition holds (bounded, no wall-clock sleep).
+    // Continuations of the fake clock may run on the thread pool, which a busy machine serves late: the bound is a time, not
+    // a number of turns.
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        for (int i = 0; i < 100_000 && !condition(); i++)
+        long started = Stopwatch.GetTimestamp();
+        while (!condition() && Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(30))
         {
-            await Task.Yield();
+            await Task.Delay(1).ConfigureAwait(true);
         }
 
         Assert.True(condition(), "The condition never became true; the code under test is not waiting on the fake clock.");
@@ -388,8 +391,10 @@ public sealed class ConversationHistoryViewModelTests
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
+            // Counted once it exists: an advance before that would not fire it.
+            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
             _ = Interlocked.Increment(ref _timersCreated);
-            return base.CreateTimer(callback, state, dueTime, period);
+            return timer;
         }
     }
 
