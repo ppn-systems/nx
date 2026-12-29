@@ -1442,4 +1442,43 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Sales steps</value></data>
+  <data name="DealStages_Title" xml:space="preserve"><value>Sales steps</value></data>
+  <data name="DealStages_Fixed" xml:space="preserve"><value>Ordered and Not bought are always there.</value></data>
+  <data name="DealStages_Count" xml:space="preserve"><value>{0} of {1} steps in use.</value></data>
+  <data name="DealStages_New" xml:space="preserve"><value>New step</value></data>
+  <data name="DealStages_EditTitle" xml:space="preserve"><value>Edit step</value></data>
+  <data name="DealStages_Name" xml:space="preserve"><value>Step name</value></data>
+  <data name="DealStages_Name_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
+  <data name="DealStages_Order" xml:space="preserve"><value>Order</value></data>
+  <data name="DealStages_Up" xml:space="preserve"><value>Up</value></data>
+  <data name="DealStages_Down" xml:space="preserve"><value>Down</value></data>
+  <data name="DealStages_UpName" xml:space="preserve"><value>Up: {0}</value></data>
+  <data name="DealStages_DownName" xml:space="preserve"><value>Down: {0}</value></data>
+  <data name="DealStages_Archive" xml:space="preserve"><value>Archive</value></data>
+  <data name="DealStages_Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="DealStages_Archived" xml:space="preserve"><value>Archived steps</value></data>
+  <data name="DealStages_ArchivedBadge" xml:space="preserve"><value>Archived</value></data>
+  <data name="DealStages_Empty" xml:space="preserve"><value>No steps in use yet</value></data>
+  <data name="DealStages_ArchiveConfirm" xml:space="preserve"><value>Archive the step “{0}”?</value></data>
+  <data name="DealStages_MoveNote" xml:space="preserve"><value>Open deals are on this step. Choose the step to move them to.</value></data>
+  <data name="DealStages_MoveTo" xml:space="preserve"><value>Move to step</value></data>
+  <data name="DealStages_MoveChoose" xml:space="preserve"><value>Choose a step</value></data>
+  <data name="DealStages_ArchiveMove" xml:space="preserve"><value>Move and archive</value></data>
+  <data name="DealStages_ArchiveChanged" xml:space="preserve"><value>Someone else just changed this step. Close this and check it before archiving.</value></data>
+  <data name="DealStages_ChangedElsewhere" xml:space="preserve"><value>Someone else just changed this step. What you typed is still here.</value></data>
+  <data name="DealStages_ArchivedElsewhere" xml:space="preserve"><value>Someone else just archived this step. What you typed is still here.</value></data>
+  <data name="DealStages_TakeTheirs" xml:space="preserve"><value>Load their version</value></data>
+  <data name="DealStages_KeepMine" xml:space="preserve"><value>Keep mine</value></data>
+  <data name="DealStages_Error_Name" xml:space="preserve"><value>A step name needs 1 to 40 characters.</value></data>
+  <data name="DealStages_Error_Duplicate" xml:space="preserve"><value>A step in use already has this name. Choose another.</value></data>
+  <data name="DealStages_Error_Limit" xml:space="preserve"><value>There are already 8 steps in use. Archive one first.</value></data>
+  <data name="DealStages_Error_Invalid" xml:space="preserve"><value>The server refused it: a name needs 1 to 40 characters and at most 8 steps can be in use.</value></data>
+  <data name="DealStages_Error_RestoreDuplicate" xml:space="preserve"><value>Cannot restore: a step in use has the same name.</value></data>
+  <data name="DealStages_Error_Order" xml:space="preserve"><value>The steps just changed. Check them, then order again.</value></data>
+  <data name="DealStages_Error_Last" xml:space="preserve"><value>At least one step must stay in use.</value></data>
+  <data name="DealStages_Error_Target" xml:space="preserve"><value>Choose the step to move the deals to.</value></data>
+  <data name="Toast_DealStageSaved" xml:space="preserve"><value>Step saved</value></data>
+  <data name="Toast_DealStageArchived" xml:space="preserve"><value>Step archived</value></data>
+  <data name="Toast_DealStageRestored" xml:space="preserve"><value>Step restored</value></data>
 </root>

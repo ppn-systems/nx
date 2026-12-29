@@ -66,6 +66,13 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("quick-replies", "Nav_QuickReplies"));
         }
 
+        if (can(AdminPermissions.ConversationAssign))
+        {
+            // Beside the tags, whoever may see those.
+            int tags = items.FindIndex(static item => item.Href == "tags");
+            items.Insert(tags < 0 ? items.Count : tags + 1, new NavItem("deal-stages", "Nav_DealStages"));
+        }
+
         if (can(AdminPermissions.AuditRead))
         {
             items.Add(new NavItem("audit", "Nav_Audit"));

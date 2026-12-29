@@ -97,7 +97,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .btn--sm { padding: 0 var(--space-3); font-size: 0.8125rem; }
 .btn--block { display: flex; width: 100%; }
 .btn--icon { width: var(--control-height); padding: 0; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
 /* Loading state: keeps its width, the label is hidden by transparent colour and a CSS spinner takes its place. */
 .btn.is-loading { color: transparent; pointer-events: none; }

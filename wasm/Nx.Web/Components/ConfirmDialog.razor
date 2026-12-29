@@ -27,6 +27,7 @@
                 {
                     <p class="field__help">@Note</p>
                 }
+                @ChildContent
                 @if (ErrorKey is not null)
                 {
                     <p class="error" role="alert">@L[ErrorKey]</p>
@@ -75,6 +76,9 @@
     [Parameter] public string? ReloadText { get; set; }
 
     [Parameter] public EventCallback OnReload { get; set; }
+
+    /// <summary>A further field of an alert dialog, under the question.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private string ButtonClass => ConfirmClass + (IsBusy ? " is-loading" : string.Empty);
 }

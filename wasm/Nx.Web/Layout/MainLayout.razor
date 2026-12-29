@@ -210,6 +210,10 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn && relative == "deal-stages" && !Session.Can(AdminPermissions.ConversationAssign))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
         else if (Session.State == AdminState.SignedIn && relative is "tags" or "quick-replies" && !Session.Can(AdminPermissions.ConversationRead))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);

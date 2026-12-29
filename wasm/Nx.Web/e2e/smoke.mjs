@@ -1615,6 +1615,100 @@ async function catalogFlow(page, context, base) {
     await page.waitForSelector('#members-table');
 }
 
+// The steps of a deal (prompt 681): every organization starts with three.
+async function dealStagesFlow(page, context, base) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    const row = text => page.locator(`#deal-stages-table tbody tr:has(td.stage-name:has-text("${text}"))`);
+    const names = async () => (await page.locator('#deal-stages-table td.stage-name').allInnerTexts()).map(t => t.trim());
+    const listed = expected => page.waitForFunction(
+        want => [...document.querySelectorAll('#deal-stages-table td.stage-name')].map(c => c.textContent.trim()).join('|') === want,
+        expected.join('|'), { timeout: 30000 });
+    const shoot = async name => {
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        for (const button of await page.locator('.toast button').all()) { await button.click().catch(() => {}); }
+        const before = page.viewportSize();
+        for (const scheme of ['light', 'dark']) {
+            for (const width of [1280, 400]) {
+                await page.emulateMedia({ colorScheme: scheme });
+                await page.setViewportSize({ width, height: 900 });
+                await sleep(300);
+                check(`${name} ${scheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `${name}-${scheme}-${width}.png`) });
+            }
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize(before);
+    };
+
+    await page.click('nav a[href="channels"]');
+    await page.click('nav a[href="deal-stages"]');
+    await listed(['Mới', 'Tư vấn', 'Báo giá']);
+    check('the steps of a deal start as three, and the two outcomes are said to be there',
+        (await page.locator('main').innerText()).includes('Có đơn và Không mua luôn có sẵn.'));
+
+    await page.click('#deal-stages-new');
+    await page.fill('#stage-name', 'Chốt lịch');
+    await page.check('#stage-color-teal');
+    await page.click('#stage-save');
+    await closed(page);
+    await listed(['Mới', 'Tư vấn', 'Báo giá', 'Chốt lịch']);
+    check('a step is added at the end with its colour in words', (await row('Chốt lịch').innerText()).includes('Xanh ngọc'));
+
+    await page.click('#deal-stages-new');
+    await page.fill('#stage-name', 'chot lich');
+    await page.click('#stage-save');
+    check('a duplicate step name is explained and the text stays',
+        (await page.locator('.dialog p.error').innerText({ timeout: 15000 })).includes('tên này')
+        && (await page.inputValue('#stage-name')) === 'chot lich');
+    await page.click('.dialog [data-dialog-cancel]');
+    await closed(page);
+
+    await row('Chốt lịch').locator('.act-up').focus();
+    await page.keyboard.press('Enter');
+    await listed(['Mới', 'Tư vấn', 'Chốt lịch', 'Báo giá']);
+    await page.waitForFunction(() => document.activeElement?.classList.contains('act-up'), null, { timeout: 15000 });
+    check('a step moves up with the keyboard and the focus stays on its button',
+        await row('Chốt lịch').locator('.act-up').evaluate(button => button === document.activeElement));
+    await page.keyboard.press('Enter');
+    await listed(['Mới', 'Chốt lịch', 'Tư vấn', 'Báo giá']);
+    await row('Chốt lịch').locator('.act-down').press('Enter');
+    await listed(['Mới', 'Tư vấn', 'Chốt lịch', 'Báo giá']);
+    check('the new order is what the server holds', (await names())[2] === 'Chốt lịch');
+
+    const other = await context.newPage();
+    await other.goto(`${base}/deal-stages`);
+    await other.waitForSelector('#deal-stages-table tbody tr', { timeout: 60000 });
+    await row('Chốt lịch').locator('.act-edit').click();
+    await page.fill('#stage-name', 'Tên tôi gõ');
+    await other.locator('#deal-stages-table tbody tr:has-text("Chốt lịch") .act-edit').click();
+    await other.fill('#stage-name', 'Hẹn gặp');
+    await other.click('#stage-save');
+    await page.waitForSelector('#stage-changed', { timeout: 15000 });
+    check('a change of a step by somebody else is announced, the typed text stays and saving waits',
+        (await page.inputValue('#stage-name')) === 'Tên tôi gõ' && await page.locator('#stage-save').isDisabled());
+    await shoot('deal-stages-editor-changed');
+    await page.click('#stage-take-theirs');
+    check('their version of the step can be loaded', (await page.inputValue('#stage-name')) === 'Hẹn gặp');
+    await page.click('.dialog [data-dialog-cancel]');
+    await closed(page);
+    await other.close();
+
+    await row('Hẹn gặp').locator('.act-archive').click();
+    await page.click('#stage-archive-confirm');
+    await closed(page);
+    const archived = page.locator('#deal-stages-archived-table tbody tr:has-text("Hẹn gặp")');
+    await archived.waitFor({ timeout: 15000 });
+    check('an archived step is listed apart', (await row('Hẹn gặp').count()) === 0);
+    await shoot('deal-stages');
+    await archived.locator('.act-restore').click();
+    await row('Hẹn gặp').waitFor({ timeout: 15000 });
+    check('an archived step can be restored', true);
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
 // Administration of chat rooms (prompt 524). The portal creates no room, so the rooms are written through the database.
 async function roomsFlow(page, pg) {
     const dir = process.env.NX_SMOKE_SHOTS;
@@ -2482,6 +2576,7 @@ async function main() {
         await memberPage(page, pg, site.base);
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
+        await dealStagesFlow(page, context, site.base);
         await announcementsFlow(page, site.base);
         await disconnectFlow(page, pg);
         await tallDialogClearOfToasts(page);

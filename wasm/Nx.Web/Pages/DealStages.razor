@@ -1,0 +1,250 @@
+@page "/deal-stages"
+@inherits ReconnectingPage
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["DealStages_Title"]</h1>
+    @if (_screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="deal-stages-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
+        </div>
+    }
+</div>
+
+<p class="muted">@L["DealStages_Fixed"] @string.Format(CultureInfo.CurrentCulture, L["DealStages_Count"].Value, _screen.Active.Count, DealStagesScreen.MaxActive)</p>
+
+@if (_screen.ListActionErrorKey is not null)
+{
+    <p id="deal-stages-error" class="error" role="alert">@L[_screen.ListActionErrorKey]</p>
+}
+
+<div class="table-wrap">
+    <table class="grid" id="deal-stages-table">
+        <thead>
+            <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th>@L["DealStages_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+        </thead>
+        <tbody>
+            @for (int i = 0; i < _screen.Active.Count; i++)
+            {
+                DealStageSnapshot stage = _screen.Active[i];
+                bool first = i == 0;
+                bool last = i == _screen.Active.Count - 1;
+                <tr @key="stage.StageId">
+                    <td class="cell-name stage-name">@stage.Name</td>
+                    <td data-label="@L["Tags_Color"]">
+                        <span>
+                            <span class="@("swatch swatch--" + TagColor.Nearest(stage.ColorArgb).Key)" aria-hidden="true"></span>
+                            @L["Tags_Color_" + TagColor.Nearest(stage.ColorArgb).Key]
+                        </span>
+                    </td>
+                    <td data-label="@L["DealStages_Order"]">
+                        @if (_screen.CanManage)
+                        {
+                            <span class="cluster">
+                                @* aria-disabled, not disabled: a disabled button drops the keyboard focus. *@
+                                <button @ref="_up[stage.StageId]" type="button" class="btn btn--secondary btn--sm act-up" aria-disabled="@(first || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_UpName", stage)" @onclick="() => MoveAsync(stage, -1)">@L["DealStages_Up"]</button>
+                                <button @ref="_down[stage.StageId]" type="button" class="btn btn--secondary btn--sm act-down" aria-disabled="@(last || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_DownName", stage)" @onclick="() => MoveAsync(stage, 1)">@L["DealStages_Down"]</button>
+                            </span>
+                        }
+                    </td>
+                    <td class="actions">
+                        @if (_screen.CanManage)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(stage)">@L["Common_Edit"]</button>
+                            @if (_screen.CanArchive(stage))
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-archive" @onclick="() => _screen.RequestArchive(stage)">@L["DealStages_Archive"]</button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
+               IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["DealStages_Empty"]" />
+</div>
+
+@if (_screen.Archived.Count > 0)
+{
+    <h2 class="section-title">@L["DealStages_Archived"]</h2>
+    <div class="table-wrap">
+        <table class="grid" id="deal-stages-archived-table">
+            <thead>
+                <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            </thead>
+            <tbody>
+                @foreach (DealStageSnapshot stage in _screen.Archived)
+                {
+                    <tr @key="stage.StageId">
+                        <td class="cell-name stage-name">@stage.Name <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span></td>
+                        <td data-label="@L["Tags_Color"]">
+                            <span>
+                                <span class="@("swatch swatch--" + TagColor.Nearest(stage.ColorArgb).Key)" aria-hidden="true"></span>
+                                @L["Tags_Color_" + TagColor.Nearest(stage.ColorArgb).Key]
+                            </span>
+                        </td>
+                        <td class="actions">
+                            @if (_screen.CanManage)
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(stage)">@L["DealStages_Restore"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="stage-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="stage-title">@L[draft.Original is null ? "DealStages_New" : "DealStages_EditTitle"]</h2></div>
+            <div class="dialog__body">
+                @if (_screen.ChangedElsewhere)
+                {
+                    <div id="stage-changed" class="notice notice--warning" role="alert">
+                        <span>@L[_screen.ChangedElsewhereKey]</span>
+                        <button id="stage-take-theirs" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.TakeTheirs">@L["DealStages_TakeTheirs"]</button>
+                        <button id="stage-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMine">@L["DealStages_KeepMine"]</button>
+                    </div>
+                }
+                <div class="field">
+                    <label class="field__label" for="stage-name">@L["DealStages_Name"]</label>
+                    <input id="stage-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" aria-describedby="stage-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <p id="stage-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["DealStages_Name_Help"].Value, DealStagesScreen.MaxNameLength)</p>
+                </div>
+                <fieldset>
+                    <legend>@L["Tags_Color"]</legend>
+                    @foreach (TagColor color in TagColor.Palette)
+                    {
+                        <label class="check">
+                            <input type="radio" name="stage-color" id="@("stage-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
+                            <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
+                            <span>@L["Tags_Color_" + color.Key]</span>
+                        </label>
+                    }
+                </fieldset>
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="stage-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsBusy || _screen.ChangedElsewhere)" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingArchive is { } pending)
+{
+    <ConfirmDialog MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)"
+                   Note="@(_screen.NeedsMoveTarget ? L["DealStages_MoveNote"].Value : null)"
+                   ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "DealStages_ArchiveChanged" : null))"
+                   ConfirmText="@L[_screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm" IsBusy="_screen.IsBusy"
+                   OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
+        @if (_screen.NeedsMoveTarget)
+        {
+            <div class="field">
+                <label class="field__label" for="stage-move-to">@L["DealStages_MoveTo"]</label>
+                <select id="stage-move-to" value="@_screen.MoveToStageId" @onchange="ChooseTarget">
+                    <option value="@Guid.Empty">@L["DealStages_MoveChoose"]</option>
+                    @foreach (DealStageSnapshot target in _screen.MoveTargets)
+                    {
+                        <option @key="target.StageId" value="@target.StageId">@target.Name</option>
+                    }
+                </select>
+            </div>
+        }
+    </ConfirmDialog>
+}
+
+@code {
+    private readonly Dictionary<Guid, ElementReference> _up = [];
+    private readonly Dictionary<Guid, ElementReference> _down = [];
+    private DealStagesScreen _screen = default!;
+    private ElementReference? _focus;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new DealStagesScreen(() => Session.Deals, Session.Can);
+        _screen.Changed += OnScreenChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A row that changed its place was taken out of the document and put back, which drops the focus.
+        if (_focus is { } button && !_screen.IsBusy)
+        {
+            _focus = null;
+            await button.FocusAsync();
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    protected override string BusyKey => "deal-stages";
+
+    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy;
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private string Named(string key, DealStageSnapshot stage) => string.Format(CultureInfo.CurrentCulture, L[key].Value, stage.Name);
+
+    private async Task MoveAsync(DealStageSnapshot stage, int offset)
+    {
+        if (await _screen.MoveAsync(stage, offset))
+        {
+            _focus = (offset < 0 ? _up : _down)[stage.StageId];
+        }
+    }
+
+    private void ChooseTarget(ChangeEventArgs args)
+        => _screen.MoveToStageId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty;
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show("Toast_DealStageSaved");
+        }
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (await _screen.ConfirmArchiveAsync())
+        {
+            Toasts.Show("Toast_DealStageArchived");
+        }
+    }
+
+    private async Task RestoreAsync(DealStageSnapshot stage)
+    {
+        if (await _screen.RestoreAsync(stage))
+        {
+            Toasts.Show("Toast_DealStageRestored");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}
