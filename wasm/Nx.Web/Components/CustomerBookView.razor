@@ -4,7 +4,9 @@
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
+@inject FileSaver Files
 @using System.Globalization
+@using System.Threading
 @using Nx.Contracts.Omnichannel.Customers
 @using Nx.Socket.Omnichannel
 
@@ -21,6 +23,14 @@
         }
     </button>
     <p id="book-count" class="muted book-bar__count" role="status">@Count</p>
+    @if (_import.CanImport)
+    {
+        <button id="book-import" type="button" class="btn btn--secondary" @onclick="_import.Open">@L["Book_Import"]</button>
+    }
+    @if (_export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0)
+    {
+        <button id="book-export" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="AskExport">@L["Book_Export"]</button>
+    }
     @if (_add.CanAdd)
     {
         <button id="book-add" type="button" class="btn btn--primary" @onclick="_add.Open">@L["Book_Add"]</button>
@@ -100,10 +110,20 @@
 {
     <CustomerAddDialog Screen="_add" OnAdded="Added" OnCancel="_add.Close" />
 }
+@if (_import.Phase != ImportPhase.Closed && _import.CanImport)
+{
+    <CustomerImportDialog Import="_import" OnConfirm="ImportAsync" OnRetry="RetryImportAsync" OnClose="_import.Close" />
+}
+@if (_export.Phase != CustomerExportPhase.Closed && _export.CanExport)
+{
+    <CustomerExportDialog Export="_export" OnConfirm="ExportAsync" OnCancel="_export.Abort" />
+}
 
 @code {
     private CustomerBookScreen _screen = default!;
     private CustomerAddScreen _add = default!;
+    private CustomerImport _import = default!;
+    private CustomerExport _export = default!;
     private MemberSearch _members = default!;
     private string? _asked;
     private bool _filtering;
@@ -120,6 +140,8 @@
     {
         _screen.Clear();
         _add.Close();
+        _import.Abort();
+        _export.Abort();
         _members.Close();
         _filtering = false;
         View.Opened = default;
@@ -132,6 +154,9 @@
         _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
+        _import = new CustomerImport(() => Session.CustomerBook, Session.Can);
+        _import.Changed += OnScreenChanged;
+        _export = new CustomerExport(() => Session.CustomerBook, Session.Can);
         _members = new MemberSearch(() => Session.Members, Time);
     }
 
@@ -153,6 +178,17 @@
         if (_add.IsOpen && !_add.CanAdd)
         {
             _add.Close();
+        }
+
+        // The file and the search are dropped with the right to use them.
+        if (_import.Phase != ImportPhase.Closed && !_import.CanImport)
+        {
+            _import.Abort();
+        }
+
+        if (_export.Phase != CustomerExportPhase.Closed && !_export.CanExport)
+        {
+            _export.Abort();
         }
 
         return base.OnAfterRenderAsync(firstRender);
@@ -181,6 +217,47 @@
 
     private void Ask(CustomerBookAddress address) => Nav.NavigateTo(address.ToAddress());
 
+    private async Task ImportAsync()
+    {
+        await _import.ConfirmAsync();
+        await ShowImportedAsync();
+    }
+
+    private async Task RetryImportAsync()
+    {
+        await _import.RetryAsync();
+        await ShowImportedAsync();
+    }
+
+    private Task ShowImportedAsync() => _import.AddedCount > 0 ? _screen.ReloadAsync() : Task.CompletedTask;
+
+    private void AskExport() => _export.Ask(_screen.Address.ToFilter(_screen.Text, Time));
+
+    private async Task ExportAsync()
+    {
+        if (await _export.ConfirmAsync(SaveExportAsync))
+        {
+            Toasts.Show("Toast_CustomersSaved");
+        }
+    }
+
+    private async Task SaveExportAsync(IReadOnlyList<CustomerExportEntry> customers, CancellationToken ct)
+    {
+        await _screen.Names.ReadAsync(customers.SelectMany(static c => c.AssigneeMemberIds), ct);
+        ct.ThrowIfCancellationRequested();
+        CustomerExportNames names = new(
+            _screen.StageName,
+            _screen.TagName,
+            _screen.Names.Of,
+            kind => L[ChannelPresentationTable.For(kind).KindLabelKey].Value);
+        string[] header =
+        [
+            L["Book_Name"], L["Crm_Phone"], L["Crm_Channel"], L["Crm_Step"], L["Crm_Tags"], L["Crm_Assignee"],
+            L["Book_TimesBought"], L["Book_LastPurchase"], L["Book_LastMessage"], L["Book_Added"],
+        ];
+        await Files.SaveCsvAsync("customers.csv", CustomerExport.Rows(header, customers, names, Time), ct);
+    }
+
     private void Added(Guid contactId)
     {
         Toasts.Show("Toast_CustomerAdded");
@@ -194,6 +271,9 @@
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
             _add.Close();
+            _import.Changed -= OnScreenChanged;
+            _import.Abort();
+            _export.Abort();
             _members.Dispose();
         }
 

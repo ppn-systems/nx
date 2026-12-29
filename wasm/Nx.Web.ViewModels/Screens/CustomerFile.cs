@@ -26,7 +26,7 @@ public static class CustomerFile
     private const int MaxPhone = CustomerImportLineWire.MaxPhoneNumber - WireBounds.TextSlack;
     private const int MaxEmail = CustomerImportLineWire.MaxEmail - WireBounds.TextSlack;
 
-    private static readonly string[] s_nameHeaders = ["ten", "ten khach", "ten khach hang", "ho ten", "ho va ten", "name", "full name"];
+    private static readonly string[] s_nameHeaders = ["ten", "ten khach", "ten khach hang", "ho ten", "ho va ten", "name", "full name", "customer name"];
     private static readonly string[] s_phoneHeaders = ["so dien thoai", "dien thoai", "sdt", "phone", "phone number"];
     private static readonly string[] s_birthdayHeaders = ["ngay sinh", "sinh nhat", "birthday", "date of birth"];
     private static readonly string[] s_emailHeaders = ["email", "e-mail"];

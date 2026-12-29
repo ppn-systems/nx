@@ -94,6 +94,11 @@ internal sealed class DomRenderer : Renderer
             this.ThrowIfFailed();
         });
 
+    /// <summary>The first component of a type on the page, to hand it what only a browser's script would.</summary>
+    public async Task<TComponent?> ComponentAsync<TComponent>()
+        where TComponent : class, IComponent
+        => await this.Dispatcher.InvokeAsync(() => this.Component<TComponent>(this._root)).ConfigureAwait(false);
+
     public Task ClickAsync(DomNode node) => this.RaiseAsync(node, "onclick", new MouseEventArgs());
 
     public void ThrowIfFailed()
@@ -107,6 +112,22 @@ internal sealed class DomRenderer : Renderer
     protected override void HandleException(Exception exception) => this._failure ??= exception;
 
     protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
+
+    private TComponent? Component<TComponent>(int componentId)
+        where TComponent : class, IComponent
+    {
+        ArrayRange<RenderTreeFrame> frames = this.GetCurrentRenderTreeFrames(componentId);
+        foreach (RenderTreeFrame frame in frames.Array.Take(frames.Count))
+        {
+            if (frame.FrameType == RenderTreeFrameType.Component
+                && (frame.Component as TComponent ?? this.Component<TComponent>(frame.ComponentId)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
 
     private void Read(int componentId, DomNode parent)
     {

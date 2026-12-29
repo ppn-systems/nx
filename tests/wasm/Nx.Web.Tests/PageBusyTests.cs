@@ -305,6 +305,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton<CrmViewState>();
             _ = services.AddSingleton(Bridge());
             _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
+            _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.FileSaver", throwOnError: true)!);
             this._provider = services.BuildServiceProvider();
             this.Renderer = new PageRenderer(this._provider);
         }
