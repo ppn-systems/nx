@@ -384,6 +384,9 @@ public sealed class CustomerCareCardHeadlessTests
 
             Button line = card.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "CustomerCareLine");
             Assert.Equal(vm.CustomerCare.LineName, AutomationProperties.GetName(line));
+            vm.Navigation.IsCompactLayout = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(line.Bounds.Height >= 44, $"{line.Bounds.Height} high");
             _ = line.Focus();
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);

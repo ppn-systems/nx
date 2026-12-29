@@ -67,6 +67,14 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
         </Style>
+        <Style Selector="Button.dismiss">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector=".touch Button.dismiss">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+        </Style>
         <Style Selector=".touch Button.view">
             <Setter Property="MinHeight" Value="44" />
         </Style>
@@ -208,7 +216,7 @@
                                FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.Danger}" />
                     <Button x:Name="DismissCustomerNoticeButton" Grid.Column="1" Command="{Binding Customers.DismissNoticeCommand}"
                             AutomationProperties.Name="{Binding L.CloseButton}" ToolTip.Tip="{Binding L.CloseButton}"
-                            Width="32" Height="32" Padding="0" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
+                            Classes="dismiss" Padding="0" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
                     </Button>
                 </Grid>

@@ -517,9 +517,56 @@ public sealed class CustomerSectionHeadlessTests
             Control tab = Find<Control>(bar, "MobileTabCustomers");
             Button[] shown = [.. bar.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
             Assert.Equal(mayRead, tab.IsVisible);
+            RailSectionSwitcherView rail = new();
+            window.Content = rail;
+            Dispatcher.UIThread.RunJobs();
+            StackPanel sections = (StackPanel)rail.Content!;
+            sections.DataContext = vm;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(mayRead, Find<Grid>(rail, "RailCustomers").IsVisible);
+            window.Content = bar;
+            Dispatcher.UIThread.RunJobs();
             Assert.All(shown, b => Assert.InRange(b.Bounds.Width, (360.0 / shown.Length) - 12, 360.0 / shown.Length));
             await Task.CompletedTask.ConfigureAwait(true);
         }, mayRead);
+
+    [Theory]
+    [InlineData("list")]
+    [InlineData("step")]
+    [InlineData("record")]
+    [InlineData("filter")]
+    [InlineData("notice")]
+    public Task OnAPhone_EveryButtonOfEachPage_IsTallEnoughToTouch(string page)
+        => this.RunAsync(390, async (vm, window, view) =>
+        {
+            this.WithDeals();
+            vm.Navigation.IsCompactLayout = true;
+            Open(vm, list: page != "step");
+            if (page == "record")
+            {
+                vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+            }
+            else if (page == "filter")
+            {
+                Press(window, Find<Button>(view, "CustomerFilterButton"));
+            }
+            else if (page == "notice")
+            {
+                this._care.Refusal = OpStatus.Forbidden;
+                await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+
+            // A popup is a tree of its own.
+            Control root = page == "filter"
+                ? (Control)((Flyout)Find<Button>(view, "CustomerFilterButton").Flyout!).Content!
+                : view;
+            Button[] buttons = [.. root.GetVisualDescendants().OfType<Button>()
+                .Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null)];
+            Assert.NotEmpty(buttons);
+            Assert.All(buttons, static b => Assert.True(b.Bounds.Height >= 44, $"{b.Name} {AutomationProperties.GetName(b)}: {b.Bounds.Height}"));
+        });
 
     // The offline showcase, and the pictures of the screen for a pull request.
     [Theory]

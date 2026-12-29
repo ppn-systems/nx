@@ -10,7 +10,9 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
@@ -209,6 +211,22 @@ public sealed partial class CustomerListViewModelTests
         CustomerListRequest read = Assert.Single(this._care.Requests).Request;
         Assert.Equal((CustomerListFilter.Overdue, true), (read.Filter, read.Mine));
     });
+
+    // Before anything is loaded: an account shown from its cache has its number without waiting.
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace owns and disposes the session.")]
+    public async Task TheNumberOnTheTab_IsThereAsSoonAsTheWorkspaceIs()
+    {
+        this._care.Customers.Add(Entry("Vy", Guid.NewGuid(), due: s_now.AddHours(-1), taskMember: ChannelSessionFixture.Me));
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]), withConnection: true);
+        _ = session.CustomerCareClient.Returns(this._care);
+
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.Equal("1", vm.CustomerDue.Text);
+        }
+    }
 
     [Fact]
     public Task TheNumberOnTheTab_StopsAt99() => this.RunAsync(async vm =>
