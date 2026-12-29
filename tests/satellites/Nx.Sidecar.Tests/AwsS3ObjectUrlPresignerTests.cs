@@ -3,6 +3,7 @@
 
 using System;
 using System.Web;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Sidecar.Storage;
@@ -102,6 +103,45 @@ public sealed class AwsS3ObjectUrlPresignerTests
 
         Assert.Null(query["response-content-disposition"]);
         Assert.Equal("image/png", query["response-content-type"]);
+    }
+
+    private static StoragePresignTicket ExportTicket()
+    {
+        StoragePresignTicket ticket = Ticket("GET", "k", "application/zip");
+        return ticket with { ObjectKey = StorageDomainPolicy.BuildObjectKey(ticket.OrganizationId, StorageObjectPurpose.DataExport, ticket.ObjectId) };
+    }
+
+    private static string? Disposition(StoragePresignTicket ticket)
+    {
+        using AwsS3ObjectUrlPresigner presigner = Create(true);
+        string raw = presigner.CreatePresignedUrl(ticket, s_now, TimeSpan.FromMinutes(5));
+        return HttpUtility.ParseQueryString(new Uri(raw).Query)["response-content-disposition"];
+    }
+
+    [Fact]
+    public void Get_NamesADataExportByItsObjectId()
+    {
+        StoragePresignTicket ticket = ExportTicket();
+
+        Assert.Equal($"attachment; filename=\"data-export-{ticket.ObjectId.Value:N}.zip\"", Disposition(ticket));
+    }
+
+    // Only the whole export key of this organization and object, with the zip type, gets a name; no part of a key is copied.
+    [Fact]
+    public void Get_LeavesEveryOtherDownloadAsItWas()
+    {
+        StoragePresignTicket export = ExportTicket();
+        StoragePresignTicket[] others =
+        [
+            export with { ObjectKey = StorageDomainPolicy.BuildObjectKey(export.OrganizationId, StorageObjectPurpose.ChatAttachment, export.ObjectId) },
+            export with { ObjectKey = StorageDomainPolicy.BuildObjectKey(OrganizationId.NewVersion7(), StorageObjectPurpose.DataExport, export.ObjectId) },
+            export with { ContentType = "application/pdf" },
+            export with { ObjectKey = export.ObjectKey + "\"; filename=\"a.exe" },
+            export with { ObjectKey = export.ObjectKey + "\r\nSet-Cookie: a=b" },
+            export with { ObjectKey = "organization/data-exports/B\u1ea3n xu\u1ea5t" },
+        ];
+
+        Assert.All(others, static other => Assert.Equal("attachment", Disposition(other)));
     }
 
     [Fact]

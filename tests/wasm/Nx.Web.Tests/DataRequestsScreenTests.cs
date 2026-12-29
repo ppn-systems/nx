@@ -94,7 +94,7 @@ public sealed class DataRequestsScreenTests
         DataSubjectRequestSnapshot erasure = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));
         (ISocketSession client, DataRequestsScreen screen) = NewScreen(ready, expiredByClock, queued, expired, erasure);
         _ = client.Compliance.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (DataSubjectExportDownloadSnapshot?)new DataSubjectExportDownloadSnapshot("https://example.test/x", 1, "f.zip"))));
+            .Returns(Task.FromResult((OpStatus.Ok, (DataSubjectExportDownloadSnapshot?)new DataSubjectExportDownloadSnapshot("https://example.test/x", 1))));
         await screen.LoadAsync();
 
         Assert.True(screen.CanDownload(ready));

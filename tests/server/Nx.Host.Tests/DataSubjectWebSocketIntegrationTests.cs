@@ -217,7 +217,6 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             Assert.NotNull(download);
             Assert.StartsWith("https://objects.test/", download.Url, StringComparison.Ordinal);
             Assert.True(download.ExpiresAtUnixMs <= _time.GetUtcNow().Add(StorageDomainPolicy.TicketLifetime).ToUnixTimeMilliseconds());
-            Assert.EndsWith(".zip", download.FileName, StringComparison.Ordinal);
         }
     }
 
