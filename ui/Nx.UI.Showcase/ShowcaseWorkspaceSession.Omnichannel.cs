@@ -18,6 +18,7 @@ namespace Nx.UI.Showcase;
 public sealed partial class ShowcaseWorkspaceSession
 {
     private readonly List<ConversationLabelItem> _omnichannelLabels = [];
+    private ShowcaseInboxClient? _inbox;
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
@@ -41,6 +42,9 @@ public sealed partial class ShowcaseWorkspaceSession
         remove { }
     }
 #pragma warning restore CS0067
+
+    /// <inheritdoc />
+    public IInboxClient InboxClient => _inbox ??= new ShowcaseInboxClient(_rooms, _messages, _omnichannelLabels);
 
     /// <inheritdoc />
     /// <remarks>Always null: the offline showcase simulates no friend requests, so the entry stays hidden.</remarks>

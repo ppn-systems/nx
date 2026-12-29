@@ -21,15 +21,18 @@ internal sealed class ConversationMarkerSessionService
     private readonly IConversationSocketClient _socket;
     private readonly ChannelRoomStore _channelRooms;
     private readonly TimeProvider _time;
+    private readonly InboxSessionService _inbox;
 
-    public ConversationMarkerSessionService(IConversationSocketClient socket, ChannelRoomStore channelRooms, TimeProvider time)
+    public ConversationMarkerSessionService(IConversationSocketClient socket, ChannelRoomStore channelRooms, TimeProvider time, InboxSessionService inbox)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(channelRooms);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(inbox);
         _socket = socket;
         _channelRooms = channelRooms;
         _time = time;
+        _inbox = inbox;
     }
 
     /// <summary>Applies the full marker state of a pushed event to the known room.</summary>
@@ -42,14 +45,9 @@ internal sealed class ConversationMarkerSessionService
     /// <summary>Applies a pushed marker state and raises the room change; awaitable form of <see cref="OnPush"/>.</summary>
     internal async Task ApplyPushAsync(ConversationMarkerSnapshot s)
     {
-        if (!_channelRooms.TryGet(s.ConversationId, out _))
-        {
-            return;
-        }
-
         DateTimeOffset now = _time.GetUtcNow();
         DateTimeOffset? until = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs);
-        await _channelRooms.UpdateAsync(
+        await this.ApplyAsync(
             s.ConversationId,
             r => r with
             {
@@ -59,16 +57,12 @@ internal sealed class ConversationMarkerSessionService
                 IsMarkedUnread = s.ManualUnread,
             },
             CancellationToken.None).ConfigureAwait(false);
-        if (_channelRooms.TryGet(s.ConversationId, out ConversationRoomItem? room))
-        {
-            _channelRooms.RaiseRoomChanged(room);
-        }
     }
 
     /// <summary>Sends the pin call and then the mute call, each only when it changes the stored state; stops at the first refusal.</summary>
     public async Task<OpStatus> ApplyPreferenceAsync(Guid roomId, bool isPinned, long mutedUntilUnixMs, CancellationToken ct)
     {
-        if (!_channelRooms.TryGet(roomId, out ConversationRoomItem? room))
+        if (!_channelRooms.TryGet(roomId, out ConversationRoomItem? room) && !_inbox.TryGetListed(roomId, out room))
         {
             return OpStatus.NotFound;
         }
@@ -122,6 +116,14 @@ internal sealed class ConversationMarkerSessionService
 
     private async Task ApplyAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)
     {
+        // A row only the filtered inbox holds changes there, and nothing of it is stored.
+        bool held = _channelRooms.TryGet(roomId, out _);
+        _inbox.Change(roomId, update, announce: !held);
+        if (!held)
+        {
+            return;
+        }
+
         await _channelRooms.UpdateAsync(roomId, update, ct).ConfigureAwait(false);
         if (_channelRooms.TryGet(roomId, out ConversationRoomItem? room))
         {

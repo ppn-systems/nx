@@ -122,7 +122,7 @@ public sealed partial class SocketWorkspaceSession
         long mutedUntilUnixMs,
         bool isHidden,
         CancellationToken ct = default)
-        => _channelRoomStore.Contains(roomId)
+        => _channelRoomStore.Contains(roomId) || _inbox.TryGetListed(roomId, out _)
             ? _markers.ApplyPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, ct)
             : _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 

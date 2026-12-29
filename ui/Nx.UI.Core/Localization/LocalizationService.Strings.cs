@@ -2535,4 +2535,31 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>CareTaskForMe</c>.</summary>
     public string CareTaskForMe => this.Get(nameof(this.CareTaskForMe));
+
+    /// <summary>Localized <c>InboxFilterClear</c>.</summary>
+    public string InboxFilterClear => this.Get(nameof(this.InboxFilterClear));
+
+    /// <summary>Localized <c>InboxPhoneTitle</c>.</summary>
+    public string InboxPhoneTitle => this.Get(nameof(this.InboxPhoneTitle));
+
+    /// <summary>Localized <c>InboxChargeTitle</c>.</summary>
+    public string InboxChargeTitle => this.Get(nameof(this.InboxChargeTitle));
+
+    /// <summary>Localized <c>InboxTagsTitle</c>.</summary>
+    public string InboxTagsTitle => this.Get(nameof(this.InboxTagsTitle));
+
+    /// <summary>Localized <c>InboxDatesTitle</c>.</summary>
+    public string InboxDatesTitle => this.Get(nameof(this.InboxDatesTitle));
+
+    /// <summary>Localized <c>InboxDatesFrom</c>.</summary>
+    public string InboxDatesFrom => this.Get(nameof(this.InboxDatesFrom));
+
+    /// <summary>Localized <c>InboxDatesTo</c>.</summary>
+    public string InboxDatesTo => this.Get(nameof(this.InboxDatesTo));
+
+    /// <summary>Localized <c>InboxNoAnswer</c>.</summary>
+    public string InboxNoAnswer => this.Get(nameof(this.InboxNoAnswer));
+
+    /// <summary>Localized <c>InboxRetry</c>.</summary>
+    public string InboxRetry => this.Get(nameof(this.InboxRetry));
 }
