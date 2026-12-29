@@ -46,12 +46,12 @@ public sealed partial class UnansweredSendTests
         customer: ChannelKind.ZaloPersonal);
 
     [Fact]
-    public Task AMessengerConversation_OffersNoReply() => RunAsync(async h =>
+    public Task AMessengerConversation_OffersReplyToo() => RunAsync(async h =>
     {
         await h.OpenAsync(s_customer).ConfigureAwait(true);
         h.Push(Customer(h, Quoted.FromTheCustomer));
 
-        Assert.False(Assert.Single(h.Rows).CanReply);
+        Assert.True(Assert.Single(h.Rows).CanReply);
     });
 
     [Fact]

@@ -122,21 +122,6 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         ConversationRecord conversation = routed.Conversation;
 
-        Guid? quotedMessageId = null;
-        if (command.QuotedMessageId != Guid.Empty)
-        {
-            // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
-            ChannelMessageRecord? quoted = await _messages
-                .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
-                .ConfigureAwait(false);
-            if (quoted is null || !OutboundMessageRules.IsQuotable(quoted, conversation.Id))
-            {
-                return Failed(OpStatus.Invalid);
-            }
-
-            quotedMessageId = quoted.Id;
-        }
-
         // Everything that can reject the send runs before the claim; the claim is the first side effect.
         bool needsClaim = !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context);
         if (needsClaim)
@@ -169,13 +154,22 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Invalid);
         }
 
-        // A provider that accepts replies only for a while after the customer's last message would fail the job later.
-        if (quotedMessageId is not null && !ChannelCapabilitiesTable.For(account.Kind).Quotes)
+        Guid? quotedMessageId = null;
+        if (command.QuotedMessageId != Guid.Empty)
         {
-            // Refused rather than sent without its context: the connector of the platform would drop the quote.
-            return Failed(OpStatus.Invalid);
+            // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
+            ChannelMessageRecord? quoted = await _messages
+                .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
+                .ConfigureAwait(false);
+            if (quoted is null || !OutboundMessageRules.IsQuotable(quoted, conversation.Id, ChannelCapabilitiesTable.For(account.Kind)))
+            {
+                return Failed(OpStatus.Invalid);
+            }
+
+            quotedMessageId = quoted.Id;
         }
 
+        // A provider that accepts replies only for a while after the customer's last message would fail the job later.
         if (!ReplyWindowPolicy.AllowsReply(ChannelCapabilitiesTable.For(account.Kind), conversation.LastInboundAt, _time.GetUtcNow()))
         {
             // A repeat of a send that is already stored (its reply was lost) is answered as stored, not as "nothing was stored".

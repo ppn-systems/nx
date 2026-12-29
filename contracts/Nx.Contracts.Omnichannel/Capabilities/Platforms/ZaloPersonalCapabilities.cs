@@ -31,5 +31,6 @@ internal static class ZaloPersonalCapabilities
         externalAccountIdFormat: ExternalAccountIdFormat.Any,
         unofficialInterface: true,
         egressProxy: true,
-        quotes: true);
+        quotes: true,
+        quoteNeedsCliMessageId: true);
 }

@@ -275,9 +275,7 @@ public sealed class LazyRowHeadlessTests
             _ = messengerRoom
                 ? (Control)Assert.Single(row.GetVisualDescendants().OfType<QuickReactButton>())
                 : Assert.Single(row.GetVisualDescendants().OfType<ReactionPickerControl>());
-            // Messenger's row says it carries no quote, so no button for a reply stands there.
-            int reply = messengerRoom ? 0 : 1;
-            Assert.Equal((sharingBlocked ? 1 : 2) + reply, bar.GetVisualDescendants().OfType<Button>().Count(static b => b.IsVisible));
+            Assert.Equal(sharingBlocked ? 2 : 3, bar.GetVisualDescendants().OfType<Button>().Count(static b => b.IsVisible));
             Assert.Equal(1, bar.Opacity);
             Assert.Equal(before, slots.Select(s => Box(s, host.Window)));
             Assert.Equal(height, row.Bounds.Height);

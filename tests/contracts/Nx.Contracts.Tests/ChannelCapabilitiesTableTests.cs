@@ -110,9 +110,13 @@ public sealed class ChannelCapabilitiesTableTests
     [Theory]
     [InlineData(ChannelKind.ZaloPersonal, true)]
     [InlineData(ChannelKind.FacebookPage, false)]
-    [InlineData((ChannelKind)99, false)]
-    public void Quotes_AreCarriedByZaloOnly(ChannelKind kind, bool quotes)
-        => Assert.Equal(quotes, ChannelCapabilitiesTable.For(kind).Quotes);
+    public void Quotes_AreCarriedByBoth_AndOnlyZaloNamesAMessageByTwoIds(ChannelKind kind, bool needsCliMessageId)
+    {
+        ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
+
+        Assert.True(row.Quotes);
+        Assert.Equal(needsCliMessageId, row.QuoteNeedsCliMessageId);
+    }
 
     [Fact]
     public void Zalo_Row_HasFriendRequests() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).FriendRequests);

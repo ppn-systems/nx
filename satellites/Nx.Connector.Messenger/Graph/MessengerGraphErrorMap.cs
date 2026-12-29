@@ -24,6 +24,13 @@ internal enum GraphOutcome
 /// <summary>The single Graph error code to outcome table.</summary>
 internal static class MessengerGraphErrorMap
 {
+    /// <summary>
+    /// Whether Meta may have refused only the message a reply names, so the same text is sent once more without it: its
+    /// "invalid parameter" (code 100) of a 4xx answer with no subcode this table knows. Such an answer delivered nothing.
+    /// </summary>
+    public static bool MayBeTheQuote(int httpStatus, int code, int subcode)
+        => code == 100 && Classify(httpStatus, code, subcode) == (OutboundFailureCodes.ProviderApiError, GraphOutcome.Fail);
+
     // Checked against https://developers.facebook.com/docs/graph-api/overview/rate-limiting/ and
     // https://developers.facebook.com/docs/messenger-platform/error-codes; codes change, and the pages win.
     public static (string Reason, GraphOutcome Outcome) Classify(int httpStatus, int code, int subcode)

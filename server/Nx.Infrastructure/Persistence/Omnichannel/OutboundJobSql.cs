@@ -106,10 +106,11 @@ internal static class OutboundJobSql
         """;
 
     internal const string GetQuoteDispatch = $"""
-        SELECT c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
+        SELECT c.provider_thread_id, q.provider_message_id, COALESCE(q.provider_cli_message_id, ''),
                CASE WHEN q.direction = {MessageDirectionInbound} THEN COALESCE(q.sender_provider_user_id, c.provider_thread_id) ELSE COALESCE(a.external_account_uid, '') END,
                left(q.body, 200),
-               (extract(epoch FROM q.created_at) * 1000)::bigint
+               (extract(epoch FROM q.created_at) * 1000)::bigint,
+               a.channel_kind
         FROM omni_outbound_job AS j
         JOIN omni_message AS m
           ON m.organization_id = j.organization_id AND m.id = j.message_id
@@ -121,7 +122,7 @@ internal static class OutboundJobSql
           ON a.organization_id = j.organization_id AND a.id = j.channel_account_id
         WHERE j.organization_id = $1 AND j.id = $2 AND j.kind = {OutboundJobKindSend}
           AND q.direction <> {MessageDirectionInternalNote}
-          AND q.provider_message_id IS NOT NULL AND q.provider_cli_message_id IS NOT NULL;
+          AND q.provider_message_id IS NOT NULL;
         """;
 
     internal const string CompleteOutboundJob = $"""
