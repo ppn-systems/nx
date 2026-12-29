@@ -378,6 +378,37 @@ public sealed class CustomerBookViewModelTests
     });
 
     [Fact]
+    public Task AFailedNextPage_IsNotAskedForAgain_UntilARetry() => this.RunAsync(async vm =>
+    {
+        CustomerBookKey key = new(ChannelVmFixture.Contact, 1);
+        this._book.Page = (_, after) => after is null ? new(OpStatus.Ok, [Lan], key, 2) : new(OpStatus.Unavailable, [], null);
+        this.Show(vm);
+
+        await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        // The end of the list is reached on every pass of the layout: only the retry asks again.
+        Assert.Equal(2, this._book.Requests.Count);
+        Assert.True(vm.CustomerBook.IsOffline);
+        Assert.Equal(["Lan"], Names(vm));
+    });
+
+    [Fact]
+    public Task AChosenTagThatIsGone_NarrowsNoLonger() => this.RunAsync(vm =>
+    {
+        this.Show(vm);
+        Choose(vm.CustomerBook.TagChoices, "VIP");
+        Assert.Equal([s_vip], this.Asked.TagIds);
+
+        IReadOnlyList<ConversationLabelItem> left = [];
+        this._session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(left);
+
+        Assert.Empty(this.Asked.TagIds);
+        Assert.False(vm.CustomerBook.HasChoices);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task AForbiddenRead_IsNotCalledOffline() => this.RunAsync(vm =>
     {
         this._book.Status = OpStatus.Forbidden;
