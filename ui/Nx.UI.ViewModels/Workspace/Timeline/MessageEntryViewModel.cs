@@ -122,7 +122,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
         this.Reactions = [.. chips];
         this.ReactionChoices = model.Rights is { HasReactionPicker: true, Palette: { } palette }
-            ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], emoji => actions.ToggleReactionAsync(this, emoji))
+            ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], model.Labels.ReactionSelectedState, emoji => actions.ToggleReactionAsync(this, emoji))
             : [];
         _loadPreview = () => actions.LoadPreviewAsync(this);
         _pictureOnScreen = onScreen => actions.PictureOnScreen(this, onScreen);

@@ -12,7 +12,6 @@ public sealed record RoomInvitationSnapshot(
     Guid InvitationId,
     Guid RoomId,
     string RoomName,
-    Guid RoomAvatarObjectId,
     int MemberCount,
     Guid InviterMemberId,
     string InviterDisplayName,

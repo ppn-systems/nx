@@ -179,7 +179,6 @@ internal sealed class ContactSocketClient : IContactSocketClient
                 w.InvitationId,
                 w.RoomId,
                 w.RoomName ?? string.Empty,
-                w.RoomAvatarObjectId,
                 w.MemberCount,
                 w.InviterMemberId,
                 w.InviterDisplayName ?? string.Empty,

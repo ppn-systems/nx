@@ -168,7 +168,7 @@ internal sealed class QuickReplySessionService
     {
         Guid id = draft.Id != Guid.Empty ? draft.Id : savedId;
         QuickReplySnapshot saved = draft with { Id = id };
-        QuickReplyTemplate template = new(id, saved.Scope, saved.Shortcut, saved.Title, saved.Body, true);
+        QuickReplyTemplate template = new(id, saved.Scope, saved.Shortcut, saved.Title, saved.Body);
         lock (_lock)
         {
             _snapshots[id] = saved;
@@ -211,8 +211,7 @@ internal sealed class QuickReplySessionService
         {
             QuickReplySnapshot s = outcome.QuickReplies[i];
             map[s.Id] = s;
-            bool isMine = s.Scope == QuickReplyScope.Personal || s.OwnerMemberId == _state.Account.MemberId;
-            view.Add(new QuickReplyTemplate(s.Id, s.Scope, s.Shortcut, s.Title, s.Body, isMine));
+            view.Add(new QuickReplyTemplate(s.Id, s.Scope, s.Shortcut, s.Title, s.Body));
         }
 
         lock (_lock)

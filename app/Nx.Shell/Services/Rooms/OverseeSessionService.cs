@@ -35,6 +35,10 @@ internal sealed class OverseeSessionService
     private readonly Dictionary<Guid, List<ChatMessageItem>> _messages = [];
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
 
+    // When the listing was opened and how many rooms it has given, so that a later page sorts after the earlier ones.
+    private DateTimeOffset _listedAt;
+    private int _listed;
+
     public OverseeSessionService(IOverseeSocketClient socket, IWorkspaceSessionState state, LocalizationService loc, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -71,10 +75,15 @@ internal sealed class OverseeSessionService
             return (outcome.Status, false, []);
         }
 
-        DateTimeOffset now = _time.GetUtcNow();
         List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
         lock (_lock)
         {
+            if (afterRoomId == Guid.Empty)
+            {
+                _listedAt = _time.GetUtcNow();
+                _listed = 0;
+            }
+
             foreach (OverseeRoomSnapshot room in outcome.Rooms)
             {
                 _ = _messages.TryAdd(room.RoomId, []);
@@ -90,7 +99,7 @@ internal sealed class OverseeSessionService
                     LastSeq = room.LastSeq,
                     LastReadSeq = room.LastSeq,
                     MemberCount = room.MemberCount,
-                    LastActivityAtUtc = now,
+                    LastActivityAtUtc = _listedAt.AddTicks(-_listed++),
                 });
             }
         }

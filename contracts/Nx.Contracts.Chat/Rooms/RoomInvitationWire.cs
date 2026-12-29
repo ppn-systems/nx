@@ -28,23 +28,19 @@ public sealed partial class RoomInvitationWire
     [SerializeOrder(2)]
     public string RoomName { get; set; } = string.Empty;
 
-    /// <summary>Target room S3 avatar object identifier, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(3)]
-    public Guid RoomAvatarObjectId { get; set; }
-
     /// <summary>Current member count of the target room.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public int MemberCount { get; set; }
 
     /// <summary>Inviter member identifier.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public Guid InviterMemberId { get; set; }
 
     /// <summary>Inviter display name.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(5)]
     public string InviterDisplayName { get; set; } = string.Empty;
 
     /// <summary>UTC Unix milliseconds when the invitation was sent.</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(6)]
     public long CreatedAtUnixMs { get; set; }
 }

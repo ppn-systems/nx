@@ -92,6 +92,9 @@ public sealed class TimelineLabels
     /// <summary>Localized <c>VideoFailed</c> text.</summary>
     public required string VideoFailed { get; init; }
 
+    /// <summary>Localized <c>SelectedState</c> text, said with the reaction the member already gave.</summary>
+    public required string ReactionSelectedState { get; init; }
+
     /// <summary>Localized <c>ReactionPickerAccessibleName</c> text.</summary>
     public required string ReactionPickerAccessibleName { get; init; }
 
@@ -167,6 +170,7 @@ public sealed class TimelineLabels
             AttachmentDownloadTooltip = loc.Get("AttachmentDownloadTooltip"),
             VideoOpening = loc.Get("AttachmentVideoOpening"),
             VideoFailed = loc.Get("AttachmentVideoFailed"),
+            ReactionSelectedState = loc.SelectedState,
             ReactionPickerAccessibleName = loc.Get("ReactionPickerAccessibleName"),
             EditAction = loc.Get("MessageActionEdit"),
             RecallAction = loc.Get("MessageActionRecall"),

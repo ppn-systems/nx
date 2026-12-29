@@ -247,8 +247,7 @@ public sealed partial class ShowcaseWorkspaceSession
             existingIndex >= 0 ? _quickReplies[existingIndex].Scope : scope,
             normalizedShortcut,
             trimmedTitle,
-            trimmedContent,
-            true);
+            trimmedContent);
         if (existingIndex >= 0)
         {
             _quickReplies[existingIndex] = updated;

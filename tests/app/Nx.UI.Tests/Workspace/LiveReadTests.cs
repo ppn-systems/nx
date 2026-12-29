@@ -91,6 +91,12 @@ public sealed class LiveReadTests
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
+            if (quiet == Quiet.Oversee)
+            {
+                // An overseen room stands after the member's own, so it is not the one opened at the start.
+                await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            }
+
             Assert.Equal(s_room, h.Vm.Room.ActiveRoomId);
             ChatMessageItem message = Incoming(s_room, 2);
             switch (quiet)

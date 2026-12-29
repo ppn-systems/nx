@@ -1728,6 +1728,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>OverseeRoomListEmpty</c>.</summary>
     public string OverseeRoomListEmpty => this.Get(nameof(this.OverseeRoomListEmpty));
 
+    /// <summary>Localized string <c>OverseeLoadMore</c>.</summary>
+    public string OverseeLoadMore => this.Get(nameof(this.OverseeLoadMore));
+
+    /// <summary>Localized string <c>SettingsUpdateReleaseNotes</c>.</summary>
+    public string SettingsUpdateReleaseNotes => this.Get(nameof(this.SettingsUpdateReleaseNotes));
+
     /// <summary>Localized string <c>OverseeAccessDenied</c>.</summary>
     public string OverseeAccessDenied => this.Get(nameof(this.OverseeAccessDenied));
 

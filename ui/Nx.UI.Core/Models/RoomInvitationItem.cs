@@ -19,9 +19,6 @@ public sealed record RoomInvitationItem
     /// <summary>Target group or channel display name.</summary>
     public required string RoomName { get; init; }
 
-    /// <summary>Target room S3 avatar object identifier.</summary>
-    public Guid RoomAvatarObjectId { get; init; }
-
     /// <summary>Current member count of the target room.</summary>
     public int MemberCount { get; init; }
 

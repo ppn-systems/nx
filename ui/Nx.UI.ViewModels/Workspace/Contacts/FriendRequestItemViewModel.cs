@@ -71,6 +71,10 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
     /// <summary>Avatar palette index.</summary>
     public int ColorIndex { get; }
 
+    /// <summary>Picture, or <see langword="null"/> while there is none: the initials stand then.</summary>
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; set; }
+
     /// <summary>Accepts the incoming friend request.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task AcceptAsync() => _onRespond is null ? Task.CompletedTask : _onRespond(this.RequestId, true);
