@@ -63,7 +63,7 @@ public sealed class InboxFilterPictureTests
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel");
 
-                    inbox.PhoneChoices[1].SelectCommand.Execute(null);
+                    inbox.ChargeChoices[1].SelectCommand.Execute(null);
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel-chosen");
                     ((Control)((Flyout)button.Flyout).Content!).FindControl<ScrollViewer>("InboxFilterScroll")!.ScrollToEnd();
