@@ -2,6 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Nx.Abstractions.Persistence.DataSubjects;
+using System.IO.Compression;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -266,6 +270,138 @@ public sealed class DataSubjectJobRunnerTests
         Assert.Null((await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.SubjectProviderUserId);
     }
 
+    [Fact]
+    public async Task ContactExport_IsBuiltStoredAndCompleted_WithoutNamingAMember()
+    {
+        Fixture f = new();
+        (DataSubjectRequest request, _) = await f.InsertContactExportAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest after = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Completed, after.Status);
+        Assert.Equal(2, after.MessageCount);
+        Assert.Equal(s_now.AddDays(DataSubjectPolicy.DefaultExportTtlDays), after.ExpiresAt);
+        byte[] stored = f.Writer.Get(StorageDomainPolicy.BuildObjectKey(f.Organization, StorageObjectPurpose.DataExport, after.ResultObjectId!.Value))!;
+        using ZipArchive zip = new(new MemoryStream(stored), ZipArchiveMode.Read);
+        Assert.NotNull(zip.GetEntry("messages-0001.json"));
+        Assert.NotNull(zip.GetEntry("internal-notes-0001.json"));
+        AuditLogEntry audit = Assert.Single(f.Store.Audits, static a => a.Action == AuditAction.DataSubjectExportGenerated);
+        Assert.Null(audit.TargetMemberId);
+    }
+
+    [Fact]
+    public async Task ContactExport_OfAContactErasedSinceTheRequest_IsCancelled_AlsoThroughAMerge()
+    {
+        Fixture f = new();
+        (DataSubjectRequest request, Guid contact) = await f.InsertContactExportAsync().ConfigureAwait(true);
+        Guid root = Guid.CreateVersion7();
+        f.Store.AddContact(f.Organization, root, erased: true);
+        f.Store.MergeContact(f.Organization, contact, root);
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest after = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Failed, after.Status);
+        Assert.Equal((byte)DataSubjectFailureCode.Cancelled, after.FailureCode);
+        Assert.Equal(0, f.Writer.PutCount);
+    }
+
+    [Fact]
+    public async Task ContactExport_OverTheSizeCap_FailsPermanently()
+    {
+        Fixture f = new(maxBytes: 1);
+        (DataSubjectRequest request, _) = await f.InsertContactExportAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal((byte)DataSubjectFailureCode.TooLarge, (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.FailureCode);
+        Assert.Equal(0, f.Writer.PutCount);
+    }
+
+    [Fact]
+    public async Task ContactExport_MergedAwayDuringTheBuild_IsMadeAgainOfTheWholeCustomer()
+    {
+        Fixture f = new();
+        Guid contact = Guid.CreateVersion7();
+        Guid root = Guid.CreateVersion7();
+        Guid conversation = Guid.CreateVersion7();
+        DataSubjectExportContactConversation direct = new(conversation, contact, 1, s_now, s_now);
+        // The first build is the longer one, so that anything of it left behind would break the archive.
+        f.Store.SeedContactExport(
+            f.Organization,
+            contact,
+            [new DataSubjectExportContact(contact, null, new string('x', 100_000), null, "Customer", null, 0, false, s_now, s_now)],
+            [direct],
+            [.. Enumerable.Range(1, 500).Select(n => new DataSubjectExportContactMessage(conversation, n, Guid.CreateVersion7(), 1, s_now, null, Guid.NewGuid().ToString(), 0))]);
+        int builds = 0;
+        f.Store.BeforeContactExportConversations = () =>
+        {
+            if (++builds == 1)
+            {
+                f.Store.MergeContact(f.Organization, contact, root);
+                f.Store.SeedContactExport(
+                    f.Organization,
+                    root,
+                    [
+                        new DataSubjectExportContact(root, null, "Survivor", null, "Survivor", null, 0, false, s_now, s_now),
+                        new DataSubjectExportContact(contact, root, "Customer", null, "Customer", null, 0, false, s_now, s_now),
+                    ],
+                    [],
+                    []);
+            }
+        };
+        using MemoryStream stream = new();
+        DataSubjectExportBuilder builder = new(f.Store, TimeProvider.System);
+
+        _ = await builder.BuildAsync(
+            new DataSubjectRequest
+            {
+                OrganizationId = f.Organization,
+                Id = Guid.CreateVersion7(),
+                Kind = DataSubjectRequestKind.ContactExport,
+                SubjectContactId = contact,
+                Status = DataSubjectRequestStatus.Running,
+                RequestedBy = MemberId.NewVersion7(),
+                RequestedAt = s_now,
+                DueAt = s_now,
+                NextAttemptAt = s_now,
+            },
+            stream,
+            long.MaxValue,
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2, builds);
+        stream.Position = 0;
+        using ZipArchive zip = new(stream, ZipArchiveMode.Read);
+        using Stream entry = await zip.GetEntry("contacts.json")!.OpenAsync().ConfigureAwait(true);
+        using JsonDocument contacts = await JsonDocument.ParseAsync(entry).ConfigureAwait(true);
+        Assert.Equal([root, contact], [.. contacts.RootElement.EnumerateArray().Select(static c => c.GetProperty("contactId").GetGuid())]);
+        _ = Assert.Single(zip.Entries, static e => e.FullName == "manifest.json");
+    }
+
+    [Fact]
+    public async Task ContactExport_OfACustomerThatKeepsChanging_IsNotCompleted()
+    {
+        Fixture f = new();
+        (DataSubjectRequest request, Guid contact) = await f.InsertContactExportAsync().ConfigureAwait(true);
+        List<DataSubjectExportContact> family = [new(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now)];
+        int builds = 0;
+        f.Store.BeforeContactExportConversations = () =>
+        {
+            builds++;
+            family.Add(new(Guid.CreateVersion7(), contact, "Another", null, "Another", null, 0, false, s_now, s_now));
+            f.Store.SeedContactExport(f.Organization, contact, [.. family], [], []);
+        };
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest stored = Assert.Single(f.Store.Requests, r => r.Id == request.Id);
+        Assert.Equal(3, builds);
+        Assert.Equal(DataSubjectRequestStatus.Queued, stored.Status);
+        Assert.Equal(0, stored.ResultSizeBytes);
+    }
+
     private sealed class Fixture
     {
         public Fixture(long maxBytes = DataSubjectPolicy.DefaultExportMaxBytes)
@@ -277,7 +413,7 @@ public sealed class DataSubjectJobRunnerTests
             this.Writer = new InMemoryStoredObjectWriter();
             this.Store.SeedProfile(
                 this.Organization,
-                new Nx.Abstractions.Persistence.DataSubjects.DataSubjectExportProfile(this.Member.Value, "Name", null, string.Empty, string.Empty, 0, 0, 0, 0, 2, [], s_now, null, null, null, null));
+                new DataSubjectExportProfile(this.Member.Value, "Name", null, string.Empty, string.Empty, 0, 0, 0, 0, 2, [], s_now, null, null, null, null));
             this.Runner = new DataSubjectJobRunner(
                 this.Store,
                 this.Store,
@@ -300,6 +436,37 @@ public sealed class DataSubjectJobRunnerTests
         public InMemoryStoredObjectWriter Writer { get; }
 
         public DataSubjectJobRunner Runner { get; }
+
+        public async Task<(DataSubjectRequest Request, Guid Contact)> InsertContactExportAsync()
+        {
+            Guid contact = Guid.CreateVersion7();
+            Guid conversation = Guid.CreateVersion7();
+            this.Store.AddContact(this.Organization, contact);
+            this.Store.SeedContactExport(
+                this.Organization,
+                contact,
+                [new DataSubjectExportContact(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now)],
+                [new DataSubjectExportContactConversation(conversation, contact, 1, s_now, s_now)],
+                [
+                    new DataSubjectExportContactMessage(conversation, 1, Guid.CreateVersion7(), 1, s_now, null, "question", 0),
+                    new DataSubjectExportContactMessage(conversation, 2, Guid.CreateVersion7(), 2, s_now, null, "answer", 0),
+                    new DataSubjectExportContactMessage(conversation, 3, Guid.CreateVersion7(), 3, s_now, null, "note", 0),
+                ]);
+            DataSubjectRequest request = new()
+            {
+                OrganizationId = this.Organization,
+                Id = Guid.CreateVersion7(),
+                Kind = DataSubjectRequestKind.ContactExport,
+                SubjectContactId = contact,
+                Status = DataSubjectRequestStatus.Queued,
+                RequestedBy = MemberId.NewVersion7(),
+                RequestedAt = s_now,
+                DueAt = s_now.AddDays(15),
+                NextAttemptAt = s_now,
+            };
+            _ = await this.Store.InsertAsync(request, null).ConfigureAwait(false);
+            return (request, contact);
+        }
 
         public async Task<DataSubjectRequest> InsertExportAsync()
         {

@@ -436,10 +436,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             this.Tell(row.Name, "CustomerNoConversation");
         }
-        else
-        {
-            await _openConversation(row.ConversationId).ConfigureAwait(true);
-        }
+
+        await _openConversation(row.ConversationId).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -1285,9 +1283,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
-    // The one place the list writes money: the sums of the step menu. A row shows no amount.
-    private string Money(long amount) => _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(amount));
-
     private void ShowSteps()
     {
         List<CustomerStepOptionViewModel> steps = [new(Guid.Empty, _loc.Get("CustomerAllSteps"), 0, _stageId == Guid.Empty)];
@@ -1298,7 +1293,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             string text = _totals is null
                 ? stage.Name
                 : total is { Amount: > 0 }
-                    ? _loc.Format("CustomerStepTotalFormat", stage.Name, total.OpenDeals, this.Money(total.Amount))
+                    ? _loc.Format("CustomerStepTotalFormat", stage.Name, total.OpenDeals, CustomerCareText.Money(total.Amount))
                     : _loc.Format("CustomerStepCountFormat", stage.Name, total?.OpenDeals ?? 0);
             steps.Add(new(stage.StageId, text, stage.ColorArgb, stage.StageId == _stageId));
         }

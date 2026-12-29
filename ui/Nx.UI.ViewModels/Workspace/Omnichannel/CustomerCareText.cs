@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
@@ -15,6 +17,45 @@ public static class CustomerCareText
 {
     /// <summary>Most digits an amount has.</summary>
     public const int MaxAmountDigits = 13;
+
+    /// <summary>The sign of the dong, as amounts and amount fields show it.</summary>
+    public const string MoneySign = "\u20AB";
+
+    private const long Billion = 1_000_000_000;
+    private const long SmallestSuggestion = 100_000;
+    private const int MaxSuggestions = 3;
+    private const int DigitsWithoutSuggestions = 7;
+
+    /// <summary>
+    /// An amount in full: every digit, then the sign, never apart from it. A sum may be longer than anything typed, so
+    /// the limit of <see cref="Group"/> does not apply.
+    /// </summary>
+    public static string Money(long amount)
+        => amount.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.') + "\u00A0" + MoneySign;
+
+    /// <summary>
+    /// What a few typed digits may mean: the three smallest of the number times a thousand, ten thousand and so on that
+    /// lie between a hundred thousand and a billion. None from seven digits on.
+    /// </summary>
+    public static long[] Suggestions(string? typed)
+    {
+        List<long> suggestions = [];
+        if (ParseAmount(typed) is not { } number || number == 0
+            || Group(typed).Count(char.IsAsciiDigit) >= DigitsWithoutSuggestions)
+        {
+            return [.. suggestions];
+        }
+
+        for (long value = number * 1000; value <= Billion && suggestions.Count < MaxSuggestions; value *= 10)
+        {
+            if (value >= SmallestSuggestion)
+            {
+                suggestions.Add(value);
+            }
+        }
+
+        return [.. suggestions];
+    }
 
     /// <summary>Digits of <paramref name="text"/> grouped in threes with dots, as whole dong are written.</summary>
     public static string Group(string? text)
@@ -43,7 +84,7 @@ public static class CustomerCareText
     public static bool TryReadPasted(string? text, out string digits)
     {
         string value = (text ?? string.Empty).Trim();
-        foreach (string sign in (string[])["VND", "\u0111", "d"])
+        foreach (string sign in (string[])["VND", "\u0111", "d", MoneySign])
         {
             if (value.EndsWith(sign, StringComparison.OrdinalIgnoreCase))
             {

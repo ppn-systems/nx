@@ -497,6 +497,10 @@ public sealed class CustomerListViewHeadlessTests
             ];
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+            _ = session.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(
+                rooms.FirstOrDefault(r => r.RoomId == call.Arg<Guid>()) is { } found
+                    ? (Nx.Contracts.Common.OpStatus.Ok, (ConversationRoomItem?)found)
+                    : (Nx.Contracts.Common.OpStatus.NotFound, null)));
             _ = session.CustomerCareClient.Returns(this._care);
             WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))

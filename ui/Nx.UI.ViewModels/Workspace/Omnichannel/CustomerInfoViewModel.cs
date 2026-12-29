@@ -110,6 +110,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
+        this.Export.Refresh();
     }
 
     /// <summary>
@@ -123,13 +124,18 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsCustomerHandleCopied = false;
         this.EditCustomerNameInput = _filledName = string.Empty;
         this.EditCustomerHandleInput = _filledHandle = string.Empty;
+        this.Export.Refresh();
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
     internal void NotifyFriendRequestAvailability() => _friendRequestModal?.NotifyAvailabilityChanged();
 
-    /// <summary>Releases the friend-request modal.</summary>
-    public void Dispose() => _friendRequestModal?.Dispose();
+    /// <summary>Releases the dialogs that listen for events.</summary>
+    public void Dispose()
+    {
+        _friendRequestModal?.Dispose();
+        _export?.Dispose();
+    }
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -673,6 +679,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         this.CustomerChannels.Refresh();
         _friendRequestModal?.NotifyAvailabilityChanged();
+        this.Export.Refresh();
     }
 
     internal string OmnichannelErrorFor(OpStatus status, OmnichannelErrorKind kind)
@@ -707,6 +714,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown);
 
     private ChannelFriendRequestModalViewModel? _friendRequestModal;
+
+    /// <summary>Gets the export of the open customer's personal data.</summary>
+    public CustomerExportViewModel Export => _export ??= new(_session, _loc, () => _cache.FindRoom(_room.ActiveRoomId));
+
+    private CustomerExportViewModel? _export;
 
     // A phone that shows the list has no conversation on screen.
     private bool IsConversationShown() => !_navigation.IsCompactLayout || _navigation.IsMobileConversationOpen;

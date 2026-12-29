@@ -29,6 +29,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     private const int NotNowFollowUpDays = 30;
 
+    // The server answers with at most this many closed deals; a full answer may leave older ones out.
+    private const int ClosedDealsPage = 20;
+
     private readonly ICustomerCareClient? _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
@@ -60,6 +63,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     private string _noticeKey = string.Empty;
     private string _filledNeed = string.Empty;
     private string _filledAmount = string.Empty;
+    // A picked suggestion offers nothing further until the field changes.
+    private string _pickedAmount = string.Empty;
+    private bool _isHistoryCut;
     private bool _disposed;
 
     internal CustomerCareViewModel(
@@ -149,13 +155,24 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial bool OffersOpenDeal { get; private set; }
 
-    /// <summary>Need and amount of the open deal in one line.</summary>
+    /// <summary>The need of the open deal.</summary>
     [ObservableProperty]
     public partial string NeedText { get; private set; } = string.Empty;
 
     /// <summary>True when the need row is shown.</summary>
     [ObservableProperty]
     public partial bool ShowNeed { get; private set; }
+
+    /// <summary>What the typed digits may mean, one tap each.</summary>
+    public ObservableRangeList<CustomerAmountRow> AmountSuggestions { get; } = [];
+
+    /// <summary>How often the customer bought; empty when not known or never.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBought))]
+    public partial string BoughtText { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="BoughtText"/> is shown.</summary>
+    public bool HasBought => this.BoughtText.Length > 0;
 
     /// <summary>True when the quiet "add need" row is shown.</summary>
     [ObservableProperty]
@@ -386,6 +403,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     // A deal pushed while the read was under way is newer than what the read answers.
     private void TakeRead(IReadOnlyList<CustomerDeal> read, Dictionary<Guid, long> before)
     {
+        _isHistoryCut = read.Count(static d => d.Outcome != DealOutcome.Open) >= ClosedDealsPage;
         List<CustomerDeal> held = [.. _deals];
         _deals.Clear();
         _deals.AddRange(held.Where(h => read.All(r => r.DealId != h.DealId)
@@ -498,11 +516,10 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             this.Steps.ReplaceAll(rows);
         }
 
-        string amount = CustomerCareText.Amount(deal?.Amount);
-        this.NeedText = deal is null ? string.Empty : string.Join(" · ", new[] { deal.Need, amount }.Where(static t => t.Length > 0));
+        this.NeedText = deal?.Need ?? string.Empty;
         this.ShowNeed = this.NeedText.Length > 0 && !this.IsEditingNeed;
         this.OffersNeed = deal is not null && this.NeedText.Length == 0 && this.CanEdit && !this.IsEditingNeed;
-        this.OffersOutcome = deal is not null && this.CanEdit && !this.IsWinning && !this.IsLosing;
+        this.OffersOutcome = deal is not null && this.CanEdit && !this.IsEditingNeed && !this.IsWinning && !this.IsLosing;
 
         CustomerTask? task = this.OpenTask;
         DateTimeOffset now = _time.GetUtcNow();
@@ -516,6 +533,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.IsTaskAfterReplyWindow = task is not null && this.IsReplyClosedAt(task.DueAtUtc);
         this.ShowFoldedLine(rows.Find(static r => r.IsCurrent));
         this.ShowHistory();
+        this.ShowBought();
+        this.ShowSuggestions();
         _clock.Rearm();
     }
 
@@ -552,6 +571,42 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.HasFoldedLine = this.FoldedName.Length > 0;
     }
 
+    // The number without the sign, then the word of the currency: said once.
+    private string Spoken(long amount) => _loc.Format("CareAmountSpokenFormat", CustomerCareText.Amount(amount));
+
+    private void ShowBought()
+    {
+        int won = _deals.Count(static d => d.Outcome == DealOutcome.Won);
+        bool cut = _isHistoryCut || _deals.Count(static d => d.Outcome != DealOutcome.Open) >= ClosedDealsPage;
+        this.BoughtText = !this.IsLoaded || won == 0 || cut
+            ? string.Empty
+            : _loc.Format("CareBoughtFormat", won);
+    }
+
+    // Only for what the agent typed: a stored amount the field was filled with suggests nothing.
+    private void ShowSuggestions()
+    {
+        bool typed = this.AmountInput != _filledAmount && this.AmountInput != _pickedAmount;
+        List<CustomerAmountRow> rows = [.. (typed ? CustomerCareText.Suggestions(this.AmountInput) : [])
+            .Select(v => new CustomerAmountRow(v, CustomerCareText.Money(v), this.Spoken(v)))];
+
+        // Unchanged suggestions keep their buttons, and with them the keyboard focus.
+        if (!rows.SequenceEqual(this.AmountSuggestions))
+        {
+            this.AmountSuggestions.ReplaceAll(rows);
+        }
+    }
+
+    partial void OnAmountInputChanged(string value)
+    {
+        if (value != _pickedAmount)
+        {
+            _pickedAmount = string.Empty;
+        }
+
+        this.ShowSuggestions();
+    }
+
     private void ShowHistory()
     {
         bool reopens = this.CanEdit && !this.HasOpenDeal;
@@ -560,16 +615,19 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             bool won = deal.Outcome == DealOutcome.Won;
             DateTime closed = TimeZoneInfo.ConvertTime(deal.ClosedAtUtc ?? default, _time.LocalTimeZone).DateTime;
+            string amount = deal.Amount is { } value ? CustomerCareText.Money(value) : string.Empty;
             string[] detail =
             [
                 won ? string.Empty : CustomerCareText.Reason(deal.LostReason, _loc),
                 deal.Need,
-                CustomerCareText.Amount(deal.Amount),
+                won ? string.Empty : amount,
             ];
             rows.Add(new CustomerHistoryRow(
                 _loc.Format(won ? "CareHistoryWonFormat" : "CareHistoryLostFormat", closed),
                 string.Join(" · ", detail.Where(static t => t.Length > 0)),
-                reopens && deal.LostReason != DealLostReason.Merged ? deal : null));
+                reopens && deal.LostReason != DealLostReason.Merged ? deal : null,
+                won ? amount : string.Empty,
+                won && deal.Amount is { } bought ? this.Spoken(bought) : string.Empty));
         }
 
         foreach (CustomerTask task in _finished)
@@ -622,6 +680,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.IsEditingNeed = false;
         this.IsWinning = false;
         this.IsLosing = false;
+        _pickedAmount = string.Empty;
     }
 
     // Says why nothing happens while an earlier write for this customer is under way.
@@ -744,6 +803,16 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     /// <summary>A pasted amount that could not be taken as it is left the field alone.</summary>
     public void RefuseAmount() => this.SetNotice("CareAmountRefused");
+
+    [RelayCommand]
+    private void UseAmount(CustomerAmountRow? row)
+    {
+        if (row is not null)
+        {
+            _pickedAmount = CustomerCareText.Amount(row.Value);
+            this.AmountInput = _pickedAmount;
+        }
+    }
 
     private async Task SaveTaskAsync(CustomerTaskDraft draft)
     {

@@ -389,6 +389,7 @@ public sealed class AuditFeedTests
     [InlineData(AuditAction.PasswordSignInFailed, "failure", "3", "Login_Error_InvalidCredentials")]
     [InlineData(AuditAction.OrganizationUnitCreated, "kind", "1", "UnitKind_Class")]
     [InlineData(AuditAction.DataSubjectErasureRequested, "kind", "2", "Dsr_Kind_MemberErasure")]
+    [InlineData(AuditAction.DataSubjectExportRequested, "kind", "6", "Dsr_Kind_ContactExport")]
     [InlineData(AuditAction.PasswordSignInFailed, "failure", "99", null)]
     [InlineData(AuditAction.CustomRoleUpserted, "priority", "1", null)]
     public void Detail_Codes_HaveWords(AuditAction action, string key, string value, string? expected)

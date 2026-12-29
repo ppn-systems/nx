@@ -211,6 +211,7 @@ public static class AuditText
         "3" => "Dsr_Kind_ContactErasure",
         "4" => "Dsr_Kind_GroupSenderExport",
         "5" => "Dsr_Kind_GroupSenderErasure",
+        "6" => "Dsr_Kind_ContactExport",
         _ => null,
     };
 

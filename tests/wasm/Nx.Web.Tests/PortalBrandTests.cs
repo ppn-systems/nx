@@ -33,12 +33,12 @@ public sealed class PortalBrandTests
             adminTitleVi: "Quản trị STO",
             adminTitleEn: "STO Admin",
             logoPath: "brands/sto.asia/logo.png",
-            defaultServerHost: "sto.asia",
+            defaultServerHost: "api.sto.asia",
             defaultOrganizationSlug: string.Empty);
 
         Assert.False(brand.IsDefault);
         Assert.Equal("brands/sto.asia/logo.png", brand.LogoPath);
-        Assert.Equal("sto.asia", brand.DefaultServerHost);
+        Assert.Equal("api.sto.asia", brand.DefaultServerHost);
         Assert.Equal("Quản trị STO", brand.ApplyTo("App_Title", "Quản trị Nx", isEnglish: false));
         Assert.Equal("STO Admin", brand.ApplyTo("App_Title", "Nx Admin", isEnglish: true));
         Assert.Equal(
@@ -57,7 +57,7 @@ public sealed class PortalBrandTests
             adminTitleVi: "Quản trị STO",
             adminTitleEn: "STO Admin",
             logoPath: "brands/sto.asia/logo.png",
-            defaultServerHost: "sto.asia",
+            defaultServerHost: "api.sto.asia",
             defaultOrganizationSlug: string.Empty);
 
         BrandedStringLocalizer localizer = new(new StubLocalizer(), brand);

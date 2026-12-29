@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.JSInterop;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
@@ -47,6 +48,7 @@ public sealed class ChangePasswordFormTests
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton(new Nx.Web.Services.PortalBrand());
+        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         ServiceProvider provider = services.BuildServiceProvider();
         await using ConfiguredAsyncDisposable providerScope = provider.ConfigureAwait(true);
         using ButtonRenderer renderer = new(provider, NullLoggerFactory.Instance, "cp-sign-out");

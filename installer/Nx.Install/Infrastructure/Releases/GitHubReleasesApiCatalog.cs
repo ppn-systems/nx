@@ -96,7 +96,7 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
             return false;
         }
 
-        apiUrl = $"https://api.github.com/repos/{segments[0]}/{segments[1]}/releases?per_page=15";
+        apiUrl = $"https://api.github.com/repos/{segments[0]}/{segments[1]}/releases?per_page=100";
         return true;
     }
 
@@ -144,8 +144,7 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
 
         foreach (GitHubReleaseItem release in releases)
         {
-            if (release.Draft
-                || string.Equals(release.TagName, "channel-stable", StringComparison.OrdinalIgnoreCase))
+            if (release.Draft)
             {
                 continue;
             }

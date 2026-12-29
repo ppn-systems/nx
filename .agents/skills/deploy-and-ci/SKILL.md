@@ -48,7 +48,7 @@ A production project, in addition:
 
 4. `Nx.sln` and the `.slnx` of its folder;
 5. a project reference in `tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj` and a row in the allowed-references tables of `LayerDependencyTests`;
-6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the list in `tests/deploy/satellite-smoke.sh` and the matrix in `tests/deploy/satellite-smoke.hcl`, and the image build in `.github/workflows/packages.yml`.
+6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the list in `tests/deploy/satellite-smoke.sh` and the matrix in `tests/deploy/satellite-smoke.hcl`, and the image build in `.github/workflows/images.yml`.
 
 Workflow files are owned by the maintainer (`.github/CODEOWNERS`). A prompt that needs one of these edits declares the path.
 

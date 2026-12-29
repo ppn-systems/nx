@@ -1,0 +1,26 @@
+@inject IJSRuntime Js
+@inject IStringLocalizer<Strings> L
+<div class="account__language" role="group" aria-label="@L["Layout_Language"]">
+    <span aria-hidden="true">@L["Layout_Language"]</span>
+    <span class="segmented">
+        <button id="@(_isEnglish ? "lang-switch" : null)" type="button" lang="vi" aria-pressed="@(_isEnglish ? "false" : "true")" @onclick="() => SwitchAsync(false)">@L["Language_Vi"]</button>
+        <button id="@(_isEnglish ? null : "lang-switch")" type="button" lang="en" aria-pressed="@(_isEnglish ? "true" : "false")" @onclick="() => SwitchAsync(true)">@L["Language_En"]</button>
+    </span>
+</div>
+
+@code {
+    private readonly bool _isEnglish = string.Equals(
+        System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "en", StringComparison.Ordinal);
+
+    // The culture is set once at start, so the page loads again in the new language.
+    private async Task SwitchAsync(bool english)
+    {
+        if (english == _isEnglish)
+        {
+            return;
+        }
+
+        await Js.InvokeVoidAsync("nxSession.setLanguage", english ? "en" : "vi");
+        await Js.InvokeVoidAsync("location.reload");
+    }
+}

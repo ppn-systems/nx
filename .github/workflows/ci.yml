@@ -35,6 +35,7 @@ jobs:
       android_apk: ${{ steps.detect.outputs.android_apk }}
       smoke: ${{ steps.detect.outputs.smoke }}
       satellite_smoke: ${{ steps.detect.outputs.satellite_smoke }}
+      installer: ${{ steps.detect.outputs.installer }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,10 +57,10 @@ jobs:
             if [ "$EVENT_NAME" = workflow_dispatch ]; then heads+=('{"name":"ios","os":"macos-26"}'); fi
             if [ "${#heads[@]}" -gt 0 ]; then mobile=true; fi
             list=$(IFS=,; echo "[${heads[*]}]")
-            { echo "code=$1"; echo "android=$2"; echo "smoke=$3"; echo "satellite_smoke=$4"; echo "android_apk=$5"; echo "mobile=$mobile"; echo "mobile_heads=$list"; } >> "$GITHUB_OUTPUT"
-            echo "CHANGES: code=$1 android=$2 smoke=$3 satellite_smoke=$4 android_apk=$5 mobile=$mobile"
+            { echo "code=$1"; echo "android=$2"; echo "smoke=$3"; echo "satellite_smoke=$4"; echo "android_apk=$5"; echo "mobile=$mobile"; echo "mobile_heads=$list"; echo "installer=$6"; } >> "$GITHUB_OUTPUT"
+            echo "CHANGES: code=$1 android=$2 smoke=$3 satellite_smoke=$4 android_apk=$5 mobile=$mobile installer=$6"
           }
-          all() { echo "$1"; emit true true true true true; exit 0; }
+          all() { echo "$1"; emit true true true true true true; exit 0; }
 
           [ "$EVENT_NAME" = "pull_request" ] || all "event $EVENT_NAME: run everything"
           git rev-parse --verify -q 'HEAD^2' >/dev/null || all "no merge parent: run everything"
@@ -79,17 +80,20 @@ jobs:
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
           satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.(sh|hcl)$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
 
+          installer_re='^(installer/|scripts/(test-windows-installer|build-windows-msi)\.ps1$|app/Nx\.Shell/Updates/|ui/Nx\.UI\.Core/(Updates|Branding)/|brands/|Directory\.[^/]*\.(props|targets)$)'
+
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
 
-          code=false; android=false; smoke=false; satellite=false; apk=false
+          code=false; android=false; smoke=false; satellite=false; apk=false; installer=false
           if matches -v "$ignore"; then code=true; fi
           if matches "$and_re"; then android=true; fi
           if matches "$apk_re"; then apk=true; fi
           if matches "$smoke_re"; then smoke=true; fi
           if matches "$smoke_lib_re"; then smoke=true; satellite=true; fi
           if matches "$satellite_re"; then satellite=true; fi
-          emit "$code" "$android" "$smoke" "$satellite" "$apk"
+          if matches "$installer_re"; then installer=true; fi
+          emit "$code" "$android" "$smoke" "$satellite" "$apk" "$installer"
 
   # Every test project is in exactly one of these shards and in exactly one Windows job; CiTestShardTests fails otherwise.
   test:
@@ -274,7 +278,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
 
       # host-smoke: what this job cached on master; only a push writes it, to keep the cache small.
-      # host: what a Packages run started by hand on master cached. A release run caches under its tag, unreadable here.
+      # host: what a run of Server images started by hand on master cached. A release run caches under its tag, unreadable here.
       - name: Build the Host image
         uses: docker/build-push-action@v7
         with:
@@ -371,7 +375,7 @@ jobs:
         # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
         run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true
 
-  # The APK as released, for the emulator's x86_64, has to start. Packages runs the same check before it signs a file.
+  # The APK as released, for the emulator's x86_64, has to start. The workflow Apps runs the same check before it releases a file.
   android-emulator:
     name: Android APK starts (emulator)
     needs: changes
@@ -421,10 +425,48 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The installer on a real Windows: the MSI, silent runs and the window walked by keyboard. The pictures of its steps
+  # are the artifact. The runner is an administrator without a prompt, so the prompt itself is not covered.
+  windows-installer:
+    name: Windows installer (windows-latest)
+    needs: changes
+    if: needs.changes.outputs.installer == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+
+      - name: Install, update and uninstall
+        shell: pwsh
+        timeout-minutes: 20
+        run: ./scripts/test-windows-installer.ps1 -WorkDir "$env:RUNNER_TEMP/installer-check"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-installer-check
+          path: |
+            ${{ runner.temp }}/installer-check/pictures
+            ${{ runner.temp }}/installer-check/logs
+          if-no-files-found: ignore
+          retention-days: 7
+
   gate:
     name: CI gate
     if: always()
-    needs: [changes, test, windows, windows-client, mobile-heads, host-smoke, satellite-smoke, android-emulator]
+    needs: [changes, test, windows, windows-client, mobile-heads, host-smoke, satellite-smoke, windows-installer, android-emulator]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -436,6 +478,7 @@ jobs:
           ANDROID_APK: ${{ needs.changes.outputs.android_apk }}
           SMOKE: ${{ needs.changes.outputs.smoke }}
           SATELLITE_SMOKE: ${{ needs.changes.outputs.satellite_smoke }}
+          INSTALLER: ${{ needs.changes.outputs.installer }}
           R_CHANGES: ${{ needs.changes.result }}
           R_TEST: ${{ needs.test.result }}
           R_WINDOWS: ${{ needs.windows.result }}
@@ -444,13 +487,14 @@ jobs:
           R_SMOKE: ${{ needs.host-smoke.result }}
           R_SATELLITE_SMOKE: ${{ needs.satellite-smoke.result }}
           R_EMULATOR: ${{ needs.android-emulator.result }}
+          R_INSTALLER: ${{ needs.windows-installer.result }}
         run: |
           set -uo pipefail
-          echo "CI gate: code=$CODE mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK"
+          echo "CI gate: code=$CODE mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK installer=$INSTALLER"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
           # An empty flag (a misspelled output) would read as "not wanted", and its job would be skipped without a word.
-          for flag in CODE MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE; do
+          for flag in CODE MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE INSTALLER; do
             case "${!flag}" in
               true | false) ;;
               *) echo "::error::Detect changes: $flag is '${!flag}', not true or false"; fail=1 ;;
@@ -467,5 +511,6 @@ jobs:
           check "Host smoke test" "$SMOKE" "$R_SMOKE"
           check "Satellite smoke test" "$SATELLITE_SMOKE" "$R_SATELLITE_SMOKE"
           check "Android APK starts" "$ANDROID_APK" "$R_EMULATOR"
+          check "Windows installer" "$INSTALLER" "$R_INSTALLER"
           [ "$fail" -eq 0 ] || exit 1
           echo "CI gate OK"

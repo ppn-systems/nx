@@ -237,12 +237,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _stageCatalog,
             () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
             _cache.FindRoom,
-            this.OpenCustomerConversationAsync,
+            this.OpenFromCustomerListAsync,
             this.RequestAvatar,
             this.ActionBanner.Show,
             customerWrites);
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
-        this.ConversationList.ConversationPicked += roomId => _sections!.OnConversationPicked(roomId);
+        this.ConversationList.ConversationPicked += roomId =>
+        {
+            _wishes++;
+            _sections!.OnConversationPicked(roomId);
+        };
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.MessageComposer = new MessageComposerViewModel(
             _session,
@@ -556,36 +560,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    private int _customerOpens;
-
-    // A tap on a customer. A conversation the list does not hold is looked for once; the last tap wins.
-    private async Task OpenCustomerConversationAsync(Guid roomId)
+    // A tap on a customer. A row without a conversation opens nothing, and is still the newest wish.
+    private Task OpenFromCustomerListAsync(Guid roomId)
     {
-        int opened = ++_customerOpens;
-        if (_cache.FindRoom(roomId) is null)
+        if (roomId != Guid.Empty)
         {
-            await this.ReadRowsAsync().ConfigureAwait(true);
-            if (_disposed || opened != _customerOpens || !this.Customers.IsShown)
-            {
-                return;
-            }
+            return this.OpenCustomerConversationAsync(roomId);
         }
 
-        if (_cache.FindRoom(roomId) is null)
-        {
-            this.ActionBanner.Show(_loc.Get("CustomerConversationTooOld"));
-            return;
-        }
-
-        if (this.Room.ActiveRoomId != roomId)
-        {
-            await _sections.OpenCustomerChannelAsync(roomId).ConfigureAwait(true);
-        }
-        else if (this.Navigation.IsCompactLayout)
-        {
-            this.Navigation.IsMobileDetailsOpen = false;
-            this.Navigation.IsMobileConversationOpen = true;
-        }
+        _wishes++;
+        return Task.CompletedTask;
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();

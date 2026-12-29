@@ -24,6 +24,9 @@
 .account__name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account__who { padding: var(--space-2) var(--space-3) var(--space-3); margin-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-weight: 600; overflow-wrap: anywhere; }
 .account__language { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: var(--space-2) 0; padding: var(--space-1) var(--space-3); }
+/* A fieldset for the screen reader, drawn as the language row; the group goes under its label when both do not fit. */
+.account__theme { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0; padding: var(--space-1) var(--space-3); background: transparent; }
+.account__theme legend { width: auto; margin: 0; font-size: inherit; font-weight: inherit; }
 
 .strip { display: flex; flex-wrap: wrap; column-gap: var(--space-6); padding: 0 var(--page-gutter); border-bottom: 1px solid var(--border-subtle); }
 .strip a { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; border-bottom: 3px solid transparent; border-top: 3px solid transparent; color: var(--text-secondary); font-weight: 500; text-decoration: none; }
@@ -98,8 +101,14 @@
 .auth__art { flex: 1; min-height: 160px; background: url(../img/auth-art.svg) left center / contain no-repeat; }
 .auth__headline { margin: 0 0 var(--space-3); font-size: clamp(1.75rem, 3.4vw, 3.25rem); font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; max-width: 16ch; text-wrap: balance; }
 .auth__subline { margin: 0; color: var(--hero-muted); font-size: var(--text-md); max-width: 44ch; text-wrap: balance; }
-.auth__panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-5); min-width: 0; padding: var(--space-6) var(--space-5); }
-.auth__panel > .card { width: min(420px, 100%); padding: 0; border-radius: 0; }
+.auth__panel { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); min-width: 0; padding: var(--space-5); }
+/* The form stands in the middle of what is left under the preferences. */
+.auth__panel > .card { width: min(420px, 100%); margin-top: auto; padding: 0; border-radius: 0; }
+.auth__panel > :last-child { margin-bottom: auto; }
+.auth__preferences { display: flex; flex-wrap: wrap; align-self: stretch; justify-content: flex-end; gap: var(--space-2); }
+.auth__preferences > * { margin: 0; padding: 0; }
+/* The words on the segments say what they are; the labels stay for a screen reader. */
+.auth__preferences .account__language > span:first-child, .auth__preferences legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .auth__product { margin: 0 0 var(--space-2); color: var(--text-secondary); font-weight: 600; }
 .auth h1 { margin-bottom: var(--space-4); }
 .auth .field { margin-bottom: var(--space-4); }
@@ -118,7 +127,8 @@
     .auth__art { display: none; }
     .auth__headline { font-size: var(--text-xl); max-width: none; margin-bottom: var(--space-1); }
     .auth__subline { font-size: var(--text-sm); }
-    .auth__panel { justify-content: flex-start; }
+    .auth__panel > .card { margin-top: 0; }
+    .auth__preferences { justify-content: center; }
 }
 
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--text-xs); }

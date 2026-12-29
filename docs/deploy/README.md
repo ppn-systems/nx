@@ -7,11 +7,11 @@ Mỗi service là một image Native AOT riêng trên GHCR (`ghcr.io/<owner>/nx-
 
 ## Khi nào build
 
-Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay `packages.yml` (`workflow_dispatch`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build mobile head, không build image).
+Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay **Server images** (`images.yml`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build mobile head, không build image).
 
 ## Luồng triển khai
 
-1. Publish release (draft từ Release Drafter) → `packages.yml` build 6 image → tự gọi `deploy.yml` với `target: staging`.
+1. Publish release (draft từ Release Drafter) → `images.yml` build 6 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt. Server riêng của một khách hàng (`target: sto`) cũng chạy tay, theo luật của production: [brand-server.md](brand-server.md). Trước khi thay đổi gì, `remote-deploy.sh` từ chối ghi đè bản cài của environment khác ([file `.environment`](brand-server.md#file-environment-trên-server), cách xóa có chủ đích ở đó). Run và trang tóm tắt ghi environment, phiên bản và khóa công khai của server.
 3. `deploy.yml` SSH trực tiếp (key-only, host key đã ghim), cập nhật `.env`, `docker compose pull`, [chạy migration trong khi bản cũ vẫn phục vụ](#thứ-tự-của-một-lần-deploy), `up -d`, rồi [health gate](#health-gate). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); mỗi connector cần cả khóa của nó (`NX_OMNI_SECRET_KEY` cho `zalo`, `NX_PAGE_TOKEN_KEY` cho `messenger`) và tên của nó trong danh sách, có khóa mà thiếu tên thì connector không chạy và deploy in `::warning::`; Profile `push` (`fcm`) được bật khi ít nhất một provider (FCM, APNs, WNS) đủ khóa, profile `tunnel` (`cloudflared`) được bật khi có `CLOUDFLARE_TUNNEL_TOKEN`; khi tắt, container tương ứng bị dừng và xóa. Chạy `docker compose` bằng tay thì phải tự truyền `--profile tunnel` (và `--profile push`), nếu không server không truy cập được từ bên ngoài. Secret tùy chọn bị thiếu chỉ tắt tính năng của nó: xem bảng trong [secrets-and-variables.md](secrets-and-variables.md). Connector bị bỏ khỏi danh sách sẽ bị dừng và xóa ở lần deploy kế tiếp; khi rollback, lựa chọn connector được khôi phục từ `.env` trước đó.
 

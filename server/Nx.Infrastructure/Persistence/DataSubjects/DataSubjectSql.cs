@@ -30,6 +30,13 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // $2 a contact id: the contact it was merged into, or itself.
+    internal const string GetContactMergeRoot = """
+        SELECT COALESCE(merged_into_id, id)
+        FROM omni_contact
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
     internal const string InsertRequest = $"""
         INSERT INTO data_subject_request (
             organization_id, id, kind, subject_member_id, subject_contact_id, status, phase, requested_by,
@@ -139,7 +146,7 @@ internal static partial class DataSubjectSql
         SELECT {Columns}
         FROM data_subject_request
         WHERE organization_id = $1
-          AND kind IN ({DataSubjectRequestKindExport}, {DataSubjectRequestKindGroupSenderExport})
+          AND kind IN ({DataSubjectRequestKindExport}, {DataSubjectRequestKindGroupSenderExport}, {DataSubjectRequestKindContactExport})
           AND status = {DataSubjectRequestStatusCompleted}
           AND expires_at <= $2
         ORDER BY expires_at, id

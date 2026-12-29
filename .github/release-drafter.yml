@@ -1,10 +1,9 @@
-# The notes of a release: the draft on master (release-drafter.yml) and a release that Packages creates by hand.
+# The notes of a release: the draft on master (release-drafter.yml) and a release that Apps (packages.yml) creates by hand.
 # Variables and keys are those of release-drafter 8, the major version both workflows pin.
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 
-# The changes since the highest published version, prereleases included. Only tags that start with v are versions,
-# so channel-stable is never that version.
+# The changes since the highest published version, prereleases included. Only tags that start with v are versions.
 tag-prefix: v
 include-pre-releases: true
 

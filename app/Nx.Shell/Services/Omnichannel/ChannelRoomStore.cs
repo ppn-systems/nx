@@ -151,6 +151,30 @@ internal sealed class ChannelRoomStore
     }
 
     /// <summary>
+    /// Takes the server's answer about one conversation asked for by itself. Returns the room as held, which is what a
+    /// push made of it meanwhile, or <see langword="null"/> when it was taken away since <paramref name="askedAt"/> (the
+    /// <see cref="RemovalMark"/> from before the request) or no room is taken in.
+    /// </summary>
+    internal ConversationRoomItem? Add(ConversationRoomItem asked, long askedAt)
+    {
+        lock (_gate)
+        {
+            if (_closed || (_taken.TryGetValue(asked.RoomId, out long removal) && removal > askedAt))
+            {
+                return null;
+            }
+
+            if (_rooms.TryGetValue(asked.RoomId, out ConversationRoomItem? held))
+            {
+                return held;
+            }
+
+            _ = _taken.TryRemove(asked.RoomId, out _);
+            return this.Load(asked);
+        }
+    }
+
+    /// <summary>
     /// A mark that differs after every conversation push of the room, so that a caller can tell whether the server
     /// sent the room while its own request was in flight.
     /// </summary>

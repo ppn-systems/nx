@@ -36,6 +36,10 @@
   <data name="Layout_Offline" xml:space="preserve"><value>Connection lost</value></data>
   <data name="Layout_SessionNotSaved" xml:space="preserve"><value>This browser could not save your sign-in. You stay signed in, but the session ends when you close this tab.</value></data>
   <data name="Layout_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Theme_Label" xml:space="preserve"><value>Theme</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>System</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Dark</value></data>
   <data name="Splash_Starting" xml:space="preserve"><value>Starting…</value></data>
   <data name="Splash_Offline" xml:space="preserve"><value>Connection lost</value></data>
   <data name="Config_Title" xml:space="preserve"><value>Invalid server configuration</value></data>
@@ -1484,4 +1488,7 @@
   <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Step saved; it stays archived</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Step archived</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Step restored</value></data>
+  <data name="Dsr_Kind_ContactExport" xml:space="preserve">
+    <value>Customer data export</value>
+  </data>
 </root>

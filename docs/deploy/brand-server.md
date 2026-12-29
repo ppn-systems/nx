@@ -12,7 +12,7 @@ Một khách hàng có server riêng dùng một GitHub environment riêng (`sto
 
 1. **Host:** làm theo [host-hardening.md](host-hardening.md) (user deploy, firewall, dòng `known_hosts`). Tạo khóa SSH riêng: `ssh-keygen -t ed25519 -N "" -f nx-deploy-sto -C nx-deploy-sto`. Nửa công khai `nx-deploy-sto.pub` vào `authorized_keys` của user deploy trên server; nửa bí mật `nx-deploy-sto` chỉ vào secret `DEPLOY_SSH_KEY`.
 2. **Tunnel** (xem [cloudflare-tunnel.md](cloudflare-tunnel.md)): tạo tunnel riêng, với các public hostname:
-   - đúng `defaultServerHost` trong `brands/<slug>/brand.json` (`sto`: `sto.asia`) → `http://host:57300` (bật WebSockets). App của thương hiệu mở đúng tên này; tên khác thì người dùng phải tự nhập.
+   - đúng `defaultServerHost` trong `brands/<slug>/brand.json` (`sto`: `api.sto.asia`) → `http://host:57300` (bật WebSockets). App của thương hiệu mở đúng tên này; tên khác thì người dùng phải tự nhập.
    - `files.<domain>` → `http://sidecar:8080`.
 3. **GitHub environment:** `scripts/gh-bootstrap-environments.sh --env sto` (hỏi từng giá trị), rồi thêm required reviewers trong Settings → Environments. Ở câu hỏi `DEPLOY_SSH_KEY`, nhập **đường dẫn** file khóa bí mật (không dán nội dung); cũng có thể dán cả khóa vào secret này trên trang Settings → Environments → `sto` của GitHub.
 

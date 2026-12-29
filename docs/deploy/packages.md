@@ -3,29 +3,40 @@
 ## Cắt release
 
 1. Mở bản Release draft, kiểm tra nội dung, **Publish release** (tag `vX.Y.Z`).
-2. `packages.yml` build 6 image và hai app song song, rồi deploy staging tự động.
+2. **Server images** (`images.yml`) build 6 image rồi deploy staging tự động; **Apps** (`packages.yml`) dựng hai app. Hai workflow không đợi nhau.
 3. Kiểm tra staging, sau đó chạy tay `deploy.yml` cho production.
 
-Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease; `channel-stable` không tính). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
+Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
 
 ## Build tay
 
-Actions → **Packages** → Run workflow. Build tay không deploy.
+Build tay không deploy. Mỗi phần một workflow, chạy riêng được; server và app phải cùng một phiên bản.
+
+**Server images** (Actions → Server images → Run workflow):
+
+| Ô | Mặc định | Ý nghĩa |
+|:--|:--|:--|
+| `version` | bắt buộc | `1.2.3` hoặc `v1.2.3`, cũng là phiên bản nhập khi chạy **Deploy** |
+| `image` | `all` | Mọi image, hoặc chỉ một image |
+
+Deploy cần đủ mọi image của phiên bản đó.
+
+**Apps** (Actions → Apps → Run workflow):
 
 | Ô | Mặc định | Ý nghĩa |
 |:--|:--|:--|
 | `version` | bắt buộc | `1.2.3` hoặc `v1.2.3` |
-| `server` | bật | Mọi image của server; đủ để chạy **Deploy** |
 | `android`, `windows` | bật | App tương ứng |
-| `prerelease` | tắt | Đánh dấu prerelease. Phiên bản có dấu `-` luôn là prerelease |
+| `prerelease` | bật | Bản thử. Bỏ tick để ra bản chính thức. Phiên bản có dấu `-` luôn là prerelease |
 | `brand` | rỗng | Chỉ dựng app của một brand; rỗng là mọi brand |
-| `image` | `none` | Chọn một image thì **chỉ** dựng image đó, các ô chọn ở trên bị bỏ qua |
 
-Không chọn gì thì lần chạy dừng ngay ở bước **Plan**. Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
+Không chọn app nào thì lần chạy dừng ngay ở bước **Plan**.
 
-Chạy tay mà không tick `prerelease` (và phiên bản không có `-`) thì phiên bản đó là bản phát hành thường và là bản mới nhất (`latest`).
+- **Bản thử** (mặc định): release mang nhãn *Pre-release*, không thành **Latest**, app đã cài không tự cập nhật lên.
+- **Bản chính thức**: bỏ tick `prerelease` (và phiên bản không có `-`). Release thành **Latest**, và app đã cài được mời cập nhật.
+- **Đưa bản thử thành bản chính thức**: chạy lại **Apps** cùng phiên bản, bỏ tick `prerelease`. App được dựng lại từ commit đang chạy.
 
-Prerelease hay không được quyết định một lần cho cả release, tag image `latest` và `channel-stable`; release đã có sẵn được sửa cờ prerelease cho khớp.
+Prerelease hay không được quyết định một lần cho cả release và manifest cập nhật; release đã có sẵn được sửa cờ prerelease cho khớp.
 
 Đưa app lên release:
 
@@ -34,27 +45,30 @@ Prerelease hay không được quyết định một lần cho cả release, tag
 - Có bản draft cùng tag: file được đưa lên rồi draft được publish, giữ nguyên ghi chú. Lần publish này không khởi động thêm lần chạy nào và không deploy.
 - Đã publish: file cùng tên được thay bằng bản dựng từ commit đang chạy.
 - `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
-- Manifest trên `channel-stable` liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
-- `channel-stable` chỉ được đổi sau khi job tải được các file mà không cần đăng nhập.
-- Không chạy lại **Packages** cho phiên bản stable hiện hành mà tick `prerelease`: file trên release bị thay, còn `channel-stable` không được cập nhật.
-- Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó kênh cập nhật vẫn ghi digest cũ.
-- Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit, file và image.
+- Manifest `<slug>-latest.json` trên release chính thức liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
+- Manifest chỉ được đưa lên sau khi job tải được các file mà không cần đăng nhập. App hỏi `releases/latest/download/<slug>-latest.json`, tức là manifest của bản **Latest**.
+- Bản chính thức nên dựng đủ các thương hiệu đang dùng: thương hiệu nào không có trong bản Latest thì app của nó không thấy bản mới.
+- Phiên bản đã là bản chính thức thì không chạy bản thử được nữa: lần chạy dừng ngay ở bước **Plan**. Dùng phiên bản mới, hoặc bỏ tick `prerelease` để dựng lại.
+- Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó manifest vẫn ghi digest cũ.
+- Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit và file.
 
 ## App Windows & Bộ cài đặt theo brand
 
-Mỗi lần **Packages** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
+Mỗi lần **Apps** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
-- `<Brand>-<version>-windows-x64.msi` (bộ cài đặt chính chuẩn Windows Installer / WiX v5, cài Offline 100% qua `msiexec.exe` chính chủ của Microsoft; bao gồm giao diện đọc và chấp nhận Điều khoản sử dụng & Chính sách bảo vệ dữ liệu cá nhân song ngữ Việt/Anh, tùy chọn thư mục cài đặt mặc định `C:\Program Files\<Brand>`, và hỗ trợ cài âm thầm `/qn` cho doanh nghiệp / Group Policy / Intune).
-- `<Brand>-Install.exe` (Native AOT gọn nhẹ dùng cho cài nhanh từ kênh `channel-stable` hoặc GitHub Releases: khi mở trực tiếp sẽ cho chọn phiên bản phát hành và phạm vi cài đặt `%LocalAppData%\Programs\<Brand>` hoặc `C:\Program Files\<Brand>`, hỗ trợ `--silent` / `--version <ver>` để cài tự động, `--apply-staged` để cập nhật trong app với rollback an toàn, và `--uninstall` để gỡ cài đặt mà vẫn giữ nguyên dữ liệu mã hóa).
-- `<Brand>-<version>-windows-x64.zip` (gói portable kèm sẵn `<Brand>-Install.exe` để tự cập nhật trong app với cơ chế rollback tự động).
-- Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.
-- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và cập nhật lên release cố định `channel-stable` để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
+- `<Brand>-<version>-windows-x64.msi`: MSI nhỏ, chỉ đặt `<Brand>-Install.exe` vào `%ProgramFiles%\<Brand> Setup` sau khi người dùng chấp nhận điều khoản tiếng Anh, rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps.
+- `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị. Cài hay cập nhật không xong thì bản cũ được khôi phục; nếu khôi phục không đủ tệp, bộ cài báo thư mục giữ bản sao (`%ProgramFiles%\<Brand>.backup`) và lần cài sau khôi phục tiếp. Mỗi lúc chỉ một lượt cài hoặc gỡ chạy trên máy. Chưa có máy nào kiểm tra hộp xin quyền quản trị và SmartScreen.
+- `<Brand>-<version>-windows-x64.zip`: gói mà bộ cài đặt và bản cập nhật trong app tải về, kèm `<Brand>-Install.exe`.
+- Cài âm thầm từ dấu nhắc đã nâng quyền: `<Brand>-Install.exe --install --silent [--version <phiên bản>]` và `<Brand>-Install.exe --uninstall --silent`. `msiexec /qn` một mình chỉ đặt bộ cài đặt, không cài app; nếu máy còn MSI đầy đủ cũ thì MSI mới gỡ app đó, nên phải chạy tiếp lệnh cài âm thầm.
+- Cài đè lên bản cài theo người dùng ở `%LocalAppData%\Programs\<Brand>` thì bản cũ được gỡ.
+- Gỡ cài đặt giữ lại dữ liệu ở `%LocalAppData%\<Company>\<Product>`, trừ khi người dùng đánh dấu ô xóa dữ liệu.
+- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và đưa lên chính release đó để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 - Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.
 
 ## File APK cho Android
 
-Mỗi lần **Packages** chạy có app Android, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
+Mỗi lần **Apps** chạy có app Android, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
 - Muốn dựng lại thì **bắt đầu một lần chạy mới**, không bấm *Re-run* một lần chạy cũ: bản dựng lại mang số thứ tự cũ, điện thoại đã cập nhật sẽ từ chối.
 
@@ -95,7 +109,7 @@ APK chỉ dành cho điện thoại ARM 64-bit, Android 7 trở lên. Ai xem đ�
 
 APK được trim và biên dịch sẵn (AOT) toàn bộ, theo cấu hình Release trong `app/Nx.Android/Nx.Android.csproj`, nên điện thoại không phải biên dịch khi mở app.
 
-Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo x86_64 và chạy `scripts/android-emulator-check.sh`. Job này chạy một lần cho mỗi thương hiệu được phát hành (`brand`), mỗi lần dựng đúng thương hiệu đó. Job này không có secret nào. Nó chỉ đạt khi:
+Song song với job ký, job **Android APK starts** dựng cùng app đó cho máy ảo x86_64 và chạy `scripts/android-emulator-check.sh`. Job này chạy một lần cho mỗi thương hiệu được phát hành (`brand`), mỗi lần dựng đúng thương hiệu đó. Job này không có secret nào. Nó chỉ đạt khi:
 
 - màn hình đầu được vẽ ra, có đủ tiếng Việt và tiếng Anh;
 - bấm vào ô tên máy chủ thì bàn phím mở, gõ được, và nối tới một tên không tồn tại thì báo lỗi mạng;
@@ -107,15 +121,15 @@ Riêng CI (`ci.yml`) còn chạy tiếp `scripts/android-emulator-signin.py` tr�
 
 Không đạt thì không app nào được đưa lên release; các image vẫn phát hành. Ảnh chụp màn hình và log nằm trong artifact của lần chạy (giữ 3 ngày): `android-emulator-check-<thương hiệu>` khi phát hành, `android-emulator-check` ở CI.
 
-Những phần cần máy chủ hoặc điện thoại thật nên lần kiểm tra trước khi ký **không** có: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. CI kiểm các phần này trên máy ảo, trừ thông báo đẩy; Android Keystore chỉ được kiểm như máy ảo x86_64 có (không có StrongBox). Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử thông báo đẩy trên một điện thoại.
+Những phần cần máy chủ hoặc điện thoại thật nên lần kiểm tra này **không** có: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. CI kiểm các phần này trên máy ảo, trừ thông báo đẩy; Android Keystore chỉ được kiểm như máy ảo x86_64 có (không có StrongBox). Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử thông báo đẩy trên một điện thoại.
 
 CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, `app/Nx.Shell/Platform`, `socket/Nx.Socket.Sessions`, hai script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
 
-Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job này bị giới hạn 40 phút. Job của CI có thêm bước đăng nhập: khoảng 10 phút, giới hạn 25 phút.
+Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy cùng lúc, khoảng 4–5 phút; file chỉ lên release khi cả hai đạt. Mỗi job này bị giới hạn 40 phút. Job của CI có thêm bước đăng nhập: khoảng 10 phút, giới hạn 25 phút.
 
 ## Tên image và tag
 
-`ghcr.io/<owner>/nx-<service>` với tag `<version>`, `sha-<12 ký tự>`; thêm `latest` chỉ cho phiên bản không phải prerelease, dù publish hay chạy tay.
+`ghcr.io/<owner>/nx-<service>` với tag `<version>` và `sha-<12 ký tự>`, chỉ cho `linux/amd64`. Không có tag `latest`.
 
 ## Rollback production
 
@@ -123,4 +137,4 @@ Actions → **Deploy** → `target: production`, `version:` bản cũ (cần ph�
 
 ## Thêm service mới
 
-Thêm tên vào `ALL_SERVICES` và danh sách chọn `image` trong `packages.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.
+Thêm tên vào `ALL_SERVICES` và danh sách chọn `image` trong `images.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.

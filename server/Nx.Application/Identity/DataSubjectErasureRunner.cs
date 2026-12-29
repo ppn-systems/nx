@@ -60,7 +60,7 @@ public sealed class DataSubjectErasureRunner
             DataSubjectRequestKind.MemberErasure => this.RunMemberAsync(request, ct),
             DataSubjectRequestKind.ContactErasure => this.RunContactAsync(request, ct),
             DataSubjectRequestKind.GroupSenderErasure => this.RunGroupSenderAsync(request, ct),
-            DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport => throw new ArgumentException("An export is not an erasure.", nameof(request)),
+            DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.ContactExport => throw new ArgumentException("An export is not an erasure.", nameof(request)),
             _ => throw new ArgumentException("Unknown request kind.", nameof(request)),
         };
     }

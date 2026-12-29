@@ -5,6 +5,6 @@
   "adminTitleEn": "STO Admin",
   "themeColor": "#255d52",
   "tileColor": "#ffffff",
-  "defaultServerHost": "sto.asia",
+  "defaultServerHost": "api.sto.asia",
   "defaultOrganizationSlug": ""
 }

@@ -3183,8 +3183,17 @@
   <data name="CareNeedLabel" xml:space="preserve">
     <value>Need</value>
   </data>
-  <data name="CareAmountLabel" xml:space="preserve">
-    <value>Amount</value>
+  <data name="CareExpectedLabel" xml:space="preserve">
+    <value>Expected value</value>
+  </data>
+  <data name="CareOrderLabel" xml:space="preserve">
+    <value>Order value</value>
+  </data>
+  <data name="CareAmountSpokenFormat" xml:space="preserve">
+    <value>{0} dong</value>
+  </data>
+  <data name="CareBoughtFormat" xml:space="preserve">
+    <value>Purchases: {0}</value>
   </data>
   <data name="CareSave" xml:space="preserve">
     <value>Save</value>
@@ -3402,9 +3411,6 @@
   <data name="CustomerStepTotalFormat" xml:space="preserve">
     <value>{0}: {1}, {2}</value>
   </data>
-  <data name="CustomerAmountFormat" xml:space="preserve">
-    <value>{0} VND</value>
-  </data>
   <data name="CustomerTaskOverdueDaysFormat" xml:space="preserve">
     <value>{0} days overdue</value>
   </data>
@@ -3459,10 +3465,46 @@
   <data name="CustomerNoConversation" xml:space="preserve">
     <value>This customer has no conversation you can see</value>
   </data>
-  <data name="CustomerConversationTooOld" xml:space="preserve">
-    <value>This conversation is old and cannot be opened from here yet</value>
-  </data>
   <data name="CustomerNoticeFormat" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="CustomerExportMenu" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="CustomerExportEntry" xml:space="preserve">
+    <value>Export customer data</value>
+  </data>
+  <data name="CustomerExportExplanation" xml:space="preserve">
+    <value>The server makes a file of this customer's personal data in the background. Only the person who asked for it can download it, in the admin portal under Data requests.</value>
+  </data>
+  <data name="CustomerExportConfirm" xml:space="preserve">
+    <value>Make the file</value>
+  </data>
+  <data name="CustomerExportClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CustomerExportSending" xml:space="preserve">
+    <value>Sending the request…</value>
+  </data>
+  <data name="CustomerExportRequested" xml:space="preserve">
+    <value>Request received. If a colleague asked first and the file is already being made, only they can download it.</value>
+  </data>
+  <data name="CustomerExportForbidden" xml:space="preserve">
+    <value>You are not allowed to export customer data.</value>
+  </data>
+  <data name="CustomerExportNotFound" xml:space="preserve">
+    <value>This customer was not found.</value>
+  </data>
+  <data name="CustomerExportErased" xml:space="preserve">
+    <value>This customer's data was erased, so there is nothing to export.</value>
+  </data>
+  <data name="CustomerExportFailed" xml:space="preserve">
+    <value>The request could not be sent. Try again.</value>
+  </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>This conversation can no longer be opened.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>The conversation could not be opened. Check your connection.</value>
   </data>
 </root>

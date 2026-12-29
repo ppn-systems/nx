@@ -3183,8 +3183,17 @@
   <data name="CareNeedLabel" xml:space="preserve">
     <value>Nhu cầu</value>
   </data>
-  <data name="CareAmountLabel" xml:space="preserve">
-    <value>Số tiền</value>
+  <data name="CareExpectedLabel" xml:space="preserve">
+    <value>Giá trị dự kiến</value>
+  </data>
+  <data name="CareOrderLabel" xml:space="preserve">
+    <value>Giá trị đơn</value>
+  </data>
+  <data name="CareAmountSpokenFormat" xml:space="preserve">
+    <value>{0} đồng</value>
+  </data>
+  <data name="CareBoughtFormat" xml:space="preserve">
+    <value>Đã mua {0} lần</value>
   </data>
   <data name="CareSave" xml:space="preserve">
     <value>Lưu</value>
@@ -3402,9 +3411,6 @@
   <data name="CustomerStepTotalFormat" xml:space="preserve">
     <value>{0}: {1} khách, {2}</value>
   </data>
-  <data name="CustomerAmountFormat" xml:space="preserve">
-    <value>{0} đ</value>
-  </data>
   <data name="CustomerTaskOverdueDaysFormat" xml:space="preserve">
     <value>Quá hẹn {0} ngày</value>
   </data>
@@ -3459,10 +3465,46 @@
   <data name="CustomerNoConversation" xml:space="preserve">
     <value>Khách này chưa có hội thoại bạn xem được</value>
   </data>
-  <data name="CustomerConversationTooOld" xml:space="preserve">
-    <value>Hội thoại đã lâu, chưa mở được từ đây</value>
-  </data>
   <data name="CustomerNoticeFormat" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="CustomerExportMenu" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="CustomerExportEntry" xml:space="preserve">
+    <value>Xuất dữ liệu khách</value>
+  </data>
+  <data name="CustomerExportExplanation" xml:space="preserve">
+    <value>Máy chủ sẽ tạo tệp dữ liệu cá nhân của khách này ở chế độ nền. Chỉ người yêu cầu tải được tệp, ở cổng quản trị, mục Yêu cầu dữ liệu.</value>
+  </data>
+  <data name="CustomerExportConfirm" xml:space="preserve">
+    <value>Tạo tệp</value>
+  </data>
+  <data name="CustomerExportClose" xml:space="preserve">
+    <value>Đóng</value>
+  </data>
+  <data name="CustomerExportSending" xml:space="preserve">
+    <value>Đang gửi yêu cầu…</value>
+  </data>
+  <data name="CustomerExportRequested" xml:space="preserve">
+    <value>Đã nhận yêu cầu. Nếu đồng nghiệp đã yêu cầu trước và tệp đang được tạo, chỉ người đó tải được tệp.</value>
+  </data>
+  <data name="CustomerExportForbidden" xml:space="preserve">
+    <value>Bạn không có quyền xuất dữ liệu khách.</value>
+  </data>
+  <data name="CustomerExportNotFound" xml:space="preserve">
+    <value>Không tìm thấy khách này.</value>
+  </data>
+  <data name="CustomerExportErased" xml:space="preserve">
+    <value>Dữ liệu của khách này đã được xóa nên không xuất được.</value>
+  </data>
+  <data name="CustomerExportFailed" xml:space="preserve">
+    <value>Không gửi được yêu cầu. Hãy thử lại.</value>
+  </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>Không còn mở được cuộc trò chuyện này.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>Chưa mở được cuộc trò chuyện. Hãy kiểm tra kết nối.</value>
   </data>
 </root>

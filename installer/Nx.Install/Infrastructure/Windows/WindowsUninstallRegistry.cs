@@ -4,43 +4,28 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 using Nx.Install.Abstractions;
-using Nx.Install.Domain;
 
 namespace Nx.Install.Infrastructure.Windows;
 
-/// <summary>Windows Registry implementation of <see cref="IUninstallRegistry"/> supporting HKCU and HKLM.</summary>
+/// <summary>Windows Registry implementation of <see cref="IUninstallRegistry"/>.</summary>
 internal sealed class WindowsUninstallRegistry : IUninstallRegistry
 {
-    public bool HasMachineEntry(string brandSlug)
+    public string? GetInstalledVersion(string brandSlug)
     {
         if (!OperatingSystem.IsWindows())
         {
-            return false;
+            return null;
         }
 
-        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(InstallLayoutPolicy.GetUninstallRegistryKeyPath(brandSlug), writable: false);
-        return key is not null;
+        return ReadVersion(Registry.LocalMachine, brandSlug) ?? ReadVersion(Registry.CurrentUser, brandSlug);
     }
 
-    public bool HasAnyEntry(string brandSlug)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
+    public bool HasMachineEntry(string brandSlug) => OperatingSystem.IsWindows() && HasEntry(Registry.LocalMachine, brandSlug);
 
-        string keyPath = InstallLayoutPolicy.GetUninstallRegistryKeyPath(brandSlug);
-        using RegistryKey? hkcu = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
-        if (hkcu is not null)
-        {
-            return true;
-        }
-
-        using RegistryKey? hklm = Registry.LocalMachine.OpenSubKey(keyPath, writable: false);
-        return hklm is not null;
-    }
+    public bool HasUserEntry(string brandSlug) => OperatingSystem.IsWindows() && HasEntry(Registry.CurrentUser, brandSlug);
 
     public void Register(
         string brandSlug,
@@ -50,18 +35,14 @@ internal sealed class WindowsUninstallRegistry : IUninstallRegistry
         string installDir,
         string exePath,
         string installerExePath,
-        string? defaultServerHost,
-        bool machineScope)
+        string? defaultServerHost)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        string keyPath = InstallLayoutPolicy.GetUninstallRegistryKeyPath(brandSlug);
-        bool useMachineHive = machineScope && WindowsElevationService.IsProcessElevated();
-        RegistryKey root = useMachineHive ? Registry.LocalMachine : Registry.CurrentUser;
-        using RegistryKey key = root.CreateSubKey(keyPath, writable: true);
+        using RegistryKey key = Registry.LocalMachine.CreateSubKey(KeyPath(brandSlug), writable: true);
         key.SetValue("DisplayName", displayName, RegistryValueKind.String);
         key.SetValue("DisplayVersion", version, RegistryValueKind.String);
         key.SetValue("Publisher", storageCompany, RegistryValueKind.String);
@@ -73,31 +54,73 @@ internal sealed class WindowsUninstallRegistry : IUninstallRegistry
             key.SetValue("URLInfoAbout", $"https://{defaultServerHost.Trim()}", RegistryValueKind.String);
         }
 
-        key.SetValue("UninstallString", $"\"{installerExePath}\" --uninstall --install-dir \"{installDir}\"", RegistryValueKind.String);
-        key.SetValue("QuietUninstallString", $"\"{installerExePath}\" --uninstall --silent --install-dir \"{installDir}\"", RegistryValueKind.String);
+        key.SetValue("UninstallString", $"\"{installerExePath}\" --uninstall", RegistryValueKind.String);
+        key.SetValue("QuietUninstallString", $"\"{installerExePath}\" --uninstall --silent", RegistryValueKind.String);
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         key.SetValue("EstimatedSize", EstimateDirectoryKilobytes(installDir), RegistryValueKind.DWord);
+    }
 
-        if (useMachineHive)
+    public void RemoveMachineEntry(string brandSlug)
+    {
+        if (OperatingSystem.IsWindows())
         {
-            Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+            Registry.LocalMachine.DeleteSubKeyTree(KeyPath(brandSlug), throwOnMissingSubKey: false);
         }
     }
 
-    public void Remove(string brandSlug)
+    public void RemoveUserEntry(string brandSlug)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(KeyPath(brandSlug), throwOnMissingSubKey: false);
+        }
+    }
+
+    public string? GetSetupLanguage(string brandSlug)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SetupPath(brandSlug), writable: false);
+        return key?.GetValue("Language") as string;
+    }
+
+    public void SetSetupLanguage(string brandSlug, string? language)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        string keyPath = InstallLayoutPolicy.GetUninstallRegistryKeyPath(brandSlug);
-        Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
-        if (WindowsElevationService.IsProcessElevated())
+        if (language is null)
         {
-            Registry.LocalMachine.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(SetupPath(brandSlug), throwOnMissingSubKey: false);
+            return;
         }
+
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(SetupPath(brandSlug), writable: true);
+        key.SetValue("Language", language, RegistryValueKind.String);
+    }
+
+    private static string SetupPath(string brandSlug) => $@"Software\PPNSystems\{brandSlug}\Setup";
+
+    private static string KeyPath(string brandSlug) => $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PPNSystems.{brandSlug}";
+
+    [SupportedOSPlatform("windows")]
+    private static bool HasEntry(RegistryKey root, string brandSlug)
+    {
+        using RegistryKey? key = root.OpenSubKey(KeyPath(brandSlug), writable: false);
+        return key is not null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static string? ReadVersion(RegistryKey root, string brandSlug)
+    {
+        using RegistryKey? key = root.OpenSubKey(KeyPath(brandSlug), writable: false);
+        return key?.GetValue("DisplayVersion") as string;
     }
 
     private static int EstimateDirectoryKilobytes(string installDir)

@@ -67,6 +67,7 @@ public sealed partial class ShowcaseWorkspaceSession
 
             _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói 150 nhân sự", 45_000_000, DealOutcome.Open, DealLostReason.None, null, 1));
             _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói dùng thử", 5_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-40), 3));
+            _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói 80 nhân sự", 85_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-200), 2));
             _deals.Add(new(Guid.CreateVersion7(), tuanKiet, _stages[1].StageId, "Ứng dụng điện thoại", null, DealOutcome.Lost, DealLostReason.NotNow, now.AddDays(-12), 2));
             _tasks.Add(new(Guid.CreateVersion7(), lanAnh, lanAnhRoom, FollowUpKind.Call, "Gửi báo giá", now.AddMinutes(90), 1, null) { MemberId = me });
             _tasks.Add(new(Guid.CreateVersion7(), tuanKiet, tuanKietRoom, FollowUpKind.Message, string.Empty, now.AddHours(-20), 1, null) { MemberId = me });

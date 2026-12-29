@@ -1,6 +1,7 @@
-name: Packages
+name: Apps
 
-# Images and the apps are built ONLY when a release is published or when run by hand.
+# The apps for Windows and Android; the server images are built by images.yml. The file keeps its name: the version number
+# of the Android app is the count of its runs. The apps are built ONLY when a release is published or when run by hand.
 # Never add push / pull_request triggers here (slow + costly by owner decision).
 on:
   release:
@@ -11,10 +12,6 @@ on:
         description: "Version, with or without v (e.g. 1.2.3 or 1.2.3-rc.1)"
         required: true
         type: string
-      server:
-        description: "Server: every image"
-        default: true
-        type: boolean
       android:
         description: "Android app"
         default: true
@@ -24,39 +21,22 @@ on:
         default: true
         type: boolean
       prerelease:
-        description: "Prerelease (always one when the version has a -)"
-        default: false
+        description: "Test build (prerelease). Untick ONLY for the official release: it becomes Latest and apps update to it"
+        default: true
         type: boolean
       brand:
         description: "Client brand slug under brands/ (empty = every brand; e.g. sto)"
         required: false
         default: ""
         type: string
-      image:
-        description: "One single image; when set, only that image is built"
-        default: none
-        type: choice
-        options:
-          - none
-          - host
-          - sidecar
-          - connector-zalo
-          - connector-messenger
-          - fcm
-          - db-backup
 
 # One run at a time for a version, never cancelled half way.
 concurrency:
-  group: packages-${{ github.event.release.tag_name || (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) }}
+  group: apps-${{ github.event.release.tag_name || (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-
-env:
-  # Single source of truth for the image matrix. Adding a service = one line here,
-  # one in the list `image` above and its deploy/docker/<name>.Dockerfile.
-  ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger","fcm","db-backup"]'
 
 jobs:
   plan:
@@ -67,7 +47,6 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
-      matrix: ${{ steps.plan.outputs.matrix }}
       android: ${{ steps.plan.outputs.android }}
       windows: ${{ steps.plan.outputs.windows }}
       brand: ${{ steps.plan.outputs.brand }}
@@ -82,80 +61,20 @@ jobs:
 
       - id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_SERVER: ${{ inputs.server }}
           INPUT_ANDROID: ${{ inputs.android }}
           INPUT_WINDOWS: ${{ inputs.windows }}
-          INPUT_IMAGE: ${{ inputs.image }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
           INPUT_BRAND: ${{ inputs.brand }}
-        run: bash scripts/release.sh plan
+        run: bash scripts/release.sh plan-apps
 
-  build:
-    name: Image ${{ matrix.service }}
-    needs: plan
-    if: needs.plan.outputs.matrix != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJson(needs.plan.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Compute tags
-        id: tags
-        env:
-          VERSION: ${{ needs.plan.outputs.version }}
-          SERVICE: ${{ matrix.service }}
-          OWNER: ${{ github.repository_owner }}
-          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
-          SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          image="ghcr.io/${OWNER,,}/nx-${SERVICE}"
-          {
-            echo "image=$image"
-            echo "tags<<EOF"
-            echo "$image:$VERSION"
-            echo "$image:sha-${SHA:0:12}"
-            if [ "$PRERELEASE" != "true" ]; then
-              echo "$image:latest"
-            fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: deploy/docker/${{ matrix.service }}.Dockerfile
-          push: true
-          tags: ${{ steps.tags.outputs.tags }}
-          build-args: |
-            VERSION=${{ needs.plan.outputs.version }}
-            REVISION=${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
-
-  # The APK is released only if it starts: the same publish for the emulator's x86_64, started before anything is signed.
-  # It holds no environment and no secret.
+  # The APK is released only if it starts: the same publish for the emulator's x86_64. It runs beside the signed build to
+  # save its minutes, and nothing is put on the release before both are done. It holds no environment and no secret.
   android-check:
     name: Android APK starts (${{ matrix.brand }})
     needs: plan
@@ -220,7 +139,7 @@ jobs:
   # The Android app, signed. Restored packages run code in this job, so it holds no right to write to the repository.
   android:
     name: Android APK (${{ matrix.brand }})
-    needs: [plan, android-check]
+    needs: plan
     if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -402,7 +321,7 @@ jobs:
           $run.WaitForExit()
 
           $msiOut = "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.msi"
-          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -PayloadDir "$app" -OutputMsi "$msiOut"
+          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -InstallerExe "$installOut/$appName-Install.exe" -OutputMsi "$msiOut"
 
           if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
@@ -457,7 +376,7 @@ jobs:
   # failed, to say that nothing is released then.
   app-release:
     name: Apps on the release
-    needs: [plan, notes, android, windows]
+    needs: [plan, notes, android-check, android, windows]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.android == 'true' || needs.plan.outputs.windows == 'true') && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -476,7 +395,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/files
 
-      - name: Put them on the release and update channel-stable manifests
+      - name: Put them on the release, with the update manifests on an official one
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -486,6 +405,7 @@ jobs:
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           BRANDS_MATRIX: ${{ needs.plan.outputs.brands_matrix }}
           ANDROID: ${{ needs.plan.outputs.android }}
+          ANDROID_CHECK_RESULT: ${{ needs.android-check.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           ANDROID_BUILT: ${{ needs.android.outputs.built }}
           WINDOWS: ${{ needs.plan.outputs.windows }}
@@ -497,7 +417,7 @@ jobs:
 
   summary:
     name: Summary
-    needs: [plan, build, android, windows, app-release]
+    needs: [plan, app-release]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -514,22 +434,6 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
-          IMAGES_RESULT: ${{ needs.build.result }}
           APPS_RESULT: ${{ needs.app-release.result }}
           FILES: ${{ needs.app-release.outputs.files }}
-          OWNER: ${{ github.repository_owner }}
-        run: bash scripts/release.sh summary
-
-  deploy-staging:
-    name: Deploy staging
-    if: github.event_name == 'release'
-    needs: [plan, build]
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      target: staging
-      version: ${{ needs.plan.outputs.version }}
-    secrets: inherit
+        run: bash scripts/release.sh summary-apps

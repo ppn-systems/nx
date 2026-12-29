@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
@@ -57,14 +58,19 @@ public sealed class KeystoreAndRaceTests : IDisposable
     public async Task FileWrapKeyStore_ConcurrentCreators_ConvergeOnOneKey()
     {
         string path = Path.Combine(_dir, "secret-wrap.key");
-        using System.Threading.Barrier barrier = new(8);
+        using Barrier barrier = new(8);
 
-        byte[][] keys = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
-        {
-            FileWrapKeyStore store = new(path);
-            Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(10)));
-            return store.CreateKey();
-        }))).ConfigureAwait(true);
+        // Each creator has a thread of its own: all eight wait at the barrier, and a busy pool would not give them eight.
+        byte[][] keys = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Factory.StartNew(
+            () =>
+            {
+                FileWrapKeyStore store = new(path);
+                Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(30)));
+                return store.CreateKey();
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default))).ConfigureAwait(true);
 
         Assert.All(keys, k => Assert.Equal(keys[0], k));
         Assert.True(new FileWrapKeyStore(path).TryGetKey(out byte[]? stored));

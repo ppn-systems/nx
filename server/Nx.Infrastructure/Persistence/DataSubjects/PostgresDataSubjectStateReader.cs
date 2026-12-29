@@ -54,6 +54,20 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
     }
 
     /// <inheritdoc />
+    public async Task<Guid> GetContactMergeRootAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(DataSubjectSql.GetContactMergeRoot, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(contactId);
+            object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return value is Guid root ? root : contactId;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(providerUserId);

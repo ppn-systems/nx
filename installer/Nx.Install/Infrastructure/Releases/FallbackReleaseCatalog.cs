@@ -81,7 +81,7 @@ public sealed class FallbackReleaseCatalog : IReleaseCatalog
 
         if (results.Count == 0)
         {
-            throw new BrandPackageNotFoundException($"No Windows release archive found for brand '{brand.Slug}'.");
+            throw new InstallFailedException(InstallFailure.NoPackage, brand.Slug);
         }
 
         return results;

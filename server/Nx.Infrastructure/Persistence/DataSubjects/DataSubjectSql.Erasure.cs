@@ -163,6 +163,40 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2) AND avatar_object_id IS NOT NULL;
         """;
 
+    // Every contact that is the same customer as $2: the one it was merged into (or itself) and all merged into that one.
+    // An export of any of them can hold what $2 wrote, also when the erasure names a contact that was merged away.
+    private const string ContactMergeFamily = """
+        SELECT f.id
+        FROM omni_contact f,
+             (SELECT COALESCE(merged_into_id, id) AS id FROM omni_contact WHERE organization_id = $1 AND id = $2) root
+        WHERE f.organization_id = $1 AND (f.id = root.id OR f.merged_into_id = root.id)
+        """;
+
+    // The zip objects of the exports of this customer, for physical deletion. $3 now.
+    internal const string QueueContactExportObjects = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3),
+            purge_attempts = CASE WHEN s.status = {StorageObjectStatusPendingDelete} THEN s.purge_attempts ELSE 0 END,
+            purge_next_attempt_at = COALESCE(s.purge_next_attempt_at, $3)
+        WHERE s.organization_id = $1
+          AND s.purpose = {StorageObjectPurposeDataExport}
+          AND s.id IN (SELECT COALESCE(r.result_object_id, r.id)
+                       FROM data_subject_request r
+                       WHERE r.organization_id = $1 AND r.kind = {DataSubjectRequestKindContactExport}
+                         AND r.subject_contact_id IN ({ContactMergeFamily}));
+        """;
+
+    internal const string CancelContactExports = $"""
+        UPDATE data_subject_request
+        SET status = CASE WHEN status = {DataSubjectRequestStatusCompleted} THEN {DataSubjectRequestStatusExpired} ELSE {DataSubjectRequestStatusFailed} END,
+            failure_code = CASE WHEN status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}) THEN {DataSubjectFailureCodeCancelled} ELSE failure_code END,
+            locked_until = NULL
+        WHERE organization_id = $1 AND kind = {DataSubjectRequestKindContactExport}
+          AND subject_contact_id IN ({ContactMergeFamily})
+          AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}, {DataSubjectRequestStatusCompleted});
+        """;
+
     internal const string ScrubContact = """
         UPDATE omni_contact
         SET display_name = '',
