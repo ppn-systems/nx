@@ -327,6 +327,32 @@ public sealed class CustomerBookHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
+    [Theory]
+    [InlineData(1280, false)]
+    [InlineData(390, true)]
+    public Task ACustomerWithoutAConversation_IsOfferedADealAndATask_AndBothSave(int width, bool compact) => this.ShowAsync(width, async (vm, window, view) =>
+    {
+        Tap(Items(view)[1]);
+        Assert.False(vm.Customers.Record.HasConversation);
+
+        Press(window, Find<Button>(view, "CareOpenDealButton"));
+
+        Assert.Contains($"open {s_minh} {Guid.Empty}", this._care.Calls);
+        Assert.True(vm.CustomerCare.HasOpenDeal);
+
+        Button add = Find<Button>(view, "CareAddTaskButton");
+        Assert.True(add.IsEffectivelyVisible);
+        Press(window, add);
+        Button time = window.GetVisualDescendants().OfType<ItemsControl>().First(static c => c.Name == "CareTimes")
+            .GetVisualDescendants().OfType<Button>().Last();
+        Press(window, time);
+
+        Assert.Contains($"set contact {s_minh}", this._care.Calls);
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.NotEmpty(vm.CustomerCare.TaskText);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, compact);
+
     [Fact]
     public Task ATagBoxTooMany_IsNotTicked() => this.ShowAsync(1280, async (vm, window, view) =>
     {

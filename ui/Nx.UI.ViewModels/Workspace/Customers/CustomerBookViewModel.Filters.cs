@@ -489,7 +489,7 @@ public sealed partial class CustomerBookViewModel
             () => this.ChangeOrder(o.Order, o.Ascending), _loc.Get(o.Key), o.Order == _order && o.Ascending == _ascending)));
         Replace(this.StepChoices, _stages.Active
             .Select(s => this.Choice(() => this.Set(ref _stageId, s.StageId), s.Name, _stageId == s.StageId, s.StageId, s.ColorArgb))
-            .Prepend(this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.Get("CustomerAllSteps"), _stageId == Guid.Empty)));
+            .Prepend(this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.Get("BookAny"), _stageId == Guid.Empty)));
         Replace(this.TagChoices, _tagNames.Select(t => this.Choice(
             () => this.Toggle(_tagIds, t.Key, MaxTags, "BookTagLimit"), t.Value, _tagIds.Contains(t.Key), t.Key)));
 
