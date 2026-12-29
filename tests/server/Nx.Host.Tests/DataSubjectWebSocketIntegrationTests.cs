@@ -206,6 +206,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     public async Task Create_ContactExport_QueuesTheRequestForThatContact()
     {
         Guid contact = Guid.CreateVersion7();
+        _ds!.AddContact(_organizationA, contact);
         SocketSession admin = await this.SignInAsync("ds-organization-a", "admin@ds.vn").ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
