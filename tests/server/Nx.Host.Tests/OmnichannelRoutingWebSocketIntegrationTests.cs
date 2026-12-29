@@ -650,7 +650,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _omniStore,
             new NoopListener(),
             _notifiers!.Conversations,
-            _notifiers.Contacts,
+            _notifiers.Contacts, Substitute.For<IDealRealtimeNotifier>(),
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,

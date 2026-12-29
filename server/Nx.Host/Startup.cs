@@ -55,7 +55,8 @@ internal static class Startup
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
         ICareReportService? careReportService = null,
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
-        ILocalDataKeyShareService? localDataKeyShareService = null)
+        ILocalDataKeyShareService? localDataKeyShareService = null,
+        Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -84,7 +85,8 @@ internal static class Startup
             collaborators.Contacts,
             collaborators.Catalogs,
             collaborators.Routing,
-            collaborators.ChannelAccounts);
+            collaborators.ChannelAccounts,
+            collaborators.Deals);
         omniNotifiersCreated?.Invoke(notifiers);
 
         IdentityServices? identityServices = null;
@@ -104,6 +106,7 @@ internal static class Startup
             ? omniRoutingFactory(notifiers, new ConnectionRegistryAgentPresence(registry))
             : null;
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
+        IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IChannelFriendRequestService? omniFriendRequestService = omniFriendRequestFactory?.Invoke();
@@ -120,6 +123,7 @@ internal static class Startup
             CareReports = careReportService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
+            OmnichannelDeals = omniDealService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelInbox = omniInboxService,
             OmnichannelFriendRequests = omniFriendRequestService,
