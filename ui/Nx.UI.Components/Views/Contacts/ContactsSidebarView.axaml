@@ -18,9 +18,8 @@
         <Grid RowDefinitions="Auto,*">
             <!-- Search + Add Friend (person+) + Create Group (people+) -->
             <Grid Grid.Row="0" ColumnDefinitions="*,6,Auto,4,Auto" Margin="12,12,12,10">
-                <Border Grid.Column="0"
+                <Border Classes="field-frame" Grid.Column="0"
                         Background="{DynamicResource Nx.Surface}"
-                        BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Padding="10,3">

@@ -43,9 +43,8 @@
                     </Button>
                 </Grid>
 
-                <Border Grid.Row="1"
+                <Border Classes="field-frame strong" Grid.Row="1"
                         Background="{DynamicResource Nx.Surface}"
-                        BorderBrush="{DynamicResource Nx.BorderStrong}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Padding="10,3">
