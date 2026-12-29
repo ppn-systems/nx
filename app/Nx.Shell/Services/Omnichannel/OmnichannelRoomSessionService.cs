@@ -233,6 +233,14 @@ internal sealed class OmnichannelRoomSessionService(
             }
 
             await channelRooms.PersistAsync(added).ConfigureAwait(false);
+            // Removed while the store was writing: the list has already been told that it is gone.
+            if (!channelRooms.TryGet(roomId, out _))
+            {
+                // The write may have landed after the removal's delete.
+                await this.RemoveStoredAsync(roomId).ConfigureAwait(false);
+                return (OpStatus.NotFound, null);
+            }
+
             channelRooms.RaiseRoomChanged(added);
             return (OpStatus.Ok, added);
         }

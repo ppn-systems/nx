@@ -83,7 +83,8 @@ public sealed class MakeConversationKnownTests
             Task<(OpStatus Status, ConversationRoomItem? Room)> left = h.Session.MakeOmnichannelConversationKnownAsync(s_old, leave.Token);
             Task<(OpStatus Status, ConversationRoomItem? Room)> stayed = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
             await leave.CancelAsync().ConfigureAwait(true);
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left).ConfigureAwait(true);
+            // Bounded: a call that ignores its own cancellation would else wait for the answer for ever.
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
             answer.SetResult(new GetConversationOutcome(OpStatus.Ok, ChannelSnapshots.Conv(s_old)));
 
             Assert.Equal(OpStatus.Ok, (await stayed.ConfigureAwait(true)).Status);
@@ -110,6 +111,49 @@ public sealed class MakeConversationKnownTests
             Assert.Equal((OpStatus.NotFound, null), await asked.ConfigureAwait(true));
             Assert.Empty(raised);
             Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_old);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemovedWhileStored_IsNotFound_NotRaised_AndNotKept()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = new(s_read, store: store);
+        await using (h.ConfigureAwait(true))
+        {
+            await h.SeedChannelRoomsAsync().ConfigureAwait(true);
+            _ = Answering(h, ChannelSnapshots.Conv(s_old));
+            TaskCompletionSource write = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            store.HoldRoomWrite = write.Task;
+            List<string> events = [];
+            h.Session.OmnichannelConversationChanged += _ => events.Add("changed");
+            h.Session.OmnichannelConversationGone += _ => events.Add("gone");
+
+            Task<(OpStatus Status, ConversationRoomItem? Room)> asked = h.Session.MakeOmnichannelConversationKnownAsync(s_old);
+            h.PushConversationRemoved(s_old);
+            write.SetResult();
+
+            Assert.Equal((OpStatus.NotFound, null), await asked.ConfigureAwait(true));
+            Assert.Equal(["gone"], events);
+            Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_old);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemovedBeforeAsking_AndGivenBack_IsStoredAgain()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        SessionHarness h = new(s_read, store: store);
+        await using (h.ConfigureAwait(true))
+        {
+            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_old)).ConfigureAwait(true);
+            _ = Answering(h, ChannelSnapshots.Conv(s_old));
+            h.PushConversationRemoved(s_old);
+
+            (OpStatus status, _) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Contains(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_old);
         }
     }
 
@@ -181,7 +225,7 @@ public sealed class MakeConversationKnownTests
 
             (OpStatus status, ConversationRoomItem? room) = await h.Session.MakeOmnichannelConversationKnownAsync(s_old).ConfigureAwait(true);
 
-            Assert.Equal((OpStatus.Unavailable, null), (status, room));
+            Assert.Equal((OpStatus.NotFound, null), (status, room));
             _ = await h.Socket.Conversations.DidNotReceive().GetConversationAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }

@@ -11,11 +11,15 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>What the shell needs to show the room a tapped notification points at.</summary>
 public sealed partial class WorkspaceViewModel
 {
+    // Counts what the member asked to see, so that an answer to an older wish is told from one to the newest.
+    private int _wishes;
+
     internal bool HasRoom(Guid roomId) => _cache.FindRoom(roomId) is not null;
 
     // Unlike switching the section from the bar, this opens no room on the way, so that none is marked read.
     internal void ShowConversationList(WorkspaceSection section, Guid wanted = default)
     {
+        _wishes++;
         _opener.MarkFirstLoadDone();
         _sections.CancelPendingOpen();
         this.LeaveRoomTheSwitchWouldShow(section, wanted);
@@ -75,11 +79,12 @@ public sealed partial class WorkspaceViewModel
     // had is said and nothing is opened, so no empty conversation is ever on screen.
     internal async Task OpenCustomerConversationAsync(Guid roomId)
     {
-        Guid openBefore = this.Room.ActiveRoomId;
+        int wish = ++_wishes;
+        (Guid, WorkspaceSection, bool) shownBefore = this.WhatIsShown();
         (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
 
-        // The member went elsewhere while the answer was on its way, or the account is gone.
-        if (_disposed || this.Room.ActiveRoomId != openBefore)
+        // The member asked for something newer or went elsewhere while the answer was on its way, or the account is gone.
+        if (_disposed || wish != _wishes || this.WhatIsShown() != shownBefore)
         {
             return;
         }
@@ -100,6 +105,9 @@ public sealed partial class WorkspaceViewModel
 
         await this.ShowRoomAsync(roomId).ConfigureAwait(true);
     }
+
+    private (Guid RoomId, WorkspaceSection Section, bool IsMobileConversationOpen) WhatIsShown()
+        => (this.Room.ActiveRoomId, this.Navigation.ActiveSection, this.Navigation.IsMobileConversationOpen);
 
     // The wide layout shows the open room beside any conversation list, and what is shown is marked read. So before the
     // section changes, the open room is left, unless it is the wanted one or is already on screen in that section.

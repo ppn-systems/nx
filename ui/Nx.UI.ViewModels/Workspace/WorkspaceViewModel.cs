@@ -226,7 +226,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _stageCatalog,
             () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
-        this.ConversationList.ConversationPicked += roomId => _sections!.OnConversationPicked(roomId);
+        this.ConversationList.ConversationPicked += roomId =>
+        {
+            _wishes++;
+            _sections!.OnConversationPicked(roomId);
+        };
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.MessageComposer = new MessageComposerViewModel(
             _session,

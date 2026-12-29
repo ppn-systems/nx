@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -199,6 +200,125 @@ public sealed class CustomerTaskDueShellTests
 
         Assert.False(workspace.ActionBanner.HasText);
         Assert.Equal(Guid.Empty, workspace.Room.ActiveRoomId);
+    }
+
+    [Fact]
+    public async Task OfTwoConversationsAskedFor_OnlyTheNewestIsOpened_AndTheOlderSaysNothing()
+    {
+        ConversationRoomItem first = OutsideThePage();
+        ConversationRoomItem second = OutsideThePage();
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> firstAnswer = this.Holds(first);
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> secondAnswer = this.Holds(second);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+
+            Task older = this.TapToastAsync(shell, first);
+            Task newer = this.TapToastAsync(shell, second);
+            firstAnswer.SetResult((OpStatus.NotFound, null));
+            await older.ConfigureAwait(true);
+            Assert.False(workspace.ActionBanner.HasText);
+            secondAnswer.SetResult((OpStatus.Ok, second));
+            await newer.ConfigureAwait(true);
+
+            Assert.Equal(second.RoomId, workspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Fact]
+    public async Task AnAnswerThatComesAfterTheMemberChangedSection_IsDropped()
+    {
+        ConversationRoomItem old = OutsideThePage();
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = this.Holds(old);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+
+            Task opening = shell.OpenPushTargetAsync(new ConversationPushTarget(_account.Session.Account.OrganizationId, old.RoomId));
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            answer.SetResult((OpStatus.Ok, old));
+            await opening.ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.Contacts, workspace.Navigation.ActiveSection);
+            Assert.Equal(Guid.Empty, workspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Fact]
+    public async Task AnAnswerThatComesAfterThePhoneWentBackToTheList_IsDropped()
+    {
+        ConversationRoomItem open = _account.AddRoom("Anh Minh", customer: true);
+        ConversationRoomItem old = OutsideThePage();
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = this.Holds(old);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            workspace.SetCompactLayout(true);
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            await workspace.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+
+            Task opening = this.TapToastAsync(shell, old);
+            workspace.BackToConversationListCommand.Execute(null);
+            answer.SetResult((OpStatus.Ok, old));
+            await opening.ConfigureAwait(true);
+
+            Assert.Equal(open.RoomId, workspace.Room.ActiveRoomId);
+            Assert.False(workspace.Navigation.IsMobileConversationOpen);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAnswerThatComesAfterALaterTapOnTheOpenRoom_IsDropped(bool fromTheList)
+    {
+        ConversationRoomItem open = _account.AddRoom("Anh Minh", customer: true);
+        ConversationRoomItem old = OutsideThePage();
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = this.Holds(old);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            await workspace.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+
+            Task opening = this.TapToastAsync(shell, old);
+            if (fromTheList)
+            {
+                // The row is picked again: the selection is let go first, as when the list is shown anew.
+                workspace.ConversationList.SelectedConversation = null;
+                workspace.ConversationList.SelectedConversation = workspace.ConversationList.Conversations.Single(c => c.RoomId == open.RoomId);
+            }
+            else
+            {
+                await shell.OpenPushTargetAsync(new ConversationPushTarget(_account.Session.Account.OrganizationId, open.RoomId)).ConfigureAwait(true);
+            }
+
+            answer.SetResult((OpStatus.Ok, old));
+            await opening.ConfigureAwait(true);
+
+            Assert.Equal(open.RoomId, workspace.Room.ActiveRoomId);
+        }
+    }
+
+    private Task TapToastAsync(AppShellViewModel shell, ConversationRoomItem room)
+    {
+        _care.PushDue(this.DueTask(room));
+        return shell.Toast.OpenCommand.ExecuteAsync(null);
+    }
+
+    private TaskCompletionSource<(OpStatus, ConversationRoomItem?)> Holds(ConversationRoomItem room)
+    {
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _account.Session.MakeOmnichannelConversationKnownAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(answer.Task);
+        return answer;
     }
 
     private static ConversationRoomItem OutsideThePage() => new()

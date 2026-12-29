@@ -71,7 +71,7 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
         => this.IsCustomerAccessWithheld
-            ? Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.Unavailable, null))
+            ? Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.NotFound, null))
             : _omnichannelRooms.MakeKnownAsync(roomId, ct);
 
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
