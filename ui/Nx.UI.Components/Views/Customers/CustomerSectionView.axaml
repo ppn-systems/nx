@@ -6,7 +6,8 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerListView"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
+             x:Class="Nx.UI.Components.Views.Customers.CustomerSectionView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
     <UserControl.Styles>
@@ -48,31 +49,67 @@
         <Style Selector=".touch Button.chip, .touch Button.quiet, .touch Button.filter, .touch CheckBox">
             <Setter Property="MinHeight" Value="44" />
         </Style>
-        <Style Selector="ListBoxItem">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,1" />
-            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+        <Style Selector="Button.view">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="MinWidth" Value="88" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusSmall}" />
             <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceHover}" />
-        </Style>
-        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
-        </Style>
-        <Style Selector="TextBlock.task">
-            <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
-        </Style>
-        <Style Selector="TextBlock.task.overdue">
-            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+            <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.view.selected">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector=".touch Button.view">
+            <Setter Property="MinHeight" Value="44" />
         </Style>
     </UserControl.Styles>
 
-    <Panel x:Name="CustomerListRoot" Classes.touch="{Binding Navigation.IsCompactLayout}">
-        <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid x:Name="CustomerListRoot" ColumnDefinitions="*,Auto" Classes.touch="{Binding Navigation.IsCompactLayout}">
+        <Panel x:Name="CustomerMain">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,10,12,4">
+                <TextBlock x:Name="CustomerTitle" Text="{Binding Customers.TitleText}" AutomationProperties.HeadingLevel="1" VerticalAlignment="Center"
+                           FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Border Grid.Column="1" Padding="3" Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.RadiusMedium}">
+                    <StackPanel Orientation="Horizontal" Spacing="3">
+                        <Button x:Name="BoardViewButton" Classes="view" Classes.selected="{Binding Customers.IsBoard}"
+                                Command="{Binding Customers.ShowBoardCommand}" Content="{Binding Customers.BoardText}">
+                            <AutomationProperties.Name>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                    <Binding Path="Customers.BoardText" />
+                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                        <Binding Path="Customers.IsBoard" />
+                                        <Binding Path="L.SelectedState" />
+                                    </MultiBinding>
+                                </MultiBinding>
+                            </AutomationProperties.Name>
+                        </Button>
+                        <Button x:Name="ListViewButton" Classes="view" Classes.selected="{Binding Customers.IsList}"
+                                Command="{Binding Customers.ShowListCommand}" Content="{Binding Customers.ListText}">
+                            <AutomationProperties.Name>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                    <Binding Path="Customers.ListText" />
+                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                        <Binding Path="Customers.IsList" />
+                                        <Binding Path="L.SelectedState" />
+                                    </MultiBinding>
+                                </MultiBinding>
+                            </AutomationProperties.Name>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
             <!-- One line of filters: the chips scroll, the button stays. -->
-            <Border Grid.Row="0" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="10,6,8,6">
+            <Border Grid.Row="1" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="10,6,8,6">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                     <ScrollViewer x:Name="CustomerChipScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                         <ItemsControl x:Name="CustomerChips" ItemsSource="{Binding Customers.Chips}">
@@ -164,7 +201,7 @@
             </Border>
 
             <!-- What an action taken on a row has to say. -->
-            <Border x:Name="CustomerNoticeStrip" Grid.Row="1" IsVisible="{Binding Customers.HasNotice}"
+            <Border x:Name="CustomerNoticeStrip" Grid.Row="2" IsVisible="{Binding Customers.HasNotice}"
                     BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="16,2,8,2">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBlock Text="{Binding Customers.Notice}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"
@@ -177,55 +214,70 @@
                 </Grid>
             </Border>
 
-            <ListBox x:Name="CustomerListBox" Grid.Row="2"
-                     AutomationProperties.Name="{Binding Customers.ListName}"
-                     ItemsSource="{Binding Customers.Rows}"
-                     SelectedItem="{Binding Customers.SelectedRow, Mode=TwoWay}"
-                     SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="6,6,6,8"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutoScrollToSelectedItem="False">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel CacheLength="1.5" />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="customers:CustomerRowViewModel">
-                        <Border AutomationProperties.Name="{Binding AccessibleName}" Padding="10,9" CornerRadius="{DynamicResource Nx.Radius}"
-                                Background="Transparent">
-                            <Grid ColumnDefinitions="Auto,10,*">
-                                <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}"
-                                                             ColorIndex="{Binding ColorIndex}" ChannelBadgeText="{Binding ChannelBadgeText}"
-                                                             AvatarSize="44" InitialsFontSize="14" />
-                                <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
-                                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <TextBlock x:Name="CustomerName" Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw"
-                                                   FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        <controls:AvatarBadgeControl x:Name="CustomerAssignee" Grid.Column="1" IsVisible="{Binding HasAssignee}"
-                                                                     Initials="{Binding AssigneeInitials}" ColorIndex="{Binding AssigneeColorIndex}"
-                                                                     AvatarSize="18" InitialsFontSize="8" />
-                                    </Grid>
-                                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" MaxWidth="120">
-                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                                                     Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                            <TextBlock x:Name="CustomerStep" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw"
-                                                       FontSize="12" MaxWidth="108" TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        </StackPanel>
-                                        <TextBlock x:Name="CustomerTask" Grid.Column="1" Classes="task" Classes.overdue="{Binding IsOverdue}"
-                                                   Text="{Binding TaskText}" AutomationProperties.AccessibilityView="Raw"
-                                                   FontSize="12" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
-                                    </Grid>
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <Panel Grid.Row="3">
+                <customerViews:CustomerColumnView x:Name="CustomerListColumn" DataContext="{Binding Customers.List}"
+                                                  IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.IsList}"
+                                                  AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ListName}" />
 
-            <StackPanel x:Name="CustomerStates" Grid.Row="2" VerticalAlignment="Center" Margin="24,0" Spacing="6">
+                <ScrollViewer x:Name="CustomerBoard" IsVisible="{Binding Customers.ShowsColumns}"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Customers.Columns}" Margin="6,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="customers:CustomerColumnViewModel">
+                                <Border Width="264" Background="{DynamicResource Nx.Surface}" CornerRadius="{DynamicResource Nx.Radius}">
+                                    <customerViews:CustomerColumnView Classes="board" ShowsStep="True" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <!-- A phone shows one step at a time, the steps in one scrolling line above. -->
+                <Grid x:Name="CustomerOneStep" RowDefinitions="Auto,*" IsVisible="{Binding Customers.ShowsOneStep}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="8,4,8,0">
+                        <ItemsControl x:Name="CustomerStepLine" ItemsSource="{Binding Customers.Columns}"
+                                      AutomationProperties.Name="{Binding Customers.StepsName}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="customers:CustomerColumnViewModel">
+                                    <Button Classes="chip" Classes.selected="{Binding IsSelected}"
+                                            Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseColumnCommand}"
+                                            CommandParameter="{Binding}">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                <Binding Path="AccessibleName" />
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                    <Binding Path="IsSelected" />
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
+                                                </MultiBinding>
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                     Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                            <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <customerViews:CustomerColumnView x:Name="CustomerStepColumn" Grid.Row="1" Classes="board" ShowsStep="True"
+                                                      DataContext="{Binding Customers.SelectedColumn}" />
+                </Grid>
+            </Panel>
+
+            <StackPanel x:Name="CustomerStates" Grid.Row="3" IsHitTestVisible="False" VerticalAlignment="Center" Margin="24,0" Spacing="6">
                 <TextBlock x:Name="CustomerLoading" Text="{Binding Customers.LoadingText}" IsVisible="{Binding Customers.IsLoading}"
                            HorizontalAlignment="Center" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
                 <TextBlock x:Name="CustomerEmpty" Text="{Binding Customers.EmptyText}" IsVisible="{Binding Customers.IsEmpty}"
@@ -238,7 +290,7 @@
                            TextAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
             </StackPanel>
 
-            <Border x:Name="CustomerOfflineStrip" Grid.Row="3" IsVisible="{Binding Customers.IsOffline}"
+            <Border x:Name="CustomerOfflineStrip" Grid.Row="5" IsVisible="{Binding Customers.IsOffline}"
                     BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0" Padding="16,4,8,4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBlock Text="{Binding Customers.OfflineText}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"
@@ -247,6 +299,11 @@
                             Content="{Binding L.MemberSearchRetry}" AutomationProperties.Name="{Binding L.MemberSearchRetry}" />
                 </Grid>
             </Border>
+            <!-- Customers with a task and no deal stand on no step; the list has them. -->
+            <Button x:Name="CustomerNoStepButton" Grid.Row="4" Classes="quiet" Margin="12,2,12,6" HorizontalAlignment="Left"
+                    Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}"
+                    IsVisible="{Binding Customers.HasNoStepLine}" Command="{Binding Customers.ShowListCommand}"
+                    Content="{Binding Customers.NoStepText}" AutomationProperties.Name="{Binding Customers.NoStepText}" />
         </Grid>
 
         <!-- A new time for the task of a row. Built when it is first asked for. -->
@@ -303,5 +360,13 @@
                 </Border>
             </DataTemplate>
         </controls:KeptPart>
-    </Panel>
+        </Panel>
+
+        <!-- The record of the chosen customer: beside the customers, or over them on a phone. Built when first asked for. -->
+        <controls:KeptPart x:Name="CustomerRecordPart" Grid.Column="1" IsShown="{Binding Customers.Record.IsOpen}">
+            <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                <customerViews:CustomerRecordView />
+            </DataTemplate>
+        </controls:KeptPart>
+    </Grid>
 </UserControl>

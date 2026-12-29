@@ -22,6 +22,7 @@ public sealed partial class WorkspaceViewModel
         _wishes++;
         _opener.MarkFirstLoadDone();
         _sections.CancelPendingOpen();
+        _sections.LeaveUnseenRoom();
         this.LeaveRoomTheSwitchWouldShow(section, wanted);
         this.Navigation.IsMobileDetailsOpen = false;
         this.MessageComposer.Panels.CloseAll();
@@ -80,7 +81,7 @@ public sealed partial class WorkspaceViewModel
     internal async Task OpenCustomerConversationAsync(Guid roomId)
     {
         int wish = ++_wishes;
-        (Guid, WorkspaceSection, bool, bool) shownBefore = this.WhatIsShown();
+        (Guid, WorkspaceSection, bool, Guid) shownBefore = this.WhatIsShown();
         (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
 
         // The member asked for something newer or went elsewhere while the answer was on its way, or the account is gone.
@@ -106,8 +107,8 @@ public sealed partial class WorkspaceViewModel
         await this.ShowRoomAsync(roomId).ConfigureAwait(true);
     }
 
-    private (Guid RoomId, WorkspaceSection Section, bool IsMobileConversationOpen, bool ShowsCustomers) WhatIsShown()
-        => (this.Room.ActiveRoomId, this.Navigation.ActiveSection, this.Navigation.IsMobileConversationOpen, this.Customers.IsShown);
+    private (Guid RoomId, WorkspaceSection Section, bool IsMobileConversationOpen, Guid Record) WhatIsShown()
+        => (this.Room.ActiveRoomId, this.Navigation.ActiveSection, this.Navigation.IsMobileConversationOpen, this.Customers.Record.ContactId);
 
     // The wide layout shows the open room beside any conversation list, and what is shown is marked read. So before the
     // section changes, the open room is left, unless it is the wanted one or is already on screen in that section.

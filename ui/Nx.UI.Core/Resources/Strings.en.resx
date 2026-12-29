@@ -3369,12 +3369,6 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Not pasted: an amount is whole dong, at most 13 digits</value>
   </data>
-  <data name="CustomerTabConversations" xml:space="preserve">
-    <value>Conversations</value>
-  </data>
-  <data name="CustomerTabCustomers" xml:space="preserve">
-    <value>Customers</value>
-  </data>
   <data name="CustomerViewName" xml:space="preserve">
     <value>Customer list</value>
   </data>
@@ -3506,5 +3500,38 @@
   </data>
   <data name="ConversationOpenFailedNotice" xml:space="preserve">
     <value>The conversation could not be opened. Check your connection.</value>
+  </data>
+  <data name="CustomerSectionTitle" xml:space="preserve">
+    <value>CRM</value>
+  </data>
+  <data name="CustomerViewBoard" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="CustomerViewList" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="CustomerStepsName" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="CustomerMessage" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="CustomerRecordBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="CustomerRecordClose" xml:space="preserve">
+    <value>Close record</value>
+  </data>
+  <data name="CustomerTabDueFormat" xml:space="preserve">
+    <value>CRM, {0} overdue tasks</value>
+  </data>
+  <data name="CustomerNoStepFormat" xml:space="preserve">
+    <value>Customers on no step: {0}</value>
+  </data>
+  <data name="CustomerMoveToFormat" xml:space="preserve">
+    <value>Move to {0}</value>
+  </data>
+  <data name="CustomerStartCare" xml:space="preserve">
+    <value>Start care</value>
   </data>
 </root>

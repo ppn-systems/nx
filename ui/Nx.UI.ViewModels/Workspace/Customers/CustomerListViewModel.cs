@@ -23,9 +23,12 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 namespace Nx.UI.ViewModels.Workspace.Customers;
 
 /// <summary>
-/// The customers in care, as the second view of the omnichannel section. It reads and listens only while it is on screen.
-/// Every read belongs to one set of filters; an answer to an older set is dropped, and a deal or a task pushed while a
-/// read was under way wins over what the read answers. Nothing is stored on the device.
+/// The customers in care, as a board of the steps or as a list. It reads and listens only while the customers section is
+/// on screen. Every read belongs to one set of filters; an answer to an older set is dropped, and a deal or a task pushed
+/// while a read was under way wins over what the read answers. Nothing about a customer is stored on the device.
+///
+/// The rows stand in buckets: the list is one, and the board has one for each step. Each pages by itself; everything
+/// else, the pushes, the clock and the writes, is the same for both.
 /// </summary>
 public sealed partial class CustomerListViewModel : ObservableObject, IDisposable
 {
@@ -40,12 +43,15 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly CustomerStageCatalog _stages;
     private readonly Func<OmnichannelPermissionSet> _permissions;
     private readonly Func<Guid, ConversationRoomItem?> _room;
-    private readonly Func<Guid, Task> _openConversation;
     private readonly Action<Guid, Action<byte[]>> _requestAvatar;
     private readonly Action<string> _late;
     private readonly DeadlineTimer _clock;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly Dictionary<Guid, CustomerRowViewModel> _byContact = [];
+    private readonly CustomerColumnViewModel _list = new(Guid.Empty);
+
+    // A deal moved on screen whose write has not been answered.
+    private readonly Dictionary<Guid, CustomerDeal> _moving = [];
 
     // What was pushed about a customer while the list is open, numbered, so that an older read cannot put it back.
     private readonly Dictionary<Guid, Pushed> _pushed = [];
@@ -60,15 +66,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private DateTimeOffset _totalsAskedAt = DateTimeOffset.MinValue;
     private CancellationTokenSource? _totalsTimer;
     private CustomerTotals? _totals;
-    private CustomerListKey? _next;
     private CustomerListFilter _filter = CustomerListFilter.All;
     private Guid _stageId;
     private bool? _mineChosen;
     private bool _mine;
-    private OpStatus? _failure;
-    private bool _reading;
-    private bool _loadingMore;
-    private bool _loaded;
+    private bool? _boardChosen;
     private bool _open;
     private bool _disposed;
     private DateTimeOffset _boundary = DateTimeOffset.MaxValue;
@@ -90,7 +92,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerStageCatalog stages,
         Func<OmnichannelPermissionSet> permissions,
         Func<Guid, ConversationRoomItem?> room,
-        Func<Guid, Task> openConversation,
+        CustomerRecordViewModel record,
         Action<Guid, Action<byte[]>> requestAvatar,
         Action<string> late,
         HashSet<Guid> busy)
@@ -105,7 +107,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _stages = stages;
         _permissions = permissions;
         _room = room;
-        _openConversation = openConversation;
+        this.Record = record;
         _requestAvatar = requestAvatar;
         _late = late;
         _clock = new DeadlineTimer(time, dispatcher.Post, this.ArmedBoundary, this.OnClock, TimeSpan.FromHours(1));
@@ -118,6 +120,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             new(CustomerListFilter.WithoutFollowUp),
         ];
         _mine = this.MineByDefault;
+        this.Record.PropertyChanged += this.OnRecordChanged;
         _navigation.PropertyChanged += this.OnNavigationChanged;
         _stages.Changed += this.OnStagesChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
@@ -127,8 +130,21 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>The form that moves a task to another time.</summary>
     public CustomerTaskFormViewModel TaskForm { get; }
 
-    /// <summary>The rows, in the server's order.</summary>
-    public ObservableRangeList<CustomerRowViewModel> Rows { get; } = [];
+    /// <summary>The record of the chosen customer.</summary>
+    public CustomerRecordViewModel Record { get; }
+
+    /// <summary>The rows of the list, in the server's order.</summary>
+    public ObservableRangeList<CustomerRowViewModel> Rows => _list.Rows;
+
+    /// <summary>The list as one bucket.</summary>
+    public CustomerColumnViewModel List => _list;
+
+    /// <summary>The columns of the board, one for each shown step.</summary>
+    public ObservableRangeList<CustomerColumnViewModel> Columns { get; } = [];
+
+    /// <summary>The column a phone shows.</summary>
+    [ObservableProperty]
+    public partial CustomerColumnViewModel? SelectedColumn { get; private set; }
 
     /// <summary>The four filters.</summary>
     public IReadOnlyList<CustomerChipViewModel> Chips { get; }
@@ -136,25 +152,37 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>All steps, then one choice for each step.</summary>
     public ObservableRangeList<CustomerStepOptionViewModel> Steps { get; } = [];
 
-    /// <summary>True when the member may read customer conversations, so that the switch is there.</summary>
+    /// <summary>True when the member may read customer conversations, so that the section is there.</summary>
     public bool IsAvailable => _client is not null && _permissions().CanRead;
 
-    /// <summary>True when the member chose the customer list; the choice holds until the app closes.</summary>
+    /// <summary>True while the section is on screen.</summary>
+    public bool IsShown => this.IsAvailable && _navigation.IsCrmSection;
+
+    /// <summary>True for the board: as chosen, or else by the width.</summary>
+    public bool IsBoard => _boardChosen ?? !_navigation.IsCompactLayout;
+
+    /// <summary>True for the list.</summary>
+    public bool IsList => !this.IsBoard;
+
+    /// <summary>True when the board shows its columns beside each other.</summary>
+    public bool ShowsColumns => this.IsBoard && !_navigation.IsCompactLayout;
+
+    /// <summary>True when the board shows one step at a time, as on a phone.</summary>
+    public bool ShowsOneStep => this.IsBoard && _navigation.IsCompactLayout;
+
+    /// <summary>Raised when the member chooses the board or the list; true for the board.</summary>
+    internal event Action<bool>? ViewChosen;
+
+    /// <summary>True when the member may move a card to another step.</summary>
+    public bool CanMove => _permissions().CanHandle;
+
+    /// <summary>The quiet line of the board about customers who stand on no step; empty when there is none.</summary>
     [ObservableProperty]
-    public partial bool ShowsCustomers { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasNoStepLine))]
+    public partial string NoStepText { get; private set; } = string.Empty;
 
-    /// <summary>True when the customer list stands in place of the conversation list.</summary>
-    public bool IsShown => this.ShowsCustomers && this.IsAvailable && _navigation.IsOmnichannelSection;
-
-    /// <summary>True when the switch above the list is there.</summary>
-    public bool ShowsSwitch => this.IsAvailable && _navigation.IsOmnichannelSection;
-
-    /// <summary>True when the conversation list is the chosen view.</summary>
-    public bool IsConversationsChosen => !this.IsShown;
-
-    /// <summary>The row the member opened last.</summary>
-    [ObservableProperty]
-    public partial CustomerRowViewModel? SelectedRow { get; set; }
+    /// <summary>True when <see cref="NoStepText"/> is shown.</summary>
+    public bool HasNoStepLine => this.NoStepText.Length > 0;
 
     /// <summary>True when only the member's own customers are listed.</summary>
     public bool IsMineOnly
@@ -210,11 +238,17 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string RescheduleTitle { get; private set; } = string.Empty;
 
+    /// <summary>Title of the section.</summary>
+    public string TitleText => _loc.Get("CustomerSectionTitle");
+
     /// <summary>Text of the switch's first part.</summary>
-    public string ConversationsText => _loc.Get("CustomerTabConversations");
+    public string BoardText => _loc.Get("CustomerViewBoard");
 
     /// <summary>Text of the switch's second part.</summary>
-    public string CustomersText => _loc.Get("CustomerTabCustomers");
+    public string ListText => _loc.Get("CustomerViewList");
+
+    /// <summary>Name of the step line of a phone.</summary>
+    public string StepsName => _loc.Get("CustomerStepsName");
 
     /// <summary>Name of the list for a screen reader.</summary>
     public string ListName => _loc.Get("CustomerViewName");
@@ -240,6 +274,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>Text without a connection.</summary>
     public string OfflineText => _loc.Get("CustomerOffline");
 
+    /// <summary>Text of the action that moves a card to <paramref name="column"/>.</summary>
+    public string MoveToText(CustomerColumnViewModel column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return _loc.Format("CustomerMoveToFormat", column.Name);
+    }
+
     /// <summary>Text of the finish action.</summary>
     public string DoneText => _loc.Get("CustomerDone");
 
@@ -261,6 +302,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.OnPropertyChanged(nameof(this.IsAvailable));
+        this.OnPropertyChanged(nameof(this.CanMove));
         if ((_mineChosen ?? this.MineByDefault) != _mine)
         {
             this.ChangeMine();
@@ -287,9 +329,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             // What is under way will not answer for this connection.
             _generation++;
-            _reading = false;
-            _loadingMore = false;
-            _failure = OpStatus.Unavailable;
+            foreach (CustomerColumnViewModel bucket in this.Buckets)
+            {
+                bucket.StopReading();
+                bucket.Failure = OpStatus.Unavailable;
+            }
+
             this.ShowState();
         }
     }
@@ -297,7 +342,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>A conversation the member can no longer see takes its row with it.</summary>
     internal void OnConversationGone(Guid conversationId)
     {
-        if (_open && this.Rows.FirstOrDefault(r => r.ConversationId == conversationId) is { } row)
+        this.Record.OnConversationGone(conversationId);
+        if (_open && _byContact.Values.FirstOrDefault(r => r.ConversationId == conversationId) is { } row)
         {
             this.Remove(row);
             this.AskTotals();
@@ -318,6 +364,17 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
+    /// <summary>What the member chose before, on this device; <see langword="null"/> leaves it to the width.</summary>
+    internal void RememberView(bool? board)
+    {
+        if (board != _boardChosen)
+        {
+            bool before = this.IsBoard;
+            _boardChosen = board;
+            this.ShowView(before);
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -325,22 +382,58 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _navigation.PropertyChanged -= this.OnNavigationChanged;
         _stages.Changed -= this.OnStagesChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
+        this.Record.PropertyChanged -= this.OnRecordChanged;
         this.Close();
         _clock.Dispose();
     }
 
     [RelayCommand]
-    private void ShowConversations()
+    private void ShowBoard() => this.ChooseView(board: true);
+
+    [RelayCommand]
+    private void ShowList() => this.ChooseView(board: false);
+
+    private void ChooseView(bool board)
     {
-        this.ShowsCustomers = false;
-        this.ShowTabs();
+        bool before = this.IsBoard;
+        _boardChosen = board;
+        this.ShowView(before);
+        this.ViewChosen?.Invoke(board);
+    }
+
+    private void ShowView(bool wasBoard)
+    {
+        this.ShowViewKind();
+        if (this.IsBoard != wasBoard)
+        {
+            this.StartOver();
+        }
+    }
+
+    private void ShowViewKind()
+    {
+        this.OnPropertyChanged(nameof(this.IsBoard));
+        this.OnPropertyChanged(nameof(this.IsList));
+        this.OnPropertyChanged(nameof(this.ShowsColumns));
+        this.OnPropertyChanged(nameof(this.ShowsOneStep));
     }
 
     [RelayCommand]
-    private void ShowCustomerList()
+    private void ChooseColumn(CustomerColumnViewModel? column)
     {
-        this.ShowsCustomers = true;
-        this.ShowTabs();
+        if (column is not null)
+        {
+            this.Select(column);
+        }
+    }
+
+    private void Select(CustomerColumnViewModel? column)
+    {
+        this.SelectedColumn = column;
+        foreach (CustomerColumnViewModel each in this.Columns)
+        {
+            each.IsSelected = ReferenceEquals(each, column);
+        }
     }
 
     [RelayCommand]
@@ -374,71 +467,137 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task LoadMoreAsync()
+    private Task LoadMoreAsync(CustomerColumnViewModel? column = null) => this.LoadMoreOfAsync(column ?? _list);
+
+    private async Task LoadMoreOfAsync(CustomerColumnViewModel bucket)
     {
         // After a failure only a retry asks again, or every layout pass would.
-        if (!_open || _reading || _loadingMore || _next is null || _failure is not null)
+        if (!_open || bucket.Reading || bucket.LoadingMore || bucket.Next is null || bucket.Failure is not null
+            || !this.Buckets.Contains(bucket))
         {
             return;
         }
 
-        _loadingMore = true;
+        bucket.LoadingMore = true;
         int generation = _generation;
         long since = _pushSequence;
-        CustomerListPage page = await this.ReadPageAsync(_next).ConfigureAwait(true);
+        CustomerListPage page = await this.ReadPageAsync(bucket.StageId, bucket.Next).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
         }
 
-        _loadingMore = false;
+        bucket.LoadingMore = false;
         if (page.Status != OpStatus.Ok)
         {
-            _failure = page.Status;
+            bucket.Failure = page.Status;
             this.ShowState();
             return;
         }
 
-        _next = page.Next;
+        bucket.Next = page.Next;
         foreach (CustomerListEntry entry in page.Customers)
         {
-            bool held = _byContact.ContainsKey(entry.Key.ContactId);
             CustomerRowViewModel row = this.Take(entry, since);
-            if (!this.Fits(row))
+            if (row.Bucket is null)
             {
-                if (held)
+                if (this.Fits(row, bucket))
                 {
-                    this.Remove(row);
+                    row.Bucket = bucket;
+                    bucket.Rows.Add(row);
                 }
-
-                _ = _byContact.Remove(row.ContactId);
+                else
+                {
+                    this.Refit(row);
+                }
             }
-            else if (!held)
+            else
             {
-                this.Rows.Add(row);
+                this.Refit(row);
             }
         }
 
         this.AfterRowsChanged();
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task OpenAsync(CustomerRowViewModel? row)
+    [RelayCommand]
+    private void Open(CustomerRowViewModel? row)
     {
         if (row is null)
         {
             return;
         }
 
-        this.SelectedRow = row;
         this.DismissNotice();
-        if (row.ConversationId == Guid.Empty)
+        this.Record.Open(row.ContactId, row.ConversationId, row.Name);
+    }
+
+    /// <summary>
+    /// Moves the deal of a card to another step. The card moves at once, and goes back with a word when the server
+    /// refuses.
+    /// </summary>
+    internal async Task MoveAsync(CustomerRowViewModel row, Guid stageId)
+    {
+        if (!this.CanMove || row.Deal is not { } deal || deal.StageId == stageId
+            || this.Columns.All(c => c.StageId != stageId) || !this.TryBegin(row.ContactId, row.Name))
         {
-            this.Tell(row.Name, "CustomerNoConversation");
+            return;
         }
 
-        await _openConversation(row.ConversationId).ConfigureAwait(true);
+        CustomerDeal moved = deal with { StageId = stageId };
+        _moving[row.ContactId] = moved;
+        row.Deal = moved;
+        this.Refit(row);
+        this.AfterRowsChanged();
+        CustomerDealWrite answer = await SaveCall
+            .RunAsync(() => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), new CustomerDealWrite(OpStatus.Unavailable, null))
+            .ConfigureAwait(true);
+        _ = _busy.Remove(row.ContactId);
+        _ = _moving.Remove(row.ContactId);
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (answer.Status != OpStatus.Ok)
+        {
+            this.Tell(row.Name, RefusalKey(answer.Status));
+        }
+
+        // The rows may have been read again meanwhile, and a push may have replaced the deal that was moved.
+        if (_open && _byContact.TryGetValue(row.ContactId, out CustomerRowViewModel? held))
+        {
+            if (ReferenceEquals(held.Deal, moved))
+            {
+                held.Deal = deal;
+            }
+
+            if (answer.Deal is { } now)
+            {
+                held.ApplyDeal(now);
+            }
+
+            this.Refit(held);
+        }
+        else if (_open && answer.Status != OpStatus.Ok)
+        {
+            _ = this.RefreshAsync(keepTail: true);
+        }
+
+        this.AskTotals();
+        this.AfterRowsChanged();
     }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task MoveToAsync(CustomerMove? move) => move is null ? Task.CompletedTask : this.MoveAsync(move.Row, move.StageId);
+
+    private static string RefusalKey(OpStatus status) => status switch
+    {
+        OpStatus.Stale or OpStatus.Conflict => "CareStale",
+        OpStatus.Forbidden => "CareForbidden",
+        OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
+            or OpStatus.Unavailable or OpStatus.Fault or _ => "CareWriteFailed",
+    };
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task FinishAsync(CustomerRowViewModel? row)
@@ -524,13 +683,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         if (answer.Status != OpStatus.Ok)
         {
-            this.Tell(name, answer.Status switch
-            {
-                OpStatus.Stale or OpStatus.Conflict => "CareStale",
-                OpStatus.Forbidden => "CareForbidden",
-                OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
-                    or OpStatus.Unavailable or OpStatus.Fault or _ => "CareWriteFailed",
-            });
+            this.Tell(name, RefusalKey(answer.Status));
             _ = this.ReadTaskAsync(contactId);
             return;
         }
@@ -644,6 +797,16 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (e.PropertyName == nameof(WorkspaceNavigationViewModel.ActiveSection))
         {
             this.ShowTabs();
+            this.Record.OnSectionChanged();
+        }
+        else if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsCompactLayout))
+        {
+            // Without a choice the width decides between the board and the list.
+            this.ShowViewKind();
+            if (_boardChosen is null)
+            {
+                this.StartOver();
+            }
         }
         else if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsInView) && _navigation.IsInView)
         {
@@ -655,8 +818,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void ShowTabs()
     {
         this.OnPropertyChanged(nameof(this.IsShown));
-        this.OnPropertyChanged(nameof(this.ShowsSwitch));
-        this.OnPropertyChanged(nameof(this.IsConversationsChosen));
         if (_disposed || this.IsShown == _open)
         {
             return;
@@ -672,13 +833,15 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
+    // The rows of before are read again, as many as there were, so that the place in them is kept.
     private void OpenView()
     {
         _open = true;
         _subscriptions.Add(_client!.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskPush(contact, task))));
         _stages.EnsureLoaded();
-        _ = this.RefreshAsync(keepTail: false);
+        this.BuildColumns();
+        _ = this.RefreshAsync(keepTail: false, asMany: true);
     }
 
     // Ends the subscriptions and the timers; the rows stay for when the view opens again.
@@ -687,8 +850,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _open = false;
         _generation++;
         _totalsGeneration++;
-        _reading = false;
-        _loadingMore = false;
+        foreach (CustomerColumnViewModel bucket in this.Buckets)
+        {
+            bucket.StopReading();
+        }
+
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -708,16 +874,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _generation++;
         _totalsGeneration++;
-        _reading = false;
-        _loadingMore = false;
-        _loaded = false;
-        _failure = null;
-        _next = null;
         _totals = null;
         this.ForgetNextDue();
-        this.SelectedRow = null;
-        this.Rows.Clear();
-        _byContact.Clear();
+        this.Record.Close();
+        this.ClearBuckets();
         _pushed.Clear();
         _rescheduled = null;
         this.TaskForm.Close();
@@ -739,16 +899,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void StartOver()
     {
         _generation++;
-        _reading = false;
-        _loadingMore = false;
-        _loaded = false;
-        _failure = null;
-        _next = null;
-        this.SelectedRow = null;
-        this.Rows.Clear();
-        _byContact.Clear();
+        this.ClearBuckets();
         _rescheduled = null;
         this.TaskForm.Close();
+        this.BuildColumns();
         this.ShowChips();
         this.ShowFilterButton();
         this.ShowState();
@@ -758,47 +912,159 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private CustomerListRequest Request()
-        => new(CustomerListText.NextMidnight(_time).AddMilliseconds(-1), _filter, _stageId, _mine);
+    private CustomerListRequest Request(Guid stageId)
+        => new(CustomerListText.NextMidnight(_time).AddMilliseconds(-1), _filter, stageId, _mine);
 
-    private Task<CustomerListPage> ReadPageAsync(CustomerListKey? after)
+    private Task<CustomerListPage> ReadPageAsync(Guid stageId, CustomerListKey? after)
     {
-        CustomerListRequest request = this.Request();
+        CustomerListRequest request = this.Request(stageId);
         return SaveCall.RunAsync(
             () => _client!.LoadCustomersAsync(request, after),
             new CustomerListPage(OpStatus.Unavailable, [], null));
     }
 
-    // Reads the first page and the totals. With keepTail the rows below that page stay, so the list does not jump.
-    private async Task RefreshAsync(bool keepTail)
+    // The buckets of the view that is chosen.
+    private IEnumerable<CustomerColumnViewModel> Buckets => this.IsBoard ? this.Columns : [_list];
+
+    private void ClearBuckets()
+    {
+        foreach (CustomerColumnViewModel bucket in this.Columns.Append(_list))
+        {
+            bucket.Rows.Clear();
+            bucket.Forget();
+        }
+
+        foreach (CustomerRowViewModel row in _byContact.Values)
+        {
+            row.Bucket = null;
+        }
+
+        _byContact.Clear();
+    }
+
+    // One column for each step a new deal can stand on, or for the chosen one.
+    private void BuildColumns()
+    {
+        _list.StageId = _stageId;
+        List<CustomerColumnViewModel> columns = [];
+        if (this.IsBoard)
+        {
+            foreach (CustomerDealStage stage in _stages.Active.Where(s => _stageId == Guid.Empty || s.StageId == _stageId))
+            {
+                CustomerColumnViewModel column = this.Columns.FirstOrDefault(c => c.StageId == stage.StageId) ?? new(stage.StageId);
+                column.Name = stage.Name;
+                column.ColorArgb = stage.ColorArgb;
+                columns.Add(column);
+            }
+        }
+
+        foreach (CustomerColumnViewModel gone in this.Columns.Except(columns).ToArray())
+        {
+            foreach (CustomerRowViewModel row in gone.Rows.ToArray())
+            {
+                this.Remove(row);
+            }
+        }
+
+        if (!columns.SequenceEqual(this.Columns))
+        {
+            this.Columns.SynchronizeTo(columns);
+        }
+
+        this.Select(this.SelectedColumn is { } chosen && columns.Contains(chosen) ? chosen : columns.FirstOrDefault());
+        this.ShowColumns();
+    }
+
+    private void ShowColumns()
+    {
+        foreach (CustomerColumnViewModel column in this.Columns)
+        {
+            // The totals count without the chips; under one, the cards say what there is.
+            int? total = _totals is null || _filter != CustomerListFilter.All
+                ? null
+                : _totals.Stages.FirstOrDefault(s => s.StageId == column.StageId)?.OpenDeals ?? 0;
+            column.CountText = total is { } n
+                ? n.ToString(CultureInfo.CurrentCulture)
+                : column.Loaded
+                    ? column.Rows.Count.ToString(CultureInfo.CurrentCulture) + (column.Next is null ? string.Empty : "+")
+                    : string.Empty;
+            column.AccessibleName = column.CountText.Length == 0
+                ? column.Name
+                : _loc.Format("CustomerChipNameFormat", column.Name, column.CountText);
+        }
+
+        this.ShowNoStep();
+    }
+
+    // Customers with a task and no deal have no column.
+    private void ShowNoStep()
+    {
+        int? count = null;
+        if (this.IsBoard && _stageId == Guid.Empty && _totals is not null)
+        {
+            if (_filter == CustomerListFilter.All)
+            {
+                count = _totals.All - _totals.Stages.Sum(static s => s.OpenDeals);
+            }
+            else if (_filter != CustomerListFilter.WithoutFollowUp
+                && this.Columns.Count > 0 && this.Columns.All(static c => c.Loaded && c.Next is null))
+            {
+                count = (_filter == CustomerListFilter.Overdue ? _totals.Overdue : _totals.Today)
+                    - this.Columns.Sum(static c => c.Rows.Count);
+            }
+        }
+
+        this.NoStepText = count is > 0 ? _loc.Format("CustomerNoStepFormat", count) : string.Empty;
+    }
+
+    // Reads the first page of each bucket and the totals. With keepTail the rows below that page stay, so the list does
+    // not jump; with asMany, as many rows are read as the bucket held.
+    private async Task RefreshAsync(bool keepTail, bool asMany = false)
     {
         int generation = ++_generation;
         long since = _pushSequence;
-        _reading = true;
-        _loadingMore = false;
+        CustomerColumnViewModel[] buckets = [.. this.Buckets];
+        foreach (CustomerColumnViewModel bucket in buckets)
+        {
+            bucket.Reading = true;
+            bucket.LoadingMore = false;
+        }
+
         this.ShowState();
         this.StopTotalsTimer();
         _ = this.ReadTotalsAsync();
-        CustomerListPage page = await this.ReadPageAsync(after: null).ConfigureAwait(true);
+        await Task.WhenAll(buckets.Select(b => this.ReadBucketAsync(b, generation, since, keepTail, asMany ? b.Rows.Count : 0))).ConfigureAwait(true);
+    }
+
+    private async Task ReadBucketAsync(CustomerColumnViewModel bucket, int generation, long since, bool keepTail, int atLeast)
+    {
+        CustomerListPage page = await this.ReadPageAsync(bucket.StageId, after: null).ConfigureAwait(true);
+        List<CustomerListEntry> read = [.. page.Customers];
+        while (generation == _generation && page is { Status: OpStatus.Ok, Next: { } next } && read.Count < atLeast)
+        {
+            page = await this.ReadPageAsync(bucket.StageId, next).ConfigureAwait(true);
+            read.AddRange(page.Customers);
+        }
+
         if (generation != _generation)
         {
             return;
         }
 
-        _reading = false;
+        bucket.Reading = false;
         if (page.Status != OpStatus.Ok)
         {
-            _failure = page.Status;
+            bucket.Failure = page.Status;
             this.ShowState();
             return;
         }
 
-        _failure = null;
-        _loaded = true;
-        this.Land(page, since, keepTail);
+        bucket.Failure = null;
+        bucket.Loaded = true;
+        this.Land(bucket, page with { Customers = read }, since, keepTail);
     }
 
-    private void Land(CustomerListPage page, long since, bool keepTail)
+    private void Land(CustomerColumnViewModel bucket, CustomerListPage page, long since, bool keepTail)
     {
         List<CustomerRowViewModel> target = [.. page.Customers.Select(entry => this.Take(entry, since))];
         List<CustomerRowViewModel> tail = [];
@@ -806,24 +1072,38 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             CustomerListKey last = page.Customers[^1].Key;
             HashSet<CustomerRowViewModel> listed = [.. target];
-            tail.AddRange(this.Rows.Where(r => !listed.Contains(r) && Compare(r.Key, last) > 0));
+            tail.AddRange(bucket.Rows.Where(r => !listed.Contains(r) && Compare(r.Key, last) > 0));
         }
 
-        _next = tail.Count > 0 ? _next : page.Next;
+        bucket.Next = tail.Count > 0 ? bucket.Next : page.Next;
         target.AddRange(tail);
-        _ = target.RemoveAll(row => !(tail.Contains(row) || this.Fits(row) || !this.WasPushedSince(row.ContactId, since)));
-        _byContact.Clear();
+
+        // What was pushed since the read was sent may have taken a row elsewhere, or out.
+        List<CustomerRowViewModel> pushedAway = [.. target.Where(row => !(tail.Contains(row) || this.Fits(row, bucket) || !this.WasPushedSince(row.ContactId, since)))];
+        _ = target.RemoveAll(pushedAway.Contains);
+        foreach (CustomerRowViewModel gone in bucket.Rows.Except(target).ToArray())
+        {
+            gone.Bucket = null;
+            _ = _byContact.Remove(gone.ContactId);
+        }
+
         foreach (CustomerRowViewModel row in target)
         {
+            if (row.Bucket is { } other && !ReferenceEquals(other, bucket))
+            {
+                _ = other.Rows.Remove(row);
+            }
+
+            row.Bucket = bucket;
             _byContact[row.ContactId] = row;
         }
 
-        // A list control drops its selection when a row moves, and writes that back.
-        CustomerRowViewModel? selected = this.SelectedRow;
-        this.Rows.SynchronizeTo(target);
-        if (selected is not null)
+        bucket.Rows.SynchronizeTo(target);
+
+        foreach (CustomerRowViewModel row in pushedAway)
         {
-            this.SelectedRow = _byContact.ContainsKey(selected.ContactId) ? selected : null;
+            _byContact[row.ContactId] = row;
+            this.Refit(row);
         }
 
         // Without a push, after a reconnect, only this read says that the task under the form changed.
@@ -866,6 +1146,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         row.ListedForMyTask = !row.IsAssignedTo(this.Me) && entry.Task?.MemberId == this.Me;
+        row.IsRecordOpen = row.ContactId == this.Record.ContactId;
+        if (_moving.TryGetValue(row.ContactId, out CustomerDeal? moving) && entry.Deal?.DealId == moving.DealId
+            && entry.Deal.Version <= moving.Version)
+        {
+            row.Deal = moving;
+        }
+
         if (_pushed.TryGetValue(row.ContactId, out Pushed? pushed))
         {
             if (pushed.DealSequence > since && pushed.Deal is { } deal)
@@ -889,12 +1176,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         return row;
     }
 
-    private bool Fits(CustomerRowViewModel row)
+    private bool Fits(CustomerRowViewModel row, CustomerColumnViewModel bucket)
     {
         CustomerTask? task = row.NextTask;
         DateTimeOffset now = _time.GetUtcNow();
         bool inCare = row.Deal is not null || task is not null;
-        bool step = _stageId == Guid.Empty || row.Deal?.StageId == _stageId;
+        bool step = bucket.StageId == Guid.Empty || row.Deal?.StageId == bucket.StageId;
         // A customer may be the member's own through a conversation the list does not name: only the task can end it.
         bool mine = !_mine || !row.ListedForMyTask || task?.MemberId == this.Me;
         bool filter = _filter switch
@@ -907,39 +1194,52 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         return inCare && step && mine && filter;
     }
 
+    // Where a row belongs now: the list, or the column of the step of its deal.
+    private CustomerColumnViewModel? HomeOf(CustomerRowViewModel row)
+        => this.IsBoard ? this.Columns.FirstOrDefault(c => c.StageId == row.Deal?.StageId) : _list;
+
     private void Refit(CustomerRowViewModel row)
     {
-        if (this.Fits(row))
-        {
-            this.Show(row);
-        }
-        else
+        if (this.HomeOf(row) is not { } home || !this.Fits(row, home))
         {
             this.Remove(row);
+            return;
         }
+
+        if (!ReferenceEquals(row.Bucket, home))
+        {
+            _ = row.Bucket?.Rows.Remove(row);
+            int at = 0;
+            while (at < home.Rows.Count && Compare(home.Rows[at].Key, row.Key) <= 0)
+            {
+                at++;
+            }
+
+            home.Rows.Insert(at, row);
+            row.Bucket = home;
+        }
+
+        this.Show(row);
     }
 
     private void Remove(CustomerRowViewModel row)
     {
-        if (ReferenceEquals(this.SelectedRow, row))
-        {
-            this.SelectedRow = null;
-        }
-
-        _ = this.Rows.Remove(row);
+        _ = row.Bucket?.Rows.Remove(row);
+        row.Bucket = null;
         _ = _byContact.Remove(row.ContactId);
     }
 
     private void AfterRowsChanged()
     {
         this.ShowState();
+        this.ShowColumns();
         this.ArmClock();
         this.AskNames();
 
         // Rows that left can leave too few to scroll, and then nothing else would ask for more.
-        if (this.Rows.Count < 20 && _next is not null)
+        foreach (CustomerColumnViewModel bucket in this.Buckets.Where(static b => b.Rows.Count < 20 && b.Next is not null).ToArray())
         {
-            _ = this.LoadMoreAsync();
+            _ = this.LoadMoreOfAsync(bucket);
         }
     }
 
@@ -977,7 +1277,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void ShowAll()
     {
-        foreach (CustomerRowViewModel row in this.Rows)
+        foreach (CustomerRowViewModel row in _byContact.Values)
         {
             this.Show(row);
         }
@@ -985,7 +1285,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void AskNames()
     {
-        List<Guid> unknown = [.. this.Rows.SelectMany(static r => r.AssigneeIds)
+        List<Guid> unknown = [.. _byContact.Values.SelectMany(static r => r.AssigneeIds)
             .Where(id => id != this.Me && !_names.ContainsKey(id))
             .Distinct()];
         if (unknown.Count == 0 || !_open)
@@ -1031,7 +1331,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _totalsAskedAt = _time.GetUtcNow();
         int generation = ++_totalsGeneration;
         bool mine = _mine;
-        DateTimeOffset endOfDay = this.Request().EndOfDayUtc;
+        DateTimeOffset endOfDay = this.Request(Guid.Empty).EndOfDayUtc;
         CustomerTotals totals = await SaveCall
             .RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay), new CustomerTotals(OpStatus.Unavailable, 0, 0, 0, 0, []))
             .ConfigureAwait(true);
@@ -1040,6 +1340,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             _totals = totals;
             this.ShowChips();
             this.ShowSteps();
+            this.ShowColumns();
             this.ShowState();
         }
     }
@@ -1094,8 +1395,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     // The rows say when the next task of today passes only when they are ordered by time and hold one, or hold everybody.
     private bool RowsGiveNextDue()
-        => _stageId == Guid.Empty && _filter is CustomerListFilter.All or CustomerListFilter.Today
-            && (_next is null || this.Rows.Any(r => r.NextTask is { } task && task.DueAtUtc > _time.GetUtcNow()));
+        => !this.IsBoard && _stageId == Guid.Empty && _filter is CustomerListFilter.All or CustomerListFilter.Today
+            && (_list.Next is null || this.Rows.Any(r => r.NextTask is { } task && task.DueAtUtc > _time.GetUtcNow()));
 
     // Otherwise the first customer of today is read, at most once in two seconds like the totals.
     private void AskNextDue()
@@ -1142,7 +1443,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _dueAskedAt = _time.GetUtcNow();
         int generation = ++_dueGeneration;
-        CustomerListRequest request = this.Request() with { Filter = CustomerListFilter.Today, StageId = Guid.Empty };
+        CustomerListRequest request = this.Request(Guid.Empty) with { Filter = CustomerListFilter.Today };
         CustomerListPage page = await SaveCall
             .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
             .ConfigureAwait(true);
@@ -1181,7 +1482,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         DateTimeOffset next = CustomerListText.NextMidnight(_time);
-        foreach (CustomerRowViewModel row in this.Rows)
+        foreach (CustomerRowViewModel row in _byContact.Values)
         {
             if (row.NextTask is { } task && task.DueAtUtc > now && task.DueAtUtc < next)
             {
@@ -1207,7 +1508,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         _boundary = DateTimeOffset.MaxValue;
-        foreach (CustomerRowViewModel row in this.Rows.ToArray())
+        foreach (CustomerRowViewModel row in _byContact.Values.ToArray())
         {
             this.Refit(row);
         }
@@ -1228,10 +1529,17 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             _stageId = Guid.Empty;
             this.StartOver();
         }
-        else if (_open && this.Rows.Any(r => r.Deal is { } deal && _stages.Find(deal.StageId) is { IsArchived: true }))
+        else
         {
-            // Archiving a step moves its open deals, and no push says so for each of them.
-            _ = this.RefreshAsync(keepTail: true);
+            bool archived = _byContact.Values.Any(r => r.Deal is { } deal && _stages.Find(deal.StageId) is { IsArchived: true });
+            int columns = this.Columns.Count(static c => c.Loaded);
+            this.BuildColumns();
+
+            // Archiving a step moves its open deals, and no push says so for each of them. A new step is read too.
+            if (_open && (archived || this.Columns.Count(static c => c.Loaded) < this.Columns.Count))
+            {
+                _ = this.RefreshAsync(keepTail: true);
+            }
         }
 
         this.ShowAll();
@@ -1243,6 +1551,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         this.ShowTexts();
         this.ShowAll();
+        this.Record.ShowTexts();
         if (_notice is { } notice)
         {
             this.Notice = _loc.Format("CustomerNoticeFormat", notice.Name, _loc.Get(notice.Key));
@@ -1320,15 +1629,32 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void ShowState()
     {
-        bool none = this.Rows.Count == 0;
-        bool failed = _failure is not null;
-        this.IsRefused = _failure == OpStatus.Forbidden;
-        this.IsOffline = failed && !this.IsRefused;
-        this.IsLoading = none && !failed && (_reading || _loadingMore || !_loaded);
-        bool empty = none && !failed && !_reading && !_loadingMore && _loaded;
+        CustomerColumnViewModel[] buckets = [.. this.Buckets];
+        bool none = buckets.All(static b => b.Rows.Count == 0);
+        OpStatus? failure = buckets.Select(static b => b.Failure).FirstOrDefault(static f => f is not null);
+        bool reading = buckets.Any(static b => b.Reading || b.LoadingMore);
+        bool loaded = buckets.Length > 0 && buckets.All(static b => b.Loaded);
+        this.IsRefused = failure == OpStatus.Forbidden;
+        this.IsOffline = failure is not null && !this.IsRefused;
+        this.IsLoading = none && failure is null && (reading || !loaded);
+        bool empty = none && failure is null && !reading && loaded;
+        // A board without a card may still have customers who stand on no step, and says so in its own line.
         bool narrowed = _filter != CustomerListFilter.All || _stageId != Guid.Empty || _mine != this.MineByDefault;
-        this.IsNothingForFilter = empty && narrowed;
-        this.IsEmpty = empty && !narrowed;
+        this.IsNothingForFilter = empty && narrowed && !this.HasNoStepLine;
+        this.IsEmpty = empty && !narrowed && !this.HasNoStepLine;
+    }
+
+    private void OnRecordChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(CustomerRecordViewModel.ContactId))
+        {
+            return;
+        }
+
+        foreach (CustomerRowViewModel row in _byContact.Values)
+        {
+            row.IsRecordOpen = row.ContactId == this.Record.ContactId;
+        }
     }
 
     // Said on the list while it is on screen, and in the workspace's notice once it is not.

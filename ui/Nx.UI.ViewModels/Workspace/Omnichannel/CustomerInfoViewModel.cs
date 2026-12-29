@@ -721,7 +721,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private CustomerExportViewModel? _export;
 
     // A phone that shows the list has no conversation on screen.
-    private bool IsConversationShown() => !_navigation.IsCompactLayout || _navigation.IsMobileConversationOpen;
+    private bool IsConversationShown()
+        => !_navigation.IsCompactLayout || _navigation.IsMobileConversationOpen || _navigation.IsCrmSection;
 
     private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
 

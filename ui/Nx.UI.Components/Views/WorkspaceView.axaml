@@ -9,6 +9,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -81,6 +82,15 @@
                                Grid.ColumnSpan="3">
                 <DataTemplate x:DataType="shell:AppShellViewModel">
                     <views:ContactsView DataContext="{Binding ActiveWorkspace}" />
+                </DataTemplate>
+            </controls:KeptPart>
+
+            <!-- The customers section (CRM): board, list and record. Built when first opened. -->
+            <controls:KeptPart x:Name="CustomerPaneHost"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="3">
+                <DataTemplate x:DataType="shell:AppShellViewModel">
+                    <customerViews:CustomerSectionView DataContext="{Binding ActiveWorkspace}" />
                 </DataTemplate>
             </controls:KeptPart>
 
