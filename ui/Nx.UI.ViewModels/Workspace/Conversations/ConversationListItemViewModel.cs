@@ -153,6 +153,30 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial int PrimaryLabelColorIndex { get; set; }
 
+    /// <summary>True when the customer's open deal stands on a known step; the row shows a dot in its colour.</summary>
+    [ObservableProperty]
+    public partial bool HasStage { get; set; }
+
+    /// <summary>Colour of the step.</summary>
+    [ObservableProperty]
+    public partial uint StageColorArgb { get; set; }
+
+    /// <summary>Names the step for the tooltip and a screen reader.</summary>
+    [ObservableProperty]
+    public partial string StageText { get; set; } = string.Empty;
+
+    /// <summary>True when the customer's task is due today or overdue; the row shows a bell.</summary>
+    [ObservableProperty]
+    public partial bool HasTaskBell { get; set; }
+
+    /// <summary>True when the task is overdue; the bell is red.</summary>
+    [ObservableProperty]
+    public partial bool IsTaskOverdue { get; set; }
+
+    /// <summary>Says when the task is due, for the tooltip and a screen reader.</summary>
+    [ObservableProperty]
+    public partial string TaskDueText { get; set; } = string.Empty;
+
     /// <summary>True for a group conversation; the row shows a neutral group icon.</summary>
     public bool IsGroup { get; init; }
 

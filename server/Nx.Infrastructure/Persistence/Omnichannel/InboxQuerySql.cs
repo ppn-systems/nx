@@ -39,14 +39,10 @@ internal static class InboxQuerySql
     internal const string ListVisibleConversationIds = $"""
         SELECT c.id
         FROM omni_conversation AS c
-        LEFT JOIN omni_routing_settings AS rs
-          ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
+        {ConversationVisibilitySqlColumns.RoutingJoin}
         WHERE c.organization_id = $1
           AND c.id = ANY($4::uuid[])
-          AND (NOT $3::boolean
-               OR COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAll}
-               OR c.assignee_member_ids @> ARRAY[$2::uuid]
-               OR (COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAssignedAndUnassigned} AND cardinality(c.assignee_member_ids) = 0))
+          AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
         ORDER BY c.id;
         """;
 

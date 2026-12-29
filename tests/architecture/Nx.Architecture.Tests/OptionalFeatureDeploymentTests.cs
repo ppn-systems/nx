@@ -230,14 +230,7 @@ public sealed partial class OptionalFeatureDeploymentTests
     // The run block of the workflow step, executed as the runner would.
     private static (int Exit, string Output, string Error) RunOmnichannelCheck(string? omniKey)
     {
-        const string Header = "- name: Validate omnichannel configuration\n        run: |\n";
-        string workflow = Read(".github/workflows/deploy.yml");
-        int start = workflow.IndexOf(Header, StringComparison.Ordinal);
-        Assert.True(start >= 0, "omnichannel validation step not found");
-        string script = string.Join('\n', workflow[(start + Header.Length)..]
-            .Split('\n')
-            .TakeWhile(static line => line.Length == 0 || line.StartsWith("          ", StringComparison.Ordinal))
-            .Select(static line => line.Length == 0 ? line : line[10..]));
+        string script = RunBlock("Validate omnichannel configuration");
         Dictionary<string, string> environment = new(StringComparer.Ordinal);
         if (omniKey is not null)
         {
@@ -247,9 +240,22 @@ public sealed partial class OptionalFeatureDeploymentTests
         return RunShell(script, "bash", environment);
     }
 
+    // The script of a step of deploy.yml, given by the step's name as the file writes it.
+    internal static string RunBlock(string step)
+    {
+        string header = "- name: " + step + "\n        run: |\n";
+        string workflow = Read(".github/workflows/deploy.yml");
+        int start = workflow.IndexOf(header, StringComparison.Ordinal);
+        Assert.True(start >= 0, "step not found: " + step);
+        return string.Join('\n', workflow[(start + header.Length)..]
+            .Split('\n')
+            .TakeWhile(static line => line.Length == 0 || line.StartsWith("          ", StringComparison.Ordinal))
+            .Select(static line => line.Length == 0 ? line : line[10..]));
+    }
+
     private static string[] Lines(string text) => text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
-    private static (int Exit, string Output, string Error) RunShell(string script, string shell, Dictionary<string, string> environment)
+    internal static (int Exit, string Output, string Error) RunShell(string script, string shell, Dictionary<string, string> environment)
     {
         // Read() has already dropped CR, so a CRLF checkout does not break the shell.
         string file = Path.Combine(Path.GetTempPath(), "nx-deploy-" + Guid.NewGuid().ToString("N") + ".sh");

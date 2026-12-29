@@ -259,6 +259,12 @@ public sealed class FieldFrameHeadlessTests
 
             foreach (ILogical child in node.GetLogicalChildren())
             {
+                // A view inside this one has its own markup, and is measured as a view of its own.
+                if (child is UserControl)
+                {
+                    continue;
+                }
+
                 Collect(child, found);
             }
         }

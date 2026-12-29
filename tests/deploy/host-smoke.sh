@@ -117,7 +117,7 @@ run_deploy() {
     ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
     ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
     ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} NX_GATE_ROW=2 NX_GATE_INTERVAL=2 \
-    bash "$stack/remote-deploy.sh" "$stack" "$new_tag" staging > "$work/deploy.log" 2>&1
+    bash "$stack/remote-deploy.sh" "$stack" "$new_tag" staging staging > "$work/deploy.log" 2>&1
 }
 psql_owner() { compose exec -T postgres psql -U nx -d nx -v ON_ERROR_STOP=1 -tAc "$1"; }
 
@@ -223,6 +223,9 @@ if runtime_login "$old_password"; then fail "after the deploy: the old password 
 # The smoke file's own services use the new password from here on.
 sed -i "s/^NX_DB_RUNTIME_PASSWORD=.*/NX_DB_RUNTIME_PASSWORD=$new_password/" "$work/env"
 echo "ok deploy_replaces_the_host_after_the_migration"
+# The line the workflow puts into the summary of its run, read from the real Host's log.
+grep -qx "Server public key: $key_after" "$work/deploy.log" || { cat "$work/deploy.log" >&2; fail "the deploy did not print the public key"; }
+echo "ok deploy_prints_the_public_key"
 
 # An empty machine: no container, no volume, no earlier version.
 compose down --volumes || fail "compose could not remove the stack before the first deploy"

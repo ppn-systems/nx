@@ -263,6 +263,18 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetCareReport</c>.</summary>
     public const ushort GetCareReportReply = 0x40C1;
 
+    /// <summary>Client request reading a page of the customers in care.</summary>
+    public const ushort ListCustomers = 0x40D0;
+
+    /// <summary>Reply to <c>ListCustomers</c>.</summary>
+    public const ushort ListCustomersReply = 0x40D1;
+
+    /// <summary>Client request reading the totals of the customers in care.</summary>
+    public const ushort GetCustomerTotals = 0x40D2;
+
+    /// <summary>Reply to <c>GetCustomerTotals</c>.</summary>
+    public const ushort GetCustomerTotalsReply = 0x40D3;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

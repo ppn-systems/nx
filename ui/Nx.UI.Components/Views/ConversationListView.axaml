@@ -4,6 +4,7 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
@@ -731,6 +732,26 @@
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                                 </Border>
+                                            </DataTemplate>
+                                        </controls:LazyPart>
+
+                                        <controls:LazyPart IsShown="{Binding HasStage}">
+                                            <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
+                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                         Fill="{Binding StageColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}"
+                                                         ToolTip.Tip="{Binding StageText}"
+                                                         AutomationProperties.Name="{Binding StageText}" />
+                                            </DataTemplate>
+                                        </controls:LazyPart>
+
+                                        <controls:LazyPart IsShown="{Binding HasTaskBell}">
+                                            <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
+                                                <Panel AutomationProperties.Name="{Binding TaskDueText}" ToolTip.Tip="{Binding TaskDueText}">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="11" Height="11"
+                                                              Foreground="{DynamicResource Nx.TextMuted}" IsVisible="{Binding !IsTaskOverdue}" />
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="11" Height="11"
+                                                              Foreground="{DynamicResource Nx.Danger}" IsVisible="{Binding IsTaskOverdue}" />
+                                                </Panel>
                                             </DataTemplate>
                                         </controls:LazyPart>
 
