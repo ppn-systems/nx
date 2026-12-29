@@ -39,9 +39,7 @@ internal static class MessageActionPolicy
             && (room.ExternalChannel is not ChannelKind kind
                 || (ChannelCapabilitiesTable.For(kind).Quotes
                     && !isComposingNote
-                    && !msg.IsKept
                     && !msg.IsInternalNote
-                    && !msg.IsSystem
                     && !msg.IsRecalled
                     && !msg.IsAwaitingPlatform
                     && msg.DeliveryState is MessageDeliveryState.Sent or MessageDeliveryState.PartiallySent));
