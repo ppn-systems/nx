@@ -40,7 +40,7 @@ public sealed class AppUpdateViewModelTests
     {
         FakeAppUpdateService service = new();
         LocalizationService loc = new();
-        AppUpdateViewModel vm = new(loc, service);
+        using AppUpdateViewModel vm = new(loc, service);
 
         Assert.False(vm.IsBannerVisible);
         Assert.True(vm.IsCheckVisible);
@@ -126,11 +126,11 @@ public sealed class AppUpdateViewModelTests
             Assert.True(shell.IsUpdateBannerVisible);
 
             Assert.Equal(0, service.BackgroundCheckCount);
-            time.Advance(AppShellViewModel.PeriodicUpdateCheckInterval);
+            time.Advance(AppUpdateViewModel.PeriodicCheckInterval);
             Assert.Equal(1, service.BackgroundCheckCount);
 
             // Advancing time while bringing the window back to the front also triggers a catch-up check.
-            time.Advance(AppShellViewModel.PeriodicUpdateCheckInterval);
+            time.Advance(AppUpdateViewModel.PeriodicCheckInterval);
             Assert.Equal(2, service.BackgroundCheckCount);
         }
         finally
@@ -193,6 +193,49 @@ public sealed class AppUpdateViewModelTests
             CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(offered ? ["https://example.test/notes"] : [], opened.Select(u => u.AbsoluteUri));
+    }
+
+    [Fact]
+    public async Task InFrontAgain_ChecksOnlyWhenTheLastCheckIsAnIntervalOld()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        FakeAppUpdateService service = new();
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
+            new ImmediateDispatcher(),
+            time: time,
+            startInWorkspace: false,
+            appUpdateService: service);
+        await using (shell.ConfigureAwait(true))
+        {
+            shell.SetAppInFront(true);
+            Assert.Equal(0, service.BackgroundCheckCount);
+
+            // A sleeping device: the clock moves on and no timer runs.
+            time.AdjustTime(time.GetUtcNow() + AppUpdateViewModel.PeriodicCheckInterval);
+            shell.SetAppInFront(false);
+            Assert.Equal(0, service.BackgroundCheckCount);
+
+            shell.SetAppInFront(true);
+            shell.SetAppInFront(true);
+            Assert.Equal(1, service.BackgroundCheckCount);
+        }
+    }
+
+    [Fact]
+    public async Task DisposedShell_ChecksNoMore()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        FakeAppUpdateService service = new();
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
+            new ImmediateDispatcher(),
+            time: time,
+            startInWorkspace: false,
+            appUpdateService: service);
+        await shell.DisposeAsync().ConfigureAwait(true);
+
+        time.Advance(AppUpdateViewModel.PeriodicCheckInterval);
+
+        Assert.Equal(0, service.BackgroundCheckCount);
     }
 
     [Fact]

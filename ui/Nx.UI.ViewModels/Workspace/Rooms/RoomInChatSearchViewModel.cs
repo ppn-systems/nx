@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -47,14 +46,8 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private readonly IActiveRoomContext _room;
     private readonly MessageJumpCoordinator _jump;
     private readonly Func<IReadOnlyList<ConversationMemberItem>> _members;
-    private CancellationTokenSource? _inFlight;
+    private readonly MessageSearchRun _run;
     private SearchRequest _last;
-
-    // The last hit the server returned, shown or not: the next page follows it.
-    private MessageSearchCursor? _next;
-
-    // What left the member's view while the running request was out: its answer can predate that.
-    private List<MessageRemoval>? _missed;
 
     /// <summary>Creates the search over the active-room context.</summary>
     public RoomInChatSearchViewModel(
@@ -77,6 +70,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         _room = room;
         _jump = jump;
         _members = members;
+        _run = new MessageSearchRun(PageSize, value => this.IsSearching = value);
         this.Filters = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.Filters.PropertyChanged += this.OnFiltersChanged;
     }
@@ -93,7 +87,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     // Messages that left the member's view, or that ended by the end their own hit carries, held in the timeline or not.
     internal void Remove(MessageRemoval removal)
     {
-        _missed?.Add(removal);
+        _run.Left(removal);
         DateTimeOffset now = _time.GetUtcNow();
         bool removed = false;
         for (int i = this.Results.Count - 1; i >= 0; i--)
@@ -194,7 +188,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     /// <summary>Clears the results, the keyword and the filters and cancels any in-flight search.</summary>
     public void Reset()
     {
-        this.CancelInFlight();
+        _run.Cancel();
         this.ClearResults();
         this.Query = string.Empty;
         this.Filters.ClearFiltersCommand.Execute(null);
@@ -258,7 +252,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.Notice = string.Empty;
         if (query.Length == 0 && !this.Filters.IsFiltered)
         {
-            this.CancelInFlight();
+            _run.Cancel();
             this.ClearResults();
             return;
         }
@@ -278,7 +272,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadMoreAsync()
     {
-        if (!this.CanLoadMore || this.IsSearching || _next is not { } next)
+        if (!this.CanLoadMore || this.IsSearching || _run.Next is not { } next)
         {
             return;
         }
@@ -311,96 +305,68 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         return RoomPreviewText.Body(false, null, kind, null, _loc);
     }
 
-    private async Task RunAsync(SearchRequest request, MessageSearchCursor? before, bool append)
+    private Task RunAsync(SearchRequest request, MessageSearchCursor? before, bool append)
     {
-        this.CancelInFlight();
-        CancellationTokenSource cts = new();
-        _inFlight = cts;
-        this.IsSearching = true;
         this.HasFailed = false;
-        List<MessageRemoval> missed = [];
-        _missed = missed;
-        try
+        return _run.RunAsync(
+            ct => _session.SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, ct),
+            (page, more) => this.Show(page, more, append));
+    }
+
+    private void Show(MessageSearchPage page, bool more, bool append)
+    {
+        if (page.Status != OpStatus.Ok)
         {
-            MessageSearchPage page = await _session
-                .SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, cts.Token)
-                .ConfigureAwait(true);
-            if (cts.IsCancellationRequested || !ReferenceEquals(_inFlight, cts))
+            // A further page that failed leaves what is shown, and "load more" to ask again.
+            if (!append)
             {
-                return;
+                this.Results.Clear();
+                this.CanLoadMore = false;
             }
 
-            if (page.Status != OpStatus.Ok)
-            {
-                // A further page that failed leaves what is shown, and "load more" to ask again.
-                if (!append)
-                {
-                    this.Results.Clear();
-                    this.CanLoadMore = false;
-                }
-
-                // Pages that found nothing said so; beside the error line that would be a second answer.
-                this.HasNoResults = false;
-                this.HasFailed = true;
-                return;
-            }
-
-            IReadOnlyList<ChatMessageItem> hits = page.Messages;
-            DateTimeOffset now = _time.GetUtcNow();
-            List<RoomSearchHitViewModel> vms = new(hits.Count);
-            for (int i = 0; i < hits.Count; i++)
-            {
-                ChatMessageItem hit = hits[i];
-                if (hit.ExpiresAtUtc <= now || missed.Exists(r => r.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq)))
-                {
-                    continue;
-                }
-
-                vms.Add(new RoomSearchHitViewModel(
-                    hit.RoomId,
-                    hit.MessageId,
-                    hit.RoomSeq,
-                    hit.SenderName,
-                    this.Snippet(hit),
-                    RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
-                    this.OnJump)
-                {
-                    ExpiresAtUtc = hit.ExpiresAtUtc,
-                });
-            }
-
-            if (append)
-            {
-                foreach (RoomSearchHitViewModel vm in vms)
-                {
-                    this.Results.Add(vm);
-                }
-            }
-            else
-            {
-                this.Results.ReplaceAll(vms);
-            }
-
-            _next = hits.Count > 0 ? new MessageSearchCursor(hits[^1].CreatedAtUtc, hits[^1].MessageId) : null;
-            this.CanLoadMore = hits.Count >= PageSize;
-            this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
-            this.ResultsChanged?.Invoke();
+            // Pages that found nothing said so; beside the error line that would be a second answer.
+            this.HasNoResults = false;
+            this.HasFailed = true;
+            return;
         }
-        catch (OperationCanceledException)
+
+        DateTimeOffset now = _time.GetUtcNow();
+        List<RoomSearchHitViewModel> vms = new(page.Messages.Count);
+        foreach (ChatMessageItem hit in page.Messages)
         {
-            // Superseded by a newer search or a reset.
-        }
-        finally
-        {
-            if (ReferenceEquals(_inFlight, cts))
+            if (hit.ExpiresAtUtc <= now)
             {
-                this.IsSearching = false;
-                _inFlight = null;
-                _missed = null;
+                continue;
             }
 
-            cts.Dispose();
+            vms.Add(new RoomSearchHitViewModel(
+                hit.RoomId,
+                hit.MessageId,
+                hit.RoomSeq,
+                hit.SenderName,
+                this.Snippet(hit),
+                RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
+                this.OnJump)
+            {
+                ExpiresAtUtc = hit.ExpiresAtUtc,
+            });
         }
+
+        if (append)
+        {
+            foreach (RoomSearchHitViewModel vm in vms)
+            {
+                this.Results.Add(vm);
+            }
+        }
+        else
+        {
+            this.Results.ReplaceAll(vms);
+        }
+
+        this.CanLoadMore = more;
+        this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
+        this.ResultsChanged?.Invoke();
     }
 
     private void OnJump(Guid roomId, Guid messageId, long roomSeq) => _ = this.JumpAsync(roomId, messageId, roomSeq);
@@ -415,15 +381,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         }
     }
 
-    private void CancelInFlight()
-    {
-        CancellationTokenSource? previous = _inFlight;
-        _inFlight = null;
-        previous?.Cancel();
-
-        this.IsSearching = false;
-    }
-
     private void ClearResults()
     {
         this.Results.Clear();
@@ -432,7 +389,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.HasFailed = false;
         this.Notice = string.Empty;
         _last = default;
-        _next = null;
     }
 
     // What a search asked for, so that a further page asks for the same, whatever the controls say by then.

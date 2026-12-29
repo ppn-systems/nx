@@ -14,12 +14,19 @@ using Nx.UI.Core.Updates;
 namespace Nx.UI.ViewModels.Settings;
 
 /// <summary>ViewModel exposing release update state, progress, and actions to Settings and the shell banner.</summary>
-public sealed partial class AppUpdateViewModel : ObservableObject
+public sealed partial class AppUpdateViewModel : ObservableObject, IDisposable
 {
+    /// <summary>Interval for periodic background update checks while the app remains open.</summary>
+    public static readonly TimeSpan PeriodicCheckInterval = TimeSpan.FromHours(4);
+
     private readonly LocalizationService _loc;
     private readonly IAppUpdateService _updateService;
     private readonly IUIDispatcher? _dispatcher;
+    private readonly TimeProvider _time;
+    private readonly ITimer? _checkTimer;
+    private DateTimeOffset _lastCheckAt;
     private string? _dismissedVersion;
+    private bool _disposed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentVersionLabel))]
@@ -43,7 +50,8 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     public AppUpdateViewModel(
         LocalizationService localization,
         IAppUpdateService? updateService = null,
-        IUIDispatcher? dispatcher = null)
+        IUIDispatcher? dispatcher = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         _loc = localization;
@@ -53,6 +61,14 @@ public sealed partial class AppUpdateViewModel : ObservableObject
 
         _updateService.SnapshotChanged += this.OnServiceSnapshotChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
+
+        _time = time ?? TimeProvider.System;
+        _lastCheckAt = _time.GetUtcNow();
+        // A platform without in-app updates has nothing to ask.
+        if (!ReferenceEquals(_updateService, NullAppUpdateService.Instance))
+        {
+            _checkTimer = _time.CreateTimer(_ => this.CheckInBackground(), null, PeriodicCheckInterval, PeriodicCheckInterval);
+        }
     }
 
     /// <summary>Localized label showing the installed client version.</summary>
@@ -164,6 +180,36 @@ public sealed partial class AppUpdateViewModel : ObservableObject
             _dismissedVersion = this.Snapshot.AvailableVersion;
             this.IsBannerDismissed = true;
         }
+    }
+
+    /// <summary>
+    /// Called when the app is in front again: checks now when the last check is an interval old, since a sleeping device
+    /// runs no timer.
+    /// </summary>
+    internal void CheckIfDue()
+    {
+        if (_time.GetUtcNow() - _lastCheckAt >= PeriodicCheckInterval)
+        {
+            this.CheckInBackground();
+        }
+    }
+
+    /// <summary>Ends the background checks.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _checkTimer?.Dispose();
+    }
+
+    private void CheckInBackground()
+    {
+        if (_disposed || _checkTimer is null)
+        {
+            return;
+        }
+
+        _lastCheckAt = _time.GetUtcNow();
+        _ = _updateService.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
     }
 
     private void OnServiceSnapshotChanged(AppUpdateSnapshot snapshot)
