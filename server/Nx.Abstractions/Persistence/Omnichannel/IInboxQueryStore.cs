@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
@@ -17,11 +19,17 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// <param name="Survivor">The surviving profile after the merge; <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 /// <param name="MovedConversationIds">Conversations whose <c>contact_id</c> moved to the survivor.</param>
 /// <param name="MergedContactIds">Roots that were folded into the survivor.</param>
+/// <param name="ChangedDeals">The deals the merge moved or closed, as they stand; publish them after commit.</param>
+/// <param name="FollowUpsChanged">Whether a follow-up moved to the survivor or was cancelled by the merge.</param>
+/// <param name="OpenFollowUp">The survivor's open follow-up after the merge, when <paramref name="FollowUpsChanged"/>.</param>
 public sealed record MergeContactsOutcome(
     OpStatus Status,
     ContactProfile? Survivor,
     IReadOnlyList<Guid> MovedConversationIds,
-    IReadOnlyList<Guid> MergedContactIds);
+    IReadOnlyList<Guid> MergedContactIds,
+    IReadOnlyList<DealRecord>? ChangedDeals = null,
+    bool FollowUpsChanged = false,
+    FollowUpRecord? OpenFollowUp = null);
 
 /// <summary>Result of writing the agent-edited name and phone of a contact.</summary>
 /// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Conflict"/> (the named contact was merged into another one).</param>
@@ -75,7 +83,7 @@ public interface IInboxQueryStore
     /// <summary>
     /// Folds the sources into the target in one organization-scoped transaction: both are resolved to their roots, identities and
     /// conversations move to the survivor, every contact that pointed at a source is re-pointed at the survivor (chains stay depth 1),
-    /// and one merge-log row per merged root plus one audit row (ids only) are written. Nothing is written unless the status is
+    /// and one merge-log row per merged root plus one audit row (ids only) are written. Follow-ups move with them; of the open ones the earliest due stays open and the others are cancelled. Nothing is written unless the status is
     /// <see cref="OpStatus.Ok"/>. A contact with a group conversation is neither survivor nor source.
     /// </summary>
     Task<MergeContactsOutcome> MergeContactsAsync(

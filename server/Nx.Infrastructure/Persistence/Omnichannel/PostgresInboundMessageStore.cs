@@ -10,6 +10,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
@@ -72,7 +73,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             Guid contactId = await EnsureContactAsync(session, organizationId, input, now, ct).ConfigureAwait(false);
 
             LockedConversation? existing = await LockConversationAsync(session, organizationId, input, ct).ConfigureAwait(false);
-            if (existing is null)
+            bool newConversation = existing is null;
+            if (newConversation)
             {
                 if (!await TryLockLiveContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false)
                     || !await TryInsertConversationAsync(session, organizationId, input, contactId, now, ct).ConfigureAwait(false))
@@ -261,13 +263,46 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             // After the update, which can clear the assignees of a resolved conversation.
-            if (!input.IsSelf && now - sentAt <= CustomerPushPolicy.MaxMessageAge)
+            bool live = !input.IsSelf && now - sentAt <= CustomerPushPolicy.MaxMessageAge;
+            if (live)
             {
                 await CustomerPushSessionQueries.QueueMessageAsync(session, organizationId, conversationId, now, ct).ConfigureAwait(false);
             }
 
+            // Only a customer who starts a direct conversation now: not a group, and not history that is being imported.
+            (DealRecord? openedDeal, string? dealFailure) = live && newConversation && input.Kind == ChannelConversationKind.Direct
+                ? await TryOpenDealAsync(session, organizationId, contactId, input.ChannelAccountId, now, ct).ConfigureAwait(false)
+                : (null, null);
+
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared);
+            return new ApplyInboundResult(
+                true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared, openedDeal, dealFailure);
+        }
+    }
+
+    // Behind a savepoint: a deal that cannot be opened is reported and never costs the message.
+    private static async Task<(DealRecord? Deal, string? Failure)> TryOpenDealAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid contactId,
+        Guid channelAccountId,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        const string Savepoint = "open_deal";
+        await session.Transaction.SaveAsync(Savepoint, ct).ConfigureAwait(false);
+        try
+        {
+            await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+            DealRecord? deal = await DealSessionQueries
+                .InsertDealAsync(session, organizationId, contactId, channelAccountId, by: null, now, ct)
+                .ConfigureAwait(false);
+            return (deal, null);
+        }
+        catch (PostgresException ex)
+        {
+            await session.Transaction.RollbackAsync(Savepoint, ct).ConfigureAwait(false);
+            return (null, ex.SqlState);
         }
     }
 

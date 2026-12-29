@@ -10,6 +10,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
@@ -198,6 +199,9 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         await using (db.ConfigureAwait(false))
         {
             List<Guid> avatars = [];
+
+            // Before any row lock, as in a merge: the step lock, conversations, contacts, deals, follow-ups.
+            await DealSessionQueries.ShareStagesAsync(db, organizationId, ct).ConfigureAwait(false);
             HashSet<Guid> locked = [.. await ReadIdsAsync(db, DataSubjectSql.LockContactConversations, organizationId, contactId, ct).ConfigureAwait(false)];
             _ = await ExecAsync(db, DataSubjectSql.LockContactRows, ct, organizationId.Value, contactId).ConfigureAwait(false);
             if (!locked.IsSupersetOf(await ReadIdsAsync(db, DataSubjectSql.ListContactConversationIds, organizationId, contactId, ct).ConfigureAwait(false)))
@@ -243,6 +247,8 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.ScrubContactConversationThreads, ct, organizationId.Value, contactId).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContact, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContactIdentities, ct, organizationId.Value, contactId).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContactDeals, ct, organizationId.Value, contactId).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContactFollowUps, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
             if (avatars.Count > 0)
             {
                 _ = await ExecAsync(db, DataSubjectSql.QueueUnreferencedOmniMedia, ct, organizationId.Value, avatars.ToArray(), nowUtc).ConfigureAwait(false);

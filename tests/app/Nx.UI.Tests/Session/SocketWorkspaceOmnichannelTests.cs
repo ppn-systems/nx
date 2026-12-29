@@ -433,7 +433,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
         _ = socket.Oversee.ListOverseeRoomsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new OverseeRoomsOutcome(OpStatus.Ok, false, [new OverseeRoomSnapshot(overseen, RoomKind.PublicChannel, "kênh", string.Empty, 1, 1)]));
+            .Returns(new OverseeRoomsOutcome(OpStatus.Ok, false, [new OverseeRoomSnapshot(overseen, RoomKind.PublicChannel, "kênh", string.Empty, 1, 1, false)]));
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
@@ -456,6 +456,35 @@ public sealed partial class SocketWorkspaceOmnichannelTests
                     Assert.Equal(failed, session.LastMessageLoadFailed(roomId));
                 }
             }
+        }
+    }
+
+    [Fact]
+    public async Task CloseOverseeRooms_TheSessionNoLongerReadsTheRoomAsOverseen()
+    {
+        Guid overseen = Guid.Parse("01930000-0000-7000-8000-00000000f002");
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
+        _ = socket.Oversee.ListOverseeRoomsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OverseeRoomsOutcome(OpStatus.Ok, false, [new OverseeRoomSnapshot(overseen, RoomKind.PublicChannel, "kênh", string.Empty, 1, 1, true)]));
+        _ = socket.Oversee.ReadOverseeRoomHistoryAsync(overseen, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OverseeHistoryOutcome(OpStatus.Ok, false, []));
+        _ = socket.Messages.SyncRoomAsync(overseen, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Forbidden, false, []));
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            (_, _, IReadOnlyList<ConversationRoomItem> rooms) = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+            Assert.True(Assert.Single(rooms).IsDeleted);
+            _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
+
+            session.CloseOverseeRooms();
+            _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
+
+            // Only the read before the close went the audited way.
+            _ = socket.Oversee.Received(1).ReadOverseeRoomHistoryAsync(overseen, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         }
     }
 

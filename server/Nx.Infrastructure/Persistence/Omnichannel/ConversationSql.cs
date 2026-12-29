@@ -11,7 +11,7 @@ internal static class ConversationSql
     private const string ConversationColumns = """
         organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_seq, last_message_at,
                last_inbound_at, assignee_member_ids, created_at, updated_at,
-               waiting_since, previous_assignee_member_ids, escalation_count::int, kind, group_member_count,
+               waiting_since, previous_assignee_member_ids, kind, group_member_count,
                (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm
                  WHERE mm.organization_id = omni_conversation.organization_id AND mm.conversation_id = omni_conversation.id)
         """;
@@ -33,7 +33,7 @@ internal static class ConversationSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    // The columns of GetConversation, then the account's visibility (18), mode (19) and first-replier claim (20); all
+    // The columns of GetConversation, then the account's visibility (17), mode (18) and first-replier claim (19); all
     // three are null together for an account without a settings row.
     internal const string GetRoutedConversation = $"""
         SELECT {ConversationColumns},

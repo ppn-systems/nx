@@ -79,7 +79,7 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
-    public async Task SetSettings_ValidatesAgentsWeightsAndHours()
+    public async Task SetSettings_ValidatesAgentsAndWeights()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
 
@@ -87,10 +87,6 @@ public sealed class RoutingServiceTests
         Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 101, 0)])).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a1.Value, 1, 1)])).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [.. Enumerable.Range(0, 201).Select(i => new RoutingAgent(Guid.CreateVersion7(), 1, i))])).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { WorkingDays = [new WorkingDay(7, 0, 60)] })).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { WorkingDays = [new WorkingDay(1, 0, 1441)] })).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { UtcOffsetMinutes = 841 })).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { UtcOffsetMinutes = -721 })).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_disabled.Value, 1, 0)])).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_foreign.Value, 1, 0)])).ConfigureAwait(true));
 
@@ -411,34 +407,6 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
-    public async Task OffHours_QueuePolicy_MakesNoAssignment_AnywayAssigns()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-
-        // 2026-12-18 03:00 UTC is Friday 10:00 in UTC+7; the only working day is Monday.
-        WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.Queue }).ConfigureAwait(true);
-        Guid queued = this.SeedQueued();
-        Assert.Null(await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
-
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.AssignAnyway }).ConfigureAwait(true);
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task OffHours_OnlineOnlyPolicy_RequiresAnOnlineAgent()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.IgnoreOnline, UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.OnlineOnly }).ConfigureAwait(true);
-        Guid queued = this.SeedQueued();
-
-        Assert.Null(await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
-        _presence.SetOnline(s_a2);
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task ManualMode_NeverAutoAssigns_AndAssignedConversationsAreNotRerouted()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
@@ -698,40 +666,6 @@ public sealed class RoutingServiceTests
         Guid theirs = this.SeedAssigned(s_a2);
 
         await this.AssertVisibleAsync(AgentCtx(s_a1), [mine, theirs], hidden: []).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Escalation_AddsAnExtraAgent_AndKeepsTheOriginalAssignee()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(
-            service,
-            RoutingMode.RoundRobin,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
-        Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
-        Guid fresh = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-2));
-
-        Assert.Equal(1, await service.EscalateAsync(s_organization).ConfigureAwait(true));
-
-        ConversationRecord escalated = await this.GetAsync(conversation).ConfigureAwait(true);
-        Assert.Equal([s_a1.Value, s_a2.Value], escalated.AssigneeMemberIds);
-        Assert.Equal(1, escalated.EscalationCount);
-        _ = Assert.Single((await this.GetAsync(fresh).ConfigureAwait(true)).AssigneeMemberIds);
-
-        // The maximum of extra agents is respected on the next pass.
-        Assert.Equal(0, await service.EscalateAsync(s_organization).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Escalation_ReadByAnAssignee_IsNotEscalated()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { EscalateUnreadAfterMinutes = 10 }).ConfigureAwait(true);
-        Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
-        _ = await _store.MarkConversationReadAsync(s_organization, conversation, s_a1, long.MaxValue).ConfigureAwait(true);
-
-        Assert.Equal(0, await service.EscalateAsync(s_organization).ConfigureAwait(true));
     }
 
     [Fact]

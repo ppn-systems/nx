@@ -82,7 +82,9 @@ public sealed class HeadlessSearchOfferedTests
             vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
             Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
 
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            // The offline fake already lists its overseen room: closed, then opened as a listing.
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.SelectRoomAsync(vm.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
 
             Assert.True(vm.Room.IsOverseeReadOnly);

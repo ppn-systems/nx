@@ -40,7 +40,6 @@ internal static class SqlSmokeCatalog
         ["FriendshipSql.InsertFriendship"] = ["uuid", "uuid", "uuid", "timestamptz"],
         ["FriendshipSql.DeleteFriendship"] = ["uuid", "uuid", "uuid"],
         ["ChannelAccountSql.SetChannelAccountState"] = ["uuid", "uuid", "smallint", "text"],
-        ["RoutingSql.ListEscalationCandidates"] = ["uuid", "timestamptz", "integer"],
     };
 
     internal static readonly string[] StatementKeywords = ["SELECT", "INSERT", "UPDATE", "DELETE", "WITH", "VALUES"];

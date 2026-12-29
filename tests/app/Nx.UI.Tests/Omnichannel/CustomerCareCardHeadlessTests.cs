@@ -403,9 +403,6 @@ public sealed class CustomerCareCardHeadlessTests
                     .Select(static c => AutomationProperties.GetName(c)),
             ];
             Assert.Contains("Bước Mới", Names());
-            this._care.PushStages(new CustomerDealStage(FakeCustomerCareClient.New, "Mới", 0xFF3B82F6, 0, true));
-            Dispatcher.UIThread.RunJobs();
-            Assert.Contains("Bước Mới", Names());
             Assert.Contains(this._loc.Get("CareListTaskToday"), Names());
 
             this._time.Advance(TimeSpan.FromHours(1));
@@ -426,6 +423,46 @@ public sealed class CustomerCareCardHeadlessTests
             window.Close();
         }
     }, roomStage: FakeCustomerCareClient.New, roomDue: s_now.AddMinutes(30));
+
+    [Fact]
+    public Task AnArchivedStep_ReadsTheRowsOfTheListAgain() => this.RunAsync(async (vm, view) =>
+    {
+        ConversationListView list = new() { DataContext = vm };
+        Window window = new() { Width = 320, Height = 600, Content = list };
+        _ = window.Themed();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            string?[] Names() => [.. list.GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible).Select(static c => AutomationProperties.GetName(c))];
+            CustomerDealStage old = new(FakeCustomerCareClient.New, "Mới", 0xFF3B82F6, 0, false);
+            CustomerDealStage next = new(FakeCustomerCareClient.Quoting, "Báo giá", 0xFF22C55E, 1, false);
+            this._session!.ClearReceivedCalls();
+
+            // A step renamed moves no deal: the rows stay as they are.
+            this._care.PushStages(old with { Name = "Tiếp nhận" }, next);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("Bước Tiếp nhận", Names());
+            _ = this._session!.DidNotReceive().LoadRoomsAsync(Arg.Any<CancellationToken>());
+
+            // The server moved the deal; until the rows are read the archived step keeps its name.
+            IReadOnlyList<ConversationRoomItem> moved = [this._rooms[0] with { OpenDealStageId = FakeCustomerCareClient.Quoting }, .. this._rooms.Skip(1)];
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> read = new();
+            _ = this._session!.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(read.Task);
+            this._care.PushStages(old with { IsArchived = true }, next);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("Bước Mới", Names());
+
+            read.SetResult(moved);
+            await WaitAsync(() => Names().Contains("Bước Báo giá")).ConfigureAwait(true);
+
+            Assert.Contains("Bước Báo giá", Names());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }, roomStage: FakeCustomerCareClient.New);
 
     [Fact]
     public Task RenamedSteps_AndAnotherLanguage_ReachTheOpenCard() => this.RunAsync(async (vm, view) =>

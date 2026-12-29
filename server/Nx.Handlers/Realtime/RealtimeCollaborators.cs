@@ -16,12 +16,14 @@ internal sealed record RealtimeCollaborators(
     SessionRealtimeControl Sessions,
     ConversationRealtimeNotifier Conversations,
     ContactRealtimeNotifier Contacts,
+    FollowUpRealtimeNotifier FollowUps,
     CatalogRealtimeNotifier Catalogs,
     RoutingRealtimeNotifier Routing,
     ChannelAccountRealtimeNotifier ChannelAccounts,
     RoomPresenceNotifier Presence,
     OrganizationRealtimeNotifier Organization,
-    AnnouncementRealtimeNotifier Announcements)
+    AnnouncementRealtimeNotifier Announcements,
+    DealRealtimeNotifier Deals)
 {
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The chat notifier is owned by the RealtimePublisher facade, which disposes it.")]
     internal static RealtimeCollaborators Create(
@@ -56,11 +58,13 @@ internal sealed record RealtimeCollaborators(
             new SessionRealtimeControl(registry, membership, failures),
             new ConversationRealtimeNotifier(fanOut, failures),
             new ContactRealtimeNotifier(fanOut, failures),
+            new FollowUpRealtimeNotifier(fanOut, broadcaster, groups, failures),
             new CatalogRealtimeNotifier(sender),
             new RoutingRealtimeNotifier(sender),
             new ChannelAccountRealtimeNotifier(sender, broadcaster, groups, failures),
             new RoomPresenceNotifier(hub, broadcaster, groups, failures),
             new OrganizationRealtimeNotifier(broadcaster, groups, failures),
-            new AnnouncementRealtimeNotifier(broadcaster, groups, failures));
+            new AnnouncementRealtimeNotifier(broadcaster, groups, failures),
+            new DealRealtimeNotifier(fanOut, sender, failures));
     }
 }

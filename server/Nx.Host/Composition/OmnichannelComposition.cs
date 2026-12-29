@@ -10,7 +10,10 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Omnichannel;
+using Nx.Abstractions.Identity;
+using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Friends;
@@ -197,7 +200,6 @@ internal static class OmnichannelComposition
         IConversationRealtimeNotifier realtime,
         IRoutingRealtimeNotifier routingRealtime,
         IAgentPresence presence,
-        TimeProvider time,
         ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(stores);
@@ -216,7 +218,6 @@ internal static class OmnichannelComposition
             members,
             presence,
             events,
-            time,
             logger);
         RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, guard, events);
         AgentAvailabilityService availability = new(
@@ -253,6 +254,28 @@ internal static class OmnichannelComposition
             loggerFactory.CreateLogger<TagService>());
     }
 
+    /// <summary>Creates the deal service.</summary>
+    internal static DealService CreateDealService(
+        IDealStore deals,
+        IDealStageStore stages,
+        IInboxQueryStore inbox,
+        IMemberDirectoryReader members,
+        IDealRealtimeNotifier realtime,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        return new DealService(
+            deals,
+            stages,
+            inbox,
+            members,
+            realtime,
+            time,
+            loggerFactory.CreateLogger<DealService>());
+    }
+
     /// <summary>Creates the quick-reply service.</summary>
     internal static QuickReplyService CreateQuickReplyService(
         OmnichannelStores stores,
@@ -280,6 +303,8 @@ internal static class OmnichannelComposition
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
+        IDealRealtimeNotifier deals,
+        IFollowUpRealtimeNotifier followUps,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
@@ -289,8 +314,35 @@ internal static class OmnichannelComposition
             inbox,
             members,
             realtime,
+            deals,
+            followUps,
             time,
             loggerFactory.CreateLogger<InboxService>());
+    }
+
+    /// <summary>Creates the follow-up service.</summary>
+    internal static FollowUpService CreateFollowUpService(
+        OmnichannelStores stores,
+        IFollowUpStore followUps,
+        IInboxQueryStore inbox,
+        IMemberDirectoryReader members,
+        IMemberPermissionResolver permissions,
+        IFollowUpRealtimeNotifier realtime,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        return new FollowUpService(
+            followUps,
+            inbox,
+            stores.Conversations,
+            members,
+            permissions,
+            realtime,
+            time,
+            loggerFactory.CreateLogger<FollowUpService>());
     }
 
     /// <summary>Creates the manual friend lookup and friend request service.</summary>

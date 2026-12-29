@@ -8,7 +8,8 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.Deals.S2C;
 
 /// <summary>
-/// Unsolicited server push reporting changed steps.
+/// Unsolicited server push reporting changed steps. Archiving a step may have moved open deals to another one, and no
+/// other event reports those moves: a client reads the deals it shows and its conversation rows again when this arrives.
 /// </summary>
 [Packet]
 [GenerateFormatter]

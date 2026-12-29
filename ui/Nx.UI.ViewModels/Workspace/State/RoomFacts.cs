@@ -57,6 +57,7 @@ internal static class RoomFacts
         Of(static r => r.IsClosed, static (r, v) => r with { IsClosed = v }),
         Of(static r => r.OpenDealStageId, static (r, v) => r with { OpenDealStageId = v }),
         Of(static r => r.TaskDueUtc, static (r, v) => r with { TaskDueUtc = v }),
+        Of(static r => r.IsDeleted, static (r, v) => r with { IsDeleted = v }),
     ];
 
     public static ulong Changed(ConversationRoomItem before, ConversationRoomItem after)

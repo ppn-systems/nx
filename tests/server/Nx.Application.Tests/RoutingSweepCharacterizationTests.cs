@@ -28,8 +28,8 @@ using Xunit;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Characterization of the routing sweep (queue drain, escalation, availability list): assignment sequences, round-robin cursor,
-/// load-balanced tie-breaks, sticky agent, cap-before-presence order and off-hours policy. Written before the per-pass snapshot
+/// Characterization of the routing sweep (queue drain, availability list): assignment sequences, round-robin cursor,
+/// load-balanced tie-breaks, sticky agent and cap-before-presence order. Written before the per-pass snapshot
 /// change and kept unchanged across it.
 /// </summary>
 public sealed class RoutingSweepCharacterizationTests
@@ -49,7 +49,6 @@ public sealed class RoutingSweepCharacterizationTests
     private static readonly Guid s_accountD = Guid.Parse("01930000-0000-7000-8000-00000000d304");
     private static readonly Guid s_accountE = Guid.Parse("01930000-0000-7000-8000-00000000d305");
     private static readonly Guid s_foreignAccount = Guid.Parse("01930000-0000-7000-8000-00000000d3f1");
-    private static readonly WorkingDay[] s_mondayOnly = [new WorkingDay(1, 9 * 60, 17 * 60)];
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
@@ -193,42 +192,6 @@ public sealed class RoutingSweepCharacterizationTests
     }
 
     [Fact]
-    public async Task OffHours_Queue_AssignAnyway_OnlineOnly()
-    {
-        // 2026-12-18 03:00 UTC is Friday 10:00 in UTC+7; the only working day is Monday.
-        await this.ConfigureAsync(
-            s_accountA,
-            RoutingMode.RoundRobin,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { UseWorkingHours = true, WorkingDays = s_mondayOnly, OffHoursPolicy = OffHoursPolicy.Queue }).ConfigureAwait(true);
-        List<Guid> queued = this.SeedQueued(s_accountA, 2);
-
-        Assert.Equal(0, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([null, null], await this.OwnersAsync(queued).ConfigureAwait(true));
-
-        await this.ConfigureAsync(
-            s_accountA,
-            RoutingMode.RoundRobin,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { UseWorkingHours = true, WorkingDays = s_mondayOnly, OffHoursPolicy = OffHoursPolicy.OnlineOnly }).ConfigureAwait(true);
-        Assert.Equal(0, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([null, null], await this.OwnersAsync(queued).ConfigureAwait(true));
-
-        _presence.SetOnline(s_a2);
-        Assert.Equal(2, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([s_a2.Value, s_a2.Value], await this.OwnersAsync(queued).ConfigureAwait(true));
-
-        await this.ConfigureAsync(
-            s_accountA,
-            RoutingMode.RoundRobin,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { UseWorkingHours = true, WorkingDays = s_mondayOnly, OffHoursPolicy = OffHoursPolicy.AssignAnyway }).ConfigureAwait(true);
-        List<Guid> anyway = this.SeedQueued(s_accountA, 2);
-        Assert.Equal(2, await _service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([s_a1.Value, s_a2.Value], await this.OwnersAsync(anyway).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task Sticky_ReturningCustomer_StaysWithAnAwayButActiveAgent_EvenWithNoOtherCandidate()
     {
         await this.ConfigureAsync(s_accountA, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
@@ -331,55 +294,6 @@ public sealed class RoutingSweepCharacterizationTests
 
         Assert.Equal(1, await _service.DrainQueueAsync(s_otherOrganization).ConfigureAwait(true));
         Assert.Equal([s_foreign.Value], await this.OwnersAsync([theirs], s_otherOrganization).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Escalation_TwoCandidatesOnTwoAccounts_ExcludesTheCurrentAssignees_RespectsMaxExtraAndLoadCap()
-    {
-        await this.ConfigureAsync(
-            s_accountA,
-            RoutingMode.RoundRobin,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
-        await this.ConfigureAsync(
-            s_accountB,
-            RoutingMode.RoundRobin,
-            [(s_a3, 1), (s_a4, 1)],
-            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1, MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
-        Guid onA = this.SeedAssigned(s_accountA, s_a1, _time.GetUtcNow().AddMinutes(-30));
-        Guid onB = this.SeedAssigned(s_accountB, s_a3, _time.GetUtcNow().AddMinutes(-20));
-        _ = this.SeedAssigned(s_accountC, s_a4, _time.GetUtcNow().AddMinutes(-2));
-
-        // a4 already has one unreplied conversation: the cap of account B hides them, so only account A escalates.
-        Assert.Equal(1, await _service.EscalateAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([s_a1.Value, s_a2.Value], await this.AssigneesAsync(onA).ConfigureAwait(true));
-        Assert.Equal([s_a3.Value], await this.AssigneesAsync(onB).ConfigureAwait(true));
-        Assert.Equal(0, await _service.EscalateAsync(s_organization).ConfigureAwait(true));
-
-        await this.ConfigureAsync(
-            s_accountB,
-            RoutingMode.RoundRobin,
-            [(s_a3, 1), (s_a4, 1)],
-            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
-        Assert.Equal(1, await _service.EscalateAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([s_a3.Value, s_a4.Value], await this.AssigneesAsync(onB).ConfigureAwait(true));
-        Assert.Equal(0, await _service.EscalateAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal(2, _realtime.Conversations.Count);
-    }
-
-    [Fact]
-    public async Task Escalation_ManualModeAccount_StillEscalates()
-    {
-        await this.ConfigureAsync(
-            s_accountA,
-            RoutingMode.Manual,
-            [(s_a1, 1), (s_a2, 1)],
-            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
-        Guid conversation = this.SeedAssigned(s_accountA, s_a1, _time.GetUtcNow().AddMinutes(-30));
-
-        Assert.Equal(1, await _service.EscalateAsync(s_organization).ConfigureAwait(true));
-
-        Assert.Equal([s_a1.Value, s_a2.Value], await this.AssigneesAsync(conversation).ConfigureAwait(true));
     }
 
     [Fact]
@@ -488,9 +402,6 @@ public sealed class RoutingSweepCharacterizationTests
         return owners;
     }
 
-    private async Task<IReadOnlyList<Guid>> AssigneesAsync(Guid conversation)
-        => (await _store.GetConversationAsync(s_organization, conversation).ConfigureAwait(false))!.AssigneeMemberIds;
-
     private List<(Guid Member, int Position, int Remaining)> CycleAsync(Guid account)
     {
         IReadOnlyList<CycleSlot> cycle = _routing.CycleOf(s_organization, account);
@@ -508,20 +419,19 @@ public sealed class RoutingSweepCharacterizationTests
         return ids;
     }
 
-    private Guid SeedAssigned(Guid account, MemberId member, DateTimeOffset? waitingSince = null)
-        => this.SeedConversation(account, [member.Value], [], s_organization, waitingSince);
+    private Guid SeedAssigned(Guid account, MemberId member)
+        => this.SeedConversation(account, [member.Value], []);
 
     private Guid SeedConversation(
         Guid account,
         IReadOnlyList<Guid> assignees,
         IReadOnlyList<Guid> previous,
-        OrganizationId? targetOrganization = null,
-        DateTimeOffset? waitingSince = null)
+        OrganizationId? targetOrganization = null)
     {
         OrganizationId organization = targetOrganization ?? s_organization;
         Guid id = Guid.CreateVersion7();
         _tick++;
-        DateTimeOffset waiting = waitingSince ?? _time.GetUtcNow().AddHours(-1).AddSeconds(_tick);
+        DateTimeOffset waiting = _time.GetUtcNow().AddHours(-1).AddSeconds(_tick);
         _store.SeedConversation(
             new ConversationRecord
             {

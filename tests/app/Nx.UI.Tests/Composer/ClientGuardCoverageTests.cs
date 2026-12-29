@@ -15,6 +15,7 @@ using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -72,8 +73,8 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxInherits)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxPermissions)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
-        ["RoutingSettingsWire.MaxWorkingDays"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
+        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "only the Blazor portal sends it, which keeps at most eight active steps; not guarded by ComposerLimits",
     };
 
     [Fact]

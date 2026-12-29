@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -331,19 +332,63 @@ public sealed class InboundMessageFanOutTests
     }
 
     [Fact]
-    public void Constructor_NullRequiredPort_Throws()
+    public async Task AnOpenedDeal_IsPublishedWithTheRows_AfterTheMessage()
     {
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, this.Contacts, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, null!, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, null!, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, this._routing, null!));
+        ApplyInboundResult result = this.Arrange(contactChanged: false);
+        Guid contact = Guid.CreateVersion7();
+        DealRecord deal = new()
+        {
+            Id = Guid.CreateVersion7(),
+            ContactId = contact,
+            StageId = Guid.CreateVersion7(),
+            Need = string.Empty,
+            ChannelAccountId = Guid.CreateVersion7(),
+            OpenedAt = DateTimeOffset.UnixEpoch,
+            ChangedAt = DateTimeOffset.UnixEpoch,
+            Version = 1,
+        };
+
+        await this.Create().PublishCommittedAsync(this._organization, result with { OpenedDeal = deal }, CancellationToken.None).ConfigureAwait(true);
+
+        await this.Deals.Received(1)
+            .PublishDealsChangedAsync(
+                this._organization,
+                Arg.Is<IReadOnlyList<DealRecord>>(d => d.Count == 1 && d[0].Id == deal.Id),
+                Arg.Any<IReadOnlyList<ConversationSummary>>(),
+                true,
+                Arg.Any<CancellationToken>())
+            .ConfigureAwait(true);
+        Assert.Empty(this._logger.Entries);
     }
 
+    [Fact]
+    public async Task ADealThatWasNotOpened_IsLogged_AndNothingIsPublishedForIt()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false) with { DealFailure = "40P01" };
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Contains("40P01", Assert.Single(this._logger.Entries).Message, StringComparison.Ordinal);
+        Assert.Empty(this.Deals.ReceivedCalls());
+    }
+
+    [Fact]
+    public void Constructor_NullRequiredPort_Throws()
+    {
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, null!, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, this.Deals, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, null!, this._routing, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, null!, this._inbox));
+        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, null!));
+    }
+
+    private IDealRealtimeNotifier Deals { get; } = Substitute.For<IDealRealtimeNotifier>();
+
     private InboundMessageFanOut Create()
-        => new(this._conversations, this._messages, this._realtime, this.Contacts, this._logger, this._routing, this._inbox);
+        => new(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, this._logger, this._routing, this._inbox);
 
     private string StageOf(LogRecord entry)
         => entry.Message[entry.Message.IndexOf("Stage=", StringComparison.Ordinal)..].TrimEnd('.');

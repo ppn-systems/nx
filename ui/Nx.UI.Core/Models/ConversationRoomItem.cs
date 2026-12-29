@@ -61,6 +61,9 @@ public sealed record ConversationRoomItem
     /// <summary>Whether the room is in audited read-only oversee mode (hides composer).</summary>
     public bool IsOverseeReadOnly { get; init; }
 
+    /// <summary>Whether an overseen channel was deleted; it stays readable for oversee.</summary>
+    public bool IsDeleted { get; init; }
+
     /// <summary>Current room head sequence.</summary>
     public long LastSeq { get; init; }
 

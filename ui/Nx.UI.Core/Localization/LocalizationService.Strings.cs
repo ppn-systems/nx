@@ -1725,6 +1725,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>OverseeEntryLabel</c>.</summary>
     public string OverseeEntryLabel => this.Get(nameof(this.OverseeEntryLabel));
 
+    /// <summary>Localized string <c>OverseeCloseLabel</c>.</summary>
+    public string OverseeCloseLabel => this.Get(nameof(this.OverseeCloseLabel));
+
+    /// <summary>Localized string <c>OverseeDeletedRoom</c>.</summary>
+    public string OverseeDeletedRoom => this.Get(nameof(this.OverseeDeletedRoom));
+
     /// <summary>Localized string <c>OverseeRoomListEmpty</c>.</summary>
     public string OverseeRoomListEmpty => this.Get(nameof(this.OverseeRoomListEmpty));
 

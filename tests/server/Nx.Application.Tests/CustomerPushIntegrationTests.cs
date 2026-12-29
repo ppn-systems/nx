@@ -286,15 +286,11 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Assert.Equal(a, (await _autoAssign!.TryAutoAssignAsync(tenant.Id, distributed, first).ConfigureAwait(true)).AssignedMemberId);
         Assert.Equal(Rows(NotificationReason.ConversationAssigned, distributed, a), await this.RowsAsync(tenant).ConfigureAwait(true));
 
-        AutoAssignRequest extra = new() { Mode = RoutingMode.RoundRobin, Candidates = [a, b] };
-        Assert.Equal(b, (await _autoAssign.TryEscalateAsync(tenant.Id, distributed, extra).ConfigureAwait(true)).AssignedMemberId);
-        List<Row> escalated = [.. Rows(NotificationReason.ConversationAssigned, distributed, a, b)];
-        Assert.Equal(escalated, await this.RowsAsync(tenant).ConfigureAwait(true));
-
+        List<Row> queued = [.. Rows(NotificationReason.ConversationAssigned, distributed, a)];
         AutoAssignRequest claim = new() { Mode = RoutingMode.RoundRobin, Candidates = [a], StickyMemberId = a, ActingMemberId = a };
         Assert.Equal(a, (await _autoAssign.TryAutoAssignAsync(tenant.Id, claimed, claim).ConfigureAwait(true)).AssignedMemberId);
         Assert.True(await this.AssignAsync(tenant, group, b, a).ConfigureAwait(true));
-        Assert.Equal(escalated, await this.RowsAsync(tenant).ConfigureAwait(true));
+        Assert.Equal(queued, await this.RowsAsync(tenant).ConfigureAwait(true));
 
         Assert.True(await this.AssignAsync(tenant, muted, b, a).ConfigureAwait(true));
         Assert.Contains(new Row(a, muted, NotificationReason.ConversationAssigned), await this.RowsAsync(tenant).ConfigureAwait(true));

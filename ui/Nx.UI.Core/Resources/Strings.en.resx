@@ -2130,6 +2130,12 @@
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Oversee</value>
   </data>
+  <data name="OverseeCloseLabel" xml:space="preserve">
+    <value>Close oversight</value>
+  </data>
+  <data name="OverseeDeletedRoom" xml:space="preserve">
+    <value>Deleted channel</value>
+  </data>
   <data name="OverseeRoomListEmpty" xml:space="preserve">
     <value>No rooms to review.</value>
   </data>

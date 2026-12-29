@@ -3,17 +3,22 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Deals;
+using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
@@ -142,6 +147,37 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
+    public static FollowUpWire ToWire(FollowUpRecord? followUp)
+        => followUp is null
+            ? new FollowUpWire()
+            : new FollowUpWire
+            {
+                FollowUpId = followUp.Id,
+                ContactId = followUp.ContactId,
+                ConversationId = followUp.ConversationId,
+                Kind = followUp.Kind,
+                Note = followUp.Note,
+                DueAtUnixMs = followUp.DueAt.ToUnixTimeMilliseconds(),
+                MemberId = followUp.MemberId,
+                CreatedByMemberId = followUp.CreatedByMemberId,
+                CreatedAtUnixMs = followUp.CreatedAt.ToUnixTimeMilliseconds(),
+                Version = followUp.Version,
+                DoneAtUnixMs = followUp.DoneAt?.ToUnixTimeMilliseconds() ?? 0,
+                DoneByMemberId = followUp.DoneByMemberId ?? Guid.Empty,
+            };
+
+    public static FollowUpWire[] ToWire(IReadOnlyList<FollowUpRecord> followUps)
+    {
+        ArgumentNullException.ThrowIfNull(followUps);
+        FollowUpWire[] result = new FollowUpWire[followUps.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(followUps[i]);
+        }
+
+        return result;
+    }
+
     public static ConversationWire ToWire(ConversationSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -176,6 +212,7 @@ internal static class OmnichannelWireMapper
             LastMessageAtUnixMs = c.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
+            OpenDealStageId = summary.OpenDealStageId ?? Guid.Empty,
             TagIds = tagIds,
             Kind = c.Kind,
             GroupMemberCount = c.GroupMemberCount,
@@ -184,6 +221,7 @@ internal static class OmnichannelWireMapper
             ManualUnread = summary.Marker.ManualUnread,
             // 0 means "no window" on the wire, so the "never written" deadline (the epoch) travels as 1.
             ReplyDeadlineAtUnixMs = replyDeadline is DateTimeOffset deadline ? Math.Max(1, deadline.ToUnixTimeMilliseconds()) : 0,
+            FollowUpDueAtUnixMs = summary.FollowUpDueAt?.ToUnixTimeMilliseconds() ?? 0,
         };
     }
 
@@ -216,6 +254,50 @@ internal static class OmnichannelWireMapper
     /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching
     /// their own read fields, which are authoritative only from <c>SyncConversations</c> and their own mark-read.
     /// </summary>
+    public static DealWire ToWire(DealRecord deal)
+    {
+        ArgumentNullException.ThrowIfNull(deal);
+        return new DealWire
+        {
+            DealId = deal.Id,
+            ContactId = deal.ContactId,
+            StageId = deal.StageId,
+            Need = deal.Need,
+            Amount = deal.Amount ?? DealWire.NoAmount,
+            Outcome = deal.Outcome,
+            LostReason = deal.LostReason,
+            OpenedByMemberId = deal.OpenedBy ?? Guid.Empty,
+            ChannelAccountId = deal.ChannelAccountId,
+            OpenedAtUnixMs = deal.OpenedAt.ToUnixTimeMilliseconds(),
+            ChangedAtUnixMs = deal.ChangedAt.ToUnixTimeMilliseconds(),
+            ClosedAtUnixMs = deal.ClosedAt?.ToUnixTimeMilliseconds() ?? 0,
+            ClosedByMemberId = deal.ClosedBy ?? Guid.Empty,
+            Version = deal.Version,
+        };
+    }
+
+    public static DealWire[] ToWire(IReadOnlyList<DealRecord> deals)
+    {
+        ArgumentNullException.ThrowIfNull(deals);
+        return [.. deals.Select(static deal => ToWire(deal))];
+    }
+
+    public static DealStageWire[] ToWire(IReadOnlyList<DealStageRecord> stages)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        return
+        [
+            .. stages.Select(static stage => new DealStageWire
+            {
+                StageId = stage.Id,
+                Name = stage.Name,
+                ColorArgb = stage.ColorArgb,
+                SortOrder = stage.SortOrder,
+                IsArchived = stage.Archived,
+            }),
+        ];
+    }
+
     public static ConversationWire ToGroupEventWire(ConversationSummary summary)
     {
         ConversationWire wire = ToWire(summary);
@@ -228,13 +310,6 @@ internal static class OmnichannelWireMapper
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(agents);
-
-        WorkingDayWire[] days = new WorkingDayWire[settings.WorkingDays.Count];
-        for (int i = 0; i < days.Length; i++)
-        {
-            WorkingDay day = settings.WorkingDays[i];
-            days[i] = new WorkingDayWire { DayOfWeek = day.DayOfWeek, StartMinute = day.StartMinute, EndMinute = day.EndMinute };
-        }
 
         RoutingAgentWire[] pool = new RoutingAgentWire[agents.Count];
         for (int i = 0; i < pool.Length; i++)
@@ -252,12 +327,6 @@ internal static class OmnichannelWireMapper
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = settings.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = settings.EscalationMaxExtraAgents,
-            UseWorkingHours = settings.UseWorkingHours,
-            UtcOffsetMinutes = settings.UtcOffsetMinutes,
-            WorkingDays = days,
-            OffHoursPolicy = settings.OffHoursPolicy,
             Agents = pool,
         };
     }
@@ -269,13 +338,6 @@ internal static class OmnichannelWireMapper
         {
             // An empty channel account id fails validation with OpStatus.Invalid.
             return new SetRoutingSettingsCommand(RoutingSettings.CreateDefault(Guid.Empty), [], false);
-        }
-
-        WorkingDayWire[] wireDays = wire.WorkingDays ?? [];
-        List<WorkingDay> days = new(wireDays.Length);
-        for (int i = 0; i < wireDays.Length; i++)
-        {
-            days.Add(new WorkingDay(wireDays[i].DayOfWeek, wireDays[i].StartMinute, wireDays[i].EndMinute));
         }
 
         RoutingAgentWire[] wireAgents = wire.Agents ?? [];
@@ -296,12 +358,6 @@ internal static class OmnichannelWireMapper
             AutoAssignFirstReplier = wire.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = wire.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = wire.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = wire.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = wire.EscalationMaxExtraAgents,
-            UseWorkingHours = wire.UseWorkingHours,
-            UtcOffsetMinutes = wire.UtcOffsetMinutes,
-            WorkingDays = days,
-            OffHoursPolicy = wire.OffHoursPolicy,
         };
         return new SetRoutingSettingsCommand(settings, agents, applyNewWeightsNow);
     }

@@ -39,27 +39,6 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return await this.AssignAsync(organizationId, conversationId, request, escalate: false, ct).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<AutoAssignResult> TryEscalateAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        AutoAssignRequest request,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return await this.AssignAsync(organizationId, conversationId, request, escalate: true, ct).ConfigureAwait(false);
-    }
-
-    private async Task<AutoAssignResult> AssignAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        AutoAssignRequest request,
-        bool escalate,
-        CancellationToken ct)
-    {
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -97,7 +76,7 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             }
 
             bool open = state == (short)ConversationState.Open;
-            if (!open || (escalate ? assignees.Length == 0 : assignees.Length > 0))
+            if (!open || assignees.Length > 0)
             {
                 return new AutoAssignResult(null);
             }
@@ -106,14 +85,14 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             for (int i = 0; i < request.Candidates.Count; i++)
             {
                 Guid candidate = request.Candidates[i];
-                if (Array.IndexOf(assignees, candidate) < 0 && !candidates.Contains(candidate))
+                if (!candidates.Contains(candidate))
                 {
                     candidates.Add(candidate);
                 }
             }
 
             Guid? chosen = null;
-            if (request.StickyMemberId is { } sticky && !escalate && Array.IndexOf(assignees, sticky) < 0)
+            if (request.StickyMemberId is { } sticky)
             {
                 chosen = sticky;
             }
@@ -129,7 +108,7 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
             int affected;
-            using (NpgsqlCommand update = new(escalate ? RoutingSql.AddEscalationAssignee : RoutingSql.AssignConversation, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(RoutingSql.AssignConversation, session.Connection, session.Transaction))
             {
                 RoutingSessionQueries.Add(update, organizationId.Value);
                 RoutingSessionQueries.Add(update, conversationId);
@@ -145,7 +124,7 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
 
             await RoutingSessionQueries.ExecuteAsync(session, RoutingSql.TouchAgentAssigned, ct, organizationId.Value, channelAccountId, member, now).ConfigureAwait(false);
             await CustomerPushSessionQueries
-                .QueueAssignmentAsync(session, organizationId, conversationId, assignees, [.. assignees, member], request.ActingMemberId, now, ct)
+                .QueueAssignmentAsync(session, organizationId, conversationId, [], [member], request.ActingMemberId, now, ct)
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new AutoAssignResult(member);

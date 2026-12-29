@@ -273,7 +273,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _stores.Messages,
             new PostgresNotificationListener(_adminConnectionString),
             _realtime,
-            _realtime,
+            _realtime, Substitute.For<IDealRealtimeNotifier>(),
             TimeProvider.System,
             s_sweepInterval,
             NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
@@ -492,7 +492,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             _stores.Messages,
             new IdleListener(),
             _realtime,
-            _realtime,
+            _realtime, Substitute.For<IDealRealtimeNotifier>(),
             _time,
             s_sweepInterval,
             NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
@@ -958,7 +958,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _omniStore,
                 new NoopListener(),
                 _notifiers!.Conversations,
-                _notifiers.Contacts,
+                _notifiers.Contacts, Substitute.For<IDealRealtimeNotifier>(),
                 _time,
                 TimeSpan.FromMinutes(30),
                 NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());

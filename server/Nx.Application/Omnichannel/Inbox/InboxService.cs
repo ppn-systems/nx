@@ -12,6 +12,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -45,6 +46,8 @@ public sealed class InboxService : IInboxService
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IContactRealtimeNotifier _realtime;
+    private readonly IDealRealtimeNotifier _deals;
+    private readonly IFollowUpRealtimeNotifier _followUps;
     private readonly TimeProvider _time;
     private readonly ILogger<InboxService> _logger;
 
@@ -53,18 +56,24 @@ public sealed class InboxService : IInboxService
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
+        IDealRealtimeNotifier deals,
+        IFollowUpRealtimeNotifier followUps,
         TimeProvider time,
         ILogger<InboxService> logger)
     {
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(deals);
+        ArgumentNullException.ThrowIfNull(followUps);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
         _inbox = inbox;
         _members = members;
         _realtime = realtime;
+        _deals = deals;
+        _followUps = followUps;
         _time = time;
         _logger = logger;
     }
@@ -84,7 +93,7 @@ public sealed class InboxService : IInboxService
         }
 
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (profile is null || !await this.CanSeeContactAsync(context, profile, ct).ConfigureAwait(false))
+        if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
         {
             return new ContactResult(OpStatus.NotFound, null);
         }
@@ -125,7 +134,7 @@ public sealed class InboxService : IInboxService
         }
 
         ContactProfile? existing = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (existing is null || !await this.CanSeeContactAsync(context, existing, ct).ConfigureAwait(false))
+        if (existing is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, existing, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
@@ -172,7 +181,7 @@ public sealed class InboxService : IInboxService
         foreach (Guid contactId in (Guid[])[targetContactId, .. sources])
         {
             ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-            if (profile is null || !await this.CanSeeContactAsync(context, profile, ct).ConfigureAwait(false))
+            if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
             {
                 return OpStatus.NotFound;
             }
@@ -187,49 +196,31 @@ public sealed class InboxService : IInboxService
         }
 
         s_contactsMerged(_logger, context.OrganizationId.Value, survivor.Id, outcome.MergedContactIds.Count, null);
-        await this.PublishMergedAsync(context.OrganizationId, survivor, outcome.MovedConversationIds, ct).ConfigureAwait(false);
+        await this.PublishMergedAsync(context.OrganizationId, survivor, outcome, ct).ConfigureAwait(false);
+        // Every row of the survivor, not only the moved ones: an open deal that moved changes the step they all show.
+        await DealPublishing
+            .PublishAsync(_inbox, _deals, _logger, context.OrganizationId, survivor.Id, outcome.ChangedDeals ?? [], conversationsChanged: true, ct)
+            .ConfigureAwait(false);
         return OpStatus.Ok;
-    }
-
-    private static bool HasAssign(RequestContext context)
-        => context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
-
-    // Assigners see every contact; others need visibility of at least one of the contact's conversations.
-    private async Task<bool> CanSeeContactAsync(RequestContext context, ContactProfile profile, CancellationToken ct)
-    {
-        if (HasAssign(context))
-        {
-            return true;
-        }
-
-        IReadOnlyList<Guid> all = profile.ConversationIds;
-        for (int offset = 0; offset < all.Count; offset += MaxBulkConversations)
-        {
-            Guid[] chunk = [.. all.Skip(offset).Take(MaxBulkConversations)];
-            IReadOnlyList<Guid> visible = await _inbox
-                .ListVisibleConversationIdsAsync(context.OrganizationId, context.MemberId, applyVisibility: true, chunk, ct)
-                .ConfigureAwait(false);
-            if (visible.Count > 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Realtime push is best-effort; clients converge through GetContact and the sync operations.")]
-    private async Task PublishMergedAsync(OrganizationId organizationId, ContactProfile survivor, IReadOnlyList<Guid> movedConversationIds, CancellationToken ct)
+    private async Task PublishMergedAsync(OrganizationId organizationId, ContactProfile survivor, MergeContactsOutcome outcome, CancellationToken ct)
     {
         try
         {
+            // A follow-up that moved or was cancelled changes the rows of the survivor's own conversations too.
             IReadOnlyList<ConversationSummary> rows = await _inbox
-                .GetRowsAsync(organizationId, MemberId.Empty, movedConversationIds, ct)
+                .GetRowsAsync(organizationId, MemberId.Empty, outcome.FollowUpsChanged ? survivor.ConversationIds : outcome.MovedConversationIds, ct)
                 .ConfigureAwait(false);
             await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
+            if (outcome.FollowUpsChanged)
+            {
+                await _followUps.PublishFollowUpChangedAsync(organizationId, survivor.Id, outcome.OpenFollowUp, rows, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

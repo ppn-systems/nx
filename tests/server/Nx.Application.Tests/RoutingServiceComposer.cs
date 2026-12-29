@@ -28,7 +28,7 @@ internal static class RoutingServiceComposer
         RoutingAccessGuard guard = new(members);
         RoutingEventPublisher events = new(store, conversations ?? realtime, realtime, logger);
 
-        RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, time, logger);
+        RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, logger);
         RoutingSettingsService settings = new(store, routing, members, guard, events);
         AgentAvailabilityService availability = new(store, routing, routing, members, presence, engine, guard, events, time);
 

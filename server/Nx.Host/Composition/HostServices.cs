@@ -35,11 +35,17 @@ internal sealed record HostServices
     /// <summary>Gets the omnichannel tag service.</summary>
     public ITagService? OmnichannelTags { get; init; }
 
+    /// <summary>Gets the omnichannel deal service.</summary>
+    public IDealService? OmnichannelDeals { get; init; }
+
     /// <summary>Gets the omnichannel quick-reply service.</summary>
     public IQuickReplyService? OmnichannelQuickReplies { get; init; }
 
     /// <summary>Gets the omnichannel inbox service.</summary>
     public IInboxService? OmnichannelInbox { get; init; }
+
+    /// <summary>Gets the follow-up service.</summary>
+    public IFollowUpService? OmnichannelFollowUps { get; init; }
 
     /// <summary>Gets the manual friend lookup and friend request service.</summary>
     public IChannelFriendRequestService? OmnichannelFriendRequests { get; init; }

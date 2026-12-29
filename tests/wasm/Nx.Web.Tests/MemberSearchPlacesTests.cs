@@ -523,7 +523,6 @@ public sealed class MemberSearchPlacesTests
         Mode = RoutingMode.RoundRobin,
         OnlinePolicy = OnlinePolicy.IgnoreOnline,
         Visibility = VisibilityMode.AssignedOnly,
-        WorkingDays = [],
         Agents = agents,
     };
 

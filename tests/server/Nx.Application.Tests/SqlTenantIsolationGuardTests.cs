@@ -48,6 +48,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["RetentionSql.NotHeldByAny"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["RetentionSql.AsListed"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["FollowUpSql.Columns"] = "Column list, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["FollowUpSql.IsOpen"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 
     [Fact]
@@ -340,11 +342,6 @@ public sealed partial class SqlTenantIsolationGuardTests
         }
     }
 
-    // The join to omni_routing_settings also names c.organization_id, so only the WHERE predicate binds the sweep to one organization.
-    [Fact]
-    public void ListEscalationCandidates_FiltersConversationsByTheCallersOrganization()
-        => Assert.Contains("WHERE c.organization_id = $1", RoutingSql.ListEscalationCandidates, StringComparison.Ordinal);
-
     [Fact]
     public void OmniRoutingStatements_AreScopedByOrganizationAndNotAllowlistedExceptTheLockKey()
     {
@@ -366,10 +363,8 @@ public sealed partial class SqlTenantIsolationGuardTests
             nameof(RoutingSql.GetLoads),
             nameof(RoutingSql.LockConversationForRouting),
             nameof(RoutingSql.AssignConversation),
-            nameof(RoutingSql.AddEscalationAssignee),
             nameof(RoutingSql.ListQueuedConversations),
             nameof(RoutingSql.ListAutoRoutedAccounts),
-            nameof(RoutingSql.ListEscalationCandidates),
         ];
 
         foreach (string name in routingStatements)

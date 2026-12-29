@@ -36,4 +36,7 @@ public enum NotificationReason : short
 
     /// <summary>The time of a reminder on the board of a room the member is in came.</summary>
     ReminderDue = 9,
+
+    /// <summary>The time of a follow-up of the member about a customer came.</summary>
+    FollowUpDue = 10,
 }

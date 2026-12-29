@@ -138,6 +138,9 @@ internal sealed class RoomStateCache
         _timelines.Remove(roomId);
     }
 
+    /// <inheritdoc cref="RoomTimelines.Remove" />
+    public void RemoveTimeline(Guid roomId) => _timelines.Remove(roomId);
+
     public void ClearMessages(Guid openRoomId) => _timelines.ClearMessages(openRoomId);
 
     public void ForgetMessages(Guid roomId) => _timelines.ForgetMessages(roomId);
