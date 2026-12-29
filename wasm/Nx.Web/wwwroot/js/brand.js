@@ -8,7 +8,7 @@
         "adminTitleEn": "STO Admin",
         "adminTitleVi": "Quản trị STO",
         "defaultOrganizationSlug": "",
-        "defaultServerHost": "sto.asia",
+        "defaultServerHost": "api.sto.asia",
         "name": "STO",
         "shortName": "STO",
         "themeColor": "#255d52",
