@@ -615,6 +615,9 @@
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Tin nhắn gốc</value>
   </data>
+  <data name="QuoteOriginalNotLoaded" xml:space="preserve">
+    <value>Tin nhắn trước đó</value>
+  </data>
   <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
     <value>Xem tin nhắn được trích dẫn</value>
   </data>

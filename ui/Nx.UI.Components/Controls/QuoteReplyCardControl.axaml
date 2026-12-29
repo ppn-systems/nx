@@ -5,6 +5,8 @@
              x:DataType="timeline:MessageEntryViewModel">
     <Button Command="{Binding JumpToQuoteCommand}"
             IsVisible="{Binding HasQuoteReply}"
+            IsHitTestVisible="{Binding CanJumpToQuote}"
+            Focusable="{Binding CanJumpToQuote}"
             Classes.mine="{Binding IsOutgoing}"
             CornerRadius="{DynamicResource Nx.RadiusMedium}"
             Padding="9,6"

@@ -615,6 +615,9 @@
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Original message</value>
   </data>
+  <data name="QuoteOriginalNotLoaded" xml:space="preserve">
+    <value>Earlier message</value>
+  </data>
   <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
     <value>View quoted message</value>
   </data>
