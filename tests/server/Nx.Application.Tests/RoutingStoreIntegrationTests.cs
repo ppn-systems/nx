@@ -82,7 +82,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Settings_MissingRowYieldsDefaults_SaveBumpsVersion_AndRoundTripsWorkingDays()
+    public async Task Settings_MissingRowYieldsDefaults_SaveBumpsVersion_AndRoundTripsEveryField()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("settings").ConfigureAwait(true);
 
@@ -95,11 +95,12 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         {
             ChannelAccountId = account,
             Mode = RoutingMode.RoundRobin,
+            OnlinePolicy = OnlinePolicy.OnlineOnly,
             Visibility = VisibilityMode.AssignedOnly,
-            UseWorkingHours = true,
-            UtcOffsetMinutes = 420,
-            WorkingDays = [new WorkingDay(1, 540, 1020), new WorkingDay(5, 1320, 360)],
+            ShuffleEachCycle = true,
+            AutoAssignFirstReplier = false,
             MaxUnrepliedPerAgent = 3,
+            KeepReturningCustomerAgent = false,
         };
         Guid a = Guid.CreateVersion7();
         RoutingSettings? first = await _routingSettings.SaveSettingsAsync(organization, desired, [new RoutingAgent(a, 2, 0)], resetCycle: false, actor).ConfigureAwait(true);
@@ -108,12 +109,36 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1, first!.Version);
         Assert.Equal(2, second!.Version);
         RoutingSettings read = await _routingSettings.GetSettingsAsync(organization, account).ConfigureAwait(true);
-        Assert.Equal(RoutingMode.RoundRobin, read.Mode);
-        Assert.Equal(3, read.MaxUnrepliedPerAgent);
-        Assert.Equal([new WorkingDay(1, 540, 1020), new WorkingDay(5, 1320, 360)], read.WorkingDays);
+        Assert.Equal(desired with { Version = 2 }, read);
         Assert.Equal(4, Assert.Single(await _routingSettings.GetAgentsAsync(organization, account).ConfigureAwait(true)).Weight);
 
         Assert.Null(await _routingSettings.SaveSettingsAsync(organization, desired with { ChannelAccountId = Guid.CreateVersion7() }, [], false, actor).ConfigureAwait(true));
+    }
+
+    // The columns of working hours and escalation stay until a later migration: the previous release still writes them.
+    [Fact]
+    public async Task Rows_WithValuesInTheColumnsNoLongerRead_StillLoad()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("old-columns").ConfigureAwait(true);
+        RoutingSettings desired = new() { ChannelAccountId = account, Mode = RoutingMode.LoadBalanced, MaxUnrepliedPerAgent = 4 };
+        _ = await _routingSettings!.SaveSettingsAsync(organization, desired, [], resetCycle: false, MemberId.NewVersion7()).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "old", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
+
+        await this.ExecAsync(
+            $$"""
+            UPDATE omni_routing_settings
+            SET escalate_unread_after_minutes = 10, escalation_max_extra_agents = 3, use_working_hours = true,
+                utc_offset_minutes = 60, working_days = '[{"d":1,"s":540,"e":1020}]', off_hours_policy = 2
+            WHERE organization_id = '{{organization.Value}}';
+            UPDATE omni_conversation SET escalation_count = 2, last_escalated_at = now()
+            WHERE organization_id = '{{organization.Value}}';
+            """).ConfigureAwait(true);
+
+        Assert.Equal(desired with { Version = 1 }, await _routingSettings.GetSettingsAsync(organization, account).ConfigureAwait(true));
+        ConversationRecord? stored = await _stores.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(true);
+        Assert.Equal(ChannelConversationKind.Direct, stored!.Kind);
+        Assert.Equal(inbound.Seq, stored.LastSeq);
+        Assert.Equal(At(0), stored.WaitingSince);
     }
 
     [Fact]
@@ -296,40 +321,6 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         IReadOnlyList<ConversationSummary> onlyA = await _stores.Conversations.ListConversationsForMemberAsync(organization, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
         Assert.Equal([first], onlyA.Select(static c => c.Conversation.Id));
         Assert.Equal(3, (await _stores.Conversations.ListConversationsForMemberAsync(organization, new MemberId(a), 10).ConfigureAwait(true)).Count);
-    }
-
-    [Fact]
-    public async Task Escalation_AddsAnExtraAssignee_KeepsTheOriginal_AndOnlyListsUnreadWaitingConversations()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("escalate").ConfigureAwait(true);
-        Guid a = Guid.CreateVersion7();
-        Guid b = Guid.CreateVersion7();
-        MemberId actor = MemberId.NewVersion7();
-        _ = await _routingSettings!.SaveSettingsAsync(
-            organization,
-            new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin, EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 },
-            [new RoutingAgent(a, 1, 0), new RoutingAgent(b, 1, 1)],
-            true,
-            actor).ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "esc", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
-
-        Assert.Empty(await _queue!.ListEscalationCandidatesAsync(organization, At(5), 10).ConfigureAwait(true));
-        EscalationCandidate candidate = Assert.Single(await _queue.ListEscalationCandidatesAsync(organization, At(15), 10).ConfigureAwait(true));
-        Assert.Equal(inbound.ConversationId, candidate.ConversationId);
-
-        AutoAssignResult extra = await _autoAssign!.TryEscalateAsync(organization, inbound.ConversationId, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a, b] }).ConfigureAwait(true);
-        Assert.Equal(b, extra.AssignedMemberId);
-        ConversationRecord? stored = await _stores.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(true);
-        Assert.Equal([a, b], stored!.AssigneeMemberIds);
-        Assert.Equal(1, stored.EscalationCount);
-        Assert.Empty(await _queue.ListEscalationCandidatesAsync(organization, At(60), 10).ConfigureAwait(true));
-
-        // A read by an assignee also removes a conversation from the candidate list.
-        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "esc2", "u2", "e2", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, second.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
-        _ = await _stores.Conversations.MarkConversationReadAsync(organization, second.ConversationId, new MemberId(a), second.Seq).ConfigureAwait(true);
-        Assert.DoesNotContain(await _queue.ListEscalationCandidatesAsync(organization, At(60), 10).ConfigureAwait(true), c => c.ConversationId == second.ConversationId);
     }
 
     [Fact]

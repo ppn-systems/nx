@@ -112,19 +112,7 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = settings.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = settings.EscalationMaxExtraAgents,
-            UseWorkingHours = settings.UseWorkingHours,
-            UtcOffsetMinutes = settings.UtcOffsetMinutes,
-            OffHoursPolicy = settings.OffHoursPolicy,
         };
-
-        WorkingDayWire[] days = new WorkingDayWire[settings.WorkingDays.Count];
-        for (int i = 0; i < days.Length; i++)
-        {
-            WorkingDaySnapshot d = settings.WorkingDays[i];
-            days[i] = new WorkingDayWire { DayOfWeek = d.DayOfWeek, StartMinute = d.StartMinute, EndMinute = d.EndMinute };
-        }
 
         RoutingAgentWire[] agents = new RoutingAgentWire[settings.Agents.Count];
         for (int i = 0; i < agents.Length; i++)
@@ -133,7 +121,6 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             agents[i] = new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder };
         }
 
-        wire.WorkingDays = days;
         wire.Agents = agents;
         req.Settings = wire;
         req.ApplyNewWeightsNow = applyNewWeightsNow;
@@ -144,17 +131,6 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
         if (wire is null)
         {
             return new RoutingSettingsSnapshot();
-        }
-
-        WorkingDaySnapshot[] days = [];
-        if (wire.WorkingDays is { Length: > 0 })
-        {
-            days = new WorkingDaySnapshot[wire.WorkingDays.Length];
-            for (int i = 0; i < days.Length; i++)
-            {
-                WorkingDayWire d = wire.WorkingDays[i];
-                days[i] = new WorkingDaySnapshot(d.DayOfWeek, d.StartMinute, d.EndMinute);
-            }
         }
 
         RoutingAgentSnapshot[] agents = [];
@@ -178,12 +154,6 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             AutoAssignFirstReplier = wire.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = wire.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = wire.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = wire.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = wire.EscalationMaxExtraAgents,
-            UseWorkingHours = wire.UseWorkingHours,
-            UtcOffsetMinutes = wire.UtcOffsetMinutes,
-            WorkingDays = days,
-            OffHoursPolicy = wire.OffHoursPolicy,
             Agents = agents,
         };
     }

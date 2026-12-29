@@ -537,7 +537,7 @@
   <data name="Availability_NoLists" xml:space="preserve"><value>This figure does not consider which channel each person is assigned to.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Member names could not be read.</value></data>
   <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>There are too many members to read every name.</value></data>
-  <data name="Availability_Caveat" xml:space="preserve"><value>The channel's working hours are not counted. A returning customer may still go to their old agent.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>A returning customer may still go to their old agent.</value></data>
   <data name="Availability_ConfirmList" xml:space="preserve"><value>After this change nobody on channel {0} can receive a new customer. Change anyway?</value></data>
   <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Not every channel's list is read, so it cannot be told whether anybody is left to receive customers. Change anyway?</value></data>
   <data name="Availability_NoNameRight" xml:space="preserve"><value>You may not read member names, so disabled accounts may be counted too.</value></data>

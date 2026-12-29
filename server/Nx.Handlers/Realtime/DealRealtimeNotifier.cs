@@ -39,7 +39,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via GetContactDeals and SyncConversations.")]
+        Justification = "Best-effort omnichannel push; clients converge by reading the contact again (GetContactDeals).")]
     public async Task PublishDealsChangedAsync(
         OrganizationId organizationId,
         IReadOnlyList<DealRecord> deals,

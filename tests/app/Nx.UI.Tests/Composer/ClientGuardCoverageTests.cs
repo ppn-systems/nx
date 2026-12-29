@@ -73,9 +73,8 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxInherits)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxPermissions)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
-        ["RoutingSettingsWire.MaxWorkingDays"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
-        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "no screen reorders the steps of a deal yet; the screen of a later prompt guards it",
+        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "only the Blazor portal sends it, which keeps at most eight active steps; not guarded by ComposerLimits",
     };
 
     [Fact]

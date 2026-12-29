@@ -217,11 +217,8 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
     public Task<AutoAssignResult> TryAutoAssignAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
     {
         this.LastAutoAssignRequest = request;
-        return Task.FromResult(this.Assign(organizationId, conversationId, request, escalate: false));
+        return Task.FromResult(this.Assign(organizationId, conversationId, request));
     }
-
-    public Task<AutoAssignResult> TryEscalateAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
-        => Task.FromResult(this.Assign(organizationId, conversationId, request, escalate: true));
 
     public Task<IReadOnlyList<QueuedConversation>> ListQueuedConversationsAsync(OrganizationId organizationId, Guid channelAccountId, int limit, CancellationToken ct = default)
     {
@@ -252,34 +249,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         }
     }
 
-    public Task<IReadOnlyList<EscalationCandidate>> ListEscalationCandidatesAsync(OrganizationId organizationId, DateTimeOffset now, int limit, CancellationToken ct = default)
-    {
-        IReadOnlyDictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> reads = _conversations.ReadsSnapshot();
-        List<EscalationCandidate> rows = [];
-        foreach (ConversationRecord c in _conversations.SnapshotConversations(organizationId).OrderBy(static c => c.WaitingSince))
-        {
-            RoutingSettings settings = this.GetSettingsAsync(organizationId, c.ChannelAccountId, ct).GetAwaiter().GetResult();
-            if (settings.EscalateUnreadAfterMinutes <= 0
-                || c.State != ConversationState.Open
-                || c.AssigneeMemberIds.Count == 0
-                || c.WaitingSince is null
-                || c.EscalationCount >= settings.EscalationMaxExtraAgents
-                || c.WaitingSince.Value > now.AddMinutes(-settings.EscalateUnreadAfterMinutes))
-            {
-                continue;
-            }
-
-            bool read = c.AssigneeMemberIds.Any(a => reads.TryGetValue((organizationId, c.Id, new MemberId(a)), out long seq) && seq >= c.LastInboundSeq());
-            if (!read)
-            {
-                rows.Add(new EscalationCandidate(c.Id, c.ChannelAccountId, c.EscalationCount, c.AssigneeMemberIds));
-            }
-        }
-
-        return Task.FromResult<IReadOnlyList<EscalationCandidate>>([.. rows.Take(limit)]);
-    }
-
-    private AutoAssignResult Assign(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, bool escalate)
+    private AutoAssignResult Assign(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         lock (_gate)
@@ -287,16 +257,16 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
             ConversationRecord? conversation = _conversations.WithLock(all => all.GetValueOrDefault((organizationId, conversationId)));
             if (conversation is null
                 || conversation.State != ConversationState.Open
-                || (escalate ? conversation.AssigneeMemberIds.Count == 0 : conversation.AssigneeMemberIds.Count > 0))
+                || conversation.AssigneeMemberIds.Count > 0)
             {
                 return new AutoAssignResult(null);
             }
 
             (OrganizationId, Guid) key = (organizationId, conversation.ChannelAccountId);
-            List<Guid> candidates = [.. request.Candidates.Where(c => !conversation.AssigneeMemberIds.Contains(c)).Distinct()];
+            List<Guid> candidates = [.. request.Candidates.Distinct()];
 
             Guid? chosen = null;
-            if (request.StickyMemberId is { } sticky && !escalate && !conversation.AssigneeMemberIds.Contains(sticky))
+            if (request.StickyMemberId is { } sticky)
             {
                 chosen = sticky;
             }
@@ -314,9 +284,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
             _ = _conversations.WithLock(all =>
             {
                 ConversationRecord current = all[(organizationId, conversationId)];
-                all[(organizationId, conversationId)] = escalate
-                    ? current with { AssigneeMemberIds = [.. current.AssigneeMemberIds, member], EscalationCount = current.EscalationCount + 1 }
-                    : current with { AssigneeMemberIds = [member], PreviousAssigneeMemberIds = [member], EscalationCount = 0 };
+                all[(organizationId, conversationId)] = current with { AssigneeMemberIds = [member], PreviousAssigneeMemberIds = [member] };
                 return true;
             });
 
@@ -370,10 +338,4 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
 
         return pick;
     }
-}
-
-internal static class ConversationRecordExtensions
-{
-    // The in-memory model has no per-direction index; the head sequence is a safe upper bound for "read everything".
-    public static long LastInboundSeq(this ConversationRecord conversation) => conversation.LastSeq;
 }

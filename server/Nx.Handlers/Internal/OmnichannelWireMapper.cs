@@ -277,13 +277,6 @@ internal static class OmnichannelWireMapper
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(agents);
 
-        WorkingDayWire[] days = new WorkingDayWire[settings.WorkingDays.Count];
-        for (int i = 0; i < days.Length; i++)
-        {
-            WorkingDay day = settings.WorkingDays[i];
-            days[i] = new WorkingDayWire { DayOfWeek = day.DayOfWeek, StartMinute = day.StartMinute, EndMinute = day.EndMinute };
-        }
-
         RoutingAgentWire[] pool = new RoutingAgentWire[agents.Count];
         for (int i = 0; i < pool.Length; i++)
         {
@@ -300,12 +293,6 @@ internal static class OmnichannelWireMapper
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = settings.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = settings.EscalationMaxExtraAgents,
-            UseWorkingHours = settings.UseWorkingHours,
-            UtcOffsetMinutes = settings.UtcOffsetMinutes,
-            WorkingDays = days,
-            OffHoursPolicy = settings.OffHoursPolicy,
             Agents = pool,
         };
     }
@@ -317,13 +304,6 @@ internal static class OmnichannelWireMapper
         {
             // An empty channel account id fails validation with OpStatus.Invalid.
             return new SetRoutingSettingsCommand(RoutingSettings.CreateDefault(Guid.Empty), [], false);
-        }
-
-        WorkingDayWire[] wireDays = wire.WorkingDays ?? [];
-        List<WorkingDay> days = new(wireDays.Length);
-        for (int i = 0; i < wireDays.Length; i++)
-        {
-            days.Add(new WorkingDay(wireDays[i].DayOfWeek, wireDays[i].StartMinute, wireDays[i].EndMinute));
         }
 
         RoutingAgentWire[] wireAgents = wire.Agents ?? [];
@@ -344,12 +324,6 @@ internal static class OmnichannelWireMapper
             AutoAssignFirstReplier = wire.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = wire.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = wire.KeepReturningCustomerAgent,
-            EscalateUnreadAfterMinutes = wire.EscalateUnreadAfterMinutes,
-            EscalationMaxExtraAgents = wire.EscalationMaxExtraAgents,
-            UseWorkingHours = wire.UseWorkingHours,
-            UtcOffsetMinutes = wire.UtcOffsetMinutes,
-            WorkingDays = days,
-            OffHoursPolicy = wire.OffHoursPolicy,
         };
         return new SetRoutingSettingsCommand(settings, agents, applyNewWeightsNow);
     }

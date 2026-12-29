@@ -28,7 +28,7 @@ internal static class DealPublishing
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through GetContactDeals and the sync operations.")]
+        Justification = "Realtime push is best-effort; clients converge by reading the contact again (GetContactDeals).")]
     public static async Task PublishAsync(
         IInboxQueryStore inbox,
         IDealRealtimeNotifier realtime,

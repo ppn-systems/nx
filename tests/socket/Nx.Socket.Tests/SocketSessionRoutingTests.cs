@@ -25,12 +25,6 @@ public sealed class SocketSessionRoutingTests
             AutoAssignFirstReplier = true,
             MaxUnrepliedPerAgent = 25,
             KeepReturningCustomerAgent = true,
-            EscalateUnreadAfterMinutes = 15,
-            EscalationMaxExtraAgents = 2,
-            UseWorkingHours = true,
-            UtcOffsetMinutes = 420,
-            WorkingDays = [new WorkingDayWire { DayOfWeek = 1, StartMinute = 480, EndMinute = 1020 }],
-            OffHoursPolicy = OffHoursPolicy.Queue,
             Agents =
             [
                 new RoutingAgentWire { MemberId = m1, Weight = 3, SortOrder = 0 },
@@ -62,12 +56,6 @@ public sealed class SocketSessionRoutingTests
         Assert.True(s.AutoAssignFirstReplier);
         Assert.Equal(25, s.MaxUnrepliedPerAgent);
         Assert.True(s.KeepReturningCustomerAgent);
-        Assert.Equal(15, s.EscalateUnreadAfterMinutes);
-        Assert.Equal(2, s.EscalationMaxExtraAgents);
-        Assert.True(s.UseWorkingHours);
-        Assert.Equal((short)420, s.UtcOffsetMinutes);
-        Assert.Equal(new WorkingDaySnapshot(1, 480, 1020), Assert.Single(s.WorkingDays));
-        Assert.Equal(OffHoursPolicy.Queue, s.OffHoursPolicy);
         Assert.Equal(2, s.Agents.Count);
         Assert.Equal(new RoutingAgentSnapshot(m2, 7, 1), s.Agents[1]);
         Assert.Empty(RoutingSocketClient.CopyRoutingSettings(null).Agents);
@@ -96,12 +84,6 @@ public sealed class SocketSessionRoutingTests
         Assert.Equal(snapshot.AutoAssignFirstReplier, back.AutoAssignFirstReplier);
         Assert.Equal(snapshot.MaxUnrepliedPerAgent, back.MaxUnrepliedPerAgent);
         Assert.Equal(snapshot.KeepReturningCustomerAgent, back.KeepReturningCustomerAgent);
-        Assert.Equal(snapshot.EscalateUnreadAfterMinutes, back.EscalateUnreadAfterMinutes);
-        Assert.Equal(snapshot.EscalationMaxExtraAgents, back.EscalationMaxExtraAgents);
-        Assert.Equal(snapshot.UseWorkingHours, back.UseWorkingHours);
-        Assert.Equal(snapshot.UtcOffsetMinutes, back.UtcOffsetMinutes);
-        Assert.Equal(snapshot.WorkingDays, back.WorkingDays);
-        Assert.Equal(snapshot.OffHoursPolicy, back.OffHoursPolicy);
         Assert.Equal(snapshot.Agents, back.Agents);
     }
 

@@ -113,7 +113,6 @@ internal static class PostgresHost
                     notifiers.Conversations,
                     notifiers.Routing,
                     presence,
-                    TimeProvider.System,
                     loggerFactory),
                 omniAudienceResolver: stores.Audience,
                 omniTagFactory: notifiers => OmnichannelComposition.CreateTagService(

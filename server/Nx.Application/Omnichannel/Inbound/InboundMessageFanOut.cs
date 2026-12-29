@@ -78,7 +78,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         bool taken = false;
         if (result.Kind == ChannelConversationKind.Direct && !result.FromAccount)
         {
-            // Groups are receive-only: never auto-distributed or escalated. Nobody waits after the account's own message.
+            // Groups are receive-only: never auto-distributed. Nobody waits after the account's own message.
             taken = await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         }
 
