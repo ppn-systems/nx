@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Deals;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence.Identity;
 
@@ -327,9 +328,12 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            // The contacts are locked: no deal of theirs can be opened or changed meanwhile.
+            // The contacts are locked: no deal or follow-up of theirs can be opened or changed meanwhile. Deals first.
             IReadOnlyList<DealRecord> deals = await DealSessionQueries
                 .MergeAsync(session, organizationId, sourceRoots, survivorId, actorMemberId.Value, now, ct)
+                .ConfigureAwait(false);
+            (bool followUpsChanged, FollowUpRecord? followUp) = await FollowUpSessionQueries
+                .MergeAsync(session, organizationId, survivorId, sourceRoots, now, ct)
                 .ConfigureAwait(false);
 
             // Ids and counts only: never names, phones or provider ids.
@@ -353,7 +357,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
             ContactProfile? profile = await ReadProfileAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots, deals);
+            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots, deals, followUpsChanged, followUp);
         }
     }
 
