@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -378,7 +377,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         private readonly Dictionary<Guid, List<TaskCompletionSource<GetChannelContactOutcome>>> _held = [];
         private Action<ConversationSnapshot>? _conversation;
         private Action<ChannelContactSnapshot>? _contact;
-        private Action<ContactsChangedPush>? _contacts;
+        private Action? _contacts;
         private Guid[] _tags = [];
 
         public WorkspaceViewModel Vm { get; private set; } = null!;
@@ -424,7 +423,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action<ContactsChangedPush>>(cb => h._contacts = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb)).Returns(Substitute.For<IDisposable>());
             _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb)).Returns(Substitute.For<IDisposable>());
             _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb)).Returns(Substitute.For<IDisposable>());
@@ -433,7 +432,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             _ = socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<RoomBoardItemSnapshot>)[]));
             _ = socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(call => new SyncConversationOutcome(OpStatus.Ok, call.Arg<Guid>(), false, 0, []));
+                .Returns(call => new SyncConversationOutcome(OpStatus.Ok, false, 0, []));
             _ = socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));
             _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
             _ = socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
@@ -499,9 +498,9 @@ public sealed class MergedCustomerAndRemovedTagTests
             => _conversation!(Snapshot(s_room, contactId, []) with { ContactDisplayName = name });
 
         public void PushContact(Guid contactId, string phone)
-            => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone, Guid.Empty, 0));
+            => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone));
 
-        public void PushContactsChanged() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged));
+        public void PushContactsChanged() => _contacts!();
 
         public async Task<ConversationRoomItem> StoredAsync()
             => (await this.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_room);
@@ -525,7 +524,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         }
 
         private static GetChannelContactOutcome Found(Guid contactId, string phone)
-            => new(OpStatus.Ok, new ChannelContactSnapshot(contactId, "Khách", phone, Guid.Empty, 0));
+            => new(OpStatus.Ok, new ChannelContactSnapshot(contactId, "Khách", phone));
 
         private static ConversationSnapshot Snapshot(Guid roomId, Guid contactId, Guid[] tags)
             => ChannelSessionFixture.Conv(roomId, contactId, tags) with { ChannelAccountId = s_account };

@@ -10,7 +10,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -131,7 +130,6 @@ public sealed class RoomModerationService : IRoomModerationService
             await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 targetMemberId,
-                ContactsChangeKind.RoomInvitationUpdated,
                 ct).ConfigureAwait(false);
         }
 

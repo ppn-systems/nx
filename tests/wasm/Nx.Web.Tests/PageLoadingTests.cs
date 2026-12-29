@@ -532,7 +532,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
     {
         _ = this._session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", ["owner"], ["*"])));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", ["*"])));
         this._factory.Enqueue(this._session);
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Owner");
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };

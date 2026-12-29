@@ -157,6 +157,9 @@ internal static class OmnichannelModelMapper
             IsAgentSent = !inbound && m.Direction != MessageDirection.InternalNote && m.SenderMemberId != Guid.Empty,
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
+            QuoteReply = m.QuotedMessageId == Guid.Empty
+                ? null
+                : new QuoteReplyPreview(m.QuotedMessageId, loc?.Get("QuoteOriginalAuthorFallback") ?? string.Empty, string.Empty),
             Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
                 ? null
                 : ChatAttachmentPreview.Create(

@@ -265,7 +265,7 @@ public sealed class ConversationHistorySessionServiceTests
             Reaction.None);
 
     private static ConversationHistoryOutcome Outcome(ConversationHistoryLoadState state, Guid commandId, params ChannelMessageSnapshot[] messages)
-        => new(OpStatus.Ok, s_room, state, commandId, messages);
+        => new(OpStatus.Ok, state, commandId, messages);
 
     private sealed class Fixture
     {

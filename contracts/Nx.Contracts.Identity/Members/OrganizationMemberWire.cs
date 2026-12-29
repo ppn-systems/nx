@@ -27,8 +27,4 @@ public sealed partial class OrganizationMemberWire
     /// <summary>Member email address.</summary>
     [SerializeOrder(2)]
     public string Email { get; set; } = string.Empty;
-
-    /// <summary>S3-backed avatar object identifier, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(3)]
-    public Guid AvatarObjectId { get; set; }
 }

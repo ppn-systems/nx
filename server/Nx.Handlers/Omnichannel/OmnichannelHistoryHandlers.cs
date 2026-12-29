@@ -54,17 +54,12 @@ public sealed class OmnichannelHistoryHandlers
             static (LoadOlderConversationHistoryReply reply, LoadOlderHistoryResult state) =>
             {
                 reply.Status = state.Status;
-                reply.ConversationId = state.ConversationId;
                 reply.State = state.State;
                 reply.CommandId = state.CommandId;
                 reply.Messages = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Messages)
                     : [];
             },
-            static (reply, state) =>
-            {
-                reply.Status = OpStatus.Unauthorized;
-                reply.ConversationId = state.conversationId;
-            });
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 }

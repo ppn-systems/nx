@@ -298,9 +298,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             Nx.Socket.Identity.SessionAuthOutcome resumed = await resumeSession.DeviceSessions.AuthenticateSessionAsync(signIn.SessionToken, deviceId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, resumed.Status);
-            Assert.NotNull(resumed.RoleSlugs);
             Assert.NotNull(resumed.EffectivePermissions);
-            Assert.Contains("role-viewer", resumed.RoleSlugs);
             Assert.Contains(Permissions.OrganizationRoleRead, resumed.EffectivePermissions);
             Assert.Equal(signIn.EffectivePermissions.Order(StringComparer.Ordinal), resumed.EffectivePermissions.Order(StringComparer.Ordinal));
         }
@@ -324,7 +322,6 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(true);
 
             Assert.NotEqual(OpStatus.Ok, outcome.Status);
-            Assert.Empty(outcome.RoleSlugs ?? []);
             Assert.Empty(outcome.EffectivePermissions ?? []);
             Assert.Equal(Guid.Empty, outcome.OrganizationId);
             Assert.Equal(Guid.Empty, outcome.MemberId);

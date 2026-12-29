@@ -40,7 +40,7 @@ public sealed class SettingsPageTests
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["owner"], ["*"])));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["*"])));
         _ = session.Settings.GetOrganizationChatSettingsAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, serverValue));
         _ = session.Settings.SetChatReceiptsEnabledAsync(!serverValue, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
         SessionFactoryFake factory = new();

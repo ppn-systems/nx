@@ -94,7 +94,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
 
         if (reply.Status != OpStatus.Ok || reply.Members is null)
         {
-            return new AdministeredRoomMembersOutcome(reply.Status, reply.RoomId, [], false);
+            return new AdministeredRoomMembersOutcome(reply.Status, [], false);
         }
 
         RoomMemberSnapshot[] members = new RoomMemberSnapshot[reply.Members.Length];
@@ -104,7 +104,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
             members[i] = new RoomMemberSnapshot(wire.MemberId, wire.DisplayName ?? string.Empty, wire.Role, wire.AvatarObjectId);
         }
 
-        return new AdministeredRoomMembersOutcome(reply.Status, reply.RoomId, members, reply.HasMore);
+        return new AdministeredRoomMembersOutcome(reply.Status, members, reply.HasMore);
     }
 
     public Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default)

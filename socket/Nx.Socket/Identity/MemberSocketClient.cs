@@ -63,8 +63,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             snapshots[i] = new OrganizationMemberSnapshot(
                 wire.MemberId,
                 wire.DisplayName ?? string.Empty,
-                wire.Email ?? string.Empty,
-                wire.AvatarObjectId);
+                wire.Email ?? string.Empty);
         }
 
         return snapshots;

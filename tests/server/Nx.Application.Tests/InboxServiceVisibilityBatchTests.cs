@@ -81,7 +81,7 @@ public sealed class InboxServiceVisibilityBatchTests
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
-        _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "X", UpdatedAt = _time.GetUtcNow() });
+        _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "X" });
 
         ContactResult result = await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true);
 
@@ -160,7 +160,6 @@ public sealed class InboxServiceVisibilityBatchTests
                 State = ConversationState.Open,
                 AssigneeMemberIds = assignees,
                 CreatedAt = _time.GetUtcNow(),
-                UpdatedAt = _time.GetUtcNow(),
             },
             "Khách Zalo");
         _inbox.SeedContact(
@@ -169,7 +168,6 @@ public sealed class InboxServiceVisibilityBatchTests
             {
                 Id = contact,
                 DisplayName = "Khách Zalo",
-                UpdatedAt = _time.GetUtcNow(),
             });
         return (id, contact);
     }
@@ -195,7 +193,6 @@ public sealed class InboxServiceVisibilityBatchTests
             ManagerMemberId = managerMemberId,
             CreatedByMemberId = s_admin,
             CreatedAt = _time.GetUtcNow(),
-            UpdatedAt = _time.GetUtcNow(),
         });
 
         _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);

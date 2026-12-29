@@ -10,9 +10,7 @@ namespace Nx.Socket.Sessions;
 public sealed record SessionPrincipal(
     Guid OrganizationId,
     Guid MemberId,
-    Guid DeviceSessionId,
     string DisplayName,
-    IReadOnlyList<string> RoleSlugs,
     IReadOnlyList<string> EffectivePermissions,
     bool IsOrganizationAdmin = false)
 {

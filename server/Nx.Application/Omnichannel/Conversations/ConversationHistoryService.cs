@@ -76,18 +76,18 @@ public sealed class ConversationHistoryService : IConversationHistoryService
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return Empty(gate, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(gate, ConversationHistoryLoadState.Unavailable);
         }
 
         if (conversationId == Guid.Empty || limit < 1)
         {
-            return Empty(OpStatus.Invalid, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(OpStatus.Invalid, ConversationHistoryLoadState.Unavailable);
         }
 
         ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
         if (conversation is null)
         {
-            return Empty(OpStatus.NotFound, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(OpStatus.NotFound, ConversationHistoryLoadState.Unavailable);
         }
 
         IReadOnlyList<ChannelMessageRecord> older = await _messages
@@ -95,18 +95,18 @@ public sealed class ConversationHistoryService : IConversationHistoryService
             .ConfigureAwait(false);
         if (older.Count > 0)
         {
-            return new LoadOlderHistoryResult(OpStatus.Ok, conversationId, ConversationHistoryLoadState.Messages, Guid.Empty, older);
+            return new LoadOlderHistoryResult(OpStatus.Ok, ConversationHistoryLoadState.Messages, Guid.Empty, older);
         }
 
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
-            return Empty(OpStatus.NotFound, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(OpStatus.NotFound, ConversationHistoryLoadState.Unavailable);
         }
 
         if (!ChannelCapabilitiesTable.For(account.Kind).AcceptsHistoryPaging(conversation.Kind) || account.State != ChannelAccountState.Active)
         {
-            return Empty(OpStatus.Ok, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(OpStatus.Ok, ConversationHistoryLoadState.Unavailable);
         }
 
         ProviderMessageAnchor? anchor = await _messages
@@ -114,7 +114,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
             .ConfigureAwait(false);
         if (anchor is not { } pivot)
         {
-            return Empty(OpStatus.Ok, conversationId, ConversationHistoryLoadState.Unavailable);
+            return Empty(OpStatus.Ok, ConversationHistoryLoadState.Unavailable);
         }
 
         DateTimeOffset now = _time.GetUtcNow();
@@ -123,7 +123,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
             ConversationHistoryLoadState state = now - previous < CommandLifetime
                 ? ConversationHistoryLoadState.Fetching
                 : ConversationHistoryLoadState.Throttled;
-            return Empty(OpStatus.Ok, conversationId, state);
+            return Empty(OpStatus.Ok, state);
         }
 
         Guid commandId = Guid.CreateVersion7();
@@ -141,11 +141,11 @@ public sealed class ConversationHistoryService : IConversationHistoryService
                 ExpiresAt = now.Add(CommandLifetime),
             },
             ct).ConfigureAwait(false);
-        return new LoadOlderHistoryResult(OpStatus.Ok, conversationId, ConversationHistoryLoadState.Fetching, commandId, []);
+        return new LoadOlderHistoryResult(OpStatus.Ok, ConversationHistoryLoadState.Fetching, commandId, []);
     }
 
-    private static LoadOlderHistoryResult Empty(OpStatus status, Guid conversationId, ConversationHistoryLoadState state)
-        => new(status, conversationId, state, Guid.Empty, []);
+    private static LoadOlderHistoryResult Empty(OpStatus status, ConversationHistoryLoadState state)
+        => new(status, state, Guid.Empty, []);
 
     // Provider ids and a timestamp only; never message text. AOT-safe: no reflection serializer.
     private static string BuildRequest(string threadId, ChannelConversationKind kind, ProviderMessageAnchor anchor)

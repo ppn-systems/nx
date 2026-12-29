@@ -224,6 +224,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Snippet text of the quoted message.</summary>
     public string QuoteSnippet => this.Model.Quote?.Snippet ?? string.Empty;
 
+    /// <summary>Whether a click on the quote card can show the quoted message.</summary>
+    public bool CanJumpToQuote => this.Model.Quote?.CanJump == true;
+
     /// <summary>Aggregated reaction chips.</summary>
     public IReadOnlyList<ReactionChipViewModel> Reactions { get; }
 

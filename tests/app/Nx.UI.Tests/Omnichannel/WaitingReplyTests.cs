@@ -159,7 +159,7 @@ public sealed class WaitingReplyTests
         _ = w.Harness.Socket.Messages.SendMessageAsync(
                 s_internal, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new SendMessageOutcome(OpStatus.Ok, s_internal, Guid.CreateVersion7(), s_message, 1, 1_700_000_000_000));
+            .Returns(new SendMessageOutcome(OpStatus.Ok, s_message, 1, 1_700_000_000_000));
 
         ChatMessageItem sent = await w.Harness.Session.SendMessageAsync(s_internal, Guid.CreateVersion7(), "chào", null, false, [], false, []).ConfigureAwait(true);
 
@@ -434,7 +434,7 @@ public sealed class WaitingReplyTests
         {
             Workspace w = new(new HttpClient(new FakeSidecarHandler()));
             _ = w.Harness.Socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new SyncConversationOutcome(OpStatus.Ok, s_omni, false, 1, history));
+                .Returns(new SyncConversationOutcome(OpStatus.Ok, false, 1, history));
             _ = w.Harness.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
             _ = w.Harness.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -478,7 +478,7 @@ public sealed class WaitingReplyTests
             Guid objectId = this.UploadedObjectId;
             _ = this.Harness.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
+                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
             _ = this.Harness.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             return this.ServerHoldsText(s_omni);
         }

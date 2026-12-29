@@ -61,7 +61,7 @@ public sealed class ChannelRoomStateBehaviourTests
         await using (h.ConfigureAwait(true))
         {
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901234567", Guid.Empty, 0));
+            h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901234567"));
 
             IReadOnlyList<ConversationRoomItem> reloaded = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
 

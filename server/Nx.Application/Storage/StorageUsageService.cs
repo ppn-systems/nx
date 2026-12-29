@@ -126,7 +126,7 @@ public sealed class StorageUsageService : IStorageUsageService
     }
 
     private static IEnumerable<StorageHolderUsage> Named(IReadOnlyList<StorageHolderSum> sums, IReadOnlyDictionary<Guid, string> names)
-        => sums.Where(s => names.ContainsKey(s.Id)).Select(s => new StorageHolderUsage(s.Id, names[s.Id], s.SizeBytes));
+        => sums.Where(s => names.ContainsKey(s.Id)).Select(s => new StorageHolderUsage(names[s.Id], s.SizeBytes));
 
     private static OpStatus Guard(RequestContext context)
     {

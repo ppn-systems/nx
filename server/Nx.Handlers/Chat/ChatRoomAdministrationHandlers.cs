@@ -87,34 +87,26 @@ public sealed class ChatRoomAdministrationHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid roomGuid = context.Packet.RoomId;
-        RoomId roomId = new(roomGuid);
+        RoomId roomId = new(context.Packet.RoomId);
         string query = context.Packet.Query;
         MemberId afterMemberId = new(context.Packet.AfterMemberId);
         RoomMemberRole afterRole = context.Packet.AfterRole;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, Guid RoomGuid, string Query, MemberId AfterMemberId, RoomMemberRole AfterRole, int Limit), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, Guid RoomGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, string Query, MemberId AfterMemberId, RoomMemberRole AfterRole, int Limit), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)>(
             context,
             _registry,
-            (_administration, roomId, roomGuid, query, afterMemberId, afterRole, limit),
-            static async (rc, state, ct) =>
-            {
-                (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, bool hasMore) = await state.Administration
-                    .ListMembersAsync(rc, state.RoomId, state.Query, state.AfterMemberId, state.AfterRole, state.Limit, ct)
-                    .ConfigureAwait(false);
-                return (status, members, hasMore, state.RoomGuid);
-            },
+            (_administration, roomId, query, afterMemberId, afterRole, limit),
+            static (rc, state, ct) => state.Administration
+                .ListMembersAsync(rc, state.RoomId, state.Query, state.AfterMemberId, state.AfterRole, state.Limit, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
-                reply.RoomId = res.RoomGuid;
                 reply.Members = ChatWireMapper.ToWireRoomMembers(res.Members);
                 reply.HasMore = res.HasMore;
             },
-            static (reply, state) =>
+            static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.RoomId = state.RoomGuid;
                 reply.Members = [];
                 reply.HasMore = false;
             });

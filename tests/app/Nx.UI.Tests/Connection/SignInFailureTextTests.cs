@@ -196,7 +196,6 @@ public sealed class SignInFailureTextTests : IDisposable
             s_member,
             Guid.CreateVersion7(),
             "Tôi",
-            ["member"],
             [],
             false,
             string.Empty));

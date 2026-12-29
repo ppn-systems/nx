@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -15,7 +14,7 @@ public sealed record StoragePurposeSnapshot(StorageObjectPurpose Purpose, long S
 public sealed record StorageMonthSnapshot(long MonthStartUnixMs, long SizeBytes);
 
 /// <summary>Stored bytes of one member or room.</summary>
-public sealed record StorageHolderSnapshot(Guid Id, string Name, long SizeBytes);
+public sealed record StorageHolderSnapshot(string Name, long SizeBytes);
 
 /// <summary>The storage use and limit of the organization; the figures are zero and empty unless <see cref="Status"/> is Ok.</summary>
 public sealed record StorageUsageSnapshot

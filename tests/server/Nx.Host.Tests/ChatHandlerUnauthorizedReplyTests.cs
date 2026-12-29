@@ -18,7 +18,6 @@ using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
@@ -122,13 +121,11 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         Guid roomId = Guid.CreateVersion7();
         Guid clientId = Guid.CreateVersion7();
 
-        (OpStatus status, Guid room, Guid client, Guid msg, long seq, long at) = await RunAsync<SendMessage, SendMessageReply, (OpStatus, Guid, Guid, Guid, long, long)>(
+        (OpStatus status, Guid msg, long seq, long at) = await RunAsync<SendMessage, SendMessageReply, (OpStatus, Guid, long, long)>(
             p => { p.RoomId = roomId; p.ClientMessageId = clientId; p.Body = "hello"; }, handlers.HandleSendMessageAsync,
-            x => (x.Status, x.RoomId, x.ClientMessageId, x.MessageId, x.RoomSeq, x.CreatedAtUnixMs));
+            x => (x.Status, x.MessageId, x.RoomSeq, x.CreatedAtUnixMs));
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(roomId, room);
-        Assert.Equal(clientId, client);
         Assert.Equal(Guid.Empty, msg);
         Assert.Equal(0L, seq);
         Assert.Equal(0L, at);
@@ -158,12 +155,11 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         ChatHandlers handlers = new(messaging, sync, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
-        (OpStatus status, Guid room, bool more, int messages) = await RunAsync<SyncRoom, SyncRoomReply, (OpStatus, Guid, bool, int)>(
+        (OpStatus status, bool more, int messages) = await RunAsync<SyncRoom, SyncRoomReply, (OpStatus, bool, int)>(
             p => { p.RoomId = roomId; p.SinceModSeq = 5; p.Limit = 10; }, handlers.HandleSyncRoomAsync,
-            x => (x.Status, x.RoomId, x.HasMore, x.Messages.Length));
+            x => (x.Status, x.HasMore, x.Messages.Length));
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(roomId, room);
         Assert.False(more);
         Assert.Equal(0, messages);
         AssertNoServiceCalls(messaging, sync);
@@ -177,12 +173,11 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         ChatHandlers handlers = new(messaging, sync, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
-        (OpStatus status, Guid room, bool more, int messages) = await RunAsync<GetRoomHistory, GetRoomHistoryReply, (OpStatus, Guid, bool, int)>(
+        (OpStatus status, bool more, int messages) = await RunAsync<GetRoomHistory, GetRoomHistoryReply, (OpStatus, bool, int)>(
             p => { p.RoomId = roomId; p.BeforeRoomSeq = 9; p.Limit = 10; }, handlers.HandleGetRoomHistoryAsync,
-            x => (x.Status, x.RoomId, x.HasMore, x.Messages.Length));
+            x => (x.Status, x.HasMore, x.Messages.Length));
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(roomId, room);
         Assert.False(more);
         Assert.Equal(0, messages);
         AssertNoServiceCalls(messaging, sync);
@@ -337,12 +332,11 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         ChatOverseeHandlers handlers = new(svc, NewRegistry());
         Guid roomId = Guid.CreateVersion7();
 
-        (OpStatus status, Guid room, bool more, int messages) = await RunAsync<ReadOverseeRoomHistory, ReadOverseeRoomHistoryReply, (OpStatus, Guid, bool, int)>(
+        (OpStatus status, bool more, int messages) = await RunAsync<ReadOverseeRoomHistory, ReadOverseeRoomHistoryReply, (OpStatus, bool, int)>(
             p => { p.RoomId = roomId; p.Limit = 5; }, handlers.HandleReadOverseeRoomHistoryAsync,
-            x => (x.Status, x.RoomId, x.HasMore, x.Messages.Length));
+            x => (x.Status, x.HasMore, x.Messages.Length));
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(roomId, room);
         Assert.False(more);
         Assert.Equal(0, messages);
         AssertNoServiceCalls(svc);
@@ -375,13 +369,12 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         IRoomMembershipService membership = Substitute.For<IRoomMembershipService>();
         ChatRoomHandlers handlers = new(creation, membership, NewRegistry());
 
-        (OpStatus status, Guid room, RoomKind kind, long seq) = await RunAsync<OpenDirectRoom, OpenRoomReply, (OpStatus, Guid, RoomKind, long)>(
+        (OpStatus status, Guid room, long seq) = await RunAsync<OpenDirectRoom, OpenRoomReply, (OpStatus, Guid, long)>(
             p => { p.PeerMemberId = Guid.CreateVersion7(); }, handlers.HandleOpenDirectRoomAsync,
-            x => (x.Status, x.RoomId, x.Kind, x.LastSeq));
+            x => (x.Status, x.RoomId, x.LastSeq));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(Guid.Empty, room);
-        Assert.Equal(RoomKind.Direct, kind);
         Assert.Equal(0L, seq);
         AssertNoServiceCalls(creation, membership);
     }
@@ -393,13 +386,12 @@ public sealed class ChatHandlerUnauthorizedReplyTests
         IRoomMembershipService membership = Substitute.For<IRoomMembershipService>();
         ChatRoomHandlers handlers = new(creation, membership, NewRegistry());
 
-        (OpStatus status, Guid room, RoomKind kind, long seq) = await RunAsync<CreateChannel, OpenRoomReply, (OpStatus, Guid, RoomKind, long)>(
+        (OpStatus status, Guid room, long seq) = await RunAsync<CreateChannel, OpenRoomReply, (OpStatus, Guid, long)>(
             p => { p.Name = "general"; }, handlers.HandleCreateChannelAsync,
-            x => (x.Status, x.RoomId, x.Kind, x.LastSeq));
+            x => (x.Status, x.RoomId, x.LastSeq));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(Guid.Empty, room);
-        Assert.Equal(RoomKind.Direct, kind);
         Assert.Equal(0L, seq);
         AssertNoServiceCalls(creation, membership);
     }

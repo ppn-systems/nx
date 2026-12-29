@@ -98,7 +98,6 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
                 packet.Status = value.Progress;
                 packet.QrImagePngBase64 = value.QrImagePngBase64 ?? string.Empty;
                 packet.ExpiresAtUnixMs = value.ExpiresAtUnixMs;
-                packet.ChannelAccountId = value.ChannelAccountId;
                 packet.DisplayName = value.DisplayName ?? string.Empty;
                 packet.ProxyUnavailable = value.ProxyUnavailable;
             },

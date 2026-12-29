@@ -173,7 +173,7 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
+                .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty));
 
             ChatMessageItem sent = await h.Session.SendAttachmentMessageAsync(
                 SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null, [], false).ConfigureAwait(true);
@@ -198,13 +198,13 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
+                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
             _ = h.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             Guid clientId = Guid.CreateVersion7();
             _ = h.Socket.Messages.SendMessageAsync(
                     SessionHarness.Room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                     Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-                .Returns(new SendMessageOutcome(OpStatus.Ok, SessionHarness.Room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
+                .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
             ChatMessageItem sent = await h.Session
                 .SendAttachmentMessageAsync(SessionHarness.Room, clientId, File("note.txt", "text/plain"), "  cap  ", null, [], false)

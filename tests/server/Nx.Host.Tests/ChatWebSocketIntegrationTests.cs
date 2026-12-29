@@ -14,7 +14,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Board;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -269,7 +268,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             using IDisposable subA1T = alice1.Messages.SubscribeRoomTimeline(p =>
             {
                 alice1Timeline.Enqueue(p);
-                if (p.RoomSeq == 2)
+                if (p.Message.RoomSeq == 2)
                 {
                     _ = alice1ReplyTcs.TrySetResult(p);
                 }
@@ -277,7 +276,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             using IDisposable subA2T = alice2.Messages.SubscribeRoomTimeline(p =>
             {
                 alice2Timeline.Enqueue(p);
-                if (p.RoomSeq == 1)
+                if (p.Message.RoomSeq == 1)
                 {
                     _ = alice2Msg1Tcs.TrySetResult(p);
                 }
@@ -285,7 +284,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             using IDisposable subBobT = bob.Messages.SubscribeRoomTimeline(p =>
             {
                 bobTimeline.Enqueue(p);
-                if (p.RoomSeq == 1)
+                if (p.Message.RoomSeq == 1)
                 {
                     _ = bobMsg1Tcs.TrySetResult(p);
                 }
@@ -347,7 +346,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(sent1.MessageId, alice1ReplyPush.Message.ReplyToMessageId);
             Assert.Equal([_aliceId.Value], alice1ReplyPush.Message.MentionIds);
             // Alice's sending device did not receive her own RoomSeq 1 push (MulticastExceptAsync).
-            Assert.DoesNotContain(alice1Timeline, p => p.RoomSeq == 1);
+            Assert.DoesNotContain(alice1Timeline, p => p.Message.RoomSeq == 1);
             _ = Assert.Single(bobTimeline);
 
             // Alice marks read up to seq 2 on device 1 -> device 2 receives ReadStateUpdated on m:.
@@ -431,7 +430,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 TaskCompletionSource<ChatTimelinePush> liveMsg4Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 using IDisposable sub = bob2.Messages.SubscribeRoomTimeline(p =>
                 {
-                    if (p.RoomSeq == 4)
+                    if (p.Message.RoomSeq == 4)
                     {
                         _ = liveMsg4Tcs.TrySetResult(p);
                     }
@@ -742,16 +741,19 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
         _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
-        TaskCompletionSource<ContactsChangedPush> bobRequestPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subBobContacts = bob.Contacts.SubscribeContactsChanged(push =>
+        TaskCompletionSource bobPrivacyPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource bobRequestPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subBobContacts = bob.Contacts.SubscribeContactsChanged(() =>
         {
-            if (push.ChangeKind == ContactsChangeKind.FriendRequestReceived)
+            // The push carries nothing: the first is Bob's own privacy change, the next Alice's request.
+            if (!bobPrivacyPushTcs.TrySetResult())
             {
-                _ = bobRequestPushTcs.TrySetResult(push);
+                _ = bobRequestPushTcs.TrySetResult();
             }
         });
 
         Assert.Equal(OpStatus.Ok, await bob.Contacts.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
+        await bobPrivacyPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
         OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(dm.IsOk);
@@ -766,8 +768,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             .ConfigureAwait(true);
         Assert.True(sentReq.IsOk);
 
-        ContactsChangedPush push = await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        Assert.Equal(ContactsChangeKind.FriendRequestReceived, push.ChangeKind);
+        await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
         SyncContactsOutcome bobContacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
         Assert.True(bobContacts.IsOk);

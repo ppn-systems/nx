@@ -24,23 +24,15 @@ public sealed partial class SendMessageReply : PacketBase<SendMessageReply>, IPa
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Target room identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid RoomId { get; set; }
-
-    /// <summary>Echoed client idempotency key.</summary>
-    [SerializeOrder(2)]
-    public Guid ClientMessageId { get; set; }
-
     /// <summary>Durable server-assigned message identifier.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(1)]
     public Guid MessageId { get; set; }
 
     /// <summary>Durable gapless per-room sequence assigned to this message.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(2)]
     public long RoomSeq { get; set; }
 
     /// <summary>Server commit timestamp in UTC Unix milliseconds.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(3)]
     public long CreatedAtUnixMs { get; set; }
 }

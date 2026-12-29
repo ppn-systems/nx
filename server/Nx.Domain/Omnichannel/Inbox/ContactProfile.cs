@@ -21,12 +21,6 @@ public sealed record ContactProfile
     /// <summary>Gets the phone, or empty.</summary>
     public string Phone { get; init; } = string.Empty;
 
-    /// <summary>Gets the avatar storage object, when present.</summary>
-    public Guid? AvatarObjectId { get; init; }
-
     /// <summary>Gets the ids of the contact's conversations.</summary>
     public IReadOnlyList<Guid> ConversationIds { get; init; } = [];
-
-    /// <summary>Gets the UTC time of the last update.</summary>
-    public DateTimeOffset UpdatedAt { get; init; }
 }

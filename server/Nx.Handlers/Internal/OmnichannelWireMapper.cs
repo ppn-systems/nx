@@ -208,8 +208,6 @@ internal static class OmnichannelWireMapper
             ContactId = contact.Id,
             DisplayName = contact.DisplayName,
             Phone = contact.Phone,
-            AvatarObjectId = contact.AvatarObjectId ?? Guid.Empty,
-            UpdatedAtUnixMs = contact.UpdatedAt.ToUnixTimeMilliseconds(),
         };
     }
 

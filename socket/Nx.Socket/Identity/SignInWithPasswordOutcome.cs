@@ -20,7 +20,6 @@ public sealed record SignInWithPasswordOutcome(
     Guid MemberId,
     Guid DeviceSessionId,
     string DisplayName,
-    string[] RoleSlugs,
     string[] EffectivePermissions,
     bool MustChangePassword,
     string HomeNodeWebSocketUrl,

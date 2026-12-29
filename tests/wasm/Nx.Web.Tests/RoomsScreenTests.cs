@@ -41,7 +41,7 @@ public sealed class RoomsScreenTests
     }
 
     private Task<AdministeredRoomMembersOutcome> Page(bool hasMore, params RoomMemberSnapshot[] members)
-        => Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, _room.RoomId, members, hasMore));
+        => Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, members, hasMore));
 
     [Fact]
     public async Task Load_AsksOnce_AndTheNextPageStartsAfterTheLastRoom()
@@ -204,7 +204,7 @@ public sealed class RoomsScreenTests
         await sent.Task.WaitAsync(s_patience).ConfigureAwait(true);
         Task second = screen.SetMemberQueryAsync("anh");
         // The older answer arrives while the newer text is still waiting for its pause.
-        old.SetResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, _room.RoomId, [Member(s_pupil, "An")], true));
+        old.SetResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, [Member(s_pupil, "An")], true));
         await first.WaitAsync(s_patience).ConfigureAwait(true);
 
         Assert.Empty(screen.Members);
@@ -263,7 +263,7 @@ public sealed class RoomsScreenTests
         else
         {
             _ = _client.ListMembersAsync(default, default!, default, default, default, default)
-                .ReturnsForAnyArgs(Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Unavailable, _room.RoomId, [], false)));
+                .ReturnsForAnyArgs(Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Unavailable, [], false)));
         }
 
         await this.SearchAsync(screen, time, "zz").ConfigureAwait(true);
@@ -428,7 +428,7 @@ public sealed class RoomsScreenTests
 
     private void Members(bool hasMore, params RoomMemberSnapshot[] members)
         => _ = _client.ListMembersAsync(default, default!, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, _room.RoomId, members, hasMore)));
+            .ReturnsForAnyArgs(Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, members, hasMore)));
 
     [Theory]
     [InlineData(RoomKind.PrivateChannel, RoomActionKind.AddMember, true)]

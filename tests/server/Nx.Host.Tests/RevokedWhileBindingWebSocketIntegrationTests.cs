@@ -268,7 +268,6 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.False(outcome.IsOrganizationAdmin);
-        Assert.Equal([SystemRoleCatalog.MemberSlug], outcome.RoleSlugs);
         // The connection itself lost the role too: an admin request is refused.
         (OpStatus status, _) = await victim.Members.ListMembersForAdminAsync().ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, status);

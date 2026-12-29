@@ -334,7 +334,7 @@ public sealed class OverseeViewHeadlessTests
         => new(
             OpStatus.Ok,
             hasMore,
-            [.. ids.Select(static id => new OverseeRoomSnapshot(id, RoomKind.PublicChannel, $"Phòng {int.Parse(id.ToString()[^3..], CultureInfo.InvariantCulture)}", string.Empty, 1, 3, false))]);
+            [.. ids.Select(static id => new OverseeRoomSnapshot(id, RoomKind.PublicChannel, $"Phòng {int.Parse(id.ToString()[^3..], CultureInfo.InvariantCulture)}", string.Empty, 1, 3))]);
 
     private static bool InSight(ListBox rows, string title)
         => rows.GetRealizedContainers().Any(row =>

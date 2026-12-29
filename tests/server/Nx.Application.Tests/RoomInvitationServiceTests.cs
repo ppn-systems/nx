@@ -10,7 +10,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -140,9 +139,8 @@ public sealed class RoomInvitationServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
 
         _ = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind) evt = Assert.Single(f.Realtime.ContactEvents);
+        (OrganizationId OrganizationId, MemberId MemberId) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_bob, evt.MemberId);
-        Assert.Equal(ContactsChangeKind.RoomInvitationReceived, evt.Kind);
     }
 
     [Fact]
@@ -163,8 +161,8 @@ public sealed class RoomInvitationServiceTests
         (MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind) joined = Assert.Single(f.Realtime.RoomListEvents);
         Assert.Equal((s_bob, s_roomA, RoomListChangeKind.Joined), joined);
         Assert.Equal(2, f.Realtime.ContactEvents.Count);
-        Assert.Equal((s_bob, ContactsChangeKind.RoomInvitationUpdated), (f.Realtime.ContactEvents[0].MemberId, f.Realtime.ContactEvents[0].Kind));
-        Assert.Equal((s_alice, ContactsChangeKind.RoomInvitationUpdated), (f.Realtime.ContactEvents[1].MemberId, f.Realtime.ContactEvents[1].Kind));
+        Assert.Equal(s_bob, f.Realtime.ContactEvents[0].MemberId);
+        Assert.Equal(s_alice, f.Realtime.ContactEvents[1].MemberId);
         Assert.Empty((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
     }
 
@@ -182,7 +180,6 @@ public sealed class RoomInvitationServiceTests
         Assert.Empty(f.Realtime.GroupJoins);
         Assert.Empty(f.Realtime.RoomListEvents);
         Assert.Equal(2, f.Realtime.ContactEvents.Count);
-        Assert.All(f.Realtime.ContactEvents, e => Assert.Equal(ContactsChangeKind.RoomInvitationUpdated, e.Kind));
         Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_bob);
         Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice);
     }
@@ -363,7 +360,7 @@ public sealed class RoomInvitationServiceTests
 
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId)> ContactEvents { get; } = [];
 
         public List<(MemberId MemberId, RoomId RoomId)> GroupJoins { get; } = [];
 
@@ -391,10 +388,10 @@ public sealed class RoomInvitationServiceTests
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default)
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         {
             _ = ct;
-            this.ContactEvents.Add((organizationId, memberId, changeKind));
+            this.ContactEvents.Add((organizationId, memberId));
             return Task.CompletedTask;
         }
 

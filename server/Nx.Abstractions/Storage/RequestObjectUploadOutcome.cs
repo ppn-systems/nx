@@ -22,7 +22,4 @@ public sealed record RequestObjectUploadOutcome
 
     /// <summary>Signed presign ticket.</summary>
     public string PresignTicket { get; init; } = string.Empty;
-
-    /// <summary>Expiration timestamp in UTC Unix milliseconds.</summary>
-    public long ExpiresAtUnixMs { get; init; }
 }

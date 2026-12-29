@@ -17,7 +17,6 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -526,7 +525,6 @@ public sealed class MemberTargetValidationCharacterizationTests
         public System.Threading.Tasks.Task PublishContactsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
-            ContactsChangeKind changeKind,
             System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;
 

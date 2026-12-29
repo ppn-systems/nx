@@ -43,7 +43,6 @@ internal sealed class RoomSocketClient : IRoomSocketClient
         return new OpenRoomOutcome(
             reply.Status,
             reply.RoomId,
-            reply.Kind,
             reply.LastSeq);
     }
 
@@ -73,7 +72,6 @@ internal sealed class RoomSocketClient : IRoomSocketClient
         return new OpenRoomOutcome(
             reply.Status,
             reply.RoomId,
-            reply.Kind,
             reply.LastSeq);
     }
 

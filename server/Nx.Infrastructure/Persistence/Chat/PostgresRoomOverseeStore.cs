@@ -59,7 +59,6 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(6, ct).ConfigureAwait(false);
                         rooms.Add(new OverseeRoomRecord
                         {
                             RoomId = new RoomId(reader.GetGuid(0)),
@@ -68,7 +67,6 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                             Topic = reader.GetString(3),
                             LastSeq = reader.GetInt64(4),
                             MemberCount = reader.GetInt32(5),
-                            ArchivedAt = archivedAt,
                         });
                     }
                 }

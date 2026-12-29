@@ -180,9 +180,12 @@ internal static class TimelineEntryProjector
             if (msg.QuoteReply is { } quote)
             {
                 string quoteAuthor = quote.AuthorName;
+                bool onScreen = byId.TryGetValue(quote.TargetMessageId, out ChatMessageItem? target);
+                // A customer conversation has no history to ask around, so only a message on screen can be jumped to.
+                bool canJump = onScreen || (room.Section != WorkspaceSection.Omnichannel && room.ExternalChannel is null);
                 // Empty once the quoted message left this member's view: the stored text went with it.
-                string quoteSnippet = quote.Snippet.Length > 0 ? quote.Snippet : loc.Get("QuoteOriginalSnippetFallback");
-                if (byId.TryGetValue(quote.TargetMessageId, out ChatMessageItem? target))
+                string quoteSnippet = quote.Snippet.Length > 0 ? quote.Snippet : loc.Get(canJump ? "QuoteOriginalSnippetFallback" : "QuoteOriginalNotLoaded");
+                if (target is not null)
                 {
                     quoteAuthor = target.SenderName;
                     string targetBody = MessageBodyDisplay.Resolve(target.Body, room.ExternalChannel, loc);
@@ -193,7 +196,7 @@ internal static class TimelineEntryProjector
                             : targetBody);
                 }
 
-                quoteCard = new MessageQuote(quote.TargetMessageId, quoteAuthor, quoteSnippet);
+                quoteCard = new MessageQuote(quote.TargetMessageId, quoteAuthor, quoteSnippet, canJump);
             }
 
             // The failure line says what the pill would; a row that has the line keeps its footer tick instead.
