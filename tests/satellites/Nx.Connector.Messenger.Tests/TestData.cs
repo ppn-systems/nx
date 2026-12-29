@@ -92,8 +92,8 @@ internal static class TestData
             Kind = kind,
         };
 
-    public static OutboundDispatch Dispatch(OutboundJobRecord job, string body = "xin chào", string psid = Psid, Guid? attachment = null)
-        => new(job.ChannelAccountId, job.MessageId, psid, body, attachment);
+    public static OutboundDispatch Dispatch(OutboundJobRecord job, string body = "xin chào", string psid = Psid, Guid? attachment = null, Guid? quoted = null)
+        => new(job.ChannelAccountId, job.MessageId, psid, body, attachment, quoted);
 }
 
 /// <summary>Captures formatted log lines so tests can assert no secret leaks into logs.</summary>

@@ -546,7 +546,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
         Guid clientId = Guid.NewGuid();
-        _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+        _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
@@ -556,7 +556,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, [], false, []).ConfigureAwait(true);
 
             Assert.False(sent.IsInternalNote);
-            _ = await socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_omni, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_omni, clientId, "hi", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -1057,7 +1057,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         Guid clientId = Guid.NewGuid();
-        _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+        _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Unavailable, Guid.Empty, 0, 0));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));

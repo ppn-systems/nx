@@ -470,16 +470,99 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, second.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task AQuotedReply_NamesTheQuotedMessage()
+    {
+        OutboundJobRecord job = this.QueueQuoting("m_quoted");
+        _handler.EnqueueSuccess("m_1");
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal("m_quoted", QuotedIn(Assert.Single(_handler.Requests)));
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AQuoteThatIsGone_SendsNothing()
+    {
+        OutboundJobRecord job = this.QueueQuoting(null);
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Empty(_handler.Requests);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, OutboundFailureCodes.QuoteTargetNotFound, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ARefusedQuote_SendsTheTextOnceMoreWithoutIt()
+    {
+        OutboundJobRecord job = this.QueueQuoting("m_old");
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 100);
+        _handler.EnqueueSuccess("m_2");
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(["m_old", null], _handler.Requests.Select(QuotedIn));
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_2", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task ARefusalOfTheTextToo_FailsTheJobAfterTwoCalls()
+    {
+        OutboundJobRecord job = this.QueueQuoting("m_old");
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 100);
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 100);
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(2, _handler.Requests.Count);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, OutboundFailureCodes.ProviderApiError, null, Arg.Any<CancellationToken>());
+    }
+
+    // Meta may have delivered it, or refused it for something the quote has no part in: one call, whatever comes of it.
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, 100, 0)]
+    [InlineData(HttpStatusCode.BadRequest, 1, 0)]
+    [InlineData(HttpStatusCode.BadRequest, 10, 2018278)]
+    [InlineData(HttpStatusCode.BadRequest, 100, 2018001)]
+    [InlineData(HttpStatusCode.BadRequest, 4, 0)]
+    [InlineData(HttpStatusCode.BadRequest, 3, 0)]
+    public async Task AnyOtherFailureOfAQuotedReply_IsNotSentAgain(HttpStatusCode status, int code, int subcode)
+    {
+        _ = this.QueueQuoting("m_quoted");
+        _handler.EnqueueError(status, code, subcode);
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = Assert.Single(_handler.Requests);
+    }
+
+    private OutboundJobRecord QueueQuoting(string? mid)
+    {
+        OutboundJobRecord job = this.Queue(1, quoted: Guid.CreateVersion7());
+        _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(mid is null ? null : new QuoteDispatch(TestData.Psid, mid, string.Empty, TestData.Psid, "câu hỏi", 0));
+        return job;
+    }
+
+    private static string? QuotedIn(RecordedRequest request)
+    {
+        using JsonDocument doc = JsonDocument.Parse(request.Body);
+        return doc.RootElement.TryGetProperty("reply_to", out JsonElement reply) ? reply.GetProperty("mid").GetString() : null;
+    }
+
     private OutboundJobRecord Queue(
         int attempts,
         OutboundJobKind kind = OutboundJobKind.Send,
         string body = "xin chào",
         string psid = TestData.Psid,
-        Guid? attachment = null)
+        Guid? attachment = null,
+        Guid? quoted = null)
     {
         OutboundJobRecord job = TestData.Job(_organization, _account, attempts, kind);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, psid, attachment));
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, psid, attachment, quoted));
         return job;
     }
 }

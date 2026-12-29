@@ -257,7 +257,7 @@ internal static class TimelineEntryProjector
                     room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
                     room.IsOverseeReadOnly,
                     reactionPalette,
-                    room.IsOverseeReadOnly || RoomPostingRule.MayPost(room),
+                    MessageActionPolicy.CanReply(room, msg, context.IsComposingNote),
                     canVote,
                     pollReachable,
                     canClosePoll,

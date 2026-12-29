@@ -84,7 +84,7 @@ public sealed class SendRefusalTests : IAsyncDisposable
     {
         SendChannelMessageOutcome refusal = new(status, Guid.Empty, 0, 0);
         _ = _socket.ChannelMessages.SendChannelMessageAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(refusal));
         _ = _socket.ChannelMessages.AddInternalNoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(refusal));

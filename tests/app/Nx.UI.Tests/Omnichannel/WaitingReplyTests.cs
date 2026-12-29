@@ -307,7 +307,7 @@ public sealed class WaitingReplyTests
             w.Vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == s_other).IsSelected = true;
             await w.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = await w.Harness.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(
-                s_other, Arg.Any<Guid>(), "xin chào", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                s_other, Arg.Any<Guid>(), "xin chào", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -458,7 +458,7 @@ public sealed class WaitingReplyTests
             TaskCompletionSource<SendChannelMessageOutcome> reply = new();
             _ = this.Harness.Socket.ChannelMessages.SendChannelMessageAsync(
                     roomId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(),
-                    Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+                    Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
                     _clientMessageId = call.ArgAt<Guid>(1);

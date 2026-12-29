@@ -37,6 +37,7 @@ internal static class DeliveryStateText
                 or MessageFailureReason.RecipientUnreachable
                 or MessageFailureReason.AttachmentRefused
                 or MessageFailureReason.StorageFull
+                or MessageFailureReason.QuoteRefused
                 or MessageFailureReason.OutcomeUnknown => labels.FailureReasons[msg.FailureReason],
             MessageFailureReason.Other or _ => msg.DeliveryState == MessageDeliveryState.PartiallySent
                 ? labels.FailureOtherPartial

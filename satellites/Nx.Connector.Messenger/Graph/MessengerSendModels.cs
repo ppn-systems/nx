@@ -47,6 +47,12 @@ internal sealed class GraphAttachmentMessage
     public string Metadata { get; init; } = string.Empty;
 }
 
+internal sealed class GraphReplyTo
+{
+    [JsonPropertyName("mid")]
+    public string MessageId { get; init; } = string.Empty;
+}
+
 internal sealed class GraphSendRequest
 {
     [JsonPropertyName("recipient")]
@@ -57,6 +63,11 @@ internal sealed class GraphSendRequest
 
     [JsonPropertyName("message")]
     public GraphMessage Message { get; init; } = new();
+
+    /// <summary>The message the reply quotes; left out of the request when it quotes none.</summary>
+    [JsonPropertyName("reply_to")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GraphReplyTo? ReplyTo { get; init; }
 }
 
 internal sealed class GraphSendResponse

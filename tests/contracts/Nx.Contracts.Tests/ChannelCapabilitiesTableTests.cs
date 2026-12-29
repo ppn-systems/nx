@@ -107,6 +107,17 @@ public sealed class ChannelCapabilitiesTableTests
     [Fact]
     public void Unsupported_HasNoGroups() => Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).Groups);
 
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal, true)]
+    [InlineData(ChannelKind.FacebookPage, false)]
+    public void Quotes_AreCarriedByBoth_AndOnlyZaloNamesAMessageByTwoIds(ChannelKind kind, bool needsCliMessageId)
+    {
+        ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
+
+        Assert.True(row.Quotes);
+        Assert.Equal(needsCliMessageId, row.QuoteNeedsCliMessageId);
+    }
+
     [Fact]
     public void Zalo_Row_HasFriendRequests() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).FriendRequests);
 

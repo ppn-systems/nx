@@ -253,6 +253,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Current omnichannel composer mode (<c>PublicReply</c> vs <c>InternalNote</c>).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
+    [NotifyPropertyChangedFor(nameof(HasActiveQuoteReply))]
     [NotifyPropertyChangedFor(nameof(OffersContactCard))]
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
@@ -297,7 +298,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public bool OffersContactCard => !_room.IsOmnichannelRoom || this.IsInternalNoteMode;
 
     /// <summary>True when an inline quote-reply target is attached to the composer.</summary>
-    public bool HasActiveQuoteReply => this.ActiveQuoteReply is not null;
+    public bool HasActiveQuoteReply => this.ActiveQuoteReply is not null && !this.IsInternalNoteMode;
 
     /// <summary>Author name of the active quote-reply target.</summary>
     public string QuoteReplyAuthor => this.ActiveQuoteReply?.AuthorName ?? string.Empty;
@@ -555,6 +556,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.IsPostingRestricted));
         this.OnPropertyChanged(nameof(this.PostingRestrictedText));
         this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
+        this.OnPropertyChanged(nameof(this.HasActiveQuoteReply));
         this.OnPropertyChanged(nameof(this.OffersContactCard));
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));

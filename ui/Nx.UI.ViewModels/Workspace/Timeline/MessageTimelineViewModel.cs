@@ -405,6 +405,23 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         });
     }
 
+    private bool _isComposingNote;
+
+    /// <summary>Takes over whether the composer writes a note: Reply is not offered while it does.</summary>
+    internal void FollowNoteMode(bool isComposingNote)
+    {
+        if (_isComposingNote == isComposingNote)
+        {
+            return;
+        }
+
+        _isComposingNote = isComposingNote;
+        if (_cache.FindRoom(_room.ActiveRoomId) is { } room)
+        {
+            this.RebuildTimeline(room);
+        }
+    }
+
     internal void RebuildTimeline(ConversationRoomItem room)
     {
         // Also the check at the next activity, when the timer has not fired yet.
@@ -488,6 +505,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             NowUtc = _time.GetUtcNow(),
             IsOnline = _session is not ISessionConnectionWorkspaceSession connection
                 || connection.ConnectionState == WorkspaceConnectionState.Connected,
+            IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             Loc = _loc,
             Labels = _rowLabels,

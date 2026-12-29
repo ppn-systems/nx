@@ -39,7 +39,16 @@ internal sealed class MessengerGraphClient : IMessengerGraphClient
         _logger = logger;
     }
 
-    public async Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct)
+    public Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct)
+        => this.PostTextAsync(pageId, pageAccessToken, psid, text, null, jobId, ct);
+
+    public Task<GraphSendResult> SendReplyAsync(string pageId, string pageAccessToken, string psid, string text, string replyToMessageId, Guid jobId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(replyToMessageId);
+        return this.PostTextAsync(pageId, pageAccessToken, psid, text, new GraphReplyTo { MessageId = replyToMessageId }, jobId, ct);
+    }
+
+    private async Task<GraphSendResult> PostTextAsync(string pageId, string pageAccessToken, string psid, string text, GraphReplyTo? replyTo, Guid jobId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrEmpty(pageAccessToken);
         if (!IsDigits(pageId))
@@ -51,6 +60,7 @@ internal sealed class MessengerGraphClient : IMessengerGraphClient
         {
             Recipient = new GraphRecipient { Id = psid },
             Message = new GraphMessage { Text = text, Metadata = "nx:" + jobId.ToString("D") },
+            ReplyTo = replyTo,
         };
         string json = JsonSerializer.Serialize(payload, MessengerGraphJsonContext.Default.GraphSendRequest);
 

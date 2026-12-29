@@ -192,6 +192,20 @@ internal sealed class MessengerMessageSender : IMessageSender
                 return;
             }
 
+            // The quoted message is read before the send fence, like the file. Only a text is ever sent with one.
+            string? replyTo = null;
+            if (file is null && verified.QuotedMessageId is not null)
+            {
+                QuoteDispatch? quote = await owner._jobs.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+                if (quote is null)
+                {
+                    await ledger.FailAsync(organizationId, job, OutboundFailureCodes.QuoteTargetNotFound, false, ct).ConfigureAwait(false);
+                    return;
+                }
+
+                replyTo = quote.QuotedProviderMessageId;
+            }
+
             if (!await ledger.TryStartSendAsync(organizationId, attempt, ct).ConfigureAwait(false))
             {
                 return;
@@ -200,7 +214,13 @@ internal sealed class MessengerMessageSender : IMessageSender
             GraphSendResult result;
             try
             {
-                result = await owner.CallGraphAsync(pageId, token, verified, file, job.Id, ct).ConfigureAwait(false);
+                result = await owner.CallGraphAsync(pageId, token, verified, file, replyTo, job.Id, ct).ConfigureAwait(false);
+
+                // Meta no longer takes the quote (the message is old or gone): the customer still gets the text.
+                if (replyTo is not null && !result.Delivered && MessengerGraphErrorMap.MayBeTheQuote(result.HttpStatus, result.ErrorCode, result.ErrorSubcode))
+                {
+                    result = await owner.CallGraphAsync(pageId, token, verified, file, null, job.Id, ct).ConfigureAwait(false);
+                }
             }
             catch (ProviderCallTimedOutException)
             {
@@ -377,12 +397,14 @@ internal sealed class MessengerMessageSender : IMessageSender
     }
 
     // Bounds the Graph call only; never handed to a database call. The one call that uploads megabytes gets twice the deadline.
-    private Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, PreparedAttachment? file, Guid jobId, CancellationToken ct)
+    private Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, PreparedAttachment? file, string? replyTo, Guid jobId, CancellationToken ct)
         => ProviderCall.RunAsync(
             file is null ? _options.CallTimeout : _options.CallTimeout * 2,
             _time,
             linked => file is null
-                ? _graph.SendTextAsync(pageId, token, dispatch.ProviderThreadId, dispatch.Body, jobId, linked)
+                ? replyTo is null
+                    ? _graph.SendTextAsync(pageId, token, dispatch.ProviderThreadId, dispatch.Body, jobId, linked)
+                    : _graph.SendReplyAsync(pageId, token, dispatch.ProviderThreadId, dispatch.Body, replyTo, jobId, linked)
                 : _graph.SendAttachmentAsync(pageId, token, dispatch.ProviderThreadId, file.ContentType.StartsWith("image/", StringComparison.Ordinal), file.Bytes, file.FileName, file.ContentType, jobId, linked),
             ct);
 }

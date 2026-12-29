@@ -32,4 +32,7 @@ public enum MessageFailureReason
 
     /// <summary>The upload was refused because the organization's storage limit is reached.</summary>
     StorageFull = 8,
+
+    /// <summary>The server would not send a reply that quoted a message.</summary>
+    QuoteRefused = 9,
 }

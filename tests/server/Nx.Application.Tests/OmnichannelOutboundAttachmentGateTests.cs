@@ -215,6 +215,35 @@ public sealed class OmnichannelOutboundAttachmentGateTests
         Assert.Equal(OpStatus.Invalid, result.Status);
     }
 
+    [Fact]
+    public async Task SendChannelMessage_RepeatAfterTheFileCanNoLongerBeSent_AnswersTheStoredMessage()
+    {
+        Guid clientMessageId = Guid.CreateVersion7();
+        AppendMessageResult first = await this.SendAsync(s_zaloConversation, string.Empty, this.Seed(s_organizationA, "image/png"), clientMessageId).ConfigureAwait(true);
+
+        AppendMessageResult repeat = await this.SendAsync(s_zaloConversation, string.Empty, new StorageObjectId(Guid.CreateVersion7()), clientMessageId).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, first.MessageId, first.Seq), (repeat.Status, repeat.MessageId, repeat.Seq));
+        _ = Assert.Single(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendChannelMessage_RepeatAfterTheAccountStopped_AnswersTheStoredMessage()
+    {
+        StorageObjectId media = this.Seed(s_organizationA, "image/png");
+        Guid clientMessageId = Guid.CreateVersion7();
+        AppendMessageResult first = await this.SendAsync(s_zaloConversation, string.Empty, media, clientMessageId).ConfigureAwait(true);
+        ChannelAccountRecord account = (await _store.GetChannelAccountAsync(s_organizationA, s_zaloAccount).ConfigureAwait(true))!;
+        _store.SeedAccount(account with { State = ChannelAccountState.Disabled });
+
+        AppendMessageResult repeat = await this.SendAsync(s_zaloConversation, string.Empty, media, clientMessageId).ConfigureAwait(true);
+        AppendMessageResult next = await this.SendAsync(s_zaloConversation, string.Empty, media).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, first.MessageId), (repeat.Status, repeat.MessageId));
+        Assert.Equal(OpStatus.Unavailable, next.Status);
+        _ = Assert.Single(_store.OutboundJobs);
+    }
+
     private static ConversationRecord Conversation(OrganizationId organizationId, Guid id, Guid accountId, Guid[] assignees)
         => new()
         {

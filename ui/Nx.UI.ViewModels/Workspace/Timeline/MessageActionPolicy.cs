@@ -31,6 +31,20 @@ internal static class MessageActionPolicy
             && msg.Poll is null;
 
     /// <summary>
+    /// True when a reply may quote <paramref name="msg"/>. In a customer conversation the platform must carry quotes, the
+    /// reply must not be a note, and the message must be one the platform already has: the server refuses every other.
+    /// </summary>
+    public static bool CanReply(ConversationRoomItem room, ChatMessageItem msg, bool isComposingNote)
+        => (room.IsOverseeReadOnly || RoomPostingRule.MayPost(room))
+            && (room.ExternalChannel is not ChannelKind kind
+                || (ChannelCapabilitiesTable.For(kind).Quotes
+                    && !isComposingNote
+                    && !msg.IsInternalNote
+                    && !msg.IsRecalled
+                    && !msg.IsAwaitingPlatform
+                    && msg.DeliveryState is MessageDeliveryState.Sent or MessageDeliveryState.PartiallySent));
+
+    /// <summary>
     /// True when the caller may recall <paramref name="msg"/>. Internal chat: author within the window, or a room moderator/owner.
     /// Channel rooms: the platform has recall in <see cref="ChannelCapabilitiesTable"/>, the message is a sent, live, Nx-sent
     /// outbound message inside the platform window, and the caller sent it or has the assign permission (the server rule).
