@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -142,7 +143,11 @@ internal sealed class ZaloLoginCommandHandler
                     case ZaloLoginStatus.Failed:
                     case ZaloLoginStatus.NotFound:
                     default:
-                        // The library names no cause: look at the proxy to tell its failure from a refusal.
+                        // The operator has no other trace of why Zalo refused the scan.
+                        int code = ReadRefusalCode(state.ErrorMessage);
+                        _logger.LoginRefused(command.Id, state.Status, code);
+
+                        // The library does not tell a broken proxy from a refusal: look at the proxy itself.
                         string? cause = state.Status == ZaloLoginStatus.Failed && proxy is not null && !await IsWorkingAsync(proxy, cts.Token).ConfigureAwait(false)
                             ? ZaloProxyUnavailableException.Reason
                             : null;
@@ -190,6 +195,13 @@ internal sealed class ZaloLoginCommandHandler
             proxy?.Dispose();
         }
     }
+
+    // Zalo.Net puts Zalo's code at the end of its own fixed sentence. Only the number is read, so no text can reach a log.
+    private static int ReadRefusalCode(string? message)
+        => message is not null
+            && int.TryParse(message.AsSpan(message.LastIndexOf(' ') + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int code)
+                ? code
+                : 0;
 
     private Task FinishFailedAsync(ConnectorCommandRecord command, string reason)
         => _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, reason));
