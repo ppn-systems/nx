@@ -14,6 +14,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Text;
 
@@ -68,7 +69,7 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoAxamlViews_ContainHardcodedVietnameseText()
     {
-        string repoRoot = FindRepoRoot();
+        string repoRoot = RepositoryFolder.Root;
         string componentsDir = Path.Combine(repoRoot, "ui", "Nx.UI.Components");
         List<string> violations = [];
 
@@ -96,7 +97,7 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoViewModelsComponentsOrShell_ContainHardcodedVietnameseStrings()
     {
-        string repoRoot = FindRepoRoot();
+        string repoRoot = RepositoryFolder.Root;
         string[] targetDirs =
         [
             Path.Combine(repoRoot, "ui", "Nx.UI.ViewModels"),
@@ -236,22 +237,6 @@ public sealed partial class LocalizationResxTests
                 }
             }
         }
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
     }
 
     private static Dictionary<string, string> ReadEntries(ResourceSet set)

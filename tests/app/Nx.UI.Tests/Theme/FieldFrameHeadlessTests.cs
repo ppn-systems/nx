@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -281,18 +280,11 @@ public sealed class FieldFrameHeadlessTests
     }
 
     // The class of each view that uses one of the classes, and how many of its fields do.
-    private static Dictionary<string, int> UsingViews([CallerFilePath] string here = "")
+    private static Dictionary<string, int> UsingViews()
     {
-        DirectoryInfo? root = new FileInfo(here).Directory;
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Nx.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
         XName classAttribute = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
         Dictionary<string, int> views = new(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(root.FullName, "ui", "Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
         {
             XElement markup = XDocument.Load(file).Root!;
             int uses = markup.DescendantsAndSelf()

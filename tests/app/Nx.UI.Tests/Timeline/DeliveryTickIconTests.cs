@@ -43,7 +43,7 @@ public sealed class DeliveryTickIconTests
     [Fact]
     public async Task DeliveredAndSentIcons_ShareCheckGeometry()
     {
-        string icons = await File.ReadAllTextAsync(Path.Combine(FindRepositoryRoot(), "ui", "Nx.UI.Components", "Themes", "Icons.axaml")).ConfigureAwait(true);
+        string icons = await File.ReadAllTextAsync(Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components", "Themes", "Icons.axaml")).ConfigureAwait(true);
         string sentData = IconData(icons, "Nx.Icon.DeliverySent");
         string doubleData = IconData(icons, "Nx.Icon.DeliveryDouble");
         Assert.Equal(1, CountFigures(sentData));
@@ -285,17 +285,6 @@ public sealed class DeliveryTickIconTests
     }
 
     private static int CountFigures(string data) => data.Count(c => c is 'z' or 'Z');
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-    }
 
     private static ChatMessageItem Message(int seq, bool mine, MessageDeliveryState state)
         => new()
