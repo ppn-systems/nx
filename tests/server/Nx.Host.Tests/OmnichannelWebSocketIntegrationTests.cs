@@ -566,6 +566,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
         Assert.Equal(given, quote is not null);
         Assert.Equal(given ? "m1" : null, quote?.QuotedProviderMessageId);
+        Assert.Null(await jobs.GetQuoteDispatchAsync(OrganizationId.NewVersion7(), job.Id).ConfigureAwait(true));
     }
 
     private async Task<OmnichannelService> CreateServiceAsync(OrganizationId organization, MemberId agent)
