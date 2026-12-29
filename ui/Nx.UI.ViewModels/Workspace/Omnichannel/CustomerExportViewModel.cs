@@ -43,7 +43,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets a value indicating whether the confirmation is open.</summary>
     [ObservableProperty]
-    public partial bool IsOpen { get; private set; }
+    public partial bool IsOpen { get; set; }
 
     /// <summary>Gets a value indicating whether the open conversation offers the export to this member.</summary>
     public bool CanOffer
