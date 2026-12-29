@@ -14,11 +14,11 @@ namespace Nx.Architecture.Tests;
 
 /// <summary>
 /// CI splits the tests over Linux shards and Windows jobs to answer a pull request sooner. Each test project is run
-/// once on each system, and <c>CI gate</c> answers for every job.
+/// once on each system, by <c>scripts/test-in-parts.py</c>, and <c>CI gate</c> answers for every job.
 /// </summary>
 public sealed partial class CiTestShardTests
 {
-    private const string FilterArguments = "$filterArgs = @('--filter', 'Category!=Integration')";
+    private const string WithoutIntegration = "--without-integration";
 
     [Fact]
     public void EveryTestProjectIsInExactlyOneLinuxShard()
@@ -26,17 +26,15 @@ public sealed partial class CiTestShardTests
         string workflow = Workflow();
         List<Shard> shards = Shards(workflow);
 
-        // An entry the pattern does not read would leave its shard and its expected count unchecked.
+        // An entry the pattern does not read would leave its projects unchecked.
         Assert.Equal(ShardStart().Count(Job(workflow, "test")), shards.Count);
         Assert.Empty(Misplaced(TestProjects(), shards.SelectMany(static s => s.Projects)));
-        // A shard fails on any other number of passed projects.
-        Assert.All(shards, static s => Assert.Equal((s.Name, s.Projects.Count), (s.Name, s.Expected)));
     }
 
     [Fact]
     public void EveryTestProjectIsInExactlyOneWindowsJob()
     {
-        IEnumerable<string> run = WindowsJobs(Workflow()).SelectMany(static job => TestLines(job.Text)).Select(static line => line.Project);
+        IEnumerable<string> run = WindowsRuns(Workflow()).SelectMany(static run => run.Projects);
 
         Assert.Empty(Misplaced(TestProjects(), run));
     }
@@ -45,17 +43,12 @@ public sealed partial class CiTestShardTests
     public void WindowsFiltersOutTheIntegrationTestsAndNothingElse()
     {
         string workflow = Workflow();
-        SortedSet<string> filtered = new(
-            WindowsJobs(workflow).SelectMany(static job => TestLines(job.Text))
-                .Where(static line => line.Arguments.Contains("@filterArgs", StringComparison.Ordinal))
-                .Select(static line => line.Project),
-            StringComparer.Ordinal);
-        SortedSet<string> withIntegrationTests = new(TestProjects().Where(HasIntegrationTests), StringComparer.Ordinal);
 
-        Assert.Equal(withIntegrationTests, filtered);
-        Assert.All(
-            workflow.Split('\n').Select(static line => line.Trim()).Where(static line => line.Contains("--filter", StringComparison.Ordinal)),
-            static line => Assert.Equal(FilterArguments, line));
+        // The script adds the one filter CiTestPartsTests reads; no step writes a filter of its own, and Linux asks for none.
+        Assert.DoesNotContain("--filter", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain(WithoutIntegration, Job(workflow, "test"), StringComparison.Ordinal);
+        List<string> unfiltered = [.. WindowsRuns(workflow).Where(static run => !run.Filtered).SelectMany(static run => run.Projects)];
+        Assert.DoesNotContain(unfiltered, HasIntegrationTests);
     }
 
     [Fact]
@@ -75,17 +68,44 @@ public sealed partial class CiTestShardTests
                 int stop = step.IndexOf("$ErrorActionPreference = 'Stop'\n", StringComparison.Ordinal);
                 Assert.True(native >= 0 && native < first && stop >= 0 && stop < first, $"Job '{name}' must stop at the first failed dotnet command.");
             }
+
+            // The script is the whole of its step, so its result is the step's.
+            string run = Assert.Single(Steps(text), static s => s.Contains("test-in-parts.py", StringComparison.Ordinal));
+            Assert.Matches(ScriptStep(), run);
+            Assert.DoesNotContain("\n        if:", run, StringComparison.Ordinal);
         }
 
-        string[] loops = [.. Steps(Job(workflow, "test")).Where(static s => s.Contains("for p in $PROJECTS; do\n", StringComparison.Ordinal))];
-        Assert.Equal(2, loops.Length);
-        Assert.All(loops, static step =>
-        {
-            Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", step, StringComparison.Ordinal);
-            Assert.DoesNotContain("\n        if:", step, StringComparison.Ordinal);
-        });
-        Assert.Contains("dotnet build \"$p\"", loops[0], StringComparison.Ordinal);
-        Assert.Contains("dotnet test \"$p\"", loops[1], StringComparison.Ordinal);
+        string build = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("dotnet build \"$p\"", StringComparison.Ordinal));
+        Assert.Contains("set -euo pipefail\n          for p in $PROJECTS; do\n", build, StringComparison.Ordinal);
+        Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", build, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n        if:", build, StringComparison.Ordinal);
+
+        string test = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("test-in-parts.py", StringComparison.Ordinal));
+        Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", test, StringComparison.Ordinal);
+        Assert.Contains("\n        run: python3 -I scripts/test-in-parts.py $PROJECTS\n", test, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n        if:", test, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePublishThatMustFailStillRuns()
+    {
+        string step = Assert.Single(
+            Steps(Job(Workflow(), "test")),
+            static s => s.Contains("run: bash tests/deploy/aot-guard.test.sh\n", StringComparison.Ordinal));
+        string shard = ShardCondition().Match(step).Groups["shard"].Value;
+
+        _ = Assert.Single(Shards(Workflow()), s => s.Name == shard);
+    }
+
+    [Fact]
+    public void PushesToMasterShareOneGroupAndCancelNothing()
+    {
+        string workflow = Workflow();
+
+        // A group of its own for each commit would let every push run, however soon the next one follows.
+        Assert.Contains("\nconcurrency:\n", workflow, StringComparison.Ordinal);
+        Assert.Contains("\n  group: ci-${{ github.ref }}-${{ github.event_name }}\n", workflow, StringComparison.Ordinal);
+        Assert.Contains("\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflow, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -238,13 +258,18 @@ public sealed partial class CiTestShardTests
     private static IEnumerable<string> Steps(string job)
         => job.Split("\n      - ").Skip(1).Select(static step => step + "\n");
 
-    private static IEnumerable<(string Project, string Arguments)> TestLines(string job)
-        => TestLine().Matches(job).Select(static m => (m.Groups["project"].Value, m.Groups["arguments"].Value));
+    private static IEnumerable<(IReadOnlyList<string> Projects, bool Filtered)> WindowsRuns(string workflow)
+        => WindowsJobs(workflow)
+            .SelectMany(static job => Steps(job.Text))
+            .Select(static step => ScriptStep().Match(step))
+            .Where(static match => match.Success)
+            .Select(static match => (
+                (IReadOnlyList<string>)match.Groups["projects"].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                match.Groups["filter"].Success));
 
     private static List<Shard> Shards(string workflow)
         => [.. ShardEntry().Matches(Job(workflow, "test")).Select(static m => new Shard(
             m.Groups["name"].Value,
-            int.Parse(m.Groups["expected"].Value, CultureInfo.InvariantCulture),
             m.Groups["images"].Value,
             m.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
 
@@ -269,7 +294,7 @@ public sealed partial class CiTestShardTests
         return bash.ExitCode;
     }
 
-    private sealed record Shard(string Name, int Expected, string Images, IReadOnlyList<string> Projects);
+    private sealed record Shard(string Name, string Images, IReadOnlyList<string> Projects);
 
     [GeneratedRegex(@"^  (?<key>[a-z0-9-]+):$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex JobKey();
@@ -277,11 +302,11 @@ public sealed partial class CiTestShardTests
     [GeneratedRegex(@"^ +- shard:", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex ShardStart();
 
-    [GeneratedRegex(@"- shard: (?<name>\S+)\n +expected: (?<expected>\d+)\n(?: +images: (?<images>.+)\n)? +projects: (?<projects>.+)\n", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"- shard: (?<name>\S+)\n(?: +images: (?<images>.+)\n)? +projects: (?<projects>.+)\n", RegexOptions.CultureInvariant)]
     private static partial Regex ShardEntry();
 
-    [GeneratedRegex(@"^ +dotnet test (?<project>tests/\S+\.csproj)(?<arguments>.*)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex TestLine();
+    [GeneratedRegex(@"\n        shell: bash\n        env:\n          PROJECTS: >-\n(?<projects>(?: {12}tests/\S+\.csproj\n)+)        run: python -I scripts/test-in-parts\.py (?<filter>--without-integration )?\$PROJECTS\n\n*$", RegexOptions.CultureInvariant)]
+    private static partial Regex ScriptStep();
 
     [GeneratedRegex(@"\n        if: matrix\.shard == '(?<shard>[^']+)'\n", RegexOptions.CultureInvariant)]
     private static partial Regex ShardCondition();
