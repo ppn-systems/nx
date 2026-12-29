@@ -107,6 +107,14 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
+    {
+        return _rooms.TryGetValue(roomId, out ConversationRoomItem? room) && room.Section == WorkspaceSection.Omnichannel
+            ? Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.Ok, room))
+            : Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.NotFound, null));
+    }
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,

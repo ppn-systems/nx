@@ -3360,4 +3360,10 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Not pasted: an amount is whole dong, at most 13 digits</value>
   </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>This conversation can no longer be opened.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>The conversation could not be opened. Check your connection.</value>
+  </data>
 </root>
