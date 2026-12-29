@@ -180,7 +180,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
             evt.QrImagePngBase64 ?? string.Empty,
             evt.ExpiresAtUnixMs,
             evt.DisplayName ?? string.Empty,
-            evt.ProxyUnavailable);
+            evt.Failure);
 
     /// <inheritdoc />
     public Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default)

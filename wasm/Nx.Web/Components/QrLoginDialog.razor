@@ -67,8 +67,11 @@
                         case QrLoginPhase.Connected:
                             <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_Connected"].Value, Flow.ConnectedName)</p>
                             break;
+                        case QrLoginPhase.StartingLater:
+                            <p id="qr-login-later">@L["Channels_Login_StartingLater"]</p>
+                            break;
                         case QrLoginPhase.Failed:
-                            <p class="error" role="alert">@L[Flow.ErrorKey ?? "Channels_Login_Failed"]</p>
+                            <p class="error" role="alert">@Flow.ErrorText(key => L[key].Value)</p>
                             @if (Flow.FailedOnProxy)
                             {
                                 <p><a href="proxies">@L["Channels_Proxy_OpenPage"]</a></p>
@@ -87,7 +90,7 @@
                 </div>
             </div>
             <div class="dialog__footer">
-                @if (Flow.Phase != QrLoginPhase.Connected)
+                @if (Flow.Phase is not (QrLoginPhase.Connected or QrLoginPhase.StartingLater))
                 {
                     <button id="qr-login-close" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
                 }
@@ -95,7 +98,7 @@
                 {
                     <button id="qr-login-start" type="button" class="btn btn--primary" disabled="@(!Flow.CanStart)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
                 }
-                else if (Flow.Phase == QrLoginPhase.Connected)
+                else if (Flow.Phase is QrLoginPhase.Connected or QrLoginPhase.StartingLater)
                 {
                     <button id="qr-login-done" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
                 }

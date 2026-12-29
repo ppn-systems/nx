@@ -149,6 +149,7 @@ public sealed class WireHandlerParityTests
         ["ChatMessageActionHandlers.HandleRecallMessageAsync"] = "RoomMessageActionService chooses between own-message and room moderation rights.",
         ["ChatReactionHandlers.HandleRemoveReactionAsync"] = "Removes only the caller's own reaction, after a room membership check.",
         ["OmnichannelInboxHandlers.HandleGetContactAsync"] = "InboxService requires the conversation read node and contact visibility.",
+        ["OmnichannelInboxHandlers.HandleListPhoneDuplicatesAsync"] = "InboxService requires the conversation read node and contact visibility.",
         ["OmnichannelFollowUpHandlers.HandleGetAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation read node and contact visibility.",
         ["OmnichannelFollowUpHandlers.HandleSetAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation handle node and contact visibility.",
         ["OmnichannelFollowUpHandlers.HandleFinishAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation handle node and contact visibility.",

@@ -90,6 +90,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             }
 
             _customerInfo.NoteConversationPush(room.RoomId);
+            _customerInfo.PhoneDuplicates.FollowPushed(room);
             room = _opener.AsWatched(room);
             _cache.UpsertRoom(room);
             _pushed(room);

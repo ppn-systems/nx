@@ -285,6 +285,47 @@ async function qrLoginFlow(page, pg, shotPrefix, qrPng) {
     await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
 }
 
+// Why a sign-in failed (702): the connector's reason string reaches the dialog as its own text, through the real host.
+async function qrFailureReasons(page, pg) {
+    const shoot = async name => {
+        const dir = process.env.NX_SMOKE_SHOTS;
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        await page.emulateMedia({ colorScheme: 'light' });
+        for (const width of [1440, 360]) {
+            await page.setViewportSize({ width, height: 800 });
+            await sleep(300);
+            await page.screenshot({ path: join(dir, `qr-reason-${name}-${width}.png`) });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`sign-in reason ${name} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize({ width: 1280, height: 800 });
+    };
+    const status = () => page.locator('#qr-login-status').innerText();
+    const fail = async (reason, expected) => {
+        const before = commandCount(pg);
+        await page.click((await page.locator('#qr-login-retry').count()) === 0 ? '#qr-login-start' : '#qr-login-retry');
+        await waitForNewCommand(pg, before);
+        emulateConnector(pg, { status: 'FAILED', reason }, 3);
+        await page.waitForFunction(text => document.getElementById('qr-login-status')?.textContent.trim() === text, expected, { timeout: 15000 });
+        check(`a sign-in that ends with ${reason} says why`, (await status()).trim() === expected, await status());
+    };
+    await page.click('#channels-add-ZaloPersonal');
+    await page.check('#qr-login-ack');
+    await fail('provider_refused', 'Zalo từ chối lần đăng nhập này. Hãy thử lại sau ít phút.');
+    await shoot('refused');
+    await fail('login_failed', 'Đã quét mã nhưng Zalo chưa cho đăng nhập. Hãy tạo mã mới và quét lại.');
+    await shoot('not-confirmed');
+    await fail('listener_unavailable', 'Đã đăng nhập. Tài khoản sẽ kết nối trong ít phút.');
+    check('an account that starts later is good news: done, no retry, no error',
+        (await page.locator('#qr-login-done').count()) === 1
+            && (await page.locator('#qr-login-retry, #qr-login-close, #qr-login-status .error').count()) === 0);
+    await shoot('starting-later');
+    await page.click('#qr-login-done');
+    await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
+}
+
 // ------------------------------------------------------------------- Proxies (521)
 
 const PROXY_PASSWORD = 'Smoke-Proxy-Pass-9';
@@ -2688,6 +2729,7 @@ async function main() {
 
             const qrPng = standInQrPngBase64();
             await qrLoginFlow(page, pg, null, qrPng);
+            await qrFailureReasons(page, pg);
             await proxyFlow(page, pg);
 
 

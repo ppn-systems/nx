@@ -66,6 +66,20 @@ public interface IInboxQueryStore
     Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 
     /// <summary>
+    /// The other contacts with the phone number of <paramref name="contactId"/>, at most <paramref name="limit"/>, the latest
+    /// conversation first. Contacts merged away, erased or with a group conversation are left out, as is every contact when
+    /// the named one has a group conversation or no full phone number. With <paramref name="applyVisibility"/> only contacts
+    /// with a conversation the inbox visibility mode lets <paramref name="memberId"/> see are returned.
+    /// </summary>
+    Task<IReadOnlyList<PhoneDuplicate>> ListPhoneDuplicatesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        Guid contactId,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Sets the agent-edited name and phone. A <see langword="null"/> <paramref name="displayNameOverride"/> clears the override
     /// (the name reverts to the provider name); a <see langword="null"/> <paramref name="phone"/> clears the phone
     /// (<c>phone_source = 0</c>), a value sets it with <c>phone_source = 2</c>. Only the named contact is written, never the one it

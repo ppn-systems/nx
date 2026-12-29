@@ -2,9 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services.Session;
 
@@ -17,6 +19,10 @@ public sealed partial class SocketWorkspaceSession
         string customerPhone,
         CancellationToken ct = default)
         => _channelContacts.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerPhone, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PhoneDuplicateItem>> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
+        => _channelContacts.ListPhoneDuplicatesAsync(contactId, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)

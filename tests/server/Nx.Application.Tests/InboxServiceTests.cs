@@ -111,6 +111,36 @@ public sealed class InboxServiceTests
     }
 
     [Fact]
+    public async Task ListPhoneDuplicates_NeedsTheReadNodeAndSightOfTheContact_AndAsksForTheSurvivorInTheCallersVisibility()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid contact) = this.Seed([s_a1.Value]);
+        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
+        Guid stale = Guid.CreateVersion7();
+        _inbox.SeedMerge(s_organization, stale, contact);
+        PhoneDuplicate duplicate = new(Guid.CreateVersion7(), "Lan", Guid.CreateVersion7(), s_account, ChannelKind.ZaloPersonal);
+        _inbox.PhoneDuplicates = [duplicate];
+
+        PhoneDuplicatesResult refused = await service.ListPhoneDuplicatesAsync(Ctx(s_a1), contact).ConfigureAwait(true);
+        PhoneDuplicatesResult unseen = await service.ListPhoneDuplicatesAsync(AgentCtx(s_a2), contact).ConfigureAwait(true);
+        PhoneDuplicatesResult unknown = await service.ListPhoneDuplicatesAsync(AdminCtx, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Forbidden, OpStatus.NotFound, OpStatus.NotFound), (refused.Status, unseen.Status, unknown.Status));
+        Assert.Empty(refused.Duplicates);
+        Assert.Empty(unseen.Duplicates);
+        Assert.Empty(_inbox.PhoneDuplicateQueries);
+
+        PhoneDuplicatesResult agent = await service.ListPhoneDuplicatesAsync(AgentCtx(s_a1), stale).ConfigureAwait(true);
+        PhoneDuplicatesResult admin = await service.ListPhoneDuplicatesAsync(AdminCtx, contact).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, duplicate), (agent.Status, Assert.Single(agent.Duplicates)));
+        Assert.Equal(OpStatus.Ok, admin.Status);
+        Assert.Equal(
+            [(s_organization, s_a1, true, contact, 10), (s_organization, s_admin, false, contact, 10)],
+            _inbox.PhoneDuplicateQueries);
+    }
+
+    [Fact]
     public async Task GetContact_FollowsMergedIntoToTheSurvivor()
     {
         InboxService service = await this.CreateAsync().ConfigureAwait(true);

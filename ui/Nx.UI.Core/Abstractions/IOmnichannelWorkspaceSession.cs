@@ -126,6 +126,12 @@ public interface IOmnichannelWorkspaceSession
         CancellationToken ct = default);
 
     /// <summary>
+    /// The other customers with the phone number of the contact <paramref name="contactId"/>, the latest conversation first.
+    /// Empty also when there was no answer.
+    /// </summary>
+    Task<IReadOnlyList<PhoneDuplicateItem>> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default);
+
+    /// <summary>
     /// Folds the contacts <paramref name="sourceContactIds"/> into the contact of the omnichannel conversation
     /// <paramref name="roomId"/> (the survivor). Conversations, tags and notes of the sources move to the survivor.
     /// </summary>

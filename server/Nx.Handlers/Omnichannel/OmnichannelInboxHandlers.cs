@@ -18,7 +18,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// Handles the contact profile and bulk mark-read packets (<c>0x4052–0x4056</c>). Handlers with a typed
+/// Handles the contact profile and bulk mark-read packets (<c>0x4052–0x4058</c>, <c>0x40F0</c>). Handlers with a typed
 /// reply carry no <c>[RequirePermission]</c>: a denied attribute would be answered with the common mutation result, so the
 /// service enforces <c>omnichannel.conversation.read</c> and replies with the typed packet carrying <c>Forbidden</c>.
 /// Search text and phone numbers are never logged.
@@ -59,6 +59,29 @@ public sealed class OmnichannelInboxHandlers
                 {
                     reply.Contact = OmnichannelWireMapper.ToWire(state.Contact);
                 }
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x40F0</c>. Reads the other contacts with the phone number of a contact.</summary>
+    [PacketOpcode(OmnichannelOpCode.ListPhoneDuplicates)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(60, 10)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleListPhoneDuplicatesAsync(IPacketContext<ListPhoneDuplicates> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid contactId = context.Packet.ContactId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, contactId),
+            static (rc, state, ct) => state._service.ListPhoneDuplicatesAsync(rc, state.contactId, ct),
+            static (ListPhoneDuplicatesReply reply, PhoneDuplicatesResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.Duplicates = OmnichannelWireMapper.ToWire(state.Duplicates);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

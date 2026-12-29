@@ -326,6 +326,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.ChannelOpened += roomId => this.Navigation.IsCrmSection
             ? this.ShowAndSelectRoomAsync(roomId)
             : _sections!.OpenCustomerChannelAsync(roomId);
+        this.CustomerInfo.DuplicateOpened += this.OpenCustomerConversationAsync;
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.PermissionsChanged += () =>
         {

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -112,6 +113,17 @@ internal sealed class ChannelContactSessionService
 
         // A merge while the request was out: this is the phone of the contact the conversation had before.
         return moved ? (OpStatus.Conflict, string.Empty) : (OpStatus.Ok, phone);
+    }
+
+    /// <summary>The other customers with a contact's phone number; none when the server gave no answer.</summary>
+    public async Task<IReadOnlyList<PhoneDuplicateItem>> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
+    {
+        ListPhoneDuplicatesOutcome outcome = await SocketCallGuard.OutcomeAsync(
+            () => _socket.ListPhoneDuplicatesAsync(contactId, ct),
+            new ListPhoneDuplicatesOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
+        return outcome.Status == OpStatus.Ok
+            ? [.. outcome.Duplicates.Select(static d => new PhoneDuplicateItem(d.ContactId, d.DisplayName, d.ConversationId, d.ChannelAccountId, d.ChannelKind))]
+            : [];
     }
 
     /// <summary>Applies a contact push to every room of that contact: write, persist, raise, in that order.</summary>

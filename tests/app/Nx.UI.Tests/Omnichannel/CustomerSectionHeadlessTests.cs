@@ -24,6 +24,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Views.Customers;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -49,6 +50,11 @@ public sealed class CustomerSectionHeadlessTests
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly FakeCustomerCareClient _care = new();
     private readonly LocalizationService _loc = new();
+
+    // Set by a test that wants the customers to have a number that others have too.
+    private string _phone = string.Empty;
+    private PhoneDuplicateItem[] _sameNumber = [];
+    private IWorkspaceSession? _session;
 
     [Fact]
     public Task TheChipsAndTheRows_ShowTheirTexts_AndSayThem() => this.ShowAsync(320, async (vm, window, view) =>
@@ -128,6 +134,93 @@ public sealed class CustomerSectionHeadlessTests
         Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
         await Task.CompletedTask.ConfigureAwait(true);
     });
+
+    [Theory]
+    [InlineData("desktop", 1100, false)]
+    [InlineData("phone390", 390, true)]
+    public Task TheRecord_SaysTheSameNumber_AndItsButtonOpensTheMergePanelThere(string device, int width, bool compact)
+    {
+        this._phone = "0900000123";
+        this._sameNumber =
+        [
+            new(s_minh, "Nguyễn Thị Hồng Nhung (phụ huynh bé An)", s_minhRoom, Guid.CreateVersion7(), ChannelKind.FacebookPage),
+            new(Guid.CreateVersion7(), "Trần Văn Bình", Guid.CreateVersion7(), Guid.CreateVersion7(), ChannelKind.ZaloPersonal),
+        ];
+        return this.ShowAsync(width, async (vm, window, view) =>
+        {
+            // The record is not the details pane: whether that one is open says nothing here.
+            vm.Navigation.IsDetailsPaneOpen = false;
+            vm.Navigation.IsCompactLayout = compact;
+            vm.Customers.ShowListCommand.Execute(null);
+            window.SetRenderScaling(2);
+            Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
+            window.Styles.Add(new StyleInclude(styles) { Source = styles });
+            Dispatcher.UIThread.RunJobs();
+
+            Tap(window, Items(view)[0]);
+            CustomerRecordView record = view.GetVisualDescendants().OfType<CustomerRecordView>().Single();
+            PhoneDuplicateLineView line = record.GetVisualDescendants().OfType<PhoneDuplicateLineView>().Single();
+            Button merge = Find<Button>(line, "PhoneDuplicateMergeButton");
+            line.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(merge.IsEffectivelyVisible);
+            Assert.Equal("Trùng số với 2 khách", Find<TextBlock>(line, "PhoneDuplicateCountText").Text);
+            Assert.True(!compact || merge.Bounds.Height >= 44);
+            Assert.True(Find<Border>(merge, "PhoneDuplicateMergePill").Bounds.Height < 34);
+            ViewPictures.Save(window, $"{device}-record-hint");
+
+            Press(window, merge);
+            Dispatcher.UIThread.RunJobs();
+
+            Border panel = Find<Border>(record, "CustomerMergePanel");
+            Assert.True(panel.IsEffectivelyVisible);
+            Assert.Equal(2, panel.GetVisualDescendants().OfType<CheckBox>().Count(static c => c.IsChecked == true));
+            ScrollViewer scroll = Find<ScrollViewer>(record, "CustomerRecordScroll");
+            double top = panel.TranslatePoint(default, scroll)!.Value.Y;
+            Assert.True(top >= -1 && top < scroll.Bounds.Height - 44, $"panel top {top} of {scroll.Bounds.Height}");
+            ViewPictures.Save(window, $"{device}-record-merge");
+
+            // Each time the record comes on screen the question is asked: opened again, and come back to.
+            vm.CustomerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
+            // Closed with its button, as a member does: two presses on one card with none between are a double tap.
+            Tap(window, Find<Button>(record, compact ? "CustomerRecordBackButton" : "CustomerRecordCloseButton"));
+            Assert.False(vm.Customers.Record.IsOpen);
+            this._session!.ClearReceivedCalls();
+            Tap(window, Items(view)[0]);
+            Assert.True(vm.Customers.Record.IsOpen);
+            _ = this._session!.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
+
+            vm.Navigation.IsMobileDetailsOpen = false;
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            vm.Navigation.IsDetailsPaneOpen = false;
+            Dispatcher.UIThread.RunJobs();
+            this._session!.ClearReceivedCalls();
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+            _ = this._session!.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    [Fact]
+    public Task TheNameOnTheRecordsLine_OpensThatConversationInTheInbox()
+    {
+        this._phone = "0900000123";
+        this._sameNumber = [new(s_minh, "Minh", s_minhRoom, Guid.CreateVersion7(), ChannelKind.ZaloPersonal)];
+        return this.ShowAsync(1100, async (vm, window, view) =>
+        {
+            Tap(window, Items(view)[0]);
+            PhoneDuplicateLineView line = view.GetVisualDescendants().OfType<PhoneDuplicateLineView>().Single();
+
+            Press(window, Find<Button>(line, "PhoneDuplicateOpenButton"));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
+            Assert.Equal(s_minhRoom, vm.Room.ActiveRoomId);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
 
     [Fact]
     public Task Enter_OpensTheFocusedRow() => this.ShowAsync(320, async (vm, window, view) =>
@@ -741,6 +834,7 @@ public sealed class CustomerSectionHeadlessTests
                     ExternalChannel = ChannelKind.ZaloPersonal,
                     Title = c.Item2,
                     ChannelContactId = c.Item1,
+                    CustomerHandle = this._phone,
                     LastSeq = 1,
                     LastActivityAtUtc = s_now,
                 }),
@@ -751,7 +845,14 @@ public sealed class CustomerSectionHeadlessTests
                 rooms.FirstOrDefault(r => r.RoomId == call.Arg<Guid>()) is { } found
                     ? (Nx.Contracts.Common.OpStatus.Ok, (ConversationRoomItem?)found)
                     : (Nx.Contracts.Common.OpStatus.NotFound, null)));
+            this._session = session;
             _ = session.CustomerCareClient.Returns(this._care);
+            _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult((Nx.Contracts.Common.OpStatus.Ok, this._phone)));
+            _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(this._sameNumber));
+            _ = session.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
             WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))
             {
