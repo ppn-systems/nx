@@ -179,6 +179,24 @@ public sealed class CustomerExportTests
         });
 
     [Fact]
+    public Task ARightTakenWhileConnected_RemovesTheEntry_AndClosesTheConfirmation()
+        => RunAsync(false, [Permission], async stage =>
+        {
+            await stage.OpenCustomerAsync(s_customer).ConfigureAwait(true);
+            stage.ChooseEntry();
+            Assert.True(stage.Export.IsOpen);
+
+            stage.SetPermissions([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+
+            Assert.False(stage.Export.IsOpen);
+            Assert.False(stage.More.IsVisible);
+
+            stage.SetPermissions([OmnichannelPermissions.Read, OmnichannelPermissions.Handle, Permission]);
+
+            Assert.True(stage.More.IsVisible);
+        });
+
+    [Fact]
     public Task AColleaguesRoom_OffersNoExport_AndLeavingACustomerForItClosesTheConfirmation()
         => RunAsync(false, [Permission], async stage =>
         {
@@ -270,7 +288,7 @@ public sealed class CustomerExportTests
                     try
                     {
                         Dispatcher.UIThread.RunJobs();
-                        await test(new Stage(h.Socket.Compliance, localization, shell.ActiveWorkspace!, view, window)).ConfigureAwait(true);
+                        await test(new Stage(h, h.Socket.Compliance, localization, shell.ActiveWorkspace!, view, window)).ConfigureAwait(true);
                     }
                     finally
                     {
@@ -315,7 +333,7 @@ public sealed class CustomerExportTests
         return h;
     }
 
-    private sealed record Stage(IComplianceSocketClient Compliance, LocalizationService Localization, WorkspaceViewModel Workspace, WorkspaceView View, Window Window)
+    private sealed record Stage(SessionHarness Harness, IComplianceSocketClient Compliance, LocalizationService Localization, WorkspaceViewModel Workspace, WorkspaceView View, Window Window)
     {
         public CustomerExportViewModel Export => this.Workspace.CustomerInfo.Export;
 
@@ -328,6 +346,12 @@ public sealed class CustomerExportTests
         public T Named<T>(string name)
             where T : Control
             => this.DialogView.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+        public void SetPermissions(string[] nodes)
+        {
+            this.Harness.PushMemberPermissions(nodes);
+            Dispatcher.UIThread.RunJobs();
+        }
 
         public async Task OpenCustomerAsync(Guid conversationId)
         {

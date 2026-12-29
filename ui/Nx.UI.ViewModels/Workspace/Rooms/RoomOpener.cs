@@ -68,7 +68,11 @@ internal sealed class RoomOpener : IDisposable
     /// <summary>A room was chosen, or the first load is done: nothing opens one by itself after this.</summary>
     public void MarkFirstLoadDone() => _firstLoadDone = true;
 
-    public async Task SelectAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
+    /// <summary>
+    /// Opens a conversation. With <paramref name="onScreen"/> false only its panels are wanted: no screen is pushed and
+    /// no row of the list is selected.
+    /// </summary>
+    public async Task SelectAsync(Guid roomId, bool cacheOnly, CancellationToken ct, bool onScreen = true)
     {
         bool opensFromNothing = _room.ActiveRoomId == Guid.Empty;
 
@@ -108,9 +112,12 @@ internal sealed class RoomOpener : IDisposable
         _openedFromCacheOnly = cacheOnly ? roomId : Guid.Empty;
         _timeline.IsAtBottom = true;
         _timeline.FloatingNewMessageCount = 0;
-        _navigation.IsMobileConversationOpen = true;
+        if (onScreen)
+        {
+            _navigation.IsMobileConversationOpen = true;
+            _list.Select(roomId);
+        }
 
-        _list.Select(roomId);
         bool scrolled = false;
 
         // A room held already is on screen at once, its members' part of the rows following. One still to be read shows
@@ -241,8 +248,8 @@ internal sealed class RoomOpener : IDisposable
         }
 
         await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
-        // Left meanwhile: it is not on screen, so it is neither marked read nor unmarked.
-        if (_room.ActiveRoomId != roomId)
+        // Left meanwhile, or opened for its panels alone: it is not on screen, so it is neither marked read nor unmarked.
+        if (!onScreen || _room.ActiveRoomId != roomId)
         {
             return;
         }

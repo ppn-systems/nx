@@ -528,6 +528,42 @@ public sealed class SectionSwitchTests
         }
     }
 
+    // A record of the customers section holds the conversation open off screen; a tap on its notification must open
+    // it as any other, so that it is read.
+    [Fact]
+    public async Task ATappedPush_ForTheConversationOfTheOpenRecord_OpensAndReadsIt()
+    {
+        FakeCustomerCareClient care = new();
+        Guid contact = Guid.CreateVersion7();
+        care.Customers.Add(new CustomerListEntry(
+            "Lan", Customer(2), ChannelKind.ZaloPersonal, [], Deal: null, Task: null, new CustomerListKey(contact, false, 0)));
+        SectionScene scene = await StartAsync(arrange: s =>
+        {
+            _ = s.Session.CustomerCareClient.Returns(care);
+            _ = s.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+            Hold(s, Customer(2), static r => r with { LastSeq = 3, LastReadSeq = 2, UnreadCount = 1, IsMarkedUnread = true, ChannelContactId = Guid.CreateVersion7() });
+        }).ConfigureAwait(true);
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+        await using (scene.ConfigureAwait(true))
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.Customers.ShowListCommand.Execute(null);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+            vm.Customers.OpenCommand.Execute(Assert.Single(vm.Customers.Rows));
+            Assert.Equal(Customer(2), vm.Room.ActiveRoomId);
+            _ = await scene.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.DidNotReceive().SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            await shell.OpenPushTargetAsync(new ConversationPushTarget(scene.Session.Account.OrganizationId, Customer(2))).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
+            _ = await scene.Session.Received().MarkReadAsync(Customer(2), 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
     [Fact]
     public async Task ARowPickedBeforeTheConversationCame_Stays()
     {

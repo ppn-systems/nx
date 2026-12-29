@@ -14,7 +14,7 @@ description: >-
 
 ## Owner decisions for the portal (D12, complete)
 
-- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies, agent availability (who can receive customers), customer-care and sales figures, the steps of a deal, administration of chat rooms, storage use, and the organization's profile with announcements (amended 2026-12-29). None of them shows a message, a contact, a deal of one customer or a conversation's content.
+- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies, agent availability (who can receive customers), customer-care and sales figures, the steps of a deal, administration of chat rooms, storage use, the organization's profile with announcements, and the CRM: customers in care with their deals and tasks (amended 2026-12-29). It never shows a message or a conversation's content, and shows a contact only in the CRM.
 - It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://`.
 - Server key trust: when `Server:PublicKeyHex` is configured it is used and takes precedence. When it is absent, the user confirms the key through the same TOFU flow as the Avalonia app: warning, probe with `AllowTofu = true` and `PersistTofuKey = false` through `ServerProbeClient`, the same fingerprint format, user confirmation, then pinned with `AllowTofu = false`.
 - A confirmed key is kept in browser storage keyed by server. A later change of that key is a hard mismatch error, never a new prompt, unless the user explicitly forgets the server.
@@ -23,7 +23,8 @@ description: >-
 
 ## Rules that follow from them
 
-- No `HttpClient`, no chat, message or contact data, not even "just a preview".
+- No `HttpClient`, no chat or message data, not even "just a preview". Contact data only in the CRM (`Customers`, `CustomerRecord`, `Tasks`).
+- The CRM keeps nothing of a customer in a browser store, a page title, an address or the console; its filters are in the address as ids and keywords only. Leaving the page, locking, signing out and losing `omnichannel.conversation.read` drop it from memory. A phone number is on the record only, masked until asked for. Without `omnichannel.conversation.handle` the CRM shows no control the server would refuse.
 - A malformed configured key shows a configuration error and opens no connection. It never falls back to TOFU. A configured key applies to the configured server only; a typed server always takes the confirmation path.
 - Only these are stored in the browser: the per-server vault entry, the typed server address, the device id, the confirmed server key, the chosen language and the chosen theme (`nx.admin.theme`, only `light` or `dark`; owner request 2026-12-29). The vault entry is in `localStorage` when the user chose to be remembered, otherwise `sessionStorage`; the rest is in `localStorage`. Never a password, a permission list, a cookie, IndexedDB or a service-worker cache of data.
 - **Token rotation happens only inside the browser lock, after re-reading the vault**, never from a token held in memory. Two tabs would otherwise invalidate each other. The logic is in `AdminSession` and its restorer.

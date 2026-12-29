@@ -170,7 +170,7 @@
   <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Mention everyone</value></data>
   <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Use @all to notify everyone in a room.</value></data>
   <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>See customer conversations</value></data>
-  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>See the Zalo and Messenger customer inbox.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>See the Zalo and Messenger customer inbox. Opens the admin portal to see customers in care, their deals and tasks.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to customers</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Reply and react in conversations assigned to you (or take an unassigned one, if the channel allows it) and recall messages you sent. Tag, and edit and merge customer contacts, not only in assigned conversations.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Assign conversations</value></data>
@@ -190,7 +190,7 @@
   <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Read the audit log</value></data>
   <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>See the log of administrative and security actions.</value></data>
   <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Export personal data</value></data>
-  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, or of a sender in a Zalo group, on request. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, a customer, or a sender in a Zalo group, on request.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
   <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only in a role of priority 200 or higher.</value></data>
@@ -1286,7 +1286,7 @@
   <data name="Audit_Detail_sessionIdleDays" xml:space="preserve"><value>Days without use</value></data>
   <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Days a sign-in lasts at most</value></data>
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Devices per person</value></data>
-  <data name="Nav_Statistics" xml:space="preserve"><value>Statistics</value></data>
+  <data name="Nav_Statistics" xml:space="preserve"><value>Figures</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Customer-care statistics</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone or typed in the page's own inbox are in the totals but count for no member. On a Facebook Page, automatic replies and messages sent by other apps are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>You may not see the statistics. Ask an administrator for the permission “See customer-care statistics”.</value></data>
@@ -1448,7 +1448,7 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Sales steps</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Steps</value></data>
   <data name="DealStages_Title" xml:space="preserve"><value>Sales steps</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Ordered and Not bought are always there.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>{0} of {1} steps in use.</value></data>
@@ -1491,4 +1491,78 @@
   <data name="Dsr_Kind_ContactExport" xml:space="preserve">
     <value>Customer data export</value>
   </data>
+  <data name="Nav_Area_Crm" xml:space="preserve"><value>CRM</value></data>
+  <data name="Nav_Customers" xml:space="preserve"><value>Customers</value></data>
+  <data name="Nav_Tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="Crm_View" xml:space="preserve"><value>View</value></data>
+  <data name="Crm_Board" xml:space="preserve"><value>Board</value></data>
+  <data name="Crm_List" xml:space="preserve"><value>List</value></data>
+  <data name="Crm_Filter" xml:space="preserve"><value>Filter customers</value></data>
+  <data name="Crm_Filter_All" xml:space="preserve"><value>All</value></data>
+  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Crm_Filter_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Crm_Filter_None" xml:space="preserve"><value>No task</value></data>
+  <data name="Crm_Step" xml:space="preserve"><value>Step</value></data>
+  <data name="Crm_AllSteps" xml:space="preserve"><value>All steps</value></data>
+  <data name="Crm_Mine" xml:space="preserve"><value>Only mine</value></data>
+  <data name="Crm_MoveName" xml:space="preserve"><value>Move {0} to another step</value></data>
+  <data name="Crm_MoveTo" xml:space="preserve"><value>Move to {0}</value></data>
+  <data name="Crm_WithoutStep" xml:space="preserve"><value>{0} with a task and no step</value></data>
+  <data name="Crm_Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="Crm_NextTask" xml:space="preserve"><value>Next task</value></data>
+  <data name="Crm_Channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="Crm_Assignee" xml:space="preserve"><value>In charge</value></data>
+  <data name="Crm_Empty" xml:space="preserve"><value>No customer in care</value></data>
+  <data name="Crm_More" xml:space="preserve"><value>Load more</value></data>
+  <data name="Crm_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Crm_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Crm_Later" xml:space="preserve"><value>Later</value></data>
+  <data name="Crm_NoTasks" xml:space="preserve"><value>You have no tasks</value></data>
+  <data name="Crm_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Crm_DoneName" xml:space="preserve"><value>Done with the task for {0}</value></data>
+  <data name="Crm_Reschedule" xml:space="preserve"><value>Change time</value></data>
+  <data name="Crm_RescheduleName" xml:space="preserve"><value>Change the time of the task for {0}</value></data>
+  <data name="Crm_Due" xml:space="preserve"><value>Date and time</value></data>
+  <data name="Crm_Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Crm_ShowPhone" xml:space="preserve"><value>Show number</value></data>
+  <data name="Crm_Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Crm_Care" xml:space="preserve"><value>Customer care</value></data>
+  <data name="Crm_Need" xml:space="preserve"><value>Need</value></data>
+  <data name="Crm_Amount" xml:space="preserve"><value>Expected value</value></data>
+  <data name="Crm_WonAmount" xml:space="preserve"><value>Order value</value></data>
+  <data name="Crm_Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Crm_LostWhy" xml:space="preserve"><value>Why not bought</value></data>
+  <data name="Crm_Won" xml:space="preserve"><value>Ordered</value></data>
+  <data name="Crm_Lost" xml:space="preserve"><value>Not bought</value></data>
+  <data name="Crm_Start" xml:space="preserve"><value>Start caring</value></data>
+  <data name="Crm_NoDeal" xml:space="preserve"><value>No open deal</value></data>
+  <data name="Crm_NoTask" xml:space="preserve"><value>No task set</value></data>
+  <data name="Crm_CancelTask" xml:space="preserve"><value>Cancel task</value></data>
+  <data name="Crm_NewTask" xml:space="preserve"><value>Add task</value></data>
+  <data name="Crm_History" xml:space="preserve"><value>History</value></data>
+  <data name="Crm_Reopen" xml:space="preserve"><value>Reopen</value></data>
+  <data name="Crm_TaskKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Crm_Note" xml:space="preserve"><value>Note</value></data>
+  <data name="Crm_Me" xml:space="preserve"><value>Me</value></data>
+  <data name="Crm_ChooseMember" xml:space="preserve"><value>Give to a colleague</value></data>
+  <data name="Crm_Kind_Message" xml:space="preserve"><value>Message</value></data>
+  <data name="Crm_Kind_Call" xml:space="preserve"><value>Call</value></data>
+  <data name="Crm_Kind_Meet" xml:space="preserve"><value>Meet</value></data>
+  <data name="Crm_Kind_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="Crm_Reason_Price" xml:space="preserve"><value>Price</value></data>
+  <data name="Crm_Reason_NotNow" xml:space="preserve"><value>Not needed yet</value></data>
+  <data name="Crm_Reason_Elsewhere" xml:space="preserve"><value>Bought elsewhere</value></data>
+  <data name="Crm_Reason_NoAnswer" xml:space="preserve"><value>No answer</value></data>
+  <data name="Crm_Reason_Other" xml:space="preserve"><value>Other reason</value></data>
+  <data name="Crm_Reason_Merged" xml:space="preserve"><value>Customers merged</value></data>
+  <data name="Crm_Error_Stale" xml:space="preserve"><value>Someone just changed this, check it again</value></data>
+  <data name="Crm_Error_Need" xml:space="preserve"><value>A need has at most 200 characters</value></data>
+  <data name="Crm_Error_Note" xml:space="preserve"><value>A note has at most 200 characters</value></data>
+  <data name="Crm_Error_Amount" xml:space="preserve"><value>An amount is whole đồng, at most 13 digits</value></data>
+  <data name="Crm_Error_Due" xml:space="preserve"><value>Choose a time ahead, within 2 years</value></data>
+  <data name="Toast_TaskDone" xml:space="preserve"><value>Task done</value></data>
+  <data name="Toast_TaskMoved" xml:space="preserve"><value>Time changed</value></data>
+  <data name="Toast_TaskSaved" xml:space="preserve"><value>Task saved</value></data>
+  <data name="Toast_DealWon" xml:space="preserve"><value>Marked as ordered</value></data>
+  <data name="Toast_DealLost" xml:space="preserve"><value>Marked as not bought</value></data>
 </root>

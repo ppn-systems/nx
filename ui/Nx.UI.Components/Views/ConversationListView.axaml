@@ -8,9 +8,9 @@
              x:Class="Nx.UI.Components.Views.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
             <Border Classes="field-frame" Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
                     BorderThickness="1"
@@ -256,7 +256,8 @@
         </Grid>
 
         <!-- Zalo-Style Compact Filter Bar: All | Unread ... Labels v | ... -->
-        <Border Grid.Row="1"
+        <Border Grid.Row="2"
+               
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="12,0,8,0">
@@ -491,7 +492,7 @@
         </Border>
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
-        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto,*,Auto">
             <views:AgentStatusRowView Grid.Row="0" />
 
             <!-- Manager notice: channel accounts that need to be signed in again; never dismissable -->
@@ -1021,7 +1022,7 @@
 
         <!-- Compact layout with no conversation on screen: the error of an action taken here -->
         <Border x:Name="ListErrorStrip"
-                Grid.Row="3"
+                Grid.Row="4"
                 IsVisible="{Binding CustomerInfo.IsListErrorVisible}"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"

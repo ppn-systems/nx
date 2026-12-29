@@ -10,8 +10,8 @@
             <!-- Card 1: Identity Header + Quick Actions (+ Omnichannel section) -->
             <details:IdentityCardView />
 
-            <!-- Sales care of a single customer: step, next task, need and outcome -->
-            <details:CustomerCareCardView IsVisible="{Binding CustomerCare.IsVisible}" />
+            <!-- Sales care of a single customer: one line, the rest is in the customers section -->
+            <details:CustomerCareLineView IsVisible="{Binding CustomerCare.IsVisible}" />
 
             <!-- Omnichannel CRM Cards (Customer Channels & Multi-Agent Assignee) -->
             <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}" Spacing="5">

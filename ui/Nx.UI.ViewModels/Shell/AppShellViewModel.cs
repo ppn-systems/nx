@@ -209,7 +209,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.CaptureScreenAsync,
             _toasts.NotifyDueReminder,
             _toasts.NotifyDueTask,
-            _pictures);
+            _pictures,
+            (scopeKey, board) => this.Settings.RememberCustomerView(scopeKey, board));
     }
 
     // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While
@@ -674,6 +675,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         // Before the sign-out is waited for: the dialog closes at once.
         this.Profile.ForgetAccount(scopeKey);
+        if (endedByServer)
+        {
+            this.Settings.ForgetCustomerView(scopeKey);
+        }
 
         // Read before the scope goes. A single account that ends leaves the screen as it always did.
         WorkspaceViewModel? ended = null;

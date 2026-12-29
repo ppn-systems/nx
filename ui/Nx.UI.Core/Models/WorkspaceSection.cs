@@ -19,4 +19,7 @@ public enum WorkspaceSection
 
     /// <summary>Mobile personal account and workspace settings hub.</summary>
     PersonalMe = 3,
+
+    /// <summary>The customers in care: the board, the list and the record of a customer.</summary>
+    Crm = 4,
 }

@@ -18,6 +18,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Connection;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Customers;
 using Nx.UI.ViewModels.Workspace.Loading;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Refresh;
@@ -217,6 +218,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _stageCatalog.Changed += this.ReadRowsOnArchivedStep;
         _customerMarks = new CustomerListMarks(_stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
         this.ConversationList.CustomerMarks = _customerMarks;
+        HashSet<Guid> customerWrites = [];
         this.CustomerCare = new CustomerCareViewModel(
             _session,
             _dispatcher,
@@ -224,7 +226,48 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             this.Room,
             _stageCatalog,
+            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            customerWrites);
+        CustomerRecordViewModel record = new(
+            this.Navigation,
+            _loc,
+            this.OpenBehindRecordAsync,
+            this.OpenCustomerConversationAsync,
+            () =>
+            {
+                // The record shows the whole card, also when it was folded beside a conversation.
+                this.Room.DetailsDrawer.IsCareExpanded = true;
+                this.CustomerCare.Follow();
+            },
+            () => this.Room.ActiveRoomId);
+        this.Room.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId))
+            {
+                record.ShowReady();
+            }
+        };
+        this.CustomerCare.RecordCustomer = () => record.Shown;
+        this.Customers = new CustomerListViewModel(
+            _session,
+            _dispatcher,
+            _loc,
+            _time,
+            this.Navigation,
+            _stageCatalog,
+            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            _cache.FindRoom,
+            record,
+            this.RequestAvatar,
+            this.ActionBanner.Show,
+            customerWrites);
+        this.CustomerDue = new CustomerDueBadge(
+            _session,
+            _dispatcher,
+            _loc,
+            _time,
             () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        this.CustomerDue.Reload();
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
         {
@@ -266,12 +309,23 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _cache.RoomList.Gone += roomId => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(roomId, new HashSet<Guid>(), IsWholeRoom: true));
         this.Room.HistoryCleared += room => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(room.RoomId, new HashSet<Guid>(), room.LastSeq));
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
-        this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
+        // From a record, another channel of the customer is written to in the inbox.
+        this.CustomerInfo.ChannelOpened += roomId => this.Navigation.IsCrmSection
+            ? this.ShowAndSelectRoomAsync(roomId)
+            : _sections!.OpenCustomerChannelAsync(roomId);
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.PermissionsChanged += () =>
         {
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
+            this.CustomerDue.Reload();
+            this.Customers.OnPermissionsChanged();
+
+            // Without the right the section is not there, so it is left.
+            if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
+            {
+                _ = _sections!.SwitchAsync(WorkspaceSection.InternalChat);
+            }
         };
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
@@ -317,9 +371,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.WireDangerConfirmation();
         this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
-        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass);
+        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass, this.Customers.OnConversationGone);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
-        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
+        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, this.Customers.OnAccessChanged);
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
@@ -335,12 +389,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
+                this.Customers.ShowDisconnected();
             },
             ct =>
             {
                 this.MessageTimeline.RetryFailedMedia();
                 _stageCatalog.Reload();
                 this.CustomerCare.Reload();
+                this.CustomerDue.Reload();
+                this.Customers.Reload();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;
@@ -377,6 +434,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>The sales care card of the open customer.</summary>
     public CustomerCareViewModel CustomerCare { get; }
+
+    /// <summary>The customers in care, the second view of the omnichannel section.</summary>
+    public CustomerListViewModel Customers { get; }
+
+    /// <summary>The number on the tab of the customers section.</summary>
+    public CustomerDueBadge CustomerDue { get; }
 
     /// <summary>The sidebar conversation list.</summary>
     public ConversationListViewModel ConversationList { get; }
@@ -428,6 +491,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
+        this.Customers.RememberView(preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null);
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
@@ -511,6 +575,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
+        this.Customers.Dispose();
+        this.CustomerDue.Dispose();
         _customerMarks.Dispose();
         _stageCatalog.Dispose();
         this.Room.GroupParticipants.Dispose();
@@ -535,6 +601,54 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             this.RefreshConversationList();
         }
+    }
+
+    // The panels of a record are those of its conversation, which is opened without being shown.
+    private async Task OpenBehindRecordAsync(Guid roomId)
+    {
+        if (this.Room.ActiveRoomId == roomId)
+        {
+            return;
+        }
+
+        if (_cache.FindRoom(roomId) is null)
+        {
+            (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
+            if (_disposed || this.Customers.Record.Shown?.ConversationId != roomId)
+            {
+                return;
+            }
+
+            if (room is null)
+            {
+                string key = status is OpStatus.NotFound or OpStatus.Forbidden ? "ConversationGoneNotice" : "ConversationOpenFailedNotice";
+                this.ActionBanner.Show(_loc.Get(key));
+                return;
+            }
+
+            if (_cache.FindRoom(roomId) is null)
+            {
+                _cache.UpsertRoom(room);
+                this.RefreshConversationList();
+            }
+        }
+
+        await _opener.SelectAsync(roomId, cacheOnly: false, CancellationToken.None, onScreen: false).ConfigureAwait(true);
+        this.CustomerCare.Follow();
+    }
+
+    /// <summary>Opens the record of the open conversation's customer in the customers section.</summary>
+    [RelayCommand]
+    private async Task OpenCustomerRecordAsync()
+    {
+        if (this.Room.CurrentRoom is not { } room || room.ChannelContactId == Guid.Empty || !this.Customers.IsAvailable)
+        {
+            return;
+        }
+
+        (Guid contact, Guid roomId, string name) = (room.ChannelContactId, room.RoomId, room.Title);
+        await _sections.SwitchAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+        this.Customers.Record.Open(contact, roomId, name);
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();

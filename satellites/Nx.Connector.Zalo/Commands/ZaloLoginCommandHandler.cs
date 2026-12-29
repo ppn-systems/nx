@@ -142,7 +142,16 @@ internal sealed class ZaloLoginCommandHandler
                     case ZaloLoginStatus.Failed:
                     case ZaloLoginStatus.NotFound:
                     default:
-                        // The library names no cause: look at the proxy to tell its failure from a refusal.
+                        // The operator has no other trace of why the scan came to nothing. The failure holds codes and type names, no text.
+                        _logger.LoginRefused(
+                            command.Id,
+                            state.Status,
+                            state.Failure?.Step,
+                            state.Failure?.ErrorCode,
+                            state.Failure?.HttpStatus,
+                            state.Failure?.ErrorType);
+
+                        // The library does not tell a broken proxy from a refusal: look at the proxy itself.
                         string? cause = state.Status == ZaloLoginStatus.Failed && proxy is not null && !await IsWorkingAsync(proxy, cts.Token).ConfigureAwait(false)
                             ? ZaloProxyUnavailableException.Reason
                             : null;

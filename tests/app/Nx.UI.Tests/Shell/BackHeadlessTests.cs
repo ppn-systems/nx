@@ -396,6 +396,21 @@ public sealed class BackHeadlessTests
         });
 
     [Fact]
+    public Task ASearchHiddenBehindTheCustomerList_IsNoLayer()
+        => RunAsync(Phone, scene =>
+        {
+            scene.SwitchTo(WorkspaceSection.Omnichannel);
+            scene.Vm.ConversationList.SearchQuery = "an";
+            scene.SwitchTo(WorkspaceSection.Crm);
+            Assert.True(scene.Vm.Customers.IsShown);
+
+            _ = scene.Back();
+
+            Assert.Equal("an", scene.Vm.ConversationList.SearchQuery);
+            Assert.Equal(WorkspaceSection.InternalChat, scene.Vm.Navigation.ActiveSection);
+        });
+
+    [Fact]
     public Task AFilterOfTheChats_IsNoLayerOnAnotherTab()
         => RunAsync(Phone, scene =>
         {

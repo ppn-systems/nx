@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Nx.UI.Core.Models;
 
@@ -19,10 +20,11 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnMemberPermissionsPush(string[] nodes)
     {
-        bool manages = GrantsOrganizationSettings(nodes);
-        if (manages != _canManageOrganizationProfile)
+        // A right given or taken while connected counts at once, not at the next sign-in. After a sign-in the account holds them already.
+        if (!this.Account.EffectivePermissions.SetEquals(nodes))
         {
-            _canManageOrganizationProfile = manages;
+            this.Account = this.Account with { EffectivePermissions = new HashSet<string>(nodes, StringComparer.OrdinalIgnoreCase) };
+            _canManageOrganizationProfile = GrantsOrganizationSettings(nodes);
             this.OrganizationProfileChanged?.Invoke();
         }
 

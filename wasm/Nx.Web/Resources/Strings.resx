@@ -170,7 +170,7 @@
   <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Nhắc tất cả</value></data>
   <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Dùng @all để báo cho mọi người trong phòng.</value></data>
   <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>Xem hội thoại khách hàng</value></data>
-  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc, đơn và việc của họ.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời khách hàng</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời, thả cảm xúc ở hội thoại được giao cho mình (hoặc nhận hội thoại chưa ai nhận, nếu kênh cho phép) và thu hồi tin mình đã gửi. Gắn thẻ, sửa và gộp liên hệ khách không chỉ ở hội thoại được giao.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Phân công hội thoại</value></data>
@@ -190,7 +190,7 @@
   <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký hoạt động</value></data>
   <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký các thao tác quản trị và bảo mật.</value></data>
   <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân</value></data>
-  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân của một thành viên, hoặc của một người gửi trong nhóm Zalo, khi có yêu cầu. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân của một thành viên, một khách hàng, hoặc một người gửi trong nhóm Zalo, khi có yêu cầu.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Đưa dữ liệu cá nhân của người khác ra khỏi hệ thống.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
   <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Xóa vĩnh viễn dữ liệu cá nhân của một thành viên, liên hệ khách hoặc người gửi trong nhóm Zalo. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
@@ -1286,7 +1286,7 @@
   <data name="Audit_Detail_sessionIdleDays" xml:space="preserve"><value>Số ngày không dùng</value></data>
   <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Số ngày tối đa của một lần đăng nhập</value></data>
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Số thiết bị mỗi người</value></data>
-  <data name="Nav_Statistics" xml:space="preserve"><value>Thống kê</value></data>
+  <data name="Nav_Statistics" xml:space="preserve"><value>Số liệu</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Thống kê chăm sóc khách hàng</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại hoặc gõ thẳng trong hộp thư riêng của trang được tính vào tổng nhưng không tính cho nhân viên nào. Trên Facebook Page, tin trả lời tự động và tin do ứng dụng khác gửi thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>Bạn không có quyền xem thống kê. Hãy nhờ quản trị viên cấp quyền “Xem thống kê chăm sóc khách hàng”.</value></data>
@@ -1448,7 +1448,7 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>đã sửa một thông báo</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Kết thúc hoặc thu hồi thông báo</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>đã kết thúc hoặc thu hồi một thông báo</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Bước bán hàng</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Các bước</value></data>
   <data name="DealStages_Title" xml:space="preserve"><value>Bước bán hàng</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Có đơn và Không mua luôn có sẵn.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>Đang dùng {0}/{1} bước.</value></data>
@@ -1491,4 +1491,78 @@
   <data name="Dsr_Kind_ContactExport" xml:space="preserve">
     <value>Xuất dữ liệu khách hàng</value>
   </data>
+  <data name="Nav_Area_Crm" xml:space="preserve"><value>CRM</value></data>
+  <data name="Nav_Customers" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Nav_Tasks" xml:space="preserve"><value>Việc cần làm</value></data>
+  <data name="Crm_View" xml:space="preserve"><value>Cách xem</value></data>
+  <data name="Crm_Board" xml:space="preserve"><value>Bảng</value></data>
+  <data name="Crm_List" xml:space="preserve"><value>Danh sách</value></data>
+  <data name="Crm_Filter" xml:space="preserve"><value>Lọc khách hàng</value></data>
+  <data name="Crm_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hẹn</value></data>
+  <data name="Crm_Filter_Today" xml:space="preserve"><value>Hôm nay</value></data>
+  <data name="Crm_Filter_None" xml:space="preserve"><value>Chưa hẹn</value></data>
+  <data name="Crm_Step" xml:space="preserve"><value>Bước</value></data>
+  <data name="Crm_AllSteps" xml:space="preserve"><value>Mọi bước</value></data>
+  <data name="Crm_Mine" xml:space="preserve"><value>Chỉ của tôi</value></data>
+  <data name="Crm_MoveName" xml:space="preserve"><value>Chuyển bước cho {0}</value></data>
+  <data name="Crm_MoveTo" xml:space="preserve"><value>Chuyển sang {0}</value></data>
+  <data name="Crm_WithoutStep" xml:space="preserve"><value>{0} khách chỉ có việc, chưa có bước</value></data>
+  <data name="Crm_Customer" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Crm_NextTask" xml:space="preserve"><value>Việc tiếp theo</value></data>
+  <data name="Crm_Channel" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Crm_Assignee" xml:space="preserve"><value>Người phụ trách</value></data>
+  <data name="Crm_Empty" xml:space="preserve"><value>Chưa có khách nào đang chăm sóc</value></data>
+  <data name="Crm_More" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Crm_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Crm_Today" xml:space="preserve"><value>Hôm nay</value></data>
+  <data name="Crm_Later" xml:space="preserve"><value>Sau này</value></data>
+  <data name="Crm_NoTasks" xml:space="preserve"><value>Bạn không có việc nào</value></data>
+  <data name="Crm_Done" xml:space="preserve"><value>Xong</value></data>
+  <data name="Crm_DoneName" xml:space="preserve"><value>Xong việc với {0}</value></data>
+  <data name="Crm_Reschedule" xml:space="preserve"><value>Đổi giờ</value></data>
+  <data name="Crm_RescheduleName" xml:space="preserve"><value>Đổi giờ việc với {0}</value></data>
+  <data name="Crm_Due" xml:space="preserve"><value>Ngày giờ</value></data>
+  <data name="Crm_Phone" xml:space="preserve"><value>Số điện thoại</value></data>
+  <data name="Crm_ShowPhone" xml:space="preserve"><value>Hiện số</value></data>
+  <data name="Crm_Tags" xml:space="preserve"><value>Thẻ</value></data>
+  <data name="Crm_Care" xml:space="preserve"><value>Chăm sóc khách</value></data>
+  <data name="Crm_Need" xml:space="preserve"><value>Nhu cầu</value></data>
+  <data name="Crm_Amount" xml:space="preserve"><value>Giá trị dự kiến</value></data>
+  <data name="Crm_WonAmount" xml:space="preserve"><value>Giá trị đơn</value></data>
+  <data name="Crm_Confirm" xml:space="preserve"><value>Xác nhận</value></data>
+  <data name="Crm_LostWhy" xml:space="preserve"><value>Vì sao không mua</value></data>
+  <data name="Crm_Won" xml:space="preserve"><value>Có đơn</value></data>
+  <data name="Crm_Lost" xml:space="preserve"><value>Không mua</value></data>
+  <data name="Crm_Start" xml:space="preserve"><value>Bắt đầu chăm sóc</value></data>
+  <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa có đơn đang chăm sóc</value></data>
+  <data name="Crm_NoTask" xml:space="preserve"><value>Chưa hẹn việc nào</value></data>
+  <data name="Crm_CancelTask" xml:space="preserve"><value>Hủy việc</value></data>
+  <data name="Crm_NewTask" xml:space="preserve"><value>Thêm việc</value></data>
+  <data name="Crm_History" xml:space="preserve"><value>Lịch sử</value></data>
+  <data name="Crm_Reopen" xml:space="preserve"><value>Mở lại</value></data>
+  <data name="Crm_TaskKind" xml:space="preserve"><value>Loại việc</value></data>
+  <data name="Crm_Note" xml:space="preserve"><value>Ghi chú</value></data>
+  <data name="Crm_Me" xml:space="preserve"><value>Tôi</value></data>
+  <data name="Crm_ChooseMember" xml:space="preserve"><value>Giao cho đồng nghiệp</value></data>
+  <data name="Crm_Kind_Message" xml:space="preserve"><value>Nhắn tin</value></data>
+  <data name="Crm_Kind_Call" xml:space="preserve"><value>Gọi</value></data>
+  <data name="Crm_Kind_Meet" xml:space="preserve"><value>Gặp</value></data>
+  <data name="Crm_Kind_Other" xml:space="preserve"><value>Khác</value></data>
+  <data name="Crm_Reason_Price" xml:space="preserve"><value>Giá</value></data>
+  <data name="Crm_Reason_NotNow" xml:space="preserve"><value>Chưa cần</value></data>
+  <data name="Crm_Reason_Elsewhere" xml:space="preserve"><value>Mua nơi khác</value></data>
+  <data name="Crm_Reason_NoAnswer" xml:space="preserve"><value>Không trả lời</value></data>
+  <data name="Crm_Reason_Other" xml:space="preserve"><value>Lý do khác</value></data>
+  <data name="Crm_Reason_Merged" xml:space="preserve"><value>Đã gộp khách</value></data>
+  <data name="Crm_Error_Stale" xml:space="preserve"><value>Vừa có người đổi, hãy xem lại</value></data>
+  <data name="Crm_Error_Need" xml:space="preserve"><value>Nhu cầu dài nhất 200 ký tự</value></data>
+  <data name="Crm_Error_Note" xml:space="preserve"><value>Ghi chú dài nhất 200 ký tự</value></data>
+  <data name="Crm_Error_Amount" xml:space="preserve"><value>Số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value></data>
+  <data name="Crm_Error_Due" xml:space="preserve"><value>Hãy chọn ngày giờ sắp tới, trong vòng 2 năm</value></data>
+  <data name="Toast_TaskDone" xml:space="preserve"><value>Đã xong việc</value></data>
+  <data name="Toast_TaskMoved" xml:space="preserve"><value>Đã đổi giờ</value></data>
+  <data name="Toast_TaskSaved" xml:space="preserve"><value>Đã lưu việc</value></data>
+  <data name="Toast_DealWon" xml:space="preserve"><value>Đã ghi có đơn</value></data>
+  <data name="Toast_DealLost" xml:space="preserve"><value>Đã ghi không mua</value></data>
 </root>

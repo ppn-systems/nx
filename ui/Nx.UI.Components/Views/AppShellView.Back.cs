@@ -115,6 +115,11 @@ public sealed partial class AppShellView
             return true;
         }
 
+        if (navigation.IsCrmSection && workspace.Customers.Record.IsOpen)
+        {
+            return Press(workspace.Customers.Record.CloseCommand);
+        }
+
         if ((chats && ClearListFilter(workspace)) || (navigation.IsContactsSection && ClearContactsSearch(workspace)))
         {
             return true;

@@ -18,10 +18,9 @@
             Background="{DynamicResource Nx.RailBg}"
             BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="0,1,0,0">
-        <Grid ColumnDefinitions="*,*,*,*">
+        <UniformGrid Rows="1">
             <!-- 1. Messages -->
             <Button x:Name="MobileTabMessagesButton"
-                    Grid.Column="0"
                     Command="{Binding SwitchSectionCommand}"
                     CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
                     Classes.active="{Binding Navigation.IsInternalChatSection}"
@@ -61,7 +60,6 @@
 
             <!-- 2. Contacts -->
             <Button x:Name="MobileTabContactsButton"
-                    Grid.Column="1"
                     Command="{Binding SwitchSectionCommand}"
                     CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
                     Classes.active="{Binding Navigation.IsContactsSection}"
@@ -101,7 +99,6 @@
 
             <!-- 3. Omnichannel Support -->
             <Button x:Name="MobileTabSupportButton"
-                    Grid.Column="2"
                     Command="{Binding SwitchSectionCommand}"
                     CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
                     Classes.active="{Binding Navigation.IsOmnichannelSection}"
@@ -139,9 +136,52 @@
                 </Grid>
             </Button>
 
-            <!-- 4. Personal Me Hub -->
+            <!-- 4. Customers (CRM): there for whoever may read customer conversations -->
+            <Panel x:Name="MobileTabCustomers" IsVisible="{Binding Customers.IsAvailable}">
+                <Button x:Name="MobileTabCustomersButton"
+                        Command="{Binding SwitchSectionCommand}"
+                        CommandParameter="{x:Static core:WorkspaceSection.Crm}"
+                        AutomationProperties.Name="{Binding CustomerDue.AccessibleName}"
+                        Classes.active="{Binding Navigation.IsCrmSection}"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Padding="0,5"
+                        CornerRadius="0"
+                        Background="Transparent"
+                        Classes="tab-nav">
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Spacing="3" HorizontalAlignment="Center">
+                            <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="20" Height="20" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding Customers.TitleText}" AutomationProperties.AccessibilityView="Raw"
+                                       FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Border x:Name="MobileTabCustomersBadge"
+                                IsVisible="{Binding CustomerDue.HasAny}"
+                                Background="{DynamicResource Nx.UnreadBadge}"
+                                BorderBrush="{DynamicResource Nx.RailBg}"
+                                BorderThickness="1.5"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                MinWidth="21"
+                                Height="19"
+                                Padding="5,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Top"
+                                Margin="28,-4.5,0,0">
+                            <TextBlock Text="{Binding CustomerDue.Text}"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
+                        </Border>
+                    </Grid>
+                </Button>
+            </Panel>
+
+            <!-- 5. Personal Me Hub -->
             <Button x:Name="MobileTabMeButton"
-                    Grid.Column="3"
                     Command="{Binding SwitchSectionCommand}"
                     CommandParameter="{x:Static core:WorkspaceSection.PersonalMe}"
                     Classes.active="{Binding Navigation.IsPersonalMeSection}"
@@ -158,6 +198,6 @@
                     <TextBlock Text="{Binding L.MobileTabMe}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 </StackPanel>
             </Button>
-        </Grid>
+        </UniformGrid>
     </Border>
 </UserControl>

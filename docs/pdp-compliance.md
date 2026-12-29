@@ -53,6 +53,10 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** kept until somebody deletes it in the room. The retention purge does not touch it, and deleting the room keeps it stored.
 - **Erasure and export:** an erased member's items stay, without the author's name. A member's export holds the items they created, those of deleted rooms included, with the text as it is now, which may be someone else's edit.
 
+## Inbox filters
+
+The filtered inbox (`ListInboxConversations`, `GetInboxCounts`) stores nothing new. Its phone filter answers only whether a contact has a number: the rows carry no number, and no filter, name or message is logged.
+
 ## Added sections of a member's export
 
 - `board-items.json`: the board items above.
@@ -100,6 +104,10 @@ Processing personal data of people in Vietnam outside Vietnam requires a transfe
 - Any error-reporting or telemetry vendor: avoid, or self-host.
 
 Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo.
+
+## Customers on the admin portal
+
+The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. It shows no message or conversation content. Nothing about a customer is written to browser storage, a page title or an address, and it is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
 
 ## Figures about employees at work
 

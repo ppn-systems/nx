@@ -2,17 +2,21 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -154,6 +158,82 @@ public sealed class CustomerCareSessionTests
             {
                 _ = await f.Socket.Deals.DidNotReceive().GetContactDealsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task TheCustomerList_AsksWhatWasChosen_AndBringsEveryRowAndItsPageKey()
+    {
+        ChannelSessionFixture f = Create();
+        await using (f.ConfigureAwait(true))
+        {
+            Guid member = Guid.Parse("01930000-0000-7000-8000-00000000d304");
+            CustomerSnapshot lan = new(
+                ChannelSessionFixture.ContactA, "Lan", ChannelSessionFixture.RoomA, ChannelKind.ZaloPersonal, [member], 0,
+                Deal(DealOutcome.Open, DealLostReason.None), OpenTask() with { MemberId = member });
+            CustomerSnapshot minh = lan with { DisplayName = "Minh", FollowUp = null, Deal = Deal(DealOutcome.Open, DealLostReason.None) with { ChangedAtUnixMs = 42 } };
+            _ = f.Socket.Customers.ListCustomersAsync(Arg.Any<CustomerListQuery>(), Arg.Any<CustomerPageKey?>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new CustomerListOutcome(OpStatus.Ok, [lan, minh], new CustomerPageKey(ChannelSessionFixture.ContactA, true, 7))));
+
+            CustomerListPage page = await f.Session.CustomerCareClient.LoadCustomersAsync(
+                new CustomerListRequest(DateTimeOffset.FromUnixTimeMilliseconds(Due), CustomerListFilter.Today, s_stage, true),
+                new CustomerListKey(member, false, 9)).ConfigureAwait(true);
+
+            _ = await f.Socket.Customers.Received(1).ListCustomersAsync(
+                new CustomerListQuery(Due, CustomerListFilter.Today, s_stage, true), new CustomerPageKey(member, false, 9), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(new CustomerListKey(ChannelSessionFixture.ContactA, true, 7), page.Next);
+            Assert.Equal(("Lan", ChannelSessionFixture.RoomA, ChannelKind.ZaloPersonal), (page.Customers[0].Name, page.Customers[0].ConversationId, page.Customers[0].Channel));
+            Assert.Equal([member], page.Customers[0].AssigneeIds);
+            Assert.Equal(member, page.Customers[0].Task!.MemberId);
+            Assert.Equal(s_stage, page.Customers[0].Deal!.StageId);
+            Assert.Equal(new CustomerListKey(ChannelSessionFixture.ContactA, true, Due), page.Customers[0].Key);
+            Assert.Equal(new CustomerListKey(ChannelSessionFixture.ContactA, false, 42), page.Customers[1].Key);
+        }
+    }
+
+    [Fact]
+    public async Task TheCustomerTotals_AreThoseOfTheServer()
+    {
+        ChannelSessionFixture f = Create();
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.Customers.GetCustomerTotalsAsync(true, Due, Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new CustomerTotalsOutcome(OpStatus.Ok, 9, 2, 3, 4, [new(s_stage, 5, 1000)])));
+
+            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(true, DateTimeOffset.FromUnixTimeMilliseconds(Due)).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Ok, 9, 2, 3, 4), (totals.Status, totals.All, totals.Overdue, totals.Today, totals.WithoutTask));
+            Assert.Equal([new CustomerStageTotal(s_stage, 5, 1000)], totals.Stages);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutTheRightToRead_TheListAndTotalsAreNotAsked()
+    {
+        ChannelSessionFixture f = ChannelSessionFixture.Create();
+        await using (f.ConfigureAwait(true))
+        {
+            CustomerListPage page = await f.Session.CustomerCareClient.LoadCustomersAsync(
+                new CustomerListRequest(DateTimeOffset.UnixEpoch, CustomerListFilter.All, Guid.Empty, false), null).ConfigureAwait(true);
+            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(false, DateTimeOffset.UnixEpoch).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Forbidden, OpStatus.Forbidden), (page.Status, totals.Status));
+            Assert.Empty(f.Socket.Customers.ReceivedCalls());
+        }
+    }
+
+    [Fact]
+    public async Task MemberNames_ComeFromTheDirectory()
+    {
+        ChannelSessionFixture f = Create();
+        await using (f.ConfigureAwait(true))
+        {
+            Guid member = Guid.Parse("01930000-0000-7000-8000-00000000d304");
+            _ = f.Socket.Members.DirectoryPageAsync().ReturnsForAnyArgs(NameDirectory.Page((OpStatus.Ok, [new(member, "Trần Bảo", "bao@example.test")])));
+
+            IReadOnlyDictionary<Guid, string> names = await f.Session.CustomerCareClient.LoadMemberNamesAsync([member]).ConfigureAwait(true);
+
+            Assert.Equal("Trần Bảo", names[member]);
         }
     }
 

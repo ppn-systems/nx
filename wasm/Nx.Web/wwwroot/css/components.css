@@ -506,3 +506,37 @@ textarea:focus { border-color: var(--accent); }
     .menu__item { width: auto; }
     .menu__trigger { display: none; }
 }
+
+/* ---- CRM: the board of steps and the rows of tasks and history. ---- */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.board__title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); }
+.board__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board__count { color: var(--text-secondary); font-weight: 500; }
+.board__cards { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.board-steps { display: none; margin-bottom: var(--space-3); }
+.crm-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius); background: var(--surface-1); }
+.crm-card[draggable="true"] { cursor: grab; }
+.crm-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.crm-card__name { display: flex; align-items: center; min-height: var(--control-height); min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.crm-card__line { margin: 0; overflow-wrap: anywhere; }
+.task-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-1); }
+.card .task-row { padding: var(--space-2) 0; }
+#record-show-phone { margin-inline-start: var(--space-3); }
+.history-amount { margin-inline-start: var(--space-2); }
+.crm-filters { align-items: center; }
+.crm-filters .segmented { align-self: center; }
+.task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.task-row__name { font-weight: 600; }
+
+/* One column at a time where only one fits; the line of steps above chooses it. */
+@media (max-width: 699.98px) {
+    .board-steps { display: inline-flex; }
+    .crm-filters .segmented { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+    .crm-filters .segmented button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
+    .crm-filters .field { flex: 1 1 0; }
+    .crm-filters__step--board { display: none; }
+    .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
+    .board__col:not(.board__col--shown) { display: none; }
+}

@@ -20,7 +20,8 @@ namespace Nx.Handlers.Identity;
 
 /// <summary>
 /// Handles PDP data-subject request packets (<c>0x104A–0x104F</c>): create, list and export download. The service
-/// enforces <c>compliance.export</c> / <c>compliance.erase</c> and answers typed <c>Status</c> replies.
+/// enforces <c>compliance.export</c> / <c>compliance.erase</c>, asks an administrator's rank for an erasure, and answers typed
+/// <c>Status</c> replies.
 /// </summary>
 [PacketHandler("Nx.Identity.DataSubject")]
 public sealed class DataSubjectHandlers
@@ -39,7 +40,7 @@ public sealed class DataSubjectHandlers
 
     /// <summary>Opcode <c>0x104A</c>. Creates a member export, member erasure, contact erasure or Zalo group-sender export or anonymisation request.</summary>
     [PacketOpcode(IdentityOpCode.CreateDataSubjectRequest)]
-    [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
+    [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
@@ -80,7 +81,7 @@ public sealed class DataSubjectHandlers
 
     /// <summary>Opcode <c>0x104C</c>. Lists data-subject requests, newest first.</summary>
     [PacketOpcode(IdentityOpCode.ListDataSubjectRequests)]
-    [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
+    [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
@@ -115,7 +116,7 @@ public sealed class DataSubjectHandlers
 
     /// <summary>Opcode <c>0x104E</c>. Returns a short-lived download URL of a completed export.</summary>
     [PacketOpcode(IdentityOpCode.GetDataSubjectExportDownload)]
-    [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
+    [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
