@@ -2,27 +2,42 @@
 
 ## Cắt release
 
-1. Mở bản Release draft (Release Drafter), kiểm tra nội dung, **Publish release** (tag `vX.Y.Z`).
+1. Mở bản Release draft, kiểm tra nội dung, **Publish release** (tag `vX.Y.Z`).
 2. `packages.yml` build 6 image và hai app song song, rồi deploy staging tự động.
 3. Kiểm tra staging, sau đó chạy tay `deploy.yml` cho production.
 
+Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease; `channel-stable` không tính). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
+
 ## Build tay
 
-Actions → **Packages** → Run workflow: `version` (không có `v`), và chọn phần cần dựng trong danh sách `build`. Build tay không deploy.
+Actions → **Packages** → Run workflow. Build tay không deploy.
 
-| Chọn | Dựng |
-|:--|:--|
-| `all` | Tất cả |
-| `server` | Mọi image của server; đủ để chạy **Deploy** |
-| `apps` | App Android và app Windows |
-| `android`, `windows` | Chỉ app đó |
-| Tên một image | Chỉ image đó |
+| Ô | Mặc định | Ý nghĩa |
+|:--|:--|:--|
+| `version` | bắt buộc | `1.2.3` hoặc `v1.2.3` |
+| `server` | bật | Mọi image của server; đủ để chạy **Deploy** |
+| `android`, `windows` | bật | App tương ứng |
+| `prerelease` | tắt | Đánh dấu prerelease. Phiên bản có dấu `-` luôn là prerelease |
+| `brand` | rỗng | Chỉ dựng app của một brand; rỗng là mọi brand |
+| `image` | `none` | Chọn một image thì **chỉ** dựng image đó, các ô chọn ở trên bị bỏ qua |
 
-Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
+Không chọn gì thì lần chạy dừng ngay ở bước **Plan**. Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
+
+Prerelease hay không được quyết định một lần cho cả release, tag image `latest` và `channel-stable`; release đã có sẵn được sửa cờ prerelease cho khớp.
+
+Đưa app lên release:
+
+- Mọi app được chọn phải dựng xong; một app hỏng thì không file nào được đưa lên.
+- Chưa có Release `v<version>`: workflow tạo mới, ghi chú như bản draft.
+- Có bản draft cùng tag: file được đưa lên rồi draft được publish, giữ nguyên ghi chú. Lần publish này không khởi động thêm lần chạy nào và không deploy.
+- Đã publish: file cùng tên được thay bằng bản dựng từ commit đang chạy.
+- `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
+- `channel-stable` chỉ được đổi sau khi job tải được các file mà không cần đăng nhập.
+- Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit, file và image.
 
 ## App Windows & Bộ cài đặt theo brand
 
-Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
+Mỗi lần **Packages** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
 - `<Brand>-<version>-windows-x64.msi` (bộ cài đặt chính chuẩn Windows Installer / WiX v5, cài Offline 100% qua `msiexec.exe` chính chủ của Microsoft; bao gồm giao diện đọc và chấp nhận Điều khoản sử dụng & Chính sách bảo vệ dữ liệu cá nhân song ngữ Việt/Anh, tùy chọn thư mục cài đặt mặc định `C:\Program Files\<Brand>`, và hỗ trợ cài âm thầm `/qn` cho doanh nghiệp / Group Policy / Intune).
 - `<Brand>-Install.exe` (Native AOT gọn nhẹ dùng cho cài nhanh từ kênh `channel-stable` hoặc GitHub Releases: khi mở trực tiếp sẽ cho chọn phiên bản phát hành và phạm vi cài đặt `%LocalAppData%\Programs\<Brand>` hoặc `C:\Program Files\<Brand>`, hỗ trợ `--silent` / `--version <ver>` để cài tự động, `--apply-staged` để cập nhật trong app với rollback an toàn, và `--uninstall` để gỡ cài đặt mà vẫn giữ nguyên dữ liệu mã hóa).
@@ -34,10 +49,8 @@ Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng 
 
 ## File APK cho Android
 
-Mỗi lần **Packages** chạy với `all`, `apps` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
+Mỗi lần **Packages** chạy có app Android, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
-- Build tay mà chưa có Release đó: workflow tự tạo một bản prerelease.
-- Đã có Release đó: file cũ được thay bằng bản dựng từ commit đang chạy. Nếu Release còn là draft thì người ngoài chưa thấy file cho đến khi publish.
 - Muốn dựng lại thì **bắt đầu một lần chạy mới**, không bấm *Re-run* một lần chạy cũ: bản dựng lại mang số thứ tự cũ, điện thoại đã cập nhật sẽ từ chối.
 
 Cần làm một lần:
@@ -87,7 +100,7 @@ Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo
 
 Riêng CI (`ci.yml`) còn chạy tiếp `scripts/android-emulator-signin.py` trên cùng máy ảo: đăng nhập vào một `Nx.Host` chạy từ mã nguồn với PostgreSQL dùng một lần, tạo nhóm, gửi tin, buộc dừng app rồi mở lại. Bước này chỉ đạt khi vẫn còn đăng nhập, nhóm và tin nhắn còn trên màn hình, có `db.key`, `workspace.db` và `sessions.bin`, và không có tệp `.lost-key`. Khi phát hành (`packages.yml`) không chạy bước này.
 
-Không đạt thì không có APK; app Windows và các image vẫn phát hành. Ảnh chụp màn hình và log nằm trong artifact của lần chạy (giữ 3 ngày): `android-emulator-check-<thương hiệu>` khi phát hành, `android-emulator-check` ở CI.
+Không đạt thì không app nào được đưa lên release; các image vẫn phát hành. Ảnh chụp màn hình và log nằm trong artifact của lần chạy (giữ 3 ngày): `android-emulator-check-<thương hiệu>` khi phát hành, `android-emulator-check` ở CI.
 
 Những phần cần máy chủ hoặc điện thoại thật nên lần kiểm tra trước khi ký **không** có: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. CI kiểm các phần này trên máy ảo, trừ thông báo đẩy; Android Keystore chỉ được kiểm như máy ảo x86_64 có (không có StrongBox). Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử thông báo đẩy trên một điện thoại.
 
@@ -97,7 +110,7 @@ Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm t
 
 ## Tên image và tag
 
-`ghcr.io/<owner>/nx-<service>` với tag `<version>`, `sha-<12 ký tự>`; thêm `latest` chỉ cho release không phải prerelease.
+`ghcr.io/<owner>/nx-<service>` với tag `<version>`, `sha-<12 ký tự>`; thêm `latest` chỉ cho phiên bản không phải prerelease, dù publish hay chạy tay.
 
 ## Rollback production
 
@@ -105,4 +118,4 @@ Actions → **Deploy** → `target: production`, `version:` bản cũ (cần ph�
 
 ## Thêm service mới
 
-Thêm tên vào `ALL_SERVICES` và danh sách chọn `build` trong `packages.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.
+Thêm tên vào `ALL_SERVICES` và danh sách chọn `image` trong `packages.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.

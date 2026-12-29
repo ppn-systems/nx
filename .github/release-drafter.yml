@@ -1,88 +1,176 @@
+# The notes of a release: the draft on master (release-drafter.yml) and a release that Packages creates by hand.
+# Variables and keys are those of release-drafter 8, the major version both workflows pin.
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
+
+# The changes since the highest published version, prereleases included. Only tags that start with v are versions,
+# so channel-stable is never that version.
+tag-prefix: v
+include-pre-releases: true
+
+category-template: '### $TITLE'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) — $CHANGE_AUTHORS'
+pr-template: '- $CHANGE_TITLE ($PR_NUMBERS) — $CHANGE_AUTHORS'
+change-title-escapes: '\<_&'
+change-authors-exclude-bots: true
+
+group-changes:
+  - pattern: '/^(?:(?:chore|ci)\(deps\):\s*)?[Bb]ump (?<group>.+?) from (?<from>\S+) to (?<to>\S+)(?: in .+)?$/'
+    title-template: 'deps: bump $GROUP from $FIRST_FROM to $LAST_TO'
+
+replacers:
+  - target: change-title
+    search: '/\s*\[exec\/\d+\]/gi'
+    replace: ''
+  - target: change-title
+    search: '/^[a-z]+\(([^)]+)\)!?:\s*(.*)$/i'
+    replace: '**$1:** \u$2'
+  - target: change-title
+    search: '/^[a-z]+!?:\s*(.*)$/i'
+    replace: '\u$1'
+  - target: change-title
+    search: '/^([a-z])/'
+    replace: '\u$1'
+  # change-authors-exclude-bots leaves a bot that opened the pull request, and Claude counts as a user.
+  - search: '/(?:, )?(?:\[@[^\[\]]+\[bot\]\]\([^)]*\)|@claude(?![\w-]))/g'
+    replace: ''
+  - search: '/ — (?:, |$)/gm'
+    replace: ' — '
+  - search: '/ — $/gm'
+    replace: ''
+
 categories:
-  - title: '🚀 Features'
+  - title: 'Breaking Changes'
+    semver-increment: major
     exclusive: true
+    when:
+      - labels:
+          - 'breaking-change'
+      - conventional:
+          breaking: true
+
+  - title: 'Security'
+    semver-increment: patch
+    exclusive: true
+    when:
+      - labels:
+          - 'security'
+      - conventional:
+          types:
+            - 'sec'
+            - 'security'
+
+  - title: 'Features'
     semver-increment: minor
+    exclusive: true
     when:
       - labels:
           - 'feature'
           - 'enhancement'
       - conventional:
           type: 'feat'
-  - title: '🔒 Security'
-    exclusive: true
+
+  - title: 'Bug Fixes'
     semver-increment: patch
-    when:
-      - labels:
-          - 'security'
-  - title: '🐛 Bug Fixes'
     exclusive: true
-    semver-increment: patch
     when:
       - labels:
           - 'bug'
-          - 'fix'
       - conventional:
           type: 'fix'
-  - title: '⚡ Performance'
-    exclusive: true
+
+  - title: 'Performance'
     semver-increment: patch
+    exclusive: true
     when:
       - labels:
           - 'performance'
       - conventional:
           type: 'perf'
-  - title: '🛠️ Refactors'
-    exclusive: true
+
+  - title: 'Refactors'
     semver-increment: patch
+    exclusive: true
+    collapse-after: 3
     when:
       - labels:
           - 'refactor'
       - conventional:
           type: 'refactor'
-  - title: '📚 Documentation'
+
+  - title: 'Documentation'
+    semver-increment: patch
     exclusive: true
+    collapse-after: 3
     when:
       - labels:
           - 'documentation'
       - conventional:
           type: 'docs'
-  - title: '🧪 Tests'
+
+  - title: 'Tests'
+    semver-increment: patch
     exclusive: true
+    collapse-after: 3
     when:
       - labels:
           - 'test'
       - conventional:
           type: 'test'
-  - title: '🧰 Maintenance'
+
+  # Before "Internal & CI": Dependabot's titles start with ci(deps) or chore(deps).
+  - title: 'Dependencies'
+    semver-increment: patch
     exclusive: true
-    when:
-      - labels:
-          - 'chore'
-      - conventional:
-          type: 'chore'
-  - title: '📦 Dependencies'
-    exclusive: true
+    collapse-after: 0
     when:
       - labels:
           - 'dependencies'
+      - conventional:
+          types:
+            - 'chore'
+            - 'ci'
+            - 'build'
+          scope: 'deps'
+
+  - title: 'Internal & CI'
+    semver-increment: patch
+    exclusive: true
+    collapse-after: 3
+    when:
+      - labels:
+          - 'chore'
+          - 'ci'
+      - conventional:
+          types:
+            - 'chore'
+            - 'ci'
+            - 'build'
+            - 'revert'
+            - 'style'
+
+  - title: 'Other Changes'
+    semver-increment: patch
+    exclusive: true
+
   - type: pre-exclude
     when:
       - labels:
           - 'skip-changelog'
-  - type: version-resolver
-    semver-increment: major
-    when:
-      - labels:
-          - 'breaking-change'
-      - conventional:
-          breaking: true
+
   - type: version-resolver
     semver-increment: patch
-change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
-change-title-escapes: '\<*_&'
+
 template: |
-  ## Changes
+  ## What's Changed
 
   $CHANGES
+
+  ## Downloads
+
+  - **Windows:** `Nx-$RESOLVED_VERSION-windows-x64.msi`
+  - **Android:** `Nx-$RESOLVED_VERSION-android.apk`
+
+  A build for one brand names its files after the brand. `SHA256SUMS.txt` lists the digest of every file.
+
+  **Full Changelog:** https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
