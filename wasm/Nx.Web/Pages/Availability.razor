@@ -35,9 +35,9 @@ else
     }
 
     <section class="card stack stack--sm" aria-live="polite">
-        <p class="figure" id="availability-ready">@(_screen.IsStale ? "—" : _screen.ReadyCount.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
+        <p class="figure" id="availability-ready">@(_screen.IsStale || _screen.IsLoading ? "—" : _screen.ReadyCount.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
         <p>@L["Availability_ReadyLabel"]</p>
-        @if (!_screen.IsStale)
+        @if (!_screen.IsStale && !_screen.IsLoading)
         {
             <p class="muted">@Format("Availability_ReadyOnline", _screen.ReadyOnlineCount, ReadTime)</p>
         }
@@ -47,26 +47,34 @@ else
     {
         <div id="availability-nobody" class="notice notice--warning" role="alert">@L["Availability_Nobody"]</div>
     }
-    @if (_screen.ListsIncomplete)
+    @if (_screen.IsLoading)
     {
-        <div id="availability-partial" class="notice notice--info" role="status">
-            <span>@L["Availability_ListsIncomplete"]</span>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
-        </div>
+        @* The names and the agent lists are still on their way: nothing has failed yet. *@
+        <ListState IsLoading="true" SkeletonRows="1" />
     }
-    else if (!_screen.CanManage)
+    else
     {
-        <p class="muted">@L["Availability_NoLists"]</p>
-    }
-    @if (_screen.NamesUnavailable)
-    {
-        <div class="notice notice--info" role="status">
-            <span>@L[_screen.NamesForbidden ? "Availability_NoNameRight" : "Availability_NoNames"]</span>
-            @if (!_screen.NamesForbidden)
-            {
+        @if (_screen.ListsIncomplete)
+        {
+            <div id="availability-partial" class="notice notice--info" role="status">
+                <span>@L["Availability_ListsIncomplete"]</span>
                 <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
-            }
-        </div>
+            </div>
+        }
+        else if (!_screen.CanManage)
+        {
+            <p class="muted">@L["Availability_NoLists"]</p>
+        }
+        @if (_screen.NamesUnavailable)
+        {
+            <div class="notice notice--info" role="status">
+                <span>@L[_screen.NamesForbidden ? "Availability_NoNameRight" : "Availability_NoNames"]</span>
+                @if (!_screen.NamesForbidden)
+                {
+                    <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryAsync()">@L["State_Retry"]</button>
+                }
+            </div>
+        }
     }
     @if (_screen.SomeNamesMissing)
     {
@@ -120,7 +128,14 @@ else
                     IReadOnlyList<AgentAvailability> choices = _screen.ChoicesFor(row);
                     <tr @key="row.MemberId">
                         <td class="cell-name">
-                            @name
+                            @if (row.Name is null && _screen.IsLoading)
+                            {
+                                <span class="skeleton skeleton--row" role="status" aria-label="@L["State_Loading"]"></span>
+                            }
+                            else
+                            {
+                                @name
+                            }
                             @if (row.OnNoList)
                             {
                                 <span class="badge badge--neutral">@L["Availability_OnNoList"]</span>

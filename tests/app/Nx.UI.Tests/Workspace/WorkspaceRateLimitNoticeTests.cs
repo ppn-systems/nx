@@ -76,8 +76,22 @@ public sealed class WorkspaceRateLimitNoticeTests
         WorkspaceViewModel vm = this.Create(session);
         await vm.DisposeAsync().ConfigureAwait(true);
 
+        ((IRateLimitWorkspaceSession)session).Received(1).RateLimited -= Arg.Any<Action>();
         ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
         Assert.False(vm.RateLimit.IsVisible);
+    }
+
+    [Fact]
+    public async Task Dispose_StopsTheTimerOfAShownNotice()
+    {
+        IWorkspaceSession session = CreateSession(withRateLimit: true);
+        WorkspaceViewModel vm = this.Create(session);
+        ((IRateLimitWorkspaceSession)session).RateLimited += Raise.Event<Action>();
+        await vm.DisposeAsync().ConfigureAwait(true);
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.True(vm.RateLimit.IsVisible);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>One row of the organization units table.</summary>
-public sealed record OrganizationUnitRow(Guid UnitId, OrganizationUnitKind Kind, string Name, Guid RoomId, int MemberCount)
+public sealed record OrganizationUnitRow(Guid UnitId, OrganizationUnitKind Kind, string Name, int MemberCount)
 {
     /// <summary>Gets the localization key of the kind label.</summary>
     public string KindKey => KindKeyFor(this.Kind);

@@ -63,9 +63,12 @@ else
 
     @if (_screen.Report is not { } report)
     {
-        <div class="card">
-            <ListState IsLoading="_screen.ErrorKey is null" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
-        </div>
+        @if (_screen.Period != CarePeriodChoice.Own || _screen.IsRangeValid)
+        {
+            <div class="card">
+                <ListState IsLoading="_screen.ErrorKey is null" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+            </div>
+        }
     }
     else
     {

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Domain.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
@@ -38,6 +39,19 @@ public sealed class DataSubjectJobRunnerTests
         _ = Assert.Single(f.Store.Requests, static r => r.Status == DataSubjectRequestStatus.Completed);
         _ = Assert.Single(f.Store.Requests, static r => r.Status == DataSubjectRequestStatus.Queued);
         Assert.Contains(f.Store.Audits, static a => a.Action == AuditAction.DataSubjectExportGenerated);
+    }
+
+    // The Sidecar names a download "*.zip" by this key: an export written elsewhere would be saved without a name.
+    [Fact]
+    public async Task Export_IsWrittenUnderTheExportKeyOfItsObject()
+    {
+        Fixture f = new();
+        DataSubjectRequest request = await f.InsertExportAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        Guid objectId = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.ResultObjectId!.Value.Value;
+        Assert.NotNull(f.Writer.Get(StorageDomainPolicy.BuildObjectKey(f.Organization, StorageObjectPurpose.DataExport, new StorageObjectId(objectId))));
     }
 
     [Fact]

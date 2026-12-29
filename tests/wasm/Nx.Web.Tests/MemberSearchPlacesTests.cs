@@ -305,7 +305,7 @@ public sealed class MemberSearchPlacesTests
 
         await screen.Search.OpenAsync().ConfigureAwait(true);
         await FakeDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
-        Guid picked = Assert.Single(screen.AvailableMembers).MemberId;
+        Guid picked = Assert.Single(screen.Search.Results).MemberId;
         Assert.True(screen.AddAgent(picked));
         screen.Search.Close();
 
@@ -360,7 +360,7 @@ public sealed class MemberSearchPlacesTests
         }
 
         Assert.Null(picker.Chosen);
-        Assert.Empty(routing.AvailableMembers);
+        Assert.Empty(routing.Search.Results);
         Assert.Equal(0, FakeDirectory.Lookups(client.Members));
     }
 
@@ -450,7 +450,7 @@ public sealed class MemberSearchPlacesTests
         await screen.LoadAsync().ConfigureAwait(true);
         await screen.Search.OpenAsync().ConfigureAwait(true);
         await FakeDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
-        Guid picked = Assert.Single(screen.AvailableMembers).MemberId;
+        Guid picked = Assert.Single(screen.Search.Results).MemberId;
         _ = screen.AddAgent(picked);
         screen.Search.Close();
 

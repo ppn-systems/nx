@@ -37,9 +37,6 @@ public sealed class ProxyDirectory
     /// <summary>Gets a value indicating whether a read succeeded.</summary>
     public bool IsLoaded => _list.IsLoaded;
 
-    /// <summary>Gets a value indicating whether a read is running.</summary>
-    public bool IsLoading => _list.IsLoading;
-
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey => _list.ErrorKey;
 

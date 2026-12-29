@@ -118,9 +118,22 @@ public sealed class CareReportScreen
     /// <summary>Reads the accounts once and the figures.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
+        if (this.Period == CarePeriodChoice.Own && !this.IsRangeValid)
+        {
+            return;
+        }
+
         await _sequence.RunAsync(
             static _ => { },
-            error => this.ErrorKey = error,
+            error =>
+            {
+                this.ErrorKey = error;
+                if (error is not null)
+                {
+                    // Older figures would pass for the answer of this reading.
+                    this.Report = null;
+                }
+            },
             async ticket =>
             {
                 this.Changed?.Invoke();
@@ -158,6 +171,10 @@ public sealed class CareReportScreen
         this.OwnTo = to;
         if (!this.IsRangeValid)
         {
+            // No figures belong to such a range, and an answer still out is for another one.
+            _ = _sequence.Begin();
+            this.Report = null;
+            this.ErrorKey = null;
             this.Changed?.Invoke();
             return Task.CompletedTask;
         }

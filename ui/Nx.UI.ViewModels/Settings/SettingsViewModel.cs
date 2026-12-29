@@ -72,7 +72,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onSyncNowRequested = onSyncNowRequested;
         this.Storage = new SettingsStorageViewModel(localization, storageService);
         this.Password = new PasswordChangeViewModel(localization, onChangePasswordRequested);
-        this.Updates = new AppUpdateViewModel(localization, appUpdateService, dispatcher);
+        this.Updates = new AppUpdateViewModel(localization, appUpdateService, dispatcher, time);
         _onLockNowRequested = onLockNowRequested;
         _onTestNotificationRequested = onTestNotificationRequested;
         _onSwitchAccountRequested = onSwitchAccountRequested;

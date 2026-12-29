@@ -228,7 +228,10 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IClassFixture<Seaweed
                 Assert.True(await writer.PutAsync(organization, export, key, "application/zip", body, zip.Length, default).ConfigureAwait(true));
 
                 string? url = await writer.PresignDownloadAsync(organization, export, key, "application/zip", zip.Length, default).ConfigureAwait(true);
-                Assert.Equal(zip, await http.GetByteArrayAsync(url).ConfigureAwait(true));
+                using HttpResponseMessage down = await http.GetAsync(url).ConfigureAwait(true);
+                Assert.Equal(zip, await down.Content.ReadAsByteArrayAsync().ConfigureAwait(true));
+                Assert.Equal("attachment", down.Content.Headers.ContentDisposition?.DispositionType);
+                Assert.Equal($"data-export-{export.Value:N}.zip", down.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
             }
         }
     }
