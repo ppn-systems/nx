@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
@@ -104,6 +105,25 @@ public sealed partial class ShowcaseWorkspaceSession
             _rooms.TryGetValue(roomId, out ConversationRoomItem? room)
                 ? (OpStatus.Ok, room.CustomerHandle)
                 : (OpStatus.NotFound, string.Empty));
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PhoneDuplicateItem>> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
+    {
+        _ = ct;
+        List<ConversationRoomItem> customers =
+        [
+            .. _rooms.Values.Where(static r => r.Section == WorkspaceSection.Omnichannel && !r.IsGroup && r.ChannelContactId != Guid.Empty),
+        ];
+        string phone = customers.Find(r => r.ChannelContactId == contactId)?.CustomerHandle ?? string.Empty;
+        return Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(
+        [
+            .. customers
+                .Where(r => r.ChannelContactId != contactId && phone.Length > 0 && r.CustomerHandle == phone)
+                .OrderByDescending(static r => r.LastActivityAtUtc)
+                .DistinctBy(static r => r.ChannelContactId)
+                .Select(static r => new PhoneDuplicateItem(r.ChannelContactId, r.Title, r.RoomId, r.ChannelAccountId, r.ExternalChannel!.Value)),
+        ]);
     }
 
     /// <inheritdoc />
@@ -219,12 +239,24 @@ public sealed partial class ShowcaseWorkspaceSession
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
     {
         _ = ct;
-        if (!_rooms.ContainsKey(roomId))
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? survivor))
         {
             return Task.FromResult(OpStatus.NotFound);
         }
 
-        return Task.FromResult(sourceContactIds is { Count: > 0 } ? OpStatus.Ok : OpStatus.Invalid);
+        if (sourceContactIds is not { Count: > 0 })
+        {
+            return Task.FromResult(OpStatus.Invalid);
+        }
+
+        // The conversations of the merged customers move to the one that stays, as the server moves them.
+        foreach (ConversationRoomItem moved in _rooms.Values.Where(r => sourceContactIds.Contains(r.ChannelContactId)).ToList())
+        {
+            _rooms[moved.RoomId] = moved with { ChannelContactId = survivor.ChannelContactId };
+            this.OmnichannelConversationChanged?.Invoke(_rooms[moved.RoomId]);
+        }
+
+        return Task.FromResult(OpStatus.Ok);
     }
 
     /// <inheritdoc />

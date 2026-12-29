@@ -62,6 +62,34 @@ public sealed class SocketSessionChannelContactTests
     }
 
     [Fact]
+    public void ListPhoneDuplicates_PopulatesAndMapsReply()
+    {
+        Assert.Equal((ushort)0x40F0, ListPhoneDuplicates.StaticOpCode);
+        Assert.Equal((ushort)0x40F1, ListPhoneDuplicatesReply.StaticOpCode);
+        Guid contact = Guid.CreateVersion7();
+        using ListPhoneDuplicates req = new();
+        ChannelContactSocketClient.PopulateListPhoneDuplicates(req, contact);
+        using ListPhoneDuplicates copy = ListPhoneDuplicates.Deserialize(req.Serialize());
+        Assert.Equal(contact, copy.ContactId);
+
+        PhoneDuplicateWire wire = new()
+        {
+            ContactId = Guid.CreateVersion7(),
+            DisplayName = "Lan",
+            ConversationId = Guid.CreateVersion7(),
+            ChannelAccountId = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.FacebookPage,
+        };
+        using ListPhoneDuplicatesReply reply = new() { Status = OpStatus.Ok, Duplicates = [wire] };
+        using ListPhoneDuplicatesReply received = ListPhoneDuplicatesReply.Deserialize(reply.Serialize());
+
+        Assert.Equal(
+            new PhoneDuplicateSnapshot(wire.ContactId, "Lan", wire.ConversationId, wire.ChannelAccountId, ChannelKind.FacebookPage),
+            Assert.Single(ChannelContactSocketClient.CopyPhoneDuplicates(received.Duplicates)));
+        Assert.Empty(ChannelContactSocketClient.CopyPhoneDuplicates(null));
+    }
+
+    [Fact]
     public void ContactChangedEvent_MapsContact()
     {
         Guid id = Guid.CreateVersion7();

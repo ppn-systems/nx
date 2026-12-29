@@ -10,6 +10,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -124,6 +125,44 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
                 return await ReadProfileRowAsync(reader, ct).ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PhoneDuplicate>> ListPhoneDuplicatesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        Guid contactId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.ListPhoneDuplicates);
+            Add(first, organizationId.Value);
+            Add(first, memberId.Value);
+            Add(first, applyVisibility);
+            Add(first, contactId);
+            Add(first, limit);
+
+            List<PhoneDuplicate> duplicates = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    duplicates.Add(new PhoneDuplicate(
+                        reader.GetGuid(0),
+                        reader.GetString(1),
+                        reader.GetGuid(2),
+                        reader.GetGuid(3),
+                        (ChannelKind)reader.GetInt16(4)));
+                }
+            }
+
+            return duplicates;
         }
     }
 

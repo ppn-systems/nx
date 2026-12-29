@@ -1,0 +1,10 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.Contracts.Omnichannel;
+
+namespace Nx.Domain.Omnichannel.Inbox;
+
+/// <summary>Another contact with the same phone number, and the newest conversation of it that the caller may see.</summary>
+public sealed record PhoneDuplicate(Guid ContactId, string DisplayName, Guid ConversationId, Guid ChannelAccountId, ChannelKind ChannelKind);

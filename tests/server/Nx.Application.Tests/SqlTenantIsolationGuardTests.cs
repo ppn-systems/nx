@@ -290,6 +290,19 @@ public sealed partial class SqlTenantIsolationGuardTests
     }
 
     [Fact]
+    public void ListPhoneDuplicates_EveryTableReadIsOrganizationScoped()
+    {
+        // The joins behind the first one carry ids of rows already scoped, so no seeded data can tell a missing predicate.
+        string sql = InboxQuerySql.ListPhoneDuplicates;
+
+        Assert.Contains("me.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("ON o.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("c.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("ON a.organization_id = $1", sql, StringComparison.Ordinal);
+        Assert.Contains("g.organization_id = $1", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void GetContactProfile_EveryTableReadIsOrganizationScoped()
     {
         string sql = InboxQuerySql.GetContactProfile;

@@ -2097,6 +2097,12 @@
   <data name="AttachmentVideoFailed" xml:space="preserve">
     <value>Không mở được video</value>
   </data>
+  <data name="PhoneDuplicateOneFormat" xml:space="preserve">
+    <value>Trùng số với {0}</value>
+  </data>
+  <data name="PhoneDuplicateManyFormat" xml:space="preserve">
+    <value>Trùng số với {0} khách</value>
+  </data>
   <data name="OmnichannelMergeCustomerButton" xml:space="preserve">
     <value>Gộp khách hàng</value>
   </data>

@@ -100,6 +100,37 @@ internal static class InboxQuerySql
         JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = root.id;
         """;
 
+    // $1 organization, $2 member, $3 apply visibility, $4 contact (a root), $5 limit. The other contacts with its phone
+    // number, found through ix_omni_contact_phone_digits; the stored number is already normalized. Eight digits is the
+    // shortest number VietnamesePhoneDetector stores. The conversation of each is the newest one the member may see, and a
+    // contact with none is not told of.
+    internal const string ListPhoneDuplicates = $"""
+        SELECT o.id, o.display_name, v.id, v.channel_account_id, a.channel_kind
+        FROM omni_contact AS me
+        JOIN omni_contact AS o
+          ON o.organization_id = $1 AND o.phone_digits = me.phone_digits AND o.id <> me.id
+        JOIN LATERAL (
+            SELECT c.id, c.channel_account_id, c.last_message_at
+            FROM omni_conversation AS c
+            {ConversationVisibilitySqlColumns.RoutingJoin}
+            WHERE c.organization_id = $1 AND c.contact_id = o.id
+              AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
+            ORDER BY c.last_message_at DESC NULLS LAST, c.id
+            LIMIT 1
+        ) AS v ON true
+        JOIN omni_channel_account AS a
+          ON a.organization_id = $1 AND a.id = v.channel_account_id
+        WHERE me.organization_id = $1 AND me.id = $4
+          AND length(me.phone_digits) >= 8
+          AND o.merged_into_id IS NULL
+          AND o.erased_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM omni_conversation AS g
+              WHERE g.organization_id = $1 AND g.contact_id IN (me.id, o.id) AND g.kind = {ChannelConversationKindGroup})
+        ORDER BY v.last_message_at DESC NULLS LAST, o.id
+        LIMIT $5;
+        """;
+
     // $3 override (NULL clears), $4 phone (NULL clears), $5 now. The effective name falls back to the provider name.
     internal const string UpdateContact = $"""
         UPDATE omni_contact
