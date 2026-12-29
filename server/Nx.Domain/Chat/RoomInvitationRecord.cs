@@ -23,9 +23,6 @@ public sealed record RoomInvitationRecord
     /// <summary>Target group or channel name.</summary>
     public required string RoomName { get; init; }
 
-    /// <summary>Target room S3 avatar object identifier, if set.</summary>
-    public StorageObjectId? RoomAvatarObjectId { get; init; }
-
     /// <summary>Current member count of the target room.</summary>
     public int MemberCount { get; init; }
 

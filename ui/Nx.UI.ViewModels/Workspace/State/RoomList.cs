@@ -394,10 +394,11 @@ internal sealed class RoomList : IRoomMuteStore
     }
 
     // An internal room opened or created here carries this device's clock, which must not order it against rooms with
-    // server times: it goes on top by the newest of those. The next list brings its own time.
+    // server times: it goes on top by the newest of those. The next list brings its own time. An overseen room keeps the
+    // time it was listed with, which orders the listing, and is not one of the rooms with server times.
     private ConversationRoomItem AtNewestKnownTime(ConversationRoomItem room)
     {
-        if (room.Section != WorkspaceSection.InternalChat)
+        if (room.Section != WorkspaceSection.InternalChat || room.IsOverseeReadOnly)
         {
             return room;
         }
@@ -405,7 +406,8 @@ internal sealed class RoomList : IRoomMuteStore
         DateTimeOffset? newest = null;
         for (int i = 0; i < _rooms.Count; i++)
         {
-            if (_rooms[i].Section == WorkspaceSection.InternalChat && (newest is null || _rooms[i].LastActivityAtUtc > newest))
+            if (_rooms[i] is { Section: WorkspaceSection.InternalChat, IsOverseeReadOnly: false }
+                && (newest is null || _rooms[i].LastActivityAtUtc > newest))
             {
                 newest = _rooms[i].LastActivityAtUtc;
             }

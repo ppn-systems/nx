@@ -202,15 +202,13 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 "ContactsInvitedByFormat",
                 inv.InviterDisplayName,
                 RelativeTimeFormatter.FormatShort(inv.CreatedAtUtc, now, _loc));
-            RoomInvitationItemViewModel item = new(
+            items.Add(new RoomInvitationItemViewModel(
                 inv.InvitationId,
                 inv.RoomName,
                 subtitle,
                 inv.AvatarColorIndex,
                 _loc,
-                _onRespondRoomInvitation);
-            _avatars.RequestInto(inv.RoomAvatarObjectId, b => item.AvatarBytes = b);
-            items.Add(item);
+                _onRespondRoomInvitation));
         }
 
         this.GroupInvitations.ReplaceAll(items);

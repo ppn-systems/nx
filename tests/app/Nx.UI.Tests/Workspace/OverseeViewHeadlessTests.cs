@@ -3,21 +3,32 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Shell.Platform;
+using Nx.Shell.Services.Rooms;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.UI.Core.Localization;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;
@@ -40,6 +51,7 @@ public sealed class OverseeViewHeadlessTests
         {
             Button entry = Find<Button>(view, "OverseeButton");
             Assert.Equal(granted, entry.IsEffectivelyVisible);
+            Assert.Equal(vm.L.OverseeEntryLabel, AutomationProperties.GetName(entry));
             if (granted)
             {
                 Press(window, entry);
@@ -172,6 +184,164 @@ public sealed class OverseeViewHeadlessTests
             Assert.False(more.IsEffectivelyVisible);
         }).ConfigureAwait(true);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RightsChangedWhileOpen_TheEntryFollows(bool granted)
+    {
+        EmptyListSession list = granted ? new() : new(Permission);
+        Pages(list, (true, [Overseen(1)]));
+
+        await RunAsync(list, compact: false, async (vm, view, window) =>
+        {
+            Button entry = Find<Button>(view, "OverseeButton");
+            Assert.Equal(!granted, entry.IsEffectivelyVisible);
+            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+
+            // What a sign-in after a lost connection does: the account is read again and the event raised.
+            ServerAccountDescriptor account = list.Session.Account;
+            _ = list.Session.Account.Returns(account with
+            {
+                EffectivePermissions = new HashSet<string>(granted ? [Permission] : [], StringComparer.OrdinalIgnoreCase),
+            });
+            list.Session.OrganizationProfileChanged += Raise.Event<Action>();
+            Pump();
+
+            Assert.Equal(granted, entry.IsEffectivelyVisible);
+            Assert.False(Find<Button>(view, "OverseeLoadMoreButton").IsEffectivelyVisible && !granted);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false, 30)]
+    [InlineData(true, 30)]
+    [InlineData(false, 0)]
+    public async Task NextPage_ArrivesAfterTheRoomsAlreadyShown(bool compact, int own)
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
+        IOverseeSocketClient socket = Substitute.For<IOverseeSocketClient>();
+        Guid[] ids = [.. Enumerable.Range(1, 4).Select(static i => Overseen(i).RoomId)];
+        _ = socket.ListOverseeRoomsAsync(Guid.Empty, 50, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Answer(true, ids[0], ids[1])));
+        _ = socket.ListOverseeRoomsAsync(ids[1], 50, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Answer(false, ids[2], ids[3])));
+        OverseeSessionService service = new(socket, new FakeWorkspaceSessionState(), new LocalizationService(), time);
+        EmptyListSession list = new(Permission);
+        _ = list.Session.ListOverseeRoomsAsync(Arg.Any<Guid>(), 50, Arg.Any<CancellationToken>())
+            .Returns(call => service.ListRoomsAsync(call.ArgAt<Guid>(0), 50, CancellationToken.None));
+
+        // Rooms of the member's own, all older than the listing: thirty fill the list several times.
+        list.Served([.. Enumerable.Range(100, own).Select(static i => EmptyListSession.Chat($"Kênh {i}", i))]);
+
+        await RunAsync(list, compact, async (vm, view, window) =>
+        {
+            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+            ListBox rows = Find<ListBox>(view, "ConversationsListBox");
+            Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).TakeLast(2));
+            Assert.True(InSight(rows, "Phòng 1") && InSight(rows, "Phòng 2"));
+
+            time.Advance(TimeSpan.FromMinutes(5));
+            Press(window, Find<Button>(view, "OverseeLoadMoreButton"));
+            Assert.Equal(["Phòng 1", "Phòng 2", "Phòng 3", "Phòng 4"], Titles(vm).TakeLast(4));
+
+            // A listing opened again starts over, in the server's order.
+            time.Advance(TimeSpan.FromMinutes(5));
+            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+            Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).Where(static title => title.StartsWith('P')).Take(2));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RoomOfTheMembersOwn_IsNotTimedByAnOverseenRoom()
+    {
+        ConversationRoomItem older = EmptyListSession.Chat("kênh cũ", 101);
+        ConversationRoomItem other = EmptyListSession.Chat("kênh khác", 102) with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(-1) };
+        EmptyListSession list = new(Permission);
+        list.Served([older, other]);
+        DateTimeOffset listedAt = older.LastActivityAtUtc.AddDays(1);
+        Pages(list, (false, [Overseen(1) with { LastActivityAtUtc = listedAt }, Overseen(2) with { LastActivityAtUtc = listedAt.AddTicks(-1) }]));
+
+        await RunAsync(list, compact: false, async (vm, view, window) =>
+        {
+            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            // A room that appears here goes above the newest server time, then another gets a newer server time.
+            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
+            Pump();
+            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
+            Pump();
+
+            Assert.Equal(["kênh khác", "kênh mới", "kênh cũ", "Phòng 1", "Phòng 2"], Titles(vm));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task OpeningMoreRoomsThanTheListShows_BringsTheFirstOfThemIntoSight()
+    {
+        EmptyListSession list = new(Permission);
+        list.Served([.. Enumerable.Range(100, 30).Select(static i => EmptyListSession.Chat($"Kênh {i}", i))]);
+        DateTimeOffset listedAt = EmptyListSession.Chat().LastActivityAtUtc;
+        Pages(list, (false, [.. Enumerable.Range(1, 30).Select(i => Overseen(i) with { LastActivityAtUtc = listedAt.AddTicks(-i) })]));
+
+        await RunAsync(list, compact: false, async (vm, view, window) =>
+        {
+            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+
+            ListBox rows = Find<ListBox>(view, "ConversationsListBox");
+            Assert.True(InSight(rows, "Phòng 1"));
+            Assert.False(InSight(rows, "Phòng 30"));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Desktop_HeaderAtTheSmallestWindowWithTheEntry_KeepsRoomForSearch()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new UIDispatcher());
+                await using (shell.ConfigureAwait(true))
+                {
+                    WorkspaceView view = new() { DataContext = shell };
+
+                    // One pixel narrower than 780 the layout is the phone's, which has no such button.
+                    Window window = HeadlessWindows.Track(new Window { Width = 780, Height = 560, Content = view }).Themed();
+                    window.Show();
+                    try
+                    {
+                        Pump();
+                        Button entry = Find<Button>(view, "OverseeButton");
+                        TextBox search = Find<TextBox>(view, "SearchInput");
+                        Assert.True(entry.IsEffectivelyVisible);
+                        Assert.True(search.Bounds.Width >= 100, $"search is {search.Bounds.Width} wide");
+                        ViewPictures.Save(window, "header-smallest-desktop");
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static OverseeRoomsOutcome Answer(bool hasMore, params Guid[] ids)
+        => new(
+            OpStatus.Ok,
+            hasMore,
+            [.. ids.Select(static id => new OverseeRoomSnapshot(id, RoomKind.PublicChannel, $"Phòng {int.Parse(id.ToString()[^3..], CultureInfo.InvariantCulture)}", string.Empty, 1, 3, false))]);
+
+    private static bool InSight(ListBox rows, string title)
+        => rows.GetRealizedContainers().Any(row =>
+            row.DataContext is ConversationListItemViewModel item
+            && item.Title == title
+            && row.TranslatePoint(new Point(0, row.Bounds.Height / 2), rows) is { Y: >= 0 } centre
+            && centre.Y <= rows.Bounds.Height);
 
     private static ConversationRoomItem Overseen(int id)
         => EmptyListSession.Chat($"Phòng {id}", id) with { IsOverseeReadOnly = true };

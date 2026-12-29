@@ -24,7 +24,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Contacts;
 
-/// <summary>Friend request and group invitation rows draw the picture the server names, and initials without one.</summary>
+/// <summary>Friend request rows draw the picture the server names, and initials without one.</summary>
 [Collection("Headless")]
 public sealed class ContactRequestPictureTests
 {
@@ -33,10 +33,8 @@ public sealed class ContactRequestPictureTests
 
     private static readonly DateTimeOffset s_at = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
-    [Theory]
-    [InlineData(ContactsSubTab.FriendRequests)]
-    [InlineData(ContactsSubTab.GroupInvitations)]
-    public async Task Rows_DrawTheirPicture_AndInitialsWhereThereIsNone(ContactsSubTab tab)
+    [Fact]
+    public async Task Rows_DrawTheirPicture_AndInitialsWhereThereIsNone()
     {
         Guid with = Guid.CreateVersion7();
         EmptyListSession list = new();
@@ -45,10 +43,9 @@ public sealed class ContactRequestPictureTests
         {
             IncomingRequests = [Request("Vương Bảo", with), Request("Đỗ Tới", Guid.Empty)],
             OutgoingRequests = [Request("Lê Hà", with)],
-            RoomInvitations = [Invitation("Dự án", with), Invitation("Vận hành", Guid.Empty)],
         }));
-        string[] pictured = tab == ContactsSubTab.FriendRequests ? ["VB", "LH"] : ["DÁ"];
-        string[] plain = tab == ContactsSubTab.FriendRequests ? ["ĐT"] : ["VH"];
+        string[] pictured = ["VB", "LH"];
+        string[] plain = ["ĐT"];
 
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
@@ -58,7 +55,7 @@ public sealed class ContactRequestPictureTests
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);
                     await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
-                    vm.Contacts.ActiveSubTab = tab;
+                    vm.Contacts.ActiveSubTab = ContactsSubTab.FriendRequests;
                     ContactsView view = new() { DataContext = vm };
                     Window window = HeadlessWindows.Track(new Window { Width = 1000, Height = 900, Content = view }).Themed();
                     window.Show();
@@ -75,10 +72,10 @@ public sealed class ContactRequestPictureTests
                         }
                         while (badges.Count(b => b.ImageBytes is not null) < pictured.Length && waited.Elapsed < TimeSpan.FromSeconds(30));
 
-                        ViewPictures.Save(window, $"contacts-{tab}-desktop");
+                        ViewPictures.Save(window, "friend-requests-desktop");
                         window.Width = 390;
                         vm.Navigation.IsCompactLayout = true;
-                        ViewPictures.Save(window, $"contacts-{tab}-phone");
+                        ViewPictures.Save(window, "friend-requests-phone");
 
                         Assert.Equal(pictured.Order(), badges.Where(b => b.ImageBytes == s_png).Select(b => b.Initials).Order());
                         Assert.Equal(plain, badges.Where(b => b.ImageBytes is null && plain.Contains(b.Initials)).Select(b => b.Initials));
@@ -104,14 +101,4 @@ public sealed class ContactRequestPictureTests
             CreatedAtUtc = s_at,
         };
 
-    private static RoomInvitationItem Invitation(string name, Guid picture)
-        => new()
-        {
-            InvitationId = Guid.CreateVersion7(),
-            RoomId = Guid.CreateVersion7(),
-            RoomName = name,
-            RoomAvatarObjectId = picture,
-            InviterDisplayName = "Lan",
-            CreatedAtUtc = s_at,
-        };
 }

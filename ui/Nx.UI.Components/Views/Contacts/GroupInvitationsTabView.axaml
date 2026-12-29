@@ -39,7 +39,6 @@
                                 <Grid ColumnDefinitions="Auto,10,*">
                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                  Initials="{Binding Initials}"
-                                                                 ImageBytes="{Binding AvatarBytes}"
                                                                  ColorIndex="{Binding ColorIndex}"
                                                                  AvatarSize="44"
                                                                  InitialsFontSize="14" />

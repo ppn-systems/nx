@@ -47,6 +47,9 @@ public sealed partial class OverseeViewModel : ObservableObject
         _apply = apply;
     }
 
+    /// <summary>Raised after the rooms of a listing just opened are in the conversation list.</summary>
+    public event Action? Listed;
+
     /// <summary>True when the signed-in account holds the oversee permission.</summary>
     public bool IsAvailable => _session.Account.EffectivePermissions.Contains(Permission);
 
@@ -67,6 +70,16 @@ public sealed partial class OverseeViewModel : ObservableObject
         _listing++;
         this.Rooms = [];
         this.HasMore = false;
+    }
+
+    /// <summary>Reads the right again. Without it there is no next page to ask for.</summary>
+    internal void RightsChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsAvailable));
+        if (!this.IsAvailable)
+        {
+            this.Forget();
+        }
     }
 
     [RelayCommand]
@@ -92,6 +105,7 @@ public sealed partial class OverseeViewModel : ObservableObject
         this.HasMore = hasMore;
         this.StatusText = rooms.Count == 0 ? _loc.OverseeRoomListEmpty : string.Empty;
         _apply(rooms);
+        this.Listed?.Invoke();
     }
 
     /// <summary>Loads the next page of oversee rooms after the last known room.</summary>
