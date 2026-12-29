@@ -35,7 +35,7 @@ public sealed partial class ListCustomerBookReply : PacketBase<ListCustomerBookR
     [SerializeOrder(3)]
     public long NextPosition { get; set; }
 
-    /// <summary>On the first page, how many customers match, up to 10,000; <c>0</c> on later pages.</summary>
+    /// <summary>On the first page, how many customers match, up to 1,000; <c>0</c> on later pages.</summary>
     [SerializeOrder(4)]
     public int Total { get; set; }
 

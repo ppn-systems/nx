@@ -71,7 +71,7 @@ public sealed class CustomerBookServiceTests
         Guid account = Guid.CreateVersion7();
         Guid after = Guid.CreateVersion7();
         _store.Page = new CustomerBookPage([], true, 7);
-        _store.Count = new CustomerBookCount(10_000, true);
+        _store.Count = new CustomerBookCount(1_000, true);
         CustomerBookRequest request = new("  An ", stage, [tag, tag], s_member.Value, false, InboxPhoneFilter.WithPhone, [account, account], CustomerBoughtFilter.NotBought, 1_000, 2_000, CustomerBookOrder.Name, true, Guid.Empty, 99, 20);
 
         CustomerBookResult first = await _service.ListAsync(Context(s_member, Permissions.OmnichannelConversationRead), request).ConfigureAwait(true);

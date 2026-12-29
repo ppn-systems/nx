@@ -13,7 +13,7 @@ public static class CustomerBookRules
     public const int PageSize = 50;
 
     /// <summary>How far matching customers are counted.</summary>
-    public const int CountCap = 10_000;
+    public const int CountCap = 1_000;
 
     /// <summary>Fewest digits of a search that looks in phone numbers.</summary>
     public const int MinPhoneDigits = 4;

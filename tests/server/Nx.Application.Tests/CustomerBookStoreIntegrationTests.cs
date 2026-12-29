@@ -499,7 +499,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TheCount_StopsAtTenThousand_AndSaysThatMoreMatch()
+    public async Task TheCount_StopsAtAThousand_AndSaysThatMoreMatch()
     {
         Tenant tenant = await this.SeedTenantAsync("cap").ConfigureAwait(true);
         await this.ExecAsync($"INSERT INTO omni_contact (organization_id, id, display_name) SELECT '{tenant.Id.Value}', gen_random_uuid(), 'K' FROM generate_series(1, {CustomerBookRules.CountCap})").ConfigureAwait(true);
@@ -508,7 +508,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
         _ = await this.SeedContactAsync(tenant, "K", null, s_now).ConfigureAwait(true);
         CustomerBookCount more = await _store.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery()).ConfigureAwait(true);
 
-        Assert.Equal((new CustomerBookCount(10_000, false), new CustomerBookCount(10_000, true)), (exact, more));
+        Assert.Equal((new CustomerBookCount(1_000, false), new CustomerBookCount(1_000, true)), (exact, more));
     }
 
     [Fact]
