@@ -466,6 +466,104 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData("erased_at = now()")]
+    [InlineData("merged_into_id = id")]
+    public async Task Open_OnAnErasedOrMergedContact_IsNotFound_AndWritesNoRow(string state)
+    {
+        (Guid contact, Guid conversation) = await this.CustomerWithoutDealAsync("t-1").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET {state} WHERE id = '{contact}'").ConfigureAwait(true);
+
+        DealWriteResult opened = await this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now).ConfigureAwait(true);
+
+        Assert.Equal(DealWriteStatus.NotFound, opened.Status);
+        Assert.Equal(0L, await this.DealCountAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Archiving_WithAnArchivedStepAsTarget_IsInvalid_AndMovesNothing()
+    {
+        DealRecord deal = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+        Assert.Equal(DealStageWriteStatus.Ok, await this.ArchiveAsync(stages[2].Id, Guid.Empty).ConfigureAwait(true));
+
+        Assert.Equal(DealStageWriteStatus.Invalid, await this.ArchiveAsync(stages[0].Id, stages[2].Id).ConfigureAwait(true));
+
+        DealRecord after = (await this.Deals.GetAsync(_organization, deal.Id).ConfigureAwait(true))!;
+        Assert.Equal((stages[0].Id, 1L), (after.StageId, after.Version));
+    }
+
+    [Fact]
+    public async Task TwoFirstUsesOfTheStepsAtOnce_BothSucceed_WithOneSetOfSteps()
+    {
+        for (int round = 0; round < Rounds; round++)
+        {
+            OrganizationId organization = await this.SeedOrganizationAsync($"first-{round}").ConfigureAwait(true);
+
+            IReadOnlyList<DealStageRecord>[] lists = await Task.WhenAll(
+                Task.Run(() => this.Stages.ListAsync(organization, false, s_now)),
+                Task.Run(() => this.Stages.ListAsync(organization, false, s_now))).ConfigureAwait(true);
+
+            Assert.All(lists, static list => Assert.Equal(3, list.Count));
+            Assert.Equal(lists[0].Select(static s => s.Id), lists[1].Select(static s => s.Id));
+        }
+    }
+
+    [Fact]
+    public async Task OpenWhileTheFirstStepIsBeingArchived_LandsOnTheNextOne()
+    {
+        (Guid contact, Guid conversation) = await this.CustomerWithoutDealAsync("t-1").ConfigureAwait(true);
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+
+        (DealStageWriteStatus archived, DealWriteResult opened) = await this.WhileTheArchiveIsUncommittedAsync(
+            () => this.ArchiveAsync(stages[0].Id, Guid.Empty),
+            () => this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now)).ConfigureAwait(true);
+
+        Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Ok), (archived, opened.Status));
+        Assert.Equal(stages[1].Id, opened.Deal!.StageId);
+    }
+
+    [Fact]
+    public async Task ReopenWhileItsStepIsBeingArchived_LandsOnAnActiveOne()
+    {
+        DealRecord deal = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        DealRecord closed = (await this.Deals.CloseAsync(_organization, deal.Id, 1, DealOutcome.Won, 1, DealLostReason.None, s_agent, s_now).ConfigureAwait(true)).Deal!;
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+
+        (DealStageWriteStatus archived, DealWriteResult reopened) = await this.WhileTheArchiveIsUncommittedAsync(
+            () => this.ArchiveAsync(stages[0].Id, Guid.Empty),
+            () => this.Deals.ReopenAsync(_organization, closed.Id, closed.Version, s_agent, s_now)).ConfigureAwait(true);
+
+        Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Ok), (archived, reopened.Status));
+        Assert.Equal(stages[1].Id, reopened.Deal!.StageId);
+    }
+
+    [Fact]
+    public async Task MoveToAStepThatIsBeingArchived_IsRefused()
+    {
+        DealRecord deal = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+
+        (DealStageWriteStatus archived, DealWriteResult moved) = await this.WhileTheArchiveIsUncommittedAsync(
+            () => this.ArchiveAsync(stages[1].Id, Guid.Empty),
+            () => this.Deals.MoveAsync(_organization, deal.Id, 1, stages[1].Id, s_agent, s_now)).ConfigureAwait(true);
+
+        Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Refused), (archived, moved.Status));
+        Assert.Equal(stages[0].Id, (await this.Deals.GetAsync(_organization, deal.Id).ConfigureAwait(true))!.StageId);
+    }
+
+    [Fact]
+    public async Task AVersionHeldFromBeforeAnErasure_IsStale()
+    {
+        DealRecord deal = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        DealRecord held = (await this.Deals.UpdateAsync(_organization, deal.Id, 1, "Cần học", 5, s_now).ConfigureAwait(true)).Deal!;
+
+        await new PostgresDataSubjectErasureStore(_runtimeDataSource!).ScrubContactAsync(_organization, deal.ContactId, s_now).ConfigureAwait(true);
+
+        DealWriteResult written = await this.Deals.CloseAsync(_organization, deal.Id, held.Version, DealOutcome.Won, 5, DealLostReason.None, s_agent, s_now).ConfigureAwait(true);
+        Assert.Equal(DealWriteStatus.Stale, written.Status);
+    }
+
     [Fact]
     public async Task ConversationRow_ShowsTheStepOfTheOpenDeal_OfItsContactOnly()
     {
@@ -482,6 +580,36 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
 
     private Task<DealStageUpsertResult> UpsertAsync(Guid stageId, string name, uint color = 1)
         => this.Stages.UpsertAsync(_organization, stageId, name, color, s_now, Audit(_organization));
+
+    // Stops the archive just before it commits, at its audit row, with its steps locked; starts the other write and lets go.
+    private async Task<(DealStageWriteStatus Archived, DealWriteResult Other)> WhileTheArchiveIsUncommittedAsync(
+        Func<Task<DealStageWriteStatus>> archive,
+        Func<Task<DealWriteResult>> other)
+    {
+        NpgsqlConnection holder = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (holder.ConfigureAwait(false))
+        {
+            NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                using (NpgsqlCommand hold = new("LOCK TABLE audit_log IN EXCLUSIVE MODE", holder, transaction))
+                {
+                    _ = await hold.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+
+                Task<DealStageWriteStatus> first = Task.Run(archive);
+                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                Task<DealWriteResult> second = Task.Run(other);
+
+                // It waits for the step; one that does not wait is left to finish, and its result is judged.
+                Task waiting = this.WaitForLockWaitersAsync(2);
+                _ = await Task.WhenAny(second, waiting).ConfigureAwait(false);
+                await transaction.CommitAsync().ConfigureAwait(false);
+                await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+                return (await first.ConfigureAwait(false), await second.ConfigureAwait(false));
+            }
+        }
+    }
 
     // Holds the row of one deal, starts the first write and then the second, each until it waits for a lock, and lets go.
     private async Task<(TFirst First, TSecond Second)> WhileADealIsHeldAsync<TFirst, TSecond>(
