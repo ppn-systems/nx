@@ -104,15 +104,9 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         // Only an image or PDF the organization already holds (an agent upload or re-hosted provider media) may be sent; an
         // object of another organization is invisible to the tenant-scoped lookup and therefore invalid.
-        ChannelAttachment? attachment = null;
-        if (hasAttachment)
-        {
-            attachment = await this.ResolveOutboundAttachmentAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false);
-            if (attachment is null)
-            {
-                return Failed(OpStatus.Invalid);
-            }
-        }
+        ChannelAttachment? attachment = hasAttachment
+            ? await this.ResolveOutboundAttachmentAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false)
+            : null;
 
         RoutedConversation? routed = await _guard.FindVisibleAsync(context, command.ConversationId, ct).ConfigureAwait(false);
         if (routed is null)
@@ -121,21 +115,6 @@ public sealed class OutboundMessageService : IOutboundMessageService
         }
 
         ConversationRecord conversation = routed.Conversation;
-
-        Guid? quotedMessageId = null;
-        if (command.QuotedMessageId != Guid.Empty)
-        {
-            // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
-            ChannelMessageRecord? quoted = await _messages
-                .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
-                .ConfigureAwait(false);
-            if (quoted is null || !OutboundMessageRules.IsQuotable(quoted, conversation.Id))
-            {
-                return Failed(OpStatus.Invalid);
-            }
-
-            quotedMessageId = quoted.Id;
-        }
 
         // Everything that can reject the send runs before the claim; the claim is the first side effect.
         bool needsClaim = !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context);
@@ -150,6 +129,13 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
         }
 
+        // What can have changed since a send was stored (the file, the account, the quoted message, the reply window, a mentioned
+        // person) must not answer a repeat of it (its reply was lost) with "nothing was stored": see RefuseUnlessStoredAsync.
+        if (hasAttachment && attachment is null)
+        {
+            return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Invalid), ct).ConfigureAwait(false);
+        }
+
         ChannelAccountRecord? account = await _accounts
             .GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
             .ConfigureAwait(false);
@@ -160,7 +146,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         if (account.State != ChannelAccountState.Active)
         {
-            return Failed(OpStatus.Unavailable);
+            return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Unavailable), ct).ConfigureAwait(false);
         }
 
         // The channel capability row decides whether this conversation kind may be addressed; refuse before any claim.
@@ -169,16 +155,25 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Invalid);
         }
 
+        Guid? quotedMessageId = null;
+        if (command.QuotedMessageId != Guid.Empty)
+        {
+            // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
+            ChannelMessageRecord? quoted = await _messages
+                .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
+                .ConfigureAwait(false);
+            if (quoted is null || !OutboundMessageRules.IsQuotable(quoted, conversation.Id, ChannelCapabilitiesTable.For(account.Kind)))
+            {
+                return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Invalid), ct).ConfigureAwait(false);
+            }
+
+            quotedMessageId = quoted.Id;
+        }
+
         // A provider that accepts replies only for a while after the customer's last message would fail the job later.
         if (!ReplyWindowPolicy.AllowsReply(ChannelCapabilitiesTable.For(account.Kind), conversation.LastInboundAt, _time.GetUtcNow()))
         {
-            // A repeat of a send that is already stored (its reply was lost) is answered as stored, not as "nothing was stored".
-            AppendOutboundResult? stored = await _outbound
-                .FindByClientMessageIdAsync(context.OrganizationId, conversation.Id, command.ClientMessageId, ct)
-                .ConfigureAwait(false);
-            return stored is null
-                ? Failed(OpStatus.Conflict) with { ReplyWindowClosed = true }
-                : await this.FinishAppendAsync(context, conversation.Id, stored, ct).ConfigureAwait(false);
+            return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Conflict) with { ReplyWindowClosed = true }, ct).ConfigureAwait(false);
         }
 
         // Mentions are refused unless the channel can deliver them, the conversation is a group, the message is plain text whose
@@ -193,7 +188,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 || !OutboundMentionRules.IsWellFormed(body, command.Mentions)
                 || !await this.AreAllKnownSendersAsync(context, conversation.Id, command.Mentions, ct).ConfigureAwait(false))
             {
-                return Failed(OpStatus.Invalid);
+                return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Invalid), ct).ConfigureAwait(false);
             }
         }
 
@@ -201,13 +196,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         // stopped waiting. It is counted as the connectors count it: the trimmed body, in UTF-16 code units.
         if (ChannelCapabilitiesTable.For(account.Kind).MaxTextChars is int maxTextChars && body.Length > maxTextChars)
         {
-            // A repeat of a send that is already stored is answered as stored, as for a closed reply window.
-            AppendOutboundResult? stored = await _outbound
-                .FindByClientMessageIdAsync(context.OrganizationId, conversation.Id, command.ClientMessageId, ct)
-                .ConfigureAwait(false);
-            return stored is null
-                ? Failed(OpStatus.Invalid)
-                : await this.FinishAppendAsync(context, conversation.Id, stored, ct).ConfigureAwait(false);
+            return await this.RefuseUnlessStoredAsync(context, command, Failed(OpStatus.Invalid), ct).ConfigureAwait(false);
         }
 
         // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
@@ -259,6 +248,22 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
+    }
+
+    // The answer to a send that is refused now: the stored message when its client id has one already, else the refusal.
+    // Runs only after the caller's access to the conversation was checked.
+    private async Task<AppendMessageResult> RefuseUnlessStoredAsync(
+        RequestContext context,
+        SendChannelMessageCommand command,
+        AppendMessageResult refusal,
+        CancellationToken ct)
+    {
+        AppendOutboundResult? stored = await _outbound
+            .FindByClientMessageIdAsync(context.OrganizationId, command.ConversationId, command.ClientMessageId, ct)
+            .ConfigureAwait(false);
+        return stored is null
+            ? refusal
+            : await this.FinishAppendAsync(context, command.ConversationId, stored, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

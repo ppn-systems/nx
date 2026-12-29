@@ -22,6 +22,9 @@ internal interface IMessengerGraphClient
     /// <summary>Sends <paramref name="text"/> from <paramref name="pageId"/> to the user <paramref name="psid"/>.</summary>
     Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct);
 
+    /// <summary>Sends <paramref name="text"/> as a reply that quotes the message <paramref name="replyToMessageId"/> (Meta's <c>mid</c>).</summary>
+    Task<GraphSendResult> SendReplyAsync(string pageId, string pageAccessToken, string psid, string text, string replyToMessageId, Guid jobId, CancellationToken ct);
+
     /// <summary>
     /// Uploads <paramref name="bytes"/> and sends them as one attachment in a single multipart call. <paramref name="fileName"/> must be
     /// ASCII-only and <paramref name="contentType"/> the sniffed type; the file is never reusable on Meta.

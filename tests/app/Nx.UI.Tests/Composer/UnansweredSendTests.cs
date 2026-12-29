@@ -731,9 +731,10 @@ public sealed partial class UnansweredSendTests
         Func<Harness, Task> body,
         InMemoryLocalWorkspaceStore? disk = null,
         int disappearingSeconds = 0,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null,
+        ChannelKind customer = ChannelKind.FacebookPage)
     {
-        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore(), disappearingSeconds, now);
+        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore(), disappearingSeconds, now, customer);
         WorkspaceViewModel vm = harness.Vm;
         await using (vm.ConfigureAwait(true))
         {
@@ -745,13 +746,13 @@ public sealed partial class UnansweredSendTests
 
     private sealed record Send(Guid ClientMessageId, string Body, QuoteReplyPreview? Quote, Guid RoomId = default, bool Note = false);
 
-    // One internal channel and one Messenger conversation, over a session whose sends the test answers.
+    // One internal channel and one customer conversation (Messenger unless a test says otherwise), over a session whose sends the test answers.
     private sealed class Harness
     {
         private readonly InMemoryFilePickerService _picker = new();
         private long _seq = 1;
 
-        public Harness(InMemoryLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null)
+        public Harness(InMemoryLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
         {
             ConversationRoomItem internalRoom = new()
             {
@@ -768,7 +769,7 @@ public sealed partial class UnansweredSendTests
                 RoomId = s_customer,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = ChannelKind.FacebookPage,
+                ExternalChannel = customer,
                 Title = "Lan",
                 LastSeq = 1,
                 LastMessageSeq = 1,

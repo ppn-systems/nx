@@ -88,6 +88,12 @@ internal sealed class ChatMessageSendService(
     {
         ArgumentNullException.ThrowIfNull(mentions);
 
+        // A note has no quote on the wire, so its row shows none: it would be gone after a restart.
+        if (isInternalNote)
+        {
+            quoteReply = null;
+        }
+
         // Refused before any socket call: the server would answer Invalid (too many, note or quote with mentions).
         if (mentions.Count > ComposerLimits.MaxChannelMentions
             || (mentions.Count > 0 && (isInternalNote || quoteReply is not null)))
@@ -101,7 +107,7 @@ internal sealed class ChatMessageSendService(
         {
             outcome = isInternalNote
                 ? await channelMessages.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
-                : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, ct).ConfigureAwait(false);
+                : await channelMessages.SendChannelMessageAsync(roomId, clientMessageId, body, null, mentions, quoteReply?.TargetMessageId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
         {
@@ -118,6 +124,10 @@ internal sealed class ChatMessageSendService(
             IsAwaitingPlatform = outcome.IsOk && !isInternalNote,
             IsRefusedAsLate = outcome.ReplyWindowClosed,
             IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
+            // The server answers Invalid for a message it cannot quote, one without the platform's ids yet included.
+            FailureReason = !isInternalNote && quoteReply is not null && outcome.Status == OpStatus.Invalid
+                ? MessageFailureReason.QuoteRefused
+                : MessageFailureReason.None,
         };
 
         if (!isInternalNote && outcome.Status == OpStatus.Unavailable)

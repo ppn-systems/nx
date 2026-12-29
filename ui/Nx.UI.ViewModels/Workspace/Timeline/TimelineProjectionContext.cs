@@ -19,6 +19,9 @@ internal sealed class TimelineProjectionContext
     /// <summary>Whether the server can be asked now.</summary>
     public required bool IsOnline { get; init; }
 
+    /// <summary>Whether the composer writes an internal note of a customer conversation, which can quote nothing.</summary>
+    public required bool IsComposingNote { get; init; }
+
     /// <summary>Whether the member administers the organization.</summary>
     public required bool IsOrganizationAdmin { get; init; }
 

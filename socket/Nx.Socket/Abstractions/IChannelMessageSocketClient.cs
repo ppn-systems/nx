@@ -27,13 +27,14 @@ public interface IChannelMessageSocketClient
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Sends an outbound reply to the customer.</summary>
+    /// <summary>Sends an outbound reply to the customer, quoting <paramref name="quotedMessageId"/> when one is given.</summary>
     Task<SendChannelMessageOutcome> SendChannelMessageAsync(
         Guid conversationId,
         Guid clientMessageId,
         string body,
         Guid? attachmentObjectId,
         IReadOnlyList<ChannelMentionWire> mentions,
+        Guid? quotedMessageId,
         CancellationToken ct = default);
 
     /// <summary>Adds an internal note visible to agents only.</summary>

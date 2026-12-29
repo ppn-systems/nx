@@ -8,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -174,10 +176,17 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                     return null;
                 }
 
+                // Which ids a quote needs is the platform's row, so the query answers a message without the second one too.
+                string cliMessageId = reader.GetString(2);
+                if (cliMessageId.Length == 0 && ChannelCapabilitiesTable.For((ChannelKind)(byte)reader.GetInt16(6)).QuoteNeedsCliMessageId)
+                {
+                    return null;
+                }
+
                 return new QuoteDispatch(
                     reader.GetString(0),
                     reader.GetString(1),
-                    reader.GetString(2),
+                    cliMessageId,
                     reader.GetString(3),
                     reader.GetString(4),
                     reader.GetInt64(5));
