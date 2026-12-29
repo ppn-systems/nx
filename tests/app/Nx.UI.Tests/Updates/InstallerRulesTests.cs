@@ -16,6 +16,7 @@ using Nx.Install.Abstractions;
 using Nx.Install.Application;
 using Nx.Install.Domain;
 using Nx.Install.Infrastructure.Releases;
+using Nx.Install.Infrastructure.Storage;
 using Nx.Install.Presentation;
 using Nx.UI.Core.Updates;
 using Xunit;
@@ -95,6 +96,35 @@ public sealed class InstallerRulesTests
     [InlineData("sto", "f5f95a42-1a03-014d-b0a9-7ea47875d1a7")]
     public void MsiUpgradeCode_OfABrandNeverChanges(string slug, string code) =>
         Assert.Equal(Guid.Parse(code), MsiIdentity.UpgradeCode(slug));
+
+    [Fact]
+    public void DeletingEntryByEntry_NeverGoesThroughALink()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-links-" + Guid.NewGuid().ToString("N"));
+        string outside = Path.Combine(root, "outside");
+        string installation = Path.Combine(root, "installation");
+        _ = Directory.CreateDirectory(outside);
+        _ = Directory.CreateDirectory(installation);
+        string kept = Path.Combine(outside, "kept.txt");
+        File.WriteAllText(kept, "not the installation's");
+        string link = Path.Combine(installation, "link");
+        _ = Directory.CreateSymbolicLink(link, outside);
+        try
+        {
+            // The link itself as the folder that would not go, then the folder that holds it.
+            DirectorySwapper.DeleteEntryByEntry(link, static _ => { });
+            Assert.True(File.Exists(kept));
+
+            DirectorySwapper.DeleteEntryByEntry(installation, static _ => { });
+
+            Assert.True(File.Exists(kept));
+            Assert.False(Directory.Exists(link));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 
     [Fact]
     public void WindowStart_ThatFailsIsToldToTheUser()

@@ -80,15 +80,25 @@ internal static class DirectorySwapper
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (Directory.Exists(path))
-            {
-                foreach (string entry in Directory.GetFileSystemEntries(path))
-                {
-                    Delete(entry, deleteOnReboot);
-                }
-            }
-
-            deleteOnReboot(path);
+            DeleteEntryByEntry(path, deleteOnReboot);
         }
+    }
+
+    /// <summary>
+    /// Deletes what can be deleted under a folder that would not go whole. A junction or a symbolic link is never
+    /// entered: this runs elevated in folders the user can write, and what a link points to is not the installation's.
+    /// </summary>
+    internal static void DeleteEntryByEntry(string path, Action<string> deleteOnReboot)
+    {
+        DirectoryInfo folder = new(path);
+        if (folder.Exists && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            foreach (string entry in Directory.GetFileSystemEntries(path))
+            {
+                Delete(entry, deleteOnReboot);
+            }
+        }
+
+        deleteOnReboot(path);
     }
 }
