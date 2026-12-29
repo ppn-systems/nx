@@ -196,7 +196,8 @@ internal static class PostgresHost
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
                 careReportService: new CareReportService(stores.Members, new PostgresCareReportStore(dataSource)),
                 customerListService: new CustomerListService(new PostgresCustomerListStore(dataSource), stores.Members, TimeProvider.System),
-                inboxFilterService: new InboxFilterService(new PostgresInboxFilterStore(dataSource), new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)));
+                inboxFilterService: new InboxFilterService(new PostgresInboxFilterStore(dataSource), new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)),
+                customerBookService: new CustomerBookService(new PostgresCustomerBookStore(dataSource), stores.InboxQuery, stores.Members, TimeProvider.System));
 
             openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);
 

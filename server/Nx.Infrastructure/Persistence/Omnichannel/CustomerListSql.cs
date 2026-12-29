@@ -33,11 +33,7 @@ internal static class CustomerListSql
         FROM care AS k
         JOIN omni_contact AS ct
           ON ct.organization_id = $1 AND ct.id = k.contact_id AND ct.merged_into_id IS NULL AND ct.erased_at IS NULL
-        WHERE (NOT $3::boolean OR EXISTS (
-                  SELECT 1
-                  FROM omni_conversation AS c
-                  {ConversationVisibilitySqlColumns.RoutingJoin}
-                  WHERE c.organization_id = $1 AND c.contact_id = ct.id AND {ConversationVisibilitySqlColumns.VisibleToMember}))
+        WHERE (NOT $3::boolean OR {ContactVisibilitySqlColumns.VisibleContact})
           AND (NOT $4::boolean OR k.member_id = $2::uuid OR EXISTS (
                   SELECT 1
                   FROM omni_conversation AS m

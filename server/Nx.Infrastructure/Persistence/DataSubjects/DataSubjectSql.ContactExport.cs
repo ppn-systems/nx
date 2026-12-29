@@ -18,7 +18,8 @@ internal static partial class DataSubjectSql
             FROM omni_contact
             WHERE organization_id = $1 AND id = $2)
         SELECT c.id, c.merged_into_id, c.display_name, c.display_name_override, c.provider_display_name, c.phone, c.phone_source,
-               c.avatar_object_id IS NOT NULL, c.created_at, c.updated_at
+               c.avatar_object_id IS NOT NULL, c.created_at, c.updated_at,
+               c.birth_day, c.birth_month, c.birth_year, c.email, c.gender
         FROM omni_contact c, root
         WHERE c.organization_id = $1 AND (c.id = root.id OR c.merged_into_id = root.id)
         ORDER BY c.merged_into_id NULLS FIRST, c.id;

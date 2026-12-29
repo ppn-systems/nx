@@ -16,7 +16,12 @@ public sealed record DataSubjectExportContact(
     short PhoneSource,
     bool HasPicture,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    short BirthDay,
+    short BirthMonth,
+    short BirthYear,
+    string Email,
+    short Gender);
 
 /// <summary>The customer as one channel knows them.</summary>
 public sealed record DataSubjectExportContactIdentity(

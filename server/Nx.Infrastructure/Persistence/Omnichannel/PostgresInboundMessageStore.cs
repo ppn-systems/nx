@@ -244,9 +244,13 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
             Guid[]? cleared;
 
-            // Last, so the contact is locked before the counter row and two transactions of one merged contact cannot deadlock.
-            using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
+            // Last. The contact is locked before the counter row, so two transactions of one merged contact cannot deadlock.
+            using (NpgsqlBatch append = new(session.Connection, session.Transaction))
             {
+                NpgsqlBatchCommand hold = AddTo(append, MessageAppendSql.LockConversationContact);
+                Add(hold, organizationId.Value);
+                Add(hold, conversationId);
+                NpgsqlBatchCommand update = AddTo(append, MessageAppendSql.UpdateConversationAfterMessage);
                 Add(update, organizationId.Value);
                 Add(update, conversationId);
                 Add(update, seq);
@@ -256,10 +260,18 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(update, input.IsSelf);
                 Add(update, messageId);
                 Add(update, null);
-                // Read from the locked row and from the update, so a reopening costs no statement of its own.
-                cleared = await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid[] { Length: 0 } && conversation.Assignees.Length > 0
-                    ? conversation.Assignees
-                    : null;
+
+                NpgsqlDataReader after = await append.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (after.ConfigureAwait(false))
+                {
+                    // Read from the locked row and from the update, so a reopening costs no statement of its own.
+                    _ = await after.NextResultAsync(ct).ConfigureAwait(false);
+                    cleared = await after.ReadAsync(ct).ConfigureAwait(false)
+                        && after.GetValue(0) is Guid[] { Length: 0 }
+                        && conversation.Assignees.Length > 0
+                        ? conversation.Assignees
+                        : null;
+                }
             }
 
             // After the update, which can clear the assignees of a resolved conversation.

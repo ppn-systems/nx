@@ -8,6 +8,16 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written PostgreSQL statements for what the inbound and outbound message stores both run after they append a message.</summary>
 internal static class MessageAppendSql
 {
+    // Run under the conversation lock, before the update below: the update's trigger writes the contact, which every writer
+    // locks after its conversations and before any counter row.
+    internal const string LockConversationContact = """
+        SELECT 1
+        FROM omni_contact
+        WHERE organization_id = $1
+          AND id = (SELECT contact_id FROM omni_conversation WHERE organization_id = $1 AND id = $2)
+        FOR NO KEY UPDATE;
+        """;
+
     // Returns the assignees as they are after it, so that the caller, who holds the row lock, can tell which it cleared.
     // $5 = customer inbound, $7 = answered by an agent or from the phone (clears waiting). Notes pass false for both.
     // A resolved conversation reopened by the customer remembers its agents and, under automatic distribution,

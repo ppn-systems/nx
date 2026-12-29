@@ -67,6 +67,8 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxRemoveTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
         ["ListInboxConversations.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
         ["GetInboxCounts.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
+        ["ListCustomerBook.MaxTagIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
+        ["ListCustomerBook.MaxChannelAccountIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
         ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxAddMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxRemoveMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",

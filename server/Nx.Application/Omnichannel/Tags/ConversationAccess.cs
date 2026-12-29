@@ -39,7 +39,11 @@ internal static class ConversationAccess
         return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
     }
 
-    /// <summary>Assigners see every contact; others need visibility of at least one of the contact's conversations.</summary>
+    /// <summary>
+    /// The one rule of who sees a contact. Assigners see every contact; others need visibility of one of its conversations,
+    /// and a contact without any conversation is seen by the member who added it. <c>ContactVisibilitySqlColumns</c> is the same
+    /// rule inside a statement.
+    /// </summary>
     public static async Task<bool> CanSeeContactAsync(
         IInboxQueryStore inbox,
         RequestContext context,
@@ -49,6 +53,11 @@ internal static class ConversationAccess
         if (context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
         {
             return true;
+        }
+
+        if (profile.ConversationIds.Count == 0)
+        {
+            return profile.CreatedByMemberId == context.MemberId.Value;
         }
 
         IReadOnlyList<Guid> visible = await ListVisibleAsync(inbox, context.OrganizationId, context.MemberId, profile.ConversationIds, firstFound: true, ct)

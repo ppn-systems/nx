@@ -225,9 +225,28 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
             }
 
-            if (followUp is null || await LockConversationAsync(session, organizationId, followUp.ConversationId, ct).ConfigureAwait(false) is not { } conversation)
+            if (followUp is null)
             {
                 return Refused(OpStatus.NotFound);
+            }
+
+            // The next one may point at another conversation of the contact. It is held before the contact, and the two in
+            // id order as a merge takes them: a message being stored on it holds it and then wants the contact.
+            Guid other = following is { } next && next.ConversationId != followUp.ConversationId ? next.ConversationId : Guid.Empty;
+            bool otherFirst = other != Guid.Empty && other.CompareTo(followUp.ConversationId) < 0;
+            if (otherFirst)
+            {
+                await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
+            }
+
+            if (await LockConversationAsync(session, organizationId, followUp.ConversationId, ct).ConfigureAwait(false) is not { } conversation)
+            {
+                return Refused(OpStatus.NotFound);
+            }
+
+            if (other != Guid.Empty && !otherFirst)
+            {
+                await HoldConversationAsync(session, organizationId, other, ct).ConfigureAwait(false);
             }
 
             if (!await LockContactAsync(session, organizationId, conversation.ContactId, ct).ConfigureAwait(false))
@@ -267,6 +286,12 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         {
             return await reader.ReadAsync(ct).ConfigureAwait(false) ? (reader.GetGuid(0), reader.GetBoolean(1)) : null;
         }
+    }
+
+    private static async Task HoldConversationAsync(OrganizationDbSession session, OrganizationId organizationId, Guid conversationId, CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = Command(session, FollowUpSql.HoldConversation, organizationId, conversationId);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<bool> LockContactAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
