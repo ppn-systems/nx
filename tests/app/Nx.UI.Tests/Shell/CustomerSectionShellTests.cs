@@ -118,6 +118,23 @@ public sealed class CustomerSectionShellTests
         });
 
     [Fact]
+    public Task TheRecord_NamesTheTagsTheCustomerHas()
+        => RunAsync(1320, (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+            vm.Customers.ShowListCommand.Execute(null);
+            vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
+            Pump();
+
+            string[] held = [.. vm.Room.QuickLabels.Items.Where(static i => i.IsAssigned).Select(static i => i.Name)];
+            Assert.NotEmpty(held);
+            Assert.NotEqual(vm.Room.QuickLabels.Items.Count, held.Length);
+            Assert.Equal(held, Named<ItemsControl>(view, "CustomerRecordTags").GetVisualDescendants().OfType<TextBlock>()
+                .Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text));
+        });
+
+    [Fact]
     public Task CtrlV_AttachesNothingInTheSection()
     {
         InMemoryClipboardService clipboard = new();

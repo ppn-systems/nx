@@ -5,6 +5,7 @@
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              x:Class="Nx.UI.Components.Views.Customers.CustomerRecordView"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <Style Selector="Button.record">
@@ -26,6 +27,7 @@
         <Style Selector=".touch :is(Button)">
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="MinWidth" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
     </UserControl.Styles>
 
@@ -69,6 +71,21 @@
                                                          AvatarSize="56" InitialsFontSize="18" HorizontalAlignment="Center" />
                             <details:CustomerEditorView IsVisible="{Binding CustomerInfo.IsEditingCustomerInfo}" />
                             <details:CustomerMergeView />
+                            <ItemsControl x:Name="CustomerRecordTags" ItemsSource="{Binding Room.QuickLabels.Items}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel HorizontalAlignment="Center" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="rooms:QuickLabelAssignmentItemViewModel">
+                                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,2" IsVisible="{Binding IsAssigned}">
+                                            <controls:LabelTagIconControl ColorIndex="{Binding ColorIndex}" TagSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <WrapPanel HorizontalAlignment="Center">
                                 <controls:RoomInfoButton x:Name="CustomerRecordEditButton" Classes="record" Margin="3"
                                                          IsVisible="{Binding Room.CanEditActiveRoomInfo}">
