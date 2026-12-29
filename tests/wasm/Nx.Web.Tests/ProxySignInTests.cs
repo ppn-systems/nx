@@ -98,7 +98,7 @@ public sealed class ProxySignInTests : IAsyncDisposable
     }
 
     private void Fail()
-        => this._emit!(new QrLoginSnapshot(this.Flow.LoginId, QrLoginStatus.Failed, string.Empty, 0, Guid.Empty, string.Empty));
+        => this._emit!(new QrLoginSnapshot(this.Flow.LoginId, QrLoginStatus.Failed, string.Empty, 0, string.Empty));
 
     [Theory]
     [InlineData(false)]
@@ -288,6 +288,46 @@ public sealed class ProxySignInTests : IAsyncDisposable
 
         await this._screen.Proxies.LoadAsync();
         Assert.True(await this._screen.ProxyChange.SaveAsync());
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok, true, false)]
+    [InlineData(OpStatus.Ok, true, true)]
+    [InlineData(OpStatus.Ok, false, true)]
+    [InlineData(OpStatus.Unavailable, true, false)]
+    [InlineData(OpStatus.Unavailable, true, true)]
+    [InlineData(OpStatus.Unavailable, false, true)]
+    public async Task ChangeAnsweredForADialogThatIsGone_LeavesTheNewOneAlone(OpStatus answer, bool closed, bool reopened)
+    {
+        ChannelAccountSnapshot first = ChannelTestSupport.Account("Shop", ChannelAccountState.Active);
+        ChannelAccountSnapshot second = ChannelTestSupport.Account("Kho", ChannelAccountState.Active);
+        TaskCompletionSource<OpStatus> held = new();
+        _ = this._client.SetChannelAccountProxyAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+        await this._screen.ProxyChange.OpenAsync(first);
+        this._screen.ProxyChange.Selected = s_office;
+        Task<bool> save = this._screen.ProxyChange.SaveAsync();
+
+        if (closed)
+        {
+            this._screen.ProxyChange.Close();
+        }
+
+        if (reopened)
+        {
+            await this._screen.ProxyChange.OpenAsync(second);
+            this._screen.ProxyChange.Selected = s_office;
+        }
+
+        this._client.ClearReceivedCalls();
+        bool enabledAgain = false;
+        this._screen.ProxyChange.Changed += () => enabledAgain |= this._screen.ProxyChange.CanSave;
+        await AnswerAsync(() => held.SetResult(answer));
+
+        Assert.Equal(answer == OpStatus.Ok, await save.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(reopened ? second : null, this._screen.ProxyChange.Account);
+        Assert.Null(this._screen.ProxyChange.ErrorKey);
+        Assert.Equal(reopened, enabledAgain);
+        _ = await this._client.Received(answer == OpStatus.Ok ? 1 : 0).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
