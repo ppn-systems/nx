@@ -82,6 +82,10 @@ internal static class OmnichannelModelMapper
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
             IsMuted = s.MutedUntilUnixMs != 0,
             IsMarkedUnread = s.ManualUnread,
+            OpenDealStageId = s.OpenDealStageId,
+            TaskDueUtc = s.FollowUpDueAtUnixMs > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(s.FollowUpDueAtUnixMs)
+                : null,
             ReplyDeadlineUtc = s.ReplyDeadlineAtUnixMs > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(s.ReplyDeadlineAtUnixMs)
                 : null,

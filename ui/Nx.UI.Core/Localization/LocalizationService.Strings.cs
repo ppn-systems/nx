@@ -2435,4 +2435,88 @@ public sealed partial class LocalizationService
 
     /// <summary>Shell update banner text when a downloaded update is ready to install.</summary>
     public string UpdateBannerReady => this.Get(nameof(this.UpdateBannerReady));
+
+    /// <summary>Localized <c>CareOpenDeal</c>.</summary>
+    public string CareOpenDeal => this.Get(nameof(this.CareOpenDeal));
+
+    /// <summary>Localized <c>CareAddTask</c>.</summary>
+    public string CareAddTask => this.Get(nameof(this.CareAddTask));
+
+    /// <summary>Localized <c>CareAddNeed</c>.</summary>
+    public string CareAddNeed => this.Get(nameof(this.CareAddNeed));
+
+    /// <summary>Localized <c>CareWon</c>.</summary>
+    public string CareWon => this.Get(nameof(this.CareWon));
+
+    /// <summary>Localized <c>CareLost</c>.</summary>
+    public string CareLost => this.Get(nameof(this.CareLost));
+
+    /// <summary>Localized <c>CareHistory</c>.</summary>
+    public string CareHistory => this.Get(nameof(this.CareHistory));
+
+    /// <summary>Localized <c>CareNeedLabel</c>.</summary>
+    public string CareNeedLabel => this.Get(nameof(this.CareNeedLabel));
+
+    /// <summary>Localized <c>CareAmountLabel</c>.</summary>
+    public string CareAmountLabel => this.Get(nameof(this.CareAmountLabel));
+
+    /// <summary>Localized <c>CareSave</c>.</summary>
+    public string CareSave => this.Get(nameof(this.CareSave));
+
+    /// <summary>Localized <c>CareCancel</c>.</summary>
+    public string CareCancel => this.Get(nameof(this.CareCancel));
+
+    /// <summary>Localized <c>CareConfirm</c>.</summary>
+    public string CareConfirm => this.Get(nameof(this.CareConfirm));
+
+    /// <summary>Localized <c>CareRetry</c>.</summary>
+    public string CareRetry => this.Get(nameof(this.CareRetry));
+
+    /// <summary>Localized <c>CareLoadFailed</c>.</summary>
+    public string CareLoadFailed => this.Get(nameof(this.CareLoadFailed));
+
+    /// <summary>Localized <c>CareTimeOwn</c>.</summary>
+    public string CareTimeOwn => this.Get(nameof(this.CareTimeOwn));
+
+    /// <summary>Localized <c>CareTaskDate</c>.</summary>
+    public string CareTaskDate => this.Get(nameof(this.CareTaskDate));
+
+    /// <summary>Localized <c>CareTaskTime</c>.</summary>
+    public string CareTaskTime => this.Get(nameof(this.CareTaskTime));
+
+    /// <summary>Localized <c>CareTaskNote</c>.</summary>
+    public string CareTaskNote => this.Get(nameof(this.CareTaskNote));
+
+    /// <summary>Localized <c>CareTaskFor</c>.</summary>
+    public string CareTaskFor => this.Get(nameof(this.CareTaskFor));
+
+    /// <summary>Localized <c>CareTaskSearch</c>.</summary>
+    public string CareTaskSearch => this.Get(nameof(this.CareTaskSearch));
+
+    /// <summary>Localized <c>CareTaskTitle</c>.</summary>
+    public string CareTaskTitle => this.Get(nameof(this.CareTaskTitle));
+
+    /// <summary>Localized <c>CareTaskKind</c>.</summary>
+    public string CareTaskKind => this.Get(nameof(this.CareTaskKind));
+
+    /// <summary>Localized <c>CareTaskDone</c>.</summary>
+    public string CareTaskDone => this.Get(nameof(this.CareTaskDone));
+
+    /// <summary>Localized <c>CareTaskNoNext</c>.</summary>
+    public string CareTaskNoNext => this.Get(nameof(this.CareTaskNoNext));
+
+    /// <summary>Localized <c>CareTaskDoneOffer</c>.</summary>
+    public string CareTaskDoneOffer => this.Get(nameof(this.CareTaskDoneOffer));
+
+    /// <summary>Localized <c>CareReplyWindowNotice</c>.</summary>
+    public string CareReplyWindowNotice => this.Get(nameof(this.CareReplyWindowNotice));
+
+    /// <summary>Localized <c>CareLostWhy</c>.</summary>
+    public string CareLostWhy => this.Get(nameof(this.CareLostWhy));
+
+    /// <summary>Localized <c>CareReopen</c>.</summary>
+    public string CareReopen => this.Get(nameof(this.CareReopen));
+
+    /// <summary>Localized <c>CareTaskForMe</c>.</summary>
+    public string CareTaskForMe => this.Get(nameof(this.CareTaskForMe));
 }

@@ -335,6 +335,9 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.RefreshConversationList();
     }
 
+    /// <summary>The step dots and task bells of the customer rows.</summary>
+    internal CustomerListMarks? CustomerMarks { get; set; }
+
     private readonly FoldedTextCache _foldedText = new();
 
     private int? _contactsInputSignature;
@@ -421,6 +424,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                     this.LoadAvatar(reused);
                 }
 
+                this.CustomerMarks?.Apply(reused, r);
                 items.Add(reused);
                 continue;
             }
@@ -452,6 +456,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 OffersMarkers = ThreadMarkerPolicy.Offers(r),
             };
             this.LoadAvatar(item);
+            this.CustomerMarks?.Apply(item, r);
             _rows[r.RoomId] = item;
             items.Add(item);
         }

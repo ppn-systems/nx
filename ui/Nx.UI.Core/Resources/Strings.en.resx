@@ -3156,4 +3156,193 @@
   <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
     <value>What is new</value>
   </data>
+  <data name="CareOpenDeal" xml:space="preserve">
+    <value>Open deal</value>
+  </data>
+  <data name="CareAddTask" xml:space="preserve">
+    <value>Add task</value>
+  </data>
+  <data name="CareAddNeed" xml:space="preserve">
+    <value>Add need</value>
+  </data>
+  <data name="CareWon" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="CareLost" xml:space="preserve">
+    <value>Not buying</value>
+  </data>
+  <data name="CareHistory" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="CareNeedLabel" xml:space="preserve">
+    <value>Need</value>
+  </data>
+  <data name="CareAmountLabel" xml:space="preserve">
+    <value>Amount</value>
+  </data>
+  <data name="CareSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CareCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CareConfirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="CareRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="CareLoadFailed" xml:space="preserve">
+    <value>Could not load the deal</value>
+  </data>
+  <data name="CareWriteFailed" xml:space="preserve">
+    <value>Not saved, try again</value>
+  </data>
+  <data name="CareStale" xml:space="preserve">
+    <value>Changed by someone else, check again</value>
+  </data>
+  <data name="CareForbidden" xml:space="preserve">
+    <value>You have no right to do this</value>
+  </data>
+  <data name="CareStepNameFormat" xml:space="preserve">
+    <value>Step {0}</value>
+  </data>
+  <data name="CareStepCurrentFormat" xml:space="preserve">
+    <value>Current step {0}</value>
+  </data>
+  <data name="CareKindMessage" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="CareKindCall" xml:space="preserve">
+    <value>Call</value>
+  </data>
+  <data name="CareKindMeet" xml:space="preserve">
+    <value>Meet</value>
+  </data>
+  <data name="CareKindOther" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="CareTimeAfternoon" xml:space="preserve">
+    <value>This afternoon</value>
+  </data>
+  <data name="CareTimeMorning" xml:space="preserve">
+    <value>Tomorrow morning</value>
+  </data>
+  <data name="CareTimeThreeDays" xml:space="preserve">
+    <value>3 days</value>
+  </data>
+  <data name="CareTimeNextWeek" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="CareTimeOwn" xml:space="preserve">
+    <value>Other time</value>
+  </data>
+  <data name="CareTaskDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="CareTaskTime" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="CareTaskNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="CareTaskFor" xml:space="preserve">
+    <value>Assigned to</value>
+  </data>
+  <data name="CareTaskForMe" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="CareTaskSearch" xml:space="preserve">
+    <value>Find a colleague</value>
+  </data>
+  <data name="CareTaskTitle" xml:space="preserve">
+    <value>Next task</value>
+  </data>
+  <data name="CareTaskKind" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="CareTaskDone" xml:space="preserve">
+    <value>Finish this task</value>
+  </data>
+  <data name="CareTaskNoNext" xml:space="preserve">
+    <value>No new task</value>
+  </data>
+  <data name="CareTaskDoneOffer" xml:space="preserve">
+    <value>Done. Add the next task?</value>
+  </data>
+  <data name="CareTaskTimeRequired" xml:space="preserve">
+    <value>Choose a date and a time</value>
+  </data>
+  <data name="CareTaskTimePast" xml:space="preserve">
+    <value>That time has passed</value>
+  </data>
+  <data name="CareTaskTimeSkipped" xml:space="preserve">
+    <value>That time does not exist on this day</value>
+  </data>
+  <data name="CareReplyWindowNotice" xml:space="preserve">
+    <value>Messages can no longer be sent at that time</value>
+  </data>
+  <data name="CareDueTodayFormat" xml:space="preserve">
+    <value>Today {0:H:mm}</value>
+  </data>
+  <data name="CareDueTomorrowFormat" xml:space="preserve">
+    <value>Tomorrow {0:H:mm}</value>
+  </data>
+  <data name="CareDueDateFormat" xml:space="preserve">
+    <value>{0:H:mm} · {0:dd/MM}</value>
+  </data>
+  <data name="CareTaskOverdueName" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="CareLostWhy" xml:space="preserve">
+    <value>Why not</value>
+  </data>
+  <data name="CareReasonPrice" xml:space="preserve">
+    <value>Price</value>
+  </data>
+  <data name="CareReasonNotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="CareReasonElsewhere" xml:space="preserve">
+    <value>Bought elsewhere</value>
+  </data>
+  <data name="CareReasonNoAnswer" xml:space="preserve">
+    <value>No answer</value>
+  </data>
+  <data name="CareReasonOther" xml:space="preserve">
+    <value>Other reason</value>
+  </data>
+  <data name="CareReasonMerged" xml:space="preserve">
+    <value>Merged</value>
+  </data>
+  <data name="CareReopen" xml:space="preserve">
+    <value>Reopen</value>
+  </data>
+  <data name="CareHistoryWonFormat" xml:space="preserve">
+    <value>Ordered {0:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareHistoryLostFormat" xml:space="preserve">
+    <value>Not bought {0:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareHistoryTaskFormat" xml:space="preserve">
+    <value>{0} done {1:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareListStepFormat" xml:space="preserve">
+    <value>Step {0}</value>
+  </data>
+  <data name="CareListTaskToday" xml:space="preserve">
+    <value>Task due today</value>
+  </data>
+  <data name="CareListTaskOverdue" xml:space="preserve">
+    <value>Task overdue</value>
+  </data>
+  <data name="CareDueTitle" xml:space="preserve">
+    <value>Task due</value>
+  </data>
+  <data name="CareDueTextFormat" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="CareCustomerFallback" xml:space="preserve">
+    <value>Customer</value>
+  </data>
 </root>

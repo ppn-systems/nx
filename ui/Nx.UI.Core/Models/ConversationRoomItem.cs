@@ -141,6 +141,18 @@ public sealed record ConversationRoomItem
     [JsonIgnore]
     public IReadOnlyList<Guid> ChannelTagIds { get; init; } = [];
 
+    /// <summary>
+    /// Step of the customer's open deal, or <see cref="Guid.Empty"/>. Live server state, never written to the local cache.
+    /// </summary>
+    [JsonIgnore]
+    public Guid OpenDealStageId { get; init; }
+
+    /// <summary>
+    /// When the customer's open task is due, or <see langword="null"/>. Live server state, never written to the local cache.
+    /// </summary>
+    [JsonIgnore]
+    public DateTimeOffset? TaskDueUtc { get; init; }
+
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;
 

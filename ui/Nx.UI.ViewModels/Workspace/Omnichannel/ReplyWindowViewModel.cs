@@ -33,6 +33,9 @@ public sealed class ReplyWindowViewModel : ObservableObject, IDisposable
     /// <summary>True when the open conversation no longer accepts a reply to the customer.</summary>
     public bool IsClosed => _room?.IsReplyWindowClosed(_time.GetUtcNow()) ?? false;
 
+    /// <summary>Whether the platform will no longer accept a reply at <paramref name="instant"/>.</summary>
+    internal bool IsClosedAt(DateTimeOffset instant) => _room?.IsReplyWindowClosed(instant) ?? false;
+
     /// <summary>Time left to reply, in whole minutes rounded up; empty when there is no window or it is closed.</summary>
     public string TimeLeftText
     {

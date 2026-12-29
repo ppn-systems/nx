@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             x:Class="Nx.UI.Components.Views.Details.CustomerCareCardView"
+             x:DataType="vm:WorkspaceViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.care">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.care.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+        <Style Selector="Button.care.primary">
+            <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.care.step">
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+        </Style>
+        <Style Selector="Button.care.step.current">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.overdue">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+        </Style>
+        <Style Selector="PathIcon.overdue">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+        </Style>
+        <Style Selector=".touch Button.care, .touch TextBox.care, .touch CalendarDatePicker, .touch TimePicker">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=".touch Button.care">
+            <Setter Property="MinWidth" Value="44" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="CareRoot" Background="{DynamicResource Nx.SidebarBg}" Padding="14,12"
+            Classes.touch="{Binding Navigation.IsCompactLayout}">
+        <StackPanel Spacing="8">
+            <StackPanel IsVisible="{Binding CustomerCare.HasLoadFailed}" Spacing="4">
+                <TextBlock Text="{Binding L.CareLoadFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                <Button x:Name="CareRetryButton" Classes="care" Command="{Binding CustomerCare.RetryCommand}" Content="{Binding L.CareRetry}" />
+            </StackPanel>
+
+            <TextBlock x:Name="CareNotice" Text="{Binding CustomerCare.Notice}" IsVisible="{Binding CustomerCare.HasNotice}"
+                       AutomationProperties.LiveSetting="Polite" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+
+            <ItemsControl x:Name="CareSteps" ItemsSource="{Binding CustomerCare.Steps}" IsVisible="{Binding CustomerCare.HasOpenDeal}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="omnichannel:CustomerStepRow">
+                        <Button Classes="care step" Classes.current="{Binding IsCurrent}"
+                                AutomationProperties.Name="{Binding AccessibleName}"
+                                IsEnabled="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.CanEdit}"
+                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.MoveCommand}"
+                                CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                         Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button x:Name="CareOpenDealButton" Classes="care primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    IsVisible="{Binding CustomerCare.OffersOpenDeal}" Command="{Binding CustomerCare.OpenNewDealCommand}"
+                    Content="{Binding L.CareOpenDeal}" />
+
+            <!-- The next task -->
+            <StackPanel x:Name="CareTaskAnchor" Spacing="4">
+                <Grid ColumnDefinitions="Auto,8,*,8,Auto" IsVisible="{Binding CustomerCare.HasTask}">
+                    <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" VerticalAlignment="Center"
+                              Classes.overdue="{Binding CustomerCare.IsTaskOverdue}" />
+                    <TextBlock x:Name="CareTaskText" Grid.Column="2" Text="{Binding CustomerCare.TaskText}"
+                               AutomationProperties.Name="{Binding CustomerCare.TaskName}"
+                               Classes.overdue="{Binding CustomerCare.IsTaskOverdue}"
+                               FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button x:Name="CareFinishTaskButton" Grid.Column="4" Classes="care" IsVisible="{Binding CustomerCare.CanEdit}"
+                            Command="{Binding CustomerCare.FinishTaskCommand}"
+                            AutomationProperties.Name="{Binding L.CareTaskDone}" ToolTip.Tip="{Binding L.CareTaskDone}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Check}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+                <TextBlock x:Name="CareTaskWindowNotice" Text="{Binding L.CareReplyWindowNotice}"
+                           IsVisible="{Binding CustomerCare.IsTaskAfterReplyWindow}"
+                           FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                <Button x:Name="CareAddTaskButton" Classes="care quiet" IsVisible="{Binding CustomerCare.OffersTask}"
+                        Command="{Binding CustomerCare.AddTaskCommand}" AutomationProperties.Name="{Binding L.CareAddTask}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="11" Height="11" />
+                    <TextBlock Text="{Binding L.CareAddTask}" />
+                </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Need and amount -->
+            <TextBlock x:Name="CareNeedText" Text="{Binding CustomerCare.NeedText}" FontSize="12.5" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextPrimary}">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CustomerCare.ShowNeed" />
+                        <Binding Path="!CustomerCare.CanEdit" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+            <Button x:Name="CareEditNeedButton" Classes="care quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding CustomerCare.NeedText}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CustomerCare.ShowNeed" />
+                        <Binding Path="CustomerCare.CanEdit" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <TextBlock Text="{Binding CustomerCare.NeedText}" AutomationProperties.AccessibilityView="Raw" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
+            <Button x:Name="CareAddNeedButton" Classes="care quiet" IsVisible="{Binding CustomerCare.OffersNeed}"
+                    Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding L.CareAddNeed}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="11" Height="11" />
+                    <TextBlock Text="{Binding L.CareAddNeed}" />
+                </StackPanel>
+            </Button>
+            <StackPanel x:Name="CareNeedEditor" IsVisible="{Binding CustomerCare.IsEditingNeed}" Spacing="6">
+                <StackPanel.KeyBindings>
+                    <KeyBinding Gesture="Escape" Command="{Binding CustomerCare.CancelEditorCommand}" />
+                </StackPanel.KeyBindings>
+                <TextBox x:Name="CareNeedBox" Classes="care" Text="{Binding CustomerCare.NeedInput, Mode=TwoWay}"
+                         MaxLength="{x:Static omnichannel:CustomerCareViewModel.MaxNeedLength}" TextWrapping="Wrap" FontSize="12.5"
+                         AutomationProperties.Name="{Binding L.CareNeedLabel}" PlaceholderText="{Binding L.CareNeedLabel}" />
+                <TextBox x:Name="CareNeedAmountBox" Classes="care" Text="{Binding CustomerCare.AmountInput, Mode=TwoWay}" FontSize="12.5"
+                         AutomationProperties.Name="{Binding L.CareAmountLabel}" PlaceholderText="{Binding L.CareAmountLabel}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <Button Classes="care" Command="{Binding CustomerCare.CancelEditorCommand}" Content="{Binding L.CareCancel}" />
+                    <Button x:Name="CareSaveNeedButton" Classes="care primary" Command="{Binding CustomerCare.SaveNeedCommand}" Content="{Binding L.CareSave}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Outcome -->
+            <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding CustomerCare.OffersOutcome}">
+                <Button x:Name="CareWonButton" Grid.Column="0" Classes="care" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding CustomerCare.AskWonCommand}" Content="{Binding L.CareWon}" />
+                <Button x:Name="CareLostButton" Grid.Column="2" Classes="care" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Command="{Binding CustomerCare.AskLostCommand}" Content="{Binding L.CareLost}" />
+            </Grid>
+            <StackPanel x:Name="CareWonEditor" IsVisible="{Binding CustomerCare.IsWinning}" Spacing="6">
+                <StackPanel.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding CustomerCare.ConfirmWonCommand}" />
+                    <KeyBinding Gesture="Escape" Command="{Binding CustomerCare.CancelEditorCommand}" />
+                </StackPanel.KeyBindings>
+                <TextBox x:Name="CareWonAmountBox" Classes="care" Text="{Binding CustomerCare.AmountInput, Mode=TwoWay}" FontSize="12.5"
+                         AutomationProperties.Name="{Binding L.CareAmountLabel}" PlaceholderText="{Binding L.CareAmountLabel}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <Button Classes="care" Command="{Binding CustomerCare.CancelEditorCommand}" Content="{Binding L.CareCancel}" />
+                    <Button x:Name="CareConfirmWonButton" Classes="care primary" Command="{Binding CustomerCare.ConfirmWonCommand}" Content="{Binding L.CareConfirm}" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="CareLostEditor" IsVisible="{Binding CustomerCare.IsLosing}" Spacing="6">
+                <StackPanel.KeyBindings>
+                    <KeyBinding Gesture="Escape" Command="{Binding CustomerCare.CancelEditorCommand}" />
+                </StackPanel.KeyBindings>
+                <TextBlock Text="{Binding L.CareLostWhy}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                <ItemsControl x:Name="CareReasons" ItemsSource="{Binding CustomerCare.Reasons}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="omnichannel:CustomerChoice">
+                            <Button Classes="care" Margin="0,0,4,4" Content="{Binding Label}" AutomationProperties.Name="{Binding Label}"
+                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.LoseCommand}"
+                                    CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="care quiet" HorizontalAlignment="Right" Command="{Binding CustomerCare.CancelEditorCommand}" Content="{Binding L.CareCancel}" />
+            </StackPanel>
+
+            <!-- History -->
+            <Button x:Name="CareHistoryButton" Classes="care quiet" IsVisible="{Binding CustomerCare.IsLoaded}"
+                    Command="{Binding CustomerCare.ToggleHistoryCommand}" AutomationProperties.Name="{Binding L.CareHistory}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding L.CareHistory}" AutomationProperties.AccessibilityView="Raw" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronRight}" Width="10" Height="10" IsVisible="{Binding !CustomerCare.IsHistoryOpen}" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="10" Height="10" IsVisible="{Binding CustomerCare.IsHistoryOpen}" />
+                </StackPanel>
+            </Button>
+            <ItemsControl x:Name="CareHistoryList" ItemsSource="{Binding CustomerCare.History}" IsVisible="{Binding CustomerCare.IsHistoryOpen}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="omnichannel:CustomerHistoryRow">
+                        <Grid ColumnDefinitions="*,8,Auto" Margin="0,0,0,6">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="care" IsVisible="{Binding CanReopen}"
+                                    Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.CareReopen}"
+                                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.CareReopen}"
+                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.ReopenCommand}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Popup x:Name="CareTaskPopup" PlacementTarget="{Binding #CareTaskAnchor}" Placement="Bottom"
+                   IsLightDismissEnabled="True" IsOpen="{Binding CustomerCare.TaskForm.IsOpen, Mode=TwoWay}">
+                <details:CustomerTaskFormView />
+            </Popup>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -25,6 +25,7 @@ public sealed class WorkspaceFactory
     private readonly Func<Guid, Task> _openMemberProfile;
     private readonly Func<bool, Task> _captureScreen;
     private readonly Action<string, Guid, string> _dueReminder;
+    private readonly Action<string, Guid, string, string> _dueTask;
     private readonly PictureBudget _pictures;
 
     /// <summary>Initializes a new <see cref="WorkspaceFactory"/>.</summary>
@@ -39,6 +40,7 @@ public sealed class WorkspaceFactory
     /// <param name="openMemberProfile">Opens the profile of a member.</param>
     /// <param name="captureScreen">Captures the screen, with or without the app window.</param>
     /// <param name="dueReminder">Invoked with scope key, room id and room title when a reminder's time came.</param>
+    /// <param name="dueTask">Invoked with scope key, room id, customer name and kind when a customer task became due.</param>
     /// <param name="pictures">The limit on picture bytes that every workspace shares.</param>
     public WorkspaceFactory(
         IUIDispatcher dispatcher,
@@ -52,6 +54,7 @@ public sealed class WorkspaceFactory
         Func<Guid, Task> openMemberProfile,
         Func<bool, Task> captureScreen,
         Action<string, Guid, string> dueReminder,
+        Action<string, Guid, string, string> dueTask,
         PictureBudget pictures)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -64,6 +67,7 @@ public sealed class WorkspaceFactory
         ArgumentNullException.ThrowIfNull(openMemberProfile);
         ArgumentNullException.ThrowIfNull(captureScreen);
         ArgumentNullException.ThrowIfNull(dueReminder);
+        ArgumentNullException.ThrowIfNull(dueTask);
         ArgumentNullException.ThrowIfNull(pictures);
 
         _dispatcher = dispatcher;
@@ -77,6 +81,7 @@ public sealed class WorkspaceFactory
         _openMemberProfile = openMemberProfile;
         _captureScreen = captureScreen;
         _dueReminder = dueReminder;
+        _dueTask = dueTask;
         _pictures = pictures;
     }
 
@@ -107,6 +112,7 @@ public sealed class WorkspaceFactory
             bytes => _clipboard.SetImageAsync(bytes),
             _videoPlayback?.ForScope(scopeKey),
             (roomId, roomTitle) => _dueReminder(scopeKey, roomId, roomTitle),
+            (roomId, customer, kind) => _dueTask(scopeKey, roomId, customer, kind),
             _pictures);
         workspace.ApplyPreferences(preferences);
         workspace.SetCompactLayout(isCompactLayout);

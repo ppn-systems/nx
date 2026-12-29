@@ -1,0 +1,765 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Deals;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Rooms;
+
+namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+
+/// <summary>
+/// The sales care card of the open customer: the step of the open deal, the next task, the need and the amount, the
+/// outcome and the history. Every answer that arrives after another customer was opened is dropped.
+/// </summary>
+public sealed partial class CustomerCareViewModel : ObservableObject, IDisposable
+{
+    /// <summary>Longest need.</summary>
+    public const int MaxNeedLength = 200;
+
+    private const int NotNowFollowUpDays = 30;
+
+    private readonly ICustomerCareClient? _client;
+    private readonly IUIDispatcher _dispatcher;
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly ActiveRoomViewModel _room;
+    private readonly Func<OmnichannelPermissionSet> _permissions;
+    private readonly CustomerStageCatalog _stages;
+    private readonly DeadlineTimer _clock;
+    private readonly List<IDisposable> _subscriptions = [];
+    private readonly List<CustomerDeal> _deals = [];
+    private readonly List<CustomerTask> _finished = [];
+
+    // Another customer on the card starts a new generation; an answer of an older one changes nothing.
+    private int _generation;
+    private int _busyGeneration = -1;
+    private Guid _contactId;
+    private Guid _conversationId;
+    private Guid _pendingStageId;
+    private string _noticeKey = string.Empty;
+    private string _filledNeed = string.Empty;
+    private string _filledAmount = string.Empty;
+    private bool _disposed;
+
+    internal CustomerCareViewModel(
+        IWorkspaceSession session,
+        IUIDispatcher dispatcher,
+        LocalizationService localization,
+        TimeProvider time,
+        ActiveRoomViewModel room,
+        CustomerStageCatalog stages,
+        Func<OmnichannelPermissionSet> permissions)
+    {
+        _client = session.CustomerCareClient;
+        _dispatcher = dispatcher;
+        _loc = localization;
+        _time = time;
+        _room = room;
+        _stages = stages;
+        _permissions = permissions;
+        _clock = new DeadlineTimer(time, dispatcher.Post, this.NextClockChange, this.Show, TimeSpan.FromHours(1));
+        this.TaskForm = new CustomerTaskFormViewModel(
+            session, localization, time, this.SaveTaskAsync, _room.ReplyWindow.IsClosedAt);
+        if (_client is not null)
+        {
+            _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealChanged(deal))));
+            _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
+        }
+
+        _stages.Changed += this.Show;
+        _loc.LocaleChanged += this.OnLocaleChanged;
+        _room.PropertyChanged += this.OnRoomChanged;
+    }
+
+    /// <summary>The form of the next task.</summary>
+    public CustomerTaskFormViewModel TaskForm { get; }
+
+    /// <summary>True when the card is there: one customer, and the member may read.</summary>
+    [ObservableProperty]
+    public partial bool IsVisible { get; private set; }
+
+    /// <summary>True when the member may change things; otherwise the card only shows them.</summary>
+    [ObservableProperty]
+    public partial bool CanEdit { get; private set; }
+
+    /// <summary>True once both reads of this customer answered.</summary>
+    [ObservableProperty]
+    public partial bool IsLoaded { get; private set; }
+
+    /// <summary>True when a read got no usable answer.</summary>
+    [ObservableProperty]
+    public partial bool HasLoadFailed { get; private set; }
+
+    /// <summary>The steps of the open deal.</summary>
+    public ObservableRangeList<CustomerStepRow> Steps { get; } = [];
+
+    /// <summary>True when the customer has an open deal.</summary>
+    [ObservableProperty]
+    public partial bool HasOpenDeal { get; private set; }
+
+    /// <summary>True when a deal can be opened.</summary>
+    [ObservableProperty]
+    public partial bool OffersOpenDeal { get; private set; }
+
+    /// <summary>Need and amount of the open deal in one line.</summary>
+    [ObservableProperty]
+    public partial string NeedText { get; private set; } = string.Empty;
+
+    /// <summary>True when the need row is shown.</summary>
+    [ObservableProperty]
+    public partial bool ShowNeed { get; private set; }
+
+    /// <summary>True when the quiet "add need" row is shown.</summary>
+    [ObservableProperty]
+    public partial bool OffersNeed { get; private set; }
+
+    /// <summary>True while the need and the amount are edited.</summary>
+    [ObservableProperty]
+    public partial bool IsEditingNeed { get; private set; }
+
+    /// <summary>The need being typed.</summary>
+    [ObservableProperty]
+    public partial string NeedInput { get; set; } = string.Empty;
+
+    /// <summary>The amount being typed, for the need editor and for an order.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmWonCommand))]
+    public partial string AmountInput { get; set; } = string.Empty;
+
+    /// <summary>True when the two outcome buttons are shown.</summary>
+    [ObservableProperty]
+    public partial bool OffersOutcome { get; private set; }
+
+    /// <summary>True while the amount of an order is asked.</summary>
+    [ObservableProperty]
+    public partial bool IsWinning { get; private set; }
+
+    /// <summary>True while the reason is asked.</summary>
+    [ObservableProperty]
+    public partial bool IsLosing { get; private set; }
+
+    /// <summary>The five reasons.</summary>
+    public ObservableRangeList<CustomerChoice> Reasons { get; } = [];
+
+    /// <summary>The open task.</summary>
+    [ObservableProperty]
+    public partial CustomerTask? OpenTask { get; private set; }
+
+    /// <summary>True when there is an open task.</summary>
+    [ObservableProperty]
+    public partial bool HasTask { get; private set; }
+
+    /// <summary>True when the quiet "add task" row is shown.</summary>
+    [ObservableProperty]
+    public partial bool OffersTask { get; private set; }
+
+    /// <summary>Kind and time of the open task.</summary>
+    [ObservableProperty]
+    public partial string TaskText { get; private set; } = string.Empty;
+
+    /// <summary>True when the open task is past its time.</summary>
+    [ObservableProperty]
+    public partial bool IsTaskOverdue { get; private set; }
+
+    /// <summary>What a screen reader says for the task row.</summary>
+    [ObservableProperty]
+    public partial string TaskName { get; private set; } = string.Empty;
+
+    /// <summary>True when the open task is due after the platform stops accepting replies.</summary>
+    [ObservableProperty]
+    public partial bool IsTaskAfterReplyWindow { get; private set; }
+
+    /// <summary>True while the history is open.</summary>
+    [ObservableProperty]
+    public partial bool IsHistoryOpen { get; private set; }
+
+    /// <summary>Closed deals, then finished tasks.</summary>
+    public ObservableRangeList<CustomerHistoryRow> History { get; } = [];
+
+    /// <summary>One short line about the last write.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    public partial string Notice { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="Notice"/> is shown.</summary>
+    public bool HasNotice => this.Notice.Length > 0;
+
+    private CustomerDeal? OpenDeal => _deals.Find(static d => d.Outcome == DealOutcome.Open);
+
+    /// <summary>Follows the open conversation and the member's rights; loads when the customer is another one.</summary>
+    internal void Follow()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        OmnichannelPermissionSet permissions = _permissions();
+        ConversationRoomItem? room = _room.CurrentRoom is { Section: WorkspaceSection.Omnichannel, IsGroup: false } open ? open : null;
+        Guid contact = _client is not null && permissions.CanRead ? room?.ChannelContactId ?? Guid.Empty : Guid.Empty;
+        _conversationId = room?.RoomId ?? Guid.Empty;
+        this.CanEdit = permissions.CanHandle;
+        if (contact == _contactId)
+        {
+            this.Show();
+            return;
+        }
+
+        this.Reset();
+        _contactId = contact;
+        this.IsVisible = contact != Guid.Empty;
+        if (this.IsVisible)
+        {
+            this.Show();
+            _ = this.LoadAsync();
+        }
+    }
+
+    /// <summary>Reads again: after a reconnect, pushes may have been missed. What is being typed stays.</summary>
+    internal void Reload()
+    {
+        if (this.IsVisible)
+        {
+            _ = this.LoadAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _disposed = true;
+        _clock.Dispose();
+        foreach (IDisposable subscription in _subscriptions)
+        {
+            subscription.Dispose();
+        }
+
+        _stages.Changed -= this.Show;
+        _loc.LocaleChanged -= this.OnLocaleChanged;
+        _room.PropertyChanged -= this.OnRoomChanged;
+        this.TaskForm.Close();
+    }
+
+    private void OnRoomChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ActiveRoomViewModel.ActiveRoomId) or nameof(ActiveRoomViewModel.IsOmnichannelRoom))
+        {
+            if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId) && _room.ActiveRoomId != _conversationId)
+            {
+                this.TaskForm.Close();
+            }
+
+            this.Follow();
+        }
+    }
+
+    private void OnLocaleChanged()
+    {
+        this.Notice = _noticeKey.Length == 0 ? string.Empty : _loc.Get(_noticeKey);
+        if (this.TaskForm.IsOpen)
+        {
+            this.TaskForm.Refill();
+        }
+
+        this.Show();
+    }
+
+    private void Reset()
+    {
+        _generation++;
+        _deals.Clear();
+        _finished.Clear();
+        _pendingStageId = Guid.Empty;
+        this.OpenTask = null;
+        this.IsLoaded = false;
+        this.HasLoadFailed = false;
+        this.CloseEditors();
+        this.NeedInput = _filledNeed = string.Empty;
+        this.AmountInput = _filledAmount = string.Empty;
+        this.IsHistoryOpen = false;
+        this.SetNotice(string.Empty);
+        this.TaskForm.Close();
+    }
+
+    private async Task LoadAsync()
+    {
+        int generation = _generation;
+        Guid contact = _contactId;
+        _stages.EnsureLoaded();
+        CustomerDeals deals = await SaveCall
+            .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []))
+            .ConfigureAwait(true);
+        CustomerTasks tasks = await SaveCall
+            .RunAsync(() => _client!.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []))
+            .ConfigureAwait(true);
+        if (generation != _generation || _disposed)
+        {
+            return;
+        }
+
+        bool ok = deals.Status == OpStatus.Ok && tasks.Status == OpStatus.Ok;
+        if (ok)
+        {
+            _deals.Clear();
+            _deals.AddRange(deals.Deals);
+            _finished.Clear();
+            _finished.AddRange(tasks.Finished);
+            this.OpenTask = tasks.Open;
+            this.IsLoaded = true;
+            this.FollowInputs();
+        }
+
+        this.HasLoadFailed = !ok;
+        this.Show();
+    }
+
+    private void OnDealChanged(CustomerDeal deal)
+    {
+        if (!_disposed && deal.ContactId == _contactId && this.IsVisible)
+        {
+            this.Apply(deal);
+        }
+    }
+
+    private void OnTaskChanged(Guid contactId, CustomerTask? task)
+    {
+        if (_disposed || contactId != _contactId || !this.IsVisible)
+        {
+            return;
+        }
+
+        bool finished = this.OpenTask is not null && task?.TaskId != this.OpenTask.TaskId;
+        this.OpenTask = task;
+        this.Show();
+        if (finished)
+        {
+            _ = this.LoadAsync();
+        }
+    }
+
+    private void Apply(CustomerDeal deal)
+    {
+        int index = _deals.FindIndex(d => d.DealId == deal.DealId);
+        if (index < 0)
+        {
+            _deals.Insert(0, deal);
+        }
+        else if (deal.Version >= _deals[index].Version)
+        {
+            _deals[index] = deal;
+        }
+
+        this.FollowInputs();
+        this.Show();
+    }
+
+    // A field the agent has not typed in takes the new value; a typed one keeps what was typed.
+    private void FollowInputs()
+    {
+        CustomerDeal? deal = this.OpenDeal;
+        string need = deal?.Need ?? string.Empty;
+        string amount = CustomerCareText.Amount(deal?.Amount);
+        if (this.NeedInput == _filledNeed)
+        {
+            this.NeedInput = need;
+        }
+
+        if (this.AmountInput == _filledAmount)
+        {
+            this.AmountInput = amount;
+        }
+
+        _filledNeed = need;
+        _filledAmount = amount;
+    }
+
+    private void Show()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CustomerDeal? deal = this.OpenDeal;
+        bool loaded = this.IsLoaded;
+        this.HasOpenDeal = deal is not null;
+        this.OffersOpenDeal = loaded && deal is null && this.CanEdit;
+        if (deal is null || !this.CanEdit)
+        {
+            this.CloseEditors();
+        }
+
+        Guid current = _pendingStageId != Guid.Empty ? _pendingStageId : deal?.StageId ?? Guid.Empty;
+        List<CustomerDealStage> stages = deal is null ? [] : [.. _stages.Active];
+        if (deal is not null && stages.TrueForAll(s => s.StageId != current) && _stages.Find(current) is { } archived)
+        {
+            stages.Insert(0, archived);
+        }
+
+        List<CustomerStepRow> rows = [.. stages.Select(s => new CustomerStepRow(
+            s.StageId,
+            s.Name,
+            s.ColorArgb,
+            s.StageId == current,
+            _loc.Format(s.StageId == current ? "CareStepCurrentFormat" : "CareStepNameFormat", s.Name)))];
+
+        // Unchanged steps keep their buttons, and with them the keyboard focus.
+        if (!rows.SequenceEqual(this.Steps))
+        {
+            this.Steps.ReplaceAll(rows);
+        }
+
+        string amount = CustomerCareText.Amount(deal?.Amount);
+        this.NeedText = deal is null ? string.Empty : string.Join(" · ", new[] { deal.Need, amount }.Where(static t => t.Length > 0));
+        this.ShowNeed = this.NeedText.Length > 0 && !this.IsEditingNeed;
+        this.OffersNeed = deal is not null && this.NeedText.Length == 0 && this.CanEdit && !this.IsEditingNeed;
+        this.OffersOutcome = deal is not null && this.CanEdit && !this.IsWinning && !this.IsLosing;
+
+        CustomerTask? task = this.OpenTask;
+        DateTimeOffset now = _time.GetUtcNow();
+        this.HasTask = task is not null;
+        this.OffersTask = loaded && task is null && this.CanEdit;
+        this.IsTaskOverdue = task is not null && task.DueAtUtc <= now;
+        this.TaskText = task is null
+            ? string.Empty
+            : CustomerCareText.Kind(task.Kind, _loc) + " · " + CustomerCareText.Due(task.DueAtUtc, _time, _loc);
+        this.TaskName = this.IsTaskOverdue ? _loc.Get("CareTaskOverdueName") + ", " + this.TaskText : this.TaskText;
+        this.IsTaskAfterReplyWindow = task is not null && _room.ReplyWindow.IsClosedAt(task.DueAtUtc);
+        this.ShowHistory();
+        _clock.Rearm();
+    }
+
+    private void ShowHistory()
+    {
+        bool reopens = this.CanEdit && !this.HasOpenDeal;
+        List<CustomerHistoryRow> rows = [];
+        foreach (CustomerDeal deal in _deals.Where(static d => d.Outcome != DealOutcome.Open))
+        {
+            bool won = deal.Outcome == DealOutcome.Won;
+            DateTime closed = TimeZoneInfo.ConvertTime(deal.ClosedAtUtc ?? default, _time.LocalTimeZone).DateTime;
+            string[] detail =
+            [
+                won ? string.Empty : CustomerCareText.Reason(deal.LostReason, _loc),
+                deal.Need,
+                CustomerCareText.Amount(deal.Amount),
+            ];
+            rows.Add(new CustomerHistoryRow(
+                _loc.Format(won ? "CareHistoryWonFormat" : "CareHistoryLostFormat", closed),
+                string.Join(" · ", detail.Where(static t => t.Length > 0)),
+                reopens && deal.LostReason != DealLostReason.Merged ? deal : null));
+        }
+
+        foreach (CustomerTask task in _finished)
+        {
+            DateTime done = TimeZoneInfo.ConvertTime(task.DoneAtUtc ?? default, _time.LocalTimeZone).DateTime;
+            rows.Add(new CustomerHistoryRow(
+                _loc.Format("CareHistoryTaskFormat", CustomerCareText.Kind(task.Kind, _loc), done), task.Note, null));
+        }
+
+        if (!rows.SequenceEqual(this.History))
+        {
+            this.History.ReplaceAll(rows);
+        }
+    }
+
+    private DateTimeOffset? NextClockChange()
+    {
+        if (this.OpenTask is not { } task)
+        {
+            return null;
+        }
+
+        // Its time turns the row red; midnight turns "tomorrow" into "today".
+        DateTimeOffset now = _time.GetUtcNow();
+        DateTime midnight = DateTime.SpecifyKind(
+            TimeZoneInfo.ConvertTime(now, _time.LocalTimeZone).Date.AddDays(1), DateTimeKind.Unspecified);
+        DateTimeOffset tomorrow = _time.LocalTimeZone.IsInvalidTime(midnight)
+            ? now.AddDays(1)
+            : new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(midnight, _time.LocalTimeZone), TimeSpan.Zero);
+        return task.DueAtUtc > now && task.DueAtUtc < tomorrow ? task.DueAtUtc : tomorrow;
+    }
+
+    private void SetNotice(string key)
+    {
+        _noticeKey = key;
+        this.Notice = key.Length == 0 ? string.Empty : _loc.Get(key);
+    }
+
+    private static string RefusalKey(OpStatus status) => status switch
+    {
+        OpStatus.Stale or OpStatus.Conflict => "CareStale",
+        OpStatus.Forbidden => "CareForbidden",
+        OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
+            or OpStatus.Unavailable or OpStatus.Fault => "CareWriteFailed",
+        _ => "CareWriteFailed",
+    };
+
+    private void CloseEditors()
+    {
+        this.IsEditingNeed = false;
+        this.IsWinning = false;
+        this.IsLosing = false;
+    }
+
+    // One write at a time for a customer. A refusal keeps what was typed and takes the deal the server answered with.
+    private async Task<bool> WriteDealAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write)
+    {
+        int generation = _generation;
+        if (!this.CanEdit || _busyGeneration == generation)
+        {
+            return false;
+        }
+
+        _busyGeneration = generation;
+        this.SetNotice(string.Empty);
+        CustomerDealWrite answer = await SaveCall
+            .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
+            .ConfigureAwait(true);
+        if (generation != _generation || _disposed)
+        {
+            return false;
+        }
+
+        _busyGeneration = -1;
+        _pendingStageId = Guid.Empty;
+        if (answer.Deal is { } deal)
+        {
+            this.Apply(deal);
+        }
+
+        if (answer.Status != OpStatus.Ok)
+        {
+            this.SetNotice(RefusalKey(answer.Status));
+            this.Show();
+        }
+
+        return answer.Status == OpStatus.Ok;
+    }
+
+    private async Task<bool> WriteTaskAsync(Func<ICustomerCareClient, Task<CustomerTaskWrite>> write)
+    {
+        int generation = _generation;
+        if (!this.CanEdit || _busyGeneration == generation)
+        {
+            return false;
+        }
+
+        _busyGeneration = generation;
+        this.SetNotice(string.Empty);
+        CustomerTaskWrite answer = await SaveCall
+            .RunAsync(() => write(_client!), new CustomerTaskWrite(OpStatus.Unavailable, null))
+            .ConfigureAwait(true);
+        if (generation != _generation || _disposed)
+        {
+            return false;
+        }
+
+        _busyGeneration = -1;
+        if (answer.Status == OpStatus.Ok)
+        {
+            this.OpenTask = answer.Open;
+            this.Show();
+            return true;
+        }
+
+        this.SetNotice(RefusalKey(answer.Status));
+        _ = this.LoadAsync();
+        return false;
+    }
+
+    private async Task SaveTaskAsync(CustomerTaskDraft draft)
+    {
+        Guid conversation = _conversationId;
+        if (await this.WriteTaskAsync(client => client.SetTaskAsync(conversation, draft)).ConfigureAwait(true))
+        {
+            this.TaskForm.Close();
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RetryAsync()
+    {
+        this.HasLoadFailed = false;
+        return this.LoadAsync();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task OpenNewDealAsync()
+    {
+        Guid contact = _contactId;
+        Guid conversation = _conversationId;
+        return this.WriteDealAsync(client => client.OpenDealAsync(contact, conversation));
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task MoveAsync(CustomerStepRow? step)
+    {
+        if (step is null || step.IsCurrent || this.OpenDeal is not { } deal || !this.CanEdit || _busyGeneration == _generation)
+        {
+            return Task.CompletedTask;
+        }
+
+        // The tapped step fills at once; a refusal gives the old one back.
+        _pendingStageId = step.StageId;
+        this.Show();
+        return this.WriteDealAsync(client => client.MoveDealAsync(deal.DealId, deal.Version, step.StageId));
+    }
+
+    [RelayCommand]
+    private void EditNeed()
+    {
+        if (this.OpenDeal is null || !this.CanEdit)
+        {
+            return;
+        }
+
+        this.CloseEditors();
+        this.NeedInput = _filledNeed = this.OpenDeal.Need;
+        this.AmountInput = _filledAmount = CustomerCareText.Amount(this.OpenDeal.Amount);
+        this.IsEditingNeed = true;
+        this.Show();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task SaveNeedAsync()
+    {
+        if (this.OpenDeal is not { } deal || !this.IsEditingNeed)
+        {
+            return;
+        }
+
+        string need = this.NeedInput.Trim();
+        long? amount = CustomerCareText.ParseAmount(this.AmountInput);
+        if (await this.WriteDealAsync(client => client.UpdateDealAsync(deal.DealId, deal.Version, need, amount)).ConfigureAwait(true))
+        {
+            this.IsEditingNeed = false;
+            this.Show();
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEditor()
+    {
+        this.CloseEditors();
+        this.NeedInput = _filledNeed;
+        this.AmountInput = _filledAmount;
+        this.SetNotice(string.Empty);
+        this.Show();
+    }
+
+    [RelayCommand]
+    private void AskWon()
+    {
+        if (this.OpenDeal is not { } deal || !this.CanEdit)
+        {
+            return;
+        }
+
+        this.CloseEditors();
+        this.AmountInput = _filledAmount = CustomerCareText.Amount(deal.Amount);
+        this.IsWinning = true;
+        this.Show();
+    }
+
+    private bool CanConfirmWon => CustomerCareText.ParseAmount(this.AmountInput) is not null;
+
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanConfirmWon))]
+    private async Task ConfirmWonAsync()
+    {
+        if (this.OpenDeal is not { } deal || !this.IsWinning || CustomerCareText.ParseAmount(this.AmountInput) is not { } amount)
+        {
+            return;
+        }
+
+        if (await this.WriteDealAsync(client => client.WinDealAsync(deal.DealId, deal.Version, amount)).ConfigureAwait(true))
+        {
+            this.IsWinning = false;
+            this.Show();
+        }
+    }
+
+    [RelayCommand]
+    private void AskLost()
+    {
+        if (this.OpenDeal is null || !this.CanEdit)
+        {
+            return;
+        }
+
+        this.CloseEditors();
+        DealLostReason[] reasons =
+            [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
+        this.Reasons.ReplaceAll(reasons.Select(r => new CustomerChoice(r, CustomerCareText.Reason(r, _loc))));
+        this.IsLosing = true;
+        this.Show();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task LoseAsync(CustomerChoice? reason)
+    {
+        if (reason?.Value is not DealLostReason why || this.OpenDeal is not { } deal || !this.IsLosing)
+        {
+            return;
+        }
+
+        if (await this.WriteDealAsync(client => client.LoseDealAsync(deal.DealId, deal.Version, why)).ConfigureAwait(true))
+        {
+            this.IsLosing = false;
+            this.Show();
+            if (why == DealLostReason.NotNow)
+            {
+                this.TaskForm.Open(this.CanChooseMember, preset: this.TaskForm.MorningIn(NotNowFollowUpDays));
+            }
+        }
+    }
+
+    private bool CanChooseMember => _permissions().CanAssign;
+
+    [RelayCommand]
+    private void AddTask()
+    {
+        if (this.CanEdit)
+        {
+            this.TaskForm.Open(this.CanChooseMember);
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task FinishTaskAsync()
+    {
+        if (this.OpenTask is not { } task)
+        {
+            return;
+        }
+
+        if (await this.WriteTaskAsync(client => client.FinishTaskAsync(task)).ConfigureAwait(true))
+        {
+            this.TaskForm.Open(this.CanChooseMember, offeringNext: true);
+            await this.LoadAsync().ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleHistory()
+    {
+        this.IsHistoryOpen = !this.IsHistoryOpen;
+        this.Show();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ReopenAsync(CustomerHistoryRow? row)
+        => row?.Deal is { } deal
+            ? this.WriteDealAsync(client => client.ReopenDealAsync(deal.DealId, deal.Version))
+            : Task.CompletedTask;
+}

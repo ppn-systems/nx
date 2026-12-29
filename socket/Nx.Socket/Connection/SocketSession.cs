@@ -218,6 +218,8 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IDealSocketClient Deals { get; }
+
+    /// <inheritdoc />
     public IFollowUpSocketClient FollowUps { get; }
 
     /// <inheritdoc />

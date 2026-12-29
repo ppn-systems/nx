@@ -1,0 +1,497 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Deals;
+using Nx.Contracts.Omnichannel.FollowUps;
+using Nx.Shell.Platform;
+using Nx.UI.Components.Views.Details;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Omnichannel;
+
+[Collection("Headless")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class CustomerCareCardHeadlessTests
+{
+    private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000e202");
+    private static readonly Guid s_otherContact = Guid.Parse("01930000-0000-7000-8000-00000000e302");
+    private static readonly Guid s_group = Guid.Parse("01930000-0000-7000-8000-00000000e203");
+    private static readonly Guid s_internal = Guid.Parse("01930000-0000-7000-8000-00000000e204");
+    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
+
+    private readonly FakeTimeProvider _time = new(s_now);
+    private readonly FakeCustomerCareClient _care = new();
+    private readonly LocalizationService _loc = new();
+
+    [Fact]
+    public Task WithoutADeal_TheCardOffersOneButton_AndOpeningShowsTheSteps() => this.RunAsync(async (vm, view) =>
+    {
+        Assert.True(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareAddTaskButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareHistoryButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareAddNeedButton").IsEffectivelyVisible);
+
+        view.Press("CareOpenDealButton");
+
+        Assert.Equal($"open {ChannelVmFixture.Contact} {ChannelVmFixture.Room}", this._care.Calls[^1]);
+        Assert.Equal(["Bước hiện tại Mới", "Bước Báo giá"], view.StepNames());
+        Assert.False(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareAddNeedButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AStep_MovesAtOnce_AndComesBackWhenTheServerRefuses() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        this._care.Refusal = OpStatus.Forbidden;
+
+        view.Press(view.Steps()[1]);
+
+        Assert.Equal(["Bước Mới", "Bước hiện tại Báo giá"], view.StepNames());
+
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Bước hiện tại Mới", "Bước Báo giá"], view.StepNames());
+        Assert.Equal(this._loc.Get("CareForbidden"), view.Text("CareNotice"));
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task TheNeed_IsTypedInPlace_TheAmountGroups_AndAStaleSaveKeepsWhatWasTyped() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedBox").Text = "Khóa học buổi tối";
+        view.Box("CareNeedAmountBox").Text = "5000000";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("5.000.000", view.Box("CareNeedAmountBox").Text);
+        Assert.Equal(200, view.Box("CareNeedBox").MaxLength);
+
+        this._care.Refusal = OpStatus.Stale;
+        this._care.Current = Deal() with { Need = "Của người khác", Version = 4 };
+        view.Press("CareSaveNeedButton");
+
+        Assert.Equal("update 1 Khóa học buổi tối 5000000", this._care.Calls[^1]);
+        Assert.Equal("Khóa học buổi tối", view.Box("CareNeedBox").Text);
+        Assert.Equal(this._loc.Get("CareStale"), view.Text("CareNotice"));
+
+        // The next save goes against the deal the server answered with.
+        this._care.Refusal = OpStatus.Ok;
+        this._care.Deals[0] = this._care.Current;
+        view.Press("CareSaveNeedButton");
+
+        Assert.Equal("update 4 Khóa học buổi tối 5000000", this._care.Calls[^1]);
+        Assert.Equal("Khóa học buổi tối · 5.000.000", vm.CustomerCare.NeedText);
+        Assert.True(view.Button("CareEditNeedButton").IsEffectivelyVisible);
+        Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task AnOrder_AsksTheAmountOnly_AndReopensFromTheHistory() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareWonButton");
+        Assert.Equal("7.000.000", view.Box("CareWonAmountBox").Text);
+        view.Box("CareWonAmountBox").Text = "";
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(view.Button("CareConfirmWonButton").IsEffectivelyEnabled);
+        view.Box("CareWonAmountBox").Text = "8000000";
+        Dispatcher.UIThread.RunJobs();
+
+        view.Press("CareConfirmWonButton");
+
+        Assert.Equal("win 1 8000000", this._care.Calls[^1]);
+        Assert.True(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+        view.Press("CareHistoryButton");
+        Button reopen = view.Buttons(this._loc.Get("CareReopen")).Single();
+        view.Press(reopen);
+
+        Assert.Equal("reopen 2", this._care.Calls[^1]);
+        Assert.NotEmpty(view.Steps());
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 7_000_000 });
+
+    [Fact]
+    public Task NotBuying_IsFiveReasons_AndNotNowOpensTheTaskInThirtyDays() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareLostButton");
+        Assert.Equal(5, vm.CustomerCare.Reasons.Count);
+
+        view.Press(view.Buttons(this._loc.Get("CareReasonNotNow")).Single());
+
+        Assert.Equal("lose 1 NotNow", this._care.Calls[^1]);
+        Assert.True(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.Equal(new DateTime(2027, 1, 17), vm.CustomerCare.TaskForm.Own.Date);
+        Assert.Equal(TimeSpan.FromHours(9), vm.CustomerCare.TaskForm.Own.Time);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task ATask_TakesOneTapForTheTime_AndFinishingItOffersTheNext() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        CustomerTaskFormView form = view.Form();
+        Assert.Equal(["Chiều nay", "Sáng mai", "3 ngày", "Tuần sau"], vm.CustomerCare.TaskForm.Times.Select(static t => t.Label));
+        view.Press(view.Buttons("Gặp").Single());
+        form.FindControl<TextBox>("CareTaskNoteBox")!.Text = "Mang báo giá";
+
+        view.Press(view.Buttons("Sáng mai").Single());
+
+        Assert.Equal(
+            new CustomerTaskDraft(FollowUpKind.Meet, "Mang báo giá", new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Guid.Empty),
+            this._care.Draft);
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.Contains("9:00", view.Text("CareTaskText"), StringComparison.Ordinal);
+
+        view.Press("CareFinishTaskButton");
+
+        Assert.Equal("finish 1", this._care.Calls.Last(static c => c.StartsWith("finish", StringComparison.Ordinal)));
+        Assert.True(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.True(vm.CustomerCare.TaskForm.IsOfferingNext);
+        view.Press(view.Buttons(this._loc.Get("CareTaskNoNext")).Single());
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.True(view.Button("CareAddTaskButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ATimeThatPassed_IsNotOffered_AndAnOwnTimeInThePastIsRefused() => this.RunAsync(async (vm, view) =>
+    {
+        this._time.Advance(TimeSpan.FromHours(5.5));
+        view.Press("CareAddTaskButton");
+
+        Assert.Equal(["Sáng mai", "3 ngày", "Tuần sau"], vm.CustomerCare.TaskForm.Times.Select(static t => t.Label));
+
+        vm.CustomerCare.TaskForm.Own.Date = new DateTime(2026, 12, 18);
+        vm.CustomerCare.TaskForm.Own.Time = TimeSpan.FromHours(8);
+        Dispatcher.UIThread.RunJobs();
+        view.Press(view.Buttons(this._loc.Get("CareSave")).Single());
+
+        Assert.Null(this._care.Draft);
+        Assert.Equal(this._loc.Get("CareTaskTimePast"), view.Form().FindControl<TextBlock>("CareTaskRefusal")!.Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ATimeAfterTheReplyWindow_SaysTheMessageCannotBeSent() => this.RunAsync(
+        async (vm, view) =>
+        {
+            view.Press("CareAddTaskButton");
+            TextBlock notice = view.Form().FindControl<TextBlock>("CareTaskFormWindowNotice")!;
+            vm.CustomerCare.TaskForm.Own.Date = new DateTime(2026, 12, 18);
+            vm.CustomerCare.TaskForm.Own.Time = TimeSpan.FromHours(11);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(notice.IsEffectivelyVisible);
+
+            vm.CustomerCare.TaskForm.Own.Time = TimeSpan.FromHours(13);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(notice.IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        channel: ChannelKind.FacebookPage,
+        replyDeadline: s_now.AddHours(2));
+
+    [Fact]
+    public Task AnAnswerForTheCustomerBefore_IsDropped() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        view.Press(view.Steps()[1]);
+
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(view.Steps());
+        Assert.True(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+    }, deal: Deal());
+
+    [Fact]
+    public Task AReadThatEndsAfterTheCustomerChanged_IsDropped() => this.RunAsync(async (vm, view) =>
+    {
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        TaskCompletionSource hold = new();
+        this._care.HoldLoad = hold;
+        await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(view.Steps());
+        Assert.True(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+    }, deal: Deal());
+
+    [Fact]
+    public Task PushedChanges_UpdateTheCard_AndKeepWhatIsBeingTyped() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        view.Box("CareNeedBox").Text = "Đang gõ dở";
+        Dispatcher.UIThread.RunJobs();
+
+        this._care.PushDeal(Deal() with { Need = "Đổi từ nơi khác", Amount = 9_000_000, StageId = FakeCustomerCareClient.Quoting, Version = 2 });
+        this._care.PushTask(ChannelVmFixture.Contact, OpenTask(s_now.AddHours(1)));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Đang gõ dở", view.Box("CareNeedBox").Text);
+        Assert.Equal("9.000.000", view.Box("CareNeedAmountBox").Text);
+        Assert.Equal(["Bước Mới", "Bước hiện tại Báo giá"], view.StepNames());
+        Assert.StartsWith("Gọi", view.Text("CareTaskText"), StringComparison.Ordinal);
+
+        // An older copy changes nothing.
+        this._care.PushDeal(Deal() with { StageId = FakeCustomerCareClient.New, Version = 1 });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Bước Mới", "Bước hiện tại Báo giá"], view.StepNames());
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ" });
+
+    [Fact]
+    public Task AnOpenTask_TurnsRedWhenItsTimeComes_WithoutAnyEvent() => this.RunAsync(async (vm, view) =>
+    {
+        TextBlock text = view.View.FindControl<TextBlock>("CareTaskText")!;
+        Assert.DoesNotContain("overdue", text.Classes);
+
+        this._time.Advance(TimeSpan.FromHours(1));
+
+        // The timer ticks on another thread and posts back.
+        Stopwatch waited = Stopwatch.StartNew();
+        while (!text.Classes.Contains("overdue") && waited.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Contains("overdue", text.Classes);
+        Assert.StartsWith(this._loc.Get("CareTaskOverdueName"), AutomationProperties.GetName(text), StringComparison.Ordinal);
+    }, task: OpenTask(s_now.AddMinutes(30)));
+
+    [Fact]
+    public Task WithoutTheHandlePermission_TheCardIsReadOnly() => this.RunAsync(
+        async (vm, view) =>
+        {
+            Assert.True(vm.CustomerCare.IsVisible);
+            Assert.All(view.Steps(), static s => Assert.False(s.IsEffectivelyEnabled));
+            foreach (string name in (string[])["CareWonButton", "CareLostButton", "CareFinishTaskButton", "CareEditNeedButton", "CareAddTaskButton"])
+            {
+                Assert.False(view.Button(name).IsEffectivelyVisible, name);
+            }
+
+            Assert.True(view.View.FindControl<TextBlock>("CareNeedText")!.IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        deal: Deal() with { Need = "Chỉ xem" },
+        task: OpenTask(s_now.AddHours(1)),
+        permissions: [OmnichannelPermissions.Read]);
+
+    [Fact]
+    public Task WithoutTheReadPermission_ThereIsNoCard() => this.RunAsync(
+        async (vm, view) =>
+        {
+            Assert.False(vm.CustomerCare.IsVisible);
+            Assert.Empty(this._care.Calls);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        permissions: []);
+
+    [Fact]
+    public Task AGroupAndAnInternalConversation_HaveNoCard() => this.RunAsync(async (vm, view) =>
+    {
+        await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
+        Assert.False(vm.CustomerCare.IsVisible);
+
+        await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+        Assert.True(vm.CustomerCare.IsVisible);
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+        await vm.SelectRoomAsync(s_internal).ConfigureAwait(true);
+        Assert.False(vm.CustomerCare.IsVisible);
+    });
+
+    [Fact]
+    public Task AReadThatFails_IsSaid_AndCanBeTriedAgain() => this.RunAsync(
+        async (vm, view) =>
+        {
+            Assert.True(view.Button("CareRetryButton").IsEffectivelyVisible);
+            Assert.False(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+
+            this._care.LoadStatus = OpStatus.Ok;
+            view.Press("CareRetryButton");
+
+            Assert.False(view.Button("CareRetryButton").IsEffectivelyVisible);
+            Assert.True(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        loadStatus: OpStatus.Unavailable);
+
+    [Fact]
+    public Task TheOverviewPane_HoldsTheCardUnderTheIdentity() => this.RunAsync(async (vm, view) =>
+    {
+        OverviewPaneView pane = new() { DataContext = vm };
+        Window window = new() { Width = 320, Height = 900, Content = new ScrollViewer { Content = pane } };
+        _ = window.Themed();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            CustomerCareCardView card = pane.GetVisualDescendants().OfType<CustomerCareCardView>().Single();
+            IdentityCardView identity = pane.GetVisualDescendants().OfType<IdentityCardView>().Single();
+            StackPanel stack = (StackPanel)identity.Parent!;
+            Assert.Equal(stack.Children.IndexOf(identity) + 1, stack.Children.IndexOf(card));
+            Assert.True(card.IsEffectivelyVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    private static CustomerDeal Deal()
+        => new(Guid.Parse("01930000-0000-7000-8000-00000000d101"), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1);
+
+    private static CustomerTask OpenTask(DateTimeOffset due)
+        => new(Guid.Parse("01930000-0000-7000-8000-00000000d201"), ChannelVmFixture.Contact, ChannelVmFixture.Room, FollowUpKind.Call, string.Empty, due, 1, null);
+
+    private Task RunAsync(
+        Func<WorkspaceViewModel, Card, Task> test,
+        CustomerDeal? deal = null,
+        CustomerTask? task = null,
+        string[]? permissions = null,
+        ChannelKind channel = ChannelKind.ZaloPersonal,
+        DateTimeOffset? replyDeadline = null,
+        OpStatus loadStatus = OpStatus.Ok)
+        => SharedHeadlessSession.Instance.Dispatch(async () =>
+        {
+            if (deal is not null)
+            {
+                this._care.Deals.Add(deal);
+            }
+
+            if (task is not null)
+            {
+                this._care.Tasks.Add(task);
+            }
+
+            this._care.LoadStatus = loadStatus;
+            IWorkspaceSession session = this.CreateSession(
+                permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle], channel, replyDeadline);
+            WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+                CustomerCareCardView view = new() { DataContext = vm };
+                Window window = new() { Width = 320, Height = 900, Content = view };
+                _ = window.Themed();
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                try
+                {
+                    await test(vm, new Card(window, view)).ConfigureAwait(true);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+
+            return true;
+        }, CancellationToken.None);
+
+    private IWorkspaceSession CreateSession(string[] permissions, ChannelKind channel, DateTimeOffset? replyDeadline)
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions));
+        ConversationRoomItem Customer(Guid room, Guid contact, string title) => new()
+        {
+            RoomId = room,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            ExternalChannel = channel,
+            Title = title,
+            ChannelContactId = contact,
+            ReplyDeadlineUtc = replyDeadline,
+            LastSeq = 1,
+            LastActivityAtUtc = s_now,
+        };
+        IReadOnlyList<ConversationRoomItem> rooms =
+        [
+            Customer(ChannelVmFixture.Room, ChannelVmFixture.Contact, "Lan"),
+            Customer(s_other, s_otherContact, "Minh"),
+            Customer(s_group, Guid.NewGuid(), "Nhóm") with { IsGroup = true },
+            new() { RoomId = s_internal, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.Direct, Title = "Đồng nghiệp", LastSeq = 1, LastActivityAtUtc = s_now },
+        ];
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.CustomerCareClient.Returns(this._care);
+        return session;
+    }
+
+    // What a member does with the card: every press goes through the focused control and the keyboard.
+    private sealed record Card(Window Window, CustomerCareCardView View)
+    {
+        public CustomerTaskFormView Form()
+            => (CustomerTaskFormView)this.View.FindControl<Avalonia.Controls.Primitives.Popup>("CareTaskPopup")!.Child!;
+
+        public Button Button(string name) => this.View.FindControl<Button>(name)!;
+
+        public TextBox Box(string name) => this.View.FindControl<TextBox>(name)!;
+
+        public string Text(string name) => this.View.FindControl<TextBlock>(name)!.Text ?? string.Empty;
+
+        public List<Button> Steps()
+            => [.. this.View.FindControl<ItemsControl>("CareSteps")!.GetVisualDescendants().OfType<Button>()];
+
+        public IEnumerable<string?> StepNames() => this.Steps().Select(static b => AutomationProperties.GetName(b));
+
+        public IEnumerable<Button> Buttons(string content)
+        {
+            Control[] roots = this.View.FindControl<Avalonia.Controls.Primitives.Popup>("CareTaskPopup")!.IsOpen
+                ? [this.Form(), this.View]
+                : [this.View];
+            return roots.SelectMany(static r => r.GetVisualDescendants().OfType<Button>())
+                .Where(b => Equals(b.Content, content) && b.IsEffectivelyVisible);
+        }
+
+        public void Press(string name) => this.Press(this.View.FindControl<Button>(name)!);
+
+        public void Press(Button button)
+        {
+            Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, button.Name ?? button.Content?.ToString());
+            TopLevel top = TopLevel.GetTopLevel(button)!;
+            Assert.True(button.Focus(NavigationMethod.Tab));
+            top.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            top.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+}
