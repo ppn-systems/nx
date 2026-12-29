@@ -111,6 +111,30 @@ public sealed class ShellToastRouter
         }
     }
 
+    /// <summary>Announces that a customer task became due, under the same rules as a message.</summary>
+    /// <param name="scopeKey">The scope that received it.</param>
+    /// <param name="roomId">The customer's conversation.</param>
+    /// <param name="customer">The customer's name.</param>
+    /// <param name="kind">The kind of task.</param>
+    public void NotifyDueTask(string scopeKey, Guid roomId, string customer, string kind)
+    {
+        if (_settings.EnableNotifications && this.Native is { } native)
+        {
+            native.NotifyDueTask(scopeKey, roomId, customer, kind);
+            return;
+        }
+
+        if (this.Announces(scopeKey, roomId))
+        {
+            _toast.ShowArrival(
+                scopeKey,
+                roomId,
+                _loc.Get("CareDueTitle"),
+                _loc.Format("CareDueTextFormat", customer, kind),
+                playSound: _settings.EnableNotificationSound);
+        }
+    }
+
     // The operating system's notifications, while they stand in for the toast.
     private DesktopAlerts? Native => _isInFront?.Invoke() == false ? _alerts : null;
 

@@ -12,27 +12,24 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 internal static class FollowUpSql
 {
-    private const string Columns =
-        "id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at, version, done_at, done_by_member_id";
-
     private const string IsOpen = "done_at IS NULL AND cancelled_at IS NULL";
 
     // $2 contact.
     internal const string GetOpen = $"""
-        SELECT {Columns} FROM omni_follow_up
+        SELECT {FollowUpSqlColumns.FollowUp} FROM omni_follow_up
         WHERE organization_id = $1 AND contact_id = $2 AND {IsOpen};
         """;
 
     // $2 contact, $3 limit.
     internal const string ListFinished = $"""
-        SELECT {Columns} FROM omni_follow_up
+        SELECT {FollowUpSqlColumns.FollowUp} FROM omni_follow_up
         WHERE organization_id = $1 AND contact_id = $2 AND done_at IS NOT NULL
         ORDER BY done_at DESC, id DESC
         LIMIT $3;
         """;
 
     internal const string GetById = $"""
-        SELECT {Columns} FROM omni_follow_up
+        SELECT {FollowUpSqlColumns.FollowUp} FROM omni_follow_up
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -64,7 +61,7 @@ internal static class FollowUpSql
         INSERT INTO omni_follow_up
             (organization_id, id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        RETURNING {Columns};
+        RETURNING {FollowUpSqlColumns.FollowUp};
         """;
 
     // $2 id, $3 version, $4 now, $5 member.
@@ -92,7 +89,7 @@ internal static class FollowUpSql
 
     // $2 id, $3 now. Run after the conversation lock; a row another pass or a write took first is not returned.
     internal const string LockDue = $"""
-        SELECT {Columns} FROM omni_follow_up
+        SELECT {FollowUpSqlColumns.FollowUp} FROM omni_follow_up
         WHERE organization_id = $1 AND id = $2 AND {IsOpen} AND fired_at IS NULL AND due_at <= $3
         FOR UPDATE;
         """;

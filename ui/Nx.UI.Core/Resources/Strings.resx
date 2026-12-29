@@ -3162,4 +3162,202 @@
   <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
     <value>Có gì mới</value>
   </data>
+  <data name="CareOpenDeal" xml:space="preserve">
+    <value>Bắt đầu chăm sóc</value>
+  </data>
+  <data name="CareAddTask" xml:space="preserve">
+    <value>Thêm việc</value>
+  </data>
+  <data name="CareAddNeed" xml:space="preserve">
+    <value>Thêm nhu cầu</value>
+  </data>
+  <data name="CareWon" xml:space="preserve">
+    <value>Có đơn</value>
+  </data>
+  <data name="CareLost" xml:space="preserve">
+    <value>Không mua</value>
+  </data>
+  <data name="CareHistory" xml:space="preserve">
+    <value>Lịch sử</value>
+  </data>
+  <data name="CareNeedLabel" xml:space="preserve">
+    <value>Nhu cầu</value>
+  </data>
+  <data name="CareAmountLabel" xml:space="preserve">
+    <value>Số tiền</value>
+  </data>
+  <data name="CareSave" xml:space="preserve">
+    <value>Lưu</value>
+  </data>
+  <data name="CareCancel" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="CareConfirm" xml:space="preserve">
+    <value>Xác nhận</value>
+  </data>
+  <data name="CareRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="CareLoadFailed" xml:space="preserve">
+    <value>Chưa tải được phần chăm sóc</value>
+  </data>
+  <data name="CareWriteFailed" xml:space="preserve">
+    <value>Chưa lưu được, hãy thử lại</value>
+  </data>
+  <data name="CareStale" xml:space="preserve">
+    <value>Vừa có người đổi, hãy xem lại</value>
+  </data>
+  <data name="CareForbidden" xml:space="preserve">
+    <value>Bạn không có quyền này</value>
+  </data>
+  <data name="CareStepNameFormat" xml:space="preserve">
+    <value>Bước {0}</value>
+  </data>
+  <data name="CareStepCurrentFormat" xml:space="preserve">
+    <value>Bước hiện tại {0}</value>
+  </data>
+  <data name="CareKindMessage" xml:space="preserve">
+    <value>Nhắn tin</value>
+  </data>
+  <data name="CareKindCall" xml:space="preserve">
+    <value>Gọi</value>
+  </data>
+  <data name="CareKindMeet" xml:space="preserve">
+    <value>Gặp</value>
+  </data>
+  <data name="CareKindOther" xml:space="preserve">
+    <value>Khác</value>
+  </data>
+  <data name="CareTimeAfternoon" xml:space="preserve">
+    <value>Chiều nay</value>
+  </data>
+  <data name="CareTimeMorning" xml:space="preserve">
+    <value>Sáng mai</value>
+  </data>
+  <data name="CareTimeThreeDays" xml:space="preserve">
+    <value>3 ngày</value>
+  </data>
+  <data name="CareTimeNextWeek" xml:space="preserve">
+    <value>Tuần sau</value>
+  </data>
+  <data name="CareTimeOwn" xml:space="preserve">
+    <value>Ngày giờ khác</value>
+  </data>
+  <data name="CareTaskDate" xml:space="preserve">
+    <value>Ngày</value>
+  </data>
+  <data name="CareTaskTime" xml:space="preserve">
+    <value>Giờ</value>
+  </data>
+  <data name="CareTaskNote" xml:space="preserve">
+    <value>Ghi chú</value>
+  </data>
+  <data name="CareTaskFor" xml:space="preserve">
+    <value>Người làm</value>
+  </data>
+  <data name="CareTaskForMe" xml:space="preserve">
+    <value>Tôi</value>
+  </data>
+  <data name="CareTaskSearch" xml:space="preserve">
+    <value>Tìm đồng nghiệp</value>
+  </data>
+  <data name="CareTaskTitle" xml:space="preserve">
+    <value>Việc tiếp theo</value>
+  </data>
+  <data name="CareTaskKind" xml:space="preserve">
+    <value>Loại việc</value>
+  </data>
+  <data name="CareTaskDone" xml:space="preserve">
+    <value>Xong việc này</value>
+  </data>
+  <data name="CareTaskNoNext" xml:space="preserve">
+    <value>Không cần việc mới</value>
+  </data>
+  <data name="CareTaskDoneOffer" xml:space="preserve">
+    <value>Đã xong. Thêm việc tiếp theo?</value>
+  </data>
+  <data name="CareTaskTimeRequired" xml:space="preserve">
+    <value>Hãy chọn ngày và giờ</value>
+  </data>
+  <data name="CareTaskTimePast" xml:space="preserve">
+    <value>Thời gian đã qua</value>
+  </data>
+  <data name="CareTaskTimeSkipped" xml:space="preserve">
+    <value>Giờ này không có trong ngày đã chọn</value>
+  </data>
+  <data name="CareReplyWindowNotice" xml:space="preserve">
+    <value>Lúc đó không còn gửi được tin nhắn</value>
+  </data>
+  <data name="CareDueTodayFormat" xml:space="preserve">
+    <value>{0:H:mm} hôm nay</value>
+  </data>
+  <data name="CareDueTomorrowFormat" xml:space="preserve">
+    <value>{0:H:mm} mai</value>
+  </data>
+  <data name="CareDueDateFormat" xml:space="preserve">
+    <value>{0:H:mm} · {0:dd/MM}</value>
+  </data>
+  <data name="CareTaskOverdueName" xml:space="preserve">
+    <value>Quá hạn</value>
+  </data>
+  <data name="CareLostWhy" xml:space="preserve">
+    <value>Vì sao không mua</value>
+  </data>
+  <data name="CareReasonPrice" xml:space="preserve">
+    <value>Giá</value>
+  </data>
+  <data name="CareReasonNotNow" xml:space="preserve">
+    <value>Chưa cần</value>
+  </data>
+  <data name="CareReasonElsewhere" xml:space="preserve">
+    <value>Mua nơi khác</value>
+  </data>
+  <data name="CareReasonNoAnswer" xml:space="preserve">
+    <value>Không trả lời</value>
+  </data>
+  <data name="CareReasonOther" xml:space="preserve">
+    <value>Lý do khác</value>
+  </data>
+  <data name="CareReasonMerged" xml:space="preserve">
+    <value>Đã gộp khách</value>
+  </data>
+  <data name="CareReopen" xml:space="preserve">
+    <value>Mở lại</value>
+  </data>
+  <data name="CareHistoryWonFormat" xml:space="preserve">
+    <value>Có đơn {0:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareHistoryLostFormat" xml:space="preserve">
+    <value>Không mua {0:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareHistoryTaskFormat" xml:space="preserve">
+    <value>{0} xong {1:dd/MM/yyyy}</value>
+  </data>
+  <data name="CareListStepFormat" xml:space="preserve">
+    <value>Bước {0}</value>
+  </data>
+  <data name="CareListTaskToday" xml:space="preserve">
+    <value>Việc đến hạn hôm nay</value>
+  </data>
+  <data name="CareListTaskOverdue" xml:space="preserve">
+    <value>Việc quá hạn</value>
+  </data>
+  <data name="CareDueTitle" xml:space="preserve">
+    <value>Đến hạn công việc</value>
+  </data>
+  <data name="CareDueTextFormat" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="CareCustomerFallback" xml:space="preserve">
+    <value>Khách hàng</value>
+  </data>
+  <data name="CareSectionTitle" xml:space="preserve">
+    <value>Chăm sóc khách</value>
+  </data>
+  <data name="CareBusy" xml:space="preserve">
+    <value>Đang lưu thay đổi trước, hãy bấm lại sau giây lát</value>
+  </data>
+  <data name="CareAmountRefused" xml:space="preserve">
+    <value>Không dán được: số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value>
+  </data>
 </root>

@@ -1,0 +1,245 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Deals;
+using Nx.Shell.Services.Abstractions;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services.Omnichannel;
+
+/// <summary>
+/// Adapts the deal and follow-up socket calls to <see cref="ICustomerCareClient"/>, and keeps the step and the task
+/// time of the customer's conversations in step with what the server answers and pushes. Nothing is stored.
+/// </summary>
+internal sealed class CustomerCareSessionService(
+    IDealSocketClient deals,
+    IFollowUpSocketClient followUps,
+    IWorkspaceSessionState state,
+    ChannelRoomStore rooms) : ICustomerCareClient
+{
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return (OpStatus.Forbidden, []);
+        }
+
+        ListDealStagesOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => deals.ListDealStagesAsync(includeArchived: true, ct),
+            static status => new ListDealStagesOutcome(status, []),
+            ct).ConfigureAwait(false);
+        return (outcome.Status, Map(outcome.Stages));
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerDeals> LoadDealsAsync(Guid contactId, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return new CustomerDeals(OpStatus.Forbidden, []);
+        }
+
+        ContactDealsOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => deals.GetContactDealsAsync(contactId, ct),
+            static status => new ContactDealsOutcome(status, []),
+            ct).ConfigureAwait(false);
+        return new CustomerDeals(outcome.Status, [.. outcome.Deals.Select(Map)]);
+    }
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, ct), ct);
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.UpdateDealAsync(dealId, version, need, amount, ct), ct);
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.MoveDealStageAsync(dealId, version, stageId, ct), ct);
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.CloseDealAsWonAsync(dealId, version, amount, ct), ct);
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.CloseDealAsLostAsync(dealId, version, reason, ct), ct);
+
+    /// <inheritdoc />
+    public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.ReopenDealAsync(dealId, version, ct), ct);
+
+    /// <inheritdoc />
+    public async Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return new CustomerTasks(OpStatus.Forbidden, null, []);
+        }
+
+        GetFollowUpsOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => followUps.GetFollowUpsAsync(contactId, ct),
+            static status => new GetFollowUpsOutcome(status, null, []),
+            ct).ConfigureAwait(false);
+        return new CustomerTasks(outcome.Status, MapOrNull(outcome.Open), [.. outcome.Finished.Select(Map)]);
+    }
+
+    /// <inheritdoc />
+    public Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        Guid contactId = rooms.TryGet(conversationId, out ConversationRoomItem? room) ? room.ChannelContactId : Guid.Empty;
+        FollowUpDraft wire = new(draft.Kind, draft.Note, draft.DueAtUtc.ToUnixTimeMilliseconds(), draft.MemberId);
+        return this.TaskWriteAsync(contactId, () => followUps.SetFollowUpAsync(conversationId, wire, ct), ct);
+    }
+
+    /// <inheritdoc />
+    public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        return this.TaskWriteAsync(task.ContactId, () => followUps.FinishFollowUpAsync(task.TaskId, task.Version, null, ct), ct);
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return deals.SubscribeDealChanged(deal => onChanged(Map(deal)));
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return deals.SubscribeDealStagesChanged(stages => onChanged(Map(stages)));
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return followUps.SubscribeFollowUpChanged(change => onChanged(change.ContactId, MapOrNull(change.Open)));
+    }
+
+    /// <inheritdoc />
+    public IDisposable SubscribeTaskDue(Action<CustomerTask> onDue)
+    {
+        ArgumentNullException.ThrowIfNull(onDue);
+        return followUps.SubscribeFollowUpDue(due => onDue(Map(due)));
+    }
+
+    /// <summary>A pushed deal: its step, or none once it is closed, goes to every conversation of the customer.</summary>
+    internal void OnDealPush(DealSnapshot deal)
+    {
+        // A deal a merge closed is not the one the surviving customer works on.
+        if (deal.LostReason != DealLostReason.Merged)
+        {
+            this.ApplyStage(deal.ContactId, deal.Outcome == DealOutcome.Open ? deal.StageId : Guid.Empty);
+        }
+    }
+
+    /// <summary>A pushed change of the open task goes to every conversation of the customer.</summary>
+    internal void OnTaskPush(FollowUpChange change) => this.ApplyDue(change.ContactId, MapOrNull(change.Open)?.DueAtUtc);
+
+    private void ApplyStage(Guid contactId, Guid stageId)
+        => this.Apply(contactId, room => room.OpenDealStageId == stageId ? null : room with { OpenDealStageId = stageId });
+
+    private void ApplyDue(Guid contactId, DateTimeOffset? due)
+        => this.Apply(contactId, room => room.TaskDueUtc == due ? null : room with { TaskDueUtc = due });
+
+    private void Apply(Guid contactId, Func<ConversationRoomItem, ConversationRoomItem?> change)
+    {
+        if (contactId == Guid.Empty)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in rooms.Entries)
+        {
+            if (pair.Value.ChannelContactId != contactId || change(pair.Value) is null)
+            {
+                continue;
+            }
+
+            if (rooms.Update(pair.Key, room => change(room) ?? room) is { } updated)
+            {
+                rooms.RaiseRoomChanged(updated);
+            }
+        }
+    }
+
+    private async Task<CustomerDealWrite> WriteAsync(Func<Task<DealWriteOutcome>> call, CancellationToken ct)
+    {
+        if (!state.OmnichannelPermissions.CanHandle)
+        {
+            return new CustomerDealWrite(OpStatus.Forbidden, null);
+        }
+
+        DealWriteOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            call, static status => new DealWriteOutcome(status, null), ct).ConfigureAwait(false);
+        if (outcome.Deal is { } deal)
+        {
+            this.OnDealPush(deal);
+        }
+
+        return new CustomerDealWrite(outcome.Status, outcome.Deal is null ? null : Map(outcome.Deal));
+    }
+
+    private async Task<CustomerTaskWrite> TaskWriteAsync(Guid contactId, Func<Task<FollowUpOutcome>> call, CancellationToken ct)
+    {
+        if (!state.OmnichannelPermissions.CanHandle)
+        {
+            return new CustomerTaskWrite(OpStatus.Forbidden, null);
+        }
+
+        FollowUpOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            call, static status => new FollowUpOutcome(status, null), ct).ConfigureAwait(false);
+        CustomerTask? open = MapOrNull(outcome.Open);
+        if (outcome.IsOk)
+        {
+            this.ApplyDue(contactId, open?.DueAtUtc);
+        }
+
+        return new CustomerTaskWrite(outcome.Status, open);
+    }
+
+    private static IReadOnlyList<CustomerDealStage> Map(IReadOnlyList<DealStageSnapshot> stages)
+        => [.. stages.Select(static s => new CustomerDealStage(s.StageId, s.Name, s.ColorArgb, s.SortOrder, s.IsArchived))];
+
+    private static CustomerDeal Map(DealSnapshot d)
+        => new(
+            d.DealId,
+            d.ContactId,
+            d.StageId,
+            d.Need,
+            d.Amount,
+            d.Outcome,
+            d.LostReason,
+            d.ClosedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(d.ClosedAtUnixMs) : null,
+            d.Version);
+
+    private static CustomerTask Map(FollowUpSnapshot f)
+        => new(
+            f.FollowUpId,
+            f.ContactId,
+            f.ConversationId,
+            f.Kind,
+            f.Note,
+            DateTimeOffset.FromUnixTimeMilliseconds(f.DueAtUnixMs),
+            f.Version,
+            f.DoneAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(f.DoneAtUnixMs) : null);
+
+    private static CustomerTask? MapOrNull(FollowUpSnapshot? f) => f is null ? null : Map(f);
+}

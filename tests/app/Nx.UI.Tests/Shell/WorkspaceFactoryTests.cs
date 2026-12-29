@@ -44,6 +44,7 @@ public sealed class WorkspaceFactoryTests
                 return Task.CompletedTask;
             },
             static (_, _, _) => { },
+            static (_, _, _, _) => { },
             new PictureBudget());
         ShowcaseWorkspaceSession session = new(_time);
         WorkspaceViewModel workspace = factory.Create(session, new UserPreferences(), isCompactLayout: true);

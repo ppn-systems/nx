@@ -150,6 +150,10 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsAssigneeExpanded { get; set; } = true;
 
+    /// <summary>True when the sales care card of a customer is expanded.</summary>
+    [ObservableProperty]
+    public partial bool IsCareExpanded { get; set; } = true;
+
     /// <summary>Called by the host after the compact-layout flag changed so the back button and header title are re-read.</summary>
     public void NotifyLayoutChanged()
     {
@@ -210,6 +214,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleAssignee() => this.IsAssigneeExpanded = !this.IsAssigneeExpanded;
+
+    [RelayCommand]
+    private void ToggleCare() => this.IsCareExpanded = !this.IsCareExpanded;
 
     // The server searches internal messages only, and refuses a reader who is not a member (oversee mode).
     private bool CanSearchInChat() => !_room.IsOmnichannelRoom && !_isOversee();
