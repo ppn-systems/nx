@@ -183,10 +183,12 @@ public sealed class CustomerSectionHeadlessTests
 
             // Each time the record comes on screen the question is asked: opened again, and come back to.
             vm.CustomerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
-            vm.Customers.Record.CloseCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+            // Closed with its button, as a member does: two presses on one card with none between are a double tap.
+            Tap(window, Find<Button>(record, compact ? "CustomerRecordBackButton" : "CustomerRecordCloseButton"));
+            Assert.False(vm.Customers.Record.IsOpen);
             this._session!.ClearReceivedCalls();
             Tap(window, Items(view)[0]);
+            Assert.True(vm.Customers.Record.IsOpen);
             _ = this._session!.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
 
             vm.Navigation.IsMobileDetailsOpen = false;
