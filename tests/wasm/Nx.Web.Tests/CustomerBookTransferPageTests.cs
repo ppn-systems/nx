@@ -202,9 +202,13 @@ public sealed class CustomerBookTransferPageTests : CustomerBookHarness
         => _ = this.Book.ExportAsync(default, default!, default).ReturnsForAnyArgs(call =>
         {
             _exported.Add(call.ArgAt<CustomerBookFilter>(1));
-            return Task.FromResult(new CustomerExportPage(
+
+            // As the server does: an empty id starts an export. There is one page here.
+            return Task.FromResult(call.ArgAt<Guid>(0) != Guid.Empty
+                ? new CustomerExportPage(OpStatus.NotFound, Guid.Empty, [], false, 0, false)
+                : new CustomerExportPage(
                 OpStatus.Ok,
-                call.ArgAt<Guid>(0),
+                Guid.CreateVersion7(),
                 [
                     new CustomerExportEntry(
                         this.Lan.ContactId, this.Lan.DisplayName, "0900000001", this.Lan.ChannelKinds, this.Lan.StageId, this.Lan.TagIds,

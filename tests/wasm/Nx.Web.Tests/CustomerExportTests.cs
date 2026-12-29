@@ -24,6 +24,8 @@ public sealed class CustomerExportTests
     private readonly List<(Guid Id, CustomerBookFilter Filter)> _asked = [];
     private readonly HashSet<string> _permissions = [AdminPermissions.ExportMember, AdminPermissions.ConversationAssign];
     private readonly List<string> _saved = [];
+    private static readonly Guid s_export = Guid.CreateVersion7();
+
     private Func<int, Task<CustomerExportPage>> _page = static n => Task.FromResult(Page(n == 1, "c" + n));
 
     public CustomerExportTests()
@@ -31,7 +33,10 @@ public sealed class CustomerExportTests
             .Returns(call =>
             {
                 _asked.Add((call.ArgAt<Guid>(0), call.ArgAt<CustomerBookFilter>(1)));
-                return _page(_asked.Count);
+                // As the server does: an empty id starts an export, and only its own id gets a later page.
+                return call.ArgAt<Guid>(0) == (_asked.Count == 1 ? Guid.Empty : s_export)
+                    ? _page(_asked.Count)
+                    : Task.FromResult(new CustomerExportPage(OpStatus.NotFound, Guid.Empty, [], false, 0, false));
             });
 
     [Fact]
@@ -72,8 +77,7 @@ public sealed class CustomerExportTests
 
         Assert.Equal(["c1", "c2"], _saved);
         Assert.Equal(2, _asked.Count);
-        Assert.Equal(_asked[0].Id, _asked[1].Id);
-        Assert.NotEqual(Guid.Empty, _asked[0].Id);
+        Assert.Equal([Guid.Empty, s_export], _asked.Select(static a => a.Id));
         Assert.All(_asked, a => Assert.Equal(filter, a.Filter));
         Assert.Equal(CustomerExportPhase.Closed, export.Phase);
     }
@@ -162,7 +166,7 @@ public sealed class CustomerExportTests
     private static CustomerExportPage Page(bool more, string name)
         => new(
             OpStatus.Ok,
-            Guid.Empty,
+            s_export,
             [new CustomerExportEntry(Guid.NewGuid(), name, "", [], Guid.Empty, [], [], 0, 0, 0, 0)],
             more,
             2,

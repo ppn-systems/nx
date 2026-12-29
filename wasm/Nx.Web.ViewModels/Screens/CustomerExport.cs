@@ -109,8 +109,8 @@ public sealed class CustomerExport
         this.ErrorKey = null;
         this.Phase = CustomerExportPhase.Running;
 
-        // One id for every page: the server writes one audit entry for it.
-        Guid exportId = Guid.CreateVersion7();
+        // Empty asks for the first page. The server names the export, and every later page is asked for by that name.
+        Guid exportId = Guid.Empty;
         List<CustomerExportEntry> entries = [];
         string? error = null;
         try
@@ -151,6 +151,7 @@ public sealed class CustomerExport
                 }
                 else
                 {
+                    exportId = page.ExportId;
                     entries.AddRange(page.Customers);
                     more = page.HasMore;
                 }
