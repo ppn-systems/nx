@@ -11,7 +11,7 @@
   "storageProduct": "Chat",
   "themeColor": "#255d52",
   "tileColor": "#ffffff",
-  "defaultServerHost": "sto.asia",
+  "defaultServerHost": "api.sto.asia",
   "defaultOrganizationSlug": "",
   "releaseBaseUrl": "https://github.com/ppn-systems/nx/releases/latest/download",
   "webDomains": [

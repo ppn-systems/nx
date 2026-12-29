@@ -20,6 +20,16 @@
         <ApplicationManifest>app.manifest</ApplicationManifest>
     </PropertyGroup>
 
+    <!-- The libraries the program is linked against are loaded from System32 only, as those it loads later. -->
+    <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+        <LinkerArg Include="/DEPENDENTLOADFLAG:0x800" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- WithCulture: the ".en" of the file name would otherwise put it into a satellite assembly. -->
+        <EmbeddedResource Include="..\legal\terms-and-privacy.en.txt" LogicalName="terms.en.txt" WithCulture="false" />
+    </ItemGroup>
+
     <ItemGroup>
         <InternalsVisibleTo Include="Nx.UI.Tests" />
     </ItemGroup>

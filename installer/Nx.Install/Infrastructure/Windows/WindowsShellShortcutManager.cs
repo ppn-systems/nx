@@ -6,7 +6,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Nx.Install.Abstractions;
-using Nx.Install.Domain;
 
 namespace Nx.Install.Infrastructure.Windows;
 
@@ -22,80 +21,65 @@ internal sealed partial class WindowsShellShortcutManager : IShortcutManager
     private const ushort VtLpWstr = 31;
     private const uint ClsctxInprocServer = 1;
 
-    public void CreateShortcuts(
+    public void SetShortcuts(
         string displayName,
         string targetExePath,
         string installDir,
-        string? appUserModelId,
-        bool createStartMenu,
-        bool createDesktop,
-        bool allUsers)
+        string appUserModelId,
+        bool startMenu,
+        bool desktop)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        bool useAllUsers = allUsers && WindowsElevationService.IsProcessElevated();
-
-        if (createStartMenu)
+        this.RemoveShortcuts(displayName, allUsers: true);
+        if (startMenu)
         {
-            string startMenuLink = InstallLayoutPolicy.GetStartMenuShortcutPath(displayName, useAllUsers);
-            string? startMenuDir = Path.GetDirectoryName(startMenuLink);
-            if (!string.IsNullOrEmpty(startMenuDir))
-            {
-                _ = Directory.CreateDirectory(startMenuDir);
-            }
-
-            TryCreateShortcut(startMenuLink, targetExePath, installDir, displayName, appUserModelId);
+            string link = StartMenuLink(displayName, allUsers: true);
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            TryCreateShortcut(link, targetExePath, installDir, displayName, appUserModelId);
         }
 
-        if (createDesktop)
+        if (desktop)
         {
-            TryCreateShortcut(
-                InstallLayoutPolicy.GetDesktopShortcutPath(displayName, useAllUsers),
-                targetExePath,
-                installDir,
-                displayName,
-                appUserModelId: null);
+            TryCreateShortcut(DesktopLink(displayName, allUsers: true), targetExePath, installDir, displayName, appUserModelId: null);
         }
     }
 
-    public void RemoveShortcuts(string displayName)
+    public void RemoveShortcuts(string displayName, bool allUsers)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        RemoveShortcutsForScope(displayName, allUsers: false);
-        if (WindowsElevationService.IsProcessElevated())
+        TryDeleteFile(DesktopLink(displayName, allUsers));
+        string link = StartMenuLink(displayName, allUsers);
+        TryDeleteFile(link);
+        string folder = Path.GetDirectoryName(link)!;
+        try
         {
-            RemoveShortcutsForScope(displayName, allUsers: true);
+            if (Directory.Exists(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
+            {
+                Directory.Delete(folder);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An empty folder in the Start menu is not shown.
         }
     }
 
-    private static void RemoveShortcutsForScope(string displayName, bool allUsers)
-    {
-        TryDeleteFile(InstallLayoutPolicy.GetDesktopShortcutPath(displayName, allUsers));
+    private static string StartMenuLink(string displayName, bool allUsers) => Path.Combine(
+        Environment.GetFolderPath(allUsers ? Environment.SpecialFolder.CommonPrograms : Environment.SpecialFolder.Programs),
+        displayName,
+        displayName + ".lnk");
 
-        string startMenuLink = InstallLayoutPolicy.GetStartMenuShortcutPath(displayName, allUsers);
-        TryDeleteFile(startMenuLink);
-        string? startMenuDir = Path.GetDirectoryName(startMenuLink);
-        if (!string.IsNullOrEmpty(startMenuDir) && Directory.Exists(startMenuDir))
-        {
-            try
-            {
-                if (Directory.GetFileSystemEntries(startMenuDir).Length == 0)
-                {
-                    Directory.Delete(startMenuDir, recursive: false);
-                }
-            }
-            catch (IOException)
-            {
-            }
-        }
-    }
+    private static string DesktopLink(string displayName, bool allUsers) => Path.Combine(
+        Environment.GetFolderPath(allUsers ? Environment.SpecialFolder.CommonDesktopDirectory : Environment.SpecialFolder.DesktopDirectory),
+        displayName + ".lnk");
 
     [SupportedOSPlatform("windows")]
     private static unsafe void TryCreateShortcut(

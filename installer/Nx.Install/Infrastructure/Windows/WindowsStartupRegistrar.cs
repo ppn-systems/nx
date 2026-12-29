@@ -6,7 +6,6 @@ using System.IO;
 using System.Security;
 using Microsoft.Win32;
 using Nx.Install.Abstractions;
-using Nx.Install.Domain;
 
 namespace Nx.Install.Infrastructure.Windows;
 
@@ -36,7 +35,7 @@ internal sealed class WindowsStartupRegistrar : IStartupRegistrar
         }
 
         string name = Path.GetFileNameWithoutExtension(startupWindowsFile);
-        string earlierFile = InstallLayoutPolicy.GetWindowsStartupFilePath(startupWindowsFile);
+        string earlierFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), startupWindowsFile);
         try
         {
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey);

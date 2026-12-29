@@ -4,15 +4,14 @@
 using System;
 using System.IO;
 using System.IO.Compression;
-using Nx.Install.Abstractions;
 
 namespace Nx.Install.Infrastructure.Storage;
 
 /// <summary>Zip archive extractor enforcing Zip-Slip directory-escape protection.</summary>
-public sealed class ZipArchiveExtractor : IArchiveExtractor
+internal static class ZipArchiveExtractor
 {
-    /// <inheritdoc />
-    public void ExtractSafely(string archivePath, string extractDir)
+    /// <summary>Extracts <paramref name="archivePath"/> into <paramref name="extractDir"/>.</summary>
+    internal static void ExtractSafely(string archivePath, string extractDir)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(extractDir);
