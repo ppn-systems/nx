@@ -41,6 +41,7 @@ public sealed class CustomerRecordScreen : IDisposable
     private readonly Func<CrmClients?> _clients;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
+    private readonly Func<Guid, Guid>? _knownConversation;
     private readonly LoadSequence _sequence = new();
     private readonly ScreenCommand _command = new();
     private readonly ClientSubscription<IDealSocketClient> _dealPush;
@@ -59,7 +60,12 @@ public sealed class CustomerRecordScreen : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes the screen.</summary>
-    public CustomerRecordScreen(Func<CrmClients?> clients, CrmNames names, Func<string, bool> can, TimeProvider time)
+    public CustomerRecordScreen(
+        Func<CrmClients?> clients,
+        CrmNames names,
+        Func<string, bool> can,
+        TimeProvider time,
+        Func<Guid, Guid>? knownConversation = null)
     {
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(names);
@@ -69,6 +75,7 @@ public sealed class CustomerRecordScreen : IDisposable
         this.Names = names;
         _can = can;
         _time = time;
+        _knownConversation = knownConversation;
         _dealPush = new(client => client.SubscribeDealChanged(this.OnDealChanged));
         _stagePush = new(client => client.SubscribeDealStagesChanged(this.OnStagesChanged));
         _followUpPush = new(client => client.SubscribeFollowUpChanged(this.OnFollowUpChanged));
@@ -516,8 +523,14 @@ public sealed class CustomerRecordScreen : IDisposable
         }
 
         bool inCare = tasks.Open is not null || deals.Deals.Any(static d => d.Outcome == DealOutcome.Open);
+        Guid known = _knownConversation?.Invoke(contactId) ?? Guid.Empty;
         Guid conversation = tasks.Open?.ConversationId
-            ?? (inCare ? await this.FindConversationAsync(clients.Customers, contactId, ticket, ct).ConfigureAwait(false) : Guid.Empty);
+            ?? (inCare && known == Guid.Empty ? await this.FindConversationAsync(clients.Customers, contactId, ticket, ct).ConfigureAwait(false) : Guid.Empty);
+        if (conversation == Guid.Empty)
+        {
+            conversation = known;
+        }
+
         if (conversation == Guid.Empty)
         {
             conversation = _conversationId != Guid.Empty ? _conversationId : tasks.Finished.Count > 0 ? tasks.Finished[0].ConversationId : Guid.Empty;

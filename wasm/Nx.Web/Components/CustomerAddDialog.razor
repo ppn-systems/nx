@@ -1,0 +1,56 @@
+@inject IStringLocalizer<Strings> L
+
+<div class="backdrop">
+    <form id="book-add-form" class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="book-add-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off" novalidate>
+        <div class="dialog__header"><h2 id="book-add-title">@L["Book_Add"]</h2></div>
+        <div class="dialog__body">
+            <div class="field">
+                <label class="field__label" for="book-add-name">@L["Book_Name"]</label>
+                <input id="book-add-name" type="text" maxlength="200" @bind="Screen.Name" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="book-add-phone">@L["Crm_Phone"]</label>
+                <input id="book-add-phone" type="tel" maxlength="20" @bind="Screen.Phone" />
+            </div>
+            @if (Screen.ShowsMore)
+            {
+                <CustomerDetailFields Prefix="book-add" Form="Screen.Details" />
+            }
+            else
+            {
+                <button id="book-add-more" type="button" class="btn btn--link" @onclick="() => Screen.ShowsMore = true">@L["Book_More"]</button>
+            }
+            @if (Screen.ErrorKey is not null)
+            {
+                <p id="book-add-error" class="error" role="alert">
+                    @L[Screen.ErrorKey]
+                    @if (Screen.HolderId != Guid.Empty)
+                    {
+                        <a id="book-add-holder" href="@($"customers/{Screen.HolderId}")">@L["Book_SeeHolder"]</a>
+                    }
+                </p>
+            }
+        </div>
+        <div class="dialog__footer">
+            <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
+            <button id="book-add-save" type="submit" class="btn btn--primary" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+        </div>
+    </form>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CustomerAddScreen Screen { get; set; } = default!;
+
+    [Parameter] public EventCallback<Guid> OnAdded { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private async Task SaveAsync()
+    {
+        Guid added = await Screen.SaveAsync();
+        if (added != Guid.Empty)
+        {
+            await OnAdded.InvokeAsync(added);
+        }
+    }
+}

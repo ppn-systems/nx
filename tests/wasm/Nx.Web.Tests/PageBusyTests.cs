@@ -51,6 +51,8 @@ public sealed class PageBusyTests : IAsyncLifetime
     private static readonly Dictionary<Type, Action<object, Fixture>> s_work = new()
     {
         [typeof(Announcements)] = static (page, _) => Field<AnnouncementsScreen>(page, "_screen").OpenCreate(),
+        [typeof(CustomerBookView)] = static (page, _) => Field<CustomerAddScreen>(page, "_add").Open(),
+        [typeof(CustomerDetailsCard)] = static (page, _) => Occupy(Field<CustomerDetailsScreen>(page, "_screen")),
         [typeof(Availability)] = static (page, _) => Occupy(Field<AvailabilityScreen>(page, "_screen")),
         [typeof(CustomerRecord)] = static (page, _) => Occupy(Field<CustomerRecordScreen>(page, "_screen")),
         [typeof(ChannelRouting)] = static (page, _) => Field<RoutingScreen>(page, "_screen").Mode = RoutingMode.RoundRobin,
@@ -228,6 +230,10 @@ public sealed class PageBusyTests : IAsyncLifetime
         {
             values[nameof(CustomerRecord.ContactId)] = s_id;
         }
+        else if (page == typeof(CustomerDetailsCard))
+        {
+            values[nameof(CustomerDetailsCard.ContactId)] = s_id;
+        }
         else if (page == typeof(ChannelRouting))
         {
             values[nameof(ChannelRouting.AccountIdText)] = s_id.ToString();
@@ -250,6 +256,10 @@ public sealed class PageBusyTests : IAsyncLifetime
         IReadOnlyList<DeviceSessionSnapshot> devices = [new(Guid.CreateVersion7(), "Phone", 1, 2, false)];
         _ = session.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, devices)));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, Array.Empty<OrganizationRoleDefinitionWire>())));
+        _ = session.CustomerBook.GetDetailsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, new CustomerDetailsSnapshot(0, 0, 0, 0, string.Empty, default))));
+        _ = session.CustomerBook.ListAsync(Arg.Any<CustomerBookFilter>(), Arg.Any<CustomerBookPageKey?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new CustomerBookOutcome(OpStatus.Ok, [], null, 0, false)));
         this._factory.Enqueue(session);
         this._vault.Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner");
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };

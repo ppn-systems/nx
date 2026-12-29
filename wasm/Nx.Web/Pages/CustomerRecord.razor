@@ -9,7 +9,7 @@
 @using Nx.Contracts.Omnichannel.FollowUps
 @using Nx.Socket.Omnichannel
 
-<p><a id="record-back" href="@View.Query.ToAddress()">@L["Nav_Customers"]</a></p>
+<p><a id="record-back" href="@View.Address">@L["Nav_Customers"]</a></p>
 
 @if (_screen.IsLoaded)
 {
@@ -53,6 +53,8 @@
                 </div>
             </dl>
         </section>
+
+        <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
 
         @if (_screen.ActionErrorKey is not null && _screen.TaskDraft is null)
         {
@@ -309,7 +311,9 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new CustomerRecordScreen(() => Session.Crm, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        _screen = new CustomerRecordScreen(
+            () => Session.Crm, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time,
+            id => View.Opened.ContactId == id ? View.Opened.ConversationId : Guid.Empty);
         _screen.Changed += OnScreenChanged;
         _members = new MemberSearch(() => Session.Members, Time);
     }

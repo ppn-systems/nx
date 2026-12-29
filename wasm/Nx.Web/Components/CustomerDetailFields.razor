@@ -1,0 +1,49 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.Members
+
+<fieldset class="birthday">
+    <legend>@L["Crm_Birthday"]</legend>
+    <div class="birthday__fields">
+        <div class="field">
+            <label class="field__label" for="@(Prefix + "-day")">@L["Crm_Day"]</label>
+            <input id="@(Prefix + "-day")" type="text" inputmode="numeric" maxlength="2" @bind="Form.Day" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="@(Prefix + "-month")">@L["Crm_Month"]</label>
+            <input id="@(Prefix + "-month")" type="text" inputmode="numeric" maxlength="2" @bind="Form.Month" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="@(Prefix + "-year")">@L["Crm_Year"]</label>
+            <input id="@(Prefix + "-year")" type="text" inputmode="numeric" maxlength="4" @bind="Form.Year" />
+        </div>
+    </div>
+</fieldset>
+<div class="field">
+    <label class="field__label" for="@(Prefix + "-email")">@L["Crm_Email"]</label>
+    <input id="@(Prefix + "-email")" type="email" maxlength="254" @bind="Form.Email" />
+</div>
+<div class="field">
+    <label class="field__label" for="@(Prefix + "-gender")">@L["Crm_Gender"]</label>
+    <select id="@(Prefix + "-gender")" @bind="Form.Gender">
+        @foreach (MemberGender gender in Enum.GetValues<MemberGender>())
+        {
+            <option value="@gender">@L[GenderKey(gender)]</option>
+        }
+    </select>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public CustomerForm Form { get; set; } = default!;
+
+    internal static string GenderKey(MemberGender gender)
+        => gender switch
+        {
+            MemberGender.Male => "Crm_Gender_Male",
+            MemberGender.Female => "Crm_Gender_Female",
+            MemberGender.Other => "Crm_Gender_Other",
+            MemberGender.Unspecified => "Crm_Gender_Unspecified",
+            _ => "Crm_Gender_Unspecified",
+        };
+}

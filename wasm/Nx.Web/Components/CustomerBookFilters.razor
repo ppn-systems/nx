@@ -1,0 +1,139 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel.Conversations
+@using Nx.Contracts.Omnichannel.Customers
+@using Nx.Contracts.Omnichannel.Deals
+@using Nx.Socket.Omnichannel
+
+<section id="book-filters" class="card book-filters" aria-label="@L["Book_Filter"]">
+    <div class="book-filters__fields">
+        <div class="field">
+            <label class="field__label" for="book-step">@L["Crm_Step"]</label>
+            <select id="book-step" value="@Address.StageId" @onchange="e => Set(Address with { StageId = Id(e) })">
+                <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
+                @foreach (DealStageSnapshot stage in Screen.Stages)
+                {
+                    <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label class="field__label" for="book-person">@L["Crm_Assignee"]</label>
+            <select id="book-person" value="@Person" @onchange="ChoosePerson">
+                <option value="">@L["Book_Anyone"]</option>
+                <option value="none">@L["Book_Nobody"]</option>
+                <option value="@MeId">@L["Crm_Me"]</option>
+                @if (Address.PersonId != Guid.Empty && Address.PersonId != MeId)
+                {
+                    <option value="@Address.PersonId">@Screen.Names.Of(Address.PersonId)</option>
+                }
+            </select>
+        </div>
+        @if (CanSearchMembers)
+        {
+            <MemberSearchBox Id="book-member" Label="@L["Book_ChooseMember"]" Search="Members" OnPick="PickAsync" />
+        }
+        <div class="field">
+            <label class="field__label" for="book-phone">@L["Crm_Phone"]</label>
+            <select id="book-phone" value="@Address.Phone" @onchange="e => Set(Address with { Phone = Choice<InboxPhoneFilter>(e) })">
+                <option value="@InboxPhoneFilter.Any">@L["Book_Any"]</option>
+                <option value="@InboxPhoneFilter.WithPhone">@L["Book_WithPhone"]</option>
+                <option value="@InboxPhoneFilter.WithoutPhone">@L["Book_WithoutPhone"]</option>
+            </select>
+        </div>
+        <div class="field">
+            <label class="field__label" for="book-bought">@L["Book_Bought"]</label>
+            <select id="book-bought" value="@Address.Bought" @onchange="e => Set(Address with { Bought = Choice<CustomerBoughtFilter>(e) })">
+                <option value="@CustomerBoughtFilter.Any">@L["Book_Any"]</option>
+                <option value="@CustomerBoughtFilter.Bought">@L["Book_HasBought"]</option>
+                <option value="@CustomerBoughtFilter.NotBought">@L["Book_NeverBought"]</option>
+            </select>
+        </div>
+        <div class="field">
+            <label class="field__label" for="book-from">@L["Book_AddedFrom"]</label>
+            <input id="book-from" type="date" value="@CustomerBookAddress.Text(Address.From)" @onchange="e => Set(Address with { From = CustomerBookAddress.Day(e.Value as string) })" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="book-to">@L["Book_AddedTo"]</label>
+            <input id="book-to" type="date" value="@CustomerBookAddress.Text(Address.To)" @onchange="e => Set(Address with { To = CustomerBookAddress.Day(e.Value as string) })" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="book-order">@L["Book_Order"]</label>
+            <select id="book-order" value="@Address.Order" @onchange="e => Set(Address.OrderedBy(Choice<CustomerBookOrder>(e)))">
+                @foreach ((CustomerBookOrder order, string key) in Orders)
+                {
+                    <option @key="order" value="@order">@L[key]</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (Screen.Tags.Count > 0)
+    {
+        <fieldset id="book-tags" class="book-filters__checks">
+            <legend>@L["Crm_Tags"]</legend>
+            @foreach (TagSnapshot tag in Screen.Tags)
+            {
+                <label @key="tag.TagId" class="check">
+                    <input type="checkbox" data-id="@tag.TagId" checked="@Address.TagIds.Contains(tag.TagId)" @onchange="e => Set(Address with { TagIds = Toggled(Address.TagIds, tag.TagId, e) })" />
+                    <span>@tag.Name</span>
+                </label>
+            }
+        </fieldset>
+    }
+    @if (Screen.Accounts.Count > 0)
+    {
+        <fieldset id="book-channels" class="book-filters__checks">
+            <legend>@L["Crm_Channel"]</legend>
+            @foreach (ChannelAccountSnapshot account in Screen.Accounts)
+            {
+                <label @key="account.ChannelAccountId" class="check">
+                    <input type="checkbox" data-id="@account.ChannelAccountId" checked="@Address.ChannelIds.Contains(account.ChannelAccountId)" @onchange="e => Set(Address with { ChannelIds = Toggled(Address.ChannelIds, account.ChannelAccountId, e) })" />
+                    <span>@account.DisplayName</span>
+                </label>
+            }
+        </fieldset>
+    }
+
+    <div><button id="book-clear" type="button" class="btn btn--secondary" disabled="@(Address.FilterCount == 0)" @onclick="() => Set(Address.WithoutFilters())">@L["Book_Clear"]</button></div>
+</section>
+
+@code {
+    private static readonly (CustomerBookOrder, string)[] Orders =
+    [
+        (CustomerBookOrder.LastMessage, "Book_LastMessage"),
+        (CustomerBookOrder.Name, "Crm_Customer"),
+        (CustomerBookOrder.TimesBought, "Book_TimesBought"),
+        (CustomerBookOrder.LastPurchase, "Book_LastPurchase"),
+        (CustomerBookOrder.Added, "Book_Added"),
+    ];
+
+    [Parameter, EditorRequired] public CustomerBookScreen Screen { get; set; } = default!;
+
+    [Parameter, EditorRequired] public MemberSearch Members { get; set; } = default!;
+
+    [Parameter] public bool CanSearchMembers { get; set; }
+
+    [Parameter] public Guid MeId { get; set; }
+
+    [Parameter] public EventCallback<CustomerBookAddress> Ask { get; set; }
+
+    private CustomerBookAddress Address => Screen.Address;
+
+    private string Person => Address.Unassigned ? "none" : Address.PersonId == Guid.Empty ? string.Empty : Address.PersonId.ToString();
+
+    private Task Set(CustomerBookAddress address) => Ask.InvokeAsync(address);
+
+    private Task ChoosePerson(ChangeEventArgs e)
+        => Set(Address with { Unassigned = e.Value as string == "none", PersonId = Id(e) });
+
+    private Task PickAsync(Guid memberId) => Set(Address with { Unassigned = false, PersonId = memberId });
+
+    private static Guid Id(ChangeEventArgs e) => Guid.TryParse(e.Value as string, out Guid id) ? id : Guid.Empty;
+
+    private static T Choice<T>(ChangeEventArgs e)
+        where T : struct, Enum
+        => Enum.TryParse(e.Value as string, out T value) && Enum.IsDefined(value) ? value : default;
+
+    private static IReadOnlyList<Guid> Toggled(IReadOnlyList<Guid> ids, Guid id, ChangeEventArgs e)
+        => e.Value is true ? [.. ids.Where(i => i != id), id] : [.. ids.Where(i => i != id)];
+}

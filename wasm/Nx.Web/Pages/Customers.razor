@@ -12,11 +12,19 @@
     <h1>@L["Nav_Customers"]</h1>
     <div class="page-header__actions">
         <span class="segmented" role="group" aria-label="@L["Crm_View"]">
-            <button id="crm-view-board" type="button" aria-pressed="@(View.ShowsList ? "false" : "true")" @onclick="() => View.ShowsList = false">@L["Crm_Board"]</button>
-            <button id="crm-view-list" type="button" aria-pressed="@(View.ShowsList ? "true" : "false")" @onclick="() => View.ShowsList = true">@L["Crm_List"]</button>
+            <button id="crm-view-board" type="button" aria-pressed="@(!_isBook && !View.ShowsList ? "true" : "false")" @onclick="() => Show(false)">@L["Crm_Board"]</button>
+            <button id="crm-view-list" type="button" aria-pressed="@(!_isBook && View.ShowsList ? "true" : "false")" @onclick="() => Show(true)">@L["Crm_List"]</button>
+            <button id="crm-view-book" type="button" aria-pressed="@(_isBook ? "true" : "false")" @onclick="ShowBook">@L["Book_View"]</button>
         </span>
     </div>
 </div>
+
+@if (_isBook)
+{
+    <CustomerBookView Address="View.Book" />
+}
+else
+{
 
 <div class="toolbar crm-filters">
     <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
@@ -128,14 +136,17 @@
 {
     <p><button id="crm-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
 }
+}
 
 @code {
     private readonly Dictionary<Guid, CustomerCard> _cards = [];
     private CustomerListScreen _screen = default!;
     private Guid _dragged;
     private Guid _focus;
+    private bool _isBook;
 
-    protected override Task ReloadAsync() => _screen.ReloadAsync();
+    // The table reads and forgets on its own.
+    protected override Task ReloadAsync() => _isBook ? Task.CompletedTask : _screen.ReloadAsync();
 
     protected override void Forget()
     {
@@ -145,10 +156,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new CustomerListScreen(
-            () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
-            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
-        _screen.Changed += OnScreenChanged;
+        _screen = NewScreen();
         Nav.LocationChanged += OnLocationChanged;
         await LoadAsync();
     }
@@ -188,10 +196,49 @@
     private string StepName(DealSnapshot? deal)
         => deal is null ? "—" : _screen.Stages.FirstOrDefault(s => s.StageId == deal.StageId)?.Name ?? "—";
 
+    private CustomerListScreen NewScreen()
+    {
+        CustomerListScreen screen = new(
+            () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
+            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        screen.Changed += OnScreenChanged;
+        return screen;
+    }
+
     private Task LoadAsync()
     {
+        _isBook = CustomerBookAddress.IsBook(Nav.Uri);
+        View.ShowsBook = _isBook;
+        if (_isBook)
+        {
+            View.Book = CustomerBookAddress.Parse(Nav.Uri);
+
+            // The board holds its customers only while it is shown.
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _screen = NewScreen();
+            return Task.CompletedTask;
+        }
+
         View.Query = CrmQuery.Parse(Nav.Uri);
         return _screen.LoadAsync(View.Query);
+    }
+
+    private void Show(bool list)
+    {
+        View.ShowsList = list;
+        if (_isBook)
+        {
+            Nav.NavigateTo(View.Query.ToAddress());
+        }
+    }
+
+    private void ShowBook()
+    {
+        if (!_isBook)
+        {
+            Nav.NavigateTo(View.Book.ToAddress());
+        }
     }
 
     private void Ask(CrmQuery query) => Nav.NavigateTo(query.ToAddress());
