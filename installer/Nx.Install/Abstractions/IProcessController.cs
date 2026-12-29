@@ -6,15 +6,21 @@ using System.Threading.Tasks;
 
 namespace Nx.Install.Abstractions;
 
-/// <summary>Controls running application processes during installation, staged updates, and uninstalls.</summary>
+/// <summary>Stops and starts the app around a change of its files.</summary>
 public interface IProcessController
 {
-    /// <summary>Waits briefly for the specified process ID to exit.</summary>
+    /// <summary>Waits briefly for the process to exit.</summary>
     Task WaitForExitAsync(int pid, CancellationToken cancellationToken);
 
-    /// <summary>Stops any processes running executables or DLLs inside <paramref name="installDir"/>.</summary>
-    void StopProcessesInDirectory(string installDir);
+    /// <summary>Stops processes that run or loaded a binary inside <paramref name="directory"/>, except the installer itself.</summary>
+    void StopProcessesInDirectory(string directory, string installerFileName);
 
-    /// <summary>Launches <paramref name="executablePath"/> and optionally verifies it survives the healthy startup window.</summary>
-    Task LaunchAndVerifyAsync(string executablePath, bool verifyHealthyStartup, CancellationToken cancellationToken);
+    /// <summary>
+    /// Starts the app as the signed-in user, never elevated. With <paramref name="verify"/>, returns
+    /// <see langword="false"/> when it ends with an error at once.
+    /// </summary>
+    Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken);
+
+    /// <summary>Whether a process of the file at <paramref name="executablePath"/> runs.</summary>
+    bool IsRunning(string executablePath);
 }

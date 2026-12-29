@@ -53,8 +53,10 @@ framework, no preprocessor, no icon font.
 - Type and layout: `--font-sans`, `--font-mono`, `--text-xs..2xl`, `--page-gutter`, `--content-max`, `--tabbar-height`,
   `--focus-ring`, `--duration`, `--scrim`, `--shadow-float`.
 
-**Light/dark:** light in `:root`, dark in `@media (prefers-color-scheme: dark)`. The theme follows the system; there is no switch,
-because a choice would have to be stored in the browser.
+**Light/dark:** light in `:root`. The account menu offers the system's theme (default), light or dark; `js/theme.js` sets
+`<html data-theme>` before the first paint, and without the attribute `prefers-color-scheme` decides. The dark values stand in two
+blocks of `tokens.css` (chosen, and following the system): change both, `PortalStyleTests` compares them. The legal pages keep
+following the system.
 
 **Accessibility:** text >= 4.5:1, control borders and focus >= 3:1 in both themes (`PortalStyleTests` computes the pairs);
 `:focus-visible` ring on every interactive element; `prefers-reduced-motion` stops animation; `forced-colors` keeps borders on
@@ -84,7 +86,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.field` | Label, control, help and error. `.field--invalid` outlines the control. Keep `role="alert"` on the error and link it with `aria-describedby` | `<div class="field"><label class="field__label" for="x">Name</label><input id="x" /><p class="field__help">…</p></div>` |
 | `label.check`, `.check--switch`, `fieldset` / `legend` | Checkbox rows, an on/off setting, groups | `<label class="check check--switch"><input type="checkbox" /><span>Label</span></label>` |
 | `fieldset.choices` > `.choice` | One of several options that each need a sentence of explanation | `<fieldset class="choices"><legend>…</legend><div class="choice"><label class="check">…</label><p class="field__help">…</p></div></fieldset>` |
-| `.segmented` | A small either/or control; the current one has `aria-pressed="true"` | the language choice in the account menu |
+| `.segmented` | A small one-of-a-few control: buttons, the current one with `aria-pressed="true"`, or `label` > radio + `span` | the language and theme choices in the account menu |
 | `.table-wrap` > `table.grid` | `td.actions` right-aligned buttons; `.cell-name`, `.cell-date`, `.cell-mail`, `.cell-num`, `.cell-mono`. Below 900 px each row is a card: give a cell `data-label` with its column name; a cell without one spans the card | `<div class="table-wrap"><table class="grid">…</table></div>` |
 | `.state` `--empty` `--loading` `--error` | Empty, loading (with `.skeleton--row`) and error (with a retry `.btn`) blocks, placed inside `.table-wrap` or a `.card` | `<div class="state state--empty"><p class="state__title">Nothing here</p></div>` |
 | `.skeleton` `--row` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
@@ -122,7 +124,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 ## Navigation
 
-The top bar holds the brand, the areas and the account menu (name, own devices, language, sign out). Areas group the pages and are
+The top bar holds the brand, the areas and the account menu (name, own devices, language, theme, sign out). Areas group the pages and are
 defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
 administration page), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A

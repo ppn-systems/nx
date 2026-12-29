@@ -31,11 +31,12 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Trust;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Nx.Host.Tests;
 
 [Collection("NxHostWebSocket")]
-public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
+public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper output) : IAsyncLifetime
 {
     private const ushort TestPingRequestOpCode = 0xF001;
     private const ushort TestPingReplyOpCode = 0xF002;
@@ -75,6 +76,9 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        // Shown only for a test that fails: a hello without an answer is explained by the server or by nothing.
+        output.WriteLine("Server log:" + Environment.NewLine + _logger.Dump());
+
         if (_runtime is not null)
         {
             await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -171,21 +175,9 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             secondLease.Value.Platform = ClientPlatform.Windows;
             secondLease.Value.Build = "test-repeat";
 
-            WireHelloReply secondReply;
-            try
-            {
-                secondReply = await session.RequestAsync<WireHelloReply>(secondLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
-            }
-            catch (TimeoutException ex)
-            {
-                throw new Xunit.Sdk.XunitException("Second WireHello timed out. Server log:\n" + _logger.Dump(), ex);
-            }
-
-            using (secondReply)
-            {
-                Assert.Equal(WireHelloStatus.AlreadyNegotiated, secondReply.Status);
-                Assert.Equal(WireProtocol.Version, secondReply.RequiredVersion);
-            }
+            using WireHelloReply secondReply = await session.RequestAsync<WireHelloReply>(secondLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
+            Assert.Equal(WireHelloStatus.AlreadyNegotiated, secondReply.Status);
+            Assert.Equal(WireProtocol.Version, secondReply.RequiredVersion);
         }
         finally
         {
