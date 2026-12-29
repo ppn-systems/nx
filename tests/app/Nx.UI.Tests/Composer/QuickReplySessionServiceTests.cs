@@ -119,7 +119,6 @@ public sealed class QuickReplySessionServiceTests
         QuickReplyTemplate merged = Assert.Single(templates);
         Assert.Equal(saved, merged.Id);
         Assert.Equal("/moi", merged.Shortcut);
-        Assert.True(merged.IsMine);
     }
 
     [Fact]

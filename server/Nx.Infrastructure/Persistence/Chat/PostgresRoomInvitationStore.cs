@@ -48,21 +48,17 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    StorageObjectId? roomAvatarId = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
-                        ? null
-                        : new StorageObjectId(reader.GetGuid(3));
                     list.Add(new RoomInvitationRecord
                     {
                         OrganizationId = organizationId,
                         Id = new RoomInvitationId(reader.GetGuid(0)),
                         RoomId = new RoomId(reader.GetGuid(1)),
                         RoomName = reader.GetString(2),
-                        RoomAvatarObjectId = roomAvatarId,
-                        MemberCount = reader.GetInt32(4),
-                        InviterId = new MemberId(reader.GetGuid(5)),
-                        InviterDisplayName = reader.GetString(6),
-                        Status = (RoomInvitationStatus)reader.GetInt16(8),
-                        CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+                        MemberCount = reader.GetInt32(3),
+                        InviterId = new MemberId(reader.GetGuid(4)),
+                        InviterDisplayName = reader.GetString(5),
+                        Status = (RoomInvitationStatus)reader.GetInt16(7),
+                        CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(8, ct).ConfigureAwait(false),
                     });
                 }
             }

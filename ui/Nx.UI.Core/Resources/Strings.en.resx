@@ -3147,4 +3147,10 @@
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Update is ready to install</value>
   </data>
+  <data name="OverseeLoadMore" xml:space="preserve">
+    <value>Load more rooms</value>
+  </data>
+  <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
+    <value>What is new</value>
+  </data>
 </root>
