@@ -227,7 +227,10 @@ internal sealed class SectionSwitcher : IDisposable
             return;
         }
 
-        _list.ActiveFilter = _filters.GetValueOrDefault(section, ConversationFilterKind.All);
+        // The customer inbox comes up unfiltered; only the team chat remembers its tab.
+        _list.ActiveFilter = section == WorkspaceSection.Omnichannel
+            ? ConversationFilterKind.All
+            : _filters.GetValueOrDefault(section, ConversationFilterKind.All);
         _list.IsStrangersFilterActive = false;
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();

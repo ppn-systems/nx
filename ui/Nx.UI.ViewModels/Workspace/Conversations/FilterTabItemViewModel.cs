@@ -29,7 +29,20 @@ public sealed partial class FilterTabItemViewModel : ObservableObject
 
     /// <summary>Localized pill label.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Name))]
     public partial string Label { get; set; }
+
+    /// <summary>How many conversations the tab holds; empty when there is nothing to say.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCount))]
+    [NotifyPropertyChangedFor(nameof(Name))]
+    public partial string CountText { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="CountText"/> is shown.</summary>
+    public bool HasCount => this.CountText.Length > 0;
+
+    /// <summary>The tab's name for assistive technology.</summary>
+    public string Name => this.HasCount ? string.Concat(this.Label, " ", this.CountText) : this.Label;
 
     /// <summary>True when this filter pill is selected.</summary>
     [ObservableProperty]

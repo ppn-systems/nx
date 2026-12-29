@@ -21,7 +21,8 @@ internal static class ConversationSidebarFilter
     public static List<FilterTabItemViewModel> BuildFilterTabs(
         ConversationFilterKind activeFilter,
         LocalizationService loc,
-        Action<ConversationFilterKind> onSelected)
+        Action<ConversationFilterKind> onSelected,
+        InboxFilterViewModel inbox)
     {
         List<FilterTabItemViewModel> tabs =
         [
@@ -29,8 +30,14 @@ internal static class ConversationSidebarFilter
             new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.Get("FilterUnread"), onSelected),
         ];
 
+        if (inbox.IsOffered)
+        {
+            tabs.Add(new FilterTabItemViewModel(ConversationFilterKind.NotAnswered, loc.Get("InboxFilterNotAnswered"), onSelected));
+        }
+
         for (int i = 0; i < tabs.Count; i++)
         {
+            tabs[i].CountText = inbox.IsOffered ? inbox.TabCount(tabs[i].Kind) : string.Empty;
             tabs[i].IsSelected = tabs[i].Kind == activeFilter;
         }
 
@@ -143,6 +150,7 @@ internal static class ConversationSidebarFilter
         {
             ConversationFilterKind.All => true,
             ConversationFilterKind.Unread => room.UnreadCount > 0 || room.MentionCount > 0 || room.IsMarkedUnread,
+            ConversationFilterKind.NotAnswered => true,
             _ => true,
         };
 
