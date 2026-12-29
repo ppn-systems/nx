@@ -443,6 +443,13 @@ jobs:
           echo "CI gate: code=$CODE mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
+          # An empty flag (a misspelled output) would read as "not wanted", and its job would be skipped without a word.
+          for flag in CODE MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE; do
+            case "${!flag}" in
+              true | false) ;;
+              *) echo "::error::Detect changes: $flag is '${!flag}', not true or false"; fail=1 ;;
+            esac
+          done
           check() { # name flag result
             if [ "$2" = "true" ]; then want=success; else want=skipped; fi
             if [ "$3" != "$want" ]; then echo "::error::$1: result '$3', expected '$want' (flag=$2)"; fail=1; fi

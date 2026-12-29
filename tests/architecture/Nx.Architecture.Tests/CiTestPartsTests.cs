@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -49,6 +50,13 @@ public sealed partial class CiTestPartsTests : IDisposable
                 tests = [t for t in tests if any(holds(term, t) for term in text.split("|"))]
             else:
                 tests = [t for t in tests if all(holds(term, t) for term in text.split("&"))]
+        if name == os.environ.get("STUB_HANGS"):
+            import subprocess, time
+            child = subprocess.Popen(["sleep", "600"])
+            with open(os.path.join(os.environ["STUB_TESTS"], "child"), "w", encoding="utf-8") as file:
+                file.write(str(child.pid))
+            print("written before the hang", flush=True)
+            time.sleep(600)
         if name == os.environ.get("STUB_SILENT"):
             sys.exit(0)
         failed = name == os.environ.get("STUB_FAILS")
@@ -141,6 +149,54 @@ public sealed partial class CiTestPartsTests : IDisposable
         Assert.DoesNotContain("::error::tests/A.csproj", output, StringComparison.Ordinal);
         // Every log is printed, also after the one that failed.
         Assert.All(["A", "B", "C"], name => Assert.Contains($"\nargs {name} ", output, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AProcessThatHangsIsKilledWithItsChildrenNamedAndShown()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        this.Tests("A", ["A.One"]);
+        this.Tests("B", ["B.One"]);
+        this.Tests("C", ["C.One"]);
+        string source = await File.ReadAllTextAsync(Path.Combine(RepositoryLayout.Root, Script)).ConfigureAwait(true);
+        Assert.Matches(Timeout(), source);
+        string impatient = Path.Combine(_folder, "impatient.py");
+        await File.WriteAllTextAsync(impatient, Timeout().Replace(source, "TIMEOUT_SECONDS = 10")).ConfigureAwait(true);
+
+        (int exit, string output) = await this.RunAsync(
+            impatient,
+            ["tests/A.csproj", "tests/B.csproj", "tests/C.csproj"],
+            ("STUB_HANGS", "B")).ConfigureAwait(true);
+
+        Assert.True(exit == 1, output);
+        Assert.Contains("\nwritten before the hang\n", output, StringComparison.Ordinal);
+        Assert.Contains("::error::tests/B.csproj: still running after 10 s, killed with its children\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nargs C ", output, StringComparison.Ordinal);
+        string child = await File.ReadAllTextAsync(Path.Combine(_folder, "child")).ConfigureAwait(true);
+        Assert.True(await EndedAsync(child).ConfigureAwait(true), $"The child {child} of the killed process still runs.");
+    }
+
+    [Fact]
+    public void AProcessIsGivenUpBeforeTheJobThatRunsIt()
+    {
+        string workflow = File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "ci.yml")).ReplaceLineEndings("\n");
+        Match timeout = Timeout().Match(File.ReadAllText(Path.Combine(RepositoryLayout.Root, Script)).ReplaceLineEndings("\n"));
+        int[] jobs =
+        [
+            .. JobStart().Split(workflow)
+                .Where(static job => job.Contains($" {Script} ", StringComparison.Ordinal))
+                .Select(static job => int.Parse(JobTimeout().Match(job).Groups["minutes"].Value, CultureInfo.InvariantCulture)),
+        ];
+
+        Assert.True(timeout.Success);
+        Assert.NotEmpty(jobs);
+        // Five minutes are left for the steps before the tests.
+        int seconds = int.Parse(timeout.Groups["seconds"].Value, CultureInfo.InvariantCulture);
+        Assert.All(jobs, minutes => Assert.InRange(seconds, 1, (minutes - 5) * 60));
     }
 
     [Theory]
@@ -244,6 +300,23 @@ public sealed partial class CiTestPartsTests : IDisposable
         return (process.ExitCode, await output.ConfigureAwait(false) + await error.ConfigureAwait(false));
     }
 
+    // A killed process can stay a moment as a zombie until its new parent takes it.
+    private static async Task<bool> EndedAsync(string pid)
+    {
+        string status = $"/proc/{pid}/stat";
+        for (int i = 0; i < 100; i++)
+        {
+            if (!File.Exists(status) || (await File.ReadAllTextAsync(status).ConfigureAwait(false)).Contains(") Z ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
     private void Tests(string project, IEnumerable<string> tests)
         => File.WriteAllLines(Path.Combine(_folder, project), tests);
 
@@ -273,6 +346,15 @@ public sealed partial class CiTestPartsTests : IDisposable
 
         return await CaptureAsync(start).ConfigureAwait(false);
     }
+
+    [GeneratedRegex(@"^TIMEOUT_SECONDS = (?<seconds>\d+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex Timeout();
+
+    [GeneratedRegex(@"^  (?=[a-z0-9-]+:$)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex JobStart();
+
+    [GeneratedRegex(@"^    timeout-minutes: (?<minutes>\d+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex JobTimeout();
 
     [GeneratedRegex(@"^namespace (?<name>Nx\.UI\.Tests[\w.]*);", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex Namespace();

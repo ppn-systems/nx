@@ -183,6 +183,18 @@ public sealed partial class CiTestShardTests
             Assert.True(RunGate(gate, [flag], only) == 0, $"CI gate failed a run of the {flag} jobs alone.");
         }
 
+        // An empty flag is not "false": the jobs it stands for are skipped and nothing else would say so.
+        foreach (string flag in everything)
+        {
+            Dictionary<string, string> skipped = succeeded.ToDictionary(
+                static r => r.Key,
+                r => r.Key != "changes" && flags[r.Key] == flag ? "skipped" : "success",
+                StringComparer.Ordinal);
+            HashSet<string> others = [.. everything.Where(f => f != flag)];
+            Assert.True(RunGate(gate, others, skipped) == 0, $"The control for an empty {flag} failed.");
+            Assert.True(RunGate(gate, others, skipped, empty: flag) == 1, $"CI gate passed with an empty {flag}.");
+        }
+
         foreach (string job in jobs)
         {
             foreach (string result in new[] { "failure", "cancelled", "skipped" })
@@ -273,7 +285,7 @@ public sealed partial class CiTestShardTests
             m.Groups["images"].Value,
             m.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
 
-    private static int RunGate(string gate, HashSet<string> flags, Dictionary<string, string> results, string? changes = null)
+    private static int RunGate(string gate, HashSet<string> flags, Dictionary<string, string> results, string? changes = null, string? empty = null)
     {
         const string marker = "\n        run: |\n";
         ProcessStartInfo start = new("bash") { RedirectStandardOutput = true };
@@ -284,7 +296,7 @@ public sealed partial class CiTestShardTests
         {
             string job = variable.Groups["job"].Value;
             start.Environment[variable.Groups["name"].Value] = variable.Groups["flag"].Success
-                ? (flags.Contains(variable.Groups["flag"].Value) ? "true" : "false")
+                ? variable.Groups["flag"].Value == empty ? string.Empty : flags.Contains(variable.Groups["flag"].Value) ? "true" : "false"
                 : job == "changes" && changes is not null ? changes : results.GetValueOrDefault(job, string.Empty);
         }
 

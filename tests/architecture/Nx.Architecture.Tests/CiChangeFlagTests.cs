@@ -69,6 +69,26 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal(heads == "[]" ? "false" : "true", flags["mobile"]);
     }
 
+    /// <summary>A job output or a reader of it under another name is empty, and an empty flag skips its jobs.</summary>
+    [Fact]
+    public async Task EveryOutputOfTheDetectJobIsTheOneItsScriptWritesAndItsReadersName()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string workflow = Read(".github/workflows/ci.yml");
+        Match[] declared = [.. Output().Matches(workflow).Cast<Match>()];
+        string[] names = [.. declared.Select(static m => m.Groups["name"].Value)];
+        Dictionary<string, string> written = await DetectAsync("pull_request", "ui/A.cs").ConfigureAwait(true);
+
+        Assert.NotEmpty(names);
+        Assert.All(declared, m => Assert.Equal(m.Groups["name"].Value, m.Groups["step"].Value));
+        Assert.All(names, name => Assert.Contains(name, written.Keys));
+        Assert.All(Reader().Matches(workflow), m => Assert.Contains(m.Groups["name"].Value, names));
+    }
+
     [Fact]
     public void TheSmokeJobsPublishEveryNativeAotProject()
     {
@@ -152,6 +172,12 @@ public sealed partial class CiChangeFlagTests
     // The indented lines after `run: |`, blank ones among them.
     [GeneratedRegex(@"(?<=\n        run: \|\n)(?:(?: {10}.*| *)\n)+", RegexOptions.CultureInvariant)]
     private static partial Regex Block();
+
+    [GeneratedRegex(@"^      (?<name>\w+): \$\{\{ steps\.detect\.outputs\.(?<step>\w+) \}\}$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex Output();
+
+    [GeneratedRegex(@"needs\.changes\.outputs\.(?<name>\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex Reader();
 
     [GeneratedRegex(@"^satellites=\((?<names>[^)]*)\)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex ScriptList();

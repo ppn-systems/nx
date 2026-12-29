@@ -8,12 +8,14 @@ Usage: python3 -I scripts/test-in-parts.py [--without-integration] <project.cspr
 
 At most as many test processes run at once as the machine has cores. A project of PARTS runs in several processes,
 one for each part; the step fails when the parts together ran another number of tests than the project lists, so a
-test that no part takes, or that two take, is seen. Each log is printed whole, one after another.
+test that no part takes, or that two take, is seen. Each log is printed whole, one after another. A process that runs
+too long is killed with its children, and what it wrote until then is printed.
 """
 
 import concurrent.futures
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,8 @@ PARTS = {
 # A test that crashes its host or hangs is named in the log instead of running until the job is cancelled.
 BLAME = ["--blame-crash", "--blame-crash-dump-type", "mini", "--blame-hang-timeout", "5m", "--blame-hang-dump-type", "none"]
 WITHOUT_INTEGRATION = "Category!=Integration"
+# For one `dotnet test`. Below the 20 minutes of the jobs that run this script, so that a hung one still leaves its log.
+TIMEOUT_SECONDS = 600
 SUMMARY = re.compile(r"^(?:Passed|Failed|Skipped)!\s+-\s+Failed:\s*\d+, Passed:\s*\d+, Skipped:\s*\d+, Total:\s*(\d+),", re.MULTILINE)
 LISTED = "The following Tests are available:"
 
@@ -46,11 +50,26 @@ def filters(project):
     return taken + [rest]
 
 
+def kill_tree(process):
+    """Ends a `dotnet test` and the test hosts under it."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], stdout=subprocess.DEVNULL, check=False)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)  # it leads a session, and so a group, of its own
+
+
 def dotnet_test(project, arguments):
+    """The exit code (None when it was killed for running too long), the output and the seconds."""
     command = ["dotnet", "test", project, "-c", "Release", "--no-build", "--verbosity", "minimal", *arguments]
     started = time.monotonic()
     with tempfile.TemporaryFile() as log:
-        code = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            code = process.wait(TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            code = None
+            kill_tree(process)
+            process.wait()
         log.seek(0)
         return code, log.read(), time.monotonic() - started
 
@@ -94,11 +113,13 @@ def run(projects, without_integration):
             code, output, seconds = future.result()
             show(f"{name}, {seconds:.0f} s", output)
             total = SUMMARY.search(output.decode("utf-8", "replace"))
-            if total is None or int(total.group(1)) == 0:
+            if code is None:
+                failures.append(f"{name}: still running after {TIMEOUT_SECONDS} s, killed with its children")
+            elif total is None or int(total.group(1)) == 0:
                 failures.append(f"{name}: no test ran (exit {code})")
             else:
                 ran[project] += int(total.group(1))
-            if code != 0:
+            if code not in (0, None):
                 failures.append(f"{name}: dotnet test ended with {code}")
 
         for project, future in lists.items():
