@@ -12,7 +12,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -476,8 +475,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         if (moved)
         {
             // Also while editing: the header must not name the customer the conversation had before.
-            _room.ActiveRoomTitle = room.Title;
-            _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+            _room.ShowTitle(room);
             _ = this.LoadContactAsync(room);
         }
     }
@@ -553,9 +551,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
         this.ClearError(OmnichannelAction.Contact, roomId);
-        _cache.UpdateRoom(room with { Title = nextTitle, ContactName = nextName, CustomerHandle = nextPhone });
-        _room.ActiveRoomTitle = nextTitle;
-        _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextTitle);
+        ConversationRoomItem saving = room with { Title = nextTitle, ContactName = nextName, CustomerHandle = nextPhone };
+        _cache.UpdateRoom(saving);
+        _room.ShowTitle(saving);
         this.DetailsCustomerHandle = nextPhone;
         this.ListInvalidated?.Invoke();
 
@@ -601,8 +599,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         if (open && _cache.FindRoom(roomId) is { } held)
         {
-            _room.ActiveRoomTitle = held.Title;
-            _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(held.Title);
+            _room.ShowTitle(held);
             this.DetailsCustomerHandle = held.CustomerHandle;
             if (status == OpStatus.Conflict)
             {

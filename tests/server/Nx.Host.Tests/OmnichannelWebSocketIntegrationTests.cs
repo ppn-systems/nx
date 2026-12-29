@@ -13,15 +13,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Security;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
+using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
+using Nx.Handlers.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -49,9 +52,11 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
@@ -499,6 +504,161 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         => await this.ScalarAsync<Guid>(
             $"SELECT id FROM omni_connector_command WHERE organization_id = '{organization.Value}' AND kind = {(short)kind} LIMIT 1;").ConfigureAwait(false);
 
+    // The sender of the Zalo connector reads exactly these two rows and hands them to Zalo (ZaloMessageActionTests).
+    [Fact]
+    public async Task QuotedReply_FromThePacket_ReachesTheOutboundJobAsTheZaloSenderReadsIt()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("quote-a").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:1", Payload("m1", "giá bao nhiêu", "chat.text")).ConfigureAwait(true));
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+        (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
+        MemberId agent = MemberId.NewVersion7();
+        OmnichannelService service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
+
+        using SendChannelMessage sent = new()
+        {
+            ConversationId = inbound.ConversationId,
+            ClientMessageId = Guid.CreateVersion7(),
+            Body = "dạ 200k",
+            QuotedMessageId = inbound.Id,
+        };
+        using SendChannelMessage received = SendChannelMessage.Deserialize(sent.Serialize());
+        AppendMessageResult result = await service
+            .SendChannelMessageAsync(Assigner(organization, agent), OmnichannelWireMapper.ToSendChannelMessageCommand(received))
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, result.Status);
+
+        PostgresOutboundJobStore jobs = new(_runtimeDataSource!);
+        OutboundJobRecord job = Assert.Single(await jobs.ClaimOutboundJobsAsync(organization, account, new OutboundTakeBack(TimeSpan.FromHours(1), TimeSpan.FromHours(1), 1), 10).ConfigureAwait(true));
+        OutboundDispatch dispatch = (await jobs.GetOutboundDispatchAsync(organization, job.Id).ConfigureAwait(true))!;
+        Assert.Equal(inbound.Id, dispatch.QuotedMessageId);
+        Assert.Equal("dạ 200k", dispatch.Body);
+        QuoteDispatch quote = (await jobs.GetQuoteDispatchAsync(organization, job.Id).ConfigureAwait(true))!;
+        Assert.Equal(
+            ("thread-1", "m1", "cli-m1", "thread-1", "giá bao nhiêu"),
+            (quote.ProviderThreadId, quote.QuotedProviderMessageId, quote.QuotedProviderCliMessageId, quote.QuotedSenderUid, quote.QuoteContent));
+    }
+
+    [Theory]
+    [InlineData(ChannelKind.ZaloPersonal, false)]
+    [InlineData(ChannelKind.FacebookPage, true)]
+    public async Task GetQuoteDispatch_OfAMessageWithOneProviderId_IsGivenOnlyWhereThePlatformNeedsNoOther(ChannelKind kind, bool given)
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("quote-b").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:1", Payload("m1", "giá bao nhiêu", "chat.text")).ConfigureAwait(true));
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+        (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
+        MemberId agent = MemberId.NewVersion7();
+        AppendMessageResult result = await (await this.CreateServiceAsync(organization, agent).ConfigureAwait(true))
+            .SendChannelMessageAsync(Assigner(organization, agent), new SendChannelMessageCommand(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []))
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, result.Status);
+
+        // The inbound event came through the Zalo mapping; the row is turned into what the other platform would have stored.
+        await this.ExecAsync($"UPDATE omni_channel_account SET channel_kind = {(short)kind} WHERE id = '{account}'; UPDATE omni_message SET provider_cli_message_id = NULL WHERE id = '{inbound.Id}';").ConfigureAwait(true);
+        PostgresOutboundJobStore jobs = new(_runtimeDataSource!);
+        OutboundJobRecord job = Assert.Single(await jobs.ClaimOutboundJobsAsync(organization, account, new OutboundTakeBack(TimeSpan.FromHours(1), TimeSpan.FromHours(1), 1), 10).ConfigureAwait(true));
+
+        QuoteDispatch? quote = await jobs.GetQuoteDispatchAsync(organization, job.Id).ConfigureAwait(true);
+
+        Assert.Equal(given, quote is not null);
+        Assert.Equal(given ? "m1" : null, quote?.QuotedProviderMessageId);
+        Assert.Null(await jobs.GetQuoteDispatchAsync(OrganizationId.NewVersion7(), job.Id).ConfigureAwait(true));
+    }
+
+    // The server accepted the reply, and the quoted message changed before the connector read it.
+    [Theory]
+    [InlineData("recalled_at = now()", null)]
+    [InlineData("body = ''", "")]
+    public async Task QuotedReply_WhoseQuotedMessageChangedBeforeDispatch_GivesNoTextOfIt_AndARepeatIsAnsweredAsStored(string change, string? content)
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("quote-c").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:1", Payload("m1", "giá bao nhiêu", "chat.text")).ConfigureAwait(true));
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+        (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
+        MemberId agent = MemberId.NewVersion7();
+        OmnichannelService service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
+        SendChannelMessageCommand command = new(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []);
+        AppendMessageResult first = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, first.Status);
+
+        await this.ExecAsync($"UPDATE omni_message SET {change} WHERE id = '{inbound.Id}';").ConfigureAwait(true);
+        AppendMessageResult repeat = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, first.MessageId, first.Seq), (repeat.Status, repeat.MessageId, repeat.Seq));
+        PostgresOutboundJobStore jobs = new(_runtimeDataSource!);
+        OutboundJobRecord job = Assert.Single(await jobs.ClaimOutboundJobsAsync(organization, account, new OutboundTakeBack(TimeSpan.FromHours(1), TimeSpan.FromHours(1), 1), 10).ConfigureAwait(true));
+        QuoteDispatch? quote = await jobs.GetQuoteDispatchAsync(organization, job.Id).ConfigureAwait(true);
+        Assert.Equal(content, quote?.QuoteContent);
+    }
+
+    private async Task<OmnichannelService> CreateServiceAsync(OrganizationId organization, MemberId agent)
+    {
+        InMemoryIdentityStore directory = new();
+        await directory.CreateProvisionedMemberAsync(
+            organization,
+            new MemberRecord
+            {
+                OrganizationId = organization,
+                Id = agent,
+                DisplayName = "Member",
+                EmailNormalized = "agent@example.test",
+                PasswordHash = "unused",
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Active,
+                CreatedAt = _time.GetUtcNow(),
+            },
+            [],
+            new AuditLogEntry
+            {
+                OrganizationId = organization,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = agent,
+                TargetMemberId = agent,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(true);
+        InMemoryOmnichannelStore unused = new();
+        return OmnichannelComposition.CreateOmnichannelService(
+            _stores!,
+            directory,
+            _realtime,
+            _time,
+            NullLogger<OmnichannelService>.Instance,
+            new RoutingStores { Settings = new InMemoryRoutingStore(unused, _time), Availability = new InMemoryRoutingStore(unused, _time), AutoAssign = new InMemoryRoutingStore(unused, _time), Queue = new InMemoryRoutingStore(unused, _time) },
+            null,
+            unused);
+    }
+
+    private static RequestContext Assigner(OrganizationId organization, MemberId member)
+        => new()
+        {
+            OrganizationId = organization,
+            MemberId = member,
+            ConnectionKey = 1,
+            Permissions = EffectivePermissionSet.FromDefinitions(
+            [
+                new OrganizationRoleDefinition
+                {
+                    OrganizationId = organization,
+                    Id = RoleId.NewVersion7(),
+                    Slug = "test",
+                    DisplayName = "Test",
+                    Priority = 10,
+                    AuthorityTier = PermissionLevel.USER,
+                    Permissions =
+                    [
+                        Permissions.OmnichannelConversationHandle,
+                        Permissions.OmnichannelConversationRead,
+                        Permissions.OmnichannelConversationAssign,
+                    ],
+                },
+            ]),
+        };
+
     private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
@@ -914,6 +1074,53 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         finally
         {
             await owner.DisposeAsync().ConfigureAwait(true);
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task QuotedReply_SentByTheClient_IsStoredWithItsQuote_AndRefusedWithoutTheIdsThePlatformNeeds()
+    {
+        Guid facebook = Guid.CreateVersion7();
+        _omniStore.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _organizationA,
+            Id = facebook,
+            Kind = ChannelKind.FacebookPage,
+            DisplayName = "Trang",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = _owner1,
+        });
+        ConversationRecord zalo = this.SeedConversation(_organizationA, _accountId) with { AssigneeMemberIds = [_agentA.Value] };
+        ConversationRecord page = this.SeedConversation(_organizationA, facebook) with { AssigneeMemberIds = [_agentA.Value], LastInboundAt = _time.GetUtcNow() };
+        _omniStore.SeedConversation(zalo, "Khách");
+        _omniStore.SeedConversation(page, "Khách");
+        ChannelMessageRecord onZalo = this.SeedFull(zalo.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+        ChannelMessageRecord onPage = this.SeedFull(page.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+        ChannelMessageRecord unaddressed = this.SeedFull(zalo.Id, MessageDirection.Inbound, null, DeliveryState.None, false);
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+
+            SendChannelMessageOutcome carried = await agent.ChannelMessages
+                .SendChannelMessageAsync(zalo.Id, Guid.CreateVersion7(), "dạ", null, [], onZalo.Id)
+                .ConfigureAwait(true);
+            SendChannelMessageOutcome onMessenger = await agent.ChannelMessages
+                .SendChannelMessageAsync(page.Id, Guid.CreateVersion7(), "dạ", null, [], onPage.Id)
+                .ConfigureAwait(true);
+            SendChannelMessageOutcome refused = await agent.ChannelMessages
+                .SendChannelMessageAsync(zalo.Id, Guid.CreateVersion7(), "dạ", null, [], unaddressed.Id)
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, carried.Status);
+            Assert.Equal(onZalo.Id, (await _omniStore.GetMessageAsync(_organizationA, carried.MessageId).ConfigureAwait(true))!.QuotedMessageId);
+            Assert.Equal(OpStatus.Ok, onMessenger.Status);
+            Assert.Equal(onPage.Id, (await _omniStore.GetMessageAsync(_organizationA, onMessenger.MessageId).ConfigureAwait(true))!.QuotedMessageId);
+            Assert.Equal(OpStatus.Invalid, refused.Status);
+        }
+        finally
+        {
             await agent.DisposeAsync().ConfigureAwait(true);
         }
     }

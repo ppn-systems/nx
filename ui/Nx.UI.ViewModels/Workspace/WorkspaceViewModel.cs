@@ -230,6 +230,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
         this.MessageComposer.DialogSendRefused += this.ActionBanner.Show;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
+        this.MessageComposer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MessageComposerViewModel.IsInternalNoteMode))
+            {
+                this.MessageTimeline.FollowNoteMode(this.MessageComposer.IsInternalNoteMode);
+            }
+        };
         this.MessageTimeline.RowsBuilt += this.MessageComposer.RefreshQuoteAuthor;
         this.MessageTimeline.CustomerDetailsRequested += this.ShowCustomerDetails;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;

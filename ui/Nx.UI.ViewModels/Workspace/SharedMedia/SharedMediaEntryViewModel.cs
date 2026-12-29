@@ -16,65 +16,34 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// </summary>
 public sealed partial class SharedMediaEntryViewModel : ObservableObject
 {
-    private readonly Action<Guid> _onJumpToMessage;
-    private readonly Action<Guid>? _onOpenImagePreview;
-    private readonly Action<string>? _onOpenExternalLink;
-    private readonly Func<Guid, string, Task<bool>> _onDownload;
-    private readonly Func<bool>? _isSharingBlocked;
-    private readonly SharedMediaItemActions? _actions;
-    private readonly Action<SharedMediaEntryViewModel>? _onSelectionToggled;
+    private readonly SharedMediaRowActions _actions;
 
     /// <summary>Initializes a new <see cref="SharedMediaEntryViewModel"/>.</summary>
-    public SharedMediaEntryViewModel(
-        Guid messageId,
-        Guid objectId,
-        string fileName,
-        string sizeLabel,
-        string senderName,
-        string timestampText,
-        bool isImage,
-        byte[]? thumbnailBytes,
-        Action<Guid> onJumpToMessage,
-        Func<Guid, string, Task<bool>> onDownload,
-        Action<Guid>? onOpenImagePreview = null,
-        Action<string>? onOpenExternalLink = null,
-        Func<bool>? isSharingBlocked = null,
-        Guid senderId = default,
-        bool isMine = false,
-        DateTimeOffset createdAtUtc = default,
-        SharedMediaKind kind = SharedMediaKind.Other,
-        int senderColorIndex = 0,
-        SharedMediaItemActions? actions = null,
-        bool isLink = false,
-        Action<SharedMediaEntryViewModel>? onSelectionToggled = null)
+    public SharedMediaEntryViewModel(SharedMediaEntryContent content, SharedMediaRowActions actions)
     {
-        this.MessageId = messageId;
-        this.ObjectId = objectId;
-        this.FileName = fileName;
-        this.SizeLabel = sizeLabel;
-        this.SenderName = senderName;
-        this.TimestampText = timestampText;
-        this.IsImage = isImage;
-        this.ThumbnailBytes = thumbnailBytes;
-        (int badgeKind, string badgeText) = FileBadgeClassifier.Classify(fileName, isImage);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(actions);
+        this.MessageId = content.MessageId;
+        this.ObjectId = content.ObjectId;
+        this.FileName = content.FileName;
+        this.SizeLabel = content.SizeLabel;
+        this.SenderName = content.SenderName;
+        this.TimestampText = content.TimestampText;
+        this.IsImage = content.IsImage;
+        this.ThumbnailBytes = content.ThumbnailBytes;
+        (int badgeKind, string badgeText) = FileBadgeClassifier.Classify(content.FileName, content.IsImage);
         this.FileBadgeKind = badgeKind;
         this.FileBadgeText = badgeText;
-        _onJumpToMessage = onJumpToMessage;
-        _onDownload = onDownload;
-        _onOpenImagePreview = onOpenImagePreview;
-        _onOpenExternalLink = onOpenExternalLink;
-        _isSharingBlocked = isSharingBlocked;
-        this.SenderId = senderId;
-        this.IsMine = isMine;
-        this.CreatedAtUtc = createdAtUtc;
-        this.Kind = kind;
-        this.SenderColorIndex = senderColorIndex;
+        this.SenderId = content.SenderId;
+        this.IsMine = content.IsMine;
+        this.CreatedAtUtc = content.CreatedAtUtc;
+        this.Kind = content.Kind;
+        this.SenderColorIndex = content.SenderColorIndex;
+        this.IsLink = content.IsLink;
         _actions = actions;
-        this.IsLink = isLink;
-        _onSelectionToggled = onSelectionToggled;
     }
 
-    private bool Blocked => _isSharingBlocked?.Invoke() ?? false;
+    private bool Blocked => _actions.IsSharingBlocked?.Invoke() ?? false;
 
     /// <summary>False while the active room blocks sharing, hiding the download button (the download choke point refuses as well).</summary>
     public bool CanDownload => !this.Blocked;
@@ -86,27 +55,27 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     public bool IsLink { get; }
 
     /// <summary>Localization for the context-menu labels (null when no item actions are wired).</summary>
-    public LocalizationService? L => _actions?.Localization;
+    public LocalizationService? L => _actions.Items?.Localization;
 
     /// <summary>True when Copy is available (link URL or image) and the room does not block sharing.</summary>
     public bool CanCopy => !this.Blocked
         && !this.IsUndecodable
-        && (this.IsLink ? _actions?.CopyText is not null : this.Kind == SharedMediaKind.Image && _actions?.CopyImage is not null);
+        && (this.IsLink ? _actions.Items?.CopyText is not null : this.Kind == SharedMediaKind.Image && _actions.Items?.CopyImage is not null);
 
     /// <summary>True when Forward is available and the room does not block sharing.</summary>
-    public bool CanForward => !this.Blocked && _actions?.Forward is not null;
+    public bool CanForward => !this.Blocked && _actions.Items?.Forward is not null;
 
     /// <summary>True when Save to device is available (attachments only) and the room does not block sharing.</summary>
-    public bool CanSaveToDevice => !this.Blocked && !this.IsLink && _actions?.SaveToDevice is not null;
+    public bool CanSaveToDevice => !this.Blocked && !this.IsLink && _actions.Items?.SaveToDevice is not null;
 
     /// <summary>True when the attachment can be downloaded (attachments only) and the room does not block sharing.</summary>
     public bool CanDownloadAttachment => !this.IsLink && this.CanDownload;
 
     /// <summary>True when the source message can be jumped to (never gated by sharing).</summary>
-    public bool CanJumpToMessage => _onJumpToMessage is not null;
+    public bool CanJumpToMessage => _actions.JumpToMessage is not null;
 
     /// <summary>True when Delete for me is available (never gated by sharing).</summary>
-    public bool CanDeleteForMe => _actions?.DeleteForMe is not null;
+    public bool CanDeleteForMe => _actions.Items?.DeleteForMe is not null;
 
     /// <summary>Raises change notification for the sharing-gated flags after the room's sharing flag flipped.</summary>
     public void NotifySharingBlockedChanged()
@@ -193,7 +162,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     private void ToggleSelection()
     {
         this.IsSelected = !this.IsSelected;
-        _onSelectionToggled?.Invoke(this);
+        _actions.SelectionToggled?.Invoke(this);
     }
 
     /// <summary>Called by the tile when the image bytes could not be decoded.</summary>
@@ -207,30 +176,30 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void JumpToMessage() => _onJumpToMessage(this.MessageId);
+    private void JumpToMessage() => _actions.JumpToMessage(this.MessageId);
 
     [RelayCommand]
     private void OpenExternalLink()
     {
-        if (_onOpenExternalLink is not null)
+        if (this.IsLink && _actions.OpenExternalLink is { } open)
         {
-            _onOpenExternalLink(this.FileName);
+            open(this.FileName);
             return;
         }
 
-        _onJumpToMessage(this.MessageId);
+        _actions.JumpToMessage(this.MessageId);
     }
 
     [RelayCommand]
     private void OpenItem()
     {
-        if (this.IsImage && !this.IsUndecodable && _onOpenImagePreview is not null)
+        if (this.IsImage && !this.IsUndecodable && _actions.OpenImagePreview is { } preview)
         {
-            _onOpenImagePreview(this.MessageId);
+            preview(this.MessageId);
             return;
         }
 
-        _onJumpToMessage(this.MessageId);
+        _actions.JumpToMessage(this.MessageId);
     }
 
     [RelayCommand]
@@ -239,19 +208,19 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
 
     /// <summary>Downloads the attachment unless the room blocks sharing; false when it failed.</summary>
     internal Task<bool> TryDownloadAsync()
-        => this.CanDownload ? _onDownload(this.ObjectId, this.FileName) : Task.FromResult(true);
+        => this.CanDownload ? _actions.Download(this.ObjectId, this.FileName) : Task.FromResult(true);
 
     [RelayCommand]
     private Task CopyAsync()
     {
-        if (!this.CanCopy || _actions is null)
+        if (!this.CanCopy || _actions.Items is not { } items)
         {
             return Task.CompletedTask;
         }
 
         return this.IsLink
-            ? _actions.CopyText!(this.FileName)
-            : _actions.CopyImage!(this.MessageId);
+            ? items.CopyText!(this.FileName)
+            : items.CopyImage!(this.MessageId);
     }
 
     [RelayCommand]
@@ -259,19 +228,19 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     {
         if (this.CanForward)
         {
-            _actions!.Forward!(this.MessageId);
+            _actions.Items!.Forward!(this.MessageId);
         }
     }
 
     [RelayCommand]
     private Task SaveToDeviceAsync()
     {
-        if (!this.CanSaveToDevice || _actions is null)
+        if (!this.CanSaveToDevice || _actions.Items is not { } items)
         {
             return Task.CompletedTask;
         }
 
-        return _actions.SaveToDevice!(this.MessageId, this.ObjectId, this.FileName, this.IsImage ? this.ThumbnailBytes : null);
+        return items.SaveToDevice!(this.MessageId, this.ObjectId, this.FileName, this.IsImage ? this.ThumbnailBytes : null);
     }
 
     [RelayCommand]
@@ -279,7 +248,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     {
         if (this.CanDeleteForMe)
         {
-            _actions!.DeleteForMe!(this.MessageId);
+            _actions.Items!.DeleteForMe!(this.MessageId);
         }
     }
 }

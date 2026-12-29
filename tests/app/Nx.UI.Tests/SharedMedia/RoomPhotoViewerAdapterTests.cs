@@ -90,7 +90,7 @@ public sealed class RoomPhotoViewerAdapterTests
                 (_, id, updated) => this.Toggled.Add((id, updated)),
                 this.Shared.Add,
                 new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
-                _ => this.Context.ActiveRoom is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
+                roomId => this.Context.ActiveRoom is { BlocksSharing: true } shown && shown.RoomId == roomId,
                 _ => false,
                 Substitute.For<IUIDispatcher>(),
                 _ => false);
@@ -184,6 +184,70 @@ public sealed class RoomPhotoViewerAdapterTests
         Assert.Equal(last.MessageId, h.Adapter.Viewer.AllPhotos[1].MessageId);
         Assert.Equal(0, h.Adapter.Viewer.AllPhotos[1].LikeCount);
         Assert.False(h.Adapter.Viewer.AllPhotos[1].LikedByMe);
+    }
+
+    [Theory]
+    [InlineData(WorkspaceSection.InternalChat, true)]
+    [InlineData(WorkspaceSection.Omnichannel, false)]
+    public async Task ARoomThatBlocksSharing_IsRefused_OnlyWhenItIsInternal(WorkspaceSection section, bool blocked)
+    {
+        Harness h = new();
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Section = section, IsSharingBlocked = true };
+        ChatMessageItem msg = h.Add(bytes: [1, 2, 3]);
+
+        h.Adapter.Open(msg.MessageId);
+        await h.Adapter.CopyPhotoAsync(msg.MessageId).ConfigureAwait(true);
+        h.Adapter.ShareMessage(msg.MessageId);
+
+        Assert.Equal(blocked, h.Adapter.Viewer.IsSharingBlocked);
+        Assert.Equal(blocked ? 0 : 1, h.Copied.Count);
+        Assert.Equal(blocked ? 0 : 1, h.Shared.Count);
+    }
+
+    [Fact]
+    public async Task CopyingFromABlockedRoom_AsksForNoBytes()
+    {
+        Harness h = new();
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { IsSharingBlocked = true };
+        ChatMessageItem msg = h.Add();
+
+        await h.Adapter.CopyPhotoAsync(msg.MessageId).ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceiveWithAnyArgs().TryReadCachedObjectBytesAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.DidNotReceiveWithAnyArgs().DownloadObjectBytesAsync(default, default).ConfigureAwait(true);
+    }
+
+    // The clipboard is not written while a protected room is on screen, whichever room the picture is of.
+    [Fact]
+    public async Task ABlockedRoomShownWhileThePictureIsOnItsWay_CopiesNothing()
+    {
+        Harness h = new();
+        TaskCompletionSource<byte[]?> read = new();
+        ChatMessageItem msg = h.Add();
+        _ = h.Session.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
+
+        Task copy = h.Adapter.CopyPhotoAsync(msg.MessageId);
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { RoomId = Guid.NewGuid(), IsSharingBlocked = true };
+        read.SetResult([1, 2, 3]);
+        await copy.ConfigureAwait(true);
+
+        Assert.Empty(h.Copied);
+    }
+
+    [Fact]
+    public async Task SharingBlockedWhileThePictureIsOnItsWay_CopiesNothing()
+    {
+        Harness h = new();
+        TaskCompletionSource<byte[]?> read = new();
+        ChatMessageItem msg = h.Add();
+        _ = h.Session.TryReadCachedObjectBytesAsync(default, default).ReturnsForAnyArgs(read.Task);
+
+        Task copy = h.Adapter.CopyPhotoAsync(msg.MessageId);
+        h.Context.ActiveRoom = h.Context.ActiveRoom! with { IsSharingBlocked = true };
+        read.SetResult([1, 2, 3]);
+        await copy.ConfigureAwait(true);
+
+        Assert.Empty(h.Copied);
     }
 
     [Fact]

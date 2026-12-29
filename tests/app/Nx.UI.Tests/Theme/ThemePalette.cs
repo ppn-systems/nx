@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Theme;
 
@@ -18,13 +19,7 @@ internal sealed class ThemePalette
 
     private ThemePalette()
     {
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Directory.Packages.props")))
-        {
-            directory = directory.Parent;
-        }
-
-        this.Root = directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
+        this.Root = RepositoryFolder.Root;
         XElement root = XDocument.Load(Path.Combine(this.Root, "ui", "Nx.UI.Components", "Themes", "ThemeResources.axaml")).Root!;
         foreach (XElement theme in root.Descendants(s_ui + "ResourceDictionary").Where(static e => e.Attribute(s_x + "Key") is not null))
         {

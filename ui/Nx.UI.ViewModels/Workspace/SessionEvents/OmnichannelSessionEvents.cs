@@ -4,7 +4,6 @@
 using System;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -94,8 +93,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
                 _customerInfo.FollowPushedCustomer(room);
                 if (!_customerInfo.IsEditingCustomerInfo)
                 {
-                    _room.ActiveRoomTitle = room.Title;
-                    _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+                    _room.ShowTitle(room);
                     _customerInfo.DetailsCustomerHandle = room.CustomerHandle;
                 }
 

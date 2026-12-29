@@ -1950,6 +1950,9 @@
   <data name="DeliveryFailureStorageFull" xml:space="preserve">
     <value>Tổ chức đã hết dung lượng.</value>
   </data>
+  <data name="DeliveryFailureQuoteRefused" xml:space="preserve">
+    <value>Không trích dẫn được tin này.</value>
+  </data>
   <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
     <value>Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.</value>
   </data>

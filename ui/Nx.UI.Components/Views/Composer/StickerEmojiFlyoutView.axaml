@@ -32,11 +32,10 @@
                 </StackPanel>
             </Border>
 
-            <Border Grid.Row="1"
+            <Border Classes="field-frame" Grid.Row="1"
                     IsVisible="{Binding IsStickerTab}"
                     Margin="12,10,12,6"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Padding="10,4">

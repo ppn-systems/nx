@@ -701,7 +701,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>True when <paramref name="roomId"/> is an internal room with "block sharing" on.</summary>
     internal bool IsRoomSharingBlocked(Guid roomId)
-        => _cache.FindRoom(roomId) is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
+        => _cache.FindRoom(roomId) is { BlocksSharing: true };
 
     /// <summary>Active room title in the chat header.</summary>
     [ObservableProperty]

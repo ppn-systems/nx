@@ -181,6 +181,24 @@ public sealed class OmnichannelOutboundMentionServiceTests
     }
 
     [Fact]
+    public async Task Send_RepeatAfterAMentionedSenderIsNoLongerKnown_AnswersTheStoredMessage()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid clientMessageId = Guid.CreateVersion7();
+        AppendMessageResult first = await service
+            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3)) with { ClientMessageId = clientMessageId })
+            .ConfigureAwait(true);
+
+        // An erased sender reads as a stranger: the same repeat now names a person the conversation does not know.
+        AppendMessageResult repeat = await service
+            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("pseudonym-1", 0, 3)) with { ClientMessageId = clientMessageId })
+            .ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, first.MessageId), (repeat.Status, repeat.MessageId));
+        _ = Assert.Single(_store.OutboundJobs);
+    }
+
+    [Fact]
     public async Task Send_WithoutMentions_BehavesExactlyAsBefore()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);

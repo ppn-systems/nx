@@ -209,6 +209,17 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
+    public async Task MessageEntry_CustomerRoomWithTheFlag_IsNotBlocked()
+    {
+        Harness h = await Harness.CreateAsync(blocked: true, WorkspaceSection.Omnichannel).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Assert.False(h.Entry(1).IsSharingBlocked);
+            Assert.True(h.Entry(1).HasCopyableText);
+        }
+    }
+
+    [Fact]
     public async Task PhotoViewer_RoomBlocked_SaveCopyShareDoNothing()
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);

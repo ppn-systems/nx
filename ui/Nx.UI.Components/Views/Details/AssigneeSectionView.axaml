@@ -56,8 +56,7 @@
                                         Padding="8"
                                         BoxShadow="{DynamicResource Nx.ShadowFloat}">
                                     <StackPanel Spacing="6">
-                                        <Border Background="{DynamicResource Nx.Surface}"
-                                                BorderBrush="{DynamicResource Nx.Border}"
+                                        <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}"
                                                 BorderThickness="1"
                                                 CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                                 Padding="8,4">

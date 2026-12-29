@@ -23,9 +23,8 @@
               ColumnDefinitions="*,Auto,Auto"
               ColumnSpacing="10"
               Margin="0,0,0,12">
-            <Border Grid.Column="0"
+            <Border Classes="field-frame" Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="10,4">

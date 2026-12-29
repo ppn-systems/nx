@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -58,13 +60,21 @@ public sealed class OutboundMessageRulesTests
     [Fact]
     public void IsQuotable_DecisionTable()
     {
+        ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
+        ChannelCapabilities messenger = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+        ChannelCapabilities none = new(ChannelKind.FacebookPage, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false);
         ChannelMessageRecord valid = Message(s_conversation, MessageDirection.Outbound, null, "m", "c");
-        Assert.True(OutboundMessageRules.IsQuotable(valid, s_conversation));
-        Assert.False(OutboundMessageRules.IsQuotable(valid, Guid.CreateVersion7()));
-        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.InternalNote, null, "m", "c"), s_conversation));
-        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, DateTimeOffset.UnixEpoch, "m", "c"), s_conversation));
-        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, null, "c"), s_conversation));
-        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, "m", null), s_conversation));
+        Assert.True(OutboundMessageRules.IsQuotable(valid, s_conversation, zalo));
+        Assert.False(OutboundMessageRules.IsQuotable(valid, Guid.CreateVersion7(), zalo));
+        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.InternalNote, null, "m", "c"), s_conversation, zalo));
+        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, DateTimeOffset.UnixEpoch, "m", "c"), s_conversation, zalo));
+        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, null, "c"), s_conversation, zalo));
+        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, "m", null), s_conversation, zalo));
+
+        // Messenger names a message by one id, and a platform that carries no quote takes none.
+        Assert.True(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, "m", null), s_conversation, messenger));
+        Assert.False(OutboundMessageRules.IsQuotable(Message(s_conversation, MessageDirection.Outbound, null, null, null), s_conversation, messenger));
+        Assert.False(OutboundMessageRules.IsQuotable(valid, s_conversation, none));
     }
 
     [Fact]

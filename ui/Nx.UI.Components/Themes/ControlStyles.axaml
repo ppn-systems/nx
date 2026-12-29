@@ -17,9 +17,8 @@
     <Style Selector="TextBox.search">
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <!-- The frame and the icon are drawn around the field, so it brings none of its own. -->
+    <!-- The frame and the icon are drawn around the field, so the field keeps no room of its own. -->
     <Style Selector="TextBox.search.inline">
-        <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
@@ -30,26 +29,22 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
-    <!-- A text box that is part of the bar around it: no frame and no fill of its own in any state. -->
-    <Style Selector="TextBox.bare /template/ Border#PART_BorderElement">
+    <!-- A field inside a drawn frame, or part of the bar around it: no frame and no fill of its own in any state. -->
+    <Style Selector="TextBox.bare /template/ Border#PART_BorderElement, TextBox.search.inline /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+    <!-- The frame drawn around a field shows where the focus is. A view takes this class and sets no brush of its own,
+         which would win over these. -->
+    <Style Selector="Border.field-frame">
+        <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
     </Style>
-    <Style Selector="TextBox.bare:focus /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+    <Style Selector="Border.field-frame.strong">
+        <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
     </Style>
-    <Style Selector="TextBox.bare:disabled /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
+    <Style Selector="Border.field-frame:focus-within">
+        <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
     </Style>
     <!-- Fluent keeps room for a word after the switch. The app writes none there, so the switch ends at the edge of its row
          and stands clear of the label before it. -->

@@ -58,6 +58,19 @@ public sealed class MessengerGraphClientTests : IDisposable
         Assert.Equal(TestData.Psid, root.GetProperty("recipient").GetProperty("id").GetString());
         Assert.Equal("xin chào", root.GetProperty("message").GetProperty("text").GetString());
         Assert.Equal("nx:" + jobId.ToString("D"), root.GetProperty("message").GetProperty("metadata").GetString());
+        Assert.False(root.TryGetProperty("reply_to", out _));
+    }
+
+    [Fact]
+    public async Task SendReply_NamesTheQuotedMessageBesideTheText()
+    {
+        _handler.EnqueueSuccess();
+
+        _ = await _client.SendReplyAsync("123", TestData.Token, TestData.Psid, "xin chào", "m_quoted", Guid.CreateVersion7(), default).ConfigureAwait(true);
+
+        using JsonDocument doc = JsonDocument.Parse(Assert.Single(_handler.Requests).Body);
+        Assert.Equal("m_quoted", doc.RootElement.GetProperty("reply_to").GetProperty("mid").GetString());
+        Assert.Equal("xin chào", doc.RootElement.GetProperty("message").GetProperty("text").GetString());
     }
 
     [Fact]

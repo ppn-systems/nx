@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -60,15 +61,19 @@ public static class OutboundMessageRules
     /// <summary>Checks that a message may be quoted: same conversation, not a note, not recalled, provider-addressable.</summary>
     /// <param name="message">The candidate quoted message.</param>
     /// <param name="conversationId">The conversation being replied in.</param>
+    /// <param name="platform">The capability row of the conversation's platform: whether it quotes, and by which ids.</param>
     /// <returns><see langword="true"/> when quotable.</returns>
-    public static bool IsQuotable(ChannelMessageRecord message, Guid conversationId)
+    public static bool IsQuotable(ChannelMessageRecord message, Guid conversationId, ChannelCapabilities platform)
     {
         ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(platform);
 
-        return message.ConversationId == conversationId
+        return platform.Quotes
+            && message.ConversationId == conversationId
             && message.Direction != MessageDirection.InternalNote
             && message.RecalledAt is null
-            && HasProviderIds(message);
+            && !string.IsNullOrEmpty(message.ProviderMessageId)
+            && (!platform.QuoteNeedsCliMessageId || !string.IsNullOrEmpty(message.ProviderCliMessageId));
     }
 
     /// <summary>Checks that a stored object is a committed image or PDF the caller may send.</summary>

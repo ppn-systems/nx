@@ -82,14 +82,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     [Fact]
     public void AllAxamlDynamicResources_AreDefinedInThemeResourcesOrIcons()
     {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        string componentsDir = Path.Combine(dir.FullName, "ui", "Nx.UI.Components");
+        string componentsDir = Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components");
         HashSet<string> definedKeys = new(StringComparer.Ordinal);
 
         foreach (string themeFile in Directory.EnumerateFiles(Path.Combine(componentsDir, "Themes"), "*.axaml"))
@@ -117,7 +110,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 string key = m.Groups[1].Value;
                 if (!definedKeys.Contains(key))
                 {
-                    missing.Add($"{Path.GetRelativePath(dir.FullName, axamlFile).Replace('\\', '/')}: {key}");
+                    missing.Add($"{Path.GetRelativePath(RepositoryFolder.Root, axamlFile).Replace('\\', '/')}: {key}");
                 }
             }
         }

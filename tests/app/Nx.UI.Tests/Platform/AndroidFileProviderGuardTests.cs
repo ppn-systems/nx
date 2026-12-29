@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Platform;
 
@@ -56,17 +56,5 @@ public sealed class AndroidFileProviderGuardTests
     private static IEnumerable<string> Entries(XDocument paths)
         => paths.Root!.Elements().Select(entry => entry.Name.LocalName + ":" + (string?)entry.Attribute("path"));
 
-    private static string HeadDirectory()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return Path.Combine(
-            dir?.FullName ?? throw new InvalidOperationException("Repository root (Nx.sln) not found above the test output directory."),
-            "app",
-            "Nx.Android");
-    }
+    private static string HeadDirectory() => Path.Combine(RepositoryFolder.Root, "app", "Nx.Android");
 }

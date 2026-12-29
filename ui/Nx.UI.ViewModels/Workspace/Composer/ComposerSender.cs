@@ -103,8 +103,9 @@ internal sealed class ComposerSender
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
-        QuoteReplyPreview? quote = _composer.ActiveQuoteReply;
         bool isNote = _composer.IsInternalNoteMode;
+        // A note cannot carry a quote; the quote stays in the composer for the reply to the customer.
+        QuoteReplyPreview? quote = isNote ? null : _composer.ActiveQuoteReply;
         ComposerMentionTracker.MentionResolution mentions = _composer.Autocomplete.ResolveMentions(normalizedBody);
         IReadOnlyList<ChannelMentionWire> channelMentions = _composer.IsChannelMentionComposerState ? _composer.Autocomplete.ResolveChannelMentions(normalizedBody) : [];
 
@@ -139,7 +140,11 @@ internal sealed class ComposerSender
 
         _composer.ComposerText = string.Empty;
         _composer.Attachments.ClearPendingAttachment();
-        _composer.ActiveQuoteReply = null;
+        if (!isNote)
+        {
+            _composer.ActiveQuoteReply = null;
+        }
+
         _composer.Panels.CloseAll();
         _composer.Autocomplete.Clear();
 

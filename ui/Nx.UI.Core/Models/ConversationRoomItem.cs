@@ -201,6 +201,12 @@ public sealed record ConversationRoomItem
     /// <summary>Whether the room's "block sharing" deterrence flag is on (honest-client enforcement only).</summary>
     public bool IsSharingBlocked { get; init; }
 
+    /// <summary>
+    /// True when forward, copy, save and download are refused for this room. A customer conversation never is,
+    /// whatever its flag says.
+    /// </summary>
+    public bool BlocksSharing => this.Section != WorkspaceSection.Omnichannel && this.IsSharingBlocked;
+
     /// <summary>Whether an administrator closed the room: nobody can post, everybody can still read.</summary>
     public bool IsClosed { get; init; }
 }
