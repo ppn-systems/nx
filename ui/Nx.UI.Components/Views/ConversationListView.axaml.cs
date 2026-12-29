@@ -25,6 +25,7 @@ public sealed partial class ConversationListView : UserControl
 {
     private WorkspaceViewModel? _workspace;
     private ConversationLabelManagerViewModel? _labels;
+    private ConversationLabelManagerViewModel? _tags;
     private BrowseGroupsModalViewModel? _browse;
     private OverseeViewModel? _oversee;
     private SmoothWheelScrollBehavior? _smoothScroll;
@@ -37,6 +38,7 @@ public sealed partial class ConversationListView : UserControl
         this.InitializeComponent();
         _entrance = new SectionEntrance(this, showsConversation: false);
         ConversationsListBox.TemplateApplied += this.OnListTemplateApplied;
+        InboxFilterButton.Flyout!.Closed += (_, _) => _workspace?.ConversationList.Inbox.ClosePanel();
         _smoothScroll = new SmoothWheelScrollBehavior(ConversationsListBox);
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
@@ -58,7 +60,12 @@ public sealed partial class ConversationListView : UserControl
             ?? ConversationsListBox.FindDescendantOfType<ScrollViewer>();
         _scrollViewer = scrollViewer;
         _smoothScroll?.SetScrollViewer(scrollViewer);
+        this.ReadOnAtTheEnd();
     }
+
+    // The filtered inbox reads its next page when the end of the list comes near.
+    private void ReadOnAtTheEnd()
+        => _scrollViewer?.SetValue(ScrollEndBehavior.CommandProperty, _workspace?.ConversationList.Inbox.LoadMoreCommand);
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
@@ -82,6 +89,10 @@ public sealed partial class ConversationListView : UserControl
         _entrance.Follow(_workspace);
         _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
+        _tags?.PropertyChanged -= this.OnLabelsPropertyChanged;
+        _tags = _workspace?.ConversationList.OmnichannelLabels;
+        _tags?.PropertyChanged += this.OnLabelsPropertyChanged;
+        this.ReadOnAtTheEnd();
 
         _browse?.PropertyChanged -= this.OnBrowsePropertyChanged;
         _browse = _workspace?.BrowseGroupsModal;
@@ -155,8 +166,9 @@ public sealed partial class ConversationListView : UserControl
     private void OnLabelsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(ConversationLabelManagerViewModel.IsModalOpen), StringComparison.Ordinal)
-            && _labels?.IsModalOpen == true)
+            && sender is ConversationLabelManagerViewModel { IsModalOpen: true })
         {
+            InboxFilterButton.Flyout?.Hide();
             LabelsFilterButton.Flyout?.Hide();
             ConversationMoreButton.Flyout?.Hide();
         }

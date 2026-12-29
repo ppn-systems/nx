@@ -13,4 +13,7 @@ public enum ConversationFilterKind
 
     /// <summary>Only conversations with unread messages.</summary>
     Unread = 1,
+
+    /// <summary>Only customers who wait for a reply; the customer inbox alone, asked of the server.</summary>
+    NotAnswered = 2,
 }

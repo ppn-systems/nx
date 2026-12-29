@@ -102,6 +102,15 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     /// <summary>Subset of <see cref="AssignableRooms"/> currently assigned to the label being edited.</summary>
     public ObservableRangeList<LabelRoomOptionViewModel> AssignedRooms { get; } = [];
 
+    /// <summary>The most labels the sidebar filter takes at once.</summary>
+    internal int MaxCheckedFilters { get; set; } = int.MaxValue;
+
+    /// <summary>Raised when a label too many was checked; it is unchecked again.</summary>
+    internal event Action? FilterRefused;
+
+    /// <summary>The labels checked in the sidebar filter.</summary>
+    internal IReadOnlyCollection<Guid> CheckedFilterLabelIds => _checkedFilterLabelIds;
+
     /// <summary>True when one or more labels are checked in the sidebar filter flyout.</summary>
     [ObservableProperty]
     public partial bool HasActiveFilter { get; set; }
@@ -524,6 +533,19 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     {
         if (_suppressFilterCallback)
         {
+            return;
+        }
+
+        if (this.Items.Count(static i => i.IsFilterChecked) > this.MaxCheckedFilters)
+        {
+            _suppressFilterCallback = true;
+            foreach (ConversationLabelOptionViewModel item in this.Items)
+            {
+                item.IsFilterChecked = _checkedFilterLabelIds.Contains(item.LabelId);
+            }
+
+            _suppressFilterCallback = false;
+            this.FilterRefused?.Invoke();
             return;
         }
 

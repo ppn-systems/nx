@@ -3534,4 +3534,82 @@
   <data name="CustomerStartCare" xml:space="preserve">
     <value>Bắt đầu chăm sóc</value>
   </data>
+  <data name="InboxFilterNotAnswered" xml:space="preserve">
+    <value>Chưa trả lời</value>
+  </data>
+  <data name="InboxFilterButton" xml:space="preserve">
+    <value>Lọc</value>
+  </data>
+  <data name="InboxFilterChosenName" xml:space="preserve">
+    <value>Lọc, đang chọn {0}</value>
+  </data>
+  <data name="InboxFilterClear" xml:space="preserve">
+    <value>Xóa lọc</value>
+  </data>
+  <data name="InboxPhoneTitle" xml:space="preserve">
+    <value>Số điện thoại</value>
+  </data>
+  <data name="InboxPhoneAny" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="InboxPhoneWith" xml:space="preserve">
+    <value>Có số</value>
+  </data>
+  <data name="InboxPhoneWithout" xml:space="preserve">
+    <value>Chưa có số</value>
+  </data>
+  <data name="InboxChargeTitle" xml:space="preserve">
+    <value>Người phụ trách</value>
+  </data>
+  <data name="InboxChargeAnyone" xml:space="preserve">
+    <value>Bất kỳ</value>
+  </data>
+  <data name="InboxChargeMe" xml:space="preserve">
+    <value>Tôi</value>
+  </data>
+  <data name="InboxChargeNobody" xml:space="preserve">
+    <value>Chưa ai</value>
+  </data>
+  <data name="InboxChargeNobodyCount" xml:space="preserve">
+    <value>Chưa ai · {0}</value>
+  </data>
+  <data name="InboxChargeColleague" xml:space="preserve">
+    <value>Đồng nghiệp</value>
+  </data>
+  <data name="InboxTagsTitle" xml:space="preserve">
+    <value>Thẻ</value>
+  </data>
+  <data name="InboxTagLimit" xml:space="preserve">
+    <value>Chỉ chọn được {0} thẻ</value>
+  </data>
+  <data name="InboxDatesTitle" xml:space="preserve">
+    <value>Tin nhắn cuối</value>
+  </data>
+  <data name="InboxDatesAny" xml:space="preserve">
+    <value>Lúc nào cũng được</value>
+  </data>
+  <data name="InboxDatesToday" xml:space="preserve">
+    <value>Hôm nay</value>
+  </data>
+  <data name="InboxDatesWeek" xml:space="preserve">
+    <value>7 ngày</value>
+  </data>
+  <data name="InboxDatesMonth" xml:space="preserve">
+    <value>30 ngày</value>
+  </data>
+  <data name="InboxDatesRange" xml:space="preserve">
+    <value>Từ ngày đến ngày</value>
+  </data>
+  <data name="InboxDatesFrom" xml:space="preserve">
+    <value>Từ ngày</value>
+  </data>
+  <data name="InboxDatesTo" xml:space="preserve">
+    <value>Đến ngày</value>
+  </data>
+  <data name="InboxNoAnswer" xml:space="preserve">
+    <value>Chưa kết nối được</value>
+  </data>
+  <data name="InboxRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
 </root>

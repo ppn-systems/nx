@@ -22,6 +22,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
     private readonly RoomCloser _closer;
     private readonly RoomOpener _opener;
     private readonly Action _listInvalidated;
+    private readonly Action<ConversationRoomItem> _pushed;
     private readonly Action<Guid> _gone;
     private bool _disposed;
 
@@ -35,6 +36,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         RoomCloser closer,
         RoomOpener opener,
         Action listInvalidated,
+        Action<ConversationRoomItem> pushed,
         Action<Guid> gone)
     {
         _session = session;
@@ -46,6 +48,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _closer = closer;
         _opener = opener;
         _listInvalidated = listInvalidated;
+        _pushed = pushed;
         _gone = gone;
 
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
@@ -89,6 +92,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             _customerInfo.NoteConversationPush(room.RoomId);
             room = _opener.AsWatched(room);
             _cache.UpsertRoom(room);
+            _pushed(room);
             _listInvalidated();
             if (room.RoomId == _room.ActiveRoomId)
             {

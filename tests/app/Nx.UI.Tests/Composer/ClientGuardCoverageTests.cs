@@ -57,6 +57,7 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(MergeContacts)}.{nameof(MergeContacts.MaxSourceContactIds)}"] = nameof(ComposerLimits.MaxMergeSources),
         [$"{nameof(SetConversationAssignees)}.{nameof(SetConversationAssignees.MaxAssigneeMemberIds)}"] = nameof(ComposerLimits.MaxAssignees),
         [$"{nameof(SetConversationTags)}.{nameof(SetConversationTags.MaxTagIds)}"] = nameof(ComposerLimits.MaxTagsPerConversation),
+        ["ListInboxConversations.MaxTagIds"] = nameof(ComposerLimits.MaxInboxTags),
     };
 
     /// <summary>Contract bounds with no client guard, each with the reason.</summary>
@@ -64,9 +65,8 @@ public sealed class ClientGuardCoverageTests
     {
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxAddTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxRemoveTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
-        ["ListInboxConversations.MaxTagIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
-        ["ListInboxConversations.MaxChannelAccountIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
-        ["GetInboxCounts.MaxChannelAccountIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
+        ["ListInboxConversations.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
+        ["GetInboxCounts.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
         ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxAddMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxRemoveMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",

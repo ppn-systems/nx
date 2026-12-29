@@ -145,6 +145,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         CustomerCareSessionService care = new(
             socket.Deals, socket.FollowUps, this, _channelRoomStore, socket.Customers, _memberDirectory.ResolveNamesAsync);
         this.CustomerCareClient = care;
+        this.InboxClient = new InboxSessionService(
+            socket.Conversations, this, () => this.IsCustomerAccessWithheld,
+            _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
         _subscriptions.Add(_socket.Deals.SubscribeDealChanged(care.OnDealPush));
         _subscriptions.Add(_socket.FollowUps.SubscribeFollowUpChanged(care.OnTaskPush));
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
@@ -185,6 +188,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ICustomerCareClient CustomerCareClient { get; }
+
+    /// <inheritdoc />
+    public IInboxClient InboxClient { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

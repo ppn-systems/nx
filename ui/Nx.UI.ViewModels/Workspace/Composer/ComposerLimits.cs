@@ -56,6 +56,9 @@ public static class ComposerLimits
     /// <summary>Maximum members added to a room, or invited when creating one, per request.</summary>
     public const int MaxMembersPerRequest = AddRoomMembers.MaxMemberIds;
 
+    /// <summary>Maximum tags the inbox filters by at once.</summary>
+    public const int MaxInboxTags = ListInboxConversations.MaxTagIds;
+
     /// <summary>Maximum assignees of one conversation.</summary>
     public const int MaxAssignees = SetConversationAssignees.MaxAssigneeMemberIds;
 

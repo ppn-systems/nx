@@ -3534,4 +3534,82 @@
   <data name="CustomerStartCare" xml:space="preserve">
     <value>Start care</value>
   </data>
+  <data name="InboxFilterNotAnswered" xml:space="preserve">
+    <value>Unanswered</value>
+  </data>
+  <data name="InboxFilterButton" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="InboxFilterChosenName" xml:space="preserve">
+    <value>Filter, {0} chosen</value>
+  </data>
+  <data name="InboxFilterClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="InboxPhoneTitle" xml:space="preserve">
+    <value>Phone number</value>
+  </data>
+  <data name="InboxPhoneAny" xml:space="preserve">
+    <value>Either</value>
+  </data>
+  <data name="InboxPhoneWith" xml:space="preserve">
+    <value>Has one</value>
+  </data>
+  <data name="InboxPhoneWithout" xml:space="preserve">
+    <value>Has none</value>
+  </data>
+  <data name="InboxChargeTitle" xml:space="preserve">
+    <value>In charge</value>
+  </data>
+  <data name="InboxChargeAnyone" xml:space="preserve">
+    <value>Anyone</value>
+  </data>
+  <data name="InboxChargeMe" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="InboxChargeNobody" xml:space="preserve">
+    <value>Nobody</value>
+  </data>
+  <data name="InboxChargeNobodyCount" xml:space="preserve">
+    <value>Nobody · {0}</value>
+  </data>
+  <data name="InboxChargeColleague" xml:space="preserve">
+    <value>A colleague</value>
+  </data>
+  <data name="InboxTagsTitle" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="InboxTagLimit" xml:space="preserve">
+    <value>Choose at most {0} tags</value>
+  </data>
+  <data name="InboxDatesTitle" xml:space="preserve">
+    <value>Last message</value>
+  </data>
+  <data name="InboxDatesAny" xml:space="preserve">
+    <value>Any time</value>
+  </data>
+  <data name="InboxDatesToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="InboxDatesWeek" xml:space="preserve">
+    <value>7 days</value>
+  </data>
+  <data name="InboxDatesMonth" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="InboxDatesRange" xml:space="preserve">
+    <value>Between days</value>
+  </data>
+  <data name="InboxDatesFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="InboxDatesTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="InboxNoAnswer" xml:space="preserve">
+    <value>No connection</value>
+  </data>
+  <data name="InboxRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
 </root>

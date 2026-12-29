@@ -182,6 +182,11 @@ public sealed partial class AppShellView
             return Press(workspace.ClearStrangersFilterCommand);
         }
 
+        if (list.Inbox.HasChoices)
+        {
+            return Press(list.Inbox.ClearCommand);
+        }
+
         if (list.ActiveLabels.HasActiveFilter)
         {
             return Press(list.ActiveLabels.ClearFiltersCommand);

@@ -31,18 +31,7 @@ internal static class CustomerListText
 
     /// <summary>The next local midnight as an instant, also on a day the clocks change.</summary>
     public static DateTimeOffset NextMidnight(TimeProvider time)
-    {
-        TimeZoneInfo zone = time.LocalTimeZone;
-        DateTime midnight = DateTime.SpecifyKind(LocalDate(time.GetUtcNow(), time).AddDays(1), DateTimeKind.Unspecified);
-
-        // In a few zones the clocks skip midnight itself.
-        while (zone.IsInvalidTime(midnight))
-        {
-            midnight = midnight.AddMinutes(30);
-        }
-
-        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(midnight, zone), TimeSpan.Zero);
-    }
+        => LocalDays.Start(LocalDate(time.GetUtcNow(), time).AddDays(1), time.LocalTimeZone);
 
     private static DateTime LocalDate(DateTimeOffset instant, TimeProvider time)
         => TimeZoneInfo.ConvertTime(instant, time.LocalTimeZone).Date;
