@@ -211,12 +211,16 @@ public sealed class UploadLinkTests
         SidecarStoredObjectWriter writer = app.Writer(http);
         OrganizationId organization = OrganizationId.NewVersion7();
         StorageObjectId export = StorageObjectId.NewVersion7();
+        string key = StorageDomainPolicy.BuildObjectKey(organization, Nx.Contracts.Storage.StorageObjectPurpose.DataExport, export);
         using MemoryStream body = new("export"u8.ToArray());
 
-        Assert.True(await writer.PutAsync(organization, export, "organization/export", "application/zip", body, 6, default).ConfigureAwait(true));
-        string? url = await writer.PresignDownloadAsync(organization, export, "organization/export", "application/zip", 6, default).ConfigureAwait(true);
+        Assert.True(await writer.PutAsync(organization, export, key, "application/zip", body, 6, default).ConfigureAwait(true));
+        string? url = await writer.PresignDownloadAsync(organization, export, key, "application/zip", 6, default).ConfigureAwait(true);
+        using HttpResponseMessage down = await http.GetAsync(url).ConfigureAwait(true);
 
-        Assert.Equal("export"u8.ToArray(), await http.GetByteArrayAsync(url).ConfigureAwait(true));
+        Assert.Equal("export"u8.ToArray(), await down.Content.ReadAsByteArrayAsync().ConfigureAwait(true));
+        Assert.Equal("attachment", down.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal($"data-export-{export.Value:N}.zip", down.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
     }
 
     private static Task WaitForPartAsync(string file)

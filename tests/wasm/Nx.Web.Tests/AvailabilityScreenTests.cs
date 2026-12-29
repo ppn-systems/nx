@@ -297,6 +297,97 @@ public sealed class AvailabilityScreenTests
     }
 
     [Fact]
+    public async Task IsLoading_CoversTheWholeFirstReading_AlsoWhenAskedAgainMeanwhile_AndNoLaterOne()
+    {
+        Fixture f = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> first = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> second = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> later = new();
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(first.Task, second.Task, later.Task);
+
+        Task load = f.Screen.LoadAsync();
+        Task again = f.Screen.LoadAsync();
+
+        Assert.True(f.Screen.IsLoaded);
+        Assert.True(f.Screen.IsLoading);
+
+        first.SetResult((OpStatus.Ok, []));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(f.Screen.IsLoading);
+
+        second.SetResult((OpStatus.Ok, []));
+        await again.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(f.Screen.IsLoading);
+
+        // What was read stays on screen while it is read again.
+        Task refresh = f.Screen.LoadAsync();
+        Assert.False(f.Screen.IsLoading);
+        later.SetResult((OpStatus.Ok, []));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task Reload_KeepsTheLastAnswer_UntilEveryListIsReadAgain()
+    {
+        Fixture f = new();
+        f.Agents[0] = new(s_self, AgentAvailability.Available, true, 0);
+        f.AccountsAre(s_list, s_second);
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_an);
+        f.PoolIs(s_second, OnlinePolicy.IgnoreOnline, 0, s_binh);
+        await f.Screen.LoadAsync();
+        (int ready, int online) = (f.Screen.ReadyCount, f.Screen.ReadyOnlineCount);
+        Assert.Equal(1, ready);
+        Assert.True(Row(f, s_self).OnNoList);
+
+        // An has moved from the first list to the second, and the second is still out.
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_binh);
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_second, Arg.Any<CancellationToken>()).Returns(held.Task);
+        Task reload = f.Screen.LoadAsync();
+
+        Assert.False(f.Screen.ListsIncomplete);
+        Assert.False(f.Screen.IsLoading);
+        Assert.Equal((ready, online), (f.Screen.ReadyCount, f.Screen.ReadyOnlineCount));
+        Assert.True(Row(f, s_self).OnNoList);
+        Assert.False(Row(f, s_an).OnNoList);
+
+        // What a change would leave cannot be told from lists that are still out.
+        Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
+        Assert.Equal(AvailabilityRisk.Unknown, f.Screen.Pending?.Risk);
+        f.Screen.CancelPending();
+
+        held.SetResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_second, Agents = [new(s_self, 1, 0)] }));
+        await reload.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.True(Row(f, s_an).OnNoList);
+        Assert.False(Row(f, s_self).OnNoList);
+        Assert.False(f.Screen.ListsIncomplete);
+    }
+
+    [Fact]
+    public async Task Reload_WithAListThatFails_SaysIncompleteOnlyOnceItHasEnded()
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        Task reload = f.Screen.LoadAsync();
+        Assert.False(f.Screen.ListsIncomplete);
+
+        held.SetException(new TimeoutException());
+        await reload.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(f.Screen.ListsIncomplete);
+
+        // Nor while a later reload is still trying.
+        held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        reload = f.Screen.LoadAsync();
+        Assert.False(f.Screen.ListsIncomplete);
+        held.SetException(new TimeoutException());
+        await reload.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(f.Screen.ListsIncomplete);
+    }
+
+    [Fact]
     public async Task Load_Refused_ShowsTheReason()
     {
         Fixture f = new();

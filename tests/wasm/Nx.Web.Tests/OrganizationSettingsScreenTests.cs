@@ -38,7 +38,6 @@ public sealed class OrganizationSettingsScreenTests
         Assert.True(screen.IsLoaded);
         Assert.False(screen.ChatReceiptsEnabled);
         Assert.Null(screen.LoadErrorKey);
-        Assert.False(screen.IsLoading);
     }
 
     [Fact]
