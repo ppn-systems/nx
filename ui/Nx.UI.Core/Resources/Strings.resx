@@ -1765,13 +1765,13 @@
     <value>Tìm tin nhắn</value>
   </data>
   <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
-    <value>Quản lý nhãn tổ chức</value>
+    <value>Quản lý thẻ</value>
   </data>
   <data name="OrganizationLabelsSubtitle" xml:space="preserve">
     <value>Nhãn phân loại dùng chung toàn tổ chức</value>
   </data>
   <data name="ManageOrganizationLabelsButton" xml:space="preserve">
-    <value>Quản lý nhãn tổ chức</value>
+    <value>Quản lý thẻ</value>
   </data>
   <data name="OmnichannelAssignButton" xml:space="preserve">
     <value>Phân công</value>
@@ -3568,7 +3568,7 @@
     <value>Người phụ trách</value>
   </data>
   <data name="InboxChargeAnyone" xml:space="preserve">
-    <value>Bất kỳ</value>
+    <value>Tất cả</value>
   </data>
   <data name="InboxChargeMe" xml:space="preserve">
     <value>Tôi</value>
@@ -3592,7 +3592,7 @@
     <value>Tin nhắn cuối</value>
   </data>
   <data name="InboxDatesAny" xml:space="preserve">
-    <value>Lúc nào cũng được</value>
+    <value>Tất cả</value>
   </data>
   <data name="InboxDatesToday" xml:space="preserve">
     <value>Hôm nay</value>
@@ -3604,7 +3604,7 @@
     <value>30 ngày</value>
   </data>
   <data name="InboxDatesRange" xml:space="preserve">
-    <value>Từ ngày đến ngày</value>
+    <value>Chọn ngày</value>
   </data>
   <data name="InboxDatesFrom" xml:space="preserve">
     <value>Từ ngày</value>

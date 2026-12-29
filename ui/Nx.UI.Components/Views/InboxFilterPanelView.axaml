@@ -67,7 +67,7 @@
     <Border x:Name="InboxFilterPanel" Width="264" Margin="4" Padding="10,4,4,8"
             Classes.touch="{Binding Navigation.IsCompactLayout}"
             Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
-            CornerRadius="{DynamicResource Nx.Radius}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            CornerRadius="{DynamicResource Nx.Radius}">
         <ScrollViewer x:Name="InboxFilterScroll" MaxHeight="520" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,6,0">
                 <TextBlock Classes="title" Text="{Binding L.InboxPhoneTitle}" />
@@ -130,7 +130,7 @@
                     <TextBlock x:Name="InboxTagNotice" Text="{Binding ConversationList.Inbox.TagNotice}"
                                IsVisible="{Binding ConversationList.Inbox.HasTagNotice}" AutomationProperties.LiveSetting="Polite"
                                FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                    <Button x:Name="InboxManageTagsButton" Classes="row" Command="{Binding ConversationList.OmnichannelLabels.OpenManageModalCommand}"
+                    <Button x:Name="InboxManageTagsButton" Classes="row" Padding="0,5,8,5" Command="{Binding ConversationList.OmnichannelLabels.OpenManageModalCommand}"
                             IsVisible="{Binding ConversationList.OmnichannelLabels.CanManage}"
                             Foreground="{DynamicResource Nx.Accent}" AutomationProperties.Name="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}">
                         <TextBlock Text="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
