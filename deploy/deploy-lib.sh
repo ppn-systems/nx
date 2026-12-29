@@ -81,6 +81,16 @@ stopped_container() {
   done < <(compose ps -a -q "$1")
 }
 
+# The public key the Host logged since its latest start (clients pin it); empty when that log holds none.
+host_public_key() {
+  local cid started
+  cid="$(running_container host)"
+  [ -n "$cid" ] || return 0
+  started="$(docker inspect -f '{{.State.StartedAt}}' "$cid")" || return 0
+  timeout 60 docker logs --since "$started" "$cid" 2>&1 |
+    sed -n 's/.*ServerPublicKeyHex=\([0-9a-f]\{64\}\).*/\1/p' | tail -n1
+}
+
 # One "<container id> <RestartCount>" line per service container that is up or restarting.
 note_restarts() {
   local svc cid
