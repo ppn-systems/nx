@@ -19,6 +19,7 @@ using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
 
@@ -122,7 +123,7 @@ public sealed class ClientGuardCoverageTests
     public void EveryManifestArrayBound_IsMappedOrExempt()
     {
         // The golden manifest is the source of truth for bounded fields, so a bound the reflection scan cannot see still fails here.
-        string manifest = Path.Combine(FindRepositoryRoot(), "tests", "contracts", "Nx.Contracts.Tests", "c2s-bounds.v1.txt");
+        string manifest = Path.Combine(RepositoryFolder.Root, "tests", "contracts", "Nx.Contracts.Tests", "c2s-bounds.v1.txt");
         List<string> keys = [];
         foreach (string line in File.ReadAllLines(manifest))
         {
@@ -142,7 +143,7 @@ public sealed class ClientGuardCoverageTests
     [Fact]
     public void EveryMappedClientLimit_IsReferencedByProductionCode()
     {
-        string root = FindRepositoryRoot();
+        string root = RepositoryFolder.Root;
         string[] sources = [.. s_sourceRoots
             .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
@@ -159,17 +160,6 @@ public sealed class ClientGuardCoverageTests
 
     private static List<string> FindUncovered(IEnumerable<string> bounds)
         => [.. bounds.Where(static k => !s_clientLimits.ContainsKey(k) && !s_exempt.ContainsKey(k)).Distinct().Order(StringComparer.Ordinal)];
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root (Nx.sln) not found above the test output directory.");
-    }
 
     private static List<Type> C2SRoots()
         => [.. s_contractAssemblies

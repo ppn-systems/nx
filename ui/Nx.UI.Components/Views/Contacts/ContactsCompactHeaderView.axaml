@@ -58,11 +58,10 @@
                 IsVisible="{Binding Navigation.IsCompactLayout}"
                 Background="{DynamicResource Nx.SidebarBg}">
         <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8" MinHeight="40">
-            <Border Grid.Column="0"
+            <Border Classes="field-frame" Grid.Column="0"
                     x:Name="MobileContactsSearchBox"
                     IsVisible="{Binding Contacts.IsSearchableTab}"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Padding="10,3">

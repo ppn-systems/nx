@@ -10,9 +10,8 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
-            <Border Grid.Column="0"
+            <Border Classes="field-frame" Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
-                    BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="10,3">

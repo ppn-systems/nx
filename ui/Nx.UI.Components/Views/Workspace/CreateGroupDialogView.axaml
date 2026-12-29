@@ -99,8 +99,7 @@
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                    <Border Background="{DynamicResource Nx.Surface}"
-                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    <Border Classes="field-frame strong" Background="{DynamicResource Nx.Surface}"
                             BorderThickness="1"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Padding="10,3">

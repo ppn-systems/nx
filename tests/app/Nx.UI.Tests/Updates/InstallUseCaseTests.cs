@@ -24,6 +24,7 @@ using Nx.Install.Infrastructure.Windows;
 using Nx.Install.Presentation;
 using Nx.UI.Core.Updates;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Updates;
 
@@ -180,7 +181,7 @@ public sealed class InstallUseCaseTests
     [Fact]
     public void CanonicalLegalDocuments_ExistWithCompleteBilingualClausesAndGuardCompliance()
     {
-        string repoRoot = FindRepoRoot();
+        string repoRoot = RepositoryFolder.Root;
         string viPath = Path.Combine(repoRoot, "installer", "legal", "terms-and-privacy.vi.txt");
         string enPath = Path.Combine(repoRoot, "installer", "legal", "terms-and-privacy.en.txt");
         Assert.True(File.Exists(viPath), $"Missing Vietnamese legal policy at {viPath}");
@@ -231,7 +232,7 @@ public sealed class InstallUseCaseTests
     [Fact]
     public void WixMsiPackageDefinition_ConfiguresPerMachineWixUiLicenseAndAppUserModelId()
     {
-        string repoRoot = FindRepoRoot();
+        string repoRoot = RepositoryFolder.Root;
         string wxsPath = Path.Combine(repoRoot, "installer", "msi", "Package.wxs");
         Assert.True(File.Exists(wxsPath), $"Missing WiX definition at {wxsPath}");
 
@@ -818,22 +819,6 @@ public sealed class InstallUseCaseTests
                 Directory.Delete(root, recursive: true);
             }
         }
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate repository root.");
     }
 
     private static byte[] CreateZipBytes(string entryName, string content)

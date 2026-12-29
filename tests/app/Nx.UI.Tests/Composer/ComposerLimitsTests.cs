@@ -239,7 +239,7 @@ public sealed class ComposerLimitsTests
         Assert.Equal(254, ComposerLimits.Email);
         Assert.Equal(256, ComposerLimits.Password);
 
-        string views = Path.Combine(FindRepositoryRoot(), "ui", "Nx.UI.Components", "Views");
+        string views = Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components", "Views");
         (string File, string Binding, string Const)[] bound =
         [
             ("EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
@@ -290,22 +290,6 @@ public sealed class ComposerLimitsTests
         await vm.SaveLabelCommand.ExecuteAsync(null);
 
         _ = await session.ReceivedWithAnyArgs(1).UpsertLabelAsync(default, default!, default, default, default!, default);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "ui", "Nx.UI.Components", "Views")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate the repository root.");
     }
 
     [Fact]

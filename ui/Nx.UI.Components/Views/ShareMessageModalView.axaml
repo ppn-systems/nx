@@ -41,10 +41,9 @@
                 </Grid>
 
                 <!-- Search Input -->
-                <Border Grid.Row="1"
+                <Border Classes="field-frame strong" Grid.Row="1"
                         Margin="16,0,16,8"
                         Background="{DynamicResource Nx.Surface}"
-                        BorderBrush="{DynamicResource Nx.Accent}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Padding="10,4">
