@@ -10,7 +10,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Sessions;
@@ -144,9 +143,8 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
     public Task PublishContactsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        ContactsChangeKind changeKind,
         CancellationToken ct = default)
-        => _chat.PublishContactsChangedAsync(organizationId, memberId, changeKind, ct);
+        => _chat.PublishContactsChangedAsync(organizationId, memberId, ct);
 
     public Task DisconnectDeviceSessionAsync(
         OrganizationId organizationId,

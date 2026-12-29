@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.S2C;
@@ -15,7 +14,6 @@ public sealed class SocketSessionStorageUsageTests
     [Fact]
     public void Usage_KeepsEveryFigureInItsPlace()
     {
-        Guid room = Guid.CreateVersion7();
         using RequestStorageUsageReply reply = new()
         {
             Status = OpStatus.Ok,
@@ -28,8 +26,8 @@ public sealed class SocketSessionStorageUsageTests
             CeilingBytes = 7,
             Purposes = [new StoragePurposeUsageWire { Purpose = StorageObjectPurpose.DataExport, SizeBytes = 8 }],
             Months = [new StorageMonthUsageWire { MonthStartUnixMs = 9, SizeBytes = 10 }],
-            Members = [new StorageHolderUsageWire { Id = room, Name = "member", SizeBytes = 11 }],
-            Rooms = [new StorageHolderUsageWire { Id = room, Name = "room", SizeBytes = 12 }],
+            Members = [new StorageHolderUsageWire { Name = "member", SizeBytes = 11 }],
+            Rooms = [new StorageHolderUsageWire { Name = "room", SizeBytes = 12 }],
             AsOfUnixMs = 13,
         };
 
@@ -40,8 +38,8 @@ public sealed class SocketSessionStorageUsageTests
             (usage.TotalBytes, usage.PendingBytes, usage.WaitingBytes, usage.DirectMessageBytes, usage.OtherRoomBytes, usage.LimitBytes, usage.CeilingBytes));
         Assert.Equal([new StoragePurposeSnapshot(StorageObjectPurpose.DataExport, 8)], usage.Purposes);
         Assert.Equal([new StorageMonthSnapshot(9, 10)], usage.Months);
-        Assert.Equal([new StorageHolderSnapshot(room, "member", 11)], usage.Members);
-        Assert.Equal([new StorageHolderSnapshot(room, "room", 12)], usage.Rooms);
+        Assert.Equal([new StorageHolderSnapshot("member", 11)], usage.Members);
+        Assert.Equal([new StorageHolderSnapshot("room", 12)], usage.Rooms);
         Assert.Equal(13, usage.AsOfUnixMs);
     }
 

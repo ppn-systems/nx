@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
@@ -29,7 +28,4 @@ public sealed record OverseeRoomRecord
 
     /// <summary>Current member count.</summary>
     public int MemberCount { get; init; }
-
-    /// <summary>UTC archival timestamp, or <see langword="null"/> when active.</summary>
-    public DateTimeOffset? ArchivedAt { get; init; }
 }

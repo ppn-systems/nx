@@ -28,11 +28,9 @@ public sealed class SocketSessionGroupParticipantsTests
     [Fact]
     public void Copy_MapsEveryReplyField()
     {
-        Guid id = Guid.CreateVersion7();
         using GetGroupParticipantsReply reply = new()
         {
             Status = OpStatus.Ok,
-            ConversationId = id,
             GroupMemberCount = 42,
             Truncated = true,
             Participants =
@@ -46,7 +44,6 @@ public sealed class SocketSessionGroupParticipantsTests
         GroupParticipantsOutcome outcome = GroupParticipantSocketClient.CopyGroupParticipants(round);
 
         Assert.True(outcome.IsOk);
-        Assert.Equal(id, outcome.ConversationId);
         Assert.Equal(42, outcome.GroupMemberCount);
         Assert.True(outcome.Truncated);
         Assert.Equal(2, outcome.Participants.Count);
@@ -74,7 +71,7 @@ public sealed class SocketSessionGroupParticipantsTests
     [Fact]
     public void Copy_NonOkStatus_IsPassedThroughWithNoParticipants()
     {
-        using GetGroupParticipantsReply reply = new() { Status = OpStatus.NotFound, ConversationId = Guid.CreateVersion7() };
+        using GetGroupParticipantsReply reply = new() { Status = OpStatus.NotFound };
 
         GroupParticipantsOutcome outcome = GroupParticipantSocketClient.CopyGroupParticipants(reply);
 

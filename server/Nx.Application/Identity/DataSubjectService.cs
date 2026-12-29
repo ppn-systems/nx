@@ -314,13 +314,13 @@ public sealed class DataSubjectService : IDataSubjectService
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed audit write must fail closed without surfacing details.")]
-    public async Task<(OpStatus Status, string Url, DateTimeOffset ExpiresAt, string FileName)> GetExportDownloadAsync(
+    public async Task<(OpStatus Status, string Url, string FileName)> GetExportDownloadAsync(
         RequestContext context,
         Guid requestId,
         CancellationToken ct = default)
     {
-        static (OpStatus Status, string Url, DateTimeOffset ExpiresAt, string FileName) none(OpStatus status)
-            => (status, string.Empty, default, string.Empty);
+        static (OpStatus Status, string Url, string FileName) none(OpStatus status)
+            => (status, string.Empty, string.Empty);
 
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
@@ -380,11 +380,10 @@ public sealed class DataSubjectService : IDataSubjectService
             return none(OpStatus.Unavailable);
         }
 
-        DateTimeOffset urlExpires = now.Add(StorageDomainPolicy.TicketLifetime);
         string fileName = request.Kind == DataSubjectRequestKind.GroupSenderExport
             ? string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{request.Id:N}.zip")
             : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
-        return (OpStatus.Ok, url, urlExpires, fileName);
+        return (OpStatus.Ok, url, fileName);
     }
 
     private async Task<OpStatus> GuardMemberErasureAsync(

@@ -28,11 +28,7 @@ public sealed partial class OpenRoomReply : PacketBase<OpenRoomReply>, IPacketSt
     [SerializeOrder(1)]
     public Guid RoomId { get; set; }
 
-    /// <summary>Room kind.</summary>
-    [SerializeOrder(2)]
-    public RoomKind Kind { get; set; } = RoomKind.Direct;
-
     /// <summary>Current room timeline head sequence.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public long LastSeq { get; set; }
 }

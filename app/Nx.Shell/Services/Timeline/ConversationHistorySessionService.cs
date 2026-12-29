@@ -82,7 +82,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
 
         ConversationHistoryOutcome outcome = await SocketCallGuard.OutcomeAsync(
             () => _socket.LoadOlderConversationHistoryAsync(roomId, beforeRoomSeq, limit, ct),
-            new ConversationHistoryOutcome(OpStatus.Fault, roomId, ConversationHistoryLoadState.Unavailable, Guid.Empty, [])).ConfigureAwait(false);
+            new ConversationHistoryOutcome(OpStatus.Fault, ConversationHistoryLoadState.Unavailable, Guid.Empty, [])).ConfigureAwait(false);
 
         if (!outcome.IsOk)
         {

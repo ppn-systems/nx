@@ -139,14 +139,14 @@ public sealed class UnwritableMediaCacheTests
         _ = socket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket", 0));
+            .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket"));
         _ = socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = socket.Storage.RequestObjectDownloadAsync(objectId, Arg.Any<CancellationToken>())
-            .Returns(new ObjectDownloadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket", "text/plain", s_file.Length, 0));
+            .Returns(new ObjectDownloadTicketOutcome(OpStatus.Ok, "https://sidecar.invalid", "ticket"));
         _ = socket.Messages.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new SendMessageOutcome(OpStatus.Ok, room, Guid.CreateVersion7(), Guid.CreateVersion7(), 3, 1_700_000_000_000));
+            .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 3, 1_700_000_000_000));
         using WorkspaceObjectTransferService transfer = new(socket.Storage, b.Client);
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         AttachmentSessionService attachments = new(socket.Messages, socket.ChannelMessages, transfer, new ChannelRoomStore(store), store, new FakeWorkspaceSessionState(), TimeProvider.System);

@@ -23,4 +23,4 @@ public sealed record DataSubjectRequestSnapshot(
 /// <summary>
 /// Short-lived export download returned by <c>GetDataSubjectExportDownload</c>. The URL is a bearer credential: never log or store it.
 /// </summary>
-public sealed record DataSubjectExportDownloadSnapshot(string Url, long ExpiresAtUnixMs, string FileName);
+public sealed record DataSubjectExportDownloadSnapshot(string Url, string FileName);

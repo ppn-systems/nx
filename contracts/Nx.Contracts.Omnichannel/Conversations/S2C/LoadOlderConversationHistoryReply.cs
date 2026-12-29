@@ -25,19 +25,15 @@ public sealed partial class LoadOlderConversationHistoryReply : PacketBase<LoadO
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Conversation identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid ConversationId { get; set; }
-
     /// <summary>What the request ended in.</summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public ConversationHistoryLoadState State { get; set; }
 
     /// <summary>Provider fetch command created by this call; empty unless <see cref="State"/> is fetching and this call created it.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public Guid CommandId { get; set; }
 
     /// <summary>Stored older messages in ascending sequence order.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public ChannelMessageWire[] Messages { get; set; } = [];
 }

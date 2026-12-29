@@ -170,13 +170,12 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IDataSubjectService svc = Substitute.For<IDataSubjectService>();
         DataSubjectHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, string url, long expires, string fileName) = await RunAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (OpStatus, string, long, string)>(
+        (OpStatus status, string url, string fileName) = await RunAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (OpStatus, string, string)>(
             static p => p.RequestId = Guid.CreateVersion7(), handlers.HandleGetDataSubjectExportDownloadAsync,
-            x => (x.Status, x.Url, x.ExpiresAtUnixMs, x.FileName));
+            x => (x.Status, x.Url, x.FileName));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(string.Empty, url);
-        Assert.Equal(0L, expires);
         AssertNoServiceCalls(svc);
     }
 
@@ -461,15 +460,14 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IStorageService svc = Substitute.For<IStorageService>();
         StorageHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, Guid objectId, string baseUrl, string ticket, long expires) = await RunAsync<RequestObjectUpload, RequestObjectUploadReply, (OpStatus, Guid, string, string, long)>(
+        (OpStatus status, Guid objectId, string baseUrl, string ticket) = await RunAsync<RequestObjectUpload, RequestObjectUploadReply, (OpStatus, Guid, string, string)>(
             static _ => { }, handlers.HandleRequestObjectUploadAsync,
-            x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket, x.ExpiresAtUnixMs));
+            x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(Guid.Empty, objectId);
         Assert.Equal(string.Empty, baseUrl);
         Assert.Equal(string.Empty, ticket);
-        Assert.Equal(0L, expires);
         AssertNoServiceCalls(svc);
     }
 
@@ -479,18 +477,14 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IStorageService svc = Substitute.For<IStorageService>();
         StorageHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, Guid objectId, string baseUrl, string ticket, string contentType, long size, long expires) =
-            await RunAsync<RequestObjectDownload, RequestObjectDownloadReply, (OpStatus, Guid, string, string, string, long, long)>(
+        (OpStatus status, string baseUrl, string ticket) =
+            await RunAsync<RequestObjectDownload, RequestObjectDownloadReply, (OpStatus, string, string)>(
                 static p => p.ObjectId = Guid.CreateVersion7(), handlers.HandleRequestObjectDownloadAsync,
-                x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket, x.ContentType, x.SizeBytes, x.ExpiresAtUnixMs));
+                x => (x.Status, x.SidecarBaseUrl, x.PresignTicket));
 
         Assert.Equal(OpStatus.Unauthorized, status);
-        Assert.Equal(Guid.Empty, objectId);
         Assert.Equal(string.Empty, baseUrl);
         Assert.Equal(string.Empty, ticket);
-        Assert.Equal(string.Empty, contentType);
-        Assert.Equal(0L, size);
-        Assert.Equal(0L, expires);
         AssertNoServiceCalls(svc);
     }
 }

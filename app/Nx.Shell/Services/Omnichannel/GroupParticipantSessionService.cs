@@ -33,7 +33,7 @@ internal sealed class GroupParticipantSessionService : IGroupParticipantClient
     {
         GroupParticipantsOutcome outcome = await SocketCallGuard.OutcomeAsync(
             () => _socket.GetGroupParticipantsAsync(conversationId, ct),
-            new GroupParticipantsOutcome(OpStatus.Fault, conversationId, 0, false, [])).ConfigureAwait(false);
+            new GroupParticipantsOutcome(OpStatus.Fault, 0, false, [])).ConfigureAwait(false);
 
         List<GroupParticipantItem> items = new(outcome.Participants.Count);
         if (outcome.IsOk)

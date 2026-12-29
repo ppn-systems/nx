@@ -125,9 +125,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                     Id = reader.GetGuid(0),
                     DisplayName = reader.GetString(1),
                     Phone = reader.GetString(2),
-                    AvatarObjectId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
-                    UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false),
-                    ConversationIds = await reader.GetFieldValueAsync<Guid[]>(5, ct).ConfigureAwait(false),
+                    ConversationIds = await reader.GetFieldValueAsync<Guid[]>(3, ct).ConfigureAwait(false),
                 };
             }
         }
@@ -489,9 +487,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 Id = reader.GetGuid(0),
                 DisplayName = reader.GetString(1),
                 Phone = reader.GetString(2),
-                AvatarObjectId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
-                UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false),
-                ConversationIds = await reader.GetFieldValueAsync<Guid[]>(5, ct).ConfigureAwait(false),
+                ConversationIds = await reader.GetFieldValueAsync<Guid[]>(3, ct).ConfigureAwait(false),
             };
         }
     }

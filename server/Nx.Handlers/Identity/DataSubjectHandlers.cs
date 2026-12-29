@@ -124,29 +124,27 @@ public sealed class DataSubjectHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         Guid requestId = context.Packet.RequestId;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (IDataSubjectService Service, Guid RequestId), (OpStatus Status, string Url, long ExpiresAtUnixMs, string FileName)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (IDataSubjectService Service, Guid RequestId), (OpStatus Status, string Url, string FileName)>(
             context,
             this._registry,
             (this._service, requestId),
             static async (rc, state, ct) =>
             {
-                (OpStatus status, string url, DateTimeOffset expiresAt, string fileName) = await state.Service
+                (OpStatus status, string url, string fileName) = await state.Service
                     .GetExportDownloadAsync(rc, state.RequestId, ct)
                     .ConfigureAwait(false);
-                return (status, url, status == OpStatus.Ok ? expiresAt.ToUnixTimeMilliseconds() : 0, fileName);
+                return (status, url, fileName);
             },
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.Url = res.Url;
-                reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
                 reply.FileName = res.FileName;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.Url = string.Empty;
-                reply.ExpiresAtUnixMs = 0;
                 reply.FileName = string.Empty;
             });
     }

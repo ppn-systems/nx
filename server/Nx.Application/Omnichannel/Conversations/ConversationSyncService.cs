@@ -74,18 +74,18 @@ public sealed class ConversationSyncService : IConversationSyncService
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new SyncConversationResult(gate, conversationId, 0, false, []);
+            return new SyncConversationResult(gate, 0, false, []);
         }
 
         if (afterModSeq < 0)
         {
-            return new SyncConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
+            return new SyncConversationResult(OpStatus.Invalid, 0, false, []);
         }
 
         ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
         if (conversation is null)
         {
-            return new SyncConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
+            return new SyncConversationResult(OpStatus.NotFound, 0, false, []);
         }
 
         int page = ClampPage(limit);
@@ -96,7 +96,7 @@ public sealed class ConversationSyncService : IConversationSyncService
             IReadOnlyList<ChannelMessageRecord> newest = await _messages
                 .GetOlderMessagesAsync(context.OrganizationId, conversationId, long.MaxValue, page, ct)
                 .ConfigureAwait(false);
-            return new SyncConversationResult(OpStatus.Ok, conversationId, conversation.LastModSeq, false, newest);
+            return new SyncConversationResult(OpStatus.Ok, conversation.LastModSeq, false, newest);
         }
 
         IReadOnlyList<ChannelMessageRecord> rows = await _messages
@@ -111,7 +111,7 @@ public sealed class ConversationSyncService : IConversationSyncService
         }
 
         long cursor = messages.Count > 0 ? messages[^1].ModSeq : afterModSeq;
-        return new SyncConversationResult(OpStatus.Ok, conversationId, cursor, limited, messages);
+        return new SyncConversationResult(OpStatus.Ok, cursor, limited, messages);
     }
 
     /// <inheritdoc />
@@ -120,23 +120,23 @@ public sealed class ConversationSyncService : IConversationSyncService
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new GroupParticipantsResult(gate, conversationId, 0, false, []);
+            return new GroupParticipantsResult(gate, 0, false, []);
         }
 
         if (conversationId == Guid.Empty)
         {
-            return new GroupParticipantsResult(OpStatus.Invalid, conversationId, 0, false, []);
+            return new GroupParticipantsResult(OpStatus.Invalid, 0, false, []);
         }
 
         ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
         if (conversation is null)
         {
-            return new GroupParticipantsResult(OpStatus.NotFound, conversationId, 0, false, []);
+            return new GroupParticipantsResult(OpStatus.NotFound, 0, false, []);
         }
 
         if (!ConversationOutboundPolicy.IsGroup(conversation.Kind))
         {
-            return new GroupParticipantsResult(OpStatus.Invalid, conversationId, 0, false, []);
+            return new GroupParticipantsResult(OpStatus.Invalid, 0, false, []);
         }
 
         IReadOnlyList<GroupParticipant> rows = await _participants
@@ -150,7 +150,7 @@ public sealed class ConversationSyncService : IConversationSyncService
             participants.Add(rows[i]);
         }
 
-        return new GroupParticipantsResult(OpStatus.Ok, conversationId, conversation.GroupMemberCount, truncated, participants);
+        return new GroupParticipantsResult(OpStatus.Ok, conversation.GroupMemberCount, truncated, participants);
     }
 
     private static int ClampPage(int limit) => limit <= 0 ? DefaultPageSize : Math.Min(limit, MaxPageSize);

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -24,27 +23,11 @@ public sealed partial class RequestObjectDownloadReply : PacketBase<RequestObjec
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Object identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid ObjectId { get; set; }
-
     /// <summary>HTTP base URL of the sidecar presign endpoint.</summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public string SidecarBaseUrl { get; set; } = string.Empty;
 
     /// <summary>HMAC-signed short-lived download ticket exchanged with the sidecar.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public string PresignTicket { get; set; } = string.Empty;
-
-    /// <summary>Declared MIME content type.</summary>
-    [SerializeOrder(4)]
-    public string ContentType { get; set; } = string.Empty;
-
-    /// <summary>Object size in bytes.</summary>
-    [SerializeOrder(5)]
-    public long SizeBytes { get; set; }
-
-    /// <summary>Ticket expiration timestamp in UTC Unix milliseconds.</summary>
-    [SerializeOrder(6)]
-    public long ExpiresAtUnixMs { get; set; }
 }

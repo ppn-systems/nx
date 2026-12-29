@@ -156,7 +156,7 @@ public sealed class PostgresInboundContactNameIntegrationTests : IAsyncLifetime
         Guid contact = await this.ContactOfAsync(first).ConfigureAwait(true);
         Assert.Equal((MessengerThread, MessengerThread), await this.NamesAsync(contact).ConfigureAwait(true));
         Assert.Equal(MessengerThread, await this.IdentityNameAsync(_messenger, MessengerThread).ConfigureAwait(true));
-        DateTimeOffset updatedAt = await this.UpdatedAtAsync(contact).ConfigureAwait(true);
+        DateTime updatedAt = await this.UpdatedAtAsync(contact).ConfigureAwait(true);
 
         _ = await this.ReceiveAsync(_messenger, MessengerThread, name: "").ConfigureAwait(true);
         Assert.Equal(updatedAt, await this.UpdatedAtAsync(contact).ConfigureAwait(true));
@@ -274,8 +274,8 @@ public sealed class PostgresInboundContactNameIntegrationTests : IAsyncLifetime
     private Task<string> IdentityNameAsync(Guid account, string providerUserId)
         => this.ScalarAsync<string>($"SELECT display_name FROM omni_channel_identity WHERE channel_account_id = '{account}' AND provider_user_id = '{providerUserId}'");
 
-    private async Task<DateTimeOffset> UpdatedAtAsync(Guid contactId)
-        => (await _query!.GetContactAsync(_organization, contactId).ConfigureAwait(false))!.UpdatedAt;
+    private Task<DateTime> UpdatedAtAsync(Guid contactId)
+        => this.ScalarAsync<DateTime>($"SELECT updated_at FROM omni_contact WHERE id = '{contactId}'");
 
     private async Task<Guid> SeedAccountAsync(ChannelKind kind)
     {

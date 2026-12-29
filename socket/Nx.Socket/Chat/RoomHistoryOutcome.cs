@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
@@ -12,7 +11,6 @@ namespace Nx.Socket.Chat;
 /// </summary>
 public sealed record RoomHistoryOutcome(
     OpStatus Status,
-    Guid RoomId,
     bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {

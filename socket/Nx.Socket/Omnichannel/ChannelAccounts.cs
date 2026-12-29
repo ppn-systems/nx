@@ -20,6 +20,5 @@ public sealed record QrLoginSnapshot(
     QrLoginStatus Status,
     string QrImagePngBase64,
     long ExpiresAtUnixMs,
-    Guid ChannelAccountId,
     string DisplayName,
     bool ProxyUnavailable = false);

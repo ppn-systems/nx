@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
@@ -13,7 +12,6 @@ public sealed record GroupParticipantSnapshot(string ProviderUserId, string Disp
 /// <summary>Client outcome of <c>GetGroupParticipants</c>.</summary>
 public sealed record GroupParticipantsOutcome(
     OpStatus Status,
-    Guid ConversationId,
     int GroupMemberCount,
     bool Truncated,
     IReadOnlyList<GroupParticipantSnapshot> Participants)

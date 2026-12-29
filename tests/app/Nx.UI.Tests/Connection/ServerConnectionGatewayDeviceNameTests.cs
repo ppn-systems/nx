@@ -71,7 +71,6 @@ public sealed class ServerConnectionGatewayDeviceNameTests : IDisposable
                     Guid.Empty,
                     string.Empty,
                     [],
-                    [],
                     false,
                     string.Empty);
             });

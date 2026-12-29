@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Omnichannel;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
@@ -292,7 +291,7 @@ public sealed class RealtimeFailureLoggingTests
         await using RealtimePublisher publisher = Over(realtime);
 
         await publisher.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
-        await publisher.PublishContactsChangedAsync(organization, member, ContactsChangeKind.SnapshotChanged, CancellationToken.None);
+        await publisher.PublishContactsChangedAsync(organization, member, CancellationToken.None);
         await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
         await realtime.Conversations.PublishConversationChangedAsync(organization, Summary(organization, Guid.NewGuid()), CancellationToken.None);
         await realtime.Routing.PublishRoutingSettingsChangedAsync(organization, Guid.NewGuid(), CancellationToken.None);

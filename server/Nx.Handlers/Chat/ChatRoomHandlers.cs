@@ -9,7 +9,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
@@ -177,7 +176,6 @@ public sealed class ChatRoomHandlers
     {
         reply.Status = result.Status;
         reply.RoomId = result.RoomId.Value;
-        reply.Kind = result.Kind;
         reply.LastSeq = result.LastSeq;
     }
 
@@ -185,7 +183,6 @@ public sealed class ChatRoomHandlers
     {
         reply.Status = OpStatus.Unauthorized;
         reply.RoomId = Guid.Empty;
-        reply.Kind = RoomKind.Direct;
         reply.LastSeq = 0;
     }
 }

@@ -40,8 +40,4 @@ public sealed partial class OverseeRoomWire
     /// <summary>Current member count in the room.</summary>
     [SerializeOrder(5)]
     public int MemberCount { get; set; }
-
-    /// <summary>Whether the room is archived.</summary>
-    [SerializeOrder(6)]
-    public bool IsArchived { get; set; }
 }

@@ -54,7 +54,7 @@ internal sealed class ChannelSessionFixture : IAsyncDisposable
         _ = this.Socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => _conversation = cb)).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.Tags.SubscribeTagsChanged(Arg.Do<Action<IReadOnlyList<TagSnapshot>>>(cb => _tags = cb)).Returns(Substitute.For<IDisposable>());
@@ -229,7 +229,7 @@ public sealed class OmnichannelTagsWiringTests
             Assert.Equal("Lan Anh", (await StoredAsync().ConfigureAwait(true)).ContactName);
 
             // As after an erasure: the title stays, the name is gone.
-            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty, Guid.Empty, 1));
+            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty));
             string title = (await StoredAsync().ConfigureAwait(true)).Title;
             Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, string.Empty, "0901234567").ConfigureAwait(true));
             Assert.Equal(title, (await StoredAsync().ConfigureAwait(true)).Title);

@@ -326,7 +326,7 @@ public sealed class StorageQuotaTests
         StorageUsageFigures named = (await service.GetUsageAsync(inside).ConfigureAwait(true)).Figures!;
         StorageUsageFigures unnamed = (await service.GetUsageAsync(this.Context("organization.settings.manage")).ConfigureAwait(true)).Figures!;
 
-        Assert.Equal([new StorageHolderUsage(room, "Secret", 9)], named.Rooms);
+        Assert.Equal([new StorageHolderUsage("Secret", 9)], named.Rooms);
         Assert.Empty(unnamed.Rooms);
         Assert.Equal((0L, 9L), (named.OtherRoomBytes, unnamed.OtherRoomBytes));
         Assert.Equal(1, _store.FigureReads);

@@ -176,7 +176,7 @@ public sealed class SocketWorkspacePushCursorTests
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
         _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -186,10 +186,10 @@ public sealed class SocketWorkspacePushCursorTests
     }
 
     private static SyncRoomOutcome Ok(bool limited, params ChatMessageSnapshot[] messages)
-        => new(OpStatus.Ok, s_room, limited, messages);
+        => new(OpStatus.Ok, limited, messages);
 
     private static ChatTimelinePush Push(ChatMessageSnapshot message)
-        => new(s_room, message.RoomSeq, RoomTimelineEventKind.MessageCreated, message);
+        => new(message);
 
     private static ChatMessageSnapshot Snap(long modSeq, long roomSeq, string body)
         => new(

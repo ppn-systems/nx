@@ -50,8 +50,6 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
 
         return new SendMessageOutcome(
             reply.Status,
-            reply.RoomId,
-            reply.ClientMessageId,
             reply.MessageId,
             reply.RoomSeq,
             reply.CreatedAtUnixMs);
@@ -92,7 +90,6 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
 
         return new SyncRoomOutcome(
             reply.Status,
-            reply.RoomId,
             reply.HasMore,
             ChatMessageMapper.CopyMessages(reply.Messages))
         {
@@ -133,7 +130,6 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
 
         return new RoomHistoryOutcome(
             reply.Status,
-            reply.RoomId,
             reply.HasMore,
             ChatMessageMapper.CopyMessages(reply.Messages))
         {
@@ -152,7 +148,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         return _channel.Subscribe<RoomTimelineEvent>(pkt =>
         {
             ChatMessageSnapshot message = ChatMessageMapper.CopyMessage(pkt.Message);
-            callback(new ChatTimelinePush(pkt.RoomId, pkt.RoomSeq, pkt.Kind, message, pkt.QuotedSenderMemberId));
+            callback(new ChatTimelinePush(message, pkt.QuotedSenderMemberId));
         });
     }
 

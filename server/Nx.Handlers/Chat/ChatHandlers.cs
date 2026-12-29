@@ -54,33 +54,22 @@ public sealed class ChatHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid roomGuid = context.Packet.RoomId;
-        Guid clientMsgGuid = context.Packet.ClientMessageId;
         SendMessageCommand command = ChatWireMapper.ToSendMessageCommand(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SendMessage, SendMessageReply, (IRoomMessagingService Messaging, SendMessageCommand Command, Guid RoomGuid, Guid ClientMsgGuid), (SendMessageResult Result, Guid RoomGuid, Guid ClientMsgGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SendMessage, SendMessageReply, (IRoomMessagingService Messaging, SendMessageCommand Command), SendMessageResult>(
             context,
             _registry,
-            (_messaging, command, roomGuid, clientMsgGuid),
-            static async (rc, state, ct) =>
+            (_messaging, command),
+            static (rc, state, ct) => state.Messaging.SendMessageAsync(rc, state.Command, ct),
+            static (reply, result) =>
             {
-                SendMessageResult result = await state.Messaging.SendMessageAsync(rc, state.Command, ct).ConfigureAwait(false);
-                return (result, state.RoomGuid, state.ClientMsgGuid);
-            },
-            static (reply, state) =>
-            {
-                SendMessageResult result = state.Result;
                 reply.Status = result.Status;
-                reply.RoomId = result.Status == OpStatus.Ok ? result.RoomId.Value : state.RoomGuid;
-                reply.ClientMessageId = result.Status == OpStatus.Ok ? result.ClientMessageId : state.ClientMsgGuid;
                 reply.MessageId = result.MessageId.Value;
                 reply.RoomSeq = result.RoomSeq;
                 reply.CreatedAtUnixMs = result.Status == OpStatus.Ok ? result.CreatedAtUtc.ToUnixTimeMilliseconds() : 0L;
             },
-            static (reply, state) =>
+            static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.RoomId = state.RoomGuid;
-                reply.ClientMessageId = state.ClientMsgGuid;
                 reply.MessageId = Guid.Empty;
                 reply.RoomSeq = 0;
                 reply.CreatedAtUnixMs = 0;
@@ -146,35 +135,26 @@ public sealed class ChatHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid roomGuid = context.Packet.RoomId;
-        RoomId roomId = new(roomGuid);
+        RoomId roomId = new(context.Packet.RoomId);
         long sinceModSeq = context.Packet.SinceModSeq;
         int limit = context.Packet.Limit;
         long lowestHeldSeq = context.Packet.LowestHeldSeq;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncRoom, SyncRoomReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long SinceModSeq, int Limit, long LowestHeldSeq), (SyncRoomResult Result, Guid RoomGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncRoom, SyncRoomReply, (IRoomSyncService Sync, RoomId RoomId, long SinceModSeq, int Limit, long LowestHeldSeq), SyncRoomResult>(
             context,
             _registry,
-            (_sync, roomId, roomGuid, sinceModSeq, limit, lowestHeldSeq),
-            static async (rc, state, ct) =>
+            (_sync, roomId, sinceModSeq, limit, lowestHeldSeq),
+            static (rc, state, ct) => state.Sync.SyncRoomAsync(rc, state.RoomId, state.SinceModSeq, state.Limit, state.LowestHeldSeq, ct),
+            static (reply, result) =>
             {
-                SyncRoomResult result = await state.Sync
-                    .SyncRoomAsync(rc, state.RoomId, state.SinceModSeq, state.Limit, state.LowestHeldSeq, ct)
-                    .ConfigureAwait(false);
-                return (result, state.RoomGuid);
+                reply.Status = result.Status;
+                reply.HasMore = result.HasMore;
+                reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
+                reply.ClearedUpToSeq = result.ClearedUpToSeq;
+                reply.HiddenMessageIds = [.. result.HiddenMessageIds];
             },
-            static (reply, state) =>
-            {
-                reply.Status = state.Result.Status;
-                reply.RoomId = state.RoomGuid;
-                reply.HasMore = state.Result.HasMore;
-                reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
-                reply.ClearedUpToSeq = state.Result.ClearedUpToSeq;
-                reply.HiddenMessageIds = [.. state.Result.HiddenMessageIds];
-            },
-            static (reply, state) =>
+            static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.RoomId = state.RoomGuid;
                 reply.HasMore = false;
                 reply.Messages = [];
                 reply.ClearedUpToSeq = 0;
@@ -193,35 +173,27 @@ public sealed class ChatHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid roomGuid = context.Packet.RoomId;
-        RoomId roomId = new(roomGuid);
+        RoomId roomId = new(context.Packet.RoomId);
         long beforeRoomSeq = context.Packet.BeforeRoomSeq;
         int limit = context.Packet.Limit;
         Guid around = context.Packet.AroundMessageId;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetRoomHistory, GetRoomHistoryReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long BeforeRoomSeq, int Limit, Guid Around), (GetRoomHistoryResult Result, Guid RoomGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetRoomHistory, GetRoomHistoryReply, (IRoomSyncService Sync, RoomId RoomId, long BeforeRoomSeq, int Limit, Guid Around), GetRoomHistoryResult>(
             context,
             _registry,
-            (_sync, roomId, roomGuid, beforeRoomSeq, limit, around),
-            static async (rc, state, ct) =>
+            (_sync, roomId, beforeRoomSeq, limit, around),
+            static (rc, state, ct) => state.Around == Guid.Empty
+                ? state.Sync.GetRoomHistoryAsync(rc, state.RoomId, state.BeforeRoomSeq, state.Limit, ct)
+                : state.Sync.GetRoomHistoryAroundAsync(rc, state.RoomId, new MessageId(state.Around), state.Limit, ct),
+            static (reply, result) =>
             {
-                GetRoomHistoryResult result = await (state.Around == Guid.Empty
-                        ? state.Sync.GetRoomHistoryAsync(rc, state.RoomId, state.BeforeRoomSeq, state.Limit, ct)
-                        : state.Sync.GetRoomHistoryAroundAsync(rc, state.RoomId, new MessageId(state.Around), state.Limit, ct))
-                    .ConfigureAwait(false);
-                return (result, state.RoomGuid);
+                reply.Status = result.Status;
+                reply.HasMore = result.HasMore;
+                reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
+                reply.BeforeRoomSeq = result.BeforeRoomSeq;
             },
-            static (reply, state) =>
-            {
-                reply.Status = state.Result.Status;
-                reply.RoomId = state.RoomGuid;
-                reply.HasMore = state.Result.HasMore;
-                reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
-                reply.BeforeRoomSeq = state.Result.BeforeRoomSeq;
-            },
-            static (reply, state) =>
+            static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.RoomId = state.RoomGuid;
                 reply.HasMore = false;
                 reply.Messages = [];
                 reply.BeforeRoomSeq = 0;
