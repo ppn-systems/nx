@@ -102,7 +102,7 @@ public sealed class OrganizationUnitsScreen
                     List<OrganizationUnitRow> rows = new(units.Length);
                     foreach (OrganizationUnitWire u in units)
                     {
-                        rows.Add(new OrganizationUnitRow(u.UnitId, u.Kind, u.Name, u.RoomId, u.MemberCount));
+                        rows.Add(new OrganizationUnitRow(u.UnitId, u.Kind, u.Name, u.MemberCount));
                     }
 
                     _all = rows;

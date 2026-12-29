@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -239,10 +238,6 @@ public sealed class RoutingScreen : IDisposable
         this.RaiseChanged();
         _ = this.LoadAvailabilityAsync();
     }
-
-    /// <summary>Gets the members of the search that are not yet in the pool.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> AvailableMembers
-        => [.. this.Search.Results.Where(m => _agents.All(a => a.MemberId != m.MemberId))];
 
     /// <summary>Returns the display name of a pool member, or null when the member is not in the organization list.</summary>
     public string? DisplayNameOf(Guid memberId) => _directory?.NameOf(memberId) ?? _known.GetValueOrDefault(memberId);

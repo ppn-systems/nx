@@ -181,11 +181,11 @@ public sealed class QuickRepliesScreenTests
     {
         (QuickRepliesScreen screen, Fake fake) = await LoadAsync();
         screen.OpenCreate();
-        (screen.Draft!.Shortcut, screen.Draft.Title, screen.Draft.Body) = ("chao", "Chào", string.Join(' ', QuickRepliesScreen.Placeholders));
+        (screen.Draft!.Shortcut, screen.Draft.Title, screen.Draft.Body) = ("chao", "Chào", string.Join(' ', QuickRepliesScreen.PlaceholderTexts.Select(static p => p.Token)));
 
         Assert.True(await screen.SaveAsync());
 
-        Assert.Equal(string.Join(' ', QuickRepliesScreen.Placeholders), fake.Sent?.Body);
+        Assert.Equal(string.Join(' ', QuickRepliesScreen.PlaceholderTexts.Select(static p => p.Token)), fake.Sent?.Body);
     }
 
     [Fact]
