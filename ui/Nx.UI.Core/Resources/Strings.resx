@@ -3360,4 +3360,106 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Không dán được: số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value>
   </data>
+  <data name="CustomerTabConversations" xml:space="preserve">
+    <value>Hội thoại</value>
+  </data>
+  <data name="CustomerTabCustomers" xml:space="preserve">
+    <value>Khách hàng</value>
+  </data>
+  <data name="CustomerViewName" xml:space="preserve">
+    <value>Danh sách khách</value>
+  </data>
+  <data name="CustomerChipAll" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="CustomerChipOverdue" xml:space="preserve">
+    <value>Quá hẹn</value>
+  </data>
+  <data name="CustomerChipToday" xml:space="preserve">
+    <value>Hôm nay</value>
+  </data>
+  <data name="CustomerChipNoTask" xml:space="preserve">
+    <value>Chưa hẹn</value>
+  </data>
+  <data name="CustomerChipNameFormat" xml:space="preserve">
+    <value>{0}: {1} khách</value>
+  </data>
+  <data name="CustomerFilterButton" xml:space="preserve">
+    <value>Lọc</value>
+  </data>
+  <data name="CustomerAllSteps" xml:space="preserve">
+    <value>Tất cả bước</value>
+  </data>
+  <data name="CustomerMineOnly" xml:space="preserve">
+    <value>Chỉ của tôi</value>
+  </data>
+  <data name="CustomerEveryone" xml:space="preserve">
+    <value>Mọi người</value>
+  </data>
+  <data name="CustomerStepTotalFormat" xml:space="preserve">
+    <value>{0}: {1} khách, {2}</value>
+  </data>
+  <data name="CustomerAmountFormat" xml:space="preserve">
+    <value>{0} đ</value>
+  </data>
+  <data name="CustomerTaskOverdueDaysFormat" xml:space="preserve">
+    <value>Quá hẹn {0} ngày</value>
+  </data>
+  <data name="CustomerTaskOverdueOneDay" xml:space="preserve">
+    <value>Quá hẹn 1 ngày</value>
+  </data>
+  <data name="CustomerTaskOverdueTodayFormat" xml:space="preserve">
+    <value>Quá hẹn {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskTodayFormat" xml:space="preserve">
+    <value>Hôm nay {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskTomorrowFormat" xml:space="preserve">
+    <value>Mai {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskDateFormat" xml:space="preserve">
+    <value>{0:dd/MM H:mm}</value>
+  </data>
+  <data name="CustomerNoTask" xml:space="preserve">
+    <value>Chưa hẹn</value>
+  </data>
+  <data name="CustomerAssignedFormat" xml:space="preserve">
+    <value>Giao cho {0}</value>
+  </data>
+  <data name="CustomerDone" xml:space="preserve">
+    <value>Xong việc</value>
+  </data>
+  <data name="CustomerReschedule" xml:space="preserve">
+    <value>Dời hẹn</value>
+  </data>
+  <data name="CustomerRescheduleTitleFormat" xml:space="preserve">
+    <value>Dời hẹn: {0}</value>
+  </data>
+  <data name="CustomerLoading" xml:space="preserve">
+    <value>Đang tải</value>
+  </data>
+  <data name="CustomerEmpty" xml:space="preserve">
+    <value>Chưa có khách đang chăm sóc</value>
+  </data>
+  <data name="CustomerEmptyHint" xml:space="preserve">
+    <value>Mở hội thoại của khách rồi bấm Bắt đầu chăm sóc</value>
+  </data>
+  <data name="CustomerNothingForFilter" xml:space="preserve">
+    <value>Không có khách nào theo bộ lọc này</value>
+  </data>
+  <data name="CustomerRefused" xml:space="preserve">
+    <value>Bạn không có quyền xem danh sách này</value>
+  </data>
+  <data name="CustomerOffline" xml:space="preserve">
+    <value>Chưa tải được danh sách</value>
+  </data>
+  <data name="CustomerNoConversation" xml:space="preserve">
+    <value>Khách này chưa có hội thoại bạn xem được</value>
+  </data>
+  <data name="CustomerConversationTooOld" xml:space="preserve">
+    <value>Hội thoại đã lâu, chưa mở được từ đây</value>
+  </data>
+  <data name="CustomerNoticeFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
 </root>

@@ -1,0 +1,53 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Nx.Contracts.Omnichannel.Customers;
+
+namespace Nx.UI.ViewModels.Workspace.Customers;
+
+/// <summary>One filter chip of the customer list.</summary>
+public sealed partial class CustomerChipViewModel : ObservableObject
+{
+    internal CustomerChipViewModel(CustomerListFilter filter) => this.Filter = filter;
+
+    /// <summary>The filter it chooses.</summary>
+    public CustomerListFilter Filter { get; }
+
+    /// <summary>Its text, with the count once known.</summary>
+    [ObservableProperty]
+    public partial string Text { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader says.</summary>
+    [ObservableProperty]
+    public partial string AccessibleName { get; set; } = string.Empty;
+
+    /// <summary>True for the chosen filter.</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+}
+
+/// <summary>One choice of the step filter.</summary>
+public sealed partial class CustomerStepOptionViewModel : ObservableObject
+{
+    internal CustomerStepOptionViewModel(Guid stageId, string text, uint colorArgb, bool isSelected)
+    {
+        this.StageId = stageId;
+        this.Text = text;
+        this.ColorArgb = colorArgb;
+        this.IsSelected = isSelected;
+    }
+
+    /// <summary>The step; empty for all of them.</summary>
+    public Guid StageId { get; }
+
+    /// <summary>Name, with count and sum for a step.</summary>
+    public string Text { get; }
+
+    /// <summary>Colour of the step.</summary>
+    public uint ColorArgb { get; }
+
+    /// <summary>True for the chosen one.</summary>
+    public bool IsSelected { get; }
+}

@@ -43,8 +43,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     // Another customer on the card starts a new generation; an answer of an older one changes nothing.
     private int _generation;
-    // Contacts with a write under way: going away and back does not let a second one out.
-    private readonly HashSet<Guid> _busy = [];
+    // Contacts with a write under way, here or in the customer list: neither lets a second one out.
+    private readonly HashSet<Guid> _busy;
 
     // The deal an editor was opened on, with the version a save of it is checked against.
     private (Guid DealId, long Version)? _edited;
@@ -69,8 +69,10 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         TimeProvider time,
         ActiveRoomViewModel room,
         CustomerStageCatalog stages,
-        Func<OmnichannelPermissionSet> permissions)
+        Func<OmnichannelPermissionSet> permissions,
+        HashSet<Guid> busy)
     {
+        _busy = busy;
         _client = session.CustomerCareClient;
         _dispatcher = dispatcher;
         _loc = localization;

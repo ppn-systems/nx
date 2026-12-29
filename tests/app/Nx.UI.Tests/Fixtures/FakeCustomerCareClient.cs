@@ -55,9 +55,61 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public OpStatus LoadStatus { get; set; } = OpStatus.Ok;
 
-    public void PushDeal(CustomerDeal deal) => _deal!(deal);
+    /// <summary>What the list answers, in order, as one page unless <see cref="Page"/> says otherwise.</summary>
+    public List<CustomerListEntry> Customers { get; } = [];
 
-    public void PushTask(Guid contactId, CustomerTask? task) => _task!(contactId, task);
+    public Func<CustomerListRequest, CustomerListKey?, CustomerListPage>? Page { get; set; }
+
+    public OpStatus ListStatus { get; set; } = OpStatus.Ok;
+
+    public CustomerTotals Totals { get; set; } = new(OpStatus.Ok, 3, 1, 1, 1, [new(New, 2, 7_000_000)]);
+
+    public List<(CustomerListRequest Request, CustomerListKey? After)> Requests { get; } = [];
+
+    public List<(bool Mine, DateTimeOffset EndOfDayUtc)> TotalsRequests { get; } = [];
+
+    public Dictionary<Guid, string> Names { get; } = [];
+
+    /// <summary>Holds the next read of the list.</summary>
+    public TaskCompletionSource? HoldList { get; set; }
+
+    /// <summary>Holds the next setting of a task.</summary>
+    public TaskCompletionSource? HoldSet { get; set; }
+
+    public int DealListeners => _deal?.GetInvocationList().Length ?? 0;
+
+    public int TaskListeners => _task?.GetInvocationList().Length ?? 0;
+
+    public async Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default)
+    {
+        this.Requests.Add((request, after));
+        CustomerListPage answer = this.Page?.Invoke(request, after)
+            ?? new(this.ListStatus, this.ListStatus == OpStatus.Ok ? [.. this.Customers] : [], null);
+        if (this.HoldList is { } hold)
+        {
+            this.HoldList = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return answer;
+    }
+
+    public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+    {
+        this.TotalsRequests.Add((mine, endOfDayUtc));
+        return Task.FromResult(this.Totals);
+    }
+
+    public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+    {
+        this.Calls.Add($"names {memberIds.Count}");
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            memberIds.Where(this.Names.ContainsKey).ToDictionary(static id => id, id => this.Names[id]));
+    }
+
+    public void PushDeal(CustomerDeal deal) => _deal?.Invoke(deal);
+
+    public void PushTask(Guid contactId, CustomerTask? task) => _task?.Invoke(contactId, task);
 
     public void PushDue(CustomerTask task) => _due!(task);
 
@@ -107,6 +159,12 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     {
         this.Calls.Add($"set {conversationId}");
         this.Draft = draft;
+        if (this.HoldSet is { } hold)
+        {
+            this.HoldSet = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
         if (this.Refusal != OpStatus.Ok)
         {
             return new CustomerTaskWrite(this.Refusal, null);
@@ -114,7 +172,6 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
         CustomerTask task = new(Guid.CreateVersion7(), ChannelVmContact, conversationId, draft.Kind, draft.Note, draft.DueAtUtc, 1, null);
         this.Tasks.Add(task);
-        await Task.CompletedTask.ConfigureAwait(true);
         return new CustomerTaskWrite(OpStatus.Ok, task);
     }
 
@@ -139,35 +196,33 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)
     {
-        _deal = onChanged;
-        return new Subscription();
+        _deal += onChanged;
+        return new Subscription(() => _deal -= onChanged);
     }
 
     public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged)
     {
         _stages = onChanged;
-        return new Subscription();
+        return new Subscription(static () => { });
     }
 
     public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)
     {
-        _task = onChanged;
-        return new Subscription();
+        _task += onChanged;
+        return new Subscription(() => _task -= onChanged);
     }
 
     public IDisposable SubscribeTaskDue(Action<CustomerTask> onDue)
     {
         _due = onDue;
-        return new Subscription();
+        return new Subscription(static () => { });
     }
 
     private static Guid ChannelVmContact => Omnichannel.ChannelVmFixture.Contact;
 
-    private sealed class Subscription : IDisposable
+    private sealed class Subscription(Action dispose) : IDisposable
     {
-        public void Dispose()
-        {
-        }
+        public void Dispose() => dispose();
     }
 
     private CustomerDeal Find(Guid dealId) => this.Deals.First(d => d.DealId == dealId);
