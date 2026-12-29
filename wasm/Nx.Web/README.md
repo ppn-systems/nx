@@ -102,6 +102,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | Audit log: `.audit-filters`, `.segmented--wrap`, `.btn[aria-pressed]`, `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | Quick ranges and ready questions, active filters that can be removed, a member search that ignores accents, one heading per day, a name that filters by its person, a state mark, labelled detail. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected says why in its cell | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
+| `.board` > `.board__col` > `.crm-card` (`CustomerCard`), `.board-steps` | The customers in care, one column per step; `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
+| `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
 | `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
 | `.swatch` + `--red` … `--indigo` | A tag colour of the app's palette (`TagColor.Palette`). Decorative: always `aria-hidden` with the colour's name beside it | `<span class="swatch swatch--teal" aria-hidden="true"></span>` |
@@ -126,7 +128,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 The top bar holds the brand, the areas and the account menu (name, own devices, language, theme, sign out). Areas group the pages and are
 defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
-administration page), people (members, roles, groups), channels, organization (settings), oversight
+administration page), CRM (customers, tasks, figures, steps), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
 strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
 bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.

@@ -1,0 +1,240 @@
+@page "/customers"
+@inherits CrmPage
+@inject CrmViewState View
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Omnichannel.Customers
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["Nav_Customers"]</h1>
+    <div class="page-header__actions">
+        <span class="segmented" role="group" aria-label="@L["Crm_View"]">
+            <button id="crm-view-board" type="button" aria-pressed="@(View.ShowsList ? "false" : "true")" @onclick="() => View.ShowsList = false">@L["Crm_Board"]</button>
+            <button id="crm-view-list" type="button" aria-pressed="@(View.ShowsList ? "true" : "false")" @onclick="() => View.ShowsList = true">@L["Crm_List"]</button>
+        </span>
+    </div>
+</div>
+
+<div class="toolbar">
+    <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
+        @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
+        {
+            <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(_screen.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
+        }
+    </span>
+    <div class="field">
+        <label class="field__label" for="crm-step">@L["Crm_Step"]</label>
+        <select id="crm-step" value="@_screen.Query.StageId" @onchange="ChooseStep">
+            <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
+            @foreach (DealStageSnapshot stage in _screen.Stages)
+            {
+                <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+            }
+        </select>
+    </div>
+    <label class="check">
+        <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(_screen.Query with { Mine = e.Value is true })" />
+        <span>@L["Crm_Mine"]</span>
+    </label>
+</div>
+
+@if (_screen.ActionErrorKey is not null)
+{
+    <p id="crm-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
+}
+
+@if (_screen.IsLoaded && !View.ShowsList)
+{
+    Guid shown = ShownStage;
+    <div class="board-steps segmented segmented--wrap" role="group" aria-label="@L["Crm_Step"]">
+        @foreach (DealStageSnapshot stage in Columns)
+        {
+            <button @key="stage.StageId" type="button" aria-pressed="@(stage.StageId == shown ? "true" : "false")" @onclick="() => View.ShownStageId = stage.StageId">@stage.Name @_screen.Count(stage.StageId)</button>
+        }
+    </div>
+    <div id="crm-board" class="board">
+        @foreach (DealStageSnapshot stage in Columns)
+        {
+            <section @key="stage.StageId" class="@("board__col" + (stage.StageId == shown ? " board__col--shown" : string.Empty))" data-stage="@stage.StageId"
+                     aria-labelledby="@($"column-{stage.StageId}")" @ondragover:preventDefault @ondrop:preventDefault @ondrop="() => DropAsync(stage.StageId)">
+                <h2 id="@($"column-{stage.StageId}")" class="board__title">
+                    <span class="@("swatch swatch--" + TagColor.Nearest(stage.ColorArgb).Key)" aria-hidden="true"></span>
+                    <span class="board__name">@stage.Name</span>
+                    <span class="board__count">@_screen.Count(stage.StageId)</span>
+                </h2>
+                <ul class="board__cards">
+                    @foreach (CustomerSnapshot row in _screen.Column(stage.StageId))
+                    {
+                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Stages" Names="_screen.Names"
+                                      CanMove="_screen.CanHandle" OnDrag="id => _dragged = id" OnMove="target => MoveAsync(row.ContactId, target)" />
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+    @if (_screen.WithoutStage > 0 && _screen.Query.StageId == Guid.Empty)
+    {
+        <p class="muted">
+            <button id="crm-without-step" type="button" class="btn btn--link" @onclick="() => View.ShowsList = true">@string.Format(CultureInfo.CurrentCulture, L["Crm_WithoutStep"].Value, _screen.WithoutStage)</button>
+        </p>
+    }
+}
+
+@if (_screen.IsLoaded && View.ShowsList && _screen.Customers.Count > 0)
+{
+    <div class="table-wrap">
+        <table class="grid" id="crm-list">
+            <thead>
+                <tr><th>@L["Crm_Customer"]</th><th>@L["Crm_Step"]</th><th>@L["Crm_NextTask"]</th><th>@L["Crm_Channel"]</th><th>@L["Crm_Assignee"]</th></tr>
+            </thead>
+            <tbody>
+                @foreach (CustomerSnapshot row in _screen.Customers)
+                {
+                    <tr @key="row.ContactId">
+                        <td class="cell-name"><a href="@($"customers/{row.ContactId}")">@row.DisplayName</a></td>
+                        <td data-label="@L["Crm_Step"]"><span>@StepName(row.Deal)</span></td>
+                        <td data-label="@L["Crm_NextTask"]">
+                            <span>
+                                @if (row.FollowUp is { } task)
+                                {
+                                    @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDay.Overdue)
+                                    {
+                                        <span class="badge badge--danger">@L["Crm_Overdue"]</span>
+                                    }
+                                    @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)}")
+                                }
+                                else
+                                {
+                                    @("—")
+                                }
+                            </span>
+                        </td>
+                        <td data-label="@L["Crm_Channel"]"><span>@L[ChannelPresentationTable.For(row.ChannelKind).KindLabelKey]</span></td>
+                        <td data-label="@L["Crm_Assignee"]"><span>@(row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : "—")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+           IsEmpty="_screen.IsLoaded && _screen.Customers.Count == 0" EmptyText="@L["Crm_Empty"]" />
+
+@if (_screen.HasMore)
+{
+    <p><button id="crm-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+}
+
+@code {
+    private readonly Dictionary<Guid, CustomerCard> _cards = [];
+    private CustomerListScreen _screen = default!;
+    private Guid _dragged;
+    private Guid _focus;
+
+    protected override Task ReloadAsync() => _screen.ReloadAsync();
+
+    protected override void Forget()
+    {
+        _screen.Clear();
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new CustomerListScreen(
+            () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
+            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        _screen.Changed += OnScreenChanged;
+        Nav.LocationChanged += OnLocationChanged;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A card that moved to another column was built anew, which drops the focus.
+        if (_focus != Guid.Empty && !_screen.IsBusy && _cards.TryGetValue(_focus, out CustomerCard? card))
+        {
+            _focus = Guid.Empty;
+            await card.Link.FocusAsync();
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    private IReadOnlyList<(CustomerListFilter, string, int?)> Filters =>
+    [
+        (CustomerListFilter.All, "Crm_Filter_All", _screen.Totals?.All),
+        (CustomerListFilter.Overdue, "Crm_Filter_Overdue", _screen.Totals?.Overdue),
+        (CustomerListFilter.Today, "Crm_Filter_Today", _screen.Totals?.Today),
+        (CustomerListFilter.WithoutFollowUp, "Crm_Filter_None", _screen.Totals?.WithoutFollowUp),
+    ];
+
+    private IEnumerable<DealStageSnapshot> Columns
+        => _screen.Stages.Where(s => _screen.Query.StageId == Guid.Empty || s.StageId == _screen.Query.StageId);
+
+    private Guid ShownStage
+        => Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId : Columns.FirstOrDefault()?.StageId ?? Guid.Empty;
+
+    // The sum of a step is shown here and nowhere else.
+    private string StepOption(DealStageSnapshot stage)
+        => _screen.TotalOf(stage.StageId) is { } total
+            ? $"{stage.Name} · {total.OpenDeals.ToString(CultureInfo.InvariantCulture)} · {CrmText.Money(total.Amount)}"
+            : stage.Name;
+
+    private string StepName(DealSnapshot? deal)
+        => deal is null ? "—" : _screen.Stages.FirstOrDefault(s => s.StageId == deal.StageId)?.Name ?? "—";
+
+    private Task LoadAsync()
+    {
+        View.Query = CrmQuery.Parse(Nav.Uri);
+        return _screen.LoadAsync(View.Query);
+    }
+
+    private void Ask(CrmQuery query) => Nav.NavigateTo(query.ToAddress());
+
+    private void ChooseStep(ChangeEventArgs args)
+        => Ask(_screen.Query with { StageId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty });
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (Nav.ToBaseRelativePath(args.Location).Split('?', '#')[0].TrimEnd('/') == "customers")
+        {
+            _ = InvokeAsync(async () =>
+            {
+                Task load = LoadAsync();
+                StateHasChanged();
+                await load;
+                StateHasChanged();
+            });
+        }
+    }
+
+    private Task DropAsync(Guid stageId)
+    {
+        Guid dragged = _dragged;
+        _dragged = Guid.Empty;
+        return dragged == Guid.Empty ? Task.CompletedTask : MoveAsync(dragged, stageId);
+    }
+
+    private async Task MoveAsync(Guid contactId, Guid stageId)
+    {
+        _focus = contactId;
+        _ = await _screen.MoveAsync(contactId, stageId);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Nav.LocationChanged -= OnLocationChanged;
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

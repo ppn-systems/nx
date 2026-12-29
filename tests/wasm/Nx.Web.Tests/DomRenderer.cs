@@ -55,12 +55,13 @@ internal sealed class DomRenderer : Renderer
 
     public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
 
-    public Task ShowAsync<TPage>()
+    public Task ShowAsync<TPage>(Dictionary<string, object?>? parameters = null)
         where TPage : IComponent
         => this.Dispatcher.InvokeAsync(async () =>
         {
             this._root = this.AssignRootComponentId(this.InstantiateComponent(typeof(TPage)));
-            await this.RenderRootComponentAsync(this._root, ParameterView.Empty).ConfigureAwait(true);
+            await this.RenderRootComponentAsync(
+                this._root, parameters is null ? ParameterView.Empty : ParameterView.FromDictionary(parameters)).ConfigureAwait(true);
             this.ThrowIfFailed();
         });
 

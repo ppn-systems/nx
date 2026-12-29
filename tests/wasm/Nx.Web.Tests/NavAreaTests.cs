@@ -16,8 +16,8 @@ public sealed class NavAreaTests
     {
         NavArea[] areas = NavArea.For(new PermissionSet(["*"]).Has);
 
-        Assert.Equal(["overview", "people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
-        Assert.Equal(["overview", "members", "roles", "units", "channels", "proxies", "statistics", "availability", "tags", "deal-stages", "quick-replies", "settings", "storage", "rooms", "announcements", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
+        Assert.Equal(["overview", "crm", "people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
+        Assert.Equal(["overview", "customers", "tasks", "statistics", "deal-stages", "members", "roles", "units", "channels", "proxies", "availability", "tags", "quick-replies", "settings", "storage", "rooms", "announcements", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.RoleRead, "roles")]
     [InlineData(AdminPermissions.UnitManage, "units")]
     [InlineData(AdminPermissions.ExportMember, "data-requests")]
-    [InlineData(AdminPermissions.ConversationRead, "availability")]
+    [InlineData(AdminPermissions.ConversationAssign, "deal-stages")]
     [InlineData(AdminPermissions.ReportRead, "statistics")]
     public void Href_IsTheFirstPermittedPageOfTheArea(string permission, string expected)
     {
@@ -94,6 +94,8 @@ public sealed class NavAreaTests
     [InlineData("members/0198c0de-0000-7000-8000-000000000001/sessions", "people")]
     [InlineData("channels/0198c0de-0000-7000-8000-000000000001/routing", "channels")]
     [InlineData("data-requests?page=2", "oversight")]
+    [InlineData("customers/0198c0de-0000-7000-8000-000000000001", "crm")]
+    [InlineData("statistics", "crm")]
     [InlineData("sessions", null)]
     [InlineData("", null)]
     public void Current_IsTheAreaOfThePage(string path, string? expected)
@@ -116,7 +118,8 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.ConversationAssign, true)]
     [InlineData(AdminPermissions.QuickReplyManage, true)]
     [InlineData(AdminPermissions.UnitManage, true)]
-    [InlineData(AdminPermissions.ConversationRead, false)]
-    public void PortalEntry_TakesACatalogChangeRightButNotTheInboxReadRight(string permission, bool admitted)
+    [InlineData(AdminPermissions.ConversationRead, true)]
+    [InlineData(AdminPermissions.ConversationHandle, false)]
+    public void PortalEntry_TakesACatalogChangeRightOrTheInboxReadRight(string permission, bool admitted)
         => Assert.Equal(admitted, new PermissionSet([permission]).HasAdminAccess());
 }

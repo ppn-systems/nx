@@ -54,6 +54,12 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("proxies", "Nav_Proxies"));
         }
 
+        if (can(AdminPermissions.ConversationRead))
+        {
+            items.Add(new NavItem("customers", "Nav_Customers"));
+            items.Add(new NavItem("tasks", "Nav_Tasks"));
+        }
+
         if (can(AdminPermissions.ReportRead))
         {
             items.Add(new NavItem("statistics", "Nav_Statistics"));
