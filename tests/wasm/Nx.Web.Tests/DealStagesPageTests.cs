@@ -163,6 +163,21 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         Assert.Equal("Lần nữa", (await page.ByIdAsync("stage-name").ConfigureAwait(true)).Attribute("value"));
     }
 
+    [Fact]
+    public async Task SavingAStepArchivedMeanwhile_SaysItStaysArchived()
+    {
+        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        DealStageSnapshot archived = Advise with { IsArchived = true };
+        await page.Dispatcher.InvokeAsync(() => fake.Push!([New, archived])).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("stage-keep-mine").ConfigureAwait(true)).ConfigureAwait(true);
+        fake.Returns(OpStatus.Ok, New, archived);
+
+        await SubmitAsync(page).ConfigureAwait(true);
+
+        Assert.Equal(["Toast_DealStageSavedArchived"], this.Toasts);
+    }
+
     [Theory]
     [InlineData("act-up", "Tư vấn", "1,0,2")]
     [InlineData("act-down", "Tư vấn", "0,2,1")]
@@ -225,13 +240,18 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-move-to").ConfigureAwait(true));
         Assert.Equal(("deal-stages", true), this._js.Reports[^1]);
 
+        // The status is there and silent before the question changes, so that its text is announced.
+        DomNode status = await page.ByIdAsync("stage-move-note").ConfigureAwait(true);
+        Assert.Equal("status", status.Attribute("role"));
+        Assert.Empty(status.Text.Trim());
+
         await page.ClickAsync(await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).ConfigureAwait(true);
 
         DomNode select = await page.ByIdAsync("stage-move-to").ConfigureAwait(true);
         Assert.Equal(
             [Guid.Empty.ToString(), New.StageId.ToString(), Quote.StageId.ToString()],
             select.All().Where(static n => n.Tag == "option").Select(static n => n.Attribute("value")));
-        Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.Text.Contains("DealStages_MoveNote", StringComparison.Ordinal));
+        Assert.Contains("DealStages_MoveNote", (await page.ByIdAsync("stage-move-note").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         Assert.Contains("DealStages_ArchiveMove", (await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         await page.RaiseAsync(select, "onchange", new ChangeEventArgs { Value = Quote.StageId.ToString() }).ConfigureAwait(true);
         Assert.Equal(Quote.StageId.ToString(), (await page.ByIdAsync("stage-move-to").ConfigureAwait(true)).Attribute("value"));

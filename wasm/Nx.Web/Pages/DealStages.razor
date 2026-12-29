@@ -147,10 +147,11 @@
 @if (_screen.PendingArchive is { } pending)
 {
     <ConfirmDialog MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)"
-                   Note="@(_screen.NeedsMoveTarget ? L["DealStages_MoveNote"].Value : null)"
                    ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "DealStages_ArchiveChanged" : null))"
                    ConfirmText="@L[_screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
+        @* There before its text is: a screen reader says only what changes in a status that already exists. *@
+        <p id="stage-move-note" class="field__help" role="status">@(_screen.NeedsMoveTarget ? L["DealStages_MoveNote"].Value : string.Empty)</p>
         @if (_screen.NeedsMoveTarget)
         {
             <div class="field">
@@ -217,7 +218,7 @@
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show("Toast_DealStageSaved");
+            Toasts.Show(_screen.SavedToastKey);
         }
     }
 

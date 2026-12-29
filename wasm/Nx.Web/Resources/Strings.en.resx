@@ -1481,6 +1481,7 @@
   <data name="DealStages_Error_Last" xml:space="preserve"><value>At least one step must stay in use.</value></data>
   <data name="DealStages_Error_Target" xml:space="preserve"><value>Choose the step to move the deals to.</value></data>
   <data name="Toast_DealStageSaved" xml:space="preserve"><value>Step saved</value></data>
+  <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Step saved; it stays archived</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Step archived</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Step restored</value></data>
 </root>

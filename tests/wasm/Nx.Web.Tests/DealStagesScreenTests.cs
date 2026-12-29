@@ -279,6 +279,25 @@ public sealed class DealStagesScreenTests
         Assert.False(screen.ChangedElsewhere);
     }
 
+    [Fact]
+    public async Task ArchivedMeanwhile_AndKept_TheSaveSaysTheStepStaysArchived()
+    {
+        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        screen.OpenEdit(Advise);
+        screen.Draft!.Name = "Của tôi";
+        DealStageSnapshot archived = Advise with { IsArchived = true };
+        fake.Push!([New, archived]);
+        screen.KeepMine();
+        fake.Returns(OpStatus.Ok, New, archived with { Name = "Của tôi" });
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.Equal("Toast_DealStageSavedArchived", screen.SavedToastKey);
+        screen.OpenEdit(New);
+        Assert.True(await screen.SaveAsync());
+        Assert.Equal("Toast_DealStageSaved", screen.SavedToastKey);
+    }
+
     [Theory]
     [InlineData(0xFFE53935u, false, "DealStages_ChangedElsewhere")]
     [InlineData(0xFF43A047u, true, "DealStages_ArchivedElsewhere")]

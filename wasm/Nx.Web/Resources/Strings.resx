@@ -1481,6 +1481,7 @@
   <data name="DealStages_Error_Last" xml:space="preserve"><value>Phải còn ít nhất một bước đang dùng.</value></data>
   <data name="DealStages_Error_Target" xml:space="preserve"><value>Hãy chọn bước để chuyển sang.</value></data>
   <data name="Toast_DealStageSaved" xml:space="preserve"><value>Đã lưu bước</value></data>
+  <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Đã lưu bước; bước này vẫn được lưu trữ</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Đã lưu trữ bước</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Đã đưa bước vào dùng lại</value></data>
 </root>

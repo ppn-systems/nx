@@ -84,6 +84,9 @@ public sealed class DealStagesScreen : IDisposable
             ? "DealStages_ArchivedElsewhere"
             : "DealStages_ChangedElsewhere";
 
+    /// <summary>Gets the localization key of the message for the last successful save.</summary>
+    public string SavedToastKey { get; private set; } = "Toast_DealStageSaved";
+
     /// <summary>Gets the step awaiting the archive confirmation, or null.</summary>
     public DealStageSnapshot? PendingArchive { get; private set; }
 
@@ -227,6 +230,9 @@ public sealed class DealStagesScreen : IDisposable
 
         this.Draft = null;
         await this.LoadAsync(ct).ConfigureAwait(false);
+
+        // Saving an archived step does not bring it back; say so.
+        this.SavedToastKey = this.Find(draft.StageId) is { IsArchived: true } ? "Toast_DealStageSavedArchived" : "Toast_DealStageSaved";
         return true;
     }
 
