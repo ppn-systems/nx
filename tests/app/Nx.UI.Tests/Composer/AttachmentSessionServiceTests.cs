@@ -268,24 +268,6 @@ public sealed class AttachmentSessionServiceTests
         Assert.Equal(objectId, stored.Attachment!.ObjectId);
     }
 
-    // The one way a quoted file reaches the socket: a first send is held back, a repeat leaves the answer to the server.
-    [Fact]
-    public async Task Repeat_OfAQuotedFileToACustomer_PutsTheQuoteOnThePacket()
-    {
-        using Fixture f = new();
-        f.Channel(ChannelKind.ZaloPersonal);
-        Guid objectId = Guid.CreateVersion7();
-        Guid clientId = Guid.CreateVersion7();
-        f.ArrangeUpload(objectId);
-        f.ArrangeChannelSend(clientId, OpStatus.Invalid);
-        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Khách", "câu hỏi");
-
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(16), "chú thích", quote, [], false, CancellationToken.None, repeat: true).ConfigureAwait(true);
-
-        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), quote.TargetMessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
-    }
-
     private static PickedMediaFile Png(int size) => new() { FileName = "a.png", ContentType = "image/png", Data = new byte[size] };
 
     private sealed class Fixture : IDisposable

@@ -569,6 +569,33 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.Null(await jobs.GetQuoteDispatchAsync(OrganizationId.NewVersion7(), job.Id).ConfigureAwait(true));
     }
 
+    // The server accepted the reply, and the quoted message changed before the connector read it.
+    [Theory]
+    [InlineData("recalled_at = now()", null)]
+    [InlineData("body = ''", "")]
+    public async Task QuotedReply_WhoseQuotedMessageChangedBeforeDispatch_GivesNoTextOfIt_AndARepeatIsAnsweredAsStored(string change, string? content)
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("quote-c").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:1", Payload("m1", "giá bao nhiêu", "chat.text")).ConfigureAwait(true));
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+        (_, ChannelMessageRecord inbound) = Assert.Single(_realtime.Messages);
+        MemberId agent = MemberId.NewVersion7();
+        OmnichannelService service = await this.CreateServiceAsync(organization, agent).ConfigureAwait(true);
+        SendChannelMessageCommand command = new(inbound.ConversationId, Guid.CreateVersion7(), "dạ", Guid.Empty, inbound.Id, []);
+        AppendMessageResult first = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, first.Status);
+
+        await this.ExecAsync($"UPDATE omni_message SET {change} WHERE id = '{inbound.Id}';").ConfigureAwait(true);
+        AppendMessageResult repeat = await service.SendChannelMessageAsync(Assigner(organization, agent), command).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, first.MessageId, first.Seq), (repeat.Status, repeat.MessageId, repeat.Seq));
+        PostgresOutboundJobStore jobs = new(_runtimeDataSource!);
+        OutboundJobRecord job = Assert.Single(await jobs.ClaimOutboundJobsAsync(organization, account, new OutboundTakeBack(TimeSpan.FromHours(1), TimeSpan.FromHours(1), 1), 10).ConfigureAwait(true));
+        QuoteDispatch? quote = await jobs.GetQuoteDispatchAsync(organization, job.Id).ConfigureAwait(true);
+        Assert.Equal(content, quote?.QuoteContent);
+    }
+
     private async Task<OmnichannelService> CreateServiceAsync(OrganizationId organization, MemberId agent)
     {
         InMemoryIdentityStore directory = new();

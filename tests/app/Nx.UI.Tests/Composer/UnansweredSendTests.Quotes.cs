@@ -118,6 +118,19 @@ public sealed partial class UnansweredSendTests
             customer: ChannelKind.ZaloPersonal).ConfigureAwait(true);
     }
 
+    [Fact]
+    public Task ARefusedQuote_SaysWhyUnderTheMessage() => RunAsync(
+        async h =>
+        {
+            await h.OpenAsync(s_customer).ConfigureAwait(true);
+            h.Reply = sent => Task.FromResult(sent with { DeliveryState = MessageDeliveryState.Failed, FailureReason = MessageFailureReason.QuoteRefused });
+
+            await h.TypeAndSendAsync("trả lời").ConfigureAwait(true);
+
+            Assert.Equal(s_loc.Get("DeliveryFailureQuoteRefused"), Assert.Single(h.Rows).FailureReasonText);
+        },
+        customer: ChannelKind.ZaloPersonal);
+
     private static ChatMessageItem Customer(Harness h, Quoted quoted)
     {
         ChatMessageItem message = h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 2) with { RoomId = s_customer, Body = "câu hỏi" };

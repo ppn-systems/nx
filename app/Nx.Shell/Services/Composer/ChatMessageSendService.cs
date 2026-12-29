@@ -124,6 +124,10 @@ internal sealed class ChatMessageSendService(
             IsAwaitingPlatform = outcome.IsOk && !isInternalNote,
             IsRefusedAsLate = outcome.ReplyWindowClosed,
             IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
+            // The server answers Invalid for a message it cannot quote, one without the platform's ids yet included.
+            FailureReason = !isInternalNote && quoteReply is not null && outcome.Status == OpStatus.Invalid
+                ? MessageFailureReason.QuoteRefused
+                : MessageFailureReason.None,
         };
 
         if (!isInternalNote && outcome.Status == OpStatus.Unavailable)

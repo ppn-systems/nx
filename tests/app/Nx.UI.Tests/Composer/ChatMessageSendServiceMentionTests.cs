@@ -112,13 +112,15 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
         ChatMessageItem sent = await _service.SendChannelAsync(s_conversation, clientId, "@a hi", null, false, Spans(1), default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+        Assert.Equal(MessageFailureReason.None, sent.FailureReason);
         Assert.Empty(await _store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true));
     }
 
     [Theory]
-    [InlineData(OpStatus.Ok, MessageDeliveryState.Sent, 1)]
-    [InlineData(OpStatus.Invalid, MessageDeliveryState.Failed, 0)]
-    public async Task SendChannel_WithAQuote_PutsItOnThePacket_AndARefusalShowsAsFailed(OpStatus status, MessageDeliveryState state, int cached)
+    [InlineData(OpStatus.Ok, MessageDeliveryState.Sent, 1, MessageFailureReason.None)]
+    [InlineData(OpStatus.Invalid, MessageDeliveryState.Failed, 0, MessageFailureReason.QuoteRefused)]
+    [InlineData(OpStatus.Forbidden, MessageDeliveryState.Failed, 0, MessageFailureReason.None)]
+    public async Task SendChannel_WithAQuote_PutsItOnThePacket_AndARefusalShowsAsFailed(OpStatus status, MessageDeliveryState state, int cached, MessageFailureReason reason)
     {
         Guid clientId = this.ArrangeSend(status);
         QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Khách", "câu hỏi");
@@ -127,6 +129,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
 
         _ = await _socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "hi", null, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), quote.TargetMessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(state, sent.DeliveryState);
+        Assert.Equal(reason, sent.FailureReason);
         Assert.False(sent.IsRefusalTransient);
         Assert.Equal(quote, sent.QuoteReply);
         Assert.Equal(cached, (await _store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true)).Count);

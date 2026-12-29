@@ -122,6 +122,7 @@ internal static class OutboundJobSql
           ON a.organization_id = j.organization_id AND a.id = j.channel_account_id
         WHERE j.organization_id = $1 AND j.id = $2 AND j.kind = {OutboundJobKindSend}
           AND q.direction <> {MessageDirectionInternalNote}
+          AND q.recalled_at IS NULL
           AND q.provider_message_id IS NOT NULL;
         """;
 
