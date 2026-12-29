@@ -275,6 +275,83 @@ public sealed class FollowUpServiceTests
         Assert.Equal(2, _realtime.FollowUpChanges[1].Conversations.Count);
     }
 
+    [Theory]
+    [InlineData("seesOnlyTheOther", 1)]
+    [InlineData("seesBoth", 0)]
+    [InlineData("seesTwoOthers", 2)]
+    [InlineData("seesNone", 0)]
+    [InlineData("assigns", 0)]
+    public async Task FinishingWithANextOne_StoresItInAConversationItsMemberSees(string what, int expected)
+    {
+        (Guid[] conversations, Guid contact) = await this.SeedMergedAsync(what).ConfigureAwait(true);
+        FollowUpRecord open = (await this.SetAsync(Agent(s_a1), conversations[0]).ConfigureAwait(true)).Open!;
+        RequestContext finisher = what == "assigns" ? Admin : Agent(s_a2);
+        // Named, so not the caller, s_admin resolves to handling without assigning and is assigned to none of them.
+        Guid member = what == "seesNone" ? s_admin.Value : Guid.Empty;
+
+        // Somebody who sees one of them may finish it and name a member who sees none.
+        FollowUpResult result = await _service.FinishAsync(finisher, open.Id, 1, new FollowUpRequest(FollowUpKind.Call, "tiếp", this.NowMs, member)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        Assert.Equal((contact, conversations[expected]), (result.Open!.ContactId, result.Open.ConversationId));
+    }
+
+    [Theory]
+    [InlineData(true, "seesOnlyTheOther", 1)]
+    [InlineData(false, "seesOnlyTheOther", 1)]
+    [InlineData(true, "seesBoth", 0)]
+    [InlineData(true, "seesTwoOthers", 2)]
+    public async Task Setting_StoresItInAConversationItsMemberSees(bool named, string what, int expected)
+    {
+        (Guid[] conversations, _) = await this.SeedMergedAsync(what).ConfigureAwait(true);
+
+        // Named by a colleague, or set by the member through a conversation of the contact that they do not see.
+        FollowUpResult result = await _service.SetAsync(
+            named ? Agent(s_a1) : Agent(s_a2),
+            conversations[0],
+            new FollowUpRequest(FollowUpKind.Call, "gọi lại", this.NowMs, named ? s_a2.Value : Guid.Empty)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        Assert.Equal(conversations[expected], result.Open!.ConversationId);
+    }
+
+    // One contact with several conversations, on an account where an agent sees only what is assigned to them. s_a1 has
+    // the first; which of them s_a2 has depends on the case. The third one is the most recently active.
+    private async Task<(Guid[] Conversations, Guid ContactId)> SeedMergedAsync(string what)
+    {
+        Guid[] both = [s_a1.Value, s_a2.Value];
+        (Guid first, Guid contact) = await this.SeedAsync(what is "seesBoth" ? both : [s_a1.Value]).ConfigureAwait(false);
+        _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(false);
+        List<Guid> conversations = [first, this.SeedAnother(contact, 1, what == "seesNone" ? [s_a2.Value] : both)];
+        if (what == "seesTwoOthers")
+        {
+            conversations.Add(this.SeedAnother(contact, 2, s_a2.Value));
+        }
+
+        return ([.. conversations], contact);
+    }
+
+    private Guid SeedAnother(Guid contact, int minutes, params Guid[] assignees)
+    {
+        Guid id = Guid.CreateVersion7();
+        _store.SeedConversation(
+            new ConversationRecord
+            {
+                OrganizationId = s_organization,
+                Id = id,
+                ChannelAccountId = s_account,
+                ContactId = contact,
+                ProviderThreadId = "thread-" + id.ToString("N"),
+                State = ConversationState.Open,
+                AssigneeMemberIds = assignees,
+                Kind = ChannelConversationKind.Direct,
+                CreatedAt = _time.GetUtcNow(),
+                LastMessageAt = _time.GetUtcNow().AddMinutes(minutes),
+            },
+            "Khách Zalo");
+        return id;
+    }
+
     private Task<FollowUpResult> SetAsync(RequestContext context, Guid conversation)
         => _service.SetAsync(context, conversation, new FollowUpRequest(FollowUpKind.Call, "gọi lại", this.NowMs + 60_000, Guid.Empty));
 

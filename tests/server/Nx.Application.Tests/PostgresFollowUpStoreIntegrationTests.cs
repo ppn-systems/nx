@@ -479,6 +479,52 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.NotFound, (await _store.CancelAsync(tenant.Id, open.Id, 2, this.Now).ConfigureAwait(true)).Status);
     }
 
+    [Fact]
+    public async Task ANextOneInAnotherConversationOfTheContact_FiresForItsMember()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("moved").ConfigureAwait(true);
+        Guid first = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid second = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "a", first).ConfigureAwait(true);
+        Guid other = await this.SeedConversationAsync(tenant, "b", second).ConfigureAwait(true);
+        await this.ExecAsync($"INSERT INTO omni_routing_settings (organization_id, channel_account_id, visibility) VALUES ('{tenant.Id.Value}', '{tenant.Account}', 3)").ConfigureAwait(true);
+        Guid contact = await this.ContactOfAsync(conversation).ConfigureAwait(true);
+        _ = await _query!.MergeContactsAsync(tenant.Id, new MemberId(first), contact, [await this.ContactOfAsync(other).ConfigureAwait(true)], this.Now).ConfigureAwait(true);
+        FollowUpRecord open = (await this.SetAsync(tenant, conversation, first, this.Now).ConfigureAwait(true)).Open!;
+
+        FollowUpRecord next = (await _store!.FinishAsync(
+            tenant.Id,
+            open.Id,
+            1,
+            new MemberId(second),
+            new FollowUpInput(FollowUpKind.Call, "tiếp", this.Now, second) { ConversationId = other },
+            this.Now).ConfigureAwait(true)).Open!;
+
+        Assert.Equal((contact, other), (next.ContactId, next.ConversationId));
+        Assert.Equal(second, (await _store.FireAsync(tenant.Id, next.Id, this.Now).ConfigureAwait(true))!.MemberId);
+        Assert.Equal([(second, other, NotificationReason.FollowUpDue)], await this.PushRowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TwoSets_ThroughTwoConversationsOfOneContact_AtTheSameTime_BothSucceed()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("two-writers").ConfigureAwait(true);
+        Guid member = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "a").ConfigureAwait(true);
+        Guid other = await this.SeedConversationAsync(tenant, "b").ConfigureAwait(true);
+        Guid contact = await this.ContactOfAsync(conversation).ConfigureAwait(true);
+        _ = await _query!.MergeContactsAsync(tenant.Id, new MemberId(member), contact, [await this.ContactOfAsync(other).ConfigureAwait(true)], this.Now).ConfigureAwait(true);
+
+        // Holding back every follow-up write lets the second writer get as far as it can before the first one inserts.
+        FollowUpWrite[] writes = await this.RaceBehindAsync(
+            "LOCK TABLE omni_follow_up IN SHARE MODE",
+            () => this.SetAsync(tenant, conversation, member, this.Now.AddHours(1)),
+            () => this.SetAsync(tenant, other, member, this.Now.AddHours(2))).ConfigureAwait(true);
+
+        Assert.All(writes, static w => Assert.Equal(OpStatus.Ok, w.Status));
+        Assert.Equal(1L, await this.CountAsync($"SELECT count(*) FROM omni_follow_up WHERE contact_id = '{contact}' AND cancelled_at IS NULL").ConfigureAwait(true));
+    }
+
     private Task<FollowUpWrite> SetAsync(Organization tenant, Guid conversation, Guid member, DateTimeOffset due, string note = "gọi lại")
         => _store!.SetAsync(tenant.Id, conversation, new FollowUpInput(FollowUpKind.Call, note, due, member), new MemberId(member), this.Now);
 
@@ -491,9 +537,12 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         return (tenant, member, conversation, open);
     }
 
-    // Holds the conversation row, starts the first call and then the second, and lets go once both wait for it: they run in
+    // Takes a lock, starts the first call and then the second, and lets go once both wait for it: they run in
     // that order, each having read what was there before the other wrote.
-    private async Task<T[]> RaceAsync<T>(Guid conversation, Func<Task<T>> first, Func<Task<T>> second)
+    private Task<T[]> RaceAsync<T>(Guid conversation, Func<Task<T>> first, Func<Task<T>> second)
+        => this.RaceBehindAsync($"SELECT 1 FROM omni_conversation WHERE id = '{conversation}' FOR UPDATE", first, second);
+
+    private async Task<T[]> RaceBehindAsync<T>(string hold, Func<Task<T>> first, Func<Task<T>> second)
     {
         NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
         await using (holder.ConfigureAwait(false))
@@ -501,9 +550,9 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
             NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(false);
             await using (transaction.ConfigureAwait(false))
             {
-                using (NpgsqlCommand lockRow = new($"SELECT 1 FROM omni_conversation WHERE id = '{conversation}' FOR UPDATE", holder, transaction))
+                using (NpgsqlCommand holding = new(hold, holder, transaction))
                 {
-                    _ = await lockRow.ExecuteScalarAsync().ConfigureAwait(false);
+                    _ = await holding.ExecuteScalarAsync().ConfigureAwait(false);
                 }
 
                 Task<T> a = Task.Run(first);
@@ -520,7 +569,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
     {
         for (int i = 0; i < 600; i++)
         {
-            Assert.False(latest.IsCompleted, "The call did not wait for the conversation lock.");
+            Assert.False(latest.IsCompleted, "The call did not wait for the held lock.");
             if (await this.CountAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) >= count)
             {
                 return;
@@ -529,7 +578,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
             await Task.Delay(50).ConfigureAwait(false);
         }
 
-        Assert.Fail("The call never reached the conversation lock.");
+        Assert.Fail("The call never reached the held lock.");
     }
 
     private async Task<Organization> SeedOrganizationAsync(string slug)

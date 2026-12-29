@@ -109,7 +109,7 @@ public sealed class InMemoryFollowUpStore : IFollowUpStore
 
             row.Record = row.Record with { DoneAt = now, DoneByMemberId = by.Value, Version = version + 1 };
             FollowUpRecord? made = following is { } input
-                ? this.Add(organizationId, contactId, row.Record.ConversationId, input, by, now)
+                ? this.Add(organizationId, contactId, input.ConversationId == Guid.Empty ? row.Record.ConversationId : input.ConversationId, input, by, now)
                 : null;
             return Task.FromResult(new FollowUpWrite(OpStatus.Ok, contactId, made));
         }

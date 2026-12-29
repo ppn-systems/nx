@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,7 @@ using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -111,14 +113,23 @@ public sealed class FollowUpService : IFollowUpService
         }
 
         ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || await this.FindVisibleContactAsync(context, conversation.ContactId, ct).ConfigureAwait(false) is null)
+        ContactProfile? contact = conversation is null
+            ? null
+            : await this.FindVisibleContactAsync(context, conversation.ContactId, ct).ConfigureAwait(false);
+        if (conversation is null || contact is null)
         {
             return new FollowUpResult(OpStatus.NotFound, null);
         }
 
-        if (!await this.MayHandleAsync(context, input.MemberId, ct).ConfigureAwait(false))
+        if (await this.HandlerPermissionsAsync(context, input.MemberId, ct).ConfigureAwait(false) is not { } permissions)
         {
             return new FollowUpResult(OpStatus.Invalid, null);
+        }
+
+        // A group conversation stays as it was asked for, so that the store refuses it.
+        if (conversation.Kind == ChannelConversationKind.Direct)
+        {
+            conversationId = await this.ConversationForAsync(context.OrganizationId, contact, conversationId, input.MemberId, permissions, ct).ConfigureAwait(false);
         }
 
         FollowUpWrite write = await _followUps.SetAsync(context.OrganizationId, conversationId, input, context.MemberId, now, ct).ConfigureAwait(false);
@@ -151,14 +162,20 @@ public sealed class FollowUpService : IFollowUpService
             input = read;
         }
 
-        if (!await this.CanSeeAsync(context, followUpId, ct).ConfigureAwait(false))
+        if (await this.FindVisibleAsync(context, followUpId, ct).ConfigureAwait(false) is not var (followUp, contact))
         {
             return new FollowUpResult(OpStatus.NotFound, null);
         }
 
-        if (input is { } wanted && !await this.MayHandleAsync(context, wanted.MemberId, ct).ConfigureAwait(false))
+        if (input is { } wanted)
         {
-            return new FollowUpResult(OpStatus.Invalid, null);
+            if (await this.HandlerPermissionsAsync(context, wanted.MemberId, ct).ConfigureAwait(false) is not { } permissions)
+            {
+                return new FollowUpResult(OpStatus.Invalid, null);
+            }
+
+            Guid conversationId = await this.ConversationForAsync(context.OrganizationId, contact, followUp.ConversationId, wanted.MemberId, permissions, ct).ConfigureAwait(false);
+            input = wanted with { ConversationId = conversationId };
         }
 
         FollowUpWrite write = await _followUps.FinishAsync(context.OrganizationId, followUpId, version, context.MemberId, input, now, ct).ConfigureAwait(false);
@@ -179,7 +196,7 @@ public sealed class FollowUpService : IFollowUpService
             return gate;
         }
 
-        if (!await this.CanSeeAsync(context, followUpId, ct).ConfigureAwait(false))
+        if (await this.FindVisibleAsync(context, followUpId, ct).ConfigureAwait(false) is null)
         {
             return OpStatus.NotFound;
         }
@@ -213,37 +230,77 @@ public sealed class FollowUpService : IFollowUpService
         return profile is not null && await ContactVisibility.CanSeeAsync(_inbox, context, profile, ct).ConfigureAwait(false) ? profile : null;
     }
 
-    private async Task<bool> CanSeeAsync(RequestContext context, Guid followUpId, CancellationToken ct)
+    private async Task<(FollowUpRecord FollowUp, ContactProfile Contact)?> FindVisibleAsync(RequestContext context, Guid followUpId, CancellationToken ct)
     {
         FollowUpRecord? followUp = followUpId == Guid.Empty
             ? null
             : await _followUps.GetAsync(context.OrganizationId, followUpId, ct).ConfigureAwait(false);
-        return followUp is not null && await this.FindVisibleContactAsync(context, followUp.ContactId, ct).ConfigureAwait(false) is not null;
+        if (followUp is null)
+        {
+            return null;
+        }
+
+        ContactProfile? contact = await this.FindVisibleContactAsync(context, followUp.ContactId, ct).ConfigureAwait(false);
+        return contact is null ? null : (followUp, contact);
     }
 
-    // The caller passed the gate; anybody else must be an active member who may handle customers.
-    private async Task<bool> MayHandleAsync(RequestContext context, Guid memberId, CancellationToken ct)
+    // The caller passed the gate; anybody else must be an active member who may handle customers. Null when they may not.
+    private async Task<EffectivePermissionSet?> HandlerPermissionsAsync(RequestContext context, Guid memberId, CancellationToken ct)
     {
         if (memberId == context.MemberId.Value)
         {
-            return true;
+            return context.Permissions;
         }
 
         MemberRecord? member = await _members.GetMemberAsync(context.OrganizationId, new MemberId(memberId), ct).ConfigureAwait(false);
         if (member is not { Status: MemberStatus.Active })
         {
-            return false;
+            return null;
         }
 
         EffectivePermissionSet permissions = await _permissions.ResolveEffectivePermissionsAsync(member, ct).ConfigureAwait(false);
-        return permissions.HasPermission(Permissions.OmnichannelConversationHandle);
+        return permissions.HasPermission(Permissions.OmnichannelConversationHandle) ? permissions : null;
+    }
+
+    // A follow-up fires only for a member who sees its conversation, and a merged contact has several. The preferred one
+    // when they see it, else the most recently active direct one of the contact that they see. When they see none it stays
+    // the preferred one, and nobody is told.
+    private async Task<Guid> ConversationForAsync(
+        OrganizationId organizationId,
+        ContactProfile contact,
+        Guid preferred,
+        Guid memberId,
+        EffectivePermissionSet permissions,
+        CancellationToken ct)
+    {
+        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            return preferred;
+        }
+
+        MemberId member = new(memberId);
+        if ((await ContactVisibility.ListVisibleAsync(_inbox, organizationId, member, [preferred], firstFound: true, ct).ConfigureAwait(false)).Count > 0)
+        {
+            return preferred;
+        }
+
+        IReadOnlyList<Guid> visible = await ContactVisibility
+            .ListVisibleAsync(_inbox, organizationId, member, contact.ConversationIds, firstFound: false, ct)
+            .ConfigureAwait(false);
+        IReadOnlyList<ConversationSummary> rows = await _inbox.GetRowsAsync(organizationId, MemberId.Empty, visible, ct).ConfigureAwait(false);
+        ConversationSummary? latest = rows
+            .Where(static r => r.Conversation.Kind == ChannelConversationKind.Direct)
+            .OrderByDescending(static r => r.Conversation.LastMessageAt ?? DateTimeOffset.MinValue)
+            .ThenBy(static r => r.Conversation.Id)
+            .FirstOrDefault();
+        return latest?.Conversation.Id ?? preferred;
     }
 
     // Committed: the publish is not cancelled with the request.
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through GetFollowUps and the conversation sync.")]
+        Justification = "Realtime push is best-effort; a client that misses it reads GetFollowUps, or the conversation sync while the row is in its newest page.")]
     private async Task PublishChangedAsync(OrganizationId organizationId, FollowUpWrite write)
     {
         try

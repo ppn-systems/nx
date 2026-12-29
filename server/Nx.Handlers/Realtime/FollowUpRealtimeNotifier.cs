@@ -46,7 +46,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via GetFollowUps and SyncConversations.")]
+        Justification = "Best-effort omnichannel push; a client that misses it reads GetFollowUps, or SyncConversations while the row is in its newest page.")]
     public async Task PublishFollowUpChangedAsync(
         OrganizationId organizationId,
         Guid contactId,
@@ -87,7 +87,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "The push row is stored; a client that misses the event reads the due time with its conversations.")]
+        Justification = "The push row is stored; a client that misses the event reads the due time only while the conversation is in the newest page of SyncConversations.")]
     public async Task PublishFollowUpDueAsync(OrganizationId organizationId, FollowUpRecord followUp, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(followUp);

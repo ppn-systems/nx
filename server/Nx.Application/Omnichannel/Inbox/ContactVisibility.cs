@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel.Inbox;
@@ -23,19 +24,32 @@ internal static class ContactVisibility
             return true;
         }
 
-        IReadOnlyList<Guid> all = profile.ConversationIds;
-        for (int offset = 0; offset < all.Count; offset += InboxService.MaxBulkConversations)
+        IReadOnlyList<Guid> visible = await ListVisibleAsync(inbox, context.OrganizationId, context.MemberId, profile.ConversationIds, firstFound: true, ct)
+            .ConfigureAwait(false);
+        return visible.Count > 0;
+    }
+
+    /// <summary>
+    /// Those of the conversations that a member without the assign permission sees; with <paramref name="firstFound"/>, only
+    /// up to the first chunk that holds one.
+    /// </summary>
+    public static async Task<IReadOnlyList<Guid>> ListVisibleAsync(
+        IInboxQueryStore inbox,
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<Guid> conversationIds,
+        bool firstFound,
+        CancellationToken ct)
+    {
+        List<Guid> found = [];
+        for (int offset = 0; offset < conversationIds.Count && !(firstFound && found.Count > 0); offset += InboxService.MaxBulkConversations)
         {
-            Guid[] chunk = [.. all.Skip(offset).Take(InboxService.MaxBulkConversations)];
-            IReadOnlyList<Guid> visible = await inbox
-                .ListVisibleConversationIdsAsync(context.OrganizationId, context.MemberId, applyVisibility: true, chunk, ct)
-                .ConfigureAwait(false);
-            if (visible.Count > 0)
-            {
-                return true;
-            }
+            Guid[] chunk = [.. conversationIds.Skip(offset).Take(InboxService.MaxBulkConversations)];
+            found.AddRange(await inbox
+                .ListVisibleConversationIdsAsync(organizationId, memberId, applyVisibility: true, chunk, ct)
+                .ConfigureAwait(false));
         }
 
-        return false;
+        return found;
     }
 }

@@ -248,7 +248,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             }
 
             FollowUpRecord? made = following is { } input
-                ? await InsertAsync(session, organizationId, conversation.ContactId, followUp.ConversationId, input, by, now, ct).ConfigureAwait(false)
+                ? await InsertAsync(session, organizationId, conversation.ContactId, input.ConversationId == Guid.Empty ? followUp.ConversationId : input.ConversationId, input, by, now, ct).ConfigureAwait(false)
                 : null;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new FollowUpWrite(OpStatus.Ok, conversation.ContactId, made);

@@ -51,4 +51,10 @@ public static class FollowUpRules
 /// <param name="Note">The trimmed note.</param>
 /// <param name="DueAt">The due time.</param>
 /// <param name="MemberId">The member it is for.</param>
-public readonly record struct FollowUpInput(FollowUpKind Kind, string Note, DateTimeOffset DueAt, Guid MemberId);
+public readonly record struct FollowUpInput(FollowUpKind Kind, string Note, DateTimeOffset DueAt, Guid MemberId)
+{
+    /// <summary>
+    /// Gets the conversation of the same contact for a next one made while finishing; empty keeps that of the finished one.
+    /// </summary>
+    public Guid ConversationId { get; init; }
+}

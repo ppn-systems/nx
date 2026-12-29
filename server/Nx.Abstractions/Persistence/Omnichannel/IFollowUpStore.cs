@@ -53,7 +53,7 @@ public interface IFollowUpStore
 
     /// <summary>
     /// Finishes an open follow-up at <paramref name="version"/> and, with <paramref name="following"/>, makes the next one in
-    /// the same conversation and the same transaction. Nothing is written unless the status is <see cref="OpStatus.Ok"/>.
+    /// its conversation (or that of the finished one) and the same transaction. Nothing is written unless the status is <see cref="OpStatus.Ok"/>.
     /// </summary>
     Task<FollowUpWrite> FinishAsync(
         OrganizationId organizationId,
