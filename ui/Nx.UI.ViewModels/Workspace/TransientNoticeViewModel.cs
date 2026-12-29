@@ -5,31 +5,21 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
 
-/// <summary>Neutral, auto-clearing "too many requests" notice shown after a call was finally rate limited.</summary>
-public sealed partial class RateLimitBannerViewModel : ObservableObject, IDisposable
+/// <summary>Neutral notice that shows for a while and then hides itself.</summary>
+public sealed partial class TransientNoticeViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan s_noticeDuration = TimeSpan.FromSeconds(5);
 
-    private readonly IRateLimitWorkspaceSession? _source;
-    private readonly IUIDispatcher _dispatcher;
     private readonly TimeProvider _time;
     private CancellationTokenSource? _clear;
     private bool _disposed;
 
-    /// <summary>Initializes the banner and subscribes when <paramref name="session"/> reports rate limiting.</summary>
-    public RateLimitBannerViewModel(object session, IUIDispatcher dispatcher, TimeProvider time)
-    {
-        _dispatcher = dispatcher;
-        _time = time;
-        _source = session as IRateLimitWorkspaceSession;
-        _source?.RateLimited += this.OnRateLimited;
-    }
+    internal TransientNoticeViewModel(TimeProvider time) => _time = time;
 
-    /// <summary>True briefly after a call was finally rejected as rate limited.</summary>
+    /// <summary>True for a while after <see cref="Show"/>.</summary>
     [ObservableProperty]
     public partial bool IsVisible { get; set; }
 
@@ -37,23 +27,22 @@ public sealed partial class RateLimitBannerViewModel : ObservableObject, IDispos
     public void Dispose()
     {
         _disposed = true;
-        _source?.RateLimited -= this.OnRateLimited;
         this.Restart(null);
     }
 
-    private void OnRateLimited()
-        => _dispatcher.Post(() =>
+    /// <summary>Shows the notice for its full time again; must be called on the UI thread.</summary>
+    internal void Show()
+    {
+        if (_disposed)
         {
-            if (_disposed)
-            {
-                return;
-            }
+            return;
+        }
 
-            this.IsVisible = true;
-            CancellationTokenSource next = new();
-            this.Restart(next);
-            _ = this.ClearAfterDelayAsync(next.Token);
-        });
+        this.IsVisible = true;
+        CancellationTokenSource next = new();
+        this.Restart(next);
+        _ = this.ClearAfterDelayAsync(next.Token);
+    }
 
     private void Restart(CancellationTokenSource? next)
     {

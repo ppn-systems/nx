@@ -37,6 +37,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
+    private readonly IRateLimitWorkspaceSession? _rateLimited;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
     private readonly IFilePickerService _filePickerService;
@@ -95,6 +96,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
         this.RemovedRoomNotice = new(_time);
+        this.RateLimit = new(_time);
         this.StrangerMessages = new StrangerMessagesSetting(_session);
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
@@ -311,7 +313,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.MessageTimeline.RetryFailedMedia();
                 return _loader.LoadNetworkAsync(true, ct);
             });
-        _ = this.RateLimit;
+        _rateLimited = session as IRateLimitWorkspaceSession;
+        _rateLimited?.RateLimited += this.OnRateLimited;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
@@ -331,7 +334,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public WorkspaceNavigationViewModel Navigation { get; } = new();
 
     /// <summary>Gets the notice shown when the open room was taken away.</summary>
-    public RemovedRoomNoticeViewModel RemovedRoomNotice { get; }
+    public TransientNoticeViewModel RemovedRoomNotice { get; }
+
+    /// <summary>Gets the notice shown after a call was finally rejected as rate limited.</summary>
+    public TransientNoticeViewModel RateLimit { get; }
 
     /// <summary>The open room.</summary>
     public ActiveRoomViewModel Room { get; }
@@ -450,10 +456,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
         this.BrowseGroupsModal.CloseCommand.Execute(null);
+        // A search still pending or running must not ask the server, or show anything, after sign-out.
+        this.ConversationList.MessageSearch.Reset();
+        this.MessageTimeline.InChatSearch.Reset();
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();
-        _rateLimit?.Dispose();
+        _rateLimited?.RateLimited -= this.OnRateLimited;
+        this.RateLimit.Dispose();
         this.RemovedRoomNotice.Dispose();
         _roomEvents.Dispose();
         _omnichannelEvents.Dispose();
@@ -503,10 +513,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void RequestAvatar(Guid objectId, Action<byte[]> onReady)
         => _avatars.Request(objectId, onReady);
 
-    private RateLimitBannerViewModel? _rateLimit;
-
-    /// <summary>Gets the rate-limit notice child view model.</summary>
-    public RateLimitBannerViewModel RateLimit => _rateLimit ??= new(_session, _dispatcher, _time);
+    private void OnRateLimited() => _dispatcher.Post(this.RateLimit.Show);
 
     private ActionNotice? _actionBanner;
 

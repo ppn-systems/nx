@@ -5,7 +5,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,9 +28,6 @@ namespace Nx.UI.ViewModels.Shell;
 /// </summary>
 public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposable
 {
-    /// <summary>Interval for periodic background update checks while the app remains open.</summary>
-    public static readonly TimeSpan PeriodicUpdateCheckInterval = TimeSpan.FromHours(4);
-
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -48,9 +44,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly ShellToastRouter _toasts;
     private readonly EndedSessionNotice _endedSessions;
     private readonly IServerConnectionGateway _gateway;
-    private readonly IAppUpdateService _appUpdateService;
-    private readonly ITimer? _updateCheckTimer;
-    private DateTimeOffset _lastUpdateCheckAt;
     private bool _disposed;
 
     // Accounts the server ended whose scope is still closing: they count as remaining for one ending at the same time.
@@ -133,16 +126,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.RequiredPassword.PropertyChanged += this.OnRequiredPasswordChanged;
 
         IAppUpdateService effectiveUpdateService = appUpdateService ?? Nx.UI.Core.Updates.NullAppUpdateService.Instance;
-        _appUpdateService = effectiveUpdateService;
-        _lastUpdateCheckAt = _time.GetUtcNow();
-        if (!ReferenceEquals(_appUpdateService, Nx.UI.Core.Updates.NullAppUpdateService.Instance))
-        {
-            _updateCheckTimer = _time.CreateTimer(
-                _ => this.TriggerBackgroundUpdateCheck(),
-                null,
-                PeriodicUpdateCheckInterval,
-                PeriodicUpdateCheckInterval);
-        }
 
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
@@ -617,23 +600,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         if (isInFront)
         {
             _alerts?.Clear();
-            if (!ReferenceEquals(_appUpdateService, Nx.UI.Core.Updates.NullAppUpdateService.Instance)
-                && _time.GetUtcNow() - _lastUpdateCheckAt >= PeriodicUpdateCheckInterval)
-            {
-                this.TriggerBackgroundUpdateCheck();
-            }
+            this.Updates.CheckIfDue();
         }
-    }
-
-    private void TriggerBackgroundUpdateCheck()
-    {
-        if (_disposed || ReferenceEquals(_appUpdateService, Nx.UI.Core.Updates.NullAppUpdateService.Instance))
-        {
-            return;
-        }
-
-        _lastUpdateCheckAt = _time.GetUtcNow();
-        _ = _appUpdateService.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
     }
 
     /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>
@@ -889,6 +857,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _disposed = true;
+        this.Updates.Dispose();
         this.DropPushTarget();
         this.PrivacyNotice.PropertyChanged -= this.OnPrivacyNoticeChanged;
         this.RequiredPassword.PropertyChanged -= this.OnRequiredPasswordChanged;
@@ -901,11 +870,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         await _scopes.DisposeAllAsync().ConfigureAwait(true);
         await this.DisposeClosedAsync().ConfigureAwait(true);
         await this.ReleaseWaitingAsync(static _ => true).ConfigureAwait(true);
-
-        if (_updateCheckTimer is not null)
-        {
-            await _updateCheckTimer.DisposeAsync().ConfigureAwait(true);
-        }
 
         await _privacyGate.DisposeAsync().ConfigureAwait(true);
     }
