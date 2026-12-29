@@ -2,7 +2,7 @@
 # What .github/workflows/packages.yml decides, in one place so that it can be tested (scripts/release.test.sh).
 #
 #   release.sh plan      what a run builds, its version and whether that is a prerelease
-#   release.sh publish   puts the apps on the release of the version, then updates channel-stable
+#   release.sh publish   puts the apps on the release of the version, with the update manifests on an official one
 #   release.sh summary   writes the summary of the run
 #
 # Every command takes its values from the environment, as the workflow sets them, and runs at the repository root.
@@ -50,10 +50,22 @@ plan() {
     die "The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"
   fi
 
-  # The one answer to "is it a prerelease": for the release, the image tag latest and channel-stable.
+  # The one answer to "is it a prerelease": for the release, the image tag latest and the update manifests.
   prerelease=false
   if [ "$asked" = true ] || [[ "$version" == *-* ]]; then
     prerelease=true
+  fi
+
+  # A test build would replace the files under the official release and take Latest away from it.
+  if [ "$EVENT_NAME" != release ] && [ "$prerelease" = true ]; then
+    local state error
+    error="$(mktemp)"
+    if state="$(gh release view "$tag" --json isDraft,isPrerelease 2> "$error")"; then
+      [ "$(jq -r '.isDraft or .isPrerelease' <<<"$state")" = true ] ||
+        die "$tag is already an official release: use a new version, or untick prerelease to build it again"
+    else
+      grep -q "release not found" "$error" || die "Cannot read release $tag: $(cat "$error")"
+    fi
   fi
 
   if [ -n "$brand" ]; then
@@ -80,7 +92,8 @@ plan() {
 
 digest_of() { sha256sum "$1" | cut -d' ' -f1; }
 
-# Writes SHA256SUMS.txt over every file the release will hold: those uploaded now and those that stay.
+# Writes SHA256SUMS.txt over every app file the release will hold: those uploaded now and those that stay. The update
+# manifests are left out: they are written after it.
 # $1: the release as `gh release view` gave it, or empty. $2: the file to write. Then the files to upload.
 checksums() {
   local state="$1" target="$2" file name hash
@@ -103,7 +116,7 @@ checksums() {
       fi
     done <<<"$assets"
     while IFS= read -r name; do
-      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [ -n "${lines[$name]:-}" ]; then
+      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [[ "$name" == *-latest.json ]] || [ -n "${lines[$name]:-}" ]; then
         continue
       fi
       if [ -n "${listed[$name]:-}" ]; then
@@ -120,14 +133,14 @@ checksums() {
   done | LC_ALL=C sort -k2 > "$target"
 }
 
-# Nobody who updates an app is signed in: channel-stable must not name a file they cannot fetch.
+# Nobody who updates an app is signed in: a manifest must not name a file they cannot fetch.
 downloadable() {
   local file url
   for file in "$@"; do
     url="https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")"
     curl --fail --silent --show-error --location --range 0-0 --output /dev/null \
       --retry 5 --retry-delay 5 --retry-all-errors "$url" ||
-      die "$url cannot be downloaded without signing in: channel-stable is left as it is"
+      die "$url cannot be downloaded without signing in: no update manifest is published"
   done
 }
 
@@ -152,7 +165,7 @@ app_files() {
       gh release download "$TAG" --pattern "$name" --dir "$target" --clobber
       expected="$(awk -v name="$name" '$2 == name { print $1 }' "$sums")"
       [ "$(digest_of "$target/$name")" = "$expected" ] ||
-        die "$name on release $TAG does not match SHA256SUMS.txt: channel-stable is left as it is"
+        die "$name on release $TAG does not match SHA256SUMS.txt: no update manifest is published"
     done
   done
 }
@@ -165,32 +178,29 @@ app_name_of() {
   fi
 }
 
+# Apps read releases/latest/download/<brand>-latest.json, which GitHub serves from the newest official release.
 # $1: the directory with the app files of the version.
-update_channel() {
+publish_manifests() {
   local apps="$1"
-  local channel_dir="$work/channel-stable" brand app_name file key ext
-  local channel_files=() artifact_args
-  mkdir -p "$channel_dir"
+  local dir="$work/manifests" brand app_name file key ext
+  local manifests=() artifact_args
+  mkdir -p "$dir"
   if [ -n "${RELEASE_MANIFEST_SIGNING_KEY_PEM:-}" ]; then
     python3 -m pip install --quiet cryptography
   fi
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
     app_name="$(app_name_of "$brand")"
     artifact_args=()
-    # manifest key | name of the file after <App>-<version> | name on channel-stable after <App>
-    while IFS='|' read -r key ext evergreen; do
+    # manifest key | name of the file after <App>-<version>
+    while IFS='|' read -r key ext; do
       file="$apps/${app_name}-${VERSION}${ext}"
       [ -f "$file" ] || continue
       artifact_args+=(--artifact "${key}=${file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")")
-      if [ -n "$evergreen" ]; then
-        cp "$file" "$channel_dir/${app_name}${evergreen}"
-        channel_files+=("$channel_dir/${app_name}${evergreen}")
-      fi
     done <<'TARGETS'
-win-x64|-windows-x64.zip|
-win-x64-install|-Install.exe|-Install.exe
-win-x64-msi|-windows-x64.msi|.msi
-android-apk|-android.apk|-android.apk
+win-x64|-windows-x64.zip
+win-x64-install|-Install.exe
+win-x64-msi|-windows-x64.msi
+android-apk|-android.apk
 TARGETS
     if [ "${#artifact_args[@]}" -gt 0 ]; then
       python3 scripts/build-release-manifest.py --generate \
@@ -198,18 +208,13 @@ TARGETS
         --version "$VERSION" \
         --release-notes-url "https://github.com/${GH_REPO}/releases/tag/${TAG}" \
         "${artifact_args[@]}" \
-        --output "$channel_dir/${brand}-latest.json"
-      channel_files+=("$channel_dir/${brand}-latest.json")
+        --output "$dir/${brand}-latest.json"
+      manifests+=("$dir/${brand}-latest.json")
     fi
   done
 
-  [ "${#channel_files[@]}" -gt 0 ] || return 0
-  if gh release view channel-stable > /dev/null 2>&1; then
-    gh release upload channel-stable "${channel_files[@]}" --clobber
-  else
-    gh release create channel-stable "${channel_files[@]}" --title "Stable release channel" \
-      --notes "Automated release channel manifests and evergreen installers." --target "$GITHUB_SHA" --latest=false
-  fi
+  [ "${#manifests[@]}" -gt 0 ] || return 0
+  gh release upload "$TAG" "${manifests[@]}" --clobber
 }
 
 # The files of this run are from GITHUB_SHA. Says so when the tag of the release is already on another commit.
@@ -288,7 +293,7 @@ publish() {
   if [ "$PRERELEASE" != true ]; then
     app_files "$work/apps" "$state" "$sums" "${files[@]}"
     downloadable "$work/apps"/*
-    update_channel "$work/apps"
+    publish_manifests "$work/apps"
   fi
 }
 

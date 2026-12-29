@@ -144,8 +144,7 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
 
         foreach (GitHubReleaseItem release in releases)
         {
-            if (release.Draft
-                || string.Equals(release.TagName, "channel-stable", StringComparison.OrdinalIgnoreCase))
+            if (release.Draft)
             {
                 continue;
             }
