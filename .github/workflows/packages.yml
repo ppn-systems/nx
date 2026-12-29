@@ -8,38 +8,54 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Image version, without the leading v (e.g. 1.2.3)"
+        description: "Version, with or without v (e.g. 1.2.3 or 1.2.3-rc.1)"
         required: true
         type: string
-      build:
-        description: "What to build: server = every image, apps = android and windows"
-        required: true
-        default: all
+      server:
+        description: "Server: every image"
+        default: true
+        type: boolean
+      android:
+        description: "Android app"
+        default: true
+        type: boolean
+      windows:
+        description: "Windows app"
+        default: true
+        type: boolean
+      prerelease:
+        description: "Prerelease (always one when the version has a -)"
+        default: false
+        type: boolean
+      brand:
+        description: "Client brand slug under brands/ (empty = every brand; e.g. sto)"
+        required: false
+        default: ""
+        type: string
+      image:
+        description: "One single image; when set, only that image is built"
+        default: none
         type: choice
         options:
-          - all
-          - server
-          - apps
-          - android
-          - windows
+          - none
           - host
           - sidecar
           - connector-zalo
           - connector-messenger
           - fcm
           - db-backup
-      brand:
-        description: "Client brand slug under brands/ (empty or nx = default Nx; e.g. sto)"
-        required: false
-        default: ""
-        type: string
+
+# One run at a time for a version, never cancelled half way.
+concurrency:
+  group: packages-${{ github.event.release.tag_name || (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
   # Single source of truth for the image matrix. Adding a service = one line here,
-  # one in the list above and its deploy/docker/<name>.Dockerfile.
+  # one in the list `image` above and its deploy/docker/<name>.Dockerfile.
   ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger","fcm","db-backup"]'
 
 jobs:
@@ -49,6 +65,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
       matrix: ${{ steps.plan.outputs.matrix }}
       android: ${{ steps.plan.outputs.android }}
       windows: ${{ steps.plan.outputs.windows }}
@@ -60,66 +78,21 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             brands
+            scripts
 
       - id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_BUILD: ${{ inputs.build }}
+          INPUT_SERVER: ${{ inputs.server }}
+          INPUT_ANDROID: ${{ inputs.android }}
+          INPUT_WINDOWS: ${{ inputs.windows }}
+          INPUT_IMAGE: ${{ inputs.image }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
           INPUT_BRAND: ${{ inputs.brand }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "release" ]; then
-            version="${RELEASE_TAG#v}"
-            build="all"
-            brand=""
-          else
-            version="${INPUT_VERSION#v}"
-            build="$INPUT_BUILD"
-            brand="$(printf '%s' "${INPUT_BRAND:-}" | tr '[:upper:]' '[:lower:]')"
-          fi
-          if [[ ! "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]]; then
-            echo "::error::Invalid version '$version'"; exit 1
-          fi
-          if [[ ! "$brand" =~ ^([a-z0-9]+(-[a-z0-9]+)*)?$ ]]; then
-            echo "::error::Invalid brand '$brand'"; exit 1
-          fi
-          matrix='[]' android=false windows=false
-          case "$build" in
-            all) matrix="$ALL_SERVICES" android=true windows=true ;;
-            server) matrix="$ALL_SERVICES" ;;
-            apps) android=true windows=true ;;
-            android) android=true ;;
-            windows) windows=true ;;
-            *)
-              matrix="$(jq -c --arg s "$build" 'map(select(. == $s))' <<<"$ALL_SERVICES")"
-              if [ "$matrix" = '[]' ]; then
-                echo "::error::Nothing is called '$build'"; exit 1
-              fi
-              ;;
-          esac
-          # The Windows program carries its version, and .NET takes no other form. Said here, before anything is published.
-          if [ "$windows" = true ] && [[ ! "$version" =~ ^[0-9]{1,4}(\.[0-9]{1,4}){1,3}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "::error::The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"; exit 1
-          fi
-          if [ -n "$brand" ]; then
-            brands_matrix="$(jq -cn --arg b "$brand" '[$b]')"
-          else
-            brands_list=("nx")
-            for bjson in brands/*/brand.json; do
-              [ -f "$bjson" ] || continue
-              bslug="$(basename "$(dirname "$bjson")")"
-              [ "$bslug" = "nx" ] || brands_list+=("$bslug")
-            done
-            brands_matrix="$(printf '%s\n' "${brands_list[@]}" | jq -R . | jq -cs .)"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "android=$android" >> "$GITHUB_OUTPUT"
-          echo "windows=$windows" >> "$GITHUB_OUTPUT"
-          echo "brand=$brand" >> "$GITHUB_OUTPUT"
-          echo "brands_matrix=$brands_matrix" >> "$GITHUB_OUTPUT"
+        run: bash scripts/release.sh plan
 
   build:
     name: Image ${{ matrix.service }}
@@ -153,8 +126,7 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           SERVICE: ${{ matrix.service }}
           OWNER: ${{ github.repository_owner }}
-          EVENT_NAME: ${{ github.event_name }}
-          PRERELEASE: ${{ github.event.release.prerelease }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -164,7 +136,7 @@ jobs:
             echo "tags<<EOF"
             echo "$image:$VERSION"
             echo "$image:sha-${SHA:0:12}"
-            if [ "$EVENT_NAME" = "release" ] && [ "$PRERELEASE" != "true" ]; then
+            if [ "$PRERELEASE" != "true" ]; then
               echo "$image:latest"
             fi
             echo "EOF"
@@ -458,17 +430,41 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # One job for all brands and both apps, so that two of them never create the same release.
-  app-release:
-    name: Apps on the release
-    needs: [plan, android, windows]
-    if: ${{ !cancelled() && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) && (needs.android.outputs.built == 'true' && needs.android.result == 'success' || needs.windows.result == 'success') }}
+  # The notes of a release that a run by hand creates: the same configuration as the draft on master, for the changes
+  # since the highest published version. A dry run: nothing is written, so the job needs no right to write.
+  notes:
+    name: Release notes
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && (needs.plan.outputs.android == 'true' || needs.plan.outputs.windows == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency:
-      group: app-release-${{ needs.plan.outputs.version }}
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      body: ${{ steps.draft.outputs.body }}
+    steps:
+      - id: draft
+        uses: release-drafter/release-drafter@a8c0645c9a394340fc4c35b945a4c5d227fd82da # v8.1.0
+        with:
+          dry-run: true
+          version: ${{ needs.plan.outputs.version }}
+          tag: ${{ needs.plan.outputs.tag }}
+          name: ${{ needs.plan.outputs.tag }}
+          commitish: ${{ github.sha }}
+
+  # One job for all brands and both apps, so that two of them never create the same release. It runs also when an app
+  # failed, to say that nothing is released then.
+  app-release:
+    name: Apps on the release
+    needs: [plan, notes, android, windows]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.android == 'true' || needs.plan.outputs.windows == 'true') && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      files: ${{ steps.publish.outputs.files }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -481,83 +477,49 @@ jobs:
           path: ${{ runner.temp }}/files
 
       - name: Put them on the release and update channel-stable manifests
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           BRANDS_MATRIX: ${{ needs.plan.outputs.brands_matrix }}
-          PRERELEASE: ${{ github.event.release.prerelease }}
-          TAG: ${{ github.event.release.tag_name || format('v{0}', needs.plan.outputs.version) }}
+          ANDROID: ${{ needs.plan.outputs.android }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          ANDROID_BUILT: ${{ needs.android.outputs.built }}
+          WINDOWS: ${{ needs.plan.outputs.windows }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+          NOTES: ${{ needs.notes.outputs.body }}
+          FILES_DIR: ${{ runner.temp }}/files
           RELEASE_MANIFEST_SIGNING_KEY_PEM: ${{ secrets.RELEASE_MANIFEST_SIGNING_KEY_PEM }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip "$RUNNER_TEMP"/files/*-Install.exe "$RUNNER_TEMP"/files/*.msi)
-          [ "${#files[@]}" -gt 0 ] || { echo "::error::No release files found in $RUNNER_TEMP/files"; exit 1; }
-          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
-            gh release upload "$TAG" "${files[@]}" --clobber
-            if [ "$draft" = true ]; then
-              echo "::warning::Release $TAG is a draft: nobody without write access sees the files until it is published"
-            fi
-          else
-            gh release create "$TAG" "${files[@]}" --title "$TAG" --prerelease --target "$GITHUB_SHA" --generate-notes
-          fi
+        run: bash scripts/release.sh publish
 
-          if [ "$PRERELEASE" != "true" ] && [[ "$VERSION" != *-* ]]; then
-            python3 -m pip install --quiet cryptography
-            channel_dir="$RUNNER_TEMP/channel-stable"
-            mkdir -p "$channel_dir"
-            channel_files=()
-            for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
-              app_name="Nx"
-              if [ "$brand" != "nx" ]; then
-                app_name="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "brands/$brand/brand.props")"
-              fi
-              artifact_args=()
-              win_zip="$RUNNER_TEMP/files/${app_name}-${VERSION}-windows-x64.zip"
-              win_install="$RUNNER_TEMP/files/${app_name}-${VERSION}-Install.exe"
-              win_msi="$RUNNER_TEMP/files/${app_name}-${VERSION}-windows-x64.msi"
-              apk_file="$RUNNER_TEMP/files/${app_name}-${VERSION}-android.apk"
-              if [ -f "$win_zip" ]; then
-                artifact_args+=(--artifact "win-x64=${win_zip}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_zip")")
-              fi
-              if [ -f "$win_install" ]; then
-                artifact_args+=(--artifact "win-x64-install=${win_install}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_install")")
-                evergreen_install="$channel_dir/${app_name}-Install.exe"
-                cp "$win_install" "$evergreen_install"
-                channel_files+=("$evergreen_install")
-              fi
-              if [ -f "$win_msi" ]; then
-                artifact_args+=(--artifact "win-x64-msi=${win_msi}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_msi")")
-                evergreen_msi="$channel_dir/${app_name}.msi"
-                cp "$win_msi" "$evergreen_msi"
-                channel_files+=("$evergreen_msi")
-              fi
-              if [ -f "$apk_file" ]; then
-                artifact_args+=(--artifact "android-apk=${apk_file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$apk_file")")
-                evergreen_apk="$channel_dir/${app_name}-android.apk"
-                cp "$apk_file" "$evergreen_apk"
-                channel_files+=("$evergreen_apk")
-              fi
-              if [ "${#artifact_args[@]}" -gt 0 ]; then
-                manifest_out="$channel_dir/${brand}-latest.json"
-                python3 scripts/build-release-manifest.py --generate \
-                  --brand "$brand" \
-                  --version "$VERSION" \
-                  --release-notes-url "https://github.com/${GH_REPO}/releases/tag/${TAG}" \
-                  "${artifact_args[@]}" \
-                  --output "$manifest_out"
-                channel_files+=("$manifest_out")
-              fi
-            done
-            if [ "${#channel_files[@]}" -gt 0 ]; then
-              if gh release view channel-stable > /dev/null 2>&1; then
-                gh release upload channel-stable "${channel_files[@]}" --clobber
-              else
-                gh release create channel-stable "${channel_files[@]}" --title "Stable release channel" --notes "Automated release channel manifests and evergreen installers." --target "$GITHUB_SHA"
-              fi
-            fi
-          fi
+  summary:
+    name: Summary
+    needs: [plan, build, android, windows, app-release]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+
+      - name: Write the summary of the run
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+          IMAGES_RESULT: ${{ needs.build.result }}
+          APPS_RESULT: ${{ needs.app-release.result }}
+          FILES: ${{ needs.app-release.outputs.files }}
+          OWNER: ${{ github.repository_owner }}
+        run: bash scripts/release.sh summary
 
   deploy-staging:
     name: Deploy staging
