@@ -10,6 +10,7 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Customers;
 using Nx.Application.Omnichannel.Reports;
 using Nx.Application.Push;
@@ -194,7 +195,8 @@ internal static class PostgresHost
                     loggerFactory),
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
                 careReportService: new CareReportService(stores.Members, new PostgresCareReportStore(dataSource)),
-                customerListService: new CustomerListService(new PostgresCustomerListStore(dataSource), stores.Members, TimeProvider.System));
+                customerListService: new CustomerListService(new PostgresCustomerListStore(dataSource), stores.Members, TimeProvider.System),
+                inboxFilterService: new InboxFilterService(new PostgresInboxFilterStore(dataSource), new CallerAccessGuard(stores.Members, stores.Omnichannel.Conversations)));
 
             openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);
 
