@@ -110,10 +110,11 @@ public sealed class SocketSessionQrLoginTests
             QrImagePngBase64 = "iVBORw0KGgo=",
             ExpiresAtUnixMs = 1_700_000_180_000,
             DisplayName = "Zalo B",
+            Failure = QrLoginFailure.SessionNotConfirmed,
         };
         using QrLoginUpdatedEvent rc = QrLoginUpdatedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
-            new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, "Zalo B"),
+            new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, "Zalo B", QrLoginFailure.SessionNotConfirmed),
             ChannelAccountSocketClient.CopyQrLogin(rc));
     }
 

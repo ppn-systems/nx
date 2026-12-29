@@ -21,4 +21,4 @@ public sealed record QrLoginSnapshot(
     string QrImagePngBase64,
     long ExpiresAtUnixMs,
     string DisplayName,
-    bool ProxyUnavailable = false);
+    QrLoginFailure Failure = QrLoginFailure.None);

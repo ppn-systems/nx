@@ -25,6 +25,7 @@ using Nx.Infrastructure.Security;
 using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -205,6 +206,23 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _factory.DidNotReceiveWithAnyArgs().Create(default);
         Assert.Empty(server.Requests);
         this.AssertNoProxyDetail();
+    }
+
+    [Theory]
+    [InlineData(true, "provider_unreachable")]
+    [InlineData(false, "proxy_unavailable")]
+    public async Task QrSignInThatGetsAServerError_BlamesTheProxyOnlyWhenItIsBroken(bool works, string reason)
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, works ? server.Port : ProxyTestKit.ClosedPort(), _credentials));
+        using IZaloClient client = Substitute.For<IZaloClient>();
+        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ZaloQrSession>(new ZaloApiException("x", null) { HttpStatus = 502 }));
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(client);
+
+        await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(null, _proxyId), default).ConfigureAwait(true);
+
+        Assert.Contains(reason, _results[^1].Json, StringComparison.Ordinal);
     }
 
     [Fact]

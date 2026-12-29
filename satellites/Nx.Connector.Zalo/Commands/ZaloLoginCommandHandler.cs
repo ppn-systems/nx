@@ -154,7 +154,7 @@ internal sealed class ZaloLoginCommandHandler
                         // The library does not tell a broken proxy from a refusal: look at the proxy itself.
                         string? cause = state.Status == ZaloLoginStatus.Failed && proxy is not null && !await IsWorkingAsync(proxy, cts.Token).ConfigureAwait(false)
                             ? ZaloProxyUnavailableException.Reason
-                            : null;
+                            : ZaloSignInReason.Of(state.Failure);
                         await _results.FinishAsync(
                             command,
                             ConnectorCommandState.Failed,
@@ -169,7 +169,7 @@ internal sealed class ZaloLoginCommandHandler
         }
         catch (ProviderCallTimedOutException)
         {
-            await this.FinishFailedAsync(command, proxy is not null && !await IsWorkingAsync(proxy, ct).ConfigureAwait(false) ? ZaloProxyUnavailableException.Reason : "login_failed").ConfigureAwait(false);
+            await this.FinishFailedAsync(command, proxy is not null && !await IsWorkingAsync(proxy, ct).ConfigureAwait(false) ? ZaloProxyUnavailableException.Reason : ZaloSignInReason.Unreachable).ConfigureAwait(false);
         }
         catch (ZaloProxyUnavailableException)
         {
@@ -179,6 +179,13 @@ internal sealed class ZaloLoginCommandHandler
         {
             _logger.ProxyLoginFailed(ErrorDescription.Of(ex), command.Id);
             await this.FinishFailedAsync(command, ZaloProxyUnavailableException.Reason).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!cts.IsCancellationRequested && !progress.Stored && ZaloSignInReason.Of(ex) is { } reason)
+        {
+            // Before anything was stored, the provider or the way to it ended the sign-in. Codes and type names only.
+            ZaloApiException? answer = ex as ZaloApiException;
+            _logger.LoginRefused(command.Id, ZaloLoginStatus.Failed, null, answer?.Code, answer?.HttpStatus, ex.GetType().Name);
+            await this.FinishFailedAsync(command, proxy is not null && !await IsWorkingAsync(proxy, ct).ConfigureAwait(false) ? ZaloProxyUnavailableException.Reason : reason).ConfigureAwait(false);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
@@ -319,7 +326,9 @@ internal sealed class ZaloLoginCommandHandler
             && !(through is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)))
         {
             _results.ReportProviderFailure(command, ex);
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
+
+            // A refusal means that the session cannot be used; no answer says nothing about the session.
+            await this.FinishFailedAsync(command, ZaloSignInReason.Of(ex) == ZaloSignInReason.Unreachable ? ZaloSignInReason.Unreachable : "login_failed").ConfigureAwait(false);
             return null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && assigned is not null && ZaloProxyUnavailableException.IsTransportFailure(ex))
