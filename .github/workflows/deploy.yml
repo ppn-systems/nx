@@ -1,6 +1,6 @@
 name: Deploy
 
-# staging: called automatically by packages.yml after a release is published.
+# staging: called automatically by images.yml after a release is published.
 # production: run by hand; the GitHub Environment's required reviewers gate it.
 # every other choice: a customer's own server, by hand, with the production rules (docs/deploy/brand-server.md).
 run-name: Deploy ${{ inputs.target }} ${{ inputs.version }}

@@ -62,16 +62,15 @@ public sealed partial class AndroidReleaseBuildTests
             Switches("run: |\n  # PublishTrimmed=false in a comment\n  dotnet publish -p:PublishTrimmed=false\n  RunAOTCompilation: false\n"));
 
     [Fact]
-    public void TheApkIsSignedOnlyAfterItStartedInAnEmulator()
+    public void TheApkIsReleasedOnlyAfterItStartedInAnEmulator()
     {
         string packages = Workflow("packages.yml");
         string check = Job(packages, "android-check");
+        string release = Job(packages, "app-release");
 
-        string android = Job(packages, "android");
-
-        Assert.Contains("\n    needs: [plan, android-check]\n", android, StringComparison.Ordinal);
-        // No status function (always, cancelled, failure): with one the job would sign after a failed check.
-        Assert.Contains("\n    if: needs.plan.outputs.android == 'true'\n", android, StringComparison.Ordinal);
+        // The signed file is built beside the check. scripts/release.test.sh shows that a failed check releases nothing.
+        Assert.Contains("\n    needs: [plan, notes, android-check, android, windows]\n", release, StringComparison.Ordinal);
+        Assert.Contains("ANDROID_CHECK_RESULT: ${{ needs.android-check.result }}\n", release, StringComparison.Ordinal);
         AssertRunsTheCheckAndKeepsItsResult(check, "${NX_CHECK_PACKAGE}");
         Assert.DoesNotContain(": write", check, StringComparison.Ordinal);
         Assert.Contains("permissions:\n      contents: read\n", check, StringComparison.Ordinal);
