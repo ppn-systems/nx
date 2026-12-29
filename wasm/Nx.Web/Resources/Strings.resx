@@ -1274,6 +1274,8 @@
   <data name="Audit_Sentence_75" xml:space="preserve"><value>đã xóa lịch sử một cuộc trò chuyện cho mọi người</value></data>
   <data name="Audit_Name_76" xml:space="preserve"><value>Giải tán nhóm chat</value></data>
   <data name="Audit_Sentence_76" xml:space="preserve"><value>đã giải tán một nhóm chat</value></data>
+  <data name="Audit_Name_77" xml:space="preserve"><value>Đổi các bước bán hàng</value></data>
+  <data name="Audit_Sentence_77" xml:space="preserve"><value>đã đổi các bước bán hàng</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>

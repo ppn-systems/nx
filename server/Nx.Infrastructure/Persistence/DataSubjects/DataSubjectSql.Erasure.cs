@@ -176,6 +176,16 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2);
         """;
 
+    // The need is what the customer said; the step, the amount, the outcome and the times stay for the figures. The version
+    // moves so that a form opened before the erasure cannot write the need back.
+    internal const string ScrubContactDeals = """
+        UPDATE omni_deal
+        SET need = '', version = version + 1
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND need <> '';
+        """;
+
     // Provider user ids and thread ids of the contact (and contacts merged into it) that are not yet tombstoned; read before they are replaced.
     internal const string ListContactProviderIds = """
         SELECT i.provider_user_id

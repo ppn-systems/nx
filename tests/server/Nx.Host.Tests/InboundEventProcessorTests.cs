@@ -396,7 +396,7 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, this._logger),
             this._logger,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this._logger, this._routing, this._inbox),
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, Substitute.For<IDealRealtimeNotifier>(), this._logger, this._routing, this._inbox),
             InboundRetryPolicy.Default);
 
     private static string Payload(int version, string msgType)
@@ -421,7 +421,7 @@ public sealed class InboundEventProcessorTests
             this._events,
             new InboundEventApplier(this._inboundMessages, this._media, TimeProvider.System, NullLogger.Instance),
             NullLogger.Instance,
-            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>()),
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, Substitute.For<IDealRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>()),
             InboundRetryPolicy.Default);
 }
 

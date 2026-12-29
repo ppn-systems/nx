@@ -1274,6 +1274,8 @@
   <data name="Audit_Sentence_75" xml:space="preserve"><value>cleared the history of a conversation for everybody</value></data>
   <data name="Audit_Name_76" xml:space="preserve"><value>Room dissolved</value></data>
   <data name="Audit_Sentence_76" xml:space="preserve"><value>dissolved a room</value></data>
+  <data name="Audit_Name_77" xml:space="preserve"><value>Sales steps changed</value></data>
+  <data name="Audit_Sentence_77" xml:space="preserve"><value>changed the sales steps</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Reason</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Over the device limit</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Shortest password</value></data>

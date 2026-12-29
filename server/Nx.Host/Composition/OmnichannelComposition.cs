@@ -11,6 +11,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Omnichannel;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Friends;
@@ -253,6 +254,28 @@ internal static class OmnichannelComposition
             loggerFactory.CreateLogger<TagService>());
     }
 
+    /// <summary>Creates the deal service.</summary>
+    internal static DealService CreateDealService(
+        IDealStore deals,
+        IDealStageStore stages,
+        IInboxQueryStore inbox,
+        IMemberDirectoryReader members,
+        IDealRealtimeNotifier realtime,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        return new DealService(
+            deals,
+            stages,
+            inbox,
+            members,
+            realtime,
+            time,
+            loggerFactory.CreateLogger<DealService>());
+    }
+
     /// <summary>Creates the quick-reply service.</summary>
     internal static QuickReplyService CreateQuickReplyService(
         OmnichannelStores stores,
@@ -280,6 +303,7 @@ internal static class OmnichannelComposition
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
+        IDealRealtimeNotifier deals,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
@@ -289,6 +313,7 @@ internal static class OmnichannelComposition
             inbox,
             members,
             realtime,
+            deals,
             time,
             loggerFactory.CreateLogger<InboxService>());
     }
