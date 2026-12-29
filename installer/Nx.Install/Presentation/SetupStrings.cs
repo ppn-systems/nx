@@ -53,7 +53,13 @@ internal sealed class SetupStrings(bool vietnamese, string product)
 
     internal string StartMenuShortcut => this.Pick("Tạo lối tắt trong menu Start", "Create a Start menu shortcut");
 
-    internal string Terms => this.Pick("Điều khoản sử dụng bằng tiếng Anh", "Terms of use and privacy");
+    internal string Agreement => this.Pick("Khi cài đặt, bạn đồng ý với ", "By installing you agree to the ");
+
+    internal string Terms => this.Pick("Điều khoản sử dụng.", "Terms of use.");
+
+    internal string VersionLine(string version) => version.Length == 0 ? string.Empty : $"{this.Version} {version.TrimStart('v', 'V')}";
+
+    internal string CannotOpen(string detail) => this.Pick("Không mở được cửa sổ cài đặt: ", "The setup window cannot open: ") + detail;
 
     internal string Refused => this.Pick("Bạn đã từ chối quyền quản trị.", "Administrator permission was refused.");
 

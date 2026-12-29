@@ -156,6 +156,10 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
 
     public void RemoveUserEntry(string brandSlug) => this.Calls.Add($"remove user entry {brandSlug}");
 
+    public string? GetSetupLanguage(string brandSlug) => null;
+
+    public void SetSetupLanguage(string brandSlug, string? language) => this.Calls.Add($"setup language {language ?? "forgotten"}");
+
     public void SetShortcuts(string displayName, string targetExePath, string installDir, string appUserModelId, bool startMenu, bool desktop) =>
         this.Calls.Add($"shortcuts {targetExePath} menu={startMenu} desktop={desktop}");
 

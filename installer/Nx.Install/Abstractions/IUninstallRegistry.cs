@@ -31,4 +31,10 @@ public interface IUninstallRegistry
 
     /// <summary>Removes the current user's entry.</summary>
     void RemoveUserEntry(string brandSlug);
+
+    /// <summary>The setup language the current user keeps, <c>vi</c> or <c>en</c>, else <see langword="null"/>.</summary>
+    string? GetSetupLanguage(string brandSlug);
+
+    /// <summary>Keeps the current user's setup language; <see langword="null"/> forgets it.</summary>
+    void SetSetupLanguage(string brandSlug, string? language);
 }

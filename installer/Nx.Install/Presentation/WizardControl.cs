@@ -36,6 +36,9 @@ internal sealed record WizardControl(int Id, ControlKind Kind, string Text, Box 
 
     internal double Value { get; init; }
 
+    /// <summary>Plain words painted before a link's own, on the same line.</summary>
+    internal string Prefix { get; init; } = string.Empty;
+
     internal bool Focusable => this.Enabled
         && this.Kind is ControlKind.Radio or ControlKind.Combo or ControlKind.Button or ControlKind.Check or ControlKind.Link;
 }

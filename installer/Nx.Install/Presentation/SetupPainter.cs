@@ -30,6 +30,18 @@ internal readonly struct SetupPainter(nint hdc, uint dpi, SetupTheme theme)
         _ = DeleteObject(font);
     }
 
+    // The width of one line, in logical units.
+    private unsafe int Measure(string text, int size, int weight)
+    {
+        nint font = CreateFontW(-this.Scale(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        nint previous = SelectObject(hdc, font);
+        RECT area = default;
+        _ = DrawTextW(hdc, text, -1, &area, DtCalcRect | DtSingleLine | DtNoPrefix);
+        _ = SelectObject(hdc, previous);
+        _ = DeleteObject(font);
+        return (int)Math.Ceiling(area.right * 96.0 / dpi);
+    }
+
     internal void Draw(WizardControl control, bool focused)
     {
         Box box = control.Bounds;
@@ -99,7 +111,13 @@ internal readonly struct SetupPainter(nint hdc, uint dpi, SetupTheme theme)
 
                 break;
             case ControlKind.Link:
-                this.Text(control.Text, box, 13, 600, theme.Accent, DtVCenter | DtSingleLine | DtEndEllipsis);
+                int before = control.Prefix.Length == 0 ? 0 : this.Measure(control.Prefix, 13, 400);
+                if (before > 0)
+                {
+                    this.Text(control.Prefix, box, 13, 400, theme.Ink, DtVCenter | DtSingleLine);
+                }
+
+                this.Text(control.Text, box with { X = box.X + before, Width = box.Width - before }, 13, 600, theme.Accent, DtVCenter | DtSingleLine | DtEndEllipsis);
                 if (focused)
                 {
                     this.Ring(box);

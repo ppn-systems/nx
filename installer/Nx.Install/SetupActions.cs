@@ -62,6 +62,15 @@ internal sealed class SetupActions(
         }
     }
 
+    public bool? StoredLanguageIsVietnamese() => registry.GetSetupLanguage(brand.Slug) switch
+    {
+        "vi" => true,
+        "en" => false,
+        _ => null,
+    };
+
+    public void StoreLanguage(bool vietnamese) => registry.SetSetupLanguage(brand.Slug, vietnamese ? "vi" : "en");
+
     public void Launch()
     {
         // After an update that did not happen, the app may still be the earlier per-user one.

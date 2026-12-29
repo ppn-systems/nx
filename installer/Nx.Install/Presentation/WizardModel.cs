@@ -88,6 +88,7 @@ internal sealed class WizardModel
     private bool _deleteData;
     private int _selected;
     private string _installedVersion = string.Empty;
+    private string _runningVersion = string.Empty;
 
     internal WizardModel(
         BrandInstallProfile brand,
@@ -136,7 +137,9 @@ internal sealed class WizardModel
     {
         SetupStep.Language => _strings.LanguageSubtitle,
         SetupStep.Options => _strings.OptionsSubtitle,
-        SetupStep.Installing or SetupStep.Finish or SetupStep.Confirm or SetupStep.Removing or SetupStep.Removed or _ => _brand.DisplayName,
+        SetupStep.Installing => _strings.VersionLine(_runningVersion),
+        SetupStep.Confirm or SetupStep.Removing => _strings.VersionLine(_installedVersion),
+        SetupStep.Finish or SetupStep.Removed or _ => string.Empty,
     };
 
     internal IReadOnlyList<WizardControl> Controls => this.Step switch
@@ -153,6 +156,14 @@ internal sealed class WizardModel
     internal void Start()
     {
         _installedVersion = _actions.InstalledVersion() ?? string.Empty;
+
+        // An update and an uninstallation speak the language chosen at installation; a new setup follows Windows.
+        if ((this.IsUpdate || this.IsUninstall) && _actions.StoredLanguageIsVietnamese() is { } stored)
+        {
+            _vietnamese = stored;
+            _strings = new SetupStrings(stored, _brand.DisplayName);
+        }
+
         if (this.IsUpdate)
         {
             this.Run(_command);
@@ -353,6 +364,7 @@ internal sealed class WizardModel
         _failure = null;
         _refused = false;
         _asking = false;
+        _runningVersion = command.TargetVersion ?? string.Empty;
         _progress = new InstallProgress(this.IsUninstall ? InstallStage.Removing : InstallStage.Checking, 0);
         this.GoTo(this.IsUninstall ? SetupStep.Removing : SetupStep.Installing, this.IsUninstall ? 0 : Cancel);
 
@@ -415,6 +427,7 @@ internal sealed class WizardModel
         else
         {
             _installedVersion = command.TargetVersion ?? string.Empty;
+            _actions.StoreLanguage(_vietnamese);
             this.GoTo(SetupStep.Finish, Primary);
         }
     }
@@ -565,7 +578,7 @@ internal sealed class WizardModel
         controls.Add(new(Label, ControlKind.Note, _strings.Folder(_installDirectory), new Box(Margin, 202, Content, 20)));
         controls.Add(new(Desktop, ControlKind.Check, _strings.DesktopShortcut, new Box(Margin, 232, Content, 32)) { Checked = _desktop });
         controls.Add(new(StartMenu, ControlKind.Check, _strings.StartMenuShortcut, new Box(Margin, 270, Content, 32)) { Checked = _startMenu });
-        controls.Add(new(Terms, ControlKind.Link, _strings.Terms, new Box(Margin, 316, 300, 24)));
+        controls.Add(new(Terms, ControlKind.Link, _strings.Terms, new Box(Margin, 316, Content, 24)) { Prefix = _strings.Agreement });
         if (_refused)
         {
             controls.Add(new(Label, ControlKind.Warning, _strings.Refused, new Box(Margin, 350, Content, 24)));

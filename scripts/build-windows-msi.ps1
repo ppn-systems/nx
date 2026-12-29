@@ -55,6 +55,30 @@ function ConvertTo-RtfText {
     return $rtf.ToString()
 }
 
+# The two pictures of the MSI's pages, drawn here from the brand's colour and icon: the side panel of the first and
+# last page, and the strip above the others. The dialog writes its black text on the white part.
+function Write-MsiBitmap {
+    param([string]$Path, [int]$Width, [int]$Height, [string]$Color, [int]$PanelWidth, [string]$IconPath, [int]$IconSize, [int]$IconX, [int]$IconY)
+
+    $bitmap = [System.Drawing.Bitmap]::new($Width, $Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.Clear([System.Drawing.Color]::White)
+    if ($PanelWidth -gt 0) {
+        $brush = [System.Drawing.SolidBrush]::new([System.Drawing.ColorTranslator]::FromHtml($Color))
+        $graphics.FillRectangle($brush, 0, 0, $PanelWidth, $Height)
+        $brush.Dispose()
+    }
+    $icon = [System.Drawing.Icon]::new($IconPath, $IconSize, $IconSize)
+    $picture = $icon.ToBitmap()
+    $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $graphics.DrawImage($picture, $IconX, $IconY, $IconSize, $IconSize)
+    $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Bmp)
+    $picture.Dispose()
+    $icon.Dispose()
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $normalizedBrand = if ([string]::IsNullOrWhiteSpace($Brand)) { "nx" } else { $Brand.Trim().ToLowerInvariant() }
 if ($normalizedBrand -eq "sto-phuong-dong") { $normalizedBrand = "sto" }
@@ -65,6 +89,8 @@ $storageCompany = "PPNSystems"
 $storageProduct = "Nx"
 $assemblyName = "Nx"
 $iconPath = Join-Path $repoRoot "docs\assets\logo.ico"
+[xml]$sharedXml = Get-Content (Join-Path $repoRoot "brands\Brand.props")
+$themeColor = ($sharedXml.SelectNodes('//BrandThemeColor') | Select-Object -First 1).InnerText
 
 if ($normalizedBrand -ne "nx") {
     $propsPath = Join-Path $repoRoot "brands\$normalizedBrand\brand.props"
@@ -80,6 +106,7 @@ if ($normalizedBrand -ne "nx") {
     $manufacturer = if ($storageCompany -eq "PPNSystems") { "PPN Systems" } else { $storageCompany }
     $assemblyName = $pg.BrandAssemblyName
     $iconPath = Join-Path $repoRoot "brands\$normalizedBrand\desktop\logo.ico"
+    $themeColor = $pg.BrandThemeColor
 }
 
 if (-not (Test-Path $iconPath)) {
@@ -123,6 +150,13 @@ $terms = (Get-Content $termsPath -Raw -Encoding UTF8).
 $licenseRtfPath = Join-Path ([System.IO.Path]::GetTempPath()) ("nx-license-" + [Guid]::NewGuid().ToString("N") + ".rtf")
 [System.IO.File]::WriteAllText($licenseRtfPath, (ConvertTo-RtfText -Markup $terms), [System.Text.Encoding]::ASCII)
 
+Add-Type -AssemblyName System.Drawing
+$bitmapStem = Join-Path ([System.IO.Path]::GetTempPath()) ("nx-msi-" + [Guid]::NewGuid().ToString("N"))
+$dialogBitmapPath = "$bitmapStem-dialog.bmp"
+$bannerBitmapPath = "$bitmapStem-banner.bmp"
+Write-MsiBitmap -Path $dialogBitmapPath -Width 493 -Height 312 -Color $themeColor -PanelWidth 164 -IconPath $iconPath -IconSize 96 -IconX 34 -IconY 40
+Write-MsiBitmap -Path $bannerBitmapPath -Width 493 -Height 58 -Color $themeColor -PanelWidth 0 -IconPath $iconPath -IconSize 48 -IconX 436 -IconY 5
+
 $extList = wix extension list --global 2>$null
 if (-not ($extList -match 'WixToolset\.UI\.wixext')) {
     wix extension add --global WixToolset.UI.wixext/5.0.2
@@ -142,9 +176,11 @@ try {
         -d IconPath="$iconPath" `
         -d InstallerPath="$installerPath" `
         -d LicenseRtfPath="$licenseRtfPath" `
+        -d DialogBitmapPath="$dialogBitmapPath" `
+        -d BannerBitmapPath="$bannerBitmapPath" `
         -o $OutputMsi
 } finally {
-    Remove-Item $licenseRtfPath -Force -ErrorAction SilentlyContinue
+    Remove-Item $licenseRtfPath, $dialogBitmapPath, $bannerBitmapPath -Force -ErrorAction SilentlyContinue
 }
 
 if (-not (Test-Path $OutputMsi) -or (Get-Item $OutputMsi).Length -le 0) {

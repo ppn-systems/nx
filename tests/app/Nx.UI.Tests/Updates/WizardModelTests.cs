@@ -32,6 +32,8 @@ public sealed class WizardModelTests : IWizardActions
     private int _terms;
     private int _closed;
     private int _menu = -1;
+    private bool? _storedLanguage;
+    private readonly List<bool> _keptLanguages = [];
 
     private readonly IReadOnlyList<ReleasePackage> _releases =
     [
@@ -39,6 +41,62 @@ public sealed class WizardModelTests : IWizardActions
         Release("1.5.0"),
         Release("1.4.0"),
     ];
+
+    [Theory]
+    [InlineData(true, "Khi cài đặt, bạn đồng ý với ", "Điều khoản sử dụng.")]
+    [InlineData(false, "By installing you agree to the ", "Terms of use.")]
+    public async Task Options_SayThatInstallingAgreesToTheTerms(bool vietnamese, string before, string link)
+    {
+        WizardModel model = await this.OpenAsync(vietnamese).ConfigureAwait(true);
+        model.KeyDown(SetupKey.Enter);
+
+        WizardControl terms = Control(model, WizardModel.Terms);
+
+        Assert.Equal((ControlKind.Link, before, link), (terms.Kind, terms.Prefix, terms.Text));
+    }
+
+    [Fact]
+    public async Task Subtitles_NameTheVersionOrNothing_AndTheChosenLanguageIsKept()
+    {
+        WizardModel model = await this.OpenAsync(vietnamese: false).ConfigureAwait(true);
+        model.KeyDown(SetupKey.Enter);
+        model.KeyDown(SetupKey.Enter);
+
+        Assert.Equal("Version 1.5.0", model.Subtitle);
+        await this.StartedAsync(model).ConfigureAwait(true);
+        Assert.Empty(_keptLanguages);
+        _work.SetResult();
+        await this.UntilAsync(() => model.Step == SetupStep.Finish).ConfigureAwait(true);
+
+        Assert.Empty(model.Subtitle);
+        Assert.Equal([false], _keptLanguages);
+    }
+
+    [Theory]
+    [InlineData(true, false, "Gỡ ", "Phiên bản 1.4.0")]
+    [InlineData(false, true, "Uninstall ", "Version 1.4.0")]
+    [InlineData(null, true, "Gỡ ", "Phiên bản 1.4.0")]
+    [InlineData(null, false, "Uninstall ", "Version 1.4.0")]
+    public async Task Uninstall_SpeaksTheKeptLanguage_ElseTheOneOfWindows(bool? kept, bool windows, string title, string subtitle)
+    {
+        _storedLanguage = kept;
+        _installed = "v1.4.0";
+
+        WizardModel model = await this.OpenAsync(new InstallCommand(InstallOperation.Uninstall), windows).ConfigureAwait(true);
+
+        Assert.StartsWith(title, model.Title, StringComparison.Ordinal);
+        Assert.Equal(subtitle, model.Subtitle);
+    }
+
+    [Fact]
+    public async Task NewSetup_FollowsWindows_WhateverWasKept()
+    {
+        _storedLanguage = false;
+
+        WizardModel model = await this.OpenAsync(vietnamese: true).ConfigureAwait(true);
+
+        Assert.True(Control(model, WizardModel.Vietnamese).Checked);
+    }
 
     [Fact]
     public async Task Keyboard_WalksFromLanguageToFinishAndOpensTheApp()
@@ -318,6 +376,10 @@ public sealed class WizardModelTests : IWizardActions
         _runs.Add(command);
         return _work.Task;
     }
+
+    bool? IWizardActions.StoredLanguageIsVietnamese() => _storedLanguage;
+
+    void IWizardActions.StoreLanguage(bool vietnamese) => _keptLanguages.Add(vietnamese);
 
     void IWizardActions.Launch() => _launched++;
 

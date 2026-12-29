@@ -71,6 +71,7 @@ public sealed class UserCleanupTests : IDisposable
 
         Assert.Equal(!deleteData, File.Exists(data));
         Assert.Contains($"startup removed {_machine.Brand.StartupWindowsFile}", _machine.Calls);
+        Assert.Contains("setup language forgotten", _machine.Calls);
     }
 
     private UserCleanup Cleanup(string? self = null) =>

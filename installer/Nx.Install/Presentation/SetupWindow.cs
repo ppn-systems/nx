@@ -76,7 +76,7 @@ internal sealed class SetupWindow : IDisposable
         {
             if (!this.Create(ClassName(brandSlug)))
             {
-                return 1;
+                throw new InvalidOperationException($"Windows error {Marshal.GetLastPInvokeError()}.");
             }
 
             _taskbar = new Win32TaskbarProgress();

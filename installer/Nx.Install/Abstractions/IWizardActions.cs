@@ -22,6 +22,12 @@ internal interface IWizardActions
     /// <summary>Runs <paramref name="command"/> elevated, then does the user's part.</summary>
     Task RunAsync(InstallCommand command, bool deleteData, IProgress<InstallProgress> progress, CancellationToken cancellationToken);
 
+    /// <summary>The language the user last installed with, else <see langword="null"/>.</summary>
+    bool? StoredLanguageIsVietnamese();
+
+    /// <summary>Keeps the language of this installation for its updates and its removal.</summary>
+    void StoreLanguage(bool vietnamese);
+
     /// <summary>Starts the installed app as the signed-in user.</summary>
     void Launch();
 

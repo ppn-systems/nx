@@ -53,14 +53,23 @@ internal static partial class Program
                 return WorkerChannel.Failed;
 
             case StartupKind.Relocate:
-                Relocate(command, selfPath!);
-                return WorkerChannel.Succeeded;
+                return ShowFailure(brand, () =>
+                {
+                    Relocate(command, selfPath!);
+                    return WorkerChannel.Succeeded;
+                });
 
             case StartupKind.Window:
             default:
-                return RunWindow(brand, locations, command, selfPath);
+                return ShowFailure(brand, () => OperatingSystem.IsWindows() ? RunWindow(brand, locations, command, selfPath) : WorkerChannel.Failed);
         }
     }
+
+    [SupportedOSPlatform("windows")]
+    private static int ShowFailure(BrandInstallProfile brand, Func<int> open) => WindowStartup.Run(
+        open,
+        new SetupStrings(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName),
+        message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError));
 
     // The window of an uninstaller runs from the temporary folder, so that nothing of it keeps the install folder.
     private static void Relocate(InstallCommand command, string selfPath)

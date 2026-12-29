@@ -30,6 +30,8 @@ internal static partial class Win32
     internal const uint DtWordBreak = 0x00000010;
     internal const uint DtSingleLine = 0x00000020;
     internal const uint DtNoPrefix = 0x00000800;
+    internal const uint DtCalcRect = 0x00000400;
+    internal const uint MbIconError = 0x00000010;
     internal const uint DtEndEllipsis = 0x00008000;
     internal const int TransparentBkMode = 1;
     internal const uint SrcCopy = 0x00CC0020;
@@ -135,6 +137,9 @@ internal static partial class Win32
 
     [LibraryImport("user32.dll")]
     internal static partial int SetForegroundWindow(nint hWnd);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int MessageBoxW(nint hWnd, string lpText, string lpCaption, uint uType);
 
     [LibraryImport("user32.dll")]
     internal static partial int SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);

@@ -20,6 +20,8 @@
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtfPath)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBitmapPath)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBitmapPath)" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="SETUPFOLDER" Name="$(var.AssemblyName) Setup" />

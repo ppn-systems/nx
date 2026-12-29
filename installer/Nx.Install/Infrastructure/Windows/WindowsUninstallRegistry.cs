@@ -77,6 +77,36 @@ internal sealed class WindowsUninstallRegistry : IUninstallRegistry
         }
     }
 
+    public string? GetSetupLanguage(string brandSlug)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(SetupPath(brandSlug), writable: false);
+        return key?.GetValue("Language") as string;
+    }
+
+    public void SetSetupLanguage(string brandSlug, string? language)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (language is null)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(SetupPath(brandSlug), throwOnMissingSubKey: false);
+            return;
+        }
+
+        using RegistryKey key = Registry.CurrentUser.CreateSubKey(SetupPath(brandSlug), writable: true);
+        key.SetValue("Language", language, RegistryValueKind.String);
+    }
+
+    private static string SetupPath(string brandSlug) => $@"Software\PPNSystems\{brandSlug}\Setup";
+
     private static string KeyPath(string brandSlug) => $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PPNSystems.{brandSlug}";
 
     [SupportedOSPlatform("windows")]

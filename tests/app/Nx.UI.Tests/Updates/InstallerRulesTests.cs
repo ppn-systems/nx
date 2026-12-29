@@ -97,6 +97,19 @@ public sealed class InstallerRulesTests
         Assert.Equal(Guid.Parse(code), MsiIdentity.UpgradeCode(slug));
 
     [Fact]
+    public void WindowStart_ThatFailsIsToldToTheUser()
+    {
+        List<string> told = [];
+        SetupStrings english = new(vietnamese: false, "Acme");
+
+        int failed = WindowStartup.Run(static () => throw new InvalidOperationException("no window"), english, told.Add);
+        int opened = WindowStartup.Run(static () => 0, english, told.Add);
+
+        Assert.Equal((1, 0), (failed, opened));
+        Assert.Equal(["The setup window cannot open: no window"], told);
+    }
+
+    [Fact]
     public void Terms_AreEnglishNameTheBrandAndItsFoldersAndShowNoMarkup()
     {
         string terms = LegalTerms.Render(s_brand with { DisplayName = "Acme Chat", AssemblyName = "Acme", StorageCompany = "AcmeCo", StorageProduct = "Talk" });

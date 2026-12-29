@@ -68,6 +68,7 @@ public sealed class UserCleanup
     {
         _startup.RemoveEntry(_brand.StartupWindowsFile);
         this.RemoveEarlierInstall();
+        _registry.SetSetupLanguage(_brand.Slug, language: null);
         if (deleteData)
         {
             DirectorySwapper.Delete(_locations.UserDataDirectory, static _ => { });

@@ -107,7 +107,7 @@ foreach ($build in @(@('first', '1.0.0'), @('again', '1.0.0'), @('higher', '1.0.
 $openssl = Join-Path $env:ProgramFiles 'Git\usr\bin\openssl.exe'
 $certificate = Join-Path $work 'localhost.crt'
 $key = Join-Path $work 'localhost.key'
-& $openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' -keyout $key -out $certificate 2>$null
+& $openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,DNS:github.com,DNS:api.github.com' -keyout $key -out $certificate 2>$null
 Assert-That ($LASTEXITCODE -eq 0) 'a certificate for localhost is made'
 $trusted = Import-Certificate -FilePath $certificate -CertStoreLocation Cert:\LocalMachine\Root
 
@@ -116,7 +116,7 @@ $serverScript = Join-Path $work 'serve.py'
 @'
 import http.server, os, ssl, sys, time
 
-root, certificate, key, slow = sys.argv[1:5]
+root, certificate, key, slow, port = sys.argv[1:6]
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -128,15 +128,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if os.path.exists(slow):
                 time.sleep(0.2)
 
-server = http.server.ThreadingHTTPServer(("localhost", 8443), Handler)
+server = http.server.ThreadingHTTPServer(("localhost", int(port)), Handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(certificate, key)
 server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 '@ | Set-Content -Path $serverScript -Encoding utf8
 
-$server = Start-Process python -ArgumentList '-I', "`"$serverScript`"", "`"$work\server`"", "`"$certificate`"", "`"$key`"", "`"$slow`"" `
-    -PassThru -WindowStyle Hidden -RedirectStandardError "$logs\server.log"
+function Start-Server {
+    param([string]$Root, [int]$Port, [string]$Log)
+    $arguments = '-I', "`"$serverScript`"", "`"$Root`"", "`"$certificate`"", "`"$key`"", "`"$slow`"", $Port
+    return Start-Process python -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardError "$logs\$Log"
+}
+
+$server = Start-Server (Join-Path $work 'server') 8443 'server.log'
+$github = $null
+$hosts = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$hostsBefore = $null
 
 # The stand-in app: a small program that ends at once, a file that says its version, and the installer.
 function Publish-Release {
@@ -197,6 +205,19 @@ function Save-Picture {
     Assert-That $printed "picture $Name"
 }
 
+# The open list is a window of its own, which PrintWindow of the setup window does not show: taken from the screen.
+function Save-ScreenPicture {
+    param([IntPtr]$Window, [string]$Name)
+    $rect = New-Object Setup.Native+RECT
+    $null = [Setup.Native]::GetWindowRect($Window, [ref]$rect)
+    $bitmap = [System.Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+    $bitmap.Save((Join-Path $pictures "$Name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+}
+
 # Both of Windows' modes; the window follows the setting while it is open.
 function Save-Step {
     param([IntPtr]$Window, [string]$Name)
@@ -212,8 +233,8 @@ function Save-Step {
 }
 
 function Send-Key {
-    param([IntPtr]$Window, [ValidateSet('Tab', 'Enter', 'Escape', 'Space')][string]$Key, [int]$Times = 1)
-    $code = @{ Tab = 0x09; Enter = 0x0D; Escape = 0x1B; Space = 0x20 }[$Key]
+    param([IntPtr]$Window, [ValidateSet('Tab', 'Enter', 'Escape', 'Space', 'Down')][string]$Key, [int]$Times = 1)
+    $code = @{ Tab = 0x09; Enter = 0x0D; Escape = 0x1B; Space = 0x20; Down = 0x28 }[$Key]
     foreach ($i in 1..$Times) {
         $null = [Setup.Native]::PostMessageW($Window, 0x0100, $code, 0)
         Start-Sleep -Milliseconds 500
@@ -321,10 +342,52 @@ try {
 
     # ---- The window, by keyboard ----------------------------------------------------------------------------------------
 
+    # Only the GitHub releases list names more than one version, so this part runs the installer as it is released, with
+    # github.com and api.github.com of this computer pointing to a server here until the script ends.
+    $publicPublish = Join-Path $work 'installer-public'
+    dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c Release -r win-x64 -o $publicPublish `
+        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=https://github.com/ppn-systems/nx/releases/download/channel-stable
+    Assert-That ($LASTEXITCODE -eq 0) 'the installer publishes with the released address'
+    $built = Join-Path $publicPublish 'Nx-Install.exe'
+
+    $githubRoot = Join-Path $work 'github'
+    $downloads = Join-Path $githubRoot 'ppn-systems\nx\releases\download\channel-stable'
+    $api = Join-Path $githubRoot 'repos\ppn-systems\nx'
+    $null = New-Item -ItemType Directory -Path $downloads, $api -Force
+    $releases = foreach ($version in '1.0.0', '1.1.0') {
+        $zip = Publish-Release $version
+        $name = "Nx-$version-windows-x64.zip"
+        Copy-Item $zip (Join-Path $downloads $name) -Force
+        @{
+            tag_name   = "v$version"
+            draft      = $false
+            prerelease = $false
+            html_url   = "https://github.com/ppn-systems/nx/releases/tag/v$version"
+            assets     = @(@{
+                    name                 = $name
+                    browser_download_url = "https://github.com/ppn-systems/nx/releases/download/channel-stable/$name"
+                    size                 = (Get-Item $zip).Length
+                    digest               = 'sha256:' + (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                })
+        }
+    }
+    ConvertTo-Json -InputObject @($releases) -Depth 5 | Set-Content -Path (Join-Path $api 'releases') -Encoding utf8
+    # The manifest names the newest, as the last release published.
+    (Get-Content (Join-Path $channel 'nx-latest.json') -Raw).Replace(
+        'https://localhost:8443/channel/Nx-1.1.0.zip',
+        'https://github.com/ppn-systems/nx/releases/download/channel-stable/Nx-1.1.0-windows-x64.zip') |
+        Set-Content -Path (Join-Path $downloads 'nx-latest.json') -Encoding utf8
+
+    $github = Start-Server $githubRoot 443 'github.log'
+    $hostsBefore = Get-Content $hosts -Raw
+    Add-Content -Path $hosts -Value "`r`n127.0.0.1 github.com`r`n127.0.0.1 api.github.com"
+    ipconfig /flushdns | Out-Null
+    Wait-Until { (Test-NetConnection github.com -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the releases of this computer' 30
+    Assert-That (-not $github.HasExited) 'port 443 is this server'
+
     $download = Join-Path $work 'download'
     $null = New-Item -ItemType Directory -Path $download -Force
     Copy-Item $built $download -Force
-    $null = Publish-Release '1.0.0'
     $setup = Start-Process (Join-Path $download 'Nx-Install.exe') -PassThru
     $window = Wait-SetupWindow
 
@@ -348,6 +411,19 @@ try {
     Send-Key $window Space
     Send-Key $window Enter
 
+    # From Install: Cancel, then the version list. The older of the two versions is chosen.
+    Set-ItemProperty -Path $themeKey -Name AppsUseLightTheme -Value 1 -Type DWord
+    $null = [Setup.Native]::SendMessageW($window, 0x001A, 0, 0)
+    Send-Key $window Tab 2
+    Send-Key $window Space
+    Start-Sleep -Seconds 1
+    Assert-That ([Setup.Native]::FindWindowW('#32768', [NullString]::Value) -ne [IntPtr]::Zero) 'the version list opens'
+    Save-ScreenPicture $window '02b-version-list'
+    Send-Key $window Down 2
+    Send-Key $window Enter
+    Save-Step $window '02c-older-version'
+    Send-Key $window Tab 6
+
     Set-Content -Path $slow -Value ''
     Send-Key $window Enter
     Start-Sleep -Seconds 2
@@ -361,7 +437,9 @@ try {
     Save-Step $window '06-finish'
     Send-Key $window Enter
     Wait-SetupClosed
-    Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the window installed the app'
+    Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the window installed the older version that was chosen'
+    Assert-That ((Get-ItemProperty "HKLM:\$entry").DisplayVersion -eq '1.0.0') 'Installed apps names the chosen version'
+    Assert-That ((Get-ItemPropertyValue 'HKCU:\Software\PPNSystems\nx\Setup' 'Language') -eq 'vi') 'the language of the setup is kept'
 
     $uninstall = Start-Process $installer -ArgumentList '--uninstall' -PassThru
     $window = Wait-SetupWindow
@@ -380,6 +458,12 @@ try {
     Write-Host 'The Windows installer passed.'
 } finally {
     Get-Process -Name 'Nx-Install' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($work) } | Stop-Process -Force
-    if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+    foreach ($process in $server, $github) {
+        if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+    }
+    if ($null -ne $hostsBefore) {
+        Set-Content -Path $hosts -Value $hostsBefore -NoNewline
+        ipconfig /flushdns | Out-Null
+    }
     Remove-Item "Cert:\LocalMachine\Root\$($trusted.Thumbprint)" -Force -ErrorAction SilentlyContinue
 }
