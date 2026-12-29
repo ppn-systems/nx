@@ -1461,7 +1461,7 @@
   <data name="DealStages_ArchivedBadge" xml:space="preserve"><value>Đã lưu trữ</value></data>
   <data name="DealStages_Empty" xml:space="preserve"><value>Chưa có bước nào đang dùng</value></data>
   <data name="DealStages_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ bước “{0}”?</value></data>
-  <data name="DealStages_MoveNote" xml:space="preserve"><value>Bước này còn đơn đang mở. Chọn bước để chuyển các đơn sang.</value></data>
+  <data name="DealStages_MoveNote" xml:space="preserve"><value>Bước này còn khách. Chọn bước để chuyển sang.</value></data>
   <data name="DealStages_MoveTo" xml:space="preserve"><value>Chuyển sang bước</value></data>
   <data name="DealStages_MoveChoose" xml:space="preserve"><value>Chọn một bước</value></data>
   <data name="DealStages_ArchiveMove" xml:space="preserve"><value>Chuyển và lưu trữ</value></data>
@@ -1477,7 +1477,7 @@
   <data name="DealStages_Error_RestoreDuplicate" xml:space="preserve"><value>Không dùng lại được: đã có một bước đang dùng cùng tên.</value></data>
   <data name="DealStages_Error_Order" xml:space="preserve"><value>Các bước vừa thay đổi. Hãy xem lại rồi sắp xếp.</value></data>
   <data name="DealStages_Error_Last" xml:space="preserve"><value>Phải còn ít nhất một bước đang dùng.</value></data>
-  <data name="DealStages_Error_Target" xml:space="preserve"><value>Hãy chọn bước để chuyển các đơn sang.</value></data>
+  <data name="DealStages_Error_Target" xml:space="preserve"><value>Hãy chọn bước để chuyển sang.</value></data>
   <data name="Toast_DealStageSaved" xml:space="preserve"><value>Đã lưu bước</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Đã lưu trữ bước</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Đã đưa bước vào dùng lại</value></data>
