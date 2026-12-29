@@ -185,27 +185,33 @@ internal static class DealSessionQueries
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                deals.Add(new DealRecord
-                {
-                    Id = reader.GetGuid(0),
-                    ContactId = reader.GetGuid(1),
-                    StageId = reader.GetGuid(2),
-                    Need = reader.GetString(3),
-                    Amount = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? null : reader.GetInt64(4),
-                    Outcome = (DealOutcome)(byte)reader.GetInt16(5),
-                    LostReason = (DealLostReason)(byte)reader.GetInt16(6),
-                    OpenedBy = await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
-                    ChannelAccountId = reader.GetGuid(8),
-                    OpenedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
-                    ChangedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
-                    ClosedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
-                    ClosedBy = await reader.ReadNullableGuidAsync(12, ct).ConfigureAwait(false),
-                    Version = reader.GetInt64(13),
-                });
+                deals.Add(await ReadRowAsync(reader, 0, ct).ConfigureAwait(false));
             }
         }
 
         return deals;
+    }
+
+    /// <summary>The deal whose <c>DealSqlColumns</c> start at ordinal <paramref name="at"/> of the current row.</summary>
+    public static async Task<DealRecord> ReadRowAsync(NpgsqlDataReader reader, int at, CancellationToken ct)
+    {
+        return new DealRecord
+        {
+            Id = reader.GetGuid(at + 0),
+            ContactId = reader.GetGuid(at + 1),
+            StageId = reader.GetGuid(at + 2),
+            Need = reader.GetString(at + 3),
+            Amount = await reader.IsDBNullAsync(at + 4, ct).ConfigureAwait(false) ? null : reader.GetInt64(at + 4),
+            Outcome = (DealOutcome)(byte)reader.GetInt16(at + 5),
+            LostReason = (DealLostReason)(byte)reader.GetInt16(at + 6),
+            OpenedBy = await reader.ReadNullableGuidAsync(at + 7, ct).ConfigureAwait(false),
+            ChannelAccountId = reader.GetGuid(at + 8),
+            OpenedAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 9, ct).ConfigureAwait(false),
+            ChangedAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 10, ct).ConfigureAwait(false),
+            ClosedAt = await reader.ReadNullableDateTimeOffsetAsync(at + 11, ct).ConfigureAwait(false),
+            ClosedBy = await reader.ReadNullableGuidAsync(at + 12, ct).ConfigureAwait(false),
+            Version = reader.GetInt64(at + 13),
+        };
     }
 
     /// <summary>The first deal a statement returns, or <see langword="null"/>.</summary>

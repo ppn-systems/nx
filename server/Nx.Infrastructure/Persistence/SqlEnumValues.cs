@@ -53,6 +53,11 @@ internal static class SqlEnumValues
     public const string MessageDirectionInbound = "1";
     public const string MessageDirectionInternalNote = "3";
 
+    public const string CustomerListFilterAll = "0";
+    public const string CustomerListFilterOverdue = "1";
+    public const string CustomerListFilterToday = "2";
+    public const string CustomerListFilterWithoutFollowUp = "3";
+
     public const string VisibilityModeAll = "1";
     public const string VisibilityModeAssignedAndUnassigned = "2";
 
