@@ -2045,6 +2045,43 @@ async function themeFlow(browser, base, watch) {
     }
 }
 
+// The chooser is one pill group like the language's, in one line in both languages, 44 px high for a finger.
+async function themeChooserLook(browser, base, watch) {
+    for (const language of ['vi', 'en']) {
+        const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true });
+        await context.addInitScript(value => window.localStorage.setItem('nx.admin.lang', value), language);
+        const page = await context.newPage();
+        watch(page);
+        await signIn(page, base);
+        await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+        await page.click('#account-menu');
+        await page.waitForSelector('#account-popover:popover-open #theme-system');
+        await page.focus('#theme-system');
+        await page.keyboard.press('ArrowRight');
+        const look = await page.evaluate(() => {
+            const spans = [...document.querySelectorAll('.account__theme .segmented label span')];
+            const boxes = spans.map(span => span.getBoundingClientRect());
+            const checked = document.querySelector('.account__theme input:checked + span');
+            const popover = document.getElementById('account-popover');
+            return {
+                tops: new Set(boxes.map(box => Math.round(box.top))).size,
+                heights: boxes.map(box => Math.round(box.height)),
+                inside: boxes.every(box => box.left >= 0 && box.right <= window.innerWidth),
+                sideways: popover.scrollWidth - popover.clientWidth,
+                filled: getComputedStyle(checked).backgroundColor !== getComputedStyle(spans[0]).backgroundColor,
+                ring: getComputedStyle(checked).boxShadow !== 'none',
+                checked: document.querySelector('.account__theme input:checked').id,
+            };
+        });
+        check(`theme ${language} 360px: the three choices are one line inside the menu`, look.tops === 1 && look.inside && look.sideways <= 0,
+            JSON.stringify(look));
+        check(`theme ${language} 360px: each choice is 44 px high for a finger`, look.heights.every(height => height >= 44), JSON.stringify(look));
+        check(`theme ${language}: the right arrow chooses the next one, filled and with a focus ring`,
+            look.checked === 'theme-light' && look.filled && look.ring, JSON.stringify(look));
+        await context.close();
+    }
+}
+
 async function themeShots(page, base, theme) {
     const dir = process.env.NX_SMOKE_SHOTS;
     mkdirSync(dir, { recursive: true });
@@ -2721,6 +2758,7 @@ async function main() {
         // ---- Administration of chat rooms (prompt 524).
         await roomsFlow(page, pg);
         await themeFlow(browser, site.base, watch);
+        await themeChooserLook(browser, site.base, watch);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();

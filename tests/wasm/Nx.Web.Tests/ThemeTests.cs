@@ -190,6 +190,20 @@ public sealed partial class ThemeTests
         Assert.Contains("InvokeVoidAsync(\"nxTheme.sync\")", component, StringComparison.Ordinal);
     }
 
+    // One pill group like the language's: the radio buttons stay, unseen over their segments.
+    [Fact]
+    public void Chooser_IsAPillGroupThatShowsTheChoiceAndTheFocus()
+    {
+        string component = PortalAssets.ReadSource("Components/ThemeChooser.razor");
+        string sheet = PortalAssets.ReadWwwroot("css/components.css");
+
+        Assert.Contains("<span class=\"segmented\">", component, StringComparison.Ordinal);
+        Assert.Matches(@"\.segmented input\[type=""radio""\] \{ position: absolute; inset: 0;[^}]* opacity: 0;", sheet);
+        Assert.Matches(@"\.segmented input:checked \+ span \{ background: var\(--accent\);", sheet);
+        Assert.Matches(@"\.segmented input:focus-visible \+ span \{[^}]*box-shadow: var\(--focus-ring\)", sheet);
+        Assert.Matches(@"\.segmented button, \.segmented label span \{ min-height: 44px; \}", sheet);
+    }
+
     [GeneratedRegex("type=\"radio\" name=\"nx-theme\" value=\"([a-z]+)\"")]
     private static partial Regex Radio();
 }

@@ -118,6 +118,12 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-2); }
 .segmented button { min-height: calc(var(--control-height) - 6px); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text-primary); font: inherit; font-size: 0.8125rem; font-weight: 500; cursor: pointer; }
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-contrast); }
+/* The same pill over real radio buttons: each one lies unseen over its segment, so keyboard and screen reader are the browser's. */
+.segmented label { position: relative; display: flex; margin: 0; }
+.segmented input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmented label span { display: flex; align-items: center; min-height: calc(var(--control-height) - 6px); padding: 0 var(--space-4); border-radius: var(--radius-pill); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.segmented input:checked + span { background: var(--accent); color: var(--accent-contrast); }
+.segmented input:focus-visible + span { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
 
 /* Action menu: a popover in the top layer, so no scrolling container clips it. js/menu.js places it under its button. */
 .menu {
@@ -461,7 +467,7 @@ textarea:focus { border-color: var(--accent); }
 /* A finger needs 44 px. Buttons, fields and menu items get it from --control-height; these do not use it. */
 @media (pointer: coarse) {
     label.check { min-width: 44px; min-height: 44px; }
-    .brand, summary, .segmented button { min-height: 44px; }
+    .brand, summary, .segmented button, .segmented label span { min-height: 44px; }
     .strip a { justify-content: center; min-width: 44px; }
     /* A link that stands alone is a target of its own; the padding makes it tall enough without moving the line. */
     .audit-person, .legal-links a { padding-block: 13px; }
@@ -486,8 +492,8 @@ textarea:focus { border-color: var(--accent); }
 }
 
 @media (forced-colors: active) {
-    .btn, input, select, .badge, .card, .table-wrap, .dialog, .menu, .toast, .segmented button { border: 1px solid CanvasText; }
-    .btn--primary, .segmented button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    .btn, input, select, .badge, .card, .table-wrap, .dialog, .menu, .toast, .segmented button, .segmented label span { border: 1px solid CanvasText; }
+    .btn--primary, .segmented button[aria-pressed="true"], .segmented input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     select { appearance: auto; -webkit-appearance: auto; }
     .menu__trigger-icon { forced-color-adjust: none; background: ButtonText; }
     .check--switch input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 18px; height: 18px; }
