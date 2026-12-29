@@ -168,18 +168,24 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(true, 1)]
-    [InlineData(false, 0)]
-    public async Task ADueFollowUp_WithoutAConversation_QueuesAPushThatNamesTheContact_OnlyForAMemberWhoSeesIt(bool addedByTheMember, int pushes)
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    [InlineData(false, true, 1)]
+    public async Task ADueFollowUp_WithoutAConversation_QueuesAPushThatNamesTheContact_OnlyForAMemberWhoSeesIt(bool addedByTheMember, bool assigns, int pushes)
     {
         Tenant tenant = await this.SeedTenantAsync("fire").ConfigureAwait(true);
         Guid colleague = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(tenant, addedBy: addedByTheMember ? tenant.Member : colleague).ConfigureAwait(true);
         FollowUpWrite set = await this.SetAsync(tenant, contact, tenant.Member).ConfigureAwait(true);
 
+        if (assigns)
+        {
+            await this.ExecAsync($"UPDATE organization_role SET permissions = ARRAY['omnichannel.conversation.read', 'omnichannel.conversation.assign'] WHERE organization_id = '{tenant.Id.Value}'").ConfigureAwait(true);
+        }
+
         FollowUpRecord? fired = await this.FollowUps.FireAsync(tenant.Id, set.Open!.Id, s_now.AddDays(2)).ConfigureAwait(true);
 
-        Assert.Equal(addedByTheMember, fired is not null);
+        Assert.Equal(pushes == 1, fired is not null);
         Assert.Equal(
             (long)pushes,
             await this.ScalarAsync(
@@ -196,6 +202,50 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Assert.Equal(
             Enumerable.Repeat((contact, Guid.Empty), pushes),
             claim.Jobs.Select(static j => (j.Entry.ContactId, j.Entry.ConversationId)));
+    }
+
+    // The sweep read it without a conversation and then waited for the contact: what a merge gave it meanwhile is left
+    // for the next pass, which takes the conversation's lock first.
+    [Fact]
+    public async Task ADueFollowUp_GivenAConversationWhileTheSweepWaited_IsLeftForTheNextPass()
+    {
+        Tenant tenant = await this.SeedTenantAsync("moved").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
+        Guid task = (await this.SetAsync(tenant, contact, tenant.Member).ConfigureAwait(true)).Open!.Id;
+        Guid conversation = await this.SeedConversationAsync(tenant, contact, tenant.Account, s_now).ConfigureAwait(true);
+        Task<FollowUpRecord?> fire;
+        NpgsqlConnection merge = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (merge.ConfigureAwait(true))
+        {
+            await ExecOnAsync(merge, $"BEGIN; SELECT 1 FROM omni_contact WHERE id = '{contact}' FOR UPDATE").ConfigureAwait(true);
+            fire = this.FollowUps.FireAsync(tenant.Id, task, s_now.AddDays(2));
+            await this.WaitForALockWaitAsync(fire).ConfigureAwait(true);
+            await ExecOnAsync(merge, $"UPDATE omni_follow_up SET conversation_id = '{conversation}' WHERE id = '{task}'; COMMIT").ConfigureAwait(true);
+        }
+
+        Assert.Null(await fire.ConfigureAwait(true));
+        Assert.Equal(conversation, (await this.FollowUps.FireAsync(tenant.Id, task, s_now.AddDays(2)).ConfigureAwait(true))!.ConversationId);
+    }
+
+    // The migration runs beside the previous release, whose merge holds a contact and then writes its deals.
+    [Fact]
+    public async Task TheMigration_WaitsForAWriterThatHoldsAContact_BeforeItLocksTheDeals()
+    {
+        Tenant tenant = await this.SeedTenantAsync("window").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
+        _ = await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true);
+        string sql = await MigrationAsync().ConfigureAwait(true);
+        Task migration;
+        NpgsqlConnection writer = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (writer.ConfigureAwait(true))
+        {
+            await ExecOnAsync(writer, $"BEGIN; SELECT 1 FROM omni_contact WHERE id = '{contact}' FOR UPDATE").ConfigureAwait(true);
+            migration = this.ExecAsync($"BEGIN; {sql}; COMMIT");
+            await this.WaitForALockWaitAsync(migration).ConfigureAwait(true);
+            await ExecOnAsync(writer, $"UPDATE omni_deal SET need = 'x' WHERE contact_id = '{contact}'; COMMIT").ConfigureAwait(true);
+        }
+
+        await migration.ConfigureAwait(true);
     }
 
     [Theory]
@@ -307,11 +357,10 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
             ALTER TABLE notification_outbox DROP COLUMN contact_id;
             """).ConfigureAwait(true);
 
-        using Stream script = typeof(SqlMigrationRunner).Assembly.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0060_care_without_conversation.sql")!;
-        using StreamReader reader = new(script);
-        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
-        await this.ExecAsync(sql).ConfigureAwait(true);
-        await this.ExecAsync(sql).ConfigureAwait(true);
+        string sql = await MigrationAsync().ConfigureAwait(true);
+        // In a transaction, as the runner applies it.
+        await this.ExecAsync($"BEGIN; {sql}; COMMIT").ConfigureAwait(true);
+        await this.ExecAsync($"BEGIN; {sql}; COMMIT").ConfigureAwait(true);
 
         Assert.Equal(tenant.Account, Assert.Single(await this.Deals.ListForContactAsync(tenant.Id, talking).ConfigureAwait(true)).ChannelAccountId);
         Assert.Equal(deal.Id, Assert.Single(await this.Deals.ListForContactAsync(tenant.Id, talking).ConfigureAwait(true)).Id);
@@ -321,6 +370,36 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         FollowUpWrite without = await this.SetAsync(tenant, byHand, tenant.Member).ConfigureAwait(true);
         _ = await this.FollowUps.FireAsync(tenant.Id, without.Open!.Id, s_now.AddDays(2)).ConfigureAwait(true);
         Assert.Equal(1L, await this.ScalarAsync($"SELECT count(*) FROM notification_outbox WHERE contact_id = '{byHand}'").ConfigureAwait(true));
+    }
+
+    private static async Task<string> MigrationAsync()
+    {
+        using Stream script = typeof(SqlMigrationRunner).Assembly.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0060_care_without_conversation.sql")!;
+        using StreamReader reader = new(script);
+        return await reader.ReadToEndAsync().ConfigureAwait(false);
+    }
+
+    private static async Task ExecOnAsync(NpgsqlConnection connection, string sql)
+    {
+        using NpgsqlCommand command = new(sql, connection);
+        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    // Returns once a statement of this database waits for a lock; fails when the work ends without ever waiting.
+    private async Task WaitForALockWaitAsync(Task work)
+    {
+        for (int attempt = 0; attempt < 400; attempt++)
+        {
+            if ((long)(await this.ScalarAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false))! > 0)
+            {
+                return;
+            }
+
+            Assert.False(work.IsCompleted, "The work ended without waiting for the lock.");
+            await Task.Delay(25).ConfigureAwait(false);
+        }
+
+        Assert.Fail("Nothing came to wait for the lock.");
     }
 
     private static FollowUpInput Draft(Guid member) => new(FollowUpKind.Call, "gọi", s_now.AddDays(1), member);

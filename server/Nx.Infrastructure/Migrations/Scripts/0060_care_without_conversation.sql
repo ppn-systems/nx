@@ -3,6 +3,10 @@
 -- Deals and tasks of a customer who has no conversation: a deal without a channel account, a follow-up without a
 -- conversation, and a push row that names the customer. Nothing is rewritten; the foreign keys pass a NULL.
 
+-- The contact first, as a running writer locks it before its deals and tasks: taken later, for the foreign key below,
+-- it could deadlock with a merge or an erasure.
+LOCK TABLE omni_contact IN EXCLUSIVE MODE;
+
 ALTER TABLE omni_deal ALTER COLUMN channel_account_id DROP NOT NULL;
 ALTER TABLE omni_follow_up ALTER COLUMN conversation_id DROP NOT NULL;
 
