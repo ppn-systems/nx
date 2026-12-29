@@ -70,7 +70,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _permissions = permissions;
         _clock = new DeadlineTimer(time, dispatcher.Post, this.NextClockChange, this.Show, TimeSpan.FromHours(1));
         this.TaskForm = new CustomerTaskFormViewModel(
-            session, localization, time, this.SaveTaskAsync, _room.ReplyWindow.IsClosedAt);
+            session, localization, time, this.SaveTaskAsync, this.IsReplyClosedAt);
         if (_client is not null)
         {
             _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealChanged(deal))));
@@ -194,6 +194,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     /// <summary>True when <see cref="Notice"/> is shown.</summary>
     public bool HasNotice => this.Notice.Length > 0;
+
+    // Read from the conversation itself: the reply window view follows a change of room later than this card does.
+    private bool IsReplyClosedAt(DateTimeOffset instant) => _room.CurrentRoom?.IsReplyWindowClosed(instant) ?? false;
 
     private CustomerDeal? OpenDeal => _deals.Find(static d => d.Outcome == DealOutcome.Open);
 
@@ -435,7 +438,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             ? string.Empty
             : CustomerCareText.Kind(task.Kind, _loc) + " · " + CustomerCareText.Due(task.DueAtUtc, _time, _loc);
         this.TaskName = this.IsTaskOverdue ? _loc.Get("CareTaskOverdueName") + ", " + this.TaskText : this.TaskText;
-        this.IsTaskAfterReplyWindow = task is not null && _room.ReplyWindow.IsClosedAt(task.DueAtUtc);
+        this.IsTaskAfterReplyWindow = task is not null && this.IsReplyClosedAt(task.DueAtUtc);
         this.ShowHistory();
         _clock.Rearm();
     }

@@ -22,6 +22,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     private Action<CustomerDeal>? _deal;
     private Action<Guid, CustomerTask?>? _task;
     private Action<CustomerTask>? _due;
+    private Action<IReadOnlyList<CustomerDealStage>>? _stages;
 
     public List<CustomerDealStage> Stages { get; } =
     [
@@ -56,6 +57,8 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     public void PushTask(Guid contactId, CustomerTask? task) => _task!(contactId, task);
 
     public void PushDue(CustomerTask task) => _due!(task);
+
+    public void PushStages(params CustomerDealStage[] stages) => _stages!(stages);
 
     public Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
         => Task.FromResult<(OpStatus, IReadOnlyList<CustomerDealStage>)>((OpStatus.Ok, [.. this.Stages]));
@@ -131,7 +134,11 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return new Subscription();
     }
 
-    public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged) => new Subscription();
+    public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged)
+    {
+        _stages = onChanged;
+        return new Subscription();
+    }
 
     public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)
     {

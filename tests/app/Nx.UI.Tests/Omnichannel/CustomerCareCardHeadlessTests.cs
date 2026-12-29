@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -21,9 +22,11 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Shell.Platform;
+using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
@@ -45,6 +48,8 @@ public sealed class CustomerCareCardHeadlessTests
     private readonly FakeTimeProvider _time = new(s_now);
     private readonly FakeCustomerCareClient _care = new();
     private readonly LocalizationService _loc = new();
+    private IWorkspaceSession? _session;
+    private IReadOnlyList<ConversationRoomItem> _rooms = [];
 
     [Fact]
     public Task WithoutADeal_TheCardOffersOneButton_AndOpeningShowsTheSteps() => this.RunAsync(async (vm, view) =>
@@ -375,6 +380,166 @@ public sealed class CustomerCareCardHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
+    [Fact]
+    public Task TheListRow_NamesItsStepAndBell_AndTurnsRedByTheClockAlone() => this.RunAsync(async (vm, view) =>
+    {
+        ConversationListView list = new() { DataContext = vm };
+        Window window = new() { Width = 320, Height = 600, Content = list };
+        _ = window.Themed();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            string?[] Names() =>
+            [
+                .. list.GetVisualDescendants().OfType<Control>()
+                    .Where(static c => c.IsEffectivelyVisible)
+                    .Select(static c => AutomationProperties.GetName(c)),
+            ];
+            Assert.Contains("Bước Mới", Names());
+            Assert.Contains(this._loc.Get("CareListTaskToday"), Names());
+
+            this._time.Advance(TimeSpan.FromHours(1));
+            await WaitAsync(() => Names().Contains(this._loc.Get("CareListTaskOverdue"))).ConfigureAwait(true);
+
+            Assert.Contains(this._loc.Get("CareListTaskOverdue"), Names());
+            PathIcon bell = list.GetVisualDescendants().OfType<PathIcon>()
+                .Single(i => i.IsEffectivelyVisible && i.Parent is Panel panel
+                    && AutomationProperties.GetName(panel) == this._loc.Get("CareListTaskOverdue"));
+            Assert.True(window.TryFindResource("Nx.Danger", window.ActualThemeVariant, out object? danger));
+            Assert.Same(danger, bell.Foreground);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }, roomStage: FakeCustomerCareClient.New, roomDue: s_now.AddMinutes(30));
+
+    [Fact]
+    public Task RenamedSteps_AndAnotherLanguage_ReachTheOpenCard() => this.RunAsync(async (vm, view) =>
+    {
+        this._care.PushStages(new CustomerDealStage(FakeCustomerCareClient.New, "Tiếp nhận", 0xFF3B82F6, 0, false));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Bước hiện tại Tiếp nhận"], view.StepNames());
+
+        this._loc.Locale = AppLocale.English;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([this._loc.Format("CareStepCurrentFormat", "Tiếp nhận")], view.StepNames());
+        Assert.StartsWith(this._loc.Get("CareKindCall"), view.Text("CareTaskText"), StringComparison.Ordinal);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task ARightTakenAway_TurnsTheOpenCardReadOnly() => this.RunAsync(async (vm, view) =>
+    {
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        OmnichannelPermissionSet read = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read);
+        _ = this._session!.OmnichannelPermissions.Returns(read);
+
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(read);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareAddTaskButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task AReconnect_ReadsTheCustomerAgain() => this.RunAsync(async (vm, view) =>
+    {
+        this._care.Deals.Add(Deal());
+        Assert.Empty(view.Steps());
+
+        ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+            Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+        await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
+
+        Assert.Equal(2, view.Steps().Count);
+    });
+
+    [Fact]
+    public Task AMergeThatGivesTheConversationAnotherContact_ReadsThatContact() => this.RunAsync(async (vm, view) =>
+    {
+        this._care.Deals.Add(Deal() with { ContactId = s_otherContact });
+        Assert.Empty(view.Steps());
+        ConversationRoomItem merged = this._rooms[0] with { ChannelContactId = s_otherContact };
+
+        this._session!.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(merged);
+        await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
+
+        Assert.Equal(2, view.Steps().Count);
+    });
+
+    [Fact]
+    public Task WhoMayAssign_GivesTheTaskToAColleague() => this.RunAsync(
+        async (vm, view) =>
+        {
+            Guid colleague = Guid.CreateVersion7();
+            DirectoryStub.Answers(this._session!, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Bình", RoleLabel = "Tư vấn" }]);
+            view.Press("CareAddTaskButton");
+
+            view.Press(view.Form().FindControl<Button>("CareTaskMemberButton")!);
+            await WaitAsync(() => vm.CustomerCare.TaskForm.Members.Count > 0).ConfigureAwait(true);
+            view.Press(view.Buttons("Bình").Single());
+            view.Press(view.Buttons("Sáng mai").Single());
+
+            Assert.Equal(colleague, this._care.Draft!.MemberId);
+        },
+        permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign]);
+
+    [Fact]
+    public Task WhoMayNotAssign_HasNoMemberChoice() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+
+        Assert.False(view.Form().FindControl<Button>("CareTaskMemberButton")!.IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AnOpenTaskAfterTheReplyWindow_SaysSoOnTheCard() => this.RunAsync(
+        async (vm, view) =>
+        {
+            Assert.True(view.View.FindControl<TextBlock>("CareTaskWindowNotice")!.IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        task: OpenTask(s_now.AddHours(3)),
+        channel: ChannelKind.FacebookPage,
+        replyDeadline: s_now.AddHours(2));
+
+    [Fact]
+    public Task Escape_LeavesTheEditor_AndTheCaretStaysBehindTheDigitTyped() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        TextBox amount = view.Box("CareNeedAmountBox");
+        Assert.True(amount.Focus(NavigationMethod.Tab));
+        amount.CaretIndex = 1;
+        view.Window.KeyTextInput("5");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("15.234.567", amount.Text);
+        Assert.Equal(2, amount.CaretIndex);
+
+        view.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(amount.IsEffectivelyVisible);
+        Assert.True(view.Button("CareEditNeedButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 1_234_567 });
+
+    private static async Task WaitAsync(Func<bool> done)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        Dispatcher.UIThread.RunJobs();
+        while (!done() && waited.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static CustomerDeal Deal()
         => new(Guid.Parse("01930000-0000-7000-8000-00000000d101"), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1);
 
@@ -388,7 +553,9 @@ public sealed class CustomerCareCardHeadlessTests
         string[]? permissions = null,
         ChannelKind channel = ChannelKind.ZaloPersonal,
         DateTimeOffset? replyDeadline = null,
-        OpStatus loadStatus = OpStatus.Ok)
+        OpStatus loadStatus = OpStatus.Ok,
+        Guid roomStage = default,
+        DateTimeOffset? roomDue = null)
         => SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             if (deal is not null)
@@ -403,7 +570,8 @@ public sealed class CustomerCareCardHeadlessTests
 
             this._care.LoadStatus = loadStatus;
             IWorkspaceSession session = this.CreateSession(
-                permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle], channel, replyDeadline);
+                permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle], channel, replyDeadline, roomStage, roomDue);
+            this._session = session;
             WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))
             {
@@ -428,9 +596,10 @@ public sealed class CustomerCareCardHeadlessTests
             return true;
         }, CancellationToken.None);
 
-    private IWorkspaceSession CreateSession(string[] permissions, ChannelKind channel, DateTimeOffset? replyDeadline)
+    private IWorkspaceSession CreateSession(
+        string[] permissions, ChannelKind channel, DateTimeOffset? replyDeadline, Guid roomStage, DateTimeOffset? roomDue)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions));
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions), withConnection: true);
         ConversationRoomItem Customer(Guid room, Guid contact, string title) => new()
         {
             RoomId = room,
@@ -443,9 +612,9 @@ public sealed class CustomerCareCardHeadlessTests
             LastSeq = 1,
             LastActivityAtUtc = s_now,
         };
-        IReadOnlyList<ConversationRoomItem> rooms =
+        IReadOnlyList<ConversationRoomItem> rooms = this._rooms =
         [
-            Customer(ChannelVmFixture.Room, ChannelVmFixture.Contact, "Lan"),
+            Customer(ChannelVmFixture.Room, ChannelVmFixture.Contact, "Lan") with { OpenDealStageId = roomStage, TaskDueUtc = roomDue },
             Customer(s_other, s_otherContact, "Minh"),
             Customer(s_group, Guid.NewGuid(), "Nhóm") with { IsGroup = true },
             new() { RoomId = s_internal, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.Direct, Title = "Đồng nghiệp", LastSeq = 1, LastActivityAtUtc = s_now },
@@ -460,7 +629,7 @@ public sealed class CustomerCareCardHeadlessTests
     private sealed record Card(Window Window, CustomerCareCardView View)
     {
         public CustomerTaskFormView Form()
-            => (CustomerTaskFormView)this.View.FindControl<Avalonia.Controls.Primitives.Popup>("CareTaskPopup")!.Child!;
+            => (CustomerTaskFormView)this.View.FindControl<Popup>("CareTaskPopup")!.Child!;
 
         public Button Button(string name) => this.View.FindControl<Button>(name)!;
 
@@ -475,7 +644,7 @@ public sealed class CustomerCareCardHeadlessTests
 
         public IEnumerable<Button> Buttons(string content)
         {
-            Control[] roots = this.View.FindControl<Avalonia.Controls.Primitives.Popup>("CareTaskPopup")!.IsOpen
+            Control[] roots = this.View.FindControl<Popup>("CareTaskPopup")!.IsOpen
                 ? [this.Form(), this.View]
                 : [this.View];
             return roots.SelectMany(static r => r.GetVisualDescendants().OfType<Button>())
