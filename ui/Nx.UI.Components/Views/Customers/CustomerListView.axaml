@@ -26,6 +26,7 @@
         </Style>
         <Style Selector="Button.quiet">
             <Setter Property="Padding" Value="10,6" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
             <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
