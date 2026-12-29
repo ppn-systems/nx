@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -23,8 +22,4 @@ public sealed partial class UpsertEgressProxyReply : PacketBase<UpsertEgressProx
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
-
-    /// <summary>Proxy identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid ProxyId { get; set; }
 }

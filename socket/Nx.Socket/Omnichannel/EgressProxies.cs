@@ -27,7 +27,7 @@ public sealed record EgressProxySnapshot(
 public sealed record ListEgressProxiesOutcome(OpStatus Status, IReadOnlyList<EgressProxySnapshot> Proxies, bool CanStoreCredentials);
 
 /// <summary>Client outcome of <c>UpsertEgressProxy</c>.</summary>
-public sealed record UpsertEgressProxyOutcome(OpStatus Status, Guid ProxyId);
+public sealed record UpsertEgressProxyOutcome(OpStatus Status);
 
 /// <summary>
 /// What to store. <paramref name="ProxyId"/> <see cref="Guid.Empty"/> creates a proxy. An empty user name and password keep

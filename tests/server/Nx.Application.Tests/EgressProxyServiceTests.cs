@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -51,10 +52,8 @@ public sealed class EgressProxyServiceTests : IDisposable
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
 
-        UpsertEgressProxyResult result = await service.UpsertAsync(Admin(), New()).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, result.Status);
-        EgressProxyRecord stored = (await _store.GetEgressProxyAsync(s_organizationA, result.ProxyId).ConfigureAwait(true))!;
+        Guid created = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
+        EgressProxyRecord stored = (await _store.GetEgressProxyAsync(s_organizationA, created).ConfigureAwait(true))!;
         Assert.Equal("proxy.example", stored.Host);
         Assert.DoesNotContain("SENTINEL", New().ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(Password, Encoding.Latin1.GetString(stored.EncryptedCredentials!), StringComparison.Ordinal);
@@ -75,8 +74,8 @@ public sealed class EgressProxyServiceTests : IDisposable
     {
         EgressProxyService service = await this.CreateAsync(null).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Unavailable, (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(Admin(), New() with { UserName = string.Empty, Password = string.Empty }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unavailable, await service.UpsertAsync(Admin(), New()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.UpsertAsync(Admin(), New() with { UserName = string.Empty, Password = string.Empty }).ConfigureAwait(true));
         ListEgressProxiesResult list = await service.ListAsync(Admin()).ConfigureAwait(true);
         Assert.False(list.CanStoreCredentials);
         _ = Assert.Single(list.Proxies);
@@ -108,27 +107,27 @@ public sealed class EgressProxyServiceTests : IDisposable
             _ => New() with { UserName = "a\r\nb" },
         };
 
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(Admin(), command).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, await service.UpsertAsync(Admin(), command).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ChangingTheAddress_NeedsTheCredentialsAgain_OrRemovesThem()
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
         UpsertEgressProxyCommand keep = New() with { ProxyId = id, UserName = string.Empty, Password = string.Empty };
 
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(Admin(), keep with { Host = "other.example" }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(Admin(), keep with { Port = 9000 }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(Admin(), keep with { Kind = EgressProxyKind.Socks5 }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, await service.UpsertAsync(Admin(), keep with { Host = "other.example" }).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.UpsertAsync(Admin(), keep with { Port = 9000 }).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.UpsertAsync(Admin(), keep with { Kind = EgressProxyKind.Socks5 }).ConfigureAwait(true));
 
         // A rename keeps the credentials and the revision.
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(Admin(), keep with { Name = "Renamed" }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, await service.UpsertAsync(Admin(), keep with { Name = "Renamed" }).ConfigureAwait(true));
         EgressProxyRecord renamed = (await _store.GetEgressProxyAsync(s_organizationA, id).ConfigureAwait(true))!;
         Assert.Equal(1, renamed.Revision);
         Assert.NotNull(renamed.EncryptedCredentials);
 
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(Admin(), keep with { Host = "other.example", RemoveCredentials = true }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, await service.UpsertAsync(Admin(), keep with { Host = "other.example", RemoveCredentials = true }).ConfigureAwait(true));
         EgressProxyRecord moved = (await _store.GetEgressProxyAsync(s_organizationA, id).ConfigureAwait(true))!;
         Assert.Equal(2, moved.Revision);
         Assert.Null(moved.EncryptedCredentials);
@@ -138,11 +137,11 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task MemberWithoutThePermission_IsRefusedEveryOperation()
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
         RequestContext context = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead);
 
         Assert.Equal(OpStatus.Forbidden, (await service.ListAsync(context).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(context, New()).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.UpsertAsync(context, New()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(context, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.AssignAsync(context, s_zalo, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.CheckAsync(context, id).ConfigureAwait(true));
@@ -153,11 +152,11 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task AnotherOrganization_SeesAndChangesNothing()
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
         RequestContext other = Context(s_organizationB, s_adminOfB, Permissions.OmnichannelChannelAccountManage);
 
         Assert.Empty((await service.ListAsync(other).ConfigureAwait(true)).Proxies);
-        Assert.Equal(OpStatus.NotFound, (await service.UpsertAsync(other, New() with { ProxyId = id }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, await service.UpsertAsync(other, New() with { ProxyId = id }).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.DeleteAsync(other, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.AssignAsync(other, s_zalo, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.CheckAsync(other, id).ConfigureAwait(true));
@@ -169,7 +168,7 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task ProxyInUse_IsNotDeleted_AndAPlatformWithoutSupportTakesNone()
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, await service.AssignAsync(Admin(), s_page, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.AssignAsync(Admin(), s_zalo, id).ConfigureAwait(true));
@@ -184,17 +183,17 @@ public sealed class EgressProxyServiceTests : IDisposable
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
         for (int i = 0; i < EgressProxyRules.MaxPerOrganization; i++)
         {
-            Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Ok, await service.UpsertAsync(Admin(), New()).ConfigureAwait(true));
         }
 
-        Assert.Equal(OpStatus.Conflict, (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Conflict, await service.UpsertAsync(Admin(), New()).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Check_QueuesOneCommandThatHoldsOnlyTheProxyId_AndTheAuditRowsHoldNoAddressOrSecret()
     {
         EgressProxyService service = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await service.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(service, Admin()).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await service.AssignAsync(Admin(), s_zalo, id).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.CheckAsync(Admin(), id).ConfigureAwait(true));
@@ -214,7 +213,7 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task QrSignIn_OfANewAccount_StoresTheChosenProxyIdOnTheCommand()
     {
         EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
 
         OpStatus status = (await this.Accounts().StartQrLoginAsync(Admin(), ChannelKind.ZaloPersonal, Guid.Empty, id).ConfigureAwait(true)).Status;
 
@@ -226,10 +225,10 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task QrSignIn_RefusesAProxyTheOrganizationDoesNotHave_APage_AndAnotherProxyForAnExistingAccount()
     {
         EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid own = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
-        Guid other = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid own = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
+        Guid other = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
         RequestContext ofB = Context(s_organizationB, s_adminOfB, Permissions.OmnichannelChannelAccountManage);
-        Guid foreign = (await proxies.UpsertAsync(ofB, New()).ConfigureAwait(true)).ProxyId;
+        Guid foreign = await CreateProxyAsync(proxies, ofB).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, own).ConfigureAwait(true));
         OmnichannelService service = this.Accounts();
 
@@ -248,7 +247,7 @@ public sealed class EgressProxyServiceTests : IDisposable
     public async Task AccountList_NamesTheProxyToManagersOnly()
     {
         EgressProxyService proxies = await this.CreateAsync(_protector).ConfigureAwait(true);
-        Guid id = (await proxies.UpsertAsync(Admin(), New()).ConfigureAwait(true)).ProxyId;
+        Guid id = await CreateProxyAsync(proxies, Admin()).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await proxies.AssignAsync(Admin(), s_zalo, id).ConfigureAwait(true));
         OmnichannelService service = this.Accounts();
         RequestContext reader = Context(s_organizationA, s_admin, Permissions.OmnichannelConversationRead);
@@ -257,6 +256,15 @@ public sealed class EgressProxyServiceTests : IDisposable
 
         Assert.Contains((await service.ListChannelAccountsAsync(manager).ConfigureAwait(true)).Accounts, a => a.EgressProxyId == id);
         Assert.All((await service.ListChannelAccountsAsync(reader).ConfigureAwait(true)).Accounts, static a => Assert.Null(a.EgressProxyId));
+    }
+
+    // The upsert answers its status alone, so the new proxy is the one the list did not hold before.
+    private static async Task<Guid> CreateProxyAsync(EgressProxyService service, RequestContext context)
+    {
+        HashSet<Guid> before = [.. (await service.ListAsync(context).ConfigureAwait(false)).Proxies.Select(static p => p.Proxy.Id)];
+        Assert.Equal(OpStatus.Ok, await service.UpsertAsync(context, New()).ConfigureAwait(false));
+        ListEgressProxiesResult after = await service.ListAsync(context).ConfigureAwait(false);
+        return Assert.Single(after.Proxies, p => !before.Contains(p.Proxy.Id)).Proxy.Id;
     }
 
     private OmnichannelService Accounts()

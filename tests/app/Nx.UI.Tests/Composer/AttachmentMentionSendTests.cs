@@ -242,12 +242,12 @@ public sealed class AttachmentMentionSendTests
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(new ObjectUploadTicketOutcome(
-                    this.Answer == Answer.UploadRefused ? OpStatus.Forbidden : OpStatus.Ok, Guid.CreateVersion7(), "https://sidecar.example.test", "ticket", 0)));
+                    this.Answer == Answer.UploadRefused ? OpStatus.Forbidden : OpStatus.Ok, Guid.CreateVersion7(), "https://sidecar.example.test", "ticket")));
             _ = real.Socket.Storage.CompleteObjectUploadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = real.Socket.Messages.SendMessageAsync(
                     Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                     Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-                .Returns(call => this.Reply(call.ArgAt<Guid>(1), new Sent(call.ArgAt<string>(2), call.ArgAt<Guid?>(3), call.ArgAt<Guid[]?>(4), call.ArgAt<bool>(5))));
+                .Returns(call => this.Reply(new Sent(call.ArgAt<string>(2), call.ArgAt<Guid?>(3), call.ArgAt<Guid[]?>(4), call.ArgAt<bool>(5))));
 
             this.Vm = new WorkspaceViewModel(session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(s_now));
         }
@@ -289,7 +289,7 @@ public sealed class AttachmentMentionSendTests
             return returned;
         }
 
-        private Task<SendMessageOutcome> Reply(Guid clientMessageId, Sent packet)
+        private Task<SendMessageOutcome> Reply(Sent packet)
         {
             if (this.LoseTheConnection)
             {
@@ -303,7 +303,7 @@ public sealed class AttachmentMentionSendTests
 
             this.Packets.Add(packet);
             OpStatus status = this.Answer == Answer.SendRefused ? OpStatus.Invalid : OpStatus.Ok;
-            return Task.FromResult(new SendMessageOutcome(status, s_room, clientMessageId, Guid.CreateVersion7(), 2, s_now.ToUnixTimeMilliseconds()));
+            return Task.FromResult(new SendMessageOutcome(status, Guid.CreateVersion7(), 2, s_now.ToUnixTimeMilliseconds()));
         }
     }
 }

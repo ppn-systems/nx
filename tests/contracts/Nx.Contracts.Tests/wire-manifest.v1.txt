@@ -48,7 +48,7 @@
 0x104C Nx.Contracts.Identity.DataSubjects.C2S.ListDataSubjectRequests | 0:Limit:Int32 | 1:BeforeRequestId:Guid
 0x104D Nx.Contracts.Identity.DataSubjects.S2C.ListDataSubjectRequestsReply | 0:Status:OpStatus | 1:Items:DataSubjectRequestWire[]
 0x104E Nx.Contracts.Identity.DataSubjects.C2S.GetDataSubjectExportDownload | 0:RequestId:Guid
-0x104F Nx.Contracts.Identity.DataSubjects.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String | 2:ExpiresAtUnixMs:Int64
+0x104F Nx.Contracts.Identity.DataSubjects.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String
 0x1050 Nx.Contracts.Identity.Settings.C2S.GetOrganizationChatSettings | 
 0x1051 Nx.Contracts.Identity.Settings.S2C.GetOrganizationChatSettingsReply | 0:Status:OpStatus | 1:ChatReceiptsEnabled:Boolean
 0x1052 Nx.Contracts.Identity.Settings.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean
@@ -75,22 +75,22 @@
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid
 0x1206 Nx.Contracts.Identity.Announcements.S2C.AnnouncementsChangedEvent | 
 0x2000 Nx.Contracts.Chat.Rooms.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
-0x2001 Nx.Contracts.Chat.Rooms.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKind | 3:LastSeq:Int64
+0x2001 Nx.Contracts.Chat.Rooms.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:LastSeq:Int64
 0x2002 Nx.Contracts.Chat.Rooms.C2S.CreateChannel | 0:Kind:RoomKind | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicy | 4:InitialMemberIds:Guid[]
 0x2004 Nx.Contracts.Chat.Rooms.C2S.JoinPublicChannel | 0:RoomId:Guid
 0x2006 Nx.Contracts.Chat.Rooms.C2S.AddRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
 0x2008 Nx.Contracts.Chat.Rooms.C2S.LeaveRoom | 0:RoomId:Guid
 0x2010 Nx.Contracts.Chat.Messages.C2S.SendMessage | 0:RoomId:Guid | 1:ClientMessageId:Guid | 2:ReplyToMessageId:Guid | 3:Body:String | 4:MentionIds:Guid[] | 5:MentionAll:Boolean | 6:AttachmentObjectId:Guid
-0x2011 Nx.Contracts.Chat.Messages.S2C.SendMessageReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ClientMessageId:Guid | 3:MessageId:Guid | 4:RoomSeq:Int64 | 5:CreatedAtUnixMs:Int64
+0x2011 Nx.Contracts.Chat.Messages.S2C.SendMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:RoomSeq:Int64 | 3:CreatedAtUnixMs:Int64
 0x2012 Nx.Contracts.Chat.Messages.C2S.MarkRoomRead | 0:RoomId:Guid | 1:UpToRoomSeq:Int64
 0x2014 Nx.Contracts.Chat.Messages.C2S.EditMessage | 0:RoomId:Guid | 1:MessageId:Guid | 2:Body:String
 0x2016 Nx.Contracts.Chat.Messages.C2S.RecallMessage | 0:RoomId:Guid | 1:MessageId:Guid
 0x2020 Nx.Contracts.Chat.Rooms.C2S.SyncRooms | 
 0x2021 Nx.Contracts.Chat.Rooms.S2C.SyncRoomsReply | 0:Status:OpStatus | 1:Rooms:RoomSummaryWire[]
 0x2022 Nx.Contracts.Chat.Messages.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32 | 3:LowestHeldSeq:Int64
-0x2023 Nx.Contracts.Chat.Messages.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[] | 4:ClearedUpToSeq:Int64 | 5:HiddenMessageIds:Guid[]
+0x2023 Nx.Contracts.Chat.Messages.S2C.SyncRoomReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Messages:MessageWire[] | 3:ClearedUpToSeq:Int64 | 4:HiddenMessageIds:Guid[]
 0x2024 Nx.Contracts.Chat.Messages.C2S.GetRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32 | 3:AroundMessageId:Guid
-0x2025 Nx.Contracts.Chat.Messages.S2C.GetRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[] | 4:BeforeRoomSeq:Int64
+0x2025 Nx.Contracts.Chat.Messages.S2C.GetRoomHistoryReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Messages:MessageWire[] | 3:BeforeRoomSeq:Int64
 0x2030 Nx.Contracts.Chat.Labels.C2S.SyncConversationLabels | 
 0x2031 Nx.Contracts.Chat.Labels.S2C.SyncConversationLabelsReply | 0:Status:OpStatus | 1:Labels:ConversationLabelWire[]
 0x2032 Nx.Contracts.Chat.Labels.C2S.UpsertConversationLabel | 0:LabelId:Guid | 1:Name:String | 2:ColorIndex:Byte | 3:SortOrder:Int32 | 4:RoomIds:Guid[]
@@ -130,7 +130,7 @@
 0x2070 Nx.Contracts.Chat.Oversee.C2S.ListOverseeRooms | 0:Limit:Int32 | 1:AfterRoomId:Guid
 0x2071 Nx.Contracts.Chat.Oversee.S2C.ListOverseeRoomsReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Rooms:OverseeRoomWire[]
 0x2072 Nx.Contracts.Chat.Oversee.C2S.ReadOverseeRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
-0x2073 Nx.Contracts.Chat.Oversee.S2C.ReadOverseeRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
+0x2073 Nx.Contracts.Chat.Oversee.S2C.ReadOverseeRoomHistoryReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Messages:MessageWire[]
 0x2074 Nx.Contracts.Chat.Messages.C2S.SetReaction | 0:RoomId:Guid | 1:MessageId:Guid | 2:Emoji:String
 0x2076 Nx.Contracts.Chat.Messages.C2S.RemoveReaction | 0:RoomId:Guid | 1:MessageId:Guid
 0x2080 Nx.Contracts.Chat.Messages.C2S.SetTyping | 0:RoomId:Guid | 1:IsTyping:Boolean
@@ -141,7 +141,7 @@
 0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32
 0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean
 0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32 | 3:Query:String | 4:AfterRole:RoomMemberRole
-0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Members:RoomMemberWire[] | 3:HasMore:Boolean
+0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:Members:RoomMemberWire[] | 2:HasMore:Boolean
 0x20A4 Nx.Contracts.Chat.Administration.C2S.SetAdministeredRoomRole | 0:RoomId:Guid | 1:MemberId:Guid | 2:Role:RoomMemberRole
 0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
 0x20A8 Nx.Contracts.Chat.Administration.C2S.RemoveAdministeredRoomMember | 0:RoomId:Guid | 1:MemberId:Guid
@@ -159,10 +159,10 @@
 0x20BA Nx.Contracts.Chat.Polls.C2S.ListPollVoters | 0:RoomId:Guid | 1:MessageId:Guid | 2:Option:Int32 | 3:AfterMemberId:Guid | 4:Limit:Int32
 0x20BB Nx.Contracts.Chat.Polls.S2C.ListPollVotersReply | 0:Status:OpStatus | 1:Voters:PollVoterWire[] | 2:HasMore:Boolean
 0x20BC Nx.Contracts.Chat.Polls.S2C.PollChangedEvent | 0:RoomId:Guid | 1:MessageId:Guid | 2:Polls:PollWire[]
-0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire | 4:QuotedSenderMemberId:Guid
+0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:Message:MessageWire | 1:QuotedSenderMemberId:Guid
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
-0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind
+0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 
 0x2804 Nx.Contracts.Chat.Messages.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.Messages.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
 0x2806 Nx.Contracts.Chat.Rooms.S2C.RoomMembersChangedEvent | 0:RoomId:Guid
@@ -178,7 +178,7 @@
 0x4010 Nx.Contracts.Omnichannel.Conversations.C2S.SyncConversations | 0:Limit:Int32
 0x4011 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
 0x4012 Nx.Contracts.Omnichannel.Conversations.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterModSeq:Int64 | 2:Limit:Int32
-0x4013 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HasMore:Boolean | 3:Cursor:Int64 | 4:Messages:ChannelMessageWire[]
+0x4013 Nx.Contracts.Omnichannel.Conversations.S2C.SyncConversationReply | 0:Status:OpStatus | 1:HasMore:Boolean | 2:Cursor:Int64 | 3:Messages:ChannelMessageWire[]
 0x4014 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid | 5:Mentions:ChannelMentionWire[]
 0x4015 Nx.Contracts.Omnichannel.Messages.S2C.SendChannelMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64 | 4:ReplyWindowClosed:Boolean
 0x4016 Nx.Contracts.Omnichannel.Messages.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
@@ -217,19 +217,19 @@
 0x4074 Nx.Contracts.Omnichannel.FriendRequests.C2S.GetChannelFriendRequest | 0:RequestId:Guid
 0x4075 Nx.Contracts.Omnichannel.FriendRequests.S2C.GetChannelFriendRequestReply | 0:Status:OpStatus | 1:RequestStatus:ChannelFriendRequestStatus | 2:DisplayName:String | 3:ErrorCode:String
 0x4080 Nx.Contracts.Omnichannel.Conversations.C2S.GetGroupParticipants | 0:ConversationId:Guid
-0x4081 Nx.Contracts.Omnichannel.Conversations.S2C.GetGroupParticipantsReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:GroupMemberCount:Int32 | 3:Truncated:Boolean | 4:Participants:GroupParticipantWire[]
+0x4081 Nx.Contracts.Omnichannel.Conversations.S2C.GetGroupParticipantsReply | 0:Status:OpStatus | 1:GroupMemberCount:Int32 | 2:Truncated:Boolean | 3:Participants:GroupParticipantWire[]
 0x4082 Nx.Contracts.Omnichannel.Conversations.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
-0x4083 Nx.Contracts.Omnichannel.Conversations.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:State:ConversationHistoryLoadState | 3:CommandId:Guid | 4:Messages:ChannelMessageWire[]
+0x4083 Nx.Contracts.Omnichannel.Conversations.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:State:ConversationHistoryLoadState | 2:CommandId:Guid | 3:Messages:ChannelMessageWire[]
 0x4090 Nx.Contracts.Omnichannel.Proxies.C2S.ListEgressProxies | 
 0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean
 0x4092 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy | 0:ProxyId:Guid | 1:Name:String | 2:Kind:EgressProxyKind | 3:Host:String | 4:Port:Int32 | 5:UserName:String | 6:Password:String | 7:RemoveCredentials:Boolean
-0x4093 Nx.Contracts.Omnichannel.Proxies.S2C.UpsertEgressProxyReply | 0:Status:OpStatus | 1:ProxyId:Guid
+0x4093 Nx.Contracts.Omnichannel.Proxies.S2C.UpsertEgressProxyReply | 0:Status:OpStatus
 0x4094 Nx.Contracts.Omnichannel.Proxies.C2S.DeleteEgressProxy | 0:ProxyId:Guid
 0x4096 Nx.Contracts.Omnichannel.Proxies.C2S.SetChannelAccountProxy | 0:ChannelAccountId:Guid | 1:ProxyId:Guid
 0x4098 Nx.Contracts.Omnichannel.Proxies.C2S.CheckEgressProxy | 0:ProxyId:Guid
 0x40C0 Nx.Contracts.Omnichannel.Reports.C2S.GetCareReport | 0:FromUnixMs:Int64 | 1:ToUnixMs:Int64 | 2:UtcOffsetMinutes:Int32 | 3:ChannelAccountId:Guid
 0x40C1 Nx.Contracts.Omnichannel.Reports.S2C.GetCareReportReply | 0:Status:OpStatus | 1:OpenNow:Int32 | 2:UnassignedNow:Int32 | 3:WaitingNow:Int32 | 4:LongestWaitSinceAtUnixMs:Int64 | 5:Totals:CareFiguresWire | 6:Days:CareDayWire[] | 7:Members:CareMemberWire[] | 8:MembersTruncated:Boolean
-0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String | 6:ProxyUnavailable:Boolean
+0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:ProxyUnavailable:Boolean
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
 0x4803 Nx.Contracts.Omnichannel.Conversations.S2C.ConversationChangedEvent | 0:Conversation:ConversationWire
@@ -242,10 +242,10 @@
 0x480A Nx.Contracts.Omnichannel.Conversations.S2C.ConversationHistoryFetchFinishedEvent | 0:CommandId:Guid | 1:Outcome:ConversationHistoryFetchOutcome
 0x480B Nx.Contracts.Omnichannel.Conversations.S2C.ConversationRemovedEvent | 0:ConversationId:Guid
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
-0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ExpiresAtUnixMs:Int64
+0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid
 0x6004 Nx.Contracts.Storage.C2S.RequestObjectDownload | 0:ObjectId:Guid
-0x6005 Nx.Contracts.Storage.S2C.RequestObjectDownloadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ContentType:String | 5:SizeBytes:Int64 | 6:ExpiresAtUnixMs:Int64
+0x6005 Nx.Contracts.Storage.S2C.RequestObjectDownloadReply | 0:Status:OpStatus | 1:SidecarBaseUrl:String | 2:PresignTicket:String
 0x6006 Nx.Contracts.Storage.C2S.RequestStorageUsage | 
 0x6007 Nx.Contracts.Storage.S2C.RequestStorageUsageReply | 0:Status:OpStatus | 1:TotalBytes:Int64 | 2:PendingBytes:Int64 | 3:WaitingBytes:Int64 | 4:DirectMessageBytes:Int64 | 5:OtherRoomBytes:Int64 | 6:LimitBytes:Int64 | 7:CeilingBytes:Int64 | 8:Purposes:StoragePurposeUsageWire[] | 9:Months:StorageMonthUsageWire[] | 10:Members:StorageHolderUsageWire[] | 11:Rooms:StorageHolderUsageWire[] | 12:AsOfUnixMs:Int64
 0x6008 Nx.Contracts.Storage.C2S.SetStorageLimit | 0:LimitBytes:Int64

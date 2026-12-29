@@ -11,8 +11,6 @@ namespace Nx.Socket.Chat;
 /// </summary>
 public sealed record SendMessageOutcome(
     OpStatus Status,
-    Guid RoomId,
-    Guid ClientMessageId,
     Guid MessageId,
     long RoomSeq,
     long CreatedAtUnixMs)

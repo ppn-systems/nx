@@ -16,7 +16,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -388,7 +387,6 @@ internal sealed class SendPathHarness : IAsyncDisposable
         public Task PublishContactsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
-            ContactsChangeKind changeKind,
             CancellationToken ct = default)
             => Task.CompletedTask;
     }

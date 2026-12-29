@@ -54,7 +54,7 @@ public sealed class SendRefusalTests : IAsyncDisposable
     [InlineData(OpStatus.NotFound, false)]
     public async Task ARefusingReply_MarksWhetherItCanPass(OpStatus status, bool transient)
     {
-        _ = this.Arrange().Returns(Task.FromResult(new SendMessageOutcome(status, Guid.Empty, Guid.Empty, Guid.Empty, 0, 0)));
+        _ = this.Arrange().Returns(Task.FromResult(new SendMessageOutcome(status, Guid.Empty, 0, 0)));
 
         ChatMessageItem sent = await this.SendAsync().ConfigureAwait(true);
 

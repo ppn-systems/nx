@@ -52,7 +52,7 @@ public sealed class QrLoginFlowTests
         public long ExpiresIn(int seconds) => this.Time.GetUtcNow().AddSeconds(seconds).ToUnixTimeMilliseconds();
 
         public QrLoginSnapshot Event(QrLoginStatus status, string qr = "", long expires = 0, Guid? loginId = null)
-            => new(loginId ?? this.LoginId, status, qr, expires, Guid.Empty, status == QrLoginStatus.Connected ? "Zalo Shop" : string.Empty);
+            => new(loginId ?? this.LoginId, status, qr, expires, status == QrLoginStatus.Connected ? "Zalo Shop" : string.Empty);
 
         public async Task StartAsync()
         {

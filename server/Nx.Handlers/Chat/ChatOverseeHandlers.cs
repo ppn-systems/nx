@@ -100,39 +100,35 @@ public sealed class ChatOverseeHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid roomGuid = context.Packet.RoomId;
-        RoomId roomId = new(roomGuid);
+        RoomId roomId = new(context.Packet.RoomId);
         long beforeRoomSeq = context.Packet.BeforeRoomSeq;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ReadOverseeRoomHistory, ReadOverseeRoomHistoryReply, (IRoomOverseeService Oversee, RoomId RoomId, Guid RoomGuid, long BeforeRoomSeq, int Limit), (OverseeHistoryResult Result, Guid RoomGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ReadOverseeRoomHistory, ReadOverseeRoomHistoryReply, (IRoomOverseeService Oversee, RoomId RoomId, long BeforeRoomSeq, int Limit), OverseeHistoryResult>(
             context,
             _registry,
-            (_oversee, roomId, roomGuid, beforeRoomSeq, limit),
+            (_oversee, roomId, beforeRoomSeq, limit),
             static async (rc, state, ct) =>
             {
                 try
                 {
-                    OverseeHistoryResult result = await state.Oversee
+                    return await state.Oversee
                         .ReadOverseeRoomHistoryAsync(rc, state.RoomId, state.BeforeRoomSeq, state.Limit, ct)
                         .ConfigureAwait(false);
-                    return (result, state.RoomGuid);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
                 {
-                    return (s_historyFault, state.RoomGuid);
+                    return s_historyFault;
                 }
             },
-            static (reply, state) =>
+            static (reply, result) =>
             {
-                reply.Status = state.Result.Status;
-                reply.RoomId = state.RoomGuid;
-                reply.HasMore = state.Result.Status == OpStatus.Ok && state.Result.HasMore;
-                reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
+                reply.Status = result.Status;
+                reply.HasMore = result.Status == OpStatus.Ok && result.HasMore;
+                reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
             },
-            static (reply, state) =>
+            static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.RoomId = state.RoomGuid;
                 reply.HasMore = false;
                 reply.Messages = [];
             });

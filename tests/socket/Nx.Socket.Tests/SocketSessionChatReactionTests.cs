@@ -47,15 +47,12 @@ public sealed class SocketSessionChatReactionTests
     }
 
     [Fact]
-    public void SubscribeRoomTimeline_ReactionsChangedKind_SurfacesKindModSeqAndReactions()
+    public void SubscribeRoomTimeline_ReactionsChanged_SurfacesModSeqAndReactions()
     {
         Guid roomId = Guid.CreateVersion7();
         Guid reactor = Guid.CreateVersion7();
         using RoomTimelineEvent push = new()
         {
-            RoomId = roomId,
-            RoomSeq = 1,
-            Kind = RoomTimelineEventKind.MessageReactionsChanged,
             Message = new MessageWire
             {
                 MessageId = Guid.CreateVersion7(),
@@ -69,7 +66,6 @@ public sealed class SocketSessionChatReactionTests
         using RoomTimelineEvent copy = RoomTimelineEvent.Deserialize(push.Serialize());
         ChatMessageSnapshot snapshot = ChatMessageMapper.CopyMessage(copy.Message);
 
-        Assert.Equal(RoomTimelineEventKind.MessageReactionsChanged, copy.Kind);
         Assert.Equal(9L, snapshot.ModSeq);
         ChatReactionSnapshot chip = Assert.Single(snapshot.Reactions!);
         Assert.Equal(Like, chip.Emoji);

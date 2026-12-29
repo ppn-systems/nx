@@ -117,9 +117,5 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
     public Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default)
         => _socket.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
 
-    internal void OnPush(ContactsChangedPush push)
-    {
-        _ = push;
-        this.ContactsChanged?.Invoke();
-    }
+    internal void OnContactsChanged() => this.ContactsChanged?.Invoke();
 }

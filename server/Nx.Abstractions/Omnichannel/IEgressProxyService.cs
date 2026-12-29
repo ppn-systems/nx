@@ -41,11 +41,6 @@ public sealed record UpsertEgressProxyCommand(
 /// <param name="CanStoreCredentials">Whether the server holds the key that protects credentials.</param>
 public readonly record struct ListEgressProxiesResult(OpStatus Status, IReadOnlyList<EgressProxyUsage> Proxies, bool CanStoreCredentials);
 
-/// <summary>Result of creating or changing an egress proxy.</summary>
-/// <param name="Status">Operation status.</param>
-/// <param name="ProxyId">The proxy.</param>
-public readonly record struct UpsertEgressProxyResult(OpStatus Status, Guid ProxyId);
-
 /// <summary>Administration of egress proxies. Every operation needs channel account management.</summary>
 public interface IEgressProxyService
 {
@@ -53,7 +48,7 @@ public interface IEgressProxyService
     Task<ListEgressProxiesResult> ListAsync(RequestContext context, CancellationToken ct = default);
 
     /// <summary>Creates or changes a proxy.</summary>
-    Task<UpsertEgressProxyResult> UpsertAsync(RequestContext context, UpsertEgressProxyCommand command, CancellationToken ct = default);
+    Task<OpStatus> UpsertAsync(RequestContext context, UpsertEgressProxyCommand command, CancellationToken ct = default);
 
     /// <summary>Deletes a proxy no account uses.</summary>
     Task<OpStatus> DeleteAsync(RequestContext context, Guid proxyId, CancellationToken ct = default);

@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -25,19 +24,15 @@ public sealed partial class SyncConversationReply : PacketBase<SyncConversationR
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Conversation identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid ConversationId { get; set; }
-
     /// <summary>Whether more messages remain beyond <see cref="Messages"/>.</summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public bool HasMore { get; set; }
 
     /// <summary>The change cursor the client stands at once it has applied <see cref="Messages"/>.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public long Cursor { get; set; }
 
     /// <summary>Current state of the changed messages in cursor order; the newest page for a request without a cursor.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public ChannelMessageWire[] Messages { get; set; } = [];
 }

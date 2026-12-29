@@ -269,7 +269,7 @@ public sealed class CustomerAccessTests
 
             h.PushMemberPermissions();
             await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
-            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
             send.SetResult(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 2, 1_700_000_000_000, false));
 
             Assert.Empty(await loading.WaitAsync(s_wait).ConfigureAwait(true));
@@ -292,7 +292,7 @@ public sealed class CustomerAccessTests
 
             h.PushMemberPermissions();
             await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
-            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
             _ = await loading.WaitAsync(s_wait).ConfigureAwait(true);
 
             Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
@@ -769,7 +769,7 @@ public sealed class CustomerAccessTests
         _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
         _ = socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "rotated", Guid.CreateVersion7(), SessionHarness.Me, Guid.CreateVersion7(), "Tôi", ["member"], []));
+                OpStatus.Ok, IdentityAuthFailure.None, "rotated", Guid.CreateVersion7(), SessionHarness.Me, Guid.CreateVersion7(), "Tôi", []));
         SessionServer server = new("a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", "chat.example.test:443", "wss://chat.example.test/ws/");
         InMemorySessionTokenVault vault = new();
         SessionVaultEntry entry = new(
@@ -932,7 +932,7 @@ public sealed class CustomerAccessTests
         _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
         _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new SignInWithPasswordOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.CreateVersion7(), SessionHarness.Me, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty));
+                OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.CreateVersion7(), SessionHarness.Me, Guid.CreateVersion7(), "Tôi", [], false, string.Empty));
         SessionLifecycle lifecycle = new(
             new SocketSessionTransport(socket),
             new InMemorySessionTokenVault(),
@@ -1210,7 +1210,7 @@ public sealed class CustomerAccessTests
 
             h.PushConversationRemoved(s_customer);
             h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 2));
-            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
 
             Assert.Empty(await loading.WaitAsync(s_wait).ConfigureAwait(true));
             Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
@@ -1292,7 +1292,7 @@ public sealed class CustomerAccessTests
         _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncRoomsOutcome(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_internal, RoomKind.PrivateChannel, "Nội bộ", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0)]));
         _ = h.Socket.Messages.SyncRoomAsync(s_internal, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_internal, false, [new ChatMessageSnapshot(Guid.NewGuid(), s_internal, 1, 1, SessionHarness.Other, Guid.NewGuid(), MessageKind.User, Guid.Empty, "xin chào", [], false, 1_700_000_000_000, 0, false)]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [new ChatMessageSnapshot(Guid.NewGuid(), s_internal, 1, 1, SessionHarness.Other, Guid.NewGuid(), MessageKind.User, Guid.Empty, "xin chào", [], false, 1_700_000_000_000, 0, false)]));
         _ = h.Socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));
         _ = h.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -1302,7 +1302,7 @@ public sealed class CustomerAccessTests
         _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer)]));
         _ = h.Socket.ChannelMessages.SyncConversationAsync(s_customer, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            .Returns(new SyncConversationOutcome(OpStatus.Ok, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
         _ = h.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));
         _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
         _ = h.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Ok, []));

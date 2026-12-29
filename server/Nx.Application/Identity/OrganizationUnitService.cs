@@ -14,7 +14,6 @@ using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Internal;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -316,7 +315,6 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     token => _notifier.PublishContactsChangedAsync(
                         context.OrganizationId,
                         invitation.InviteeId,
-                        ContactsChangeKind.RoomInvitationUpdated,
                         token),
                     CancellationToken.None).ConfigureAwait(false);
             }

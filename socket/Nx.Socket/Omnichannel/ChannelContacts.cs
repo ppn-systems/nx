@@ -10,9 +10,7 @@ namespace Nx.Socket.Omnichannel;
 public sealed record ChannelContactSnapshot(
     Guid ContactId,
     string DisplayName,
-    string Phone,
-    Guid AvatarObjectId,
-    long UpdatedAtUnixMs);
+    string Phone);
 
 /// <summary>Client outcome of <c>GetContact</c>.</summary>
 public sealed record GetChannelContactOutcome(OpStatus Status, ChannelContactSnapshot? Contact)

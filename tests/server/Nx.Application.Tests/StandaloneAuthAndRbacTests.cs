@@ -13,7 +13,6 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -691,7 +690,6 @@ public sealed class StandaloneAuthAndRbacTests
         public Task PublishContactsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
-            ContactsChangeKind changeKind,
             CancellationToken ct = default)
             => Task.CompletedTask;
 

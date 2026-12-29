@@ -31,7 +31,7 @@ public sealed class ChangePasswordFormTests
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), member, deviceSession, "Owner", ["owner"], ["*"], true, string.Empty)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), member, deviceSession, "Owner", ["*"], true, string.Empty)));
         SessionFactoryFake factory = new();
         factory.Enqueue(session);
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };

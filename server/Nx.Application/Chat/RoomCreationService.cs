@@ -133,7 +133,6 @@ public sealed class RoomCreationService : IRoomCreationService
         {
             Status = OpStatus.Ok,
             RoomId = room.Id,
-            Kind = room.Kind,
             Created = created,
             LastSeq = room.LastSeq,
         };
@@ -254,7 +253,6 @@ public sealed class RoomCreationService : IRoomCreationService
         {
             Status = OpStatus.Ok,
             RoomId = created.Id,
-            Kind = created.Kind,
             Created = true,
             LastSeq = created.LastSeq,
         };

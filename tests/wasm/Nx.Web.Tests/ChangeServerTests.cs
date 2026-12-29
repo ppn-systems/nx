@@ -93,7 +93,6 @@ public sealed class ChangeServerTests : IAsyncLifetime
                 s_member,
                 Guid.NewGuid(),
                 "Owner",
-                ["owner"],
                 ["*"])));
         this._factory.Enqueue(restored);
 
@@ -119,7 +118,6 @@ public sealed class ChangeServerTests : IAsyncLifetime
                 s_member,
                 Guid.NewGuid(),
                 "Owner",
-                ["owner"],
                 ["*"])));
         this._factory.Enqueue(restored);
         vault.Put(ConfiguredHostKey, new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner"));

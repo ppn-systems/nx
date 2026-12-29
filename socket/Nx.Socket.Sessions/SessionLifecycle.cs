@@ -508,9 +508,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
         => new(
             reply.OrganizationId,
             reply.MemberId,
-            reply.DeviceSessionId,
             reply.DisplayName ?? string.Empty,
-            reply.RoleSlugs ?? [],
             reply.EffectivePermissions ?? [],
             reply.IsOrganizationAdmin)
         {

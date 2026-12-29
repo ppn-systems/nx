@@ -15,5 +15,4 @@ public sealed record OverseeRoomSnapshot(
     string Name,
     string Topic,
     long LastSeq,
-    int MemberCount,
-    bool IsArchived);
+    int MemberCount);

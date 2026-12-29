@@ -93,7 +93,6 @@ public sealed class OmnichannelGroupParticipantHandlerTests
         GetGroupParticipantsReply reply = await GetAsync(handlers, connection, s_groupA).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, reply.Status);
-        Assert.Equal(s_groupA, reply.ConversationId);
         Assert.Equal(42, reply.GroupMemberCount);
         Assert.False(reply.Truncated);
         GroupParticipantWire wire = Assert.Single(reply.Participants);
@@ -116,7 +115,6 @@ public sealed class OmnichannelGroupParticipantHandlerTests
 
         GetGroupParticipantsReply sent = Assert.IsType<GetGroupParticipantsReply>(reply());
         Assert.Equal(OpStatus.Unauthorized, sent.Status);
-        Assert.Equal(s_groupA, sent.ConversationId);
         Assert.Empty(service.ReceivedCalls());
         sent.Dispose();
     }
@@ -167,7 +165,6 @@ public sealed class OmnichannelGroupParticipantHandlerTests
         GetGroupParticipantsReply r => new GetGroupParticipantsReply
         {
             Status = r.Status,
-            ConversationId = r.ConversationId,
             GroupMemberCount = r.GroupMemberCount,
             Truncated = r.Truncated,
             Participants = [.. r.Participants],

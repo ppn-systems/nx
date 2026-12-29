@@ -9,7 +9,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -127,7 +126,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
         await _chatNotifier.PublishContactsChangedAsync(
             context.OrganizationId,
             inviteeMemberId,
-            ContactsChangeKind.RoomInvitationReceived,
             ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
@@ -197,14 +195,12 @@ public sealed class RoomInvitationService : IRoomInvitationService
         await _chatNotifier.PublishContactsChangedAsync(
             context.OrganizationId,
             context.MemberId,
-            ContactsChangeKind.RoomInvitationUpdated,
             ct).ConfigureAwait(false);
         if (!inviterId.IsEmpty)
         {
             await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 inviterId,
-                ContactsChangeKind.RoomInvitationUpdated,
                 ct).ConfigureAwait(false);
         }
 

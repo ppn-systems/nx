@@ -64,7 +64,7 @@ internal sealed class ClosedDataHarness : IDisposable
             .Returns(call =>
             {
                 string slug = call.ArgAt<string>(0);
-                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "token-" + slug, Organization(slug), s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty)
+                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "token-" + slug, Organization(slug), s_member, Guid.CreateVersion7(), "Tôi", [], false, string.Empty)
                 {
                     OrganizationName = slug,
                 };
@@ -82,7 +82,6 @@ internal sealed class ClosedDataHarness : IDisposable
                     s_member,
                     Guid.CreateVersion7(),
                     "Tôi",
-                    ["member"],
                     [])
                 {
                     OrganizationName = slug,

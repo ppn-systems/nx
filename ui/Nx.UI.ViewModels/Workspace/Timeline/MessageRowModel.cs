@@ -38,7 +38,7 @@ public sealed record MessageHeader(
     SenderTarget Target = SenderTarget.Member);
 
 /// <summary>Quote-reply card of a row.</summary>
-public sealed record MessageQuote(Guid TargetMessageId, string Author, string Snippet);
+public sealed record MessageQuote(Guid TargetMessageId, string Author, string Snippet, bool CanJump);
 
 /// <summary>Delivery tick of an outgoing row and the pill under the latest one.</summary>
 public sealed record MessageDelivery(DeliveryTickKind Tick, string TickAccessibleName, bool HasBottomPill, string BottomPillText, string FailureText = "");

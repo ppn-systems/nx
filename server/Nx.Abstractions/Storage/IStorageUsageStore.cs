@@ -65,10 +65,9 @@ public sealed record StorageUsageSums(
     IReadOnlyList<StorageHolderSum> Rooms);
 
 /// <summary>Stored bytes of one member or room.</summary>
-/// <param name="Id">Member or room id.</param>
 /// <param name="Name">Member display name or room name (never logged).</param>
 /// <param name="SizeBytes">Stored bytes.</param>
-public sealed record StorageHolderUsage(Guid Id, string Name, long SizeBytes);
+public sealed record StorageHolderUsage(string Name, long SizeBytes);
 
 /// <summary>The figures as one caller sees them.</summary>
 public sealed record StorageUsageFigures(

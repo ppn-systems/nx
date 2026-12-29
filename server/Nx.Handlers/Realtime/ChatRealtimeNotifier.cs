@@ -11,7 +11,6 @@ using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.S2C;
@@ -181,17 +180,13 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
     public async Task PublishContactsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        ContactsChangeKind changeKind,
         CancellationToken ct = default)
     {
         try
         {
             using PacketScope<ContactsChangedEvent> lease = PacketFactory<ContactsChangedEvent>.Acquire();
-            ContactsChangedEvent packet = lease.Value;
-            packet.ChangeKind = changeKind;
-
             await _broadcaster
-                .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), packet, true, ct)
+                .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), lease.Value, true, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

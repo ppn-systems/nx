@@ -376,7 +376,7 @@ public sealed class HeldSessionOwnershipTests
         _ = transport.IsConnected.Returns(true);
         _ = transport.ConnectAsync(Arg.Any<CancellationToken>()).Returns(TransportConnectStatus.Connected);
         _ = transport.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new SessionAuthReply(OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Tôi", [], [], false));
+            .Returns(new SessionAuthReply(OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Tôi", [], false));
         SessionLifecycle lifecycle = new(transport, vault, new SessionServer("aa", "chat.example.test:443", "wss://chat.example.test/ws/"), TimeProvider.System);
         _ = await lifecycle.SignInAsync("organization", "member@example.test", "pw", "device").ConfigureAwait(true);
         return lifecycle;
