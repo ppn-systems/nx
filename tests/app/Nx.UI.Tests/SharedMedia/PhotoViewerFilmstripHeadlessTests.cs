@@ -347,7 +347,7 @@ public sealed class PhotoViewerFilmstripHeadlessTests
             ScrollViewer strip = this.Strip;
             ThumbnailImage? tile = strip.GetVisualDescendants().OfType<ThumbnailImage>()
                 .SingleOrDefault(t => ReferenceEquals(t.DataContext, this.Photos[index]));
-            return tile?.GetVisualParent() is Control { Bounds.Height: > 0 } frame
+            return tile?.GetVisualParent()?.GetVisualParent() is Control { Bounds.Height: > 0 } frame
                 && strip.IsEffectivelyVisible
                 && frame.TranslatePoint(default, strip) is { } at
                 && at.Y >= -0.5

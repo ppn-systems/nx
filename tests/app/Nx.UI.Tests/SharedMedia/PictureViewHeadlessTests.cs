@@ -196,8 +196,8 @@ public sealed class PictureViewHeadlessTests
 
                 // Two away, the first one was let go: it is decoded again.
                 viewer.SelectPhotoById(photos[0].MessageId);
-                await WaitAsync(() => Width() == 10).ConfigureAwait(true);
-                Assert.Equal(2, Decodes(0));
+                // The width alone can come from the first decode answering late, before the second one has started.
+                await WaitAsync(() => Width() == 10 && Decodes(0) == 2).ConfigureAwait(true);
 
                 // One that was ready and is now far away was let go too.
                 viewer.SelectPhotoById(photos[3].MessageId);

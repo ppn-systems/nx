@@ -86,9 +86,10 @@ public sealed partial class PhotoViewerView : UserControl
             return false;
         }
 
+        // The frame brought into sight is the border around the tile: its selection ring is part of it.
         ThumbnailImage? tile = FilmstripScroller.GetVisualDescendants().OfType<ThumbnailImage>()
             .FirstOrDefault(t => ReferenceEquals(t.DataContext, _toReveal));
-        if (tile?.GetVisualParent() is not Control { Bounds.Height: > 0 } frame)
+        if (tile?.GetVisualParent()?.GetVisualParent() is not Control { Bounds.Height: > 0 } frame)
         {
             return false;
         }
