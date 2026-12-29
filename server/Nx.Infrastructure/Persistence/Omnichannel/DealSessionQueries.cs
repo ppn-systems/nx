@@ -38,6 +38,24 @@ internal static class DealSessionQueries
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Keeps the writes of the steps out until the transaction ends. Take it before any row lock: a write of the steps
+    /// holds its lock while it waits for deals. Nothing is taken while the organization has no step, so it has no deal.
+    /// </summary>
+    public static async Task ShareStagesAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
+    {
+        using (NpgsqlCommand has = Command(session, DealStageSql.HasStages, organizationId.Value))
+        {
+            if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true)
+            {
+                return;
+            }
+        }
+
+        using NpgsqlCommand cmd = Command(session, DealStageSql.ShareStages, organizationId.Value);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>Inserts the first steps when the organization has none; the caller holds the lock of the steps.</summary>
     public static async Task InsertDefaultStagesAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {

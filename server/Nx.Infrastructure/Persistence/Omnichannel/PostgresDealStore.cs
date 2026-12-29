@@ -172,7 +172,8 @@ public sealed class PostgresDealStore : IDealStore
                 await DealSessionQueries.InsertStepAsync(session, organizationId, dealId, stageId, by.Value, now, token).ConfigureAwait(false);
                 return new DealWriteResult(DealWriteStatus.Ok, moved);
             },
-            ct);
+            ct,
+            sharesSteps: true);
 
     /// <inheritdoc />
     public Task<DealWriteResult> CloseAsync(
@@ -277,13 +278,20 @@ public sealed class PostgresDealStore : IDealStore
         Guid dealId,
         long version,
         Change change,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool sharesSteps = false)
     {
         for (int attempt = 0; attempt < MaxWriteAttempts; attempt++)
         {
             OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
             await using (session.ConfigureAwait(false))
             {
+                // Before the contact and the deal: an archive of a step holds its lock while it waits for deals.
+                if (sharesSteps)
+                {
+                    await DealSessionQueries.ShareStagesAsync(session, organizationId, ct).ConfigureAwait(false);
+                }
+
                 DealRecord? seen;
                 using (NpgsqlCommand get = DealSessionQueries.Command(session, DealSql.Get, organizationId.Value, dealId))
                 {

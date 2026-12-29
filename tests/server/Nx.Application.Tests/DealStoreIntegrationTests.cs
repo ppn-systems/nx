@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -374,6 +375,40 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MoveAgainstArchivingItsStep_WaitsForTheArchive_AndDoesNotDeadlock()
+    {
+        DealRecord first = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        DealRecord second = (await this.ReceiveAsync("t-2").ConfigureAwait(true)).OpenedDeal!;
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+
+        // The archive stops at the first deal with both steps locked; the move of the second deal then starts.
+        (DealStageWriteStatus archived, DealWriteResult moved) = await this.WhileADealIsHeldAsync(
+            first.Id,
+            () => this.ArchiveAsync(stages[0].Id, stages[1].Id),
+            () => this.Deals.MoveAsync(_organization, second.Id, second.Version, stages[1].Id, s_agent, s_now)).ConfigureAwait(true);
+
+        Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Stale), (archived, moved.Status));
+        Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal WHERE stage_id = '{stages[1].Id}' AND outcome = 0").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeAgainstArchivingAStep_WaitsForTheArchive_AndDoesNotDeadlock()
+    {
+        DealRecord source = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
+        DealRecord survivor = (await this.ReceiveAsync("t-2").ConfigureAwait(true)).OpenedDeal!;
+        IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
+
+        // The merge takes the survivor's deal first and the archive the older one, the source's.
+        (DealStageWriteStatus archived, MergeContactsOutcome merged) = await this.WhileADealIsHeldAsync(
+            source.Id,
+            () => this.ArchiveAsync(stages[0].Id, stages[1].Id),
+            () => _query!.MergeContactsAsync(_organization, s_agent, survivor.ContactId, [source.ContactId], s_now)).ConfigureAwait(true);
+
+        Assert.Equal((DealStageWriteStatus.Ok, OpStatus.Ok), (archived, merged.Status));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal WHERE contact_id = '{survivor.ContactId}' AND stage_id = '{stages[1].Id}' AND outcome = 0").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task MergeAgainstOpen_LeavesOneOpenDealOnTheSurvivor()
     {
         for (int round = 0; round < Rounds; round++)
@@ -447,6 +482,43 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
 
     private Task<DealStageUpsertResult> UpsertAsync(Guid stageId, string name, uint color = 1)
         => this.Stages.UpsertAsync(_organization, stageId, name, color, s_now, Audit(_organization));
+
+    // Holds the row of one deal, starts the first write and then the second, each until it waits for a lock, and lets go.
+    private async Task<(TFirst First, TSecond Second)> WhileADealIsHeldAsync<TFirst, TSecond>(
+        Guid dealId,
+        Func<Task<TFirst>> first,
+        Func<Task<TSecond>> second)
+    {
+        NpgsqlConnection holder = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (holder.ConfigureAwait(false))
+        {
+            NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                using (NpgsqlCommand hold = new($"SELECT 1 FROM omni_deal WHERE id = '{dealId}' FOR UPDATE", holder, transaction))
+                {
+                    _ = await hold.ExecuteScalarAsync().ConfigureAwait(false);
+                }
+
+                Task<TFirst> one = Task.Run(first);
+                await this.WaitForLockWaitersAsync(1).ConfigureAwait(false);
+                Task<TSecond> two = Task.Run(second);
+                await this.WaitForLockWaitersAsync(2).ConfigureAwait(false);
+                await transaction.CommitAsync().ConfigureAwait(false);
+                await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+                return (await one.ConfigureAwait(false), await two.ConfigureAwait(false));
+            }
+        }
+    }
+
+    private async Task WaitForLockWaitersAsync(long count)
+    {
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) < count)
+        {
+            await Task.Delay(20, limit.Token).ConfigureAwait(false);
+        }
+    }
 
     private Task<DealStageWriteStatus> ArchiveAsync(Guid stageId, Guid moveTo)
         => this.Stages.SetArchivedAsync(_organization, stageId, true, moveTo, s_now, Audit(_organization));

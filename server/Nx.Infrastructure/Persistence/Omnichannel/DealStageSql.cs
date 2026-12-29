@@ -12,6 +12,11 @@ internal static class DealStageSql
         SELECT pg_advisory_xact_lock(hashtextextended('omni_deal_stage.organization_id:' || ($1::uuid)::text, 0));
         """;
 
+    // The shared side of LockStages, for a write that holds deal rows and must not meet a write of the steps.
+    internal const string ShareStages = """
+        SELECT pg_advisory_xact_lock_shared(hashtextextended('omni_deal_stage.organization_id:' || ($1::uuid)::text, 0));
+        """;
+
     internal const string HasStages = """
         SELECT EXISTS (SELECT 1 FROM omni_deal_stage WHERE organization_id = $1);
         """;

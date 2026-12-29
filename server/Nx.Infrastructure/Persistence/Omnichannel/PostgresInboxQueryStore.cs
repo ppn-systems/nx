@@ -207,6 +207,9 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
+            // Before any row lock: a merge moves several open deals, and an archive of a step moves them in another order.
+            await DealSessionQueries.ShareStagesAsync(session, organizationId, ct).ConfigureAwait(false);
+
             // Plan: the requested ids plus their current roots. The conversations of the survivor and source roots are
             // locked first, then the planned contacts, each set in one statement ordered by id, so no writer can deadlock
             // with a merge.
