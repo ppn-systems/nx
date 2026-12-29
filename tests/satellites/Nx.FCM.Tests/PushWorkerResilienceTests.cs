@@ -474,15 +474,16 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task Consumer_SeveralBusyOrganizations_SlowSends_SendsEveryJobOnceWithinTheJobDeadline()
+    public async Task Consumer_SeveralBusyOrganizations_ClaimNoMoreThanAHundredJobsAtOnce_AndSendEveryJobOnce()
     {
         const int JobsPerOrganization = 100;
         const int Total = JobsPerOrganization * PushWorker.MaxParallelOrganizations;
         ConcurrentDictionary<string, int> sends = new();
+        TaskCompletionSource provider = new(TaskCreationOptions.RunContinuationsAsynchronously);
         AsyncSender sender = new(async (device, ct) =>
         {
             _ = sends.AddOrUpdate(device.Token, 1, static (_, count) => count + 1);
-            await Task.Delay(TimeSpan.FromMilliseconds(80), ct).ConfigureAwait(false);
+            await provider.Task.WaitAsync(ct).ConfigureAwait(false);
             return PushSendResult.Accepted(200);
         });
         FakePushStore store = new();
@@ -500,14 +501,12 @@ public sealed class PushWorkerResilienceTests
             store.Backlog[organization.Value] = backlog;
         }
 
-        // At 80 ms per send over 8 slots, 100 jobs in flight take about 1 s and 400 in flight about 4 s.
         PushWorker worker = new(
             store,
             new BlockingListener(),
             NewDispatcher(sender),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
-            NullLogger.Instance,
-            TimeSpan.FromSeconds(2.2));
+            NullLogger.Instance);
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
         foreach (OrganizationId organization in organizations)
@@ -516,6 +515,21 @@ public sealed class PushWorkerResilienceTests
         }
 
         Task run = worker.RunAsync(cts.Token);
+
+        // While the provider answers nobody, every organization has a pass open. Each job's deadline runs from its claim,
+        // so what they hold together is what the send slots must get through before a deadline.
+        int[] left = [];
+        while (left.Length == 0 || left.Contains(JobsPerOrganization))
+        {
+            await Task.Delay(10, cts.Token).ConfigureAwait(true);
+            lock (store.ClaimedOrganizations)
+            {
+                left = [.. store.Backlog.Values.Select(static backlog => backlog.Count)];
+            }
+        }
+
+        Assert.InRange(Total - left.Sum(), 1, 100);
+        provider.SetResult();
 
         // A pass records its batch once every job of it was sent or abandoned at the deadline.
         int passes = PushWorker.MaxParallelOrganizations * (int)Math.Ceiling((double)JobsPerOrganization / PushWorker.ClaimBatchSize);

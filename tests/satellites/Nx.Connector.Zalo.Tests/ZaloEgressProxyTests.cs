@@ -128,6 +128,7 @@ public sealed class ZaloEgressProxyTests
 
         // An answer in between starts the count again.
         await LookUp([IPAddress.Parse("127.0.0.2")]).ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => proxy.Address?.Host == "127.0.0.2").ConfigureAwait(true);
         await LookUp(null).ConfigureAwait(true);
         Assert.Equal("127.0.0.2", proxy.Address?.Host);
 

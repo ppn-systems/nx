@@ -1006,13 +1006,14 @@ case_reason_services_fail() { reason_case reason_services_fail services_fail '^c
 case_reason_no_services() { reason_case reason_no_services no_services '^compose: the services of the project could not be listed$'; }
 
 # The cases run several at once, each in a subshell and a folder of its own: most of their time is waiting. What a case
-# prints is kept and shown in the order of the names. One that ends without a verdict is a failure too.
+# prints is kept and shown in the order of the names. One that does not return 0, or ends without a verdict, is a failure too.
 at_once="${NX_CASES_AT_ONCE:-8}"
 mapfile -t cases < <(compgen -A function | grep '^case_')
 mkdir -p "$ROOT/results"
 for fn in "${cases[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do wait -n; done
-  "$fn" > "$ROOT/results/$fn" 2>&1 &
+  # The .status file is written only when the case comes back, so one that dies on the way leaves none.
+  { "$fn"; echo "$?" > "$ROOT/results/$fn.status"; } > "$ROOT/results/$fn" 2>&1 &
 done
 wait
 
@@ -1021,6 +1022,8 @@ for fn in "${cases[@]}"; do
   if grep -q '^FAIL ' "$ROOT/results/$fn"; then
     echo "FAIL in $fn"
     failures=$((failures + 1))
+  elif [ "$(cat "$ROOT/results/$fn.status" 2>/dev/null)" != 0 ]; then
+    fail "$fn" "did not end normally"
   elif ! grep -q '^ok ' "$ROOT/results/$fn"; then
     fail "$fn" "ended without a verdict"
   fi

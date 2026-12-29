@@ -171,7 +171,12 @@ public sealed partial class CiTestPartsTests : IDisposable
     [Theory]
     [InlineData("case_b() { echo 'ok b'; }", 0, "all deploy script cases passed")]
     [InlineData("case_b() { echo 'FAIL b: broken'; }", 1, "FAIL in case_b")]
-    [InlineData("case_b() { exit 3; }", 1, "FAIL case_b: ended without a verdict")]
+    [InlineData("case_b() { exit 3; }", 1, "FAIL case_b: did not end normally")]
+    [InlineData("case_b() { echo 'ok b'; exit 3; }", 1, "FAIL case_b: did not end normally")]
+    [InlineData("case_b() { echo 'ok b'; exit 0; }", 1, "FAIL case_b: did not end normally")]
+    [InlineData("case_b() { echo 'ok b'; echo \"$never_set\"; }", 1, "FAIL case_b: did not end normally")]
+    [InlineData("case_b() { echo 'ok b'; return 1; }", 1, "FAIL case_b: did not end normally")]
+    [InlineData("case_b() { :; }", 1, "FAIL case_b: ended without a verdict")]
     public async Task TheDeployTestsRunEveryCaseAndNameTheOneThatFails(string second, int expected, string message)
     {
         if (OperatingSystem.IsWindows())
