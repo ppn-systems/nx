@@ -222,6 +222,14 @@ public sealed class CustomerListViewHeadlessTests
 
         Assert.Contains(this._care.Requests, r => r.After is not null);
         Assert.InRange(Items(view).Length, 1, 40);
+
+        // A read of the same customers leaves the list where the member had it.
+        scroll.Offset = scroll.Offset.WithY(3000);
+        Dispatcher.UIThread.RunJobs();
+        this._care.Page = (_, _) => new(OpStatus.Ok, many, null);
+        await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3000, scroll.Offset.Y);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 

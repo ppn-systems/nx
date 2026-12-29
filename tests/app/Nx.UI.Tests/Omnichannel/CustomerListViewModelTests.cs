@@ -723,6 +723,21 @@ public sealed class CustomerListViewModelTests
         Assert.Equal((0, 0), (this._care.DealListeners, this._care.TaskListeners));
     }
 
+    [Theory]
+    [InlineData(-60, "Gọi · Quá hẹn 9:00")]
+    [InlineData(-60 * 24, "Gọi · Quá hẹn 1 ngày")]
+    [InlineData(60, "Gọi · Hôm nay 11:00")]
+    [InlineData(60 * 24, "Gọi · Mai 10:00")]
+    [InlineData(60 * 24 * 3, "Gọi · 21/12 10:00")]
+    public Task TheNextTask_IsSaidInTheWordsOfTheCard(int minutes, string expected) => this.RunAsync(async vm =>
+    {
+        this._care.Customers[0] = Entry("Lan", ChannelVmFixture.Contact, due: s_now.AddMinutes(minutes));
+        Show(vm);
+
+        Assert.Equal(expected, vm.Customers.Rows[0].TaskText);
+        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
 
