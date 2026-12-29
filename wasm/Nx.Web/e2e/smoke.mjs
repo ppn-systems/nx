@@ -1876,6 +1876,10 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
         && !(await page.locator('#crm-board').innerText()).includes(CRM_PHONE));
 
+    const middles = await page.locator('.crm-filters .segmented, #crm-step, .crm-filters label.check')
+        .evaluateAll(items => items.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }));
+    check('the filters stand on one line, centred on each other', middles.length === 3 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
+
     await openRowMenu(card('Zyx Lan'));
     await card('Zyx Lan').locator('.act-move:has-text("Tư vấn")').click();
     await column('Tư vấn').locator('.crm-card__name:text-is("Zyx Lan")').waitFor({ timeout: 15000 });
@@ -1898,6 +1902,7 @@ async function crmFlow(browser, page, pg, base, watch) {
 
     await card('Zyx Lan').locator('.crm-card__name').click();
     await page.waitForSelector('#record-task-done', { timeout: 30000 });
+    check('the record shows no amount at sight', !(await page.locator('main').innerText()).includes('₫'));
     check('the record masks the phone number', (await page.locator('#record-phone').innerText()).trim() === '09•• ••• 123');
     await page.click('#record-show-phone');
     check('the number is shown when asked for', (await page.locator('#record-phone').innerText()).trim() === CRM_PHONE);
@@ -1923,6 +1928,9 @@ async function crmFlow(browser, page, pg, base, watch) {
     await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
     check('at 360 px one step shows at a time', (await page.locator('#crm-board .board__col:visible').count()) === 1
         && (await page.locator('.board-steps').isVisible()));
+    const tops = await page.locator('.crm-filters .segmented button').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+    check('at 360 px the filter chips stay on one row', tops.length === 4 && new Set(tops).size === 1, tops.join());
+    check('at 360 px the board has no step select', !(await page.locator('#crm-step').isVisible()));
     await page.click('.board-steps button:has-text("Báo giá")');
     check('at 360 px the step is chosen above the board', (await column('Báo giá').isVisible()) && !(await column('Mới').isVisible()));
     check('at 360 px the customers page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -1958,7 +1966,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move').count()) === 0);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });
-    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone), main select').count()) === 0);
+    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount), main select').count()) === 0);
     check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
     await context.close();
 

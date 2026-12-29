@@ -39,7 +39,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
         Assert.Contains("Đồng Nghiệp", all, StringComparison.Ordinal);
         Assert.Contains("Khách quen", all, StringComparison.Ordinal);
         Assert.Contains("Cần khóa học", all, StringComparison.Ordinal);
-        Assert.Contains("2.000.000\u00A0₫", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("2.000.000", all, StringComparison.Ordinal);
         Assert.Contains("gọi lại buổi sáng", all, StringComparison.Ordinal);
         Assert.Equal(New.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
         Assert.Equal("customers", (await page.ByIdAsync("record-back").ConfigureAwait(true)).Attribute("href"));
@@ -67,7 +67,8 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
-        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button").Select(static n => n.Attribute("id")));
+        // Showing the amount of a closed deal changes nothing, so it is offered too.
+        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button" && !n.HasClass("act-amount")).Select(static n => n.Attribute("id")));
         Assert.DoesNotContain(nodes, static n => n.Tag is "select" or "input" or "form");
     }
 
@@ -370,6 +371,25 @@ public sealed class CustomerRecordPageTests : CrmHarness
         Assert.Equal(
             "customer-record|False",
             this.Js.Calls.Last(static c => c.Identifier == "nxUpdate.setBusy" && c.Arguments.StartsWith("customer-record|", StringComparison.Ordinal)).Arguments);
+    }
+
+    [Fact]
+    public async Task AnAmount_IsShownOnlyInAFormOrAnOpenedHistoryEntry()
+    {
+        DomRenderer page = await this.RecordAsync(Handler, data => data.ContactDeals =
+        [
+            data.An.Deal!,
+            data.DealOf(data.An.ContactId, New.StageId, 3, DealOutcome.Lost, DealLostReason.Price) with { Amount = 750_000 },
+        ]).ConfigureAwait(true);
+        Assert.DoesNotContain("000\u00A0₫", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+
+        await page.ClickAsync((await page.FindAsync(static n => n.HasClass("act-amount")).ConfigureAwait(true))!).ConfigureAwait(true);
+        Assert.Contains("750.000\u00A0₫", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+        await page.ClickAsync((await page.FindAsync(static n => n.HasClass("act-amount")).ConfigureAwait(true))!).ConfigureAwait(true);
+        Assert.DoesNotContain("750.000", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+
+        await page.ClickAsync(await page.ByIdAsync("record-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal("2000000", (await page.ByIdAsync("record-amount").ConfigureAwait(true)).Attribute("value")?.Replace(".", string.Empty, StringComparison.Ordinal));
     }
 
     private static async Task<string> TextAsync(DomRenderer page) => (await page.NodesAsync().ConfigureAwait(false))[0].Text;

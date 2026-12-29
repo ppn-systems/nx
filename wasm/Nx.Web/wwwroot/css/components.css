@@ -524,12 +524,19 @@ textarea:focus { border-color: var(--accent); }
 .task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-1); }
 .card .task-row { padding: var(--space-2) 0; }
 #record-show-phone { margin-inline-start: var(--space-3); }
+.history-amount { margin-inline-start: var(--space-2); }
+.crm-filters { align-items: center; }
+.crm-filters .segmented { align-self: center; }
 .task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .task-row__name { font-weight: 600; }
 
 /* One column at a time where only one fits; the line of steps above chooses it. */
 @media (max-width: 699.98px) {
     .board-steps { display: inline-flex; }
+    .crm-filters .segmented { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+    .crm-filters .segmented button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
+    .crm-filters .field { flex: 1 1 0; }
+    .crm-filters__step--board { display: none; }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }

@@ -100,7 +100,6 @@
                 {
                     <dl class="facts">
                         <div><dt>@L["Crm_Need"]</dt><dd id="record-need-text">@(deal.Need.Length > 0 ? deal.Need : "—")</dd></div>
-                        <div><dt>@L["Crm_Amount"]</dt><dd>@(deal.Amount is { } amount ? CrmText.Money(amount) : "—")</dd></div>
                     </dl>
                 }
                 @if (_screen.CanHandle)
@@ -199,6 +198,17 @@
                                 {
                                     <span class="muted">@detail</span>
                                 }
+                                @* The value of a deal is shown only when asked for. *@
+                                @if (closed.Amount is { } amount)
+                                {
+                                    <div>
+                                        <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
+                                        @if (_opened.Contains(closed.DealId))
+                                        {
+                                            <span class="history-amount">@CrmText.Money(amount)</span>
+                                        }
+                                    </div>
+                                }
                             </div>
                             @if (_screen.CanReopen(closed))
                             {
@@ -275,6 +285,7 @@
 }
 
 @code {
+    private readonly HashSet<Guid> _opened = [];
     private static readonly DealLostReason[] Reasons =
         [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
 
@@ -311,8 +322,15 @@
         {
             deal.Outcome == DealOutcome.Won ? string.Empty : L[CrmText.ReasonKey(deal.LostReason)].Value,
             deal.Need,
-            deal.Amount is { } amount ? CrmText.Money(amount) : string.Empty,
         }.Where(static t => t.Length > 0));
+
+    private void Toggle(Guid dealId)
+    {
+        if (!_opened.Remove(dealId))
+        {
+            _ = _opened.Add(dealId);
+        }
+    }
 
     private async Task MoveAsync(ChangeEventArgs args)
     {
