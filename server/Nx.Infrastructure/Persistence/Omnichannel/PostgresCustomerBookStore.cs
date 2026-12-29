@@ -13,6 +13,8 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
@@ -85,10 +87,12 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         OrganizationId organizationId,
         CustomerBookScope scope,
         CustomerBookQuery query,
+        int cap,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(query);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cap);
 
         OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
@@ -96,7 +100,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             _ = session.CreateFirstCommand(CustomerBookSql.CompileNoPlan);
             NpgsqlBatchCommand command = session.AddToFirstBatch(CustomerBookSql.Count);
             AddFilters(command, organizationId, scope, query);
-            Add(command, CustomerBookRules.CountCap + 1);
+            Add(command, cap + 1);
             int counted;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -106,7 +110,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
                 counted = reader.GetInt32(0);
             }
 
-            return new CustomerBookCount(Math.Min(counted, CustomerBookRules.CountCap), counted > CustomerBookRules.CountCap);
+            return new CustomerBookCount(Math.Min(counted, cap), counted > cap);
         }
     }
 
@@ -200,58 +204,158 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            if (customer.Phone.Length > 0)
+            string digits = DigitsOf(customer);
+            if (digits.Length > 0)
             {
-                // As the column phone_digits holds it.
-                string digits = string.Concat(customer.Phone.Where(char.IsAsciiDigit));
-                using (NpgsqlCommand hold = new(CustomerDetailsSql.LockPhone, session.Connection, session.Transaction))
-                {
-                    Add(hold, organizationId.Value);
-                    Add(hold, digits);
-                    _ = await hold.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                }
-
-                List<Guid> holders = [];
-                using (NpgsqlCommand find = new(CustomerDetailsSql.ListPhoneHolders, session.Connection, session.Transaction))
-                {
-                    Add(find, organizationId.Value);
-                    Add(find, digits);
-                    Add(find, CustomerBookRules.MaxPhoneHolders);
-                    NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                    await using (reader.ConfigureAwait(false))
-                    {
-                        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                        {
-                            holders.Add(reader.GetGuid(0));
-                        }
-                    }
-                }
-
+                await LockPhoneAsync(session, organizationId, digits, ct).ConfigureAwait(false);
+                List<Guid> holders = await ListHoldersAsync(session, organizationId, digits, ct).ConfigureAwait(false);
                 if (holders.Count > 0)
                 {
                     return holders;
                 }
             }
 
-            using (NpgsqlCommand insert = new(CustomerDetailsSql.Insert, session.Connection, session.Transaction))
-            {
-                Add(insert, organizationId.Value);
-                Add(insert, customer.ContactId);
-                Add(insert, customer.DisplayName);
-                Add(insert, customer.Phone.Length == 0 ? null : customer.Phone);
-                Add(insert, (short)customer.Details.BirthDay);
-                Add(insert, (short)customer.Details.BirthMonth);
-                Add(insert, customer.Details.BirthYear);
-                Add(insert, customer.Details.Email);
-                Add(insert, (short)customer.Details.Gender);
-                Add(insert, customer.CreatedBy);
-                Add(insert, customer.CreatedAt);
-                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
+            _ = await InsertAsync(session, organizationId, customer, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return [];
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CustomerImportOutcome>> ImportAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<NewCustomer> customers,
+        Func<int, AuditLogEntry> audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(customers);
+        ArgumentNullException.ThrowIfNull(audit);
+        CustomerImportOutcome[] outcomes = new CustomerImportOutcome[customers.Count];
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            // Every number before any insert, in one order, so that two files with the same numbers cannot deadlock.
+            foreach (string digits in customers.Select(DigitsOf).Where(static d => d.Length > 0).Distinct().Order(StringComparer.Ordinal))
+            {
+                await LockPhoneAsync(session, organizationId, digits, ct).ConfigureAwait(false);
+            }
+
+            int added = 0;
+            for (int i = 0; i < customers.Count; i++)
+            {
+                NewCustomer customer = customers[i];
+                using (NpgsqlCommand find = new(CustomerDetailsSql.GetCreator, session.Connection, session.Transaction))
+                {
+                    Add(find, organizationId.Value);
+                    Add(find, customer.ContactId);
+                    NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (reader.ConfigureAwait(false))
+                    {
+                        if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                        {
+                            Guid creator = await reader.ReadNullableGuidAsync(0, ct).ConfigureAwait(false) ?? Guid.Empty;
+                            outcomes[i] = creator == customer.CreatedBy ? CustomerImportOutcome.Added : CustomerImportOutcome.Invalid;
+                            continue;
+                        }
+                    }
+                }
+
+                string digits = DigitsOf(customer);
+                if (digits.Length > 0 && (await ListHoldersAsync(session, organizationId, digits, ct).ConfigureAwait(false)).Count > 0)
+                {
+                    outcomes[i] = CustomerImportOutcome.NumberInUse;
+                    continue;
+                }
+
+                // No row: the same line, sent again while the first sending still ran.
+                added += await InsertAsync(session, organizationId, customer, ct).ConfigureAwait(false);
+                outcomes[i] = CustomerImportOutcome.Added;
+            }
+
+            if (added > 0)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit(added), ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return outcomes;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, string>> ReadPhonesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> contactIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(contactIds);
+        Dictionary<Guid, string> phones = [];
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerDetailsSql.ListPhones);
+            Add(command, organizationId.Value);
+            Add(command, contactIds.ToArray());
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    phones[reader.GetGuid(0)] = reader.GetString(1);
+                }
+            }
+        }
+
+        return phones;
+    }
+
+    // As the column phone_digits holds it.
+    private static string DigitsOf(NewCustomer customer) => string.Concat(customer.Phone.Where(char.IsAsciiDigit));
+
+    private static async Task LockPhoneAsync(OrganizationDbSession session, OrganizationId organizationId, string digits, CancellationToken ct)
+    {
+        using NpgsqlCommand hold = new(CustomerDetailsSql.LockPhone, session.Connection, session.Transaction);
+        Add(hold, organizationId.Value);
+        Add(hold, digits);
+        _ = await hold.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task<List<Guid>> ListHoldersAsync(OrganizationDbSession session, OrganizationId organizationId, string digits, CancellationToken ct)
+    {
+        using NpgsqlCommand find = new(CustomerDetailsSql.ListPhoneHolders, session.Connection, session.Transaction);
+        Add(find, organizationId.Value);
+        Add(find, digits);
+        Add(find, CustomerBookRules.MaxPhoneHolders);
+        List<Guid> holders = [];
+        NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                holders.Add(reader.GetGuid(0));
+            }
+        }
+
+        return holders;
+    }
+
+    private static async Task<int> InsertAsync(OrganizationDbSession session, OrganizationId organizationId, NewCustomer customer, CancellationToken ct)
+    {
+        using NpgsqlCommand insert = new(CustomerDetailsSql.Insert, session.Connection, session.Transaction);
+        Add(insert, organizationId.Value);
+        Add(insert, customer.ContactId);
+        Add(insert, customer.DisplayName);
+        Add(insert, customer.Phone.Length == 0 ? null : customer.Phone);
+        Add(insert, (short)customer.Details.BirthDay);
+        Add(insert, (short)customer.Details.BirthMonth);
+        Add(insert, customer.Details.BirthYear);
+        Add(insert, customer.Details.Email);
+        Add(insert, (short)customer.Details.Gender);
+        Add(insert, customer.CreatedBy);
+        Add(insert, customer.CreatedAt);
+        return await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static string StatementFor(CustomerBookOrder order, bool ascending)

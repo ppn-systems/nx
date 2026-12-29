@@ -271,6 +271,10 @@
 0x40F7 Nx.Contracts.Omnichannel.Customers.S2C.GetCustomerDetailsReply | 0:Status:OpStatus | 1:Details:CustomerDetailsWire
 0x40F8 Nx.Contracts.Omnichannel.Customers.C2S.SetCustomerDetails | 0:ContactId:Guid | 1:Version:Int64 | 2:BirthDay:Byte | 3:BirthMonth:Byte | 4:BirthYear:Int16 | 5:Email:String | 6:Gender:MemberGender
 0x40F9 Nx.Contracts.Omnichannel.Customers.S2C.SetCustomerDetailsReply | 0:Status:OpStatus | 1:Details:CustomerDetailsWire
+0x40FA Nx.Contracts.Omnichannel.Customers.C2S.ImportCustomers | 0:Lines:CustomerImportLineWire[]
+0x40FB Nx.Contracts.Omnichannel.Customers.S2C.ImportCustomersReply | 0:Status:OpStatus | 1:Outcomes:CustomerImportOutcome[]
+0x40FC Nx.Contracts.Omnichannel.Customers.C2S.ExportCustomers | 0:ExportId:Guid | 1:Text:String | 2:StageId:Guid | 3:TagIds:Guid[] | 4:AssigneeMemberId:Guid | 5:Unassigned:Boolean | 6:Phone:InboxPhoneFilter | 7:ChannelAccountIds:Guid[] | 8:Bought:CustomerBoughtFilter | 9:AddedFromUnixMs:Int64 | 10:AddedToUnixMs:Int64 | 11:Order:CustomerBookOrder | 12:Ascending:Boolean
+0x40FD Nx.Contracts.Omnichannel.Customers.S2C.ExportCustomersReply | 0:Status:OpStatus | 1:ExportId:Guid | 2:Customers:CustomerExportRowWire[] | 3:HasMore:Boolean | 4:Total:Int32 | 5:TooMany:Boolean
 0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:Failure:QrLoginFailure
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire

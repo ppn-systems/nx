@@ -3,10 +3,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Server.TestDoubles;
@@ -23,6 +26,9 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
     /// <summary>Gets the counts, in order.</summary>
     public List<(OrganizationId Organization, CustomerBookScope Scope, CustomerBookQuery Query)> Counts { get; } = [];
 
+    /// <summary>Gets the most each count was to count to, in order.</summary>
+    public List<int> Caps { get; } = [];
+
     /// <summary>Gets the contacts whose details were read.</summary>
     public List<Guid> Reads { get; } = [];
 
@@ -31,6 +37,9 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
 
     /// <summary>Gets the customers asked to be added.</summary>
     public List<NewCustomer> Added { get; } = [];
+
+    /// <summary>Gets or sets what runs when a page is read.</summary>
+    public Action? OnList { get; set; }
 
     /// <summary>Gets or sets the page to answer with.</summary>
     public CustomerBookPage Page { get; set; } = new([], false, 0);
@@ -57,12 +66,19 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
         CancellationToken ct = default)
     {
         this.Lists.Add((organizationId, scope, query, after, limit));
+        this.OnList?.Invoke();
         return Task.FromResult(this.Page);
     }
 
     /// <inheritdoc />
-    public Task<CustomerBookCount> CountAsync(OrganizationId organizationId, CustomerBookScope scope, CustomerBookQuery query, CancellationToken ct = default)
+    public Task<CustomerBookCount> CountAsync(
+        OrganizationId organizationId,
+        CustomerBookScope scope,
+        CustomerBookQuery query,
+        int cap,
+        CancellationToken ct = default)
     {
+        this.Caps.Add(cap);
         this.Counts.Add((organizationId, scope, query));
         return Task.FromResult(this.Count);
     }
@@ -92,4 +108,44 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
         this.Added.Add(customer);
         return Task.FromResult(this.Holders);
     }
+
+    /// <summary>Gets the customers of each import, in order.</summary>
+    public List<IReadOnlyList<NewCustomer>> Imports { get; } = [];
+
+    /// <summary>Gets the audit entries an import asked for, one per import that added.</summary>
+    public List<AuditLogEntry> ImportAudits { get; } = [];
+
+    /// <summary>Gets or sets the outcomes of an import; without them every customer is added.</summary>
+    public IReadOnlyList<CustomerImportOutcome>? Imported { get; set; }
+
+    /// <summary>Gets or sets the full numbers by contact.</summary>
+    public Dictionary<Guid, string> Phones { get; } = [];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CustomerImportOutcome>> ImportAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<NewCustomer> customers,
+        Func<int, AuditLogEntry> audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(customers);
+        this.Imports.Add(customers);
+        IReadOnlyList<CustomerImportOutcome> outcomes = this.Imported ?? [.. customers.Select(static _ => CustomerImportOutcome.Added)];
+        int added = outcomes.Count(static o => o == CustomerImportOutcome.Added);
+        if (added > 0)
+        {
+            this.ImportAudits.Add(audit(added));
+        }
+
+        return Task.FromResult(outcomes);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, string>> ReadPhonesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> contactIds,
+        CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+            contactIds.Where(this.Phones.ContainsKey).ToDictionary(static id => id, id => this.Phones[id]));
 }

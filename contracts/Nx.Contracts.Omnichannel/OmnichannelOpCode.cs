@@ -326,6 +326,18 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>SetCustomerDetails</c>.</summary>
     public const ushort SetCustomerDetailsReply = 0x40F9;
 
+    /// <summary>Client request adding the customers of a file.</summary>
+    public const ushort ImportCustomers = 0x40FA;
+
+    /// <summary>Reply to <c>ImportCustomers</c>.</summary>
+    public const ushort ImportCustomersReply = 0x40FB;
+
+    /// <summary>Client request reading a page of an export of customers.</summary>
+    public const ushort ExportCustomers = 0x40FC;
+
+    /// <summary>Reply to <c>ExportCustomers</c>.</summary>
+    public const ushort ExportCustomersReply = 0x40FD;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

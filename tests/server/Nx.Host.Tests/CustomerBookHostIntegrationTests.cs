@@ -39,7 +39,7 @@ namespace Nx.Host.Tests;
 /// <summary>The book of all customers through the running host: its packets, its permissions, its bounds and what leaves it.</summary>
 [Collection("NxHostWebSocket")]
 [Trait("Category", "Integration")]
-public sealed class CustomerBookHostIntegrationTests : IAsyncLifetime
+public sealed partial class CustomerBookHostIntegrationTests : IAsyncLifetime
 {
     private const string Password = "Test-Password-123!";
     private const string Slug = "customer-book-host";

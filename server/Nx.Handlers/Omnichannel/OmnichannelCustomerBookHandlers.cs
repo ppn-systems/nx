@@ -16,7 +16,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// Handles the packets of the book of all customers (`0x40F2–0x40F9`). Each has a typed reply and carries no
+/// Handles the packets of the book of all customers (`0x40F2–0x40FD`). Each has a typed reply and carries no
 /// <c>[RequirePermission]</c>: the service enforces the node and replies with the typed packet carrying <c>Forbidden</c>.
 /// Names, phone numbers, emails, birthdays and search text are never logged.
 /// </summary>
@@ -86,6 +86,57 @@ public sealed class OmnichannelCustomerBookHandlers
             {
                 reply.Status = state.Status;
                 reply.ContactId = state.ContactId;
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x40FA</c>. Adds the customers of lines of a file.</summary>
+    [PacketOpcode(OmnichannelOpCode.ImportCustomers)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(15_000)]
+    public ValueTask HandleImportAsync(IPacketContext<ImportCustomers> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        // Copied before the first await: the packet goes back to its pool.
+        CustomerImportLine[] lines = OmnichannelWireMapper.ToImportLines(context.Packet.Lines);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, lines),
+            static (rc, state, ct) => state._service.ImportAsync(rc, state.lines, ct),
+            static (ImportCustomersReply reply, CustomerImportResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.Outcomes = [.. state.Outcomes ?? []];
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x40FC</c>. Reads a page of an export of customers, full phone numbers included.</summary>
+    [PacketOpcode(OmnichannelOpCode.ExportCustomers)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(15_000)]
+    public ValueTask HandleExportAsync(IPacketContext<ExportCustomers> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        (Guid Export, CustomerBookRequest Request) asked = (context.Packet.ExportId, OmnichannelWireMapper.ToRequest(context.Packet));
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, asked),
+            static (rc, state, ct) => state._service.ExportAsync(rc, state.asked.Export, state.asked.Request, ct),
+            static (ExportCustomersReply reply, CustomerExportResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.ExportId = state.ExportId;
+                reply.Customers = OmnichannelWireMapper.ToWire(state.Customers ?? []);
+                reply.HasMore = state.HasMore;
+                reply.Total = state.Total;
+                reply.TooMany = state.TooMany;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

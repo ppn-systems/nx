@@ -38,6 +38,35 @@ internal static class AuditDetail
     /// <summary>Owner added by the operator's explicit setting: a fixed marker, no values.</summary>
     public static string OwnerAddedByOperator() => """{"via":"operatorAddOwner"}""";
 
+    /// <summary>How many customers an export holds and which kinds of filter were set; never a name, number or search text.</summary>
+    public static string CustomerListExported(int count, IReadOnlyList<string> filterKinds)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("count", count);
+            WriteStrings(w, "filters", filterKinds);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>How many customers a file added.</summary>
+    public static string CustomersImported(int count)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("count", count);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>Old and new storage limit in bytes; <c>0</c> is none.</summary>
     public static string StorageLimit(long beforeBytes, long afterBytes)
     {

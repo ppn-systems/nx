@@ -15,6 +15,15 @@ public static class CustomerBookRules
     /// <summary>How far matching customers are counted.</summary>
     public const int CountCap = 1_000;
 
+    /// <summary>Most customers of one export; a search that matches more must be filtered further.</summary>
+    public const int ExportCap = 10_000;
+
+    /// <summary>Most rows of a page of an export.</summary>
+    public const int ExportPageSize = 100;
+
+    /// <summary>How long an export waits for its next page before it is dropped.</summary>
+    public static readonly TimeSpan ExportIdle = TimeSpan.FromMinutes(10);
+
     /// <summary>Most characters of a name the book orders and searches by; the column <c>name_folded</c> is cut to it.</summary>
     public const int NameKeyLength = 200;
 
