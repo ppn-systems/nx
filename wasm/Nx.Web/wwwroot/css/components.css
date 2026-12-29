@@ -162,7 +162,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .field__help + .field { margin-top: var(--space-3); }
 p.error { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--danger-soft); color: var(--danger); font-weight: 500; }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"], select {
+input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"], select {
     width: 100%;
     min-height: var(--control-height);
     padding: 0 var(--space-3);
@@ -529,6 +529,33 @@ textarea:focus { border-color: var(--accent); }
 .crm-filters .segmented { align-self: center; }
 .task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .task-row__name { font-weight: 600; }
+
+/* ---- CRM: the table of all customers. A row opens its record: the link of the name is stretched over it. ---- */
+.book-bar { align-items: center; }
+.book-bar__count { margin: 0 auto 0 0; }
+.book-filters { margin-bottom: var(--space-4); }
+.book-filters__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); column-gap: var(--space-3); }
+.book-filters__checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+table.book tbody tr { position: relative; }
+table.book td.cell-name a { overflow-wrap: anywhere; }
+table.book td.cell-name a::after { content: ""; position: absolute; inset: 0; }
+.book-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+th[aria-sort="ascending"] .book-sort::after { content: " \25B2"; }
+th[aria-sort="descending"] .book-sort::after { content: " \25BC"; }
+.birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }
+.birthday__fields input { width: 100%; min-width: 0; }
+
+@media (min-width: 900px) {
+    table.book th, table.book td { padding-inline: var(--space-2); }
+    table.book td.cell-name { min-width: 160px; }
+    table.book thead th { white-space: nowrap; }
+}
+
+/* A narrow screen shows each row as a card with what is filled in; the order is chosen among the filters. */
+@media (max-width: 899.98px) {
+    table.book thead { display: none; }
+    table.grid.book td.cell-empty { display: none; }
+}
 
 /* One column at a time where only one fits; the line of steps above chooses it. */
 @media (max-width: 699.98px) {

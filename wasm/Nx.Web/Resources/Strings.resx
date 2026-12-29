@@ -170,7 +170,7 @@
   <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Nhắc tất cả</value></data>
   <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Dùng @all để báo cho mọi người trong phòng.</value></data>
   <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>Xem hội thoại khách hàng</value></data>
-  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc, đơn và việc của họ.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc và việc của họ.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời khách hàng</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời, thả cảm xúc ở hội thoại được giao cho mình (hoặc nhận hội thoại chưa ai nhận, nếu kênh cho phép) và thu hồi tin mình đã gửi. Gắn thẻ, sửa và gộp liên hệ khách không chỉ ở hội thoại được giao.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Phân công hội thoại</value></data>
@@ -1555,7 +1555,7 @@
   <data name="Crm_Won" xml:space="preserve"><value>Có đơn</value></data>
   <data name="Crm_Lost" xml:space="preserve"><value>Không mua</value></data>
   <data name="Crm_Start" xml:space="preserve"><value>Bắt đầu chăm sóc</value></data>
-  <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa có đơn đang chăm sóc</value></data>
+  <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa bắt đầu chăm sóc</value></data>
   <data name="Crm_NoTask" xml:space="preserve"><value>Chưa hẹn việc nào</value></data>
   <data name="Crm_CancelTask" xml:space="preserve"><value>Hủy việc</value></data>
   <data name="Crm_NewTask" xml:space="preserve"><value>Thêm việc</value></data>
@@ -1585,4 +1585,53 @@
   <data name="Toast_TaskSaved" xml:space="preserve"><value>Đã lưu việc</value></data>
   <data name="Toast_DealWon" xml:space="preserve"><value>Đã ghi có đơn</value></data>
   <data name="Toast_DealLost" xml:space="preserve"><value>Đã ghi không mua</value></data>
+  <data name="Book_View" xml:space="preserve"><value>Tất cả khách</value></data>
+  <data name="Book_Search" xml:space="preserve"><value>Tìm tên hoặc số điện thoại</value></data>
+  <data name="Book_Filter" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Book_Direction" xml:space="preserve"><value>Chiều sắp xếp</value></data>
+  <data name="Book_Ascending" xml:space="preserve"><value>Tăng dần</value></data>
+  <data name="Book_Descending" xml:space="preserve"><value>Giảm dần</value></data>
+  <data name="Book_Count" xml:space="preserve"><value>{0} khách</value></data>
+  <data name="Book_Add" xml:space="preserve"><value>Thêm khách</value></data>
+  <data name="Book_Empty" xml:space="preserve"><value>Không có khách nào</value></data>
+  <data name="Book_NoName" xml:space="preserve"><value>Chưa có tên</value></data>
+  <data name="Book_TimesBought" xml:space="preserve"><value>Số lần mua</value></data>
+  <data name="Book_LastPurchase" xml:space="preserve"><value>Mua gần nhất</value></data>
+  <data name="Book_LastMessage" xml:space="preserve"><value>Nhắn gần nhất</value></data>
+  <data name="Book_Added" xml:space="preserve"><value>Ngày thêm</value></data>
+  <data name="Book_Anyone" xml:space="preserve"><value>Bất kỳ ai</value></data>
+  <data name="Book_Nobody" xml:space="preserve"><value>Chưa ai phụ trách</value></data>
+  <data name="Book_ChooseMember" xml:space="preserve"><value>Chọn đồng nghiệp</value></data>
+  <data name="Book_Any" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Book_WithPhone" xml:space="preserve"><value>Có số</value></data>
+  <data name="Book_WithoutPhone" xml:space="preserve"><value>Chưa có số</value></data>
+  <data name="Book_Bought" xml:space="preserve"><value>Mua hàng</value></data>
+  <data name="Book_HasBought" xml:space="preserve"><value>Đã mua</value></data>
+  <data name="Book_NeverBought" xml:space="preserve"><value>Chưa mua</value></data>
+  <data name="Book_AddedFrom" xml:space="preserve"><value>Thêm từ ngày</value></data>
+  <data name="Book_AddedTo" xml:space="preserve"><value>Đến ngày</value></data>
+  <data name="Book_Order" xml:space="preserve"><value>Sắp xếp</value></data>
+  <data name="Book_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
+  <data name="Book_Name" xml:space="preserve"><value>Tên khách</value></data>
+  <data name="Book_More" xml:space="preserve"><value>Thêm thông tin</value></data>
+  <data name="Book_SeeHolder" xml:space="preserve"><value>Xem khách đó</value></data>
+  <data name="Crm_Details" xml:space="preserve"><value>Thông tin thêm</value></data>
+  <data name="Crm_Birthday" xml:space="preserve"><value>Ngày sinh</value></data>
+  <data name="Crm_Day" xml:space="preserve"><value>Ngày</value></data>
+  <data name="Crm_Month" xml:space="preserve"><value>Tháng</value></data>
+  <data name="Crm_Year" xml:space="preserve"><value>Năm</value></data>
+  <data name="Crm_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Crm_Gender" xml:space="preserve"><value>Giới tính</value></data>
+  <data name="Crm_Gender_Unspecified" xml:space="preserve"><value>Chưa ghi</value></data>
+  <data name="Crm_Gender_Male" xml:space="preserve"><value>Nam</value></data>
+  <data name="Crm_Gender_Female" xml:space="preserve"><value>Nữ</value></data>
+  <data name="Crm_Gender_Other" xml:space="preserve"><value>Khác</value></data>
+  <data name="Crm_Error_Birthday" xml:space="preserve"><value>Ngày sinh chưa đúng. Cần ngày và tháng, năm có thể để trống</value></data>
+  <data name="Crm_Error_Details" xml:space="preserve"><value>Hãy xem lại email và ngày sinh</value></data>
+  <data name="Crm_Error_Merged" xml:space="preserve"><value>Khách này vừa được gộp vào khách khác</value></data>
+  <data name="Crm_Error_Name" xml:space="preserve"><value>Hãy nhập tên khách</value></data>
+  <data name="Crm_Error_PhoneInUse" xml:space="preserve"><value>Số này đã có khách khác dùng</value></data>
+  <data name="Crm_Error_NewCustomer" xml:space="preserve"><value>Hãy xem lại số điện thoại, email và ngày sinh</value></data>
+  <data name="Toast_CustomerAdded" xml:space="preserve"><value>Đã thêm khách</value></data>
+  <data name="Toast_CustomerSaved" xml:space="preserve"><value>Đã lưu thông tin khách</value></data>
 </root>

@@ -242,6 +242,8 @@ internal sealed class CrmData
 
         _ = this.Customers.ListCustomersAsync(default!, default, default).ReturnsForAnyArgs(
             call => Task.FromResult(this.Page(call.ArgAt<CustomerListQuery>(0))));
+        _ = session.CustomerBook.GetDetailsAsync(default, default).ReturnsForAnyArgs(
+            Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, new CustomerDetailsSnapshot(0, 0, 0, 0, string.Empty, default))));
         _ = this.Customers.GetCustomerTotalsAsync(default, default, default).ReturnsForAnyArgs(
             _ => Task.FromResult(new CustomerTotalsOutcome(
                 OpStatus.Ok, 3, 1, 1, 0, [new CustomerStageTotalSnapshot(New.StageId, 4, 1_500_000), new CustomerStageTotalSnapshot(Advise.StageId, 1, 0)])));
