@@ -494,6 +494,16 @@
   <data name="Audit_Detail_roomAdded" xml:space="preserve"><value>Added to the chat room</value></data>
   <data name="Audit_Detail_roomRemoved" xml:space="preserve"><value>Removed from the chat room</value></data>
   <data name="Audit_Detail_count" xml:space="preserve"><value>Count</value></data>
+  <data name="Audit_Detail_filters" xml:space="preserve"><value>Filtered by</value></data>
+  <data name="Audit_Filter_Text" xml:space="preserve"><value>Search</value></data>
+  <data name="Audit_Filter_Stage" xml:space="preserve"><value>Step</value></data>
+  <data name="Audit_Filter_Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Audit_Filter_Assignee" xml:space="preserve"><value>Person in charge</value></data>
+  <data name="Audit_Filter_Unassigned" xml:space="preserve"><value>Nobody in charge</value></data>
+  <data name="Audit_Filter_Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Audit_Filter_Channels" xml:space="preserve"><value>Channel</value></data>
+  <data name="Audit_Filter_Bought" xml:space="preserve"><value>Purchase</value></data>
+  <data name="Audit_Filter_Added" xml:space="preserve"><value>Day added</value></data>
   <data name="Audit_Detail_fromSeq" xml:space="preserve"><value>From message number</value></data>
   <data name="Audit_Detail_toSeq" xml:space="preserve"><value>To message number</value></data>
   <data name="Audit_Name_3" xml:space="preserve"><value>Device signed out</value></data>
@@ -1286,6 +1296,10 @@
   <data name="Audit_Sentence_76" xml:space="preserve"><value>dissolved a room</value></data>
   <data name="Audit_Name_77" xml:space="preserve"><value>Sales steps changed</value></data>
   <data name="Audit_Sentence_77" xml:space="preserve"><value>changed the sales steps</value></data>
+  <data name="Audit_Name_78" xml:space="preserve"><value>Customer list saved as a file</value></data>
+  <data name="Audit_Sentence_78" xml:space="preserve"><value>saved the customer list as a file</value></data>
+  <data name="Audit_Name_79" xml:space="preserve"><value>Customers imported</value></data>
+  <data name="Audit_Sentence_79" xml:space="preserve"><value>imported customers from a file</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Reason</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Over the device limit</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Shortest password</value></data>

@@ -84,6 +84,8 @@ public static class AuditText
         AuditAction.RoomHistoryClearedForEveryone,
         AuditAction.RoomDeleted,
         AuditAction.DealStagesChanged,
+        AuditAction.CustomerListExported,
+        AuditAction.CustomersImported,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -119,6 +121,7 @@ public static class AuditText
         AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
         AuditAction.RoomHistoryClearedForEveryone, AuditAction.DealStagesChanged,
+        AuditAction.CustomerListExported, AuditAction.CustomersImported,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -157,6 +160,7 @@ public static class AuditText
         "maxDevices" => value == "0" ? "SignInRules_Devices_NoLimit" : null,
         "failure" => FailureKey(value),
         "state" => AvailabilityKey(value),
+        "filters" => FilterKey(value),
         "owner" or "closed" => YesNoKey(value),
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted
             ? UnitKindKey(value)
@@ -170,6 +174,20 @@ public static class AuditText
             : System.Array.IndexOf(s_access, action) >= 0 ? AuditCategory.Access
             : System.Array.IndexOf(s_data, action) >= 0 ? AuditCategory.Data
             : AuditCategory.None;
+
+    private static string? FilterKey(string code) => code switch
+    {
+        "text" => "Audit_Filter_Text",
+        "stage" => "Audit_Filter_Stage",
+        "tags" => "Audit_Filter_Tags",
+        "assignee" => "Audit_Filter_Assignee",
+        "unassigned" => "Audit_Filter_Unassigned",
+        "phone" => "Audit_Filter_Phone",
+        "channelAccounts" => "Audit_Filter_Channels",
+        "bought" => "Audit_Filter_Bought",
+        "added" => "Audit_Filter_Added",
+        _ => null,
+    };
 
     private static string? YesNoKey(string code) => code switch
     {

@@ -494,6 +494,16 @@
   <data name="Audit_Detail_roomAdded" xml:space="preserve"><value>Số người vào nhóm chat</value></data>
   <data name="Audit_Detail_roomRemoved" xml:space="preserve"><value>Số người rời nhóm chat</value></data>
   <data name="Audit_Detail_count" xml:space="preserve"><value>Số lượng</value></data>
+  <data name="Audit_Detail_filters" xml:space="preserve"><value>Đã lọc theo</value></data>
+  <data name="Audit_Filter_Text" xml:space="preserve"><value>Tìm kiếm</value></data>
+  <data name="Audit_Filter_Stage" xml:space="preserve"><value>Bước</value></data>
+  <data name="Audit_Filter_Tags" xml:space="preserve"><value>Nhãn</value></data>
+  <data name="Audit_Filter_Assignee" xml:space="preserve"><value>Người phụ trách</value></data>
+  <data name="Audit_Filter_Unassigned" xml:space="preserve"><value>Chưa ai phụ trách</value></data>
+  <data name="Audit_Filter_Phone" xml:space="preserve"><value>Số điện thoại</value></data>
+  <data name="Audit_Filter_Channels" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Audit_Filter_Bought" xml:space="preserve"><value>Mua hàng</value></data>
+  <data name="Audit_Filter_Added" xml:space="preserve"><value>Ngày thêm</value></data>
   <data name="Audit_Detail_fromSeq" xml:space="preserve"><value>Từ tin số</value></data>
   <data name="Audit_Detail_toSeq" xml:space="preserve"><value>Đến tin số</value></data>
   <data name="Audit_Name_3" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
@@ -1286,6 +1296,10 @@
   <data name="Audit_Sentence_76" xml:space="preserve"><value>đã giải tán một nhóm chat</value></data>
   <data name="Audit_Name_77" xml:space="preserve"><value>Đổi các bước bán hàng</value></data>
   <data name="Audit_Sentence_77" xml:space="preserve"><value>đã đổi các bước bán hàng</value></data>
+  <data name="Audit_Name_78" xml:space="preserve"><value>Lưu danh sách khách thành tệp</value></data>
+  <data name="Audit_Sentence_78" xml:space="preserve"><value>đã lưu danh sách khách thành tệp</value></data>
+  <data name="Audit_Name_79" xml:space="preserve"><value>Nhập khách từ tệp</value></data>
+  <data name="Audit_Sentence_79" xml:space="preserve"><value>đã nhập khách từ tệp</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>
