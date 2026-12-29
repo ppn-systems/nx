@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
@@ -21,6 +22,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime.Outbound;
 using Nx.Infrastructure.Security;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -222,6 +224,36 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
         await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(null, _proxyId), default).ConfigureAwait(true);
 
+        Assert.Contains(reason, _results[^1].Json, StringComparison.Ordinal);
+    }
+
+    // The proxy is given with a new account, or is the one the scanned account already has.
+    [Theory]
+    [InlineData(false, "timeout", false, "proxy_unavailable")]
+    [InlineData(false, "timeout", true, "provider_unreachable")]
+    [InlineData(true, "timeout", false, "proxy_unavailable")]
+    [InlineData(true, "timeout", true, "provider_unreachable")]
+    [InlineData(false, "io", false, "proxy_unavailable")]
+    [InlineData(false, "io", true, "provider_unreachable")]
+    [InlineData(true, "io", false, "proxy_unavailable")]
+    [InlineData(true, "io", true, "provider_unreachable")]
+    public async Task ConfirmationWithoutAnAnswer_BlamesTheProxyOnlyWhenItIsBroken(bool assigned, string thrown, bool works, string reason)
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, works ? server.Port : ProxyTestKit.ClosedPort(), _credentials));
+        if (assigned)
+        {
+            _ = _accounts.FindChannelAccountByExternalUidAsync(_organization, ChannelKind.ZaloPersonal, TestData.Material().Uid, Arg.Any<CancellationToken>())
+                .Returns(TestData.Account(_organization, _account) with { EgressProxyId = _proxyId });
+        }
+
+        _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(_ => this.ClientWithoutNetworkQr());
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ZaloSession>(thrown == "timeout" ? new ProviderCallTimedOutException() : new IOException("x")));
+
+        await this.Login(Substitute.For<IZaloRuntimeController>()).StartAsync(this.LoginCommand(null, assigned ? null : _proxyId), default).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Failed, _results[^1].State);
         Assert.Contains(reason, _results[^1].Json, StringComparison.Ordinal);
     }
 

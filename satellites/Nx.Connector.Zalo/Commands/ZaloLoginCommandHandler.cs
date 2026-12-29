@@ -327,12 +327,21 @@ internal sealed class ZaloLoginCommandHandler
         {
             _results.ReportProviderFailure(command, ex);
 
-            // A refusal means that the session cannot be used; no answer says nothing about the session.
-            await this.FinishFailedAsync(command, ZaloSignInReason.Of(ex) == ZaloSignInReason.Unreachable ? ZaloSignInReason.Unreachable : "login_failed").ConfigureAwait(false);
+            // A refusal means that the session cannot be used; no answer says nothing about the session, only maybe about the proxy.
+            string reason = ZaloSignInReason.Of(ex) != ZaloSignInReason.Unreachable ? "login_failed"
+                : through is not null && !await IsWorkingAsync(through, ct).ConfigureAwait(false) ? ZaloProxyUnavailableException.Reason
+                : ZaloSignInReason.Unreachable;
+            await this.FinishFailedAsync(command, reason).ConfigureAwait(false);
             return null;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && assigned is not null && ZaloProxyUnavailableException.IsTransportFailure(ex))
+        catch (Exception ex) when (!ct.IsCancellationRequested && assigned is not null && ZaloSignInReason.Of(ex) is not null)
         {
+            // The account's own proxy lives only here, so it is looked at here.
+            if (!ZaloProxyUnavailableException.IsTransportFailure(ex) && await IsWorkingAsync(assigned, ct).ConfigureAwait(false))
+            {
+                throw;
+            }
+
             _logger.ProxyLoginFailed(ErrorDescription.Of(ex), command.Id);
             throw new ZaloProxyUnavailableException();
         }
