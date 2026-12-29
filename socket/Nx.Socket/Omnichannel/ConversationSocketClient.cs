@@ -135,5 +135,6 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             w.MutedUntilUnixMs,
             w.ManualUnread,
             w.ReplyDeadlineAtUnixMs,
-            w.LastModSeq);
+            w.LastModSeq,
+            w.FollowUpDueAtUnixMs);
 }

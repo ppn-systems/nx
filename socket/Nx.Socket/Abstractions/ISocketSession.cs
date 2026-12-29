@@ -69,6 +69,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Conversation tags.</summary>
     ITagSocketClient Tags { get; }
 
+    /// <summary>Follow-ups.</summary>
+    IFollowUpSocketClient FollowUps { get; }
+
     /// <summary>Quick replies.</summary>
     IQuickReplySocketClient QuickReplies { get; }
 

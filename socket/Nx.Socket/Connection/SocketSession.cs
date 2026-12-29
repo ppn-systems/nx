@@ -144,6 +144,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.ChannelFriends = new ChannelFriendSocketClient(this);
         this.GroupParticipants = new GroupParticipantSocketClient(this);
         this.Tags = new TagSocketClient(this);
+        this.FollowUps = new FollowUpSocketClient(this);
         this.QuickReplies = new QuickReplySocketClient(this);
         this.Routing = new RoutingSocketClient(this);
         this.CareReports = new CareReportSocketClient(this);
@@ -213,6 +214,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public ITagSocketClient Tags { get; }
+
+    /// <inheritdoc />
+    public IFollowUpSocketClient FollowUps { get; }
 
     /// <inheritdoc />
     public IQuickReplySocketClient QuickReplies { get; }

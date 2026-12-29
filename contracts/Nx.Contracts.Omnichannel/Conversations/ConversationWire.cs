@@ -102,4 +102,8 @@ public sealed partial class ConversationWire
     /// <summary>Highest change cursor among the conversation's messages: a client behind it has changes to read.</summary>
     [SerializeOrder(20)]
     public long LastModSeq { get; set; }
+
+    /// <summary>Due time of the contact's open follow-up in Unix milliseconds; <c>0</c> = none.</summary>
+    [SerializeOrder(21)]
+    public long FollowUpDueAtUnixMs { get; set; }
 }
