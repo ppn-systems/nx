@@ -79,7 +79,7 @@ internal sealed class ZaloInboundMapper
     /// <summary>
     /// Maps a message to the neutral inbound payload; <see langword="null"/> for skipped history entries, recalls and removals. A group frame keeps the group id in
     /// <c>ThreadId</c> and the sender in <c>SenderId</c>/<c>SenderName</c>; <paramref name="group"/> supplies its title and member count. Never copies <c>RawJson</c>
-    /// and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
+    /// (only the id of a quoted message is read out of it) and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
     /// was skipped or failed).
     /// </summary>
     public static InboundEventPayload? ToPayload(ZaloMessageEvent message, IReadOnlyList<InboundEventAttachment>? rehosted = null, ZaloGroupMeta? group = null)
@@ -111,7 +111,8 @@ internal sealed class ZaloInboundMapper
             GroupName: group?.Name,
             GroupMemberCount: group?.MemberCount ?? 0,
             SenderId: isGroup ? message.UidFrom ?? string.Empty : string.Empty,
-            SenderName: isGroup ? message.DisplayName ?? string.Empty : string.Empty);
+            SenderName: isGroup ? message.DisplayName ?? string.Empty : string.Empty,
+            QuotedMessageId: ZaloQuote.MessageId(message.RawJson));
     }
 
     // What is missing when the message has no text and no stored file; the provider's own type never goes further.
