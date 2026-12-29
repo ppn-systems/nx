@@ -1228,6 +1228,62 @@ public sealed class CustomerCareCardHeadlessTests
     }, deal: Deal());
 
     [Fact]
+    public Task APickedSuggestion_IsForgottenOnceTheTextChanges() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        TextBox box = view.Box("CareNeedAmountBox");
+        box.Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        view.Press(Suggested(view, "CareNeedSuggestions")[0]);
+        Assert.Empty(Suggested(view, "CareNeedSuggestions"));
+
+        box.Text = "45.000";
+        Dispatcher.UIThread.RunJobs();
+        box.Text = "450.000";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("450.000.000\u00A0₫", Assert.Single(Suggested(view, "CareNeedSuggestions")).Content);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task APickedSuggestion_IsForgottenWhenTheEditorCloses() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedAmountBox").Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        view.Press(Suggested(view, "CareNeedSuggestions")[0]);
+
+        // A colleague takes the editor away: what was typed stays, and is offered suggestions when it opens again.
+        this._care.PushDeal(Deal() with { Outcome = DealOutcome.Won, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+        this._care.PushDeal(Deal() with { Version = 3 });
+        Dispatcher.UIThread.RunJobs();
+        view.Press("CareAddNeedButton");
+
+        Assert.Equal("450.000", view.Box("CareNeedAmountBox").Text);
+        Assert.Equal("450.000.000\u00A0₫", Assert.Single(Suggested(view, "CareNeedSuggestions")).Content);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task APushThatLeavesTheSuggestionsAsTheyAre_KeepsTheKeyboardOnOne() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedAmountBox").Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        Button suggested = Suggested(view, "CareNeedSuggestions")[1];
+        Assert.True(suggested.Focus(NavigationMethod.Tab));
+
+        this._care.PushDeal(Deal() with { Need = "Đổi từ nơi khác", Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(suggested, Suggested(view, "CareNeedSuggestions")[1]);
+        Assert.True(suggested.IsFocused);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
     public Task AnAmountTheFieldWasFilledWith_SuggestsNothing() => this.RunAsync(async (vm, view) =>
     {
         view.Press("CareAddNeedButton");

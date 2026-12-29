@@ -595,7 +595,15 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
     }
 
-    partial void OnAmountInputChanged(string value) => this.ShowSuggestions();
+    partial void OnAmountInputChanged(string value)
+    {
+        if (value != _pickedAmount)
+        {
+            _pickedAmount = string.Empty;
+        }
+
+        this.ShowSuggestions();
+    }
 
     private void ShowHistory()
     {
