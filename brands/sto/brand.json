@@ -13,7 +13,7 @@
   "tileColor": "#ffffff",
   "defaultServerHost": "sto.asia",
   "defaultOrganizationSlug": "",
-  "releaseBaseUrl": "https://github.com/ppn-systems/nx/releases/download/channel-stable",
+  "releaseBaseUrl": "https://github.com/ppn-systems/nx/releases/latest/download",
   "webDomains": [
     "sto.asia"
   ]

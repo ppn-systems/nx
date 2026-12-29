@@ -77,7 +77,25 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
         Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
-        Assert.Contains("404", _service.Current.ErrorMessage, StringComparison.Ordinal);
+        Assert.Contains("503", _service.Current.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, AppUpdateStatus.UpToDate)]
+    [InlineData(false, false, AppUpdateStatus.Idle)]
+    [InlineData(true, true, AppUpdateStatus.Failed)]
+    public async Task NewestReleaseWithoutThisBrand_IsNoFailureUnlessTheServerRefusesTheApp(bool userInitiated, bool refused, AppUpdateStatus expected)
+    {
+        _channel.ManifestMissing = true;
+        if (refused)
+        {
+            _service.NotifyProtocolVersionMismatch();
+        }
+
+        await this.CheckAsync(userInitiated).ConfigureAwait(true);
+
+        Assert.Equal(expected, _service.Current.Status);
+        Assert.Equal(refused, _service.Current.ErrorMessage is not null);
     }
 
     [Fact]
@@ -537,6 +555,8 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         public string? ManifestJson { get; set; }
 
+        public bool ManifestMissing { get; set; }
+
         public List<string> FileNames { get; } = [];
 
         public int ManifestRequests { get; private set; }
@@ -586,7 +606,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
             }
 
             return this.ManifestJson is null
-                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                ? new HttpResponseMessage(this.ManifestMissing ? HttpStatusCode.NotFound : HttpStatusCode.ServiceUnavailable)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(this.ManifestJson) };
         }
     }

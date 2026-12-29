@@ -28,7 +28,6 @@ case "$1 $2" in
     echo "$TAG_COMMIT"
     ;;
   "release view")
-    if [ "$3" = channel-stable ]; then [ "$CHANNEL" = exists ]; exit; fi
     case "$STATE" in
       missing) echo "release not found" >&2; exit 1 ;;
       broken) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
@@ -43,11 +42,9 @@ case "$1 $2" in
     cp "$ASSETS/$5" "$7/$5"
     ;;
   "release upload" | "release create")
-    # What is uploaded is on the release for the next run; what goes to channel-stable is kept apart.
-    into="$ASSETS"
-    [ "$3" = channel-stable ] && into="$CHANNEL_FILES"
+    # What is uploaded is on the release for the next run.
     for arg in "${@:4}"; do
-      [ -f "$arg" ] && [ "${take:-}" != notes ] && [ "${arg##*/}" != notes.md ] && cp "$arg" "$into/"
+      [ -f "$arg" ] && [ "${take:-}" != notes ] && [ "${arg##*/}" != notes.md ] && cp "$arg" "$ASSETS/"
       if [ "${arg##*/}" = SHA256SUMS.txt ]; then cp "$arg" "$UPLOADED_SUMS"; fi
       if [ "$arg" = --notes-file ]; then take=notes; elif [ "${take:-}" = notes ]; then cp "$arg" "$UPLOADED_NOTES"; take=; fi
     done
@@ -74,13 +71,12 @@ run() {
   : > "$ROOT/log"
   : > "$ROOT/outputs"
   : > "$ROOT/summary"
-  rm -rf "$ROOT/sums" "$ROOT/notes" "$ROOT/channel"
-  mkdir -p "$ROOT/channel"
+  rm -rf "$ROOT/sums" "$ROOT/notes"
   RC=0
   (cd "$ROOT/repo" && env -i PATH="$ROOT/bin:$PATH" HOME="$ROOT" RUNNER_TEMP="$ROOT" \
-    LOG="$ROOT/log" ASSETS="$ROOT/assets" CHANNEL_FILES="$ROOT/channel" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
+    LOG="$ROOT/log" ASSETS="$ROOT/assets" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
-    STATE=missing CHANNEL=exists DOWNLOAD=ok TAG_COMMIT= \
+    STATE=missing DOWNLOAD=ok TAG_COMMIT= \
     EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_SERVER=true INPUT_ANDROID=true INPUT_WINDOWS=true \
     INPUT_IMAGE=none INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
     TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_RESULT=success ANDROID_BUILT=true \
@@ -161,15 +157,11 @@ run publish
 ok new_release && logged "gh release create v1.2.3 " && logged "--latest$" && ! logged "--prerelease " &&
   grep -q "the notes" "$ROOT/notes" && [ "$(wc -l < "$ROOT/sums")" = 8 ] &&
   [ "$(line_of 'gh release create v1.2.3')" -lt "$(line_of '^curl ')" ] &&
-  [ "$(line_of '^curl ')" -lt "$(line_of 'gh release upload channel-stable')" ] &&
-  logged "gh release upload channel-stable .*sto-latest.json" &&
+  [ "$(line_of '^curl ')" -lt "$(line_of 'gh release upload v1.2.3 .*-latest.json')" ] &&
+  logged "gh release upload v1.2.3 .*nx-latest.json .*sto-latest.json" && ! logged "gh release .* channel" &&
   grep -q '^files<<' "$ROOT/outputs" &&
   pass new_release || fail new_release "$(cat "$ROOT/log" "$ROOT/out")"
 (cd "$ROOT/files" && sha256sum -c --quiet "$ROOT/sums") && pass sums_match_the_files || fail sums_match_the_files
-
-run publish CHANNEL=missing
-ok new_channel && logged "gh release create channel-stable .*--latest=false" &&
-  pass channel_is_never_newest || fail channel_is_never_newest "$(cat "$ROOT/log")"
 
 # An existing release holds a file with a line, a file without one, a file this run replaces and a line of a file
 # that is gone.
@@ -177,13 +169,14 @@ built
 echo kept > "$ROOT/assets/kept.zip"
 echo unlisted > "$ROOT/assets/unlisted.zip"
 echo old > "$ROOT/assets/Nx-1.2.3-android.apk"
+echo '{}' > "$ROOT/assets/nx-latest.json"
 printf '%s\n' "1111  kept.zip" "2222  Nx-1.2.3-android.apk" "3333  gone.zip" > "$ROOT/assets/SHA256SUMS.txt"
 run publish STATE=published
 ok existing && logged "gh release upload v1.2.3 " && ! logged "gh release create v1.2.3" && ! logged "gh release edit" &&
   grep -qx "1111  kept.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/assets/unlisted.zip" | cut -d' ' -f1)  unlisted.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/files/Nx-1.2.3-android.apk" | cut -d' ' -f1)  Nx-1.2.3-android.apk" "$ROOT/sums" &&
-  ! grep -q gone.zip "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
+  ! grep -q -e gone.zip -e latest.json "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
   pass existing_release || fail existing_release "$(cat "$ROOT/log" "$ROOT/out")"
 
 built
@@ -195,7 +188,7 @@ run publish STATE=draft
 ok draft && logged "gh release edit v1.2.3 --draft=false --target abc123 --prerelease=false --latest$" &&
   [ ! -e "$ROOT/notes" ] &&
   [ "$(line_of 'gh release upload v1.2.3')" -lt "$(line_of 'gh release edit')" ] &&
-  [ "$(line_of 'gh release edit')" -lt "$(line_of 'gh release upload channel-stable')" ] &&
+  [ "$(line_of 'gh release edit')" -lt "$(line_of 'gh release upload v1.2.3 .*-latest.json')" ] &&
   pass existing_draft || fail existing_draft "$(cat "$ROOT/log" "$ROOT/out")"
 
 run publish STATE=draft TAG_COMMIT=def456
@@ -208,7 +201,7 @@ ok draft_tag_here && ! grep -q "::warning::" "$ROOT/out" &&
   pass draft_with_a_tag_on_the_built_commit || fail draft_with_a_tag_on_the_built_commit "$(cat "$ROOT/out")"
 
 run publish PRERELEASE=true
-ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! logged channel-stable && ! logged "^curl" &&
+ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! logged latest.json && ! logged "^curl" &&
   pass prerelease || fail prerelease "$(cat "$ROOT/log" "$ROOT/out")"
 
 run publish ANDROID_RESULT=failure ANDROID_BUILT=
@@ -234,7 +227,7 @@ ok only_apk_no_key && [ ! -s "$ROOT/log" ] && pass only_android_without_key || f
 
 built
 run publish DOWNLOAD=no
-[ "$RC" != 0 ] && ! logged channel-stable && pass files_not_downloadable || fail files_not_downloadable "$(cat "$ROOT/log")"
+[ "$RC" != 0 ] && ! logged latest.json && pass files_not_downloadable || fail files_not_downloadable "$(cat "$ROOT/log")"
 
 run publish STATE=broken
 [ "$RC" != 0 ] && ! logged "gh release create" && ! logged "gh release upload" &&
@@ -245,7 +238,7 @@ run publish NOTES=
 
 # ---- one version built in two runs
 
-manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/channel/$1-latest.json"; }
+manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/assets/$1-latest.json"; }
 
 built
 rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
@@ -275,7 +268,7 @@ rm "$ROOT"/files/*.apk
 echo changed > "$ROOT/assets/Nx-1.2.3-android.apk"
 echo "1111  Nx-1.2.3-android.apk" > "$ROOT/assets/SHA256SUMS.txt"
 run publish STATE=published ANDROID=false ANDROID_RESULT=skipped
-[ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged "upload channel-stable" &&
+[ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged latest.json &&
   pass held_file_must_match || fail held_file_must_match "$(cat "$ROOT/log" "$ROOT/out")"
 
 # ---- summary

@@ -478,7 +478,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/files
 
-      - name: Put them on the release and update channel-stable manifests
+      - name: Put them on the release, with the update manifests on an official one
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}

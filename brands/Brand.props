@@ -21,7 +21,7 @@
         <BrandTileColor>#000000</BrandTileColor>
         <BrandDefaultServerHost></BrandDefaultServerHost>
         <BrandDefaultOrganizationSlug></BrandDefaultOrganizationSlug>
-        <BrandReleaseBaseUrl>https://github.com/ppn-systems/nx/releases/download/channel-stable</BrandReleaseBaseUrl>
+        <BrandReleaseBaseUrl>https://github.com/ppn-systems/nx/releases/latest/download</BrandReleaseBaseUrl>
         <BrandReleasePublicKeySpkiBase64></BrandReleasePublicKeySpkiBase64>
         <BrandDesktopLogoIco>$(MSBuildThisFileDirectory)..\docs\assets\logo.ico</BrandDesktopLogoIco>
         <BrandDesktopLogoPng>$(MSBuildThisFileDirectory)..\docs\assets\logo.png</BrandDesktopLogoPng>
@@ -39,7 +39,7 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <BrandReleaseBaseUrl Condition="'$(BrandReleaseBaseUrl)' == ''">https://github.com/ppn-systems/nx/releases/download/channel-stable</BrandReleaseBaseUrl>
+        <BrandReleaseBaseUrl Condition="'$(BrandReleaseBaseUrl)' == ''">https://github.com/ppn-systems/nx/releases/latest/download</BrandReleaseBaseUrl>
         <BrandReleasePublicKeySpkiBase64 Condition="'$(BrandReleasePublicKeySpkiBase64)' == ''"></BrandReleasePublicKeySpkiBase64>
         <BrandExecutableFileName Condition="'$(BrandExecutableFileName)' == ''">$(BrandAssemblyName).exe</BrandExecutableFileName>
         <BrandInstallAssemblyName Condition="'$(BrandInstallAssemblyName)' == ''">$(BrandAssemblyName)-Install</BrandInstallAssemblyName>

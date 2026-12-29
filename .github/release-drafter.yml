@@ -3,8 +3,7 @@
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 
-# The changes since the highest published version, prereleases included. Only tags that start with v are versions,
-# so channel-stable is never that version.
+# The changes since the highest published version, prereleases included. Only tags that start with v are versions.
 tag-prefix: v
 include-pre-releases: true
 

@@ -15,7 +15,7 @@
         <BrandTileColor>#ffffff</BrandTileColor>
         <BrandDefaultServerHost>sto.asia</BrandDefaultServerHost>
         <BrandDefaultOrganizationSlug></BrandDefaultOrganizationSlug>
-        <BrandReleaseBaseUrl>https://github.com/ppn-systems/nx/releases/download/channel-stable</BrandReleaseBaseUrl>
+        <BrandReleaseBaseUrl>https://github.com/ppn-systems/nx/releases/latest/download</BrandReleaseBaseUrl>
         <BrandReleasePublicKeySpkiBase64></BrandReleasePublicKeySpkiBase64>
     </PropertyGroup>
 </Project>
