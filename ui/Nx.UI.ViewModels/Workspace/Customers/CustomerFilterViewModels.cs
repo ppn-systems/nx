@@ -15,9 +15,13 @@ public sealed partial class CustomerChipViewModel : ObservableObject
     /// <summary>The filter it chooses.</summary>
     public CustomerListFilter Filter { get; }
 
-    /// <summary>Its text, with the count once known.</summary>
+    /// <summary>Its name.</summary>
     [ObservableProperty]
-    public partial string Text { get; set; } = string.Empty;
+    public partial string Label { get; set; } = string.Empty;
+
+    /// <summary>How many customers it holds; empty until known.</summary>
+    [ObservableProperty]
+    public partial string CountText { get; set; } = string.Empty;
 
     /// <summary>What a screen reader says.</summary>
     [ObservableProperty]

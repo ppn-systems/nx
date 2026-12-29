@@ -91,7 +91,7 @@ public sealed class CustomerListViewModelTests
         this._care.Totals = new(OpStatus.Ok, 5, 0, 2, 1, []);
         Show(vm);
 
-        Assert.Equal(["Tất cả 5", "Quá hẹn 0", "Hôm nay 2", "Chưa hẹn 1"], vm.Customers.Chips.Select(c => c.Text));
+        Assert.Equal(["Tất cả 5", "Quá hẹn 0", "Hôm nay 2", "Chưa hẹn 1"], vm.Customers.Chips.Select(c => $"{c.Label} {c.CountText}"));
         Assert.Equal("Quá hẹn: 0 khách", vm.Customers.Chips[1].AccessibleName);
 
         vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
@@ -110,7 +110,7 @@ public sealed class CustomerListViewModelTests
         Assert.True(this._care.Requests[^1].Request.Mine);
         Assert.False(vm.Customers.HasExtraFilter);
         Assert.Equal("Lọc", vm.Customers.FilterText);
-        Assert.Equal(["Tất cả bước", "Mới: 2 khách, 7.000.000 đ", "Báo giá: 0 khách, 0 đ"], vm.Customers.Steps.Select(s => s.Text));
+        Assert.Equal(["Tất cả bước", "Mới: 2 khách, 7.000.000 đ", "Báo giá: 0 khách"], vm.Customers.Steps.Select(s => s.Text));
 
         vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps[2]);
 
@@ -627,7 +627,7 @@ public sealed class CustomerListViewModelTests
 
         this._loc.ToggleLocale();
 
-        Assert.StartsWith("All", vm.Customers.Chips[0].Text, StringComparison.Ordinal);
+        Assert.StartsWith("All", vm.Customers.Chips[0].Label, StringComparison.Ordinal);
         Assert.StartsWith("Call", vm.Customers.Rows[0].TaskText, StringComparison.Ordinal);
         await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
     });
@@ -739,6 +739,15 @@ public sealed class CustomerListViewModelTests
         Assert.Equal(expected, vm.Customers.Rows[0].TaskText);
         await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
     });
+
+    // The empty list names the button of the card by the card's own words.
+    [Fact]
+    public void TheHintOfAnEmptyList_NamesTheButtonAsTheCardDoes()
+    {
+        Assert.Contains(this._loc.Get("CareOpenDeal"), this._loc.Get("CustomerEmptyHint"), StringComparison.Ordinal);
+        this._loc.ToggleLocale();
+        Assert.Contains(this._loc.Get("CareOpenDeal"), this._loc.Get("CustomerEmptyHint"), StringComparison.Ordinal);
+    }
 
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);

@@ -11,6 +11,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -74,7 +76,9 @@ public sealed class CustomerListViewHeadlessTests
     public Task TheChipsAndTheRows_ShowTheirTexts_AndSayThem() => this.ShowAsync(320, async (vm, window, view) =>
     {
         Button[] chips = [.. Find<ItemsControl>(view, "CustomerChips").GetVisualDescendants().OfType<Button>()];
-        Assert.Equal(["Tất cả 3", "Quá hẹn 1", "Hôm nay 1", "Chưa hẹn 1"], chips.Select(c => (string)c.Content!));
+        Assert.Equal(
+            ["Tất cả 3", "Quá hẹn 1", "Hôm nay 1", "Chưa hẹn 1"],
+            chips.Select(static c => string.Join(' ', c.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text))));
         Assert.Equal("Tất cả: 3 khách, Đã chọn", AutomationProperties.GetName(chips[0]));
 
         Press(window, chips[1]);
@@ -250,6 +254,37 @@ public sealed class CustomerListViewHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
+    [Fact]
+    public Task AtTheListsOwnWidth_AllFourChipsAreInSight_AndTheChosenViewIsRaised() => this.ShowAsync(320, async (vm, window, view) =>
+    {
+        ScrollViewer chips = Find<ScrollViewer>(view, "CustomerChipScroll");
+        Assert.True(chips.Extent.Width <= chips.Viewport.Width, $"{chips.Extent.Width} in {chips.Viewport.Width}");
+
+        Border track = Find<Border>(view, "CustomerViewSwitch");
+        Color chosen = Assert.IsType<ISolidColorBrush>(Find<Button>(view, "CustomersViewButton").Background, exactMatch: false).Color;
+        Assert.NotEqual(Assert.IsType<ISolidColorBrush>(track.Background, exactMatch: false).Color, chosen);
+        Assert.NotEqual(Colors.Transparent, chosen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OnAPhone_TheMineCheckBoxAndItsTextShareALine() => this.ShowAsync(390, async (vm, window, view) =>
+    {
+        vm.Navigation.IsCompactLayout = true;
+        Dispatcher.UIThread.RunJobs();
+        Press(window, Find<Button>(view, "CustomerFilterButton"));
+        CheckBox mine = Assert.IsType<CheckBox>(((Flyout)Find<Button>(view, "CustomerFilterButton").Flyout!).Content is Control panel
+            ? panel.GetLogicalDescendants().OfType<CheckBox>().Single()
+            : null);
+        TextBlock text = mine.GetVisualDescendants().OfType<TextBlock>().Single();
+        Border box = mine.GetVisualDescendants().OfType<Border>().Single(static b => b.Name == "NormalRectangle");
+
+        double textMiddle = text.TranslatePoint(new Avalonia.Point(0, text.Bounds.Height / 2), mine)!.Value.Y;
+        double boxMiddle = box.TranslatePoint(new Avalonia.Point(0, box.Bounds.Height / 2), mine)!.Value.Y;
+        Assert.Equal(boxMiddle, textMiddle, 2.0);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
     // The app gives a view its workspace after it is built, and another one when the account is switched.
     [Fact]
     public Task TheEndOfTheList_FollowsTheWorkspaceTheViewIsGiven() => this.RunAsync(320, async (vm, window, view) =>
@@ -317,7 +352,7 @@ public sealed class CustomerListViewHeadlessTests
                 try
                 {
                     Press(window, Find<Button>(view, "CustomersViewButton"));
-                    Assert.Equal(["Tất cả 5", "Quá hẹn 2", "Hôm nay 1", "Chưa hẹn 1"], vm.Customers.Chips.Select(static c => c.Text));
+                    Assert.Equal(["Tất cả 5", "Quá hẹn 2", "Hôm nay 1", "Chưa hẹn 1"], vm.Customers.Chips.Select(static c => $"{c.Label} {c.CountText}"));
                     Assert.Equal(5, vm.Customers.Rows.Count);
                     ViewPictures.Save(window, $"{device}-full");
 

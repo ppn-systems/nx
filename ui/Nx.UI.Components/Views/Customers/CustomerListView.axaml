@@ -11,8 +11,8 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <UserControl.Styles>
         <Style Selector="Button.chip">
-            <Setter Property="Padding" Value="8,5" />
-            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="5,3" />
+            <Setter Property="MinHeight" Value="34" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusPill}" />
             <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
@@ -37,6 +37,13 @@
             <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <!-- The theme holds the box at the top: in a taller touch row it would sit above its text. -->
+        <Style Selector="CheckBox /template/ Grid">
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector=".touch Button.chip, .touch Button.quiet, .touch Button.filter, .touch CheckBox">
             <Setter Property="MinHeight" Value="44" />
@@ -76,7 +83,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="customers:CustomerChipViewModel">
-                                    <Button Classes="chip" Classes.selected="{Binding IsSelected}" Content="{Binding Text}"
+                                    <Button Classes="chip" Classes.selected="{Binding IsSelected}"
                                             Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseChipCommand}"
                                             CommandParameter="{Binding}">
                                         <AutomationProperties.Name>
@@ -88,6 +95,12 @@
                                                 </MultiBinding>
                                             </MultiBinding>
                                         </AutomationProperties.Name>
+                                        <!-- The count under the name, so that the four fit the list at its own width. -->
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       HorizontalAlignment="Center" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                                        </StackPanel>
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

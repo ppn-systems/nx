@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -1160,7 +1161,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             };
             string text = _loc.Get(key);
             chip.IsSelected = chip.Filter == _filter;
-            chip.Text = count is { } n ? $"{text} {n}" : text;
+            chip.Label = text;
+            chip.CountText = count is { } n ? n.ToString(CultureInfo.CurrentCulture) : string.Empty;
             chip.AccessibleName = count is { } c ? _loc.Format("CustomerChipNameFormat", text, c) : text;
         }
     }
@@ -1174,9 +1176,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         foreach (CustomerDealStage stage in _stages.Active)
         {
             CustomerStageTotal? total = _totals?.Stages.FirstOrDefault(s => s.StageId == stage.StageId);
+            // A sum of nothing is not written.
             string text = _totals is null
                 ? stage.Name
-                : _loc.Format("CustomerStepTotalFormat", stage.Name, total?.OpenDeals ?? 0, this.Money(total?.Amount ?? 0));
+                : total is { Amount: > 0 }
+                    ? _loc.Format("CustomerStepTotalFormat", stage.Name, total.OpenDeals, this.Money(total.Amount))
+                    : _loc.Format("CustomerStepCountFormat", stage.Name, total?.OpenDeals ?? 0);
             steps.Add(new(stage.StageId, text, stage.ColorArgb, stage.StageId == _stageId));
         }
 

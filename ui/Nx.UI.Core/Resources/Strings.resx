@@ -3396,6 +3396,9 @@
   <data name="CustomerEveryone" xml:space="preserve">
     <value>Mọi người</value>
   </data>
+  <data name="CustomerStepCountFormat" xml:space="preserve">
+    <value>{0}: {1} khách</value>
+  </data>
   <data name="CustomerStepTotalFormat" xml:space="preserve">
     <value>{0}: {1} khách, {2}</value>
   </data>
