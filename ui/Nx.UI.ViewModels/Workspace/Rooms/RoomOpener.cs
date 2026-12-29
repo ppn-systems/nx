@@ -168,13 +168,14 @@ internal sealed class RoomOpener : IDisposable
                     _timeline.RebuildTimeline(room);
                 }
 
-                if (cacheOnly)
+                // A room dropped meanwhile is not asked for: a closed oversee room would be read as the member's.
+                if (cacheOnly || load.IsVoid)
                 {
                     return;
                 }
 
                 IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
-                if (_cache.FindRoom(roomId) is null)
+                if (load.IsVoid)
                 {
                     return;
                 }
@@ -275,7 +276,7 @@ internal sealed class RoomOpener : IDisposable
             loadFailed = _session.LastMessageLoadFailed(roomId);
             IReadOnlyList<ChatMessageItem>? changes = loadFailed ? [] : _session.SyncedChanges(roomId);
             members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
-            if (_room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } found)
+            if (_room.ActiveRoomId != roomId || load.IsVoid || _cache.FindRoom(roomId) is not { } found)
             {
                 return;
             }

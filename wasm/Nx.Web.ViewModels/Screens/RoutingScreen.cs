@@ -32,7 +32,7 @@ public sealed class RoutingAgentRow
 
 /// <summary>
 /// State of <c>/channels/{id}/routing</c>: edits the routing mode and the agent pool of one channel account.
-/// Fields the form does not show (visibility, working hours, escalation) go back to the server unchanged.
+/// Fields the form does not show (visibility) go back to the server unchanged.
 /// </summary>
 public sealed class RoutingScreen : IDisposable
 {

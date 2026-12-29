@@ -103,6 +103,9 @@ public sealed partial class SocketWorkspaceSession
         => this.Oversee.Contains(roomId) ? this.NamedAsync(this.Oversee.LoadMessagesAsync(roomId, ct), ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);
 
     /// <inheritdoc />
+    public void CloseOverseeRooms() => this.Oversee.Close();
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(Guid afterRoomId, int limit = 50, CancellationToken ct = default)
         => SocketCallGuard.RefusableAsync(
             () => this.Oversee.ListRoomsAsync(afterRoomId, limit, ct),

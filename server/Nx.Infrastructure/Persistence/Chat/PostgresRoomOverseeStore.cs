@@ -67,6 +67,7 @@ public sealed class PostgresRoomOverseeStore : IRoomOverseeStore
                             Topic = reader.GetString(3),
                             LastSeq = reader.GetInt64(4),
                             MemberCount = reader.GetInt32(5),
+                            IsDeleted = reader.GetBoolean(6),
                         });
                     }
                 }

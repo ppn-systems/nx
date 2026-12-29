@@ -8,7 +8,7 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Omnichannel;
 
-/// <summary>Automatic distribution engine used by the inbound pipeline and the background routing worker: routes, drains the queue and escalates.</summary>
+/// <summary>Automatic distribution engine used by the inbound pipeline and the background routing worker: routes and drains the queue.</summary>
 public interface IRoutingEngine
 {
     /// <summary>
@@ -19,7 +19,4 @@ public interface IRoutingEngine
 
     /// <summary>Distributes queued conversations of the organization; returns how many were assigned.</summary>
     Task<int> DrainQueueAsync(OrganizationId organizationId, CancellationToken ct = default);
-
-    /// <summary>Adds an extra agent to conversations nobody read in time; returns how many were escalated.</summary>
-    Task<int> EscalateAsync(OrganizationId organizationId, CancellationToken ct = default);
 }

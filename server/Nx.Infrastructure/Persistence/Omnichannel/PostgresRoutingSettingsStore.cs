@@ -3,9 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -132,12 +129,6 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
                 RoutingSessionQueries.Add(upsert, settings.AutoAssignFirstReplier);
                 RoutingSessionQueries.Add(upsert, settings.MaxUnrepliedPerAgent);
                 RoutingSessionQueries.Add(upsert, settings.KeepReturningCustomerAgent);
-                RoutingSessionQueries.Add(upsert, settings.EscalateUnreadAfterMinutes);
-                RoutingSessionQueries.Add(upsert, settings.EscalationMaxExtraAgents);
-                RoutingSessionQueries.Add(upsert, settings.UseWorkingHours);
-                RoutingSessionQueries.Add(upsert, settings.UtcOffsetMinutes);
-                RoutingSessionQueries.Add(upsert, SerializeWorkingDays(settings.WorkingDays));
-                RoutingSessionQueries.Add(upsert, (short)settings.OffHoursPolicy);
                 RoutingSessionQueries.Add(upsert, _timeProvider.GetUtcNow());
                 RoutingSessionQueries.Add(upsert, updatedBy.Value);
                 version = (int)(await upsert.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 1);
@@ -186,50 +177,6 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         }
     }
 
-    internal static string SerializeWorkingDays(IReadOnlyList<WorkingDay> days)
-    {
-        StringBuilder sb = new("[");
-        for (int i = 0; i < days.Count; i++)
-        {
-            if (i > 0)
-            {
-                _ = sb.Append(',');
-            }
-
-            _ = sb.Append("{\"d\":").Append(days[i].DayOfWeek.ToString(CultureInfo.InvariantCulture))
-                .Append(",\"s\":").Append(days[i].StartMinute.ToString(CultureInfo.InvariantCulture))
-                .Append(",\"e\":").Append(days[i].EndMinute.ToString(CultureInfo.InvariantCulture))
-                .Append('}');
-        }
-
-        return sb.Append(']').ToString();
-    }
-
-    internal static IReadOnlyList<WorkingDay> ParseWorkingDays(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
-        List<WorkingDay> days = [];
-        using JsonDocument document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        foreach (JsonElement item in document.RootElement.EnumerateArray())
-        {
-            days.Add(new WorkingDay(
-                (byte)item.GetProperty("d").GetInt32(),
-                (short)item.GetProperty("s").GetInt32(),
-                (short)item.GetProperty("e").GetInt32()));
-        }
-
-        return days;
-    }
-
     private static async Task<RoutingSettings> ReadSettingsAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
@@ -258,13 +205,7 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
                 AutoAssignFirstReplier = reader.GetBoolean(5),
                 MaxUnrepliedPerAgent = reader.GetInt32(6),
                 KeepReturningCustomerAgent = reader.GetBoolean(7),
-                EscalateUnreadAfterMinutes = reader.GetInt32(8),
-                EscalationMaxExtraAgents = reader.GetInt32(9),
-                UseWorkingHours = reader.GetBoolean(10),
-                UtcOffsetMinutes = reader.GetInt16(11),
-                WorkingDays = ParseWorkingDays(reader.GetString(12)),
-                OffHoursPolicy = (OffHoursPolicy)(byte)reader.GetInt16(13),
-                Version = reader.GetInt32(14),
+                Version = reader.GetInt32(8),
             };
         }
     }

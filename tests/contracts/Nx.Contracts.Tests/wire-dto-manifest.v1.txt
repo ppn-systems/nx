@@ -5,7 +5,7 @@ Nx.Contracts.Chat.Contacts.FriendRequestWire | 0:RequestId:Guid | 1:PeerMemberId
 Nx.Contracts.Chat.Labels.ConversationLabelWire | 0:LabelId:Guid | 1:Name:String | 2:ColorIndex:Byte | 3:SortOrder:Int32 | 4:RoomIds:Guid[]
 Nx.Contracts.Chat.Messages.MessageWire | 0:MessageId:Guid | 1:RoomId:Guid | 2:RoomSeq:Int64 | 3:ModSeq:Int64 | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Kind:MessageKind | 7:ReplyToMessageId:Guid | 8:Body:String | 9:MentionIds:Guid[] | 10:MentionAll:Boolean | 11:CreatedAtUnixMs:Int64 | 12:EditedAtUnixMs:Int64 | 13:IsRecalled:Boolean | 14:IsPinned:Boolean | 15:AttachmentObjectId:Guid | 16:AttachmentFileName:String | 17:AttachmentContentType:String | 18:AttachmentSizeBytes:Int64 | 19:AttachmentWidth:Int32 | 20:AttachmentHeight:Int32 | 21:ExpiresAtUnixMs:Int64 | 22:Reactions:ReactionWire[] | 23:SenderErased:Boolean | 24:Polls:PollWire[]
 Nx.Contracts.Chat.Messages.ReactionWire | 0:Emoji:String | 1:Count:Int32 | 2:ReactedByMe:Boolean | 3:ReactorIds:Guid[]
-Nx.Contracts.Chat.Oversee.OverseeRoomWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:Topic:String | 4:LastSeq:Int64 | 5:MemberCount:Int32
+Nx.Contracts.Chat.Oversee.OverseeRoomWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:Topic:String | 4:LastSeq:Int64 | 5:MemberCount:Int32 | 6:IsDeleted:Boolean
 Nx.Contracts.Chat.Polls.PollVoterWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Erased:Boolean
 Nx.Contracts.Chat.Polls.PollWire | 0:Options:String[] | 1:Counts:Int32[] | 2:VoterCount:Int32 | 3:Multiple:Boolean | 4:Anonymous:Boolean | 5:ClosesAtUnixMs:Int64 | 6:ClosedAtUnixMs:Int64 | 7:Version:Int64 | 8:ViewerMask:Int32 | 9:HasViewerMask:Boolean
 Nx.Contracts.Chat.Rooms.MutualGroupWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:AvatarObjectId:Guid | 4:MemberCount:Int32
@@ -38,8 +38,7 @@ Nx.Contracts.Omnichannel.Reports.CareFiguresWire | 0:NewConversations:Int32 | 1:
 Nx.Contracts.Omnichannel.Reports.CareMemberWire | 0:MemberId:Guid | 1:DisplayName:String | 2:IsErased:Boolean | 3:Replies:Int32 | 4:AnsweredWaits:Int32 | 5:MedianWaitMs:Int64 | 6:AssignedNow:Int32
 Nx.Contracts.Omnichannel.Routing.AgentAvailabilityWire | 0:MemberId:Guid | 1:Availability:AgentAvailability | 2:IsOnline:Boolean | 3:Unreplied:Int32
 Nx.Contracts.Omnichannel.Routing.RoutingAgentWire | 0:MemberId:Guid | 1:Weight:Int32 | 2:SortOrder:Int32
-Nx.Contracts.Omnichannel.Routing.RoutingSettingsWire | 0:ChannelAccountId:Guid | 1:Mode:RoutingMode | 2:OnlinePolicy:OnlinePolicy | 3:Visibility:VisibilityMode | 4:ShuffleEachCycle:Boolean | 5:AutoAssignFirstReplier:Boolean | 6:MaxUnrepliedPerAgent:Int32 | 7:KeepReturningCustomerAgent:Boolean | 8:EscalateUnreadAfterMinutes:Int32 | 9:EscalationMaxExtraAgents:Int32 | 10:UseWorkingHours:Boolean | 11:UtcOffsetMinutes:Int16 | 12:WorkingDays:WorkingDayWire[] | 13:OffHoursPolicy:OffHoursPolicy | 14:Agents:RoutingAgentWire[]
-Nx.Contracts.Omnichannel.Routing.WorkingDayWire | 0:DayOfWeek:Byte | 1:StartMinute:Int16 | 2:EndMinute:Int16
+Nx.Contracts.Omnichannel.Routing.RoutingSettingsWire | 0:ChannelAccountId:Guid | 1:Mode:RoutingMode | 2:OnlinePolicy:OnlinePolicy | 3:Visibility:VisibilityMode | 4:ShuffleEachCycle:Boolean | 5:AutoAssignFirstReplier:Boolean | 6:MaxUnrepliedPerAgent:Int32 | 7:KeepReturningCustomerAgent:Boolean | 8:Agents:RoutingAgentWire[]
 Nx.Contracts.Omnichannel.Tags.TagWire | 0:TagId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:SortOrder:Int32 | 4:IsArchived:Boolean
 Nx.Contracts.Storage.StorageHolderUsageWire | 0:Name:String | 1:SizeBytes:Int64
 Nx.Contracts.Storage.StorageMonthUsageWire | 0:MonthStartUnixMs:Int64 | 1:SizeBytes:Int64
@@ -97,7 +96,6 @@ enum Nx.Contracts.Omnichannel.Proxies.EgressProxyCheckOutcome : Byte | None=0 | 
 enum Nx.Contracts.Omnichannel.Proxies.EgressProxyKind : Byte | Unspecified=0 | Http=1 | Socks5=2
 enum Nx.Contracts.Omnichannel.QuickReplies.QuickReplyScope : Byte | Organization=1 | Personal=2
 enum Nx.Contracts.Omnichannel.Routing.AgentAvailability : Byte | Available=1 | Away=2 | Locked=3
-enum Nx.Contracts.Omnichannel.Routing.OffHoursPolicy : Byte | AssignAnyway=1 | OnlineOnly=2 | Queue=3
 enum Nx.Contracts.Omnichannel.Routing.OnlinePolicy : Byte | IgnoreOnline=1 | OnlineOnly=2 | PreferOnline=3
 enum Nx.Contracts.Omnichannel.Routing.RoutingMode : Byte | Manual=1 | SelfClaim=2 | RoundRobin=3 | LoadBalanced=4
 enum Nx.Contracts.Omnichannel.Routing.VisibilityMode : Byte | All=1 | AssignedAndUnassigned=2 | AssignedOnly=3

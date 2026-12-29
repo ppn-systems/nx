@@ -11,9 +11,6 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>One member of a routing pool.</summary>
 public sealed record RoutingAgentSnapshot(Guid MemberId, int Weight, int SortOrder);
 
-/// <summary>One working-hours window of a routing configuration.</summary>
-public sealed record WorkingDaySnapshot(byte DayOfWeek, short StartMinute, short EndMinute);
-
 /// <summary>Immutable copy of the routing settings of one channel account.</summary>
 public sealed record RoutingSettingsSnapshot
 {
@@ -40,24 +37,6 @@ public sealed record RoutingSettingsSnapshot
 
     /// <summary>Gets a value indicating whether a returning customer keeps their previous agent.</summary>
     public bool KeepReturningCustomerAgent { get; init; }
-
-    /// <summary>Gets the minutes after which unread conversations escalate.</summary>
-    public int EscalateUnreadAfterMinutes { get; init; }
-
-    /// <summary>Gets the maximum extra agents added by escalation.</summary>
-    public int EscalationMaxExtraAgents { get; init; }
-
-    /// <summary>Gets a value indicating whether working hours apply.</summary>
-    public bool UseWorkingHours { get; init; }
-
-    /// <summary>Gets the UTC offset of the working-hours clock, in minutes.</summary>
-    public short UtcOffsetMinutes { get; init; }
-
-    /// <summary>Gets the working-hours windows.</summary>
-    public IReadOnlyList<WorkingDaySnapshot> WorkingDays { get; init; } = [];
-
-    /// <summary>Gets the policy outside working hours.</summary>
-    public OffHoursPolicy OffHoursPolicy { get; init; }
 
     /// <summary>Gets the routing pool.</summary>
     public IReadOnlyList<RoutingAgentSnapshot> Agents { get; init; } = [];

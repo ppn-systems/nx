@@ -14,6 +14,12 @@ namespace Nx.UI.Showcase;
 public sealed partial class ShowcaseWorkspaceSession
 {
     /// <inheritdoc />
+    public void CloseOverseeRooms()
+    {
+        // The seeded rooms stand for the server's: a listing opened again reads them again.
+    }
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
         Guid afterRoomId,
         int limit = 50,

@@ -33,7 +33,7 @@ public enum AgentBlocker
 
 /// <summary>
 /// What the portal can tell about an agent from the packets it has: the receive state, the account, and the online rule
-/// and unanswered limit of the lists that share conversations by themselves. Working hours are not considered.
+/// and unanswered limit of the lists that share conversations by themselves.
 /// </summary>
 public static class AgentReadiness
 {
