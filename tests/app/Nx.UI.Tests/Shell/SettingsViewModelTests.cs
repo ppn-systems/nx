@@ -1111,6 +1111,8 @@ public sealed class SettingsViewModelTests
 
         public ICustomerBook? CustomerBook => _inner.CustomerBook;
 
+        public IInboxClient? InboxClient => _inner.InboxClient;
+
         public void CloseOverseeRooms() => _inner.CloseOverseeRooms();
 
         public Task<(OpStatus Status, bool HasMore, System.Collections.Generic.IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(

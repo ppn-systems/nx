@@ -64,6 +64,9 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>The book of all customers, or <see langword="null"/> where there is none.</summary>
     ICustomerBook? CustomerBook { get; }
 
+    /// <summary>Gets the filtered inbox calls. Null means unsupported and the inbox filters only what the device holds.</summary>
+    IInboxClient? InboxClient { get; }
+
     /// <summary>Gets the manual channel friend request calls. Null means unsupported (offline showcase) and the UI hides the entry.</summary>
     IChannelFriendRequestClient? FriendRequestClient { get; }
 

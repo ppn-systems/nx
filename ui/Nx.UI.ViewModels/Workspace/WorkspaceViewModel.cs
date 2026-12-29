@@ -123,7 +123,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             new OmnichannelOrganizationLabelSessionAdapter(_session),
             _loc,
             () => _refresher!.GetRoomsForSection(WorkspaceSection.Omnichannel),
-            () => _refresher!.OnOmnichannelLabelsOrFiltersChanged(),
+            () =>
+            {
+                this.ConversationList?.Inbox.OnTagsChanged();
+                _refresher!.OnOmnichannelLabelsOrFiltersChanged();
+            },
             isOrganizationScoped: true,
             saveFailureText: this.OmnichannelTagErrorFor)
         {
@@ -210,6 +214,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Room,
             _avatars,
             this.Contacts,
+            _dispatcher,
             this.CustomerInfo,
             _labels,
             _omnichannelLabels,
@@ -273,7 +278,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.ConversationPicked += roomId =>
         {
             _wishes++;
-            _sections!.OnConversationPicked(roomId);
+            // A filtered row may be a conversation the list does not hold.
+            if (_cache.FindRoom(roomId) is null && this.ConversationList.Inbox.Find(roomId) is not null)
+            {
+                _ = this.OpenCustomerConversationAsync(roomId);
+            }
+            else
+            {
+                _sections!.OnConversationPicked(roomId);
+            }
         };
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.MessageComposer = new MessageComposerViewModel(
@@ -322,6 +335,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.CustomerCare.Follow();
             this.CustomerDue.Reload();
             this.OnCustomerPermissionsChanged();
+            this.ConversationList.Inbox.OnPermissionsChanged();
 
             // Without the right the section is not there, so it is left.
             if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
@@ -373,9 +387,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.WireDangerConfirmation();
         this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
-        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass, this.OnCustomerConversationGone);
+        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass,
+            this.ConversationList.Inbox.OnConversationPushed,
+            roomId =>
+            {
+                this.OnCustomerConversationGone(roomId);
+                this.ConversationList.Inbox.OnConversationGone(roomId);
+            });
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
-        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, this.OnCustomerAccessChanged);
+        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, withheld =>
+        {
+            this.OnCustomerAccessChanged(withheld);
+            if (withheld)
+            {
+                this.ConversationList.Inbox.Close();
+            }
+        });
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
@@ -400,6 +427,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.CustomerCare.Reload();
                 this.CustomerDue.Reload();
                 this.ReloadCustomers();
+                this.ConversationList.Inbox.OnReconnected();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;
@@ -581,6 +609,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerCare.Dispose();
         this.DisposeCustomerBook();
         this.Customers.Dispose();
+        this.ConversationList.Inbox.Dispose();
         this.CustomerDue.Dispose();
         _customerMarks.Dispose();
         _stageCatalog.Dispose();

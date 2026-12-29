@@ -31,7 +31,7 @@ internal sealed class SectionScene : IAsyncDisposable
     private readonly Dictionary<Guid, IReadOnlyList<ChatMessageItem>> _pages = [];
     private readonly int _messages;
 
-    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null, bool named = false, Action<ArrivedMessage>? arrived = null)
+    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null, bool named = false, Action<ArrivedMessage>? arrived = null, IInboxClient? inbox = null)
     {
         _messages = messages;
         for (int i = 0; i < internalRooms; i++)
@@ -46,7 +46,7 @@ internal sealed class SectionScene : IAsyncDisposable
 
         IWorkspaceSession session = named
             ? Named()
-            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ICustomerAccessWorkspaceSession>();
         this.Session = session;
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
@@ -63,6 +63,7 @@ internal sealed class SectionScene : IAsyncDisposable
             DisplayName = "Tôi",
             EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }.ToHashSet(StringComparer.OrdinalIgnoreCase),
         });
+        _ = session.InboxClient.Returns(inbox);
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(new HashSet<string> { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>([.. this.Rooms]));

@@ -51,6 +51,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         ActiveRoomViewModel room,
         AvatarBytesHydrator avatars,
         ContactsViewModel contacts,
+        IUIDispatcher dispatcher,
         IOmnichannelActions omnichannel,
         ConversationLabelManagerViewModel labels,
         ConversationLabelManagerViewModel omnichannelLabels,
@@ -72,6 +73,17 @@ public sealed partial class ConversationListViewModel : ObservableObject
         omnichannelLabels.PropertyChanged += this.OnLabelsDialogChanged;
         this.MessageSearch = messageSearch;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
+        this.Inbox = new InboxFilterViewModel(
+            session, dispatcher, loc, time, navigation, room, cache, omnichannelLabels, () => this.ActiveFilter, this.RefreshConversationList);
+        this.Inbox.TotalsChanged += this.ShowTabCounts;
+        this.Inbox.Closed += () =>
+        {
+            // The team chat's tab and its requests are not the inbox's to take away.
+            if (navigation.IsOmnichannelSection)
+            {
+                this.SelectFilter(ConversationFilterKind.All);
+            }
+        };
         cache.RoomList.Gone += roomId => _rows.Remove(roomId);
     }
 
@@ -285,7 +297,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
     private bool TryGetMarkerRoom(Guid roomId, OmnichannelAction action, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ConversationRoomItem? room)
     {
-        room = _cache.FindRoom(roomId);
+        room = _cache.FindRoom(roomId) ?? (this.Inbox.IsActive ? this.Inbox.Find(roomId) : null);
         if (room is null)
         {
             return false;
@@ -331,7 +343,20 @@ public sealed partial class ConversationListViewModel : ObservableObject
     }
 
     internal void RebuildFilterTabs()
-        => this.FilterTabs.ReplaceAll(ConversationSidebarFilter.BuildFilterTabs(this.ActiveFilter, _loc, this.SelectFilter));
+        => this.FilterTabs.ReplaceAll(ConversationSidebarFilter.BuildFilterTabs(this.ActiveFilter, _loc, this.SelectFilter, this.Inbox));
+
+    private void ShowTabCounts()
+    {
+        foreach (FilterTabItemViewModel tab in this.FilterTabs)
+        {
+            tab.CountText = this.Inbox.TabCount(tab.Kind);
+        }
+    }
+
+    /// <summary>The filters of the customer inbox.</summary>
+    public InboxFilterViewModel Inbox { get; }
+
+    partial void OnActiveFilterChanged(ConversationFilterKind value) => this.Inbox.OnTabChanged();
 
     private void SelectFilter(ConversationFilterKind kind)
     {
@@ -382,6 +407,12 @@ public sealed partial class ConversationListViewModel : ObservableObject
             this.ActiveLabels.GetActiveFilterRoomSet(),
             this.ShowHiddenConversations,
             this.IsStrangersFilterActive);
+
+        // The totals above are of what the device holds; the filtered rows are the server's and count in none of them.
+        if (this.Inbox.IsActive)
+        {
+            this.ShowInboxRows(visibleRooms, now);
+        }
 
         this.InternalUnreadTotal = unread.InternalUnreadTotal;
         this.OmnichannelUnreadTotal = unread.OmnichannelUnreadTotal;
@@ -497,6 +528,20 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.HasOverseeRows = items.Exists(static i => i.IsOverseeReadOnly);
         this.RefreshEmptyState();
         this.Refreshed?.Invoke();
+    }
+
+    // In the server's order, narrowed by the search box; a pinned conversation does not jump ahead.
+    private void ShowInboxRows(List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms, DateTimeOffset now)
+    {
+        visibleRooms.Clear();
+        string query = VietnameseTextFolder.Fold(this.SearchQuery);
+        foreach (ConversationRoomItem room in this.Inbox.Rows())
+        {
+            if (_foldedText.ContainsPrefolded(room.Title, query) || _foldedText.ContainsPrefolded(room.LastMessagePreview, query))
+            {
+                visibleRooms.Add((room, RelativeTimeFormatter.FormatShort(room.LastActivityAtUtc, now, _loc), _draftStore.GetSnippet(room.RoomId)));
+            }
+        }
     }
 
     internal ConversationListItemViewModel? FindConversationItem(Guid roomId)
