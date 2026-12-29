@@ -168,9 +168,9 @@ template: |
 
   ## Downloads
 
-  - **Windows:** `Nx-$RESOLVED_VERSION-windows-x64.msi`
-  - **Android:** `Nx-$RESOLVED_VERSION-android.apk`
+  - **Windows:** the file that ends in `-windows-x64.msi`
+  - **Android:** the file that ends in `-android.apk`
 
-  A build for one brand names its files after the brand. `SHA256SUMS.txt` lists the digest of every file.
+  `SHA256SUMS.txt` lists the digest of every file.
 
   **Full Changelog:** https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG

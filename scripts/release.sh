@@ -131,7 +131,43 @@ downloadable() {
   done
 }
 
+# Puts into $1 every app file of this version that the release holds for the brands of this run: those uploaded now
+# and those an earlier run put there, which are downloaded and checked against SHA256SUMS.txt ($3). A manifest
+# names all of them: built from this run's files alone, it would drop the app another run built.
+# $2: the release as `gh release view` gave it before the upload, or empty. Then the files of this run.
+app_files() {
+  local target="$1" state="$2" sums="$3" brand app_name ext name expected assets=""
+  shift 3
+  mkdir -p "$target"
+  cp "$@" "$target/"
+  [ -n "$state" ] || return 0
+  assets="$(jq -r '.assets[].name' <<<"$state")"
+  for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
+    app_name="$(app_name_of "$brand")"
+    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -android.apk; do
+      name="${app_name}-${VERSION}${ext}"
+      if [ -f "$target/$name" ] || ! grep -qxF -- "$name" <<<"$assets"; then
+        continue
+      fi
+      gh release download "$TAG" --pattern "$name" --dir "$target" --clobber
+      expected="$(awk -v name="$name" '$2 == name { print $1 }' "$sums")"
+      [ "$(digest_of "$target/$name")" = "$expected" ] ||
+        die "$name on release $TAG does not match SHA256SUMS.txt: channel-stable is left as it is"
+    done
+  done
+}
+
+app_name_of() {
+  if [ "$1" = "nx" ]; then
+    echo "Nx"
+  else
+    grep -oP '(?<=<BrandAssemblyName>)[^<]+' "brands/$1/brand.props"
+  fi
+}
+
+# $1: the directory with the app files of the version.
 update_channel() {
+  local apps="$1"
   local channel_dir="$work/channel-stable" brand app_name file key ext
   local channel_files=() artifact_args
   mkdir -p "$channel_dir"
@@ -139,14 +175,11 @@ update_channel() {
     python3 -m pip install --quiet cryptography
   fi
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
-    app_name="Nx"
-    if [ "$brand" != "nx" ]; then
-      app_name="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "brands/$brand/brand.props")"
-    fi
+    app_name="$(app_name_of "$brand")"
     artifact_args=()
     # manifest key | name of the file after <App>-<version> | name on channel-stable after <App>
     while IFS='|' read -r key ext evergreen; do
-      file="$FILES_DIR/${app_name}-${VERSION}${ext}"
+      file="$apps/${app_name}-${VERSION}${ext}"
       [ -f "$file" ] || continue
       artifact_args+=(--artifact "${key}=${file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")")
       if [ -n "$evergreen" ]; then
@@ -241,8 +274,9 @@ publish() {
   } >> "$GITHUB_OUTPUT"
 
   if [ "$PRERELEASE" != true ]; then
-    downloadable "${files[@]}"
-    update_channel
+    app_files "$work/apps" "$state" "$sums" "${files[@]}"
+    downloadable "$work/apps"/*
+    update_channel "$work/apps"
   fi
 }
 

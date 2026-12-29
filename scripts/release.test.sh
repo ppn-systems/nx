@@ -35,7 +35,11 @@ case "$1 $2" in
     cp "$ASSETS/$5" "$7/$5"
     ;;
   "release upload" | "release create")
+    # What is uploaded is on the release for the next run; what goes to channel-stable is kept apart.
+    into="$ASSETS"
+    [ "$3" = channel-stable ] && into="$CHANNEL_FILES"
     for arg in "${@:4}"; do
+      [ -f "$arg" ] && [ "${take:-}" != notes ] && [ "${arg##*/}" != notes.md ] && cp "$arg" "$into/"
       if [ "${arg##*/}" = SHA256SUMS.txt ]; then cp "$arg" "$UPLOADED_SUMS"; fi
       if [ "$arg" = --notes-file ]; then take=notes; elif [ "${take:-}" = notes ]; then cp "$arg" "$UPLOADED_NOTES"; take=; fi
     done
@@ -62,10 +66,11 @@ run() {
   : > "$ROOT/log"
   : > "$ROOT/outputs"
   : > "$ROOT/summary"
-  rm -f "$ROOT/sums" "$ROOT/notes"
+  rm -rf "$ROOT/sums" "$ROOT/notes" "$ROOT/channel"
+  mkdir -p "$ROOT/channel"
   RC=0
   (cd "$ROOT/repo" && env -i PATH="$ROOT/bin:$PATH" HOME="$ROOT" RUNNER_TEMP="$ROOT" \
-    LOG="$ROOT/log" ASSETS="$ROOT/assets" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
+    LOG="$ROOT/log" ASSETS="$ROOT/assets" CHANNEL_FILES="$ROOT/channel" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
     STATE=missing CHANNEL=exists DOWNLOAD=ok \
     EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_SERVER=true INPUT_ANDROID=true INPUT_WINDOWS=true \
@@ -200,6 +205,41 @@ run publish STATE=broken
 
 run publish NOTES=
 [ "$RC" != 0 ] && ! logged "gh release create" && pass new_release_without_notes || fail new_release_without_notes
+
+# ---- one version built in two runs
+
+manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/channel/$1-latest.json"; }
+
+built
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+run publish WINDOWS=false WINDOWS_RESULT=skipped
+ok first_run && [ "$(manifest nx)" = "android-apk" ] || fail android_first "$(cat "$ROOT/log" "$ROOT/out")"
+rm "$ROOT"/files/*.apk
+for app in Nx STO; do
+  echo "$app msi" > "$ROOT/files/$app-1.2.3-windows-x64.msi"
+  echo "$app zip" > "$ROOT/files/$app-1.2.3-windows-x64.zip"
+  echo "$app exe" > "$ROOT/files/$app-1.2.3-Install.exe"
+done
+run publish STATE=published ANDROID=false ANDROID_RESULT=skipped ANDROID_BUILT=
+ok second_run && [ "$(manifest nx)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
+  [ "$(manifest sto)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
+  logged "^curl .*/Nx-1.2.3-android.apk" &&
+  pass windows_in_a_second_run || fail windows_in_a_second_run "$(cat "$ROOT/log" "$ROOT/out")"
+
+built
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+echo old > "$ROOT/assets/Nx-1.2.2-windows-x64.msi"
+run publish STATE=published WINDOWS=false WINDOWS_RESULT=skipped
+ok other_version && [ "$(manifest nx)" = "android-apk" ] && ! logged "download v1.2.3 --pattern Nx-1.2.3" &&
+  pass other_version_is_not_taken || fail other_version_is_not_taken "$(cat "$ROOT/log" "$ROOT/out")"
+
+built
+rm "$ROOT"/files/*.apk
+echo changed > "$ROOT/assets/Nx-1.2.3-android.apk"
+echo "1111  Nx-1.2.3-android.apk" > "$ROOT/assets/SHA256SUMS.txt"
+run publish STATE=published ANDROID=false ANDROID_RESULT=skipped
+[ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged "upload channel-stable" &&
+  pass held_file_must_match || fail held_file_must_match "$(cat "$ROOT/log" "$ROOT/out")"
 
 # ---- summary
 
