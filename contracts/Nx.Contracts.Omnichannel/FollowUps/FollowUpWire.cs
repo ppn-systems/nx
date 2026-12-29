@@ -24,7 +24,7 @@ public sealed partial class FollowUpWire
     [SerializeOrder(1)]
     public Guid ContactId { get; set; }
 
-    /// <summary>Conversation the follow-up was made in.</summary>
+    /// <summary>Conversation the follow-up was made in; <see cref="Guid.Empty"/> for a customer without one.</summary>
     [SerializeOrder(2)]
     public Guid ConversationId { get; set; }
 

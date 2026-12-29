@@ -194,7 +194,7 @@ public sealed class DealServiceTests : IAsyncLifetime
     [Fact]
     public async Task AFailingPublish_DoesNotFailTheWrite()
     {
-        _ = _realtime.PublishDealsChangedAsync(default, default!, default!, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        _ = _realtime.PublishDealsChangedAsync(default, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
 
         Assert.Equal(OpStatus.Ok, (await _service.OpenAsync(Agent, _contact, _conversation).ConfigureAwait(true)).Status);
     }
@@ -258,6 +258,7 @@ public sealed class DealServiceTests : IAsyncLifetime
                 Arg.Is<IReadOnlyList<DealRecord>>(d => d.Count == 1),
                 Arg.Is<IReadOnlyList<ConversationSummary>>(r => r.Count == 1),
                 rows,
+                Arg.Any<Guid>(),
                 Arg.Any<CancellationToken>())
             .ConfigureAwait(true);
         _realtime.ClearReceivedCalls();

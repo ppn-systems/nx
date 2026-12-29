@@ -85,7 +85,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Func<byte[], Task>? clipboardImageWriter = null,
         IVideoPlaybackService? videoPlayback = null,
         Action<Guid, string>? onDueReminderCandidate = null,
-        Action<Guid, string, string>? onDueTaskCandidate = null,
+        Action<Guid, Guid, string, string>? onDueTaskCandidate = null,
         PictureBudget? pictures = null)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -327,7 +327,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.ChannelOpened += roomId => this.Navigation.IsCrmSection
             ? this.ShowAndSelectRoomAsync(roomId)
             : _sections!.OpenCustomerChannelAsync(roomId);
-        this.CustomerInfo.DuplicateOpened += this.OpenCustomerConversationAsync;
+        this.CustomerInfo.DuplicateOpened += duplicate => duplicate.RoomId == Guid.Empty
+            ? this.ShowCustomerRecordAsync(duplicate.ContactId, duplicate.Name)
+            : this.OpenCustomerConversationAsync(duplicate.RoomId);
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.PermissionsChanged += () =>
         {
@@ -710,13 +712,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Rearm();
     }
 
-    // A task of the member became due; it is told as the customer's, whose conversation a tap opens.
-    private void OnTaskDue(CustomerTask task, Action<Guid, string, string>? tell)
+    // A task of the member became due; it is told as the customer's, whose conversation a tap opens, or without one their
+    // record.
+    private void OnTaskDue(CustomerTask task, Action<Guid, Guid, string, string>? tell)
     {
         ConversationRoomItem? room = _cache.FindRoom(task.ConversationId)
             ?? _cache.Rooms.FirstOrDefault(r => r.ChannelContactId == task.ContactId);
         tell?.Invoke(
             room?.RoomId ?? task.ConversationId,
+            task.ContactId,
             room?.Title ?? _loc.Get("CareCustomerFallback"),
             CustomerCareText.Kind(task.Kind, _loc));
     }

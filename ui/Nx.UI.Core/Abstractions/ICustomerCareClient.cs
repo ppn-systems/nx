@@ -44,6 +44,14 @@ public interface ICustomerCareClient
     /// <summary>Sets the task of the customer of a conversation, replacing the open one.</summary>
     Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default);
 
+    /// <summary>Sets the task of a customer named alone, as one without a conversation is, replacing the open one.</summary>
+    Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads the name of a customer the member may see; <see cref="OpStatus.Ok"/> says that they may.
+    /// </summary>
+    Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default);
+
     /// <summary>Finishes a task.</summary>
     Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default);
 

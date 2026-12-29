@@ -86,7 +86,7 @@ internal static class DealSessionQueries
     {
         Guid stageId = await LockFirstStageAsync(session, organizationId, ct).ConfigureAwait(false);
         DealRecord? deal;
-        using (NpgsqlCommand insert = Command(session, DealSql.Insert, organizationId.Value, Guid.CreateVersion7(), contactId, stageId, channelAccountId, by, now))
+        using (NpgsqlCommand insert = Command(session, DealSql.Insert, organizationId.Value, Guid.CreateVersion7(), contactId, stageId, channelAccountId == Guid.Empty ? null : channelAccountId, by, now))
         {
             deal = await ReadOneAsync(insert, ct).ConfigureAwait(false);
         }
@@ -161,6 +161,11 @@ internal static class DealSessionQueries
             Collect(changed, await ReadAsync(need, ct).ConfigureAwait(false));
         }
 
+        using (NpgsqlCommand account = Command(session, DealSql.SetAccountForMerge, organizationId.Value, survivorId, now))
+        {
+            Collect(changed, await ReadAsync(account, ct).ConfigureAwait(false));
+        }
+
         return [.. changed.Values];
     }
 
@@ -205,7 +210,7 @@ internal static class DealSessionQueries
             Outcome = (DealOutcome)(byte)reader.GetInt16(at + 5),
             LostReason = (DealLostReason)(byte)reader.GetInt16(at + 6),
             OpenedBy = await reader.ReadNullableGuidAsync(at + 7, ct).ConfigureAwait(false),
-            ChannelAccountId = reader.GetGuid(at + 8),
+            ChannelAccountId = await reader.ReadNullableGuidAsync(at + 8, ct).ConfigureAwait(false) ?? Guid.Empty,
             OpenedAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 9, ct).ConfigureAwait(false),
             ChangedAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 10, ct).ConfigureAwait(false),
             ClosedAt = await reader.ReadNullableDateTimeOffsetAsync(at + 11, ct).ConfigureAwait(false),

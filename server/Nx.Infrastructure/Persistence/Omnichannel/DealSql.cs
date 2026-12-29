@@ -40,6 +40,16 @@ internal static class DealSql
          LIMIT $3);
         """;
 
+    // $2 contact. Where a deal that names the contact alone begins: its newest direct conversation. A group only, when the
+    // contact has no direct one; no row without a conversation. Run after LockContact.
+    internal const string FindContactAccount = $"""
+        SELECT channel_account_id, kind = {ChannelConversationKindDirect}
+        FROM omni_conversation
+        WHERE organization_id = $1 AND contact_id = $2
+        ORDER BY (kind = {ChannelConversationKindDirect}) DESC, last_message_at DESC NULLS LAST, id
+        LIMIT 1;
+        """;
+
     // Held to the end of the transaction, before any deal row: the lock order of a merge, of erasure and of inbound apply.
     internal const string LockContact = """
         SELECT merged_into_id IS NOT NULL, erased_at IS NOT NULL
@@ -112,7 +122,13 @@ internal static class DealSql
     internal const string Reopen = $"""
         UPDATE omni_deal
         SET outcome = {DealOutcomeOpen}, lost_reason = {DealLostReasonNone}, closed_by = NULL, closed_at = NULL,
-            stage_id = $3, changed_at = $4, version = version + 1
+            stage_id = $3, changed_at = $4, version = version + 1,
+            channel_account_id = COALESCE(channel_account_id, (
+                SELECT c.channel_account_id
+                FROM omni_conversation AS c
+                WHERE c.organization_id = $1 AND c.contact_id = omni_deal.contact_id AND c.kind = {ChannelConversationKindDirect}
+                ORDER BY c.last_message_at DESC NULLS LAST, c.id
+                LIMIT 1))
         WHERE organization_id = $1 AND id = $2
         RETURNING {DealSqlColumns.Deal};
         """;
@@ -162,6 +178,20 @@ internal static class DealSql
         UPDATE omni_deal
         SET contact_id = $3, changed_at = $4, version = version + 1
         WHERE organization_id = $1 AND contact_id = ANY($2::uuid[])
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    // $2 survivor, $3 now. An open deal of a customer who had no conversation begins on the one the merge brought.
+    internal const string SetAccountForMerge = $"""
+        UPDATE omni_deal
+        SET channel_account_id = v.account_id, changed_at = $3, version = version + 1
+        FROM (SELECT channel_account_id AS account_id
+              FROM omni_conversation
+              WHERE organization_id = $1 AND contact_id = $2 AND kind = {ChannelConversationKindDirect}
+              ORDER BY last_message_at DESC NULLS LAST, id
+              LIMIT 1) AS v
+        WHERE omni_deal.organization_id = $1 AND omni_deal.contact_id = $2 AND omni_deal.outcome = {DealOutcomeOpen}
+          AND omni_deal.channel_account_id IS NULL
         RETURNING {DealSqlColumns.Deal};
         """;
 

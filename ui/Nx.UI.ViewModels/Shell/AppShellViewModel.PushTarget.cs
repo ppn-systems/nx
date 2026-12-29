@@ -154,6 +154,11 @@ public sealed partial class AppShellViewModel
         this.CloseWhatCoversTheWorkspace();
         switch (pending.Target)
         {
+            case CustomerPushTarget customer:
+                this.DropPushTarget();
+                await chosen.ShowCustomerRecordAsync(customer.ContactId).ConfigureAwait(true);
+                break;
+
             case AnnouncementPushTarget:
                 this.DropPushTarget();
                 this.Settings.OpenAt(SettingsSection.Announcements);

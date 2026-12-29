@@ -25,7 +25,7 @@ public sealed class WorkspaceFactory
     private readonly Func<Guid, Task> _openMemberProfile;
     private readonly Func<bool, Task> _captureScreen;
     private readonly Action<string, Guid, string> _dueReminder;
-    private readonly Action<string, Guid, string, string> _dueTask;
+    private readonly Action<string, Guid, Guid, string, string> _dueTask;
     private readonly PictureBudget _pictures;
     private readonly Action<string, bool?> _customerViewChosen;
 
@@ -56,7 +56,7 @@ public sealed class WorkspaceFactory
         Func<Guid, Task> openMemberProfile,
         Func<bool, Task> captureScreen,
         Action<string, Guid, string> dueReminder,
-        Action<string, Guid, string, string> dueTask,
+        Action<string, Guid, Guid, string, string> dueTask,
         PictureBudget pictures,
         Action<string, bool?> customerViewChosen)
     {
@@ -117,7 +117,7 @@ public sealed class WorkspaceFactory
             bytes => _clipboard.SetImageAsync(bytes),
             _videoPlayback?.ForScope(scopeKey),
             (roomId, roomTitle) => _dueReminder(scopeKey, roomId, roomTitle),
-            (roomId, customer, kind) => _dueTask(scopeKey, roomId, customer, kind),
+            (roomId, contactId, customer, kind) => _dueTask(scopeKey, roomId, contactId, customer, kind),
             _pictures);
         workspace.Customers.ViewChosen += board => _customerViewChosen(scopeKey, board);
         workspace.ApplyPreferences(preferences);

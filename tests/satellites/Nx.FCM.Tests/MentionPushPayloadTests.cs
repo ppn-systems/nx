@@ -103,7 +103,7 @@ public sealed class MentionPushPayloadTests
                 PushMessage message = PushPayloadBuilder.Build(Samples.Entry(reason), locale);
                 Dictionary<string, string> data = message.Data.ToDictionary(static p => p.Key, static p => p.Value);
 
-                Assert.Equal(PushPayloadBuilder.AllowedKeys.Where(static k => k != "conversation"), message.Data.Select(static p => p.Key));
+                Assert.Equal(PushPayloadBuilder.AllowedKeys.Where(static k => k is not ("conversation" or "contact")), message.Data.Select(static p => p.Key));
                 Assert.True(Guid.TryParseExact(data["organization"], "D", out _));
                 Assert.True(Guid.TryParseExact(data["room"], "D", out _));
                 Assert.True(long.TryParse(data["seq"], NumberStyles.None, CultureInfo.InvariantCulture, out _));

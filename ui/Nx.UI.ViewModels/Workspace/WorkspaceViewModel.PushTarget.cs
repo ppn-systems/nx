@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -74,6 +75,41 @@ public sealed partial class WorkspaceViewModel
         }
 
         return this.SelectRoomAsync(roomId);
+    }
+
+    // The record of a customer who has no conversation. Without a name, as from a notification, it is first asked whether
+    // the member may see them: one who may not is left on the customer list and told nothing about the customer.
+    internal async Task ShowCustomerRecordAsync(Guid contactId, string? name = null)
+    {
+        if (!this.Customers.IsAvailable)
+        {
+            return;
+        }
+
+        int wish = ++_wishes;
+        await _sections.SwitchAsync(WorkspaceSection.Crm).ConfigureAwait(true);
+        if (name is null)
+        {
+            if (_session.CustomerCareClient is not { } client)
+            {
+                return;
+            }
+
+            (OpStatus status, string found) = await SaveCall
+                .RunAsync(() => client.LoadCustomerNameAsync(contactId), (OpStatus.Unavailable, string.Empty))
+                .ConfigureAwait(true);
+            if (status != OpStatus.Ok || !this.Navigation.IsCrmSection)
+            {
+                return;
+            }
+
+            name = found.Length == 0 ? _loc.Get("CareCustomerFallback") : found;
+        }
+
+        if (!_disposed && wish == _wishes)
+        {
+            this.Customers.Record.Open(contactId, Guid.Empty, name);
+        }
     }
 
     // A customer conversation that may be older than the loaded page: it is asked for, then shown. One that cannot be

@@ -10,6 +10,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Deals.S2C;
+using Nx.Contracts.Omnichannel.FollowUps.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -57,7 +58,7 @@ public sealed class DealRealtimeNotifierTests
         _ = resolver.ResolveManyAsync(organization, Arg.Any<IReadOnlyList<ConversationRecord>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, Audience> { [row.Conversation.Id] = new Audience(VisibilityMode.AssignedOnly, [assignee.Value]) });
 
-        await this.Create(resolver).Deals.PublishDealsChangedAsync(organization, [Deal()], [row], rowsChanged, CancellationToken.None).ConfigureAwait(true);
+        await this.Create(resolver).Deals.PublishDealsChangedAsync(organization, [Deal()], [row], rowsChanged, Guid.Empty, CancellationToken.None).ConfigureAwait(true);
 
         ushort[] expected = rowsChanged ? [DealChangedEvent.StaticOpCode, ConversationChangedEvent.StaticOpCode] : [DealChangedEvent.StaticOpCode];
         Assert.Equal(expected, assigned.OpCodes);
@@ -72,9 +73,36 @@ public sealed class DealRealtimeNotifierTests
         TestConnection manager = await this.ManagerAsync(organization);
         TestConnection reader = await this.ReaderAsync(organization, RealtimeIds.NewMember());
 
-        await this.Create().Deals.PublishDealsChangedAsync(organization, [Deal()], [], true, CancellationToken.None);
+        await this.Create().Deals.PublishDealsChangedAsync(organization, [Deal()], [], true, Guid.Empty, CancellationToken.None);
 
         Assert.Equal([DealChangedEvent.StaticOpCode], manager.OpCodes);
+        Assert.Empty(reader.Received);
+    }
+
+    // A customer added by hand has no conversation: the member who added them sees them, and hears of their care.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheCareOfAContactWithoutAConversation_AlsoReachesWhoAddedIt(bool followUp)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId addedBy = RealtimeIds.NewMember();
+        TestConnection creator = await this.ReaderAsync(organization, addedBy);
+        TestConnection reader = await this.ReaderAsync(organization, RealtimeIds.NewMember());
+        TestConnection manager = await this.ManagerAsync(organization);
+
+        if (followUp)
+        {
+            await this.Create().FollowUps.PublishFollowUpChangedAsync(organization, Guid.CreateVersion7(), null, [], addedBy.Value, CancellationToken.None);
+        }
+        else
+        {
+            await this.Create().Deals.PublishDealsChangedAsync(organization, [Deal()], [], true, addedBy.Value, CancellationToken.None);
+        }
+
+        ushort[] expected = [followUp ? FollowUpChangedEvent.StaticOpCode : DealChangedEvent.StaticOpCode];
+        Assert.Equal(expected, creator.OpCodes);
+        Assert.Equal(expected, manager.OpCodes);
         Assert.Empty(reader.Received);
     }
 

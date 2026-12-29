@@ -89,7 +89,8 @@ public sealed class PictureMemoryTests
             a.AddRange([s.Stored(1, s_a), s.Stored(2, s_a), s.Stored(3, s_a), s.Stored(4, s_a)])).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
 
-        await PictureScene.UntilAsync(() => scene.Row(a[1]).AttachmentImageBytes is null && scene.Row(a[3]).AttachmentImageBytes is not null)
+        // Reads come back in any order: only both older ones let go says that all four were read.
+        await PictureScene.UntilAsync(() => a.Take(2).All(m => scene.Row(m) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 }))
             .ConfigureAwait(true);
         scene.Push(scene.Next(body: "chữ"));
 

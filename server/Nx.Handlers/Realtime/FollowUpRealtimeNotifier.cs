@@ -52,6 +52,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
         Guid contactId,
         FollowUpRecord? open,
         IReadOnlyList<ConversationSummary> conversations,
+        Guid addedBy,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(conversations);
@@ -63,7 +64,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
             lease.Value.Open = OmnichannelWireMapper.ToWire(open);
             if (conversations.Count == 0)
             {
-                await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, []), lease.Value, ct).ConfigureAwait(false);
+                await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, addedBy == Guid.Empty ? [] : [addedBy]), lease.Value, ct).ConfigureAwait(false);
                 return;
             }
 

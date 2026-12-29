@@ -122,6 +122,25 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Assert.DoesNotContain("\"Member\"", everything, StringComparison.Ordinal);
     }
 
+    // A customer added by hand has a deal on no channel account.
+    [Fact]
+    public async Task Export_ADealOfACustomerWithoutAConversation_SaysItHasNoChannel()
+    {
+        Seed seed = await this.SeedAsync("cx-by-hand").ConfigureAwait(true);
+        Guid stage = Guid.CreateVersion7();
+        await this.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, need, outcome, lost_reason, opened_by, opened_at, changed_at) VALUES (@o, gen_random_uuid(), @c, @s, 'a course', 0, 0, @m, now(), now())",
+            ("o", seed.Organization.Value),
+            ("c", seed.Contact),
+            ("s", stage),
+            ("m", seed.Member.Value)).ConfigureAwait(true);
+
+        using ZipArchive zip = await ExportAsync(seed, seed.Contact).ConfigureAwait(true);
+
+        Assert.Equal(JsonValueKind.Null, Assert.Single(await RowsAsync(zip, "deals.json").ConfigureAwait(true)).GetProperty("channel").ValueKind);
+    }
+
     [Fact]
     public async Task Export_MoreMessagesThanAPage_AreAllThere_InFilesOfTheLimit()
     {

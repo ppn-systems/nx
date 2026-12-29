@@ -215,6 +215,29 @@ public sealed class CustomerRecordPageTests : CrmHarness
         Assert.Equal(["Toast_TaskSaved"], this.Toasts);
     }
 
+    // A customer added by hand has no conversation: their task is moved by naming the customer.
+    [Fact]
+    public async Task TheOpenTaskOfACustomerWithoutAConversation_IsMovedByNamingTheCustomer()
+    {
+        DomRenderer page = await this.RecordAsync(Handler, static data =>
+        {
+            data.OpenTask = data.An.FollowUp! with { ConversationId = Guid.Empty };
+            _ = data.FollowUps.SetContactFollowUpAsync(default, default!, default)
+                .ReturnsForAnyArgs(Task.FromResult(new FollowUpOutcome(OpStatus.Ok, data.OpenTask)));
+        }).ConfigureAwait(true);
+        FollowUpSnapshot task = this.Data.An.FollowUp!;
+
+        await page.ClickAsync(await page.ByIdAsync("record-task-move").ConfigureAwait(true)).ConfigureAwait(true);
+        await SubmitFirstAsync(page).ConfigureAwait(true);
+
+        _ = await this.Data.FollowUps.Received(1).SetContactFollowUpAsync(
+            this.Data.An.ContactId,
+            new FollowUpDraft(task.Kind, task.Note, new DateTimeOffset(2026, 3, 11, 9, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(), task.MemberId),
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this.Data.FollowUps.DidNotReceiveWithAnyArgs().SetFollowUpAsync(default, default!, default).ConfigureAwait(true);
+        Assert.Equal(["Toast_TaskSaved"], this.Toasts);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

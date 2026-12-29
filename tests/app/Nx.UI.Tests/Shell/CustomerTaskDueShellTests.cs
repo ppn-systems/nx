@@ -308,6 +308,98 @@ public sealed class CustomerTaskDueShellTests
         }
     }
 
+    // A customer added by hand has no conversation: the notification and the toast open their record.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADueTaskOfACustomerWithoutAConversation_OpensTheirRecord(bool fromTheOperatingSystem)
+    {
+        AppShellViewModel shell = this.CreateCareShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            shell.SetAppInFront(!fromTheOperatingSystem);
+            CustomerTask task = this.DueTaskByHand();
+            _care.Names[task.ContactId] = "Chị Mai";
+            _care.PushDue(task);
+            shell.Settings.OpenAt(SettingsSection.General);
+
+            await this.TapAsync(shell, fromTheOperatingSystem).ConfigureAwait(true);
+
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            Assert.False(shell.Settings.IsOpen);
+            Assert.True(workspace.Navigation.IsCrmSection);
+            Assert.Equal((task.ContactId, false), (workspace.Customers.Record.ContactId, workspace.Customers.Record.HasConversation));
+            Assert.Equal("Chị Mai", workspace.Customers.Record.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Forbidden)]
+    [InlineData(OpStatus.Unavailable)]
+    public async Task ATapForACustomerTheMemberCannotHave_OpensTheCustomers_AndSaysNothingAboutThem(OpStatus status)
+    {
+        AppShellViewModel shell = this.CreateCareShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            _care.LoadStatus = status;
+
+            await shell.OpenPushTargetAsync(new CustomerPushTarget(_account.Session.Account.OrganizationId, Guid.CreateVersion7())).ConfigureAwait(true);
+
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            Assert.True(workspace.Navigation.IsCrmSection);
+            Assert.False(workspace.Customers.Record.IsOpen);
+            Assert.False(workspace.ActionBanner.HasText);
+        }
+    }
+
+    [Fact]
+    public async Task ATapForACustomer_WithoutTheRightToReadCustomers_LeavesTheAppWhereItIs()
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+
+            await shell.OpenPushTargetAsync(new CustomerPushTarget(_account.Session.Account.OrganizationId, Guid.CreateVersion7())).ConfigureAwait(true);
+
+            Assert.False(shell.ActiveWorkspace!.Navigation.IsCrmSection);
+        }
+    }
+
+    [Fact]
+    public async Task EachCustomerWithoutAConversation_HasANotificationOfItsOwn()
+    {
+        AppShellViewModel shell = this.CreateCareShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            CustomerTask first = this.DueTaskByHand();
+            _care.PushDue(first);
+            _care.PushDue(this.DueTaskByHand());
+
+            Assert.Equal(2, _notifier.Created.Count);
+            _notifier.Click(_notifier.Created[0]);
+            Assert.Equal(first.ContactId, shell.ActiveWorkspace!.Customers.Record.ContactId);
+        }
+    }
+
+    private AppShellViewModel CreateCareShell()
+    {
+        _ = _account.Session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.All);
+        return this.CreateShell();
+    }
+
+    private CustomerTask DueTaskByHand()
+    {
+        CustomerTask task = new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.Empty, FollowUpKind.Call, "Ghi chú kín", _time.GetUtcNow(), 1, null);
+        _care.Tasks.Add(task);
+        return task;
+    }
+
     private Task TapToastAsync(AppShellViewModel shell, ConversationRoomItem room)
     {
         _care.PushDue(this.DueTask(room));

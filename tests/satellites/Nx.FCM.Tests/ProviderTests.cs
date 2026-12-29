@@ -379,7 +379,7 @@ public sealed class ProviderTests
                     : reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned or NotificationReason.FollowUpDue ? "conversation"
                     : "chat";
                 string[] ids = kind == "chat" ? ["room", "seq"] : kind == "conversation" ? ["conversation"] : [];
-                string[] keys = [.. PushPayloadBuilder.AllowedKeys.Where(k => k is not ("room" or "seq" or "conversation") || ids.Contains(k))];
+                string[] keys = [.. PushPayloadBuilder.AllowedKeys.Where(k => k is not ("room" or "seq" or "conversation" or "contact") || ids.Contains(k))];
                 Assert.Equal(keys, message.Data.Select(static p => p.Key).ToArray());
                 Assert.Equal("Nx", message.Title);
                 Assert.False(string.IsNullOrWhiteSpace(message.Body));

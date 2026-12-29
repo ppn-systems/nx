@@ -263,6 +263,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request cancelling a follow-up. Replies with <c>MutationResult</c>.</summary>
     public const ushort CancelFollowUp = 0x40B6;
 
+    /// <summary>Sets the follow-up of a customer named alone; answered with <see cref="SetFollowUpReply"/>.</summary>
+    public const ushort SetContactFollowUp = 0x40B8;
+
     /// <summary>Client request reading the customer-care figures of a period.</summary>
     public const ushort GetCareReport = 0x40C0;
 

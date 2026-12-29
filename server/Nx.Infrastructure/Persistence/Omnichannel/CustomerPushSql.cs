@@ -44,6 +44,12 @@ internal static class CustomerPushSql
           AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id);
         """;
 
+    // $2 contact, $3 now, $4 row id, $5 member, $6 reason. About a customer without a conversation.
+    internal const string InsertContactPush = """
+        INSERT INTO notification_outbox (organization_id, id, member_id, contact_id, reason, attempts, due_at)
+        VALUES ($1, $4, $5, $2, $6, 0, $3);
+        """;
+
     // $2 conversation, $3 now, $4 row ids, $5 members, $6 reason.
     internal const string InsertPush = """
         INSERT INTO notification_outbox (organization_id, id, member_id, conversation_id, reason, attempts, due_at)

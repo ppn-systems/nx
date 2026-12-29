@@ -312,7 +312,13 @@ public sealed class CustomerListScreen : IDisposable
             ? Task.FromResult(false)
             : this.WriteTaskAsync(
                 contactId,
-                () => client.SetFollowUpAsync(task.ConversationId, new FollowUpDraft(task.Kind, task.Note, dueAtUnixMs, task.MemberId), ct),
+                () =>
+                {
+                    FollowUpDraft moved = new(task.Kind, task.Note, dueAtUnixMs, task.MemberId);
+                    return task.ConversationId == Guid.Empty
+                        ? client.SetContactFollowUpAsync(contactId, moved, ct)
+                        : client.SetFollowUpAsync(task.ConversationId, moved, ct);
+                },
                 ct);
     }
 

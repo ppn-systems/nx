@@ -16,13 +16,15 @@ public interface IFollowUpRealtimeNotifier
 {
     /// <summary>
     /// Publishes the open follow-up of a contact to those who receive a change of that contact: the audience of each of
-    /// its <paramref name="conversations"/>, or the managers when it has none.
+    /// its <paramref name="conversations"/>, or without one the managers and <paramref name="addedBy"/>, the member who added
+    /// the contact (empty = none).
     /// </summary>
     Task PublishFollowUpChangedAsync(
         OrganizationId organizationId,
         Guid contactId,
         FollowUpRecord? open,
         IReadOnlyList<ConversationSummary> conversations,
+        Guid addedBy,
         CancellationToken ct = default);
 
     /// <summary>Tells the connections of the member a follow-up is for that it is due.</summary>

@@ -12,7 +12,7 @@ namespace Nx.FCM.Payload;
 internal static class PushPayloadBuilder
 {
     /// <summary>The only data keys a payload may carry.</summary>
-    public static readonly string[] AllowedKeys = ["v", "kind", "organization", "room", "seq", "conversation", "reason"];
+    public static readonly string[] AllowedKeys = ["v", "kind", "organization", "room", "seq", "conversation", "contact", "reason"];
 
     private const string Title = "Nx";
 
@@ -27,9 +27,11 @@ internal static class PushPayloadBuilder
 
         KeyValuePair<string, string> version = new("v", "1");
 
-        // An announcement and a customer conversation belong to no chat room.
+        // An announcement, a customer conversation and a customer without one belong to no chat room.
         KeyValuePair<string, string>[] data = entry.Reason == NotificationReason.Announcement
             ? [version, new("kind", "announcement"), organization, reason]
+            : entry.ContactId != Guid.Empty
+            ? [version, new("kind", "customer"), organization, new("contact", entry.ContactId.ToString("D")), reason]
             : entry.Reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned or NotificationReason.FollowUpDue
             ? [version, new("kind", "conversation"), organization, new("conversation", entry.ConversationId.ToString("D")), reason]
             :

@@ -676,7 +676,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         long since = _pushSequence;
         CustomerTaskWrite answer = await SaveCall
-            .RunAsync(() => _client!.SetTaskAsync(held.Task.ConversationId, draft), new CustomerTaskWrite(OpStatus.Unavailable, null))
+            .RunAsync(
+                () => held.Task.ConversationId == Guid.Empty
+                    ? _client!.SetContactTaskAsync(held.ContactId, draft)
+                    : _client!.SetTaskAsync(held.Task.ConversationId, draft),
+                new CustomerTaskWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(held.ContactId);
 

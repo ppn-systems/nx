@@ -6,7 +6,10 @@ using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Omnichannel.Contacts;
 
-/// <summary>Another contact with the same phone number, and the newest conversation of it that the caller may see.</summary>
+/// <summary>
+/// Another contact with the same phone number, and the newest conversation of it that the caller may see. A contact
+/// with no conversation has <see cref="Guid.Empty"/> for the conversation and its account, and no channel.
+/// </summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class PhoneDuplicateWire

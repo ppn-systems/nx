@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Common;
 using Nx.Domain.Omnichannel;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Domain.Identifiers;
@@ -164,6 +165,54 @@ public sealed class OmniContactLockOrderIntegrationTests : IAsyncLifetime
         await held.CommitAsync().ConfigureAwait(true);
 
         Assert.Equal(low, (await finished.ConfigureAwait(true)).Open!.ConversationId);
+    }
+
+    // A writer without a conversation starts at the contact. A merge holds it by the time it comes to the follow-up.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFollowUpWithoutAConversation_AndAMergeOfItsContact_DoNotDeadlock(bool mergeFirst)
+    {
+        Guid survivor = await this.HandAddedAsync().ConfigureAwait(true);
+        Guid source = await this.HandAddedAsync().ConfigureAwait(true);
+        PostgresFollowUpStore followUps = new(_runtime!);
+        PostgresInboxQueryStore inbox = new(_runtime!);
+        FollowUpWrite set = await followUps.SetForContactAsync(_organization, source, this.Draft(Guid.Empty), new MemberId(_member), s_sent).ConfigureAwait(true);
+
+        using NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        using NpgsqlTransaction held = await holder.BeginTransactionAsync().ConfigureAwait(true);
+        await LockAsync(holder, "SELECT 1 FROM omni_follow_up FOR UPDATE").ConfigureAwait(true);
+        Task<FollowUpWrite> Finish() => followUps.FinishAsync(_organization, set.Open!.Id, set.Open.Version, new MemberId(_member), this.Draft(Guid.Empty), s_sent);
+        Task<MergeContactsOutcome> Merge() => inbox.MergeContactsAsync(_organization, new MemberId(_member), survivor, [source], s_sent);
+        Task<FollowUpWrite>? finished = null;
+        Task<MergeContactsOutcome>? merged = null;
+        if (mergeFirst)
+        {
+            merged = Merge();
+        }
+        else
+        {
+            finished = Finish();
+        }
+
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        finished ??= Finish();
+        merged ??= Merge();
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await held.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await merged.ConfigureAwait(true)).Status);
+        FollowUpWrite done = await finished.ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, done.Status);
+        // The next one ends on the survivor, whichever came first.
+        Assert.Equal(done.Open!.Id, (await followUps.ListAsync(_organization, survivor, 5).ConfigureAwait(true)).Open!.Id);
+    }
+
+    private async Task<Guid> HandAddedAsync()
+    {
+        Guid contact = Guid.CreateVersion7();
+        await this.ExecAsync($"INSERT INTO omni_contact (organization_id, id, display_name, created_by_member_id) VALUES ('{_organization.Value}', '{contact}', 'Khách', '{_member}')").ConfigureAwait(false);
+        return contact;
     }
 
     private FollowUpInput Draft(Guid conversation)

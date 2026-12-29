@@ -18,6 +18,9 @@ public interface IFollowUpSocketClient
     /// <summary>Sets the follow-up of the customer of a conversation, replacing the open one.</summary>
     Task<FollowUpOutcome> SetFollowUpAsync(Guid conversationId, FollowUpDraft draft, CancellationToken ct = default);
 
+    /// <summary>Sets the follow-up of a customer named alone, as one without a conversation, replacing the open one.</summary>
+    Task<FollowUpOutcome> SetContactFollowUpAsync(Guid contactId, FollowUpDraft draft, CancellationToken ct = default);
+
     /// <summary>Finishes a follow-up and, when <paramref name="nextFollowUp"/> is given, sets the next one in the same step.</summary>
     Task<FollowUpOutcome> FinishFollowUpAsync(Guid followUpId, int version, FollowUpDraft? nextFollowUp, CancellationToken ct = default);
 

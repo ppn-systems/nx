@@ -235,7 +235,7 @@ public sealed class InboxService : IInboxService
             await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
             if (outcome.FollowUpsChanged)
             {
-                await _followUps.PublishFollowUpChangedAsync(organizationId, survivor.Id, outcome.OpenFollowUp, rows, ct).ConfigureAwait(false);
+                await _followUps.PublishFollowUpChangedAsync(organizationId, survivor.Id, outcome.OpenFollowUp, rows, survivor.CreatedByMemberId, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

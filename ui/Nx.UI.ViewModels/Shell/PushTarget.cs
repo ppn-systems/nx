@@ -31,6 +31,7 @@ public abstract record PushTarget(Guid OrganizationId)
         {
             "chat" when TryReadId(value("room"), out Guid roomId) => new RoomPushTarget(organizationId, roomId),
             "conversation" when TryReadId(value("conversation"), out Guid conversationId) => new ConversationPushTarget(organizationId, conversationId),
+            "customer" when TryReadId(value("contact"), out Guid contactId) => new CustomerPushTarget(organizationId, contactId),
             "announcement" => new AnnouncementPushTarget(organizationId),
             _ => null,
         };
@@ -52,3 +53,8 @@ public sealed record AnnouncementPushTarget(Guid OrganizationId) : PushTarget(Or
 /// <param name="OrganizationId">The organization.</param>
 /// <param name="ConversationId">The conversation.</param>
 public sealed record ConversationPushTarget(Guid OrganizationId, Guid ConversationId) : PushTarget(OrganizationId);
+
+/// <summary>A customer of an organization who has no conversation; it opens as their record in the CRM.</summary>
+/// <param name="OrganizationId">The organization.</param>
+/// <param name="ContactId">The contact.</param>
+public sealed record CustomerPushTarget(Guid OrganizationId, Guid ContactId) : PushTarget(OrganizationId);

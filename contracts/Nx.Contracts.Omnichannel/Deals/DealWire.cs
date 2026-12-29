@@ -51,7 +51,7 @@ public sealed partial class DealWire
     [SerializeOrder(7)]
     public Guid OpenedByMemberId { get; set; }
 
-    /// <summary>Channel account the deal began on.</summary>
+    /// <summary>Channel account the deal began on; <see cref="Guid.Empty"/> for a customer without a conversation.</summary>
     [SerializeOrder(8)]
     public Guid ChannelAccountId { get; set; }
 

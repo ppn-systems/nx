@@ -45,7 +45,7 @@ public sealed class WorkspaceFactoryTests
                 return Task.CompletedTask;
             },
             static (_, _, _) => { },
-            static (_, _, _, _) => { },
+            static (_, _, _, _, _) => { },
             new PictureBudget(),
             (scopeKey, board) => chosen.Add((scopeKey, board)));
         ShowcaseWorkspaceSession session = new(_time);

@@ -250,6 +250,7 @@
 0x40B4 Nx.Contracts.Omnichannel.FollowUps.C2S.FinishFollowUp | 0:FollowUpId:Guid | 1:Version:Int32 | 2:NextKind:FollowUpKind | 3:NextNote:String | 4:NextDueAtUnixMs:Int64 | 5:NextMemberId:Guid
 0x40B5 Nx.Contracts.Omnichannel.FollowUps.S2C.FinishFollowUpReply | 0:Status:OpStatus | 1:Open:FollowUpWire
 0x40B6 Nx.Contracts.Omnichannel.FollowUps.C2S.CancelFollowUp | 0:FollowUpId:Guid | 1:Version:Int32
+0x40B8 Nx.Contracts.Omnichannel.FollowUps.C2S.SetContactFollowUp | 0:ContactId:Guid | 1:Kind:FollowUpKind | 2:Note:String | 3:DueAtUnixMs:Int64 | 4:MemberId:Guid
 0x40C0 Nx.Contracts.Omnichannel.Reports.C2S.GetCareReport | 0:FromUnixMs:Int64 | 1:ToUnixMs:Int64 | 2:UtcOffsetMinutes:Int32 | 3:ChannelAccountId:Guid
 0x40C1 Nx.Contracts.Omnichannel.Reports.S2C.GetCareReportReply | 0:Status:OpStatus | 1:OpenNow:Int32 | 2:UnassignedNow:Int32 | 3:WaitingNow:Int32 | 4:LongestWaitSinceAtUnixMs:Int64 | 5:Totals:CareFiguresWire | 6:Days:CareDayWire[] | 7:Members:CareMemberWire[] | 8:MembersTruncated:Boolean
 0x40D0 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomers | 0:Filter:CustomerListFilter | 1:StageId:Guid | 2:Mine:Boolean | 3:EndOfDayAtUnixMs:Int64 | 4:AfterContactId:Guid | 5:AfterHasFollowUp:Boolean | 6:AfterAtUnixMs:Int64 | 7:Limit:Int32

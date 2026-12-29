@@ -141,6 +141,72 @@ public sealed class FollowUpService : IFollowUpService
     }
 
     /// <inheritdoc />
+    public async Task<FollowUpResult> SetForContactAsync(RequestContext context, Guid contactId, FollowUpRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new FollowUpResult(gate, null);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        if (contactId == Guid.Empty || !this.TryRead(context, request, now, out FollowUpInput input))
+        {
+            return new FollowUpResult(OpStatus.Invalid, null);
+        }
+
+        // A second round when a merge gave the contact a conversation between the read and the write.
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            ContactProfile? contact = await this.FindVisibleContactAsync(context, contactId, ct).ConfigureAwait(false);
+            if (contact is null)
+            {
+                return new FollowUpResult(OpStatus.NotFound, null);
+            }
+
+            if (await this.HandlerPermissionsAsync(context, input.MemberId, ct).ConfigureAwait(false) is not { } permissions)
+            {
+                return new FollowUpResult(OpStatus.Invalid, null);
+            }
+
+            FollowUpWrite write;
+            if (contact.ConversationIds.Count == 0)
+            {
+                if (!SeesWithoutConversation(contact, input.MemberId, permissions))
+                {
+                    return new FollowUpResult(OpStatus.Invalid, null);
+                }
+
+                write = await _followUps.SetForContactAsync(context.OrganizationId, contact.Id, input, context.MemberId, now, ct).ConfigureAwait(false);
+                if (write.Status == OpStatus.Conflict)
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                if (await this.NewestDirectAsync(context.OrganizationId, contact, input.MemberId, permissions, ct).ConfigureAwait(false) is not { } conversationId)
+                {
+                    return new FollowUpResult(OpStatus.Invalid, null);
+                }
+
+                write = await _followUps.SetAsync(context.OrganizationId, conversationId, input, context.MemberId, now, ct).ConfigureAwait(false);
+            }
+
+            if (write.Status == OpStatus.Ok)
+            {
+                await this.PublishChangedAsync(context.OrganizationId, write).ConfigureAwait(false);
+            }
+
+            return new FollowUpResult(write.Status, write.Open);
+        }
+
+        return new FollowUpResult(OpStatus.Conflict, null);
+    }
+
+    /// <inheritdoc />
     public async Task<FollowUpResult> FinishAsync(RequestContext context, Guid followUpId, int version, FollowUpRequest? following, CancellationToken ct = default)
     {
         OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
@@ -169,6 +235,11 @@ public sealed class FollowUpService : IFollowUpService
         if (input is { } wanted)
         {
             if (await this.HandlerPermissionsAsync(context, wanted.MemberId, ct).ConfigureAwait(false) is not { } permissions)
+            {
+                return new FollowUpResult(OpStatus.Invalid, null);
+            }
+
+            if (contact.ConversationIds.Count == 0 && !SeesWithoutConversation(contact, wanted.MemberId, permissions))
             {
                 return new FollowUpResult(OpStatus.Invalid, null);
             }
@@ -261,6 +332,39 @@ public sealed class FollowUpService : IFollowUpService
         return permissions.HasPermission(Permissions.OmnichannelConversationHandle) ? permissions : null;
     }
 
+    // Who a follow-up without a conversation can be for: the one rule of who sees such a contact.
+    private static bool SeesWithoutConversation(ContactProfile contact, Guid memberId, EffectivePermissionSet permissions)
+        => contact.CreatedByMemberId == memberId || permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+
+    // The newest direct conversation of the contact that the member sees, else its newest direct one; null for a group.
+    private async Task<Guid?> NewestDirectAsync(
+        OrganizationId organizationId,
+        ContactProfile contact,
+        Guid memberId,
+        EffectivePermissionSet permissions,
+        CancellationToken ct)
+    {
+        IReadOnlyList<ConversationSummary> rows = await _inbox.GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct).ConfigureAwait(false);
+        List<ConversationSummary> direct = [.. rows
+            .Where(static r => r.Conversation.Kind == ChannelConversationKind.Direct)
+            .OrderByDescending(static r => r.Conversation.LastMessageAt ?? DateTimeOffset.MinValue)
+            .ThenBy(static r => r.Conversation.Id)];
+        if (direct.Count == 0)
+        {
+            return null;
+        }
+
+        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            return direct[0].Conversation.Id;
+        }
+
+        IReadOnlyList<Guid> visible = await ConversationAccess
+            .ListVisibleAsync(_inbox, organizationId, new MemberId(memberId), contact.ConversationIds, firstFound: false, ct)
+            .ConfigureAwait(false);
+        return (direct.FirstOrDefault(r => visible.Contains(r.Conversation.Id)) ?? direct[0]).Conversation.Id;
+    }
+
     // A follow-up fires only for a member who sees its conversation, and a merged contact has several. The preferred one
     // when they see it, else the most recently active direct one of the contact that they see. When they see none it stays
     // the preferred one, and nobody is told.
@@ -308,7 +412,8 @@ public sealed class FollowUpService : IFollowUpService
             IReadOnlyList<ConversationSummary> rows = contact is null
                 ? []
                 : await _inbox.GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, CancellationToken.None).ConfigureAwait(false);
-            await _realtime.PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, CancellationToken.None).ConfigureAwait(false);
+            await _realtime
+                .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

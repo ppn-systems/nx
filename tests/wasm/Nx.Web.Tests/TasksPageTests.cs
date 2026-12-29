@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Pages;
 using Xunit;
@@ -78,6 +79,29 @@ public sealed class TasksPageTests : CrmHarness
         _ = await this.Data.FollowUps.Received(1).SetFollowUpAsync(
             task.ConversationId, new FollowUpDraft(task.Kind, task.Note, due, task.MemberId), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "move-due").ConfigureAwait(true));
+        Assert.Equal(["Toast_TaskMoved"], this.Toasts);
+    }
+
+    [Fact]
+    public async Task Move_OfATaskWithoutAConversation_NamesTheCustomer()
+    {
+        DomRenderer page = await this.ShowAsync<Tasks>(Handler, "tasks", static data =>
+        {
+            data.Rows = [data.An with { FollowUp = data.An.FollowUp! with { ConversationId = Guid.Empty } }];
+            _ = data.FollowUps.SetContactFollowUpAsync(default, default!, default)
+                .ReturnsForAnyArgs(Task.FromResult(new FollowUpOutcome(OpStatus.Ok, data.Rows[0].FollowUp)));
+        }).ConfigureAwait(true);
+        DomNode move = (await RowAsync(page, "Khách An").ConfigureAwait(true)).All().Single(static n => n.HasClass("act-reschedule"));
+        await page.ClickAsync(move).ConfigureAwait(true);
+
+        await page.RaiseAsync(await page.ByIdAsync("move-due").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "2026-03-13T08:15" }).ConfigureAwait(true);
+        await SubmitAsync(page).ConfigureAwait(true);
+
+        FollowUpSnapshot task = this.Data.An.FollowUp!;
+        long due = new DateTimeOffset(2026, 3, 13, 8, 15, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        _ = await this.Data.FollowUps.Received(1).SetContactFollowUpAsync(
+            this.Data.An.ContactId, new FollowUpDraft(task.Kind, task.Note, due, task.MemberId), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this.Data.FollowUps.DidNotReceiveWithAnyArgs().SetFollowUpAsync(default, default!, default).ConfigureAwait(true);
         Assert.Equal(["Toast_TaskMoved"], this.Toasts);
     }
 

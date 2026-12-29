@@ -8,7 +8,8 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for follow-ups. Every statement is scoped by <c>organization_id</c>. A writer locks
-/// its conversations, in id order, then the contact, then follow-up rows: the order of a contact merge and of erasure.
+/// its conversations, in id order, then the contact, then follow-up rows: the order of a contact merge and of erasure. A
+/// writer of a follow-up without a conversation starts at the contact.
 /// </summary>
 internal static class FollowUpSql
 {
@@ -55,6 +56,11 @@ internal static class FollowUpSql
         FROM omni_contact
         WHERE organization_id = $1 AND id = $2
         FOR NO KEY UPDATE;
+        """;
+
+    // $2 contact. Run after LockContact, under which no conversation can join it.
+    internal const string HasConversation = """
+        SELECT EXISTS (SELECT 1 FROM omni_conversation WHERE organization_id = $1 AND contact_id = $2);
         """;
 
     // $2 contact, $3 now.
@@ -117,6 +123,31 @@ internal static class FollowUpSql
         LEFT JOIN omni_routing_settings AS rs
           ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         WHERE m.organization_id = $1 AND m.id = $3 AND m.status = {MemberStatusActive} AND m.erased_at IS NULL;
+        """;
+
+    // $2 member, $3 contact. For a follow-up without a conversation: whether the member is active and sees the contact.
+    internal const string GetContactRecipient = $"""
+        SELECT m.organization_role, m.capabilities,
+               COALESCE({ContactVisibilitySqlColumns.VisibleContact}, false),
+               EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id)
+        FROM member AS m
+        JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = $3
+        WHERE m.organization_id = $1 AND m.id = $2 AND m.status = {MemberStatusActive} AND m.erased_at IS NULL;
+        """;
+
+    // Merge, after MoveOnMerge. $2 the member of the open follow-up, $3 survivor. One without a conversation takes the
+    // newest direct conversation of the survivor that its member sees, else the newest.
+    internal const string SetConversationForMerge = $"""
+        UPDATE omni_follow_up AS f
+        SET conversation_id = v.id, version = f.version + 1
+        FROM (SELECT c.id
+              FROM omni_conversation AS c
+              {ConversationVisibilitySqlColumns.RoutingJoin}
+              WHERE c.organization_id = $1 AND c.contact_id = $3 AND c.kind = {ChannelConversationKindDirect}
+              ORDER BY {ConversationVisibilitySqlColumns.VisibleToMember} DESC, c.last_message_at DESC NULLS LAST, c.id
+              LIMIT 1) AS v
+        WHERE f.organization_id = $1 AND f.contact_id = $3 AND f.done_at IS NULL AND f.cancelled_at IS NULL
+          AND f.conversation_id IS NULL;
         """;
 
     // Merge. $2 survivor and source roots, $3 now. Of the open ones only the earliest due stays.

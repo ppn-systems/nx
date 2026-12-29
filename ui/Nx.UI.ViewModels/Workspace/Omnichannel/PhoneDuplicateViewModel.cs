@@ -21,7 +21,7 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
     private readonly IOmnichannelWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<bool> _canMerge;
-    private readonly Func<Guid, Task> _openConversation;
+    private readonly Func<PhoneDuplicateItem, Task> _openCustomer;
     private readonly OmnichannelMergeViewModel _merge;
     private IReadOnlyList<PhoneDuplicateItem> _duplicates = [];
     private Guid _contact;
@@ -35,13 +35,13 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
         IOmnichannelWorkspaceSession session,
         LocalizationService localization,
         Func<bool> canMerge,
-        Func<Guid, Task> openConversation,
+        Func<PhoneDuplicateItem, Task> openCustomer,
         OmnichannelMergeViewModel merge)
     {
         _session = session;
         _loc = localization;
         _canMerge = canMerge;
-        _openConversation = openConversation;
+        _openCustomer = openCustomer;
         _merge = merge;
         merge.Merged += this.Refresh;
     }
@@ -64,7 +64,7 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
         _ => _loc.Format("PhoneDuplicateManyFormat", _duplicates.Count),
     };
 
-    /// <summary>True when the line names one customer, whose conversation a tap opens.</summary>
+    /// <summary>True when the line names one customer, whose conversation a tap opens, or without one their record.</summary>
     public bool CanOpen => _duplicates.Count == 1;
 
     /// <summary>True when the line counts several customers.</summary>
@@ -148,7 +148,7 @@ public sealed partial class PhoneDuplicateViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task OpenAsync() => this.CanOpen ? _openConversation(_duplicates[0].RoomId) : Task.CompletedTask;
+    private Task OpenAsync() => this.CanOpen ? _openCustomer(_duplicates[0]) : Task.CompletedTask;
 
     [RelayCommand]
     private void Merge()
