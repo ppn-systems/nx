@@ -10,6 +10,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 
 namespace Nx.Socket.Omnichannel;
 
@@ -26,6 +27,55 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             req => req.Limit = limit,
             static reply => new SyncConversationsOutcome(reply.Status, CopyConversations(reply.Conversations)),
             ct);
+
+    /// <inheritdoc />
+    public Task<InboxListOutcome> ListInboxAsync(InboxListQuery query, InboxPageKey? after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return _channel.RequestPooledAsync<ListInboxConversations, ListInboxConversationsReply, InboxListOutcome>(
+            req => PopulateListInbox(req, query, after),
+            static reply => CopyInbox(reply),
+            ct,
+            RequestRetryMode.Idempotent);
+    }
+
+    /// <inheritdoc />
+    public Task<InboxCountsOutcome> GetInboxCountsAsync(IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(channelAccountIds);
+        return _channel.RequestPooledAsync<GetInboxCounts, GetInboxCountsReply, InboxCountsOutcome>(
+            req => req.ChannelAccountIds = [.. channelAccountIds],
+            static reply => CopyInboxCounts(reply),
+            ct,
+            RequestRetryMode.Idempotent);
+    }
+
+    // The request is pooled: every field is written, so nothing of an earlier one stays.
+    internal static void PopulateListInbox(ListInboxConversations req, InboxListQuery query, InboxPageKey? after)
+    {
+        req.NotAnswered = query.NotAnswered;
+        req.Unread = query.Unread;
+        req.Phone = query.Phone;
+        req.AssigneeMemberId = query.AssigneeMemberId;
+        req.Unassigned = query.Unassigned;
+        req.TagIds = [.. query.TagIds];
+        req.ChannelAccountIds = [.. query.ChannelAccountIds];
+        req.LastMessageFromUnixMs = query.LastMessageFromUnixMs;
+        req.LastMessageToUnixMs = query.LastMessageToUnixMs;
+        req.StageId = query.StageId;
+        req.AfterConversationId = after?.ConversationId ?? Guid.Empty;
+        req.AfterPosition = after?.Position ?? 0;
+        req.Limit = query.Limit;
+    }
+
+    internal static InboxListOutcome CopyInbox(ListInboxConversationsReply reply)
+        => new(
+            reply.Status,
+            CopyConversations(reply.Conversations),
+            reply.NextConversationId == Guid.Empty ? null : new InboxPageKey(reply.NextConversationId, reply.NextPosition));
+
+    internal static InboxCountsOutcome CopyInboxCounts(GetInboxCountsReply reply)
+        => new(reply.Status, reply.NotAnswered, reply.Unread, reply.Unassigned);
 
     /// <inheritdoc />
     public Task<OpStatus> SetConversationAssigneesAsync(
