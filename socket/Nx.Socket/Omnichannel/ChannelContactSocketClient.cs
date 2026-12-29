@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -30,6 +31,15 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
             ct);
 
     /// <inheritdoc />
+    public Task<ListPhoneDuplicatesOutcome> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<ListPhoneDuplicates, ListPhoneDuplicatesReply, ListPhoneDuplicatesOutcome>(
+            req => PopulateListPhoneDuplicates(req, contactId),
+            static reply => new ListPhoneDuplicatesOutcome(
+                reply.Status,
+                reply.Status == OpStatus.Ok ? CopyPhoneDuplicates(reply.Duplicates) : []),
+            ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)
         => _channel.SendMutationAsync<UpdateContact>(req => PopulateUpdateContact(req, contactId, displayName, phone), ct);
 
@@ -46,6 +56,17 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
 
     internal static void PopulateGetContact(GetContact req, Guid contactId)
         => req.ContactId = contactId;
+
+    internal static void PopulateListPhoneDuplicates(ListPhoneDuplicates req, Guid contactId)
+        => req.ContactId = contactId;
+
+    internal static PhoneDuplicateSnapshot[] CopyPhoneDuplicates(PhoneDuplicateWire[]? duplicates)
+        => [.. (duplicates ?? []).Select(static d => new PhoneDuplicateSnapshot(
+            d.ContactId,
+            d.DisplayName ?? string.Empty,
+            d.ConversationId,
+            d.ChannelAccountId,
+            d.ChannelKind))];
 
     internal static void PopulateUpdateContact(UpdateContact req, Guid contactId, string? displayName, string? phone)
     {

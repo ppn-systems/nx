@@ -161,6 +161,7 @@ internal sealed class WorkspaceRefresher : IDisposable
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();
         _customerInfo.OmnichannelAssignment.RefreshLocalizedText();
+        _customerInfo.PhoneDuplicates.RefreshLocalizedText();
         _room.GroupParticipants.RefreshLocalizedText();
         _timeline.History.RefreshLocalizedText();
         _composer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();

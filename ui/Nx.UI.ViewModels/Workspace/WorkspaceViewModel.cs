@@ -267,6 +267,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += room => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(room.RoomId, new HashSet<Guid>(), room.LastSeq));
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
         this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
+        this.CustomerInfo.DuplicateOpened += this.OpenCustomerConversationAsync;
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.PermissionsChanged += () =>
         {

@@ -16,6 +16,9 @@ public interface IChannelContactSocketClient
     /// <summary>Fetches a contact profile.</summary>
     Task<GetChannelContactOutcome> GetChannelContactAsync(Guid contactId, CancellationToken ct = default);
 
+    /// <summary>Asks which other contacts have the phone number of a contact.</summary>
+    Task<ListPhoneDuplicatesOutcome> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default);
+
     /// <summary>Updates the agent display-name override and phone of a contact (empty clears).</summary>
     Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default);
 

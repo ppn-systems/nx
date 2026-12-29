@@ -477,6 +477,9 @@ public sealed class TagConversationPublishTests
         public Task<IReadOnlyList<Guid>> ListVisibleConversationIdsAsync(OrganizationId organizationId, MemberId memberId, bool applyVisibility, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
             => inner.ListVisibleConversationIdsAsync(organizationId, memberId, applyVisibility, conversationIds, ct);
 
+        public Task<IReadOnlyList<PhoneDuplicate>> ListPhoneDuplicatesAsync(OrganizationId organizationId, MemberId memberId, bool applyVisibility, Guid contactId, int limit, CancellationToken ct = default)
+            => inner.ListPhoneDuplicatesAsync(organizationId, memberId, applyVisibility, contactId, limit, ct);
+
         public Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
             => inner.GetContactAsync(organizationId, contactId, ct);
 

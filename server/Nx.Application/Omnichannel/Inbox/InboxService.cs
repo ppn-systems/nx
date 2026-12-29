@@ -102,6 +102,22 @@ public sealed class InboxService : IInboxService
     }
 
     /// <inheritdoc />
+    public async Task<PhoneDuplicatesResult> ListPhoneDuplicatesAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
+    {
+        ContactResult open = await this.GetContactAsync(context, contactId, ct).ConfigureAwait(false);
+        if (open.Contact is not { } contact)
+        {
+            return new PhoneDuplicatesResult(open.Status, []);
+        }
+
+        bool applyVisibility = !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        IReadOnlyList<PhoneDuplicate> duplicates = await _inbox
+            .ListPhoneDuplicatesAsync(context.OrganizationId, context.MemberId, applyVisibility, contact.Id, MaxMergeSources, ct)
+            .ConfigureAwait(false);
+        return new PhoneDuplicatesResult(OpStatus.Ok, duplicates);
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> UpdateContactAsync(
         RequestContext context,
         Guid contactId,

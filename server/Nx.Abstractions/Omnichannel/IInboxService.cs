@@ -16,12 +16,23 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Contact">The profile, or <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 public readonly record struct ContactResult(OpStatus Status, ContactProfile? Contact);
 
+/// <summary>Result of asking for the contacts with the same phone number.</summary>
+/// <param name="Status">Outcome.</param>
+/// <param name="Duplicates">Empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
+public readonly record struct PhoneDuplicatesResult(OpStatus Status, IReadOnlyList<PhoneDuplicate> Duplicates);
+
 /// <summary>
 /// The contact profile and contact merge. Every operation re-checks permissions and conversation
 /// visibility server-side and never logs search text or phone numbers.
 /// </summary>
 public interface IInboxService
 {
+    /// <summary>
+    /// The other contacts with the phone number of one contact: the caller needs what <see cref="GetContactAsync"/> needs for it
+    /// and is told only of those the caller may see.
+    /// </summary>
+    Task<PhoneDuplicatesResult> ListPhoneDuplicatesAsync(RequestContext context, Guid contactId, CancellationToken ct = default);
+
     /// <summary>Reads a contact profile (<c>omnichannel.conversation.read</c> plus visibility of one of its conversations, or assign).</summary>
     Task<ContactResult> GetContactAsync(RequestContext context, Guid contactId, CancellationToken ct = default);
 

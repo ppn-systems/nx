@@ -255,6 +255,23 @@ internal static class OmnichannelWireMapper
         };
     }
 
+    /// <summary>Maps the contacts with the same phone number; no phone number travels.</summary>
+    public static PhoneDuplicateWire[] ToWire(IReadOnlyList<PhoneDuplicate> duplicates)
+    {
+        ArgumentNullException.ThrowIfNull(duplicates);
+        return
+        [
+            .. duplicates.Select(static duplicate => new PhoneDuplicateWire
+            {
+                ContactId = duplicate.ContactId,
+                DisplayName = duplicate.DisplayName,
+                ConversationId = duplicate.ConversationId,
+                ChannelAccountId = duplicate.ChannelAccountId,
+                ChannelKind = duplicate.ChannelKind,
+            }),
+        ];
+    }
+
     /// <summary>
     /// Maps a conversation for an organization-wide push. Per-member read state (<c>LastReadSeq</c>, <c>UnreadCount</c>)
     /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching

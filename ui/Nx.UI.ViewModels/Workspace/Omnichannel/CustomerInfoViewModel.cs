@@ -80,6 +80,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>Raised when a row of the customer channels card is opened.</summary>
     public event Func<Guid, Task>? ChannelOpened;
 
+    /// <summary>Raised when the name of a customer with the same number is tapped, with its conversation.</summary>
+    public event Func<Guid, Task>? DuplicateOpened;
+
     /// <summary>Raised after the omnichannel rights changed.</summary>
     public event Action? PermissionsChanged;
 
@@ -109,6 +112,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
+        this.PhoneDuplicates.Clear();
+        this.FollowCardOnScreen();
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
         this.Export.Refresh();
     }
@@ -124,6 +129,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsCustomerHandleCopied = false;
         this.EditCustomerNameInput = _filledName = string.Empty;
         this.EditCustomerHandleInput = _filledHandle = string.Empty;
+        this.PhoneDuplicates.Clear();
         this.Export.Refresh();
     }
 
@@ -140,6 +146,13 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout)
+            or nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen)
+            or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen))
+        {
+            this.FollowCardOnScreen();
+        }
+
+        if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout)
             or nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen)
             or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen)
             or nameof(WorkspaceNavigationViewModel.ActiveSection))
@@ -147,6 +160,13 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             _errorSeen |= this.IsErrorOnScreen();
             this.NotifyErrorPlaces();
         }
+    }
+
+    // The customer card is the details pane: a column of the wide layout, its own screen on the compact one.
+    private void FollowCardOnScreen()
+    {
+        this.PhoneDuplicates.IsCompact = _navigation.IsCompactLayout;
+        this.PhoneDuplicates.SetShown(_navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen);
     }
 
     // The strip of the conversation or of the list; on the compact details screen only the errors shown inline there.
@@ -467,6 +487,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
 
         this.DetailsCustomerHandle = phone;
+        this.PhoneDuplicates.Follow(room.ChannelContactId, phone);
         this.FollowHandle(phone);
     }
 
@@ -477,6 +498,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     internal void FollowPushedCustomer(ConversationRoomItem room)
     {
         bool moved = this.FollowContact(room);
+        this.PhoneDuplicates.Follow(room.ChannelContactId, room.CustomerHandle);
         this.FollowInputs(room);
         if (moved)
         {
@@ -583,6 +605,12 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             {
                 this.IsEditingCustomerInfo = false;
                 this.IsCustomerHandleCopied = false;
+                if (!string.Equals(nextPhone, room.CustomerHandle, StringComparison.Ordinal))
+                {
+                    // A push during the save may have asked before the server held the new number, so ask again.
+                    this.PhoneDuplicates.Follow(room.ChannelContactId, nextPhone);
+                    this.PhoneDuplicates.Refresh();
+                }
             }
 
             return;
@@ -673,6 +701,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
+        this.PhoneDuplicates.RefreshRights();
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.PermissionsChanged?.Invoke();
@@ -709,6 +738,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
     public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+
+    /// <summary>The line on the customer card about other customers with the same phone number.</summary>
+    public PhoneDuplicateViewModel PhoneDuplicates => field ??= new(
+        _session,
+        _loc,
+        () => this.CanMergeCustomer,
+        roomId => this.DuplicateOpened?.Invoke(roomId) ?? Task.CompletedTask,
+        this.OmnichannelMerge);
 
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
     public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown);

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
@@ -128,6 +129,23 @@ public sealed class ChannelContactSessionServiceTests
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
         Assert.Equal(OpStatus.Fault, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task ListPhoneDuplicates_MapsTheAnswer_AndIsEmptyWithoutOne()
+    {
+        Fixture f = new(OmnichannelPermissionSet.Empty);
+        PhoneDuplicateSnapshot found = new(s_stays, "Stays", Guid.CreateVersion7(), Guid.CreateVersion7(), ChannelKind.FacebookPage);
+        _ = f.Socket.ChannelContacts.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>())
+            .Returns(new ListPhoneDuplicatesOutcome(OpStatus.Ok, [found]));
+
+        Assert.Equal(
+            new PhoneDuplicateItem(found.ContactId, found.DisplayName, found.ConversationId, found.ChannelAccountId, found.ChannelKind),
+            Assert.Single(await f.Service.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact).ConfigureAwait(true)));
+
+        _ = f.Socket.ChannelContacts.ListPhoneDuplicatesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns<ListPhoneDuplicatesOutcome>(_ => throw new TimeoutException());
+        Assert.Empty(await f.Service.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact).ConfigureAwait(true));
     }
 
     [Fact]
