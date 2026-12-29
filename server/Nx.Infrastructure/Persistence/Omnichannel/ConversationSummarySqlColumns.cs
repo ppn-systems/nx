@@ -9,7 +9,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// The projection of a conversation summary that the conversation and inbox statements select, in the column order of
 /// <c>OmnichannelDataReaderMapper.ReadSummaryAsync</c>: <see cref="Head"/>, then the two read-state columns (14 = last
 /// read sequence, 15 = unread count), then <see cref="Tail"/> (16 = preview, 20 = kind, 21 = group member count,
-/// 22 = pinned, 23 = muted until, 24 = manual unread, 25 = channel kind, 26 = change cursor). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
+/// 22 = pinned, 23 = muted until, 24 = manual unread, 25 = channel kind, 26 = change cursor, 27 = step of the open deal). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
 /// </summary>
 internal static class ConversationSummarySqlColumns
 {
@@ -46,10 +46,11 @@ internal static class ConversationSummarySqlColumns
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
                a.channel_kind,
                (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm
-                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
+                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id),
+               od.stage_id
         """;
 
-    internal const string Joins = """
+    internal const string Joins = $"""
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids
             FROM omni_conversation_tag AS t
@@ -61,6 +62,8 @@ internal static class ConversationSummarySqlColumns
           ON a.organization_id = c.organization_id AND a.id = c.channel_account_id
         LEFT JOIN omni_conversation_marker AS mk
           ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
+        LEFT JOIN omni_deal AS od
+          ON od.organization_id = c.organization_id AND od.contact_id = c.contact_id AND od.outcome = {DealOutcomeOpen}
         """;
 
     // $2 = the member whose read state is selected.

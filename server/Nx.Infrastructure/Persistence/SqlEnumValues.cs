@@ -119,4 +119,10 @@ internal static class SqlEnumValues
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";
+
+    public const string DealOutcomeOpen = "0";
+    public const string DealOutcomeLost = "2";
+
+    public const string DealLostReasonNone = "0";
+    public const string DealLostReasonMerged = "6";
 }

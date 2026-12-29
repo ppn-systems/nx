@@ -1,0 +1,174 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>Statements of deals and their step rows. Every statement is scoped by <c>organization_id</c>.</summary>
+internal static class DealSql
+{
+    internal const string Get = $"""
+        SELECT {DealSqlColumns.Deal}
+        FROM omni_deal
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetForUpdate = $"""
+        SELECT {DealSqlColumns.Deal}
+        FROM omni_deal
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    internal const string GetOpen = $"""
+        SELECT {DealSqlColumns.Deal}
+        FROM omni_deal
+        WHERE organization_id = $1 AND contact_id = $2 AND outcome = {DealOutcomeOpen};
+        """;
+
+    // $2 contact, $3 most closed deals. The open one first.
+    internal const string ListForContact = $"""
+        (SELECT {DealSqlColumns.Deal}
+         FROM omni_deal
+         WHERE organization_id = $1 AND contact_id = $2 AND outcome = {DealOutcomeOpen})
+        UNION ALL
+        (SELECT {DealSqlColumns.Deal}
+         FROM omni_deal
+         WHERE organization_id = $1 AND contact_id = $2 AND outcome <> {DealOutcomeOpen}
+         ORDER BY closed_at DESC, id DESC
+         LIMIT $3);
+        """;
+
+    // Held to the end of the transaction, before any deal row: the lock order of a merge, of erasure and of inbound apply.
+    internal const string LockContact = """
+        SELECT merged_into_id IS NOT NULL, erased_at IS NOT NULL
+        FROM omni_contact
+        WHERE organization_id = $1 AND id = $2
+        FOR NO KEY UPDATE;
+        """;
+
+    internal const string FindDirectConversationAccount = $"""
+        SELECT channel_account_id
+        FROM omni_conversation
+        WHERE organization_id = $1 AND id = $2 AND contact_id = $3 AND kind = {ChannelConversationKindDirect};
+        """;
+
+    // The step a new or reopened deal stands on. The share lock makes an archive of it wait, and a step that was archived
+    // while this waited is passed over.
+    internal const string LockFirstStage = """
+        SELECT id
+        FROM omni_deal_stage
+        WHERE organization_id = $1 AND NOT archived
+        ORDER BY sort_order, id
+        LIMIT 1
+        FOR SHARE;
+        """;
+
+    internal const string LockStage = """
+        SELECT archived
+        FROM omni_deal_stage
+        WHERE organization_id = $1 AND id = $2
+        FOR SHARE;
+        """;
+
+    // $2 id, $3 contact, $4 step, $5 account, $6 member (NULL = the system), $7 now. Inserts nothing while the contact has
+    // an open deal.
+    internal const string Insert = $"""
+        INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, outcome, opened_by, opened_at, changed_at)
+        VALUES ($1, $2, $3, $4, $5, {DealOutcomeOpen}, $6, $7, $7)
+        ON CONFLICT (organization_id, contact_id) WHERE outcome = {DealOutcomeOpen} DO NOTHING
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    internal const string InsertStep = """
+        INSERT INTO omni_deal_step (organization_id, id, deal_id, stage_id, member_id, changed_at)
+        VALUES ($1, $2, $3, $4, $5, $6);
+        """;
+
+    internal const string Update = $"""
+        UPDATE omni_deal
+        SET need = $3, amount = $4, changed_at = $5, version = version + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    internal const string Move = $"""
+        UPDATE omni_deal
+        SET stage_id = $3, changed_at = $4, version = version + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    // $3 outcome, $4 amount (NULL keeps), $5 reason, $6 member, $7 now.
+    internal const string Close = $"""
+        UPDATE omni_deal
+        SET outcome = $3, amount = COALESCE($4::bigint, amount), lost_reason = $5, closed_by = $6, closed_at = $7,
+            changed_at = $7, version = version + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    internal const string Reopen = $"""
+        UPDATE omni_deal
+        SET outcome = {DealOutcomeOpen}, lost_reason = {DealLostReasonNone}, closed_by = NULL, closed_at = NULL,
+            stage_id = $3, changed_at = $4, version = version + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    // $2 the archived step, $3 the step its open deals move to, $4 now. The ids are returned for their step rows.
+    internal const string MoveOpenDealsOfStage = $"""
+        UPDATE omni_deal
+        SET stage_id = $3, changed_at = $4, version = version + 1
+        WHERE organization_id = $1 AND stage_id = $2 AND outcome = {DealOutcomeOpen}
+        RETURNING id;
+        """;
+
+    internal const string CountOpenDealsOfStage = $"""
+        SELECT count(*)
+        FROM omni_deal
+        WHERE organization_id = $1 AND stage_id = $2 AND outcome = {DealOutcomeOpen};
+        """;
+
+    // $2 step row ids, $3 deal ids (parallel), $4 step, $5 member, $6 now.
+    internal const string InsertSteps = """
+        INSERT INTO omni_deal_step (organization_id, id, deal_id, stage_id, member_id, changed_at)
+        SELECT $1, s.id, s.deal_id, $4, $5, $6
+        FROM unnest($2::uuid[], $3::uuid[]) AS s(id, deal_id);
+        """;
+
+    // Contact merge, after the contact locks: $2 survivor and sources. Open deals in the order the merge decides them: the
+    // survivor's ($3) first, then the newest.
+    internal const string LockDealsForMerge = $"""
+        SELECT {DealSqlColumns.Deal}
+        FROM omni_deal
+        WHERE organization_id = $1 AND contact_id = ANY($2::uuid[]) AND outcome = {DealOutcomeOpen}
+        ORDER BY (contact_id = $3) DESC, changed_at DESC, id
+        FOR UPDATE;
+        """;
+
+    // $2 the open deals that lose, $3 need of the winner (NULL keeps), $4 winner, $5 member, $6 now.
+    internal const string CloseMerged = $"""
+        UPDATE omni_deal
+        SET outcome = {DealOutcomeLost}, lost_reason = {DealLostReasonMerged}, closed_by = $3, closed_at = $4, changed_at = $4,
+            version = version + 1
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    // Every deal of the sources, closed ones too, onto the survivor. $2 sources, $3 survivor, $4 now.
+    internal const string MoveDealsToSurvivor = $"""
+        UPDATE omni_deal
+        SET contact_id = $3, changed_at = $4, version = version + 1
+        WHERE organization_id = $1 AND contact_id = ANY($2::uuid[])
+        RETURNING {DealSqlColumns.Deal};
+        """;
+
+    internal const string SetNeedForMerge = $"""
+        UPDATE omni_deal
+        SET need = $3, changed_at = $4, version = version + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {DealSqlColumns.Deal};
+        """;
+}

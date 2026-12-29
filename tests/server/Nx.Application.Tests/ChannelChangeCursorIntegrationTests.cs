@@ -106,6 +106,14 @@ public sealed class ChannelChangeCursorIntegrationTests : IAsyncLifetime
         IReadOnlyList<ChannelMessageRecord> reacted = await this.ChangesAsync(organization, first.ConversationId, cursor).ConfigureAwait(true);
         Assert.Equal([third.MessageId], reacted.Select(static m => m.Id));
         Assert.Equal(Reaction.Like, reacted[0].CustomerReaction);
+
+        // The summary reader takes the cursor by position: after changes the cursor is no other number of the row.
+        ConversationRecord record = (await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true))!;
+        ConversationSummary summary = (await _stores.Conversations
+            .GetConversationSummaryAsync(organization, MemberId.NewVersion7(), first.ConversationId)
+            .ConfigureAwait(true))!;
+        Assert.NotEqual(record.LastSeq, record.LastModSeq);
+        Assert.Equal(record.LastModSeq, summary.Conversation.LastModSeq);
     }
 
     [Fact]

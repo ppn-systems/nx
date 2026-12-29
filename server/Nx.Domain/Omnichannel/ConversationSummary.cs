@@ -39,4 +39,7 @@ public sealed record ConversationSummary
 
     /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
+
+    /// <summary>Gets the step of the contact's open deal; <see langword="null"/> = no open deal.</summary>
+    public Guid? OpenDealStageId { get; init; }
 }

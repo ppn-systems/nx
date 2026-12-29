@@ -162,6 +162,15 @@ internal static class PostgresHost
                     stores.InboxQuery,
                     stores.Members,
                     notifiers.Contacts,
+                    notifiers.Deals,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
+                    stores.Deals,
+                    stores.DealStages,
+                    stores.InboxQuery,
+                    stores.Members,
+                    notifiers.Deals,
                     TimeProvider.System,
                     loggerFactory),
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
