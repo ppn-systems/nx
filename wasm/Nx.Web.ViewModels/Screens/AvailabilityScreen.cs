@@ -90,10 +90,12 @@ public sealed class AvailabilityScreen : IDisposable
     private bool _namesRefused;
     private MemberReading? _directory;
     private bool _listsRead;
-    // Set while every list is read again; what the last reading said stands until this one has ended.
+    // Set while lists are read again; what the last reading said stands until this one has ended.
     private bool _listsDue;
     private Dictionary<Guid, RoutingSettingsSnapshot>? _shownSettings;
     private bool _firstReadingDone;
+    // The reading that will end the list reading itself; 0 when none will.
+    private int _listsOwner;
 
     /// <summary>Initializes the screen.</summary>
     public AvailabilityScreen(
@@ -271,6 +273,7 @@ public sealed class AvailabilityScreen : IDisposable
             // What was read before stays on screen, but every list counts as unread until it is read again.
             _freshLists.Clear();
             _listsDue = true;
+            _listsOwner = generation;
             _shownSettings ??= new(_settings);
             _askedNames.Clear();
             _lookedUp.Clear();
@@ -546,6 +549,7 @@ public sealed class AvailabilityScreen : IDisposable
 
         if (generation == _generation)
         {
+            _listsOwner = 0;
             this.RaiseChanged();
         }
     }
@@ -598,7 +602,14 @@ public sealed class AvailabilityScreen : IDisposable
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            // What was not read keeps its "incomplete" notice and its retry.
+            // What was not read gets its "incomplete" notice and its retry.
+        }
+
+        // A round that a changed list started has nobody else to say that it failed.
+        if (_listsDue && _listsOwner != _generation)
+        {
+            this.EndListReading(false);
+            this.RaiseChanged();
         }
     }
 
@@ -742,7 +753,13 @@ public sealed class AvailabilityScreen : IDisposable
         // Known or not: a new account's list, and one being read right now, must be read again.
         _ = _freshLists.Remove(channelAccountId);
         _ = _changedLists.Add(channelAccountId);
-        _listsRead = false;
+        // A whole answer stands while it is read again; one with a list missing keeps saying so.
+        if (_listsRead)
+        {
+            _listsDue = true;
+            _shownSettings ??= new(_settings);
+        }
+
         this.RaiseChanged();
         _ = this.ReadListsAsync(CancellationToken.None);
     }

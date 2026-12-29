@@ -271,6 +271,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.TokenConnect.OnConnectionReplaced();
         this.ProxyChange.Close();
         this.Proxies.Clear();
+        _ = this.QrLogin.ReadProxiesAsync();
         await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None, explicitLoad: true).ConfigureAwait(false);
     }
 

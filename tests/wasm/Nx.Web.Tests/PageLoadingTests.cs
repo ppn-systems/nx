@@ -19,6 +19,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
@@ -103,6 +104,34 @@ public sealed class PageLoadingTests : IAsyncLifetime
         Assert.DoesNotContain(Loading, html, StringComparison.Ordinal);
         Assert.Contains("id=\"availability-ready\">0<", WebUnescape(html), StringComparison.Ordinal);
         Assert.Contains("Availability_ReadyOnline", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Availability_ChangedList_WarnsOnlyOnceItsReadFailed()
+    {
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        Action<Guid>? pushed = null;
+        _ = this._session.Routing.SubscribeRoutingSettingsChanged(Arg.Do<Action<Guid>>(c => pushed = c)).Returns(Substitute.For<IDisposable>());
+        _ = this._session.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Ok, [new(s_an, AgentAvailability.Available, true, 0)])));
+        _ = this._session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)[new(s_an, "An", "an@acme.test", MemberStatus.Active, false, [], 0, 1, 1)])));
+        _ = this._session.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelTestSupport.Account("Shop", ChannelAccountState.Active) with { ChannelAccountId = s_list }], true)));
+        _ = this._session.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_list, Agents = [new(s_an, 1, 0)] })),
+                held.Task);
+        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<Availability>(ParameterView.Empty).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, "Availability_ReadyOnline").ConfigureAwait(true);
+
+        await renderer.Dispatcher.InvokeAsync(() => pushed!(s_list)).ConfigureAwait(true);
+        string html = await HtmlAsync(renderer, root).ConfigureAwait(true);
+        Assert.DoesNotContain("availability-partial", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"availability-ready\">1<", WebUnescape(html), StringComparison.Ordinal);
+
+        held.SetException(new TimeoutException());
+        _ = await UntilAsync(renderer, root, "availability-partial").ConfigureAwait(true);
     }
 
     [Fact]

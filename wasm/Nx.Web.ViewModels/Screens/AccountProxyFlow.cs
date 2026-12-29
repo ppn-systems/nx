@@ -17,6 +17,8 @@ public sealed class AccountProxyFlow
     private readonly ScreenCommand _command = new();
     private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly Func<Task> _onChanged;
+    // Counts the openings and closings: an answer belongs to the one it was sent from.
+    private int _dialog;
 
     /// <summary>Initializes the flow.</summary>
     /// <param name="client">Accessor of the live channel-account client.</param>
@@ -54,7 +56,7 @@ public sealed class AccountProxyFlow
     public string? ErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether there is something to send.</summary>
-    public bool CanSave => this.Account is { } account && !this.IsBusy && this.Selected != account.EgressProxyId;
+    public bool CanSave => this.Account is { } account && !this.IsBusy && this.Proxies.IsRead && this.Selected != account.EgressProxyId;
 
     /// <summary>Returns whether the platform of the account takes a proxy.</summary>
     public static bool Supports(ChannelAccountSnapshot account)
@@ -71,6 +73,7 @@ public sealed class AccountProxyFlow
             return Task.CompletedTask;
         }
 
+        _dialog++;
         this.Account = account;
         this.Selected = account.EgressProxyId;
         this.ErrorKey = null;
@@ -86,12 +89,16 @@ public sealed class AccountProxyFlow
             return;
         }
 
+        _dialog++;
         this.Account = null;
         this.ErrorKey = null;
         this.Changed?.Invoke();
     }
 
-    /// <summary>Assigns or removes the proxy; on failure the dialog stays open.</summary>
+    /// <summary>
+    /// Assigns or removes the proxy; on failure the dialog stays open. An answer that arrives after the dialog was closed
+    /// or opened again changes nothing in it.
+    /// </summary>
     public async Task<bool> SaveAsync()
     {
         IChannelAccountSocketClient? client = _client();
@@ -102,10 +109,17 @@ public sealed class AccountProxyFlow
         }
 
         Guid proxyId = this.Selected;
+        int dialog = _dialog;
         OpStatus refused = OpStatus.Ok;
         bool saved = await _command.RunAsync(
             () => client.SetChannelAccountProxyAsync(account.ChannelAccountId, proxyId, CancellationToken.None),
-            k => this.ErrorKey = k,
+            k =>
+            {
+                if (dialog == _dialog)
+                {
+                    this.ErrorKey = k;
+                }
+            },
             CancellationToken.None,
             status =>
             {
@@ -124,7 +138,16 @@ public sealed class AccountProxyFlow
             return false;
         }
 
-        this.Close();
+        if (dialog == _dialog)
+        {
+            this.Close();
+        }
+        else
+        {
+            // The newer dialog waited for this command: its button can be used again.
+            this.Changed?.Invoke();
+        }
+
         await _onChanged().ConfigureAwait(false);
         return true;
     }

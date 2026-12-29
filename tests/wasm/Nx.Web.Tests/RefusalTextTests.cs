@@ -282,6 +282,7 @@ public sealed class RefusalTextTests
     {
         IChannelAccountSocketClient client = Substitute.For<IChannelAccountSocketClient>();
         _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        _ = client.ListEgressProxiesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListEgressProxiesOutcome(OpStatus.Ok, [], true)));
         using QrLoginFlow flow = new(() => client, new FakeTimeProvider(), static () => Task.CompletedTask);
         flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
         flow.Acknowledged = true;

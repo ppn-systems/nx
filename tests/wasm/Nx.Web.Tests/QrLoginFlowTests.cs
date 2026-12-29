@@ -31,6 +31,8 @@ public sealed class QrLoginFlowTests
             _ = this.Client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(new StartQrLoginOutcome(OpStatus.Ok, this.LoginId)));
             _ = this.Client.CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = this.Client.ListEgressProxiesAsync(Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new ListEgressProxiesOutcome(OpStatus.Ok, [], true)));
             this.Time = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 8, 0, 0, TimeSpan.Zero));
             this.Flow = new QrLoginFlow(() => this.Client, this.Time, () => { this.Reloads++; return Task.CompletedTask; });
         }

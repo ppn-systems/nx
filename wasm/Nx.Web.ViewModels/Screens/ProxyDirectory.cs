@@ -40,6 +40,12 @@ public sealed class ProxyDirectory
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey => _list.ErrorKey;
 
+    /// <summary>
+    /// Gets a value indicating whether the last read has ended with the list. Only then may a choice of proxy be acted on:
+    /// before that "no proxy" may be all there is to choose.
+    /// </summary>
+    public bool IsRead => _list.IsLoaded && !_list.IsLoading && _list.ErrorKey is null;
+
     /// <summary>Returns the name of the proxy, or null when it is not in the list.</summary>
     public string? NameOf(Guid proxyId) => this.Items.FirstOrDefault(p => p.ProxyId == proxyId)?.Name;
 
