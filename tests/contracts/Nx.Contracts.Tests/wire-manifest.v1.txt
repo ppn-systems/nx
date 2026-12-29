@@ -185,6 +185,8 @@
 0x4018 Nx.Contracts.Omnichannel.Conversations.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
 0x4019 Nx.Contracts.Omnichannel.Conversations.C2S.SetConversationMarker | 0:ConversationId:Guid | 1:Kind:ConversationMarkerKind | 2:Enabled:Boolean | 3:MuteUntilUnixMs:Int64
 0x401C Nx.Contracts.Omnichannel.Conversations.C2S.MarkConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
+0x401E Nx.Contracts.Omnichannel.Conversations.C2S.GetConversation | 0:ConversationId:Guid
+0x401F Nx.Contracts.Omnichannel.Conversations.S2C.GetConversationReply | 0:Status:OpStatus | 1:Conversation:ConversationWire
 0x4020 Nx.Contracts.Omnichannel.Routing.C2S.GetRoutingSettings | 0:ChannelAccountId:Guid
 0x4021 Nx.Contracts.Omnichannel.Routing.S2C.GetRoutingSettingsReply | 0:Status:OpStatus | 1:Settings:RoutingSettingsWire
 0x4022 Nx.Contracts.Omnichannel.Routing.C2S.SetRoutingSettings | 0:Settings:RoutingSettingsWire | 1:ApplyNewWeightsNow:Boolean

@@ -27,6 +27,9 @@ public interface IConversationSocketClient
     /// <summary>Reads how many conversations of the accounts (empty = all) are not answered, unread and unassigned.</summary>
     Task<InboxCountsOutcome> GetInboxCountsAsync(IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default);
 
+    /// <summary>Reads one conversation visible to the caller.</summary>
+    Task<GetConversationOutcome> GetConversationAsync(Guid conversationId, CancellationToken ct = default);
+
     /// <summary>Replaces the assignee list of a conversation.</summary>
     Task<OpStatus> SetConversationAssigneesAsync(
         Guid conversationId,

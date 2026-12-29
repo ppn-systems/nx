@@ -14,6 +14,9 @@ public interface IConversationSyncService
     /// <summary>Synchronizes the caller's conversation list.</summary>
     Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 
+    /// <summary>Reads one conversation the caller may see, with the caller's own read position.</summary>
+    Task<GetConversationResult> GetConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
+
     /// <summary>Synchronizes the state of one conversation's messages after a change cursor.</summary>
     Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,

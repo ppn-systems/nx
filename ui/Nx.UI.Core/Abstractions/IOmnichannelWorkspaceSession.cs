@@ -71,6 +71,14 @@ public interface IOmnichannelWorkspaceSession
     IConversationHistoryClient? ConversationHistoryClient { get; }
 
     /// <summary>
+    /// Makes a conversation known that the loaded list may not hold. A held one is returned without a request; any other
+    /// is asked for and then raised through <see cref="OmnichannelConversationChanged"/>. <see cref="OpStatus.NotFound"/>
+    /// when it can no longer be seen, <see cref="OpStatus.Unavailable"/> without an answer; the room is set only with
+    /// <see cref="OpStatus.Ok"/>.
+    /// </summary>
+    Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>
     /// True when the last <see cref="IChatWorkspaceSession.LoadRoomsAsync"/> got no answer about the customer
     /// conversations, so that the ones it returned are only what this device had stored.
     /// </summary>

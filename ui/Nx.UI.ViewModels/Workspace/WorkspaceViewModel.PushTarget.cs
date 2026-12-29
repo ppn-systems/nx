@@ -3,6 +3,7 @@
 
 using System;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -10,11 +11,15 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>What the shell needs to show the room a tapped notification points at.</summary>
 public sealed partial class WorkspaceViewModel
 {
+    // Counts what the member asked to see, so that an answer to an older wish is told from one to the newest.
+    private int _wishes;
+
     internal bool HasRoom(Guid roomId) => _cache.FindRoom(roomId) is not null;
 
     // Unlike switching the section from the bar, this opens no room on the way, so that none is marked read.
     internal void ShowConversationList(WorkspaceSection section, Guid wanted = default)
     {
+        _wishes++;
         _opener.MarkFirstLoadDone();
         _sections.CancelPendingOpen();
         this.LeaveRoomTheSwitchWouldShow(section, wanted);
@@ -61,9 +66,48 @@ public sealed partial class WorkspaceViewModel
         {
             this.ShowConversationList(room.Section, roomId);
         }
+        else if (roomId != Guid.Empty)
+        {
+            // Only the toast of a customer's task names a conversation the list may not hold.
+            return this.OpenCustomerConversationAsync(roomId);
+        }
 
         return this.SelectRoomAsync(roomId);
     }
+
+    // A customer conversation that may be older than the loaded page: it is asked for, then shown. One that cannot be
+    // had is said and nothing is opened, so no empty conversation is ever on screen.
+    internal async Task OpenCustomerConversationAsync(Guid roomId)
+    {
+        int wish = ++_wishes;
+        (Guid, WorkspaceSection, bool) shownBefore = this.WhatIsShown();
+        (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
+
+        // The member asked for something newer or went elsewhere while the answer was on its way, or the account is gone.
+        if (_disposed || wish != _wishes || this.WhatIsShown() != shownBefore)
+        {
+            return;
+        }
+
+        if (room is null)
+        {
+            string key = status is OpStatus.NotFound or OpStatus.Forbidden ? "ConversationGoneNotice" : "ConversationOpenFailedNotice";
+            this.ActionBanner.Show(_loc.Get(key));
+            return;
+        }
+
+        // The session raises it as a changed conversation too, which may not have arrived yet.
+        if (_cache.FindRoom(roomId) is null)
+        {
+            _cache.UpsertRoom(room);
+            this.RefreshConversationList();
+        }
+
+        await this.ShowRoomAsync(roomId).ConfigureAwait(true);
+    }
+
+    private (Guid RoomId, WorkspaceSection Section, bool IsMobileConversationOpen) WhatIsShown()
+        => (this.Room.ActiveRoomId, this.Navigation.ActiveSection, this.Navigation.IsMobileConversationOpen);
 
     // The wide layout shows the open room beside any conversation list, and what is shown is marked read. So before the
     // section changes, the open room is left, unless it is the wanted one or is already on screen in that section.

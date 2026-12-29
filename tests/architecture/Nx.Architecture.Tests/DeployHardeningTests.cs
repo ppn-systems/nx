@@ -53,10 +53,10 @@ public sealed partial class DeployHardeningTests
         string workflow = Read(Workflow);
         Assert.Contains("packages: read", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("packages: write", workflow, StringComparison.Ordinal);
-        string packages = Read(".github/workflows/packages.yml");
-        int start = packages.IndexOf("  deploy-staging:", StringComparison.Ordinal);
+        string images = Read(".github/workflows/images.yml");
+        int start = images.IndexOf("  deploy-staging:", StringComparison.Ordinal);
         Assert.True(start >= 0);
-        string block = packages[start..];
+        string block = images[start..];
         Assert.Contains("packages: read", block, StringComparison.Ordinal);
         Assert.DoesNotContain("packages: write", block, StringComparison.Ordinal);
     }
