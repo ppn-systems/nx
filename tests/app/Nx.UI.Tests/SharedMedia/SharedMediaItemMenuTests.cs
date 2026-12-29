@@ -38,6 +38,8 @@ public sealed class SharedMediaItemMenuTests
 
         public List<Guid> Jumps { get; } = [];
 
+        public List<string> Opened { get; } = [];
+
         public List<(Guid ObjectId, string FileName)> Downloads { get; } = [];
 
         public bool Blocked { get; set; }
@@ -53,20 +55,68 @@ public sealed class SharedMediaItemMenuTests
 
         public SharedMediaEntryViewModel Entry(string name, SharedMediaKind kind, bool isLink = false, SharedMediaItemActions? actions = null, bool useActions = true)
             => new(
-                Guid.NewGuid(),
-                isLink ? Guid.Empty : Guid.NewGuid(),
-                name,
-                "1 KB",
-                "Lan",
-                "now",
-                isImage: kind == SharedMediaKind.Image,
-                thumbnailBytes: kind == SharedMediaKind.Image ? [1, 2, 3] : null,
-                this.Jumps.Add,
-                (o, f) => { this.Downloads.Add((o, f)); return Task.FromResult(true); },
-                isSharingBlocked: () => this.Blocked,
-                kind: kind,
-                actions: useActions ? (actions ?? this.Actions()) : null,
-                isLink: isLink);
+                new SharedMediaEntryContent
+                {
+                    MessageId = Guid.NewGuid(),
+                    ObjectId = isLink ? Guid.Empty : Guid.NewGuid(),
+                    FileName = name,
+                    SizeLabel = "1 KB",
+                    SenderName = "Lan",
+                    TimestampText = "now",
+                    IsImage = kind == SharedMediaKind.Image,
+                    ThumbnailBytes = kind == SharedMediaKind.Image ? [1, 2, 3] : null,
+                    Kind = kind,
+                    IsLink = isLink,
+                },
+                new SharedMediaRowActions
+                {
+                    JumpToMessage = this.Jumps.Add,
+                    Download = (o, f) => { this.Downloads.Add((o, f)); return Task.FromResult(true); },
+                    OpenExternalLink = this.Opened.Add,
+                    IsSharingBlocked = () => this.Blocked,
+                    Items = useActions ? (actions ?? this.Actions()) : null,
+                });
+    }
+
+    [Fact]
+    public void OpeningALink_LeavesTheApp_OnlyForALinkRow()
+    {
+        Recorder r = new();
+        SharedMediaEntryViewModel link = r.Entry("https://x.vn", SharedMediaKind.Other, isLink: true);
+        SharedMediaEntryViewModel file = r.Entry("www.x.pdf", SharedMediaKind.Pdf);
+
+        link.OpenExternalLinkCommand.Execute(null);
+        file.OpenExternalLinkCommand.Execute(null);
+
+        Assert.Equal(["https://x.vn"], r.Opened);
+        Assert.Equal([file.MessageId], r.Jumps);
+    }
+
+    [Fact]
+    public async Task RowsThatExist_RefuseCopyForwardSaveAndDownload_OnceSharingIsBlocked()
+    {
+        Recorder r = new();
+        SharedMediaEntryViewModel[] entries =
+        [
+            r.Entry("a.png", SharedMediaKind.Image),
+            r.Entry("a.pdf", SharedMediaKind.Pdf),
+            r.Entry("https://x.vn", SharedMediaKind.Other, isLink: true),
+        ];
+
+        r.Blocked = true;
+        foreach (SharedMediaEntryViewModel e in entries)
+        {
+            await e.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
+            e.ForwardCommand.Execute(null);
+            await e.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await e.DownloadCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+
+        Assert.Empty(r.Texts);
+        Assert.Empty(r.Images);
+        Assert.Empty(r.Forwards);
+        Assert.Empty(r.Saves);
+        Assert.Empty(r.Downloads);
     }
 
     [Fact]

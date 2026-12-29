@@ -34,6 +34,8 @@ public sealed partial class PhotoViewerView : UserControl
     private readonly HashSet<byte[]> _decoding = [];
     private PhotoViewerViewModel? _viewModel;
     private PhotoFilmstripItemViewModel? _observedPhoto;
+    // Selected but not yet brought into sight: its tile is not laid out, or the strip is collapsed.
+    private PhotoFilmstripItemViewModel? _toReveal;
     private bool _isPanning;
     private Point _panStartPoint;
     private Vector _panStartOffset;
@@ -59,6 +61,12 @@ public sealed partial class PhotoViewerView : UserControl
     // Says of each tile whether it is on screen or close to it, so that only those are read from the device.
     private void OnFilmstripLayoutUpdated(object? sender, EventArgs e)
     {
+        // The tiles are judged where the strip ends up, not where it passes on the way there.
+        if (this.RevealSelectedTile())
+        {
+            return;
+        }
+
         double height = FilmstripScroller.Bounds.Height;
         foreach (ThumbnailImage tile in FilmstripScroller.GetVisualDescendants().OfType<ThumbnailImage>())
         {
@@ -68,6 +76,28 @@ public sealed partial class PhotoViewerView : UserControl
                 tile.IsNear = height > 0 && at.Y + frame.Bounds.Height >= -TileMargin && at.Y <= height + TileMargin;
             }
         }
+    }
+
+    // Once for each selection, so that a strip scrolled by hand stays where it was put. True when the strip moved.
+    private bool RevealSelectedTile()
+    {
+        if (_toReveal is null || !FilmstripScroller.IsEffectivelyVisible || FilmstripScroller.Viewport.Height <= 0)
+        {
+            return false;
+        }
+
+        ThumbnailImage? tile = FilmstripScroller.GetVisualDescendants().OfType<ThumbnailImage>()
+            .FirstOrDefault(t => ReferenceEquals(t.DataContext, _toReveal));
+        if (tile?.GetVisualParent() is not Control { Bounds.Height: > 0 } frame)
+        {
+            return false;
+        }
+
+        _toReveal = null;
+        Vector before = FilmstripScroller.Offset;
+        // Moves only as far as needed, and not at all for a tile that is in sight. Nothing is animated.
+        frame.BringIntoView();
+        return FilmstripScroller.Offset != before;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -181,6 +211,11 @@ public sealed partial class PhotoViewerView : UserControl
     private void HookSelectedPhoto(PhotoFilmstripItemViewModel? photo)
     {
         _observedPhoto?.PropertyChanged -= this.OnSelectedPhotoPropertyChanged;
+        if (!ReferenceEquals(photo, _observedPhoto))
+        {
+            _toReveal = photo;
+        }
+
         _observedPhoto = photo;
         _observedPhoto?.PropertyChanged += this.OnSelectedPhotoPropertyChanged;
     }

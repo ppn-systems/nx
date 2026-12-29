@@ -29,6 +29,8 @@ public sealed class RoomSharedMediaViewModelTests
 
         public List<Guid> Previews { get; } = [];
 
+        public List<Guid> Jumps { get; } = [];
+
         public RoomSharedMediaViewModel Vm { get; }
 
         public Harness()
@@ -37,7 +39,7 @@ public sealed class RoomSharedMediaViewModelTests
                 new LocalizationService(),
                 new FakeTimeProvider(s_now),
                 roomId => roomId == s_roomId ? this.Messages : null,
-                NoOpJump,
+                this.Jumps.Add,
                 NoOpDownload,
                 this.Previews.Add,
                 this.Opened.Add,
@@ -79,6 +81,53 @@ public sealed class RoomSharedMediaViewModelTests
             IsImage = image,
             ContentType = contentType,
         };
+
+    [Fact]
+    public void AFileRowAndALinkRow_CarryWhatTheirMessageSays()
+    {
+        ChatMessageItem message = Msg(1, "xem https://vi-du.test/a", Att("a.pdf", false, "application/pdf")) with
+        {
+            IsMine = true,
+            SenderColorIndex = 3,
+        };
+        Harness h = new() { Messages = [message] };
+        h.Vm.Rebuild(s_roomId);
+
+        SharedMediaEntryViewModel file = Assert.Single(h.Vm.Files);
+        SharedMediaEntryViewModel link = Assert.Single(h.Vm.Links);
+        foreach (SharedMediaEntryViewModel row in new[] { file, link })
+        {
+            Assert.Equal(message.MessageId, row.MessageId);
+            Assert.Equal(message.SenderId, row.SenderId);
+            Assert.Equal("Lan", row.SenderName);
+            Assert.True(row.IsMine);
+            Assert.Equal(message.CreatedAtUtc, row.CreatedAtUtc);
+            Assert.Equal(3, row.SenderColorIndex);
+            Assert.NotEmpty(row.TimestampText);
+        }
+
+        Assert.Equal((message.Attachment!.ObjectId, "a.pdf", "1 KB", false), (file.ObjectId, file.FileName, file.SizeLabel, file.IsLink));
+        Assert.Equal(SharedMediaKind.Pdf, file.Kind);
+        Assert.Equal((Guid.Empty, "https://vi-du.test/a", "vi-du.test", true), (link.ObjectId, link.FileName, link.SizeLabel, link.IsLink));
+        Assert.Equal(SharedMediaKind.Other, link.Kind);
+    }
+
+    [Fact]
+    public void AnImageRow_CarriesTheBytesTheMessageHolds_AndEveryRowJumpsToItsMessage()
+    {
+        byte[] bytes = [1, 2, 3];
+        ChatMessageItem message = Msg(1, "xem https://vi-du.test/a", Att("a.png", true, "image/png") with { ImageBytes = bytes });
+        Harness h = new() { Messages = [message] };
+        h.Vm.Rebuild(s_roomId);
+
+        SharedMediaEntryViewModel photo = Assert.Single(h.Vm.PhotosVideos);
+        Assert.Same(bytes, photo.ThumbnailBytes);
+
+        photo.JumpToMessageCommand.Execute(null);
+        Assert.Single(h.Vm.Links).JumpToMessageCommand.Execute(null);
+
+        Assert.Equal([message.MessageId, message.MessageId], h.Jumps);
+    }
 
     [Fact]
     public void ABodyReadOnce_IsNotReadForLinksAgain_AndANewOneIsNotReadWhileNothingShowsLinks()

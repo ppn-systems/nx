@@ -21,15 +21,11 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<Guid, IReadOnlyList<ChatMessageItem>?> _messagesOf;
-    private readonly Action<Guid> _jumpToMessage;
-    private readonly Func<Guid, string, Task<bool>> _download;
     private readonly Action<int>? _onBulkDownloadFailed;
     private readonly Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? _bulkDownload;
     private readonly Action<int>? _onBulkDownloadSaved;
-    private readonly Action<Guid> _openImagePreview;
-    private readonly Action<string> _openExternalLink;
     private readonly Func<bool> _isSharingBlocked;
-    private readonly SharedMediaItemActions? _itemActions;
+    private readonly SharedMediaRowActions _rowActions;
     private readonly HashSet<(Guid, Guid, string)> _selectedKeys = [];
     private readonly Func<bool> _showsLinks;
     private Guid _lastRoomId;
@@ -67,12 +63,17 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _loc = localization;
         _time = time;
         _messagesOf = messagesOf;
-        _jumpToMessage = jumpToMessage;
-        _download = download;
-        _openImagePreview = openImagePreview;
-        _openExternalLink = openExternalLink;
         _isSharingBlocked = isSharingBlocked ?? (static () => false);
-        _itemActions = itemActions;
+        _rowActions = new SharedMediaRowActions
+        {
+            JumpToMessage = jumpToMessage,
+            Download = download,
+            OpenImagePreview = openImagePreview,
+            OpenExternalLink = openExternalLink,
+            IsSharingBlocked = _isSharingBlocked,
+            Items = itemActions,
+            SelectionToggled = this.OnEntrySelectionToggled,
+        };
         _onBulkDownloadFailed = onBulkDownloadFailed;
         _bulkDownload = bulkDownload;
         _onBulkDownloadSaved = onBulkDownloadSaved;
@@ -152,25 +153,16 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                 {
                     SharedMediaKind kind = SharedMediaKindClassifier.Classify(att.ContentType, att.FileName, att.IsImage);
                     SharedMediaEntryViewModel entry = new(
-                        m.MessageId,
-                        att.ObjectId,
-                        att.FileName,
-                        att.FileSizeLabel,
-                        m.SenderName,
-                        ts,
-                        att.IsImage,
-                        att.ImageBytes,
-                        _jumpToMessage,
-                        _download,
-                        att.IsImage ? _openImagePreview : null,
-                        isSharingBlocked: _isSharingBlocked,
-                        senderId: m.SenderId,
-                        isMine: m.IsMine,
-                        createdAtUtc: m.CreatedAtUtc,
-                        kind: kind,
-                        senderColorIndex: m.SenderColorIndex,
-                        actions: _itemActions,
-                        onSelectionToggled: this.OnEntrySelectionToggled);
+                        Content(m, ts) with
+                        {
+                            ObjectId = att.ObjectId,
+                            FileName = att.FileName,
+                            SizeLabel = att.FileSizeLabel,
+                            Kind = kind,
+                            IsImage = att.IsImage,
+                            ThumbnailBytes = att.ImageBytes,
+                        },
+                        _rowActions);
 
                     if (kind is SharedMediaKind.Image or SharedMediaKind.Video)
                     {
@@ -196,25 +188,13 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                             ? parsedUri.Host
                             : m.SenderName;
                         links.Add(new SharedMediaEntryViewModel(
-                            m.MessageId,
-                            Guid.Empty,
-                            parsedUri.OriginalString,
-                            domainLabel,
-                            m.SenderName,
-                            ts,
-                            isImage: false,
-                            thumbnailBytes: null,
-                            _jumpToMessage,
-                            _download,
-                            onOpenExternalLink: _openExternalLink,
-                            isSharingBlocked: _isSharingBlocked,
-                            senderId: m.SenderId,
-                            isMine: m.IsMine,
-                            createdAtUtc: m.CreatedAtUtc,
-                            senderColorIndex: m.SenderColorIndex,
-                            actions: _itemActions,
-                            isLink: true,
-                            onSelectionToggled: this.OnEntrySelectionToggled));
+                            Content(m, ts) with
+                            {
+                                FileName = parsedUri.OriginalString,
+                                SizeLabel = domainLabel,
+                                IsLink = true,
+                            },
+                            _rowActions));
                     }
                 }
             }
@@ -253,6 +233,19 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.LinksTab.SetSource(links);
         this.RefreshSelection();
     }
+
+    // What a file row and a link row take from their message alike; each adds its own name and label.
+    private static SharedMediaEntryContent Content(ChatMessageItem message, string timestampText)
+        => new()
+        {
+            MessageId = message.MessageId,
+            SenderName = message.SenderName,
+            TimestampText = timestampText,
+            SenderId = message.SenderId,
+            IsMine = message.IsMine,
+            CreatedAtUtc = message.CreatedAtUtc,
+            SenderColorIndex = message.SenderColorIndex,
+        };
 
     /// <summary>
     /// Rebuilds the lists when the panel shows this room and a file, picture or link of it came, went or changed.

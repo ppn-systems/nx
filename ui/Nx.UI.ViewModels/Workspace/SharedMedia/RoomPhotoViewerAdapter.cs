@@ -112,7 +112,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         Guid previousRoomId = this.ViewerRoomId;
         this.ViewerRoomId = room.RoomId;
-        this.Viewer.IsSharingBlocked = IsBlocked(room);
+        this.Viewer.IsSharingBlocked = room.BlocksSharing;
         DateTimeOffset nowUtc = _time.GetUtcNow();
         DateTime localToday = nowUtc.ToLocalTime().Date;
         List<PhotoFilmstripItemViewModel> photos = [];
@@ -428,13 +428,10 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         return (0, false);
     }
 
-    private static bool IsBlocked(ConversationRoomItem? room)
-        => room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true };
-
     /// <summary>Opens the forward flow for a message of the active room unless the room blocks sharing.</summary>
     public void ShareMessage(Guid messageId)
     {
-        if (!IsBlocked(_room.ActiveRoom))
+        if (_room.ActiveRoom is not { BlocksSharing: true })
         {
             _ = this.TryShare(_room.ActiveRoomId, messageId);
         }
@@ -470,7 +467,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     public async Task CopyPhotoAsync(Guid messageId)
     {
         Guid roomId = _room.ActiveRoomId;
-        if (IsBlocked(_room.ActiveRoom))
+        if (_room.ActiveRoom is { BlocksSharing: true })
         {
             return;
         }
@@ -491,7 +488,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         }
 
         // Sharing may have been blocked while the picture was on its way.
-        if (!_isRoomBlocked(roomId) && !IsBlocked(_room.ActiveRoom))
+        if (!_isRoomBlocked(roomId) && _room.ActiveRoom is not { BlocksSharing: true })
         {
             await this.WriteClipboardAsync(bytes, viewerRoomId: null).ConfigureAwait(true);
         }
