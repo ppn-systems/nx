@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
@@ -265,6 +267,67 @@ public sealed partial class CustomerListViewModelTests
             Assert.Equal(this._secondChannel, vm.ConversationList.SelectedConversation?.RoomId);
         });
     }
+
+    [Fact]
+    public Task TheRecord_ClosesWhenItsConversationGoes() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+
+        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(s_minh));
+        await UntilAsync(() => !vm.Customers.Record.IsOpen).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheRecord_ClosesWithTheRightToRead() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        _ = this._session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Empty);
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Empty);
+
+        await UntilAsync(() => !vm.Customers.Record.IsOpen).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheOpenRecordsCard_StaysMarkedOnTheBoard() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        vm.Customers.ShowBoardCommand.Execute(null);
+
+        Assert.True(Assert.Single(vm.Customers.Columns[0].Rows).IsRecordOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ARecord_OpensTheCareCardUnfolded() => this.RunAsync(async vm =>
+    {
+        vm.Room.DetailsDrawer.IsCareExpanded = false;
+        Show(vm);
+
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        Assert.True(vm.Room.DetailsDrawer.IsCareExpanded);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AConversationOnlyARecordOpened_IsNotOnScreenInTheInbox() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+        await UntilAsync(() => vm.Customers.Record.IsReady).ConfigureAwait(true);
+        this._session.ClearReceivedCalls();
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+        Assert.NotEqual(Room(s_minh), vm.Room.ActiveRoomId);
+        _ = await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    });
 
     private static CustomerListEntry OnStep(string name, Guid contact, Guid stage)
     {

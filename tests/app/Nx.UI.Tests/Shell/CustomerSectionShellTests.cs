@@ -117,6 +117,29 @@ public sealed class CustomerSectionShellTests
             Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
         });
 
+    [Fact]
+    public Task CtrlV_AttachesNothingInTheSection()
+    {
+        InMemoryClipboardService clipboard = new();
+        clipboard.ClipboardMediaFiles.Add(new() { FileName = "a.png", ContentType = "image/png", Data = [1, 2, 3] });
+        return RunAsync(
+            1320,
+            async (window, view, shell) =>
+            {
+                WorkspaceViewModel vm = shell.ActiveWorkspace!;
+                vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+                Pump();
+                _ = Named<Button>(view, "BoardViewButton").Focus();
+
+                window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
+                await Task.Yield();
+                Pump();
+
+                Assert.False(vm.MessageComposer.Attachments.HasPendingAttachment);
+            },
+            clipboard);
+    }
+
     private static T Named<T>(Control root, string name)
         where T : Control
         => root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
@@ -160,12 +183,12 @@ public sealed class CustomerSectionShellTests
             return Task.CompletedTask;
         });
 
-    private static async Task RunAsync(int width, Func<Window, AppShellView, AppShellViewModel, Task> body)
+    private static async Task RunAsync(int width, Func<Window, AppShellView, AppShellViewModel, Task> body, InMemoryClipboardService? clipboard = null)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, clipboardService: clipboard);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

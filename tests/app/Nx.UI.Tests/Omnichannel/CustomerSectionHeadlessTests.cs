@@ -24,6 +24,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Views.Customers;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -498,6 +499,28 @@ public sealed class CustomerSectionHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheTab_IsThereOnlyWithTheRightToRead_AndTheOthersShareTheBar(bool mayRead)
+        => this.RunAsync(360, async (vm, window, view) =>
+        {
+            // The bar is given its workspace as the shell gives it: to the border inside.
+            MobileTabBarView bar = new();
+            window.Content = bar;
+            Dispatcher.UIThread.RunJobs();
+            Border border = Find<Border>(bar, "MobileBottomTabBar");
+            border.DataContext = vm;
+            border.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+
+            Control tab = Find<Control>(bar, "MobileTabCustomers");
+            Button[] shown = [.. bar.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
+            Assert.Equal(mayRead, tab.IsVisible);
+            Assert.All(shown, b => Assert.InRange(b.Bounds.Width, (360.0 / shown.Length) - 12, 360.0 / shown.Length));
+            await Task.CompletedTask.ConfigureAwait(true);
+        }, mayRead);
+
     // The offline showcase, and the pictures of the screen for a pull request.
     [Theory]
     [InlineData("desktop", 320, false)]
@@ -633,7 +656,7 @@ public sealed class CustomerSectionHeadlessTests
             await test(vm, window, view).ConfigureAwait(true);
         });
 
-    private Task RunAsync(double width, Func<WorkspaceViewModel, Window, Control, Task> test)
+    private Task RunAsync(double width, Func<WorkspaceViewModel, Window, Control, Task> test, bool mayRead = true)
         => SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             this._care.Names[s_colleague] = "Trần Bảo";
@@ -643,7 +666,7 @@ public sealed class CustomerSectionHeadlessTests
             this._care.Tasks.Add(this._care.Customers[0].Task!);
 
             IWorkspaceSession session = ChannelVmFixture.CreateSession(
-                OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true);
+                OmnichannelPermissionSet.Create(mayRead ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle] : []), withConnection: true);
             IReadOnlyList<ConversationRoomItem> rooms =
             [
                 .. new[] { (ChannelVmFixture.Contact, "Lan"), (s_minh, "Minh") }.Select(c => new ConversationRoomItem
