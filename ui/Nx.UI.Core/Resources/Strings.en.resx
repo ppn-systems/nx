@@ -3369,6 +3369,105 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Not pasted: an amount is whole dong, at most 13 digits</value>
   </data>
+  <data name="CustomerTabConversations" xml:space="preserve">
+    <value>Conversations</value>
+  </data>
+  <data name="CustomerTabCustomers" xml:space="preserve">
+    <value>Customers</value>
+  </data>
+  <data name="CustomerViewName" xml:space="preserve">
+    <value>Customer list</value>
+  </data>
+  <data name="CustomerChipAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="CustomerChipOverdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="CustomerChipToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="CustomerChipNoTask" xml:space="preserve">
+    <value>No task</value>
+  </data>
+  <data name="CustomerChipNameFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="CustomerFilterButton" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="CustomerAllSteps" xml:space="preserve">
+    <value>All steps</value>
+  </data>
+  <data name="CustomerMineOnly" xml:space="preserve">
+    <value>Only mine</value>
+  </data>
+  <data name="CustomerEveryone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="CustomerStepCountFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="CustomerStepTotalFormat" xml:space="preserve">
+    <value>{0}: {1}, {2}</value>
+  </data>
+  <data name="CustomerTaskOverdueDaysFormat" xml:space="preserve">
+    <value>{0} days overdue</value>
+  </data>
+  <data name="CustomerTaskOverdueOneDay" xml:space="preserve">
+    <value>1 day overdue</value>
+  </data>
+  <data name="CustomerTaskOverdueTodayFormat" xml:space="preserve">
+    <value>Overdue {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskTodayFormat" xml:space="preserve">
+    <value>Today {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskTomorrowFormat" xml:space="preserve">
+    <value>Tomorrow {0:H:mm}</value>
+  </data>
+  <data name="CustomerTaskDateFormat" xml:space="preserve">
+    <value>{0:dd/MM H:mm}</value>
+  </data>
+  <data name="CustomerNoTask" xml:space="preserve">
+    <value>No task</value>
+  </data>
+  <data name="CustomerAssignedFormat" xml:space="preserve">
+    <value>Assigned to {0}</value>
+  </data>
+  <data name="CustomerDone" xml:space="preserve">
+    <value>Task done</value>
+  </data>
+  <data name="CustomerReschedule" xml:space="preserve">
+    <value>Change the time</value>
+  </data>
+  <data name="CustomerRescheduleTitleFormat" xml:space="preserve">
+    <value>Change the time: {0}</value>
+  </data>
+  <data name="CustomerLoading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="CustomerEmpty" xml:space="preserve">
+    <value>No customers in care yet</value>
+  </data>
+  <data name="CustomerEmptyHint" xml:space="preserve">
+    <value>Open a customer's conversation and choose Start sales care</value>
+  </data>
+  <data name="CustomerNothingForFilter" xml:space="preserve">
+    <value>No customer matches this filter</value>
+  </data>
+  <data name="CustomerRefused" xml:space="preserve">
+    <value>You may not see this list</value>
+  </data>
+  <data name="CustomerOffline" xml:space="preserve">
+    <value>The list could not be loaded</value>
+  </data>
+  <data name="CustomerNoConversation" xml:space="preserve">
+    <value>This customer has no conversation you can see</value>
+  </data>
+  <data name="CustomerNoticeFormat" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
   <data name="CustomerExportMenu" xml:space="preserve">
     <value>More</value>
   </data>

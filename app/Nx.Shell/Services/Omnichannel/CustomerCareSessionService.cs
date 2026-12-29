@@ -25,7 +25,9 @@ internal sealed class CustomerCareSessionService(
     IDealSocketClient deals,
     IFollowUpSocketClient followUps,
     IWorkspaceSessionState state,
-    ChannelRoomStore rooms) : ICustomerCareClient
+    ChannelRoomStore rooms,
+    ICustomerSocketClient customers,
+    Func<IReadOnlyList<Guid>, CancellationToken, Task<IReadOnlyDictionary<Guid, string>>> memberNames) : ICustomerCareClient
 {
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
@@ -111,6 +113,50 @@ internal sealed class CustomerCareSessionService(
         ArgumentNullException.ThrowIfNull(task);
         return this.TaskWriteAsync(task.ContactId, () => followUps.FinishFollowUpAsync(task.TaskId, task.Version, null, ct), ct);
     }
+
+    /// <inheritdoc />
+    public async Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return new CustomerListPage(OpStatus.Forbidden, [], null);
+        }
+
+        CustomerListQuery query = new(request.EndOfDayUtc.ToUnixTimeMilliseconds(), request.Filter, request.StageId, request.Mine);
+        CustomerPageKey? from = after is null ? null : new(after.ContactId, after.HasTask, after.AtUnixMs);
+        CustomerListOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => customers.ListCustomersAsync(query, from, ct),
+            static status => new CustomerListOutcome(status, [], null),
+            ct).ConfigureAwait(false);
+        CustomerListKey? next = outcome.Next is { } key ? new(key.ContactId, key.HasFollowUp, key.AtUnixMs) : null;
+        return new CustomerListPage(outcome.Status, [.. outcome.Customers.Select(Map)], next);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return new CustomerTotals(OpStatus.Forbidden, 0, 0, 0, 0, []);
+        }
+
+        CustomerTotalsOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => customers.GetCustomerTotalsAsync(mine, endOfDayUtc.ToUnixTimeMilliseconds(), ct),
+            static status => new CustomerTotalsOutcome(status, 0, 0, 0, 0, []),
+            ct).ConfigureAwait(false);
+        return new CustomerTotals(
+            outcome.Status,
+            outcome.All,
+            outcome.Overdue,
+            outcome.Today,
+            outcome.WithoutFollowUp,
+            [.. outcome.Stages.Select(static s => new CustomerStageTotal(s.StageId, s.OpenDeals, s.Amount))]);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+        => memberNames(memberIds, ct);
 
     /// <inheritdoc />
     public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)
@@ -230,6 +276,20 @@ internal sealed class CustomerCareSessionService(
             d.ClosedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(d.ClosedAtUnixMs) : null,
             d.Version);
 
+    private static CustomerListEntry Map(CustomerSnapshot c)
+    {
+        // The key the server orders by: the due time of the task, or without one when the deal last changed.
+        CustomerListKey key = new(c.ContactId, c.FollowUp is not null, c.FollowUp?.DueAtUnixMs ?? c.Deal?.ChangedAtUnixMs ?? 0);
+        return new(
+            c.DisplayName,
+            c.ConversationId,
+            c.ChannelKind,
+            c.AssigneeMemberIds,
+            c.Deal is null ? null : Map(c.Deal),
+            MapOrNull(c.FollowUp),
+            key);
+    }
+
     private static CustomerTask Map(FollowUpSnapshot f)
         => new(
             f.FollowUpId,
@@ -239,7 +299,10 @@ internal sealed class CustomerCareSessionService(
             f.Note,
             DateTimeOffset.FromUnixTimeMilliseconds(f.DueAtUnixMs),
             f.Version,
-            f.DoneAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(f.DoneAtUnixMs) : null);
+            f.DoneAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(f.DoneAtUnixMs) : null)
+        {
+            MemberId = f.MemberId,
+        };
 
     private static CustomerTask? MapOrNull(FollowUpSnapshot? f) => f is null ? null : Map(f);
 }

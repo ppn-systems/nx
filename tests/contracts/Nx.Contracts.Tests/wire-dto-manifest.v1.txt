@@ -90,6 +90,7 @@ enum Nx.Contracts.Omnichannel.Conversations.ConversationHistoryFetchOutcome : By
 enum Nx.Contracts.Omnichannel.Conversations.ConversationHistoryLoadState : Byte | Messages=1 | Fetching=2 | Throttled=3 | Unavailable=4
 enum Nx.Contracts.Omnichannel.Conversations.ConversationMarkerKind : Byte | Pin=1 | Mute=2 | ManualUnread=3
 enum Nx.Contracts.Omnichannel.Conversations.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
+enum Nx.Contracts.Omnichannel.Conversations.InboxPhoneFilter : Byte | Any=0 | WithPhone=1 | WithoutPhone=2
 enum Nx.Contracts.Omnichannel.Customers.CustomerListFilter : Byte | All=0 | Overdue=1 | Today=2 | WithoutFollowUp=3
 enum Nx.Contracts.Omnichannel.Deals.DealLostReason : Byte | None=0 | Price=1 | NotNow=2 | BoughtElsewhere=3 | NoAnswer=4 | Other=5 | Merged=6
 enum Nx.Contracts.Omnichannel.Deals.DealOutcome : Byte | Open=0 | Won=1 | Lost=2

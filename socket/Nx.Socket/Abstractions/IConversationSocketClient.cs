@@ -17,6 +17,16 @@ public interface IConversationSocketClient
     /// <summary>Synchronizes the conversations visible to the caller.</summary>
     Task<SyncConversationsOutcome> SyncConversationsAsync(int limit, CancellationToken ct = default);
 
+    /// <summary>
+    /// Reads a page of the conversations that pass <paramref name="query"/>, from the start or after
+    /// <paramref name="after"/>, the <c>Next</c> of the page before for the same query. A conversation that moved between
+    /// two reads may be missed or come twice: the caller keeps one row per conversation id.
+    /// </summary>
+    Task<InboxListOutcome> ListInboxAsync(InboxListQuery query, InboxPageKey? after, CancellationToken ct = default);
+
+    /// <summary>Reads how many conversations of the accounts (empty = all) are not answered, unread and unassigned.</summary>
+    Task<InboxCountsOutcome> GetInboxCountsAsync(IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default);
+
     /// <summary>Reads one conversation visible to the caller.</summary>
     Task<GetConversationOutcome> GetConversationAsync(Guid conversationId, CancellationToken ct = default);
 

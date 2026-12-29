@@ -26,7 +26,7 @@ Owner decisions that apply: D9, D10, D17, and D6 for cryptography.
 
 ## Permissions
 
-Two gates per handler (see `wire-and-handlers` for the attributes): the coarse Nalix `PermissionLevel`, and a permission node checked by `OrganizationScopeMiddleware` or inside the service.
+Two gates per handler (see `wire-and-handlers` for the attributes): the coarse Nalix `PermissionLevel`, and a permission node checked by `OrganizationScopeMiddleware` or inside the service. The node decides who may do what (owner decision 2026-12-29): a new handler takes the lowest level, and an administrator's rank is asked on top only where a mistake is grave, which today is accounts, roles and erasure.
 
 Adding a permission node touches:
 

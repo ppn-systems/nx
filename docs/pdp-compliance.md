@@ -53,6 +53,10 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** kept until somebody deletes it in the room. The retention purge does not touch it, and deleting the room keeps it stored.
 - **Erasure and export:** an erased member's items stay, without the author's name. A member's export holds the items they created, those of deleted rooms included, with the text as it is now, which may be someone else's edit.
 
+## Inbox filters
+
+The filtered inbox (`ListInboxConversations`, `GetInboxCounts`) stores nothing new. Its phone filter answers only whether a contact has a number: the rows carry no number, and no filter, name or message is logged.
+
 ## Added sections of a member's export
 
 - `board-items.json`: the board items above.

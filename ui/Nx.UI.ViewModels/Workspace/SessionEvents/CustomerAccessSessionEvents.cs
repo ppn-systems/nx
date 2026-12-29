@@ -26,6 +26,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
     private readonly CustomerInfoViewModel _customerInfo;
     private readonly RoomCloser _closer;
     private readonly Func<Task> _load;
+    private readonly Action<bool> _changed;
     private bool _disposed;
 
     public CustomerAccessSessionEvents(
@@ -37,7 +38,8 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         ConversationListViewModel list,
         CustomerInfoViewModel customerInfo,
         RoomCloser closer,
-        Func<Task> load)
+        Func<Task> load,
+        Action<bool> changed)
     {
         _access = session as ICustomerAccessWorkspaceSession;
         _dispatcher = dispatcher;
@@ -48,6 +50,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         _customerInfo = customerInfo;
         _closer = closer;
         _load = load;
+        _changed = changed;
         _access?.CustomerAccessChanged += this.OnCustomerAccessChanged;
     }
 
@@ -65,6 +68,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
                 return;
             }
 
+            _changed(withheld);
             if (withheld)
             {
                 this.RemoveCustomerConversations();

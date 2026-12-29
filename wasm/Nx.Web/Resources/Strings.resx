@@ -190,7 +190,7 @@
   <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký hoạt động</value></data>
   <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>Xem nhật ký các thao tác quản trị và bảo mật.</value></data>
   <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân</value></data>
-  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân của một thành viên, hoặc của một người gửi trong nhóm Zalo, khi có yêu cầu. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân của một thành viên, một khách hàng, hoặc một người gửi trong nhóm Zalo, khi có yêu cầu.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Đưa dữ liệu cá nhân của người khác ra khỏi hệ thống.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
   <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Xóa vĩnh viễn dữ liệu cá nhân của một thành viên, liên hệ khách hoặc người gửi trong nhóm Zalo. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>

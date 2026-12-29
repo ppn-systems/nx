@@ -63,6 +63,36 @@ public sealed class DataSubjectServiceTests
         Assert.Equal(OpStatus.Forbidden, status);
     }
 
+    [Theory]
+    [InlineData((short)199, OpStatus.Forbidden)]
+    [InlineData((short)200, OpStatus.Ok)]
+    public async Task Create_Erasure_TakesThePermissionAndAnAdministratorsRank(short priority, OpStatus expected)
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId holder = await f.AddMemberAsync("h@ds.vn", "Holder", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        Guid contact = Guid.CreateVersion7();
+        f.Ds.AddContact(f.Owner.OrganizationId, contact);
+        OrganizationRoleDefinition role = new()
+        {
+            Id = RoleId.NewVersion7(),
+            OrganizationId = f.Owner.OrganizationId,
+            Slug = "privacy",
+            DisplayName = "Privacy",
+            Priority = priority,
+            AuthorityTier = EffectivePermissionSet.MapPriorityToAuthorityTier(priority),
+            Permissions = [Permissions.ComplianceErase],
+            CreatedAt = s_now,
+        };
+        RequestContext ctx = (await f.ContextForAsync(holder, SystemRoleCatalog.MemberSlug).ConfigureAwait(true)) with
+        {
+            Permissions = EffectivePermissionSet.FromDefinitions([role]),
+        };
+
+        (OpStatus status, _) = await f.Service.CreateAsync(ctx, DataSubjectRequestKind.ContactErasure, Guid.Empty, contact, string.Empty).ConfigureAwait(true);
+
+        Assert.Equal(expected, status);
+    }
+
     [Fact]
     public void ComplianceErase_IsSensitive_AndNotImpliedByWildcards()
     {
