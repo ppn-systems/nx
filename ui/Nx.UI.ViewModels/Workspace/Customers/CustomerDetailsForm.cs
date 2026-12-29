@@ -92,6 +92,21 @@ public sealed partial class CustomerDetailsForm : ObservableObject
     [ObservableProperty]
     public partial string Email { get; set; } = string.Empty;
 
+    private bool _birthdayRefused;
+    private bool _emailRefused;
+
+    /// <summary>Said at the birthday when it cannot be kept; empty otherwise.</summary>
+    public string BirthdayError => _birthdayRefused ? _loc.Get("BookAddBirthday") : string.Empty;
+
+    /// <summary>True when <see cref="BirthdayError"/> is shown.</summary>
+    public bool HasBirthdayError => _birthdayRefused;
+
+    /// <summary>Said at the e-mail when it cannot be kept; empty otherwise.</summary>
+    public string EmailError => _emailRefused ? _loc.Get("DetailsEmailWrong") : string.Empty;
+
+    /// <summary>True when <see cref="EmailError"/> is shown.</summary>
+    public bool HasEmailError => _emailRefused;
+
     /// <summary>Label of the birthday.</summary>
     public string BirthdayLabel => _loc.Get("DetailsBirthday");
 
@@ -116,7 +131,7 @@ public sealed partial class CustomerDetailsForm : ObservableObject
     /// <summary>
     /// True when the birthday is one that can be kept: none, or a day and a month that exist, with a year or without one.
     /// </summary>
-    internal bool HasValidBirthday
+    private bool HasValidBirthday
         => (this.Day, this.Month, this.Year) is (null, null, null)
             || (this.Day is { } day && this.Month is { } month && day <= DateTime.DaysInMonth(this.Year ?? 2000, month));
 
@@ -125,6 +140,30 @@ public sealed partial class CustomerDetailsForm : ObservableObject
     internal byte BirthMonth => (byte)(this.Month ?? 0);
 
     internal short BirthYear => (short)(this.Year ?? 0);
+
+    /// <summary>Says at each field what cannot be kept; true when all can.</summary>
+    internal bool Check()
+    {
+        this.Refuse(birthday: !this.HasValidBirthday, email: !CustomerInputRules.IsEmail(this.Email));
+        return !_birthdayRefused && !_emailRefused;
+    }
+
+    partial void OnDayChanged(int? value) => this.Refuse(birthday: false, _emailRefused);
+
+    partial void OnMonthChanged(int? value) => this.Refuse(birthday: false, _emailRefused);
+
+    partial void OnYearChanged(int? value) => this.Refuse(birthday: false, _emailRefused);
+
+    partial void OnEmailChanged(string value) => this.Refuse(_birthdayRefused, email: false);
+
+    private void Refuse(bool birthday, bool email)
+    {
+        (_birthdayRefused, _emailRefused) = (birthday, email);
+        this.OnPropertyChanged(nameof(this.BirthdayError));
+        this.OnPropertyChanged(nameof(this.HasBirthdayError));
+        this.OnPropertyChanged(nameof(this.EmailError));
+        this.OnPropertyChanged(nameof(this.HasEmailError));
+    }
 
     internal void Show(CustomerDetails? details)
     {

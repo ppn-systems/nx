@@ -185,9 +185,8 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         }
 
         this.ClearMessage();
-        if (!this.Form.HasValidBirthday)
+        if (!this.Form.Check())
         {
-            this.Say("BookAddBirthday");
             return;
         }
 

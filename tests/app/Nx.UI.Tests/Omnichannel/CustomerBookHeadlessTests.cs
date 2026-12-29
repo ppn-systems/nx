@@ -18,6 +18,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Views.Customers;
@@ -257,6 +258,72 @@ public sealed class CustomerBookHeadlessTests
         Press(window, Find<Button>(panel, "BookClearButton"));
 
         Assert.False(Find<TextBlock>(view, "BookFilterCount").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ScrollingBackToTheTop_ReadsAListThatLostARow() => this.ShowAsync(1280, async (vm, window, view) =>
+    {
+        List<CustomerBookRow> first = [.. Enumerable.Range(0, 40).Select(static i => Row(Guid.CreateVersion7(), $"K{i:00}"))];
+        CustomerBookRow gone = Row(Guid.CreateVersion7(), "Đi");
+        CustomerBookKey next = new(first[^1].ContactId, 1, "K39");
+        bool moved = false;
+        this._book.Page = (_, after) => after is null
+            ? new(OpStatus.Ok, first, next, 41)
+            : new(OpStatus.Ok, moved ? [] : [gone], null);
+        vm.CustomerBook.RetryCommand.Execute(null);
+        vm.CustomerBook.LoadMoreCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        ScrollViewer scroll = Find<ListBox>(view, "BookRows").GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.Offset = new Vector(0, 600);
+        Dispatcher.UIThread.RunJobs();
+        moved = true;
+        this._care.PushDeal(new(Guid.CreateVersion7(), gone.ContactId, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Won, DealLostReason.None, s_now, 2));
+        Dispatcher.UIThread.RunJobs();
+        this._book.Requests.Clear();
+
+        scroll.Offset = new Vector(0, 300);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(this._book.Requests);
+
+        scroll.Offset = default;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(this._book.Requests[0].After);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task RefusedValuesAndABackwardsRange_AreWrittenAtTheirFields() => this.ShowAsync(1280, async (vm, window, view) =>
+    {
+        Press(window, Find<Button>(view, "BookAddButton"));
+        Press(window, Find<Button>(view, "CustomerAddMore"));
+        vm.CustomerBook.Add.Name = "Mai";
+        vm.CustomerBook.Add.Phone = "12";
+        vm.CustomerBook.Add.Details.Email = "mai";
+        vm.CustomerBook.Add.Details.Day = 3;
+        Dispatcher.UIThread.RunJobs();
+        Press(window, Find<Button>(view, "CustomerAddSave"));
+
+        string[] errors = ["CustomerAddPhoneError", "DetailsEmailError", "DetailsBirthdayError"];
+        foreach (string name in errors)
+        {
+            TextBlock said = Find<TextBlock>(view, name);
+            Assert.True(said.IsEffectivelyVisible, name);
+            Assert.NotEmpty(said.Text!);
+        }
+
+        vm.CustomerBook.Add.CloseCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Button filter = Find<Button>(view, "BookFilterButton");
+        Press(window, filter);
+        Control panel = (Control)((Flyout)filter.Flyout!).Content!;
+        Press(window, Find<ItemsControl>(panel, "BookDateChoices").GetVisualDescendants().OfType<Button>().Last());
+        Find<CalendarDatePicker>(panel, "BookFromDate").SelectedDate = new DateTime(2026, 12, 10);
+        Find<CalendarDatePicker>(panel, "BookToDate").SelectedDate = new DateTime(2026, 12, 5);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(Find<TextBlock>(panel, "BookRangeNotice").IsEffectivelyVisible);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 

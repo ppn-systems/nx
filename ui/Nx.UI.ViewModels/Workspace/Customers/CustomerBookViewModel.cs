@@ -73,6 +73,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _open;
     private bool _locked;
     private bool _withheld;
+
+    // Whether the member saw every customer when the rows were read; a change makes them another member's answer.
+    private bool _seesAll;
+    private int _rights;
+
+    // A row was taken out because it moved out of the pages that were read again.
+    private bool _stale;
     private bool _disposed;
     private OpStatus? _failure;
     private CancellationTokenSource? _typingTimer;
@@ -102,6 +109,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _navigation = navigation;
         _stages = stages;
         _permissions = permissions;
+        _seesAll = permissions().CanAssign;
         _list = list;
         _room = room;
         _requestAvatar = requestAvatar;
@@ -241,6 +249,48 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         this.OnPropertyChanged(nameof(this.CanAdd));
         this.Follow();
         this.OnFilterRightsChanged();
+        this.OnAssignRightChanged();
+    }
+
+    // Without the right to hand out, the server shows a member only their own customers. What was read before goes,
+    // whether or not the view is on screen.
+    private void OnAssignRightChanged()
+    {
+        bool all = _permissions().CanAssign;
+        if (all == _seesAll)
+        {
+            return;
+        }
+
+        _seesAll = all;
+        _rights++;
+        if (!all)
+        {
+            this.Add.Close();
+            _ = this.CloseRecordNotSeenAsync();
+        }
+
+        this.StartOver();
+    }
+
+    // The server says whether the customer of the open record is still the member's to see; without its word it closes.
+    private async Task CloseRecordNotSeenAsync()
+    {
+        Guid contact = _list.Record.ContactId;
+        if (contact == Guid.Empty || _book is null)
+        {
+            return;
+        }
+
+        CustomerDetailsAnswer answer = await SaveCall
+            .RunAsync(() => _book.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
+            .ConfigureAwait(true);
+
+        // A group has no details, and the server says so only to who may see it.
+        if (_list.Record.ContactId == contact && !_permissions().CanAssign && answer.Status is not (OpStatus.Ok or OpStatus.Invalid))
+        {
+            _list.Record.Close();
+        }
     }
 
     /// <summary>The connection came back: pushes may have been missed.</summary>
@@ -396,12 +446,14 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         Guid conversation = Guid.Empty;
         if (phone.Length > 0 && _book is not null)
         {
+            int rights = _rights;
+            string searched = CustomerInputRules.SearchedPhone(phone);
             CustomerBookPage found = await SaveCall
                 .RunAsync(
-                    () => _book.LoadPageAsync(new CustomerBookRequest { Text = phone }, null),
+                    () => _book.LoadPageAsync(new CustomerBookRequest { Text = searched }, null),
                     new CustomerBookPage(OpStatus.Unavailable, [], null))
                 .ConfigureAwait(true);
-            if (!this.IsWanted)
+            if (!this.IsWanted || rights != _rights)
             {
                 return;
             }
@@ -506,6 +558,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _failure = null;
         _reading = false;
         _loadingMore = false;
+        _stale = false;
     }
 
     // Another question: the rows of the old one go at once, and their answers never land.
@@ -609,6 +662,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         _failure = null;
         _loaded = true;
+        _stale = false;
         _next = page.Next;
         _total = total;
         _totalIsMore = more;
@@ -982,36 +1036,111 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        List<CustomerBookKey?> pages = [.. _dirty.Where(_byContact.ContainsKey).Select(id => _byContact[id].Page).Distinct()];
+        List<Guid> changed = [.. _dirty.Where(_byContact.ContainsKey)];
         _dirty.Clear();
-        if (pages.Count == 0)
+        if (changed.Count == 0)
         {
             return;
         }
 
+        List<CustomerBookKey?> pages = [.. changed.Select(id => _byContact[id].Page).Distinct()];
         _rereadAt = _time.GetUtcNow();
         _rereadWait = s_rereadGap * pages.Count;
         int generation = _generation;
+        HashSet<Guid> found = [];
+        CustomerBookPage? first = null;
         foreach (CustomerBookKey? after in pages)
         {
-            long since = _pushSequence;
-            CustomerBookPage page = await this.ReadAsync(after).ConfigureAwait(true);
-            if (generation != _generation || page.Status != OpStatus.Ok)
+            if (await this.RereadPageAsync(after, generation, found).ConfigureAwait(true) is not { } page)
             {
                 return;
             }
 
-            foreach (CustomerBookRow data in page.Customers)
+            first = after is null ? page : first;
+        }
+
+        List<Guid> moved = [.. changed.Where(id => !found.Contains(id) && _byContact.ContainsKey(id))];
+        if (moved.Count == 0)
+        {
+            return;
+        }
+
+        // A new message or a won deal takes a customer to the front; the first page is read once, and no further.
+        if (first is null)
+        {
+            _rereadWait += s_rereadGap;
+            first = await this.RereadPageAsync(null, generation, found).ConfigureAwait(true);
+            if (first is null)
             {
-                if (_byContact.TryGetValue(data.ContactId, out CustomerBookRowViewModel? row))
-                {
-                    _ = this.Take(data, row.Page, since);
-                }
+                return;
+            }
+        }
+
+        this.Place(moved, first);
+    }
+
+    // Reads one page again and updates the rows it holds; null when the answer no longer counts.
+    private async Task<CustomerBookPage?> RereadPageAsync(CustomerBookKey? after, int generation, HashSet<Guid> found)
+    {
+        long since = _pushSequence;
+        CustomerBookPage page = await this.ReadAsync(after).ConfigureAwait(true);
+        if (generation != _generation || page.Status != OpStatus.Ok)
+        {
+            return null;
+        }
+
+        foreach (CustomerBookRow data in page.Customers)
+        {
+            _ = found.Add(data.ContactId);
+            if (_byContact.TryGetValue(data.ContactId, out CustomerBookRowViewModel? row))
+            {
+                _ = this.Take(data, row.Page, since);
+            }
+        }
+
+        this.AskNames();
+        return page;
+    }
+
+    // Puts each where the first page has it. One that is in no page read leaves the list, which is then read again when
+    // the member is back at the top; it is still counted, since the server may hold it further down.
+    private void Place(IReadOnlyList<Guid> moved, CustomerBookPage first)
+    {
+        List<Guid> listed = [.. first.Customers.Select(static c => c.ContactId)];
+        List<CustomerBookRowViewModel> rows = [.. this.Rows];
+        foreach (Guid id in moved.OrderBy(listed.IndexOf))
+        {
+            if (!_byContact.TryGetValue(id, out CustomerBookRowViewModel? row))
+            {
+                continue;
             }
 
-            this.AskNames();
+            _ = rows.Remove(row);
+            int at = listed.IndexOf(id);
+            if (at < 0)
+            {
+                _ = _byContact.Remove(id);
+                _stale = true;
+                continue;
+            }
+
+            row.Page = null;
+            int before = -1;
+            for (int i = at - 1; i >= 0 && before < 0; i--)
+            {
+                before = rows.FindIndex(r => r.ContactId == listed[i]);
+            }
+
+            rows.Insert(before + 1, row);
         }
+
+        this.Rows.SynchronizeTo(rows);
+        this.ShowState();
     }
+
+    /// <summary>The list was scrolled back to its top.</summary>
+    [RelayCommand]
+    private Task TopReachedAsync() => _open && _stale && !_reading ? this.RefreshAsync(asMany: true) : Task.CompletedTask;
 
     private void OnListChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1053,6 +1182,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void OnLocaleChanged()
     {
         this.ShowFilterChoices();
+        this.ShowRangeNotice();
         this.ShowAll();
         this.ShowState();
         this.Add.ShowTexts();

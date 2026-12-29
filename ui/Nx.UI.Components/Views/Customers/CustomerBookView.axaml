@@ -225,6 +225,8 @@
                                                                     SelectedDate="{Binding CustomerBook.ToDate, Mode=TwoWay}"
                                                                     AutomationProperties.Name="{Binding CustomerBook.ToText}" />
                                             </Grid>
+                                            <TextBlock x:Name="BookRangeNotice" Text="{Binding CustomerBook.RangeNotice}" IsVisible="{Binding CustomerBook.HasRangeNotice}" AutomationProperties.LiveSetting="Polite"
+                                                       TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.Danger}" />
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Classes="title" Text="{Binding CustomerBook.OrderTitle}" />

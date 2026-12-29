@@ -45,6 +45,8 @@
                     <TextBox x:Name="CustomerAddPhone" VerticalContentAlignment="Center" Text="{Binding CustomerBook.Add.Phone, Mode=TwoWay}"
                              MaxLength="{x:Static composer:ComposerLimits.PhoneNumber}" TextInputOptions.ContentType="Digits"
                              AutomationProperties.Name="{Binding CustomerBook.Add.PhoneLabel}" />
+                    <TextBlock x:Name="CustomerAddPhoneError" Text="{Binding CustomerBook.Add.PhoneError}" IsVisible="{Binding CustomerBook.Add.HasPhoneError}" AutomationProperties.LiveSetting="Polite"
+                               TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.Danger}" />
                     <Button x:Name="CustomerAddMore" Classes="quiet" Background="Transparent" Foreground="{DynamicResource Nx.Accent}"
                             HorizontalAlignment="Left" IsVisible="{Binding !CustomerBook.Add.IsMoreShown}"
                             Command="{Binding CustomerBook.Add.ShowMoreCommand}" Content="{Binding CustomerBook.Add.MoreText}"

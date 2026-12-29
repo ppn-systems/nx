@@ -551,6 +551,215 @@ public sealed class CustomerBookViewModelTests
         await UntilAsync(() => this._book.Requests.Count == 4).ConfigureAwait(true);
     });
 
+    private static readonly string[] s_all = [OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign];
+
+    [Fact]
+    public Task LosingTheAssignRight_DropsWhatWasRead_AndReadsAgain() => this.RunAsync(
+        vm =>
+        {
+            this.Show(vm);
+            TaskCompletionSource hold = new();
+            this._book.HoldPage = hold;
+            vm.CustomerBook.RetryCommand.Execute(null);
+            _ = this._book.Customers.RemoveAll(static c => c.ContactId == s_minh);
+            this._book.Requests.Clear();
+
+            this.Grant(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+
+            _ = Assert.Single(this._book.Requests);
+            Assert.Equal(["Lan"], Names(vm));
+            Assert.Equal("1 khách", vm.CustomerBook.CountText);
+
+            // The read of before still holds both.
+            hold.SetResult();
+            Assert.Equal(["Lan"], Names(vm));
+            return Task.CompletedTask;
+        },
+        s_all);
+
+    [Fact]
+    public Task LosingTheAssignRight_AlsoEmptiesABookThatIsNotOnScreen() => this.RunAsync(
+        vm =>
+        {
+            this.Show(vm);
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
+            this._book.Requests.Clear();
+
+            this.Grant(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+
+            Assert.Empty(vm.CustomerBook.Rows);
+            Assert.Equal(string.Empty, vm.CustomerBook.CountText);
+            Assert.Empty(this._book.Requests);
+            return Task.CompletedTask;
+        },
+        s_all);
+
+    [Theory]
+    [InlineData(OpStatus.NotFound, false)]
+    [InlineData(OpStatus.Unavailable, false)]
+    [InlineData(OpStatus.Ok, true)]
+    [InlineData(OpStatus.Invalid, true)]
+    public Task LosingTheAssignRight_ClosesARecordThatIsNotTheMembers(OpStatus seen, bool stays) => this.RunAsync(
+        vm =>
+        {
+            this.Show(vm);
+            vm.CustomerBook.OpenCommand.Execute(vm.CustomerBook.Rows[1]);
+            this._book.Details = new(seen, this._book.Details.Details);
+
+            this.Grant(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+
+            Assert.Equal(stays, vm.Customers.Record.IsOpen);
+            return Task.CompletedTask;
+        },
+        s_all);
+
+    [Fact]
+    public Task ACustomerThatMovedToTheFront_IsUpdatedAndMovedFromTheFirstPage() => this.RunAsync(async vm =>
+    {
+        CustomerBookRow tu = Lan with { ContactId = Guid.CreateVersion7(), Name = "Tú", ConversationId = Guid.Empty };
+        CustomerBookKey next = new(tu.ContactId, 1, "Tú");
+        bool moved = false;
+        this._book.Page = (_, after) => after is null
+            ? new(OpStatus.Ok, moved ? [Minh with { TimesBought = 5 }, Lan, tu] : [Lan, tu], next, 3)
+            : new(OpStatus.Ok, moved ? [] : [Minh], null);
+        this.Show(vm);
+        await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+        this._book.Requests.Clear();
+        moved = true;
+
+        this._care.PushDeal(Won(s_minh));
+
+        // Its old page, then the first one, and no more.
+        Assert.Equal([next, null], this._book.Requests.Select(static r => r.After));
+        Assert.Equal(["Minh", "Lan", "Tú"], Names(vm));
+        Assert.Equal("5 lần", vm.CustomerBook.Rows[0].BoughtText);
+        Assert.Equal("3 khách", vm.CustomerBook.CountText);
+    });
+
+    [Fact]
+    public Task ACustomerInNeitherPage_LeavesTheList_WhichIsReadAgainAtTheTop() => this.RunAsync(async vm =>
+    {
+        CustomerBookKey next = new(ChannelVmFixture.Contact, 1, "Lan");
+        bool moved = false;
+        this._book.Page = (_, after) => after is null
+            ? new(OpStatus.Ok, [Lan], next, 2)
+            : new(OpStatus.Ok, moved ? [] : [Minh], null);
+        this.Show(vm);
+        await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.CustomerBook.TopReachedCommand.ExecuteAsync(null).ConfigureAwait(true);
+        this._book.Requests.Clear();
+        moved = true;
+
+        this._care.PushDeal(Won(s_minh));
+
+        Assert.Equal(["Lan"], Names(vm));
+        Assert.Equal("2 khách", vm.CustomerBook.CountText);
+        Assert.Equal(2, this._book.Requests.Count);
+
+        await vm.CustomerBook.TopReachedCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.Equal(3, this._book.Requests.Count);
+        await vm.CustomerBook.TopReachedCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.Equal(3, this._book.Requests.Count);
+    });
+
+    [Theory]
+    [InlineData("84 900 000 567")]
+    [InlineData("84900000567")]
+    [InlineData("+84 900.000.567")]
+    public Task TheHolderOfANumberTypedWith84_IsLookedUpWith0(string typed) => this.RunAsync(async vm =>
+    {
+        this.Show(vm);
+        this._book.AddAnswer = new(OpStatus.Conflict, ChannelVmFixture.Contact);
+        vm.CustomerBook.OpenAddCommand.Execute(null);
+        vm.CustomerBook.Add.Name = "Mai";
+        vm.CustomerBook.Add.Phone = typed;
+        await vm.CustomerBook.Add.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        this._book.Requests.Clear();
+
+        await vm.CustomerBook.Add.OpenHolderCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal("0900000567", this._book.Requests[0].Request.Text);
+    });
+
+    [Fact]
+    public Task ARangeThatRunsBackwards_IsSaidAndNotAsked() => this.RunAsync(vm =>
+    {
+        this.Show(vm);
+        Choose(vm.CustomerBook.DateChoices, "Chọn ngày");
+        vm.CustomerBook.FromDate = new DateTime(2026, 12, 10);
+        this._book.Requests.Clear();
+
+        vm.CustomerBook.ToDate = new DateTime(2026, 12, 5);
+
+        Assert.Empty(this._book.Requests);
+        Assert.Equal("Ngày cuối trước ngày đầu", vm.CustomerBook.RangeNotice);
+
+        // Another choice asks with the last range that could be asked.
+        vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);
+        Assert.Equal(0, this.Asked.AddedToUnixMs);
+        Assert.NotEqual(0, this.Asked.AddedFromUnixMs);
+
+        vm.CustomerBook.ToDate = new DateTime(2026, 12, 15);
+
+        Assert.False(vm.CustomerBook.HasRangeNotice);
+        Assert.NotEqual(0, this.Asked.AddedToUnixMs);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("123", "mai@example.com", "Số điện thoại chưa đúng", "")]
+    [InlineData("0900000321x", "", "Số điện thoại chưa đúng", "")]
+    [InlineData("+0900000321", "", "Số điện thoại chưa đúng", "")]
+    [InlineData("0900000321", "mai", "", "Email chưa đúng")]
+    [InlineData("", "a@b@c", "", "Email chưa đúng")]
+    public Task ARefusedValue_IsSaidAtItsField_AndNotSent(string phone, string email, string phoneError, string emailError) => this.RunAsync(async vm =>
+    {
+        this.Show(vm);
+        vm.CustomerBook.OpenAddCommand.Execute(null);
+        vm.CustomerBook.Add.Name = "Mai";
+        (vm.CustomerBook.Add.Phone, vm.CustomerBook.Add.Details.Email) = (phone, email);
+
+        await vm.CustomerBook.Add.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Empty(this._book.Added);
+        Assert.Equal((phoneError, emailError), (vm.CustomerBook.Add.PhoneError, vm.CustomerBook.Add.Details.EmailError));
+        Assert.False(vm.CustomerBook.Add.HasMessage);
+    });
+
+    [Theory]
+    [InlineData("84900000321")]
+    [InlineData("(090) 000-03.21")]
+    [InlineData("+1 202 555 0100")]
+    public Task APhoneTheServerTakes_IsSent(string phone) => this.RunAsync(async vm =>
+    {
+        this.Show(vm);
+        vm.CustomerBook.OpenAddCommand.Execute(null);
+        vm.CustomerBook.Add.Name = "Mai";
+        vm.CustomerBook.Add.Phone = phone;
+
+        await vm.CustomerBook.Add.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(phone, Assert.Single(this._book.Added).Phone);
+    });
+
+    [Fact]
+    public Task ARefusedEmailInTheRecord_IsSaidAtItsField_AndNotSaved() => this.RunAsync(async vm =>
+    {
+        this.Show(vm);
+        vm.CustomerBook.OpenCommand.Execute(vm.CustomerBook.Rows[0]);
+        vm.RecordDetails.EditCommand.Execute(null);
+        vm.RecordDetails.Form.Email = "lan";
+
+        await vm.RecordDetails.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Empty(this._book.Saved);
+        Assert.Equal("Email chưa đúng", vm.RecordDetails.Form.EmailError);
+        Assert.True(vm.RecordDetails.IsEditing);
+    });
+
+    private static CustomerDeal Won(Guid contact)
+        => new(Guid.CreateVersion7(), contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Won, DealLostReason.None, s_now, 2);
+
     [Fact]
     public Task AConversationThatMovedToAnotherCustomer_TakesTheOldRowAway() => this.RunAsync(vm =>
     {
@@ -711,7 +920,11 @@ public sealed class CustomerBookViewModelTests
         await vm.CustomerBook.Add.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Empty(this._book.Added);
-        Assert.Equal("Ngày sinh chưa đúng", vm.CustomerBook.Add.Message);
+        Assert.Equal("Ngày sinh chưa đúng", vm.CustomerBook.Add.Details.BirthdayError);
+
+        vm.CustomerBook.Add.Details.Day = null;
+
+        Assert.False(vm.CustomerBook.Add.Details.HasBirthdayError);
     });
 
     [Fact]

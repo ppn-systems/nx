@@ -3672,6 +3672,15 @@
   <data name="BookToDate" xml:space="preserve">
     <value>To</value>
   </data>
+  <data name="BookRangeBackwards" xml:space="preserve">
+    <value>The last day is before the first</value>
+  </data>
+  <data name="BookPhoneWrong" xml:space="preserve">
+    <value>Check the phone number</value>
+  </data>
+  <data name="DetailsEmailWrong" xml:space="preserve">
+    <value>Check the email</value>
+  </data>
   <data name="BookClear" xml:space="preserve">
     <value>Clear filters</value>
   </data>

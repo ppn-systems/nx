@@ -98,6 +98,15 @@ public partial class CustomerBookView : UserControl
 
         // The next page is asked for at the end.
         _ = scroll?.SetValue(ScrollEndBehavior.CommandProperty, new RelayCommand(() => this.Book?.LoadMoreCommand.Execute(null)));
+        scroll?.ScrollChanged += this.OnListScrolled;
+    }
+
+    private void OnListScrolled(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.OffsetDelta.Y < 0 && sender is ScrollViewer { Offset.Y: <= 0 })
+        {
+            this.Book?.TopReachedCommand.Execute(null);
+        }
     }
 
     private void OnTapped(object? sender, TappedEventArgs e)

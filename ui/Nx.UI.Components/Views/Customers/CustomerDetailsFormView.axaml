@@ -57,9 +57,13 @@
                 </ComboBox.ItemTemplate>
             </ComboBox>
         </Grid>
+        <TextBlock x:Name="DetailsBirthdayError" Text="{Binding BirthdayError}" IsVisible="{Binding HasBirthdayError}" AutomationProperties.LiveSetting="Polite"
+                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.Danger}" />
         <TextBlock Text="{Binding EmailLabel}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
         <TextBox x:Name="DetailsEmailBox" VerticalContentAlignment="Center" Text="{Binding Email, Mode=TwoWay}" AutomationProperties.Name="{Binding EmailLabel}"
                  MaxLength="{x:Static customers:CustomerDetailsForm.MaxEmailLength}" />
+        <TextBlock x:Name="DetailsEmailError" Text="{Binding EmailError}" IsVisible="{Binding HasEmailError}" AutomationProperties.LiveSetting="Polite"
+                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.Danger}" />
         <TextBlock Text="{Binding GenderLabel}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
         <ItemsControl x:Name="DetailsGenders" ItemsSource="{Binding Genders}">
             <ItemsControl.ItemsPanel>

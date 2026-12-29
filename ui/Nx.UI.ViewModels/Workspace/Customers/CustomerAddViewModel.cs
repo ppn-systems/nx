@@ -55,6 +55,16 @@ public sealed partial class CustomerAddViewModel : ObservableObject
     [ObservableProperty]
     public partial string Phone { get; set; } = string.Empty;
 
+    /// <summary>Said at the phone when it cannot be kept; empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPhoneError))]
+    public partial string PhoneError { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="PhoneError"/> is shown.</summary>
+    public bool HasPhoneError => this.PhoneError.Length > 0;
+
+    partial void OnPhoneChanged(string value) => this.PhoneError = string.Empty;
+
     /// <summary>True while the add is under way.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -127,9 +137,10 @@ public sealed partial class CustomerAddViewModel : ObservableObject
         }
 
         this.ClearMessage();
-        if (!this.Details.HasValidBirthday)
+        bool details = this.Details.Check();
+        this.PhoneError = CustomerInputRules.IsPhone(this.Phone) ? string.Empty : _loc.Get("BookPhoneWrong");
+        if (!details || this.HasPhoneError)
         {
-            this.Say("BookAddBirthday");
             return;
         }
 
@@ -194,6 +205,11 @@ public sealed partial class CustomerAddViewModel : ObservableObject
     internal void ShowTexts()
     {
         this.Details.ShowTexts();
+        if (this.HasPhoneError)
+        {
+            this.PhoneError = _loc.Get("BookPhoneWrong");
+        }
+
         if (_messageKey.Length > 0)
         {
             this.Message = _loc.Get(_messageKey);

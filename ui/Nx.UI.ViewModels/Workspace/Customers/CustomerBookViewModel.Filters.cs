@@ -113,6 +113,18 @@ public sealed partial class CustomerBookViewModel
     [ObservableProperty]
     public partial DateTime? ToDate { get; set; }
 
+    // The days the question is asked with: a range that runs backwards is not taken.
+    private DateTime? _firstDay;
+    private DateTime? _lastDay;
+
+    /// <summary>Said at the two days when the last is before the first; empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRangeNotice))]
+    public partial string RangeNotice { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="RangeNotice"/> is shown.</summary>
+    public bool HasRangeNotice => this.RangeNotice.Length > 0;
+
     /// <summary>The word said when one tag or account too many was tapped.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLimitNotice))]
@@ -207,7 +219,7 @@ public sealed partial class CustomerBookViewModel
     /// <summary>Text of the button that drops the filters.</summary>
     public string ClearText => _loc.Get("BookClear");
 
-    private bool HasDates => _dates != Dates.Any && (_dates != Dates.Range || this.FromDate is not null || this.ToDate is not null);
+    private bool HasDates => _dates != Dates.Any && (_dates != Dates.Range || _firstDay is not null || _lastDay is not null);
 
     /// <summary>The question the filters, the order and the search ask.</summary>
     internal CustomerBookRequest BuildRequest()
@@ -241,7 +253,7 @@ public sealed partial class CustomerBookViewModel
             Dates.Today => (Start(today), Start(today.AddDays(1))),
             Dates.Week => (Start(today.AddDays(-6)), Start(today.AddDays(1))),
             Dates.Month => (Start(today.AddDays(-29)), Start(today.AddDays(1))),
-            Dates.Range => (this.FromDate is { } first ? Start(first) : 0, this.ToDate is { } last ? Start(last.AddDays(1)) : 0),
+            Dates.Range => (_firstDay is { } first ? Start(first) : 0, _lastDay is { } last ? Start(last.AddDays(1)) : 0),
             Dates.Any or _ => (0, 0),
         };
     }
@@ -452,11 +464,21 @@ public sealed partial class CustomerBookViewModel
 
     private void OnRangeChanged()
     {
+        this.ShowRangeNotice();
+        if (this.HasRangeNotice)
+        {
+            return;
+        }
+
+        (_firstDay, _lastDay) = (this.FromDate, this.ToDate);
         if (_dates == Dates.Range)
         {
             this.OnChoiceChanged();
         }
     }
+
+    private void ShowRangeNotice()
+        => this.RangeNotice = this.FromDate > this.ToDate ? _loc.Get("BookRangeBackwards") : string.Empty;
 
     private CustomerBookChoiceViewModel Choice(Action choose, string text, bool selected, Guid id = default, uint color = 0)
         => new(choose, id, color) { Text = text, IsSelected = selected };

@@ -3672,6 +3672,15 @@
   <data name="BookToDate" xml:space="preserve">
     <value>Đến ngày</value>
   </data>
+  <data name="BookRangeBackwards" xml:space="preserve">
+    <value>Ngày cuối trước ngày đầu</value>
+  </data>
+  <data name="BookPhoneWrong" xml:space="preserve">
+    <value>Số điện thoại chưa đúng</value>
+  </data>
+  <data name="DetailsEmailWrong" xml:space="preserve">
+    <value>Email chưa đúng</value>
+  </data>
   <data name="BookClear" xml:space="preserve">
     <value>Xóa lọc</value>
   </data>
