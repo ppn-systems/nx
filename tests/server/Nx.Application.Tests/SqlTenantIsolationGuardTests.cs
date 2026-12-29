@@ -342,11 +342,6 @@ public sealed partial class SqlTenantIsolationGuardTests
         }
     }
 
-    // The join to omni_routing_settings also names c.organization_id, so only the WHERE predicate binds the sweep to one organization.
-    [Fact]
-    public void ListEscalationCandidates_FiltersConversationsByTheCallersOrganization()
-        => Assert.Contains("WHERE c.organization_id = $1", RoutingSql.ListEscalationCandidates, StringComparison.Ordinal);
-
     [Fact]
     public void OmniRoutingStatements_AreScopedByOrganizationAndNotAllowlistedExceptTheLockKey()
     {
@@ -368,10 +363,8 @@ public sealed partial class SqlTenantIsolationGuardTests
             nameof(RoutingSql.GetLoads),
             nameof(RoutingSql.LockConversationForRouting),
             nameof(RoutingSql.AssignConversation),
-            nameof(RoutingSql.AddEscalationAssignee),
             nameof(RoutingSql.ListQueuedConversations),
             nameof(RoutingSql.ListAutoRoutedAccounts),
-            nameof(RoutingSql.ListEscalationCandidates),
         ];
 
         foreach (string name in routingStatements)

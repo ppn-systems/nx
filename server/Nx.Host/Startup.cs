@@ -56,6 +56,7 @@ internal static class Startup
         ICareReportService? careReportService = null,
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
         ILocalDataKeyShareService? localDataKeyShareService = null,
+        Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -86,7 +87,8 @@ internal static class Startup
             collaborators.FollowUps,
             collaborators.Catalogs,
             collaborators.Routing,
-            collaborators.ChannelAccounts);
+            collaborators.ChannelAccounts,
+            collaborators.Deals);
         omniNotifiersCreated?.Invoke(notifiers);
 
         IdentityServices? identityServices = null;
@@ -106,6 +108,7 @@ internal static class Startup
             ? omniRoutingFactory(notifiers, new ConnectionRegistryAgentPresence(registry))
             : null;
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
+        IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
@@ -125,6 +128,7 @@ internal static class Startup
             CareReports = careReportService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
+            OmnichannelDeals = omniDealService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelInbox = omniInboxService,
             OmnichannelFollowUps = omniFollowUpService,

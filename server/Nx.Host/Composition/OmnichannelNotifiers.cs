@@ -12,10 +12,12 @@ namespace Nx.Host.Composition;
 /// <param name="Catalogs">Tag and quick-reply catalogs.</param>
 /// <param name="Routing">Routing settings and agent availability.</param>
 /// <param name="ChannelAccounts">Channel accounts.</param>
+/// <param name="Deals">Deals and their steps.</param>
 internal sealed record OmnichannelNotifiers(
     IConversationRealtimeNotifier Conversations,
     IContactRealtimeNotifier Contacts,
     IFollowUpRealtimeNotifier FollowUps,
     ICatalogRealtimeNotifier Catalogs,
     IRoutingRealtimeNotifier Routing,
-    IChannelAccountRealtimeNotifier ChannelAccounts);
+    IChannelAccountRealtimeNotifier ChannelAccounts,
+    IDealRealtimeNotifier Deals);

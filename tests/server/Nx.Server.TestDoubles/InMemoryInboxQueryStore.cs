@@ -284,7 +284,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         (bool changed, Nx.Domain.Omnichannel.FollowUps.FollowUpRecord? open) = _followUps?.Merge(organizationId, target.Id, [.. roots]) ?? (false, null);
         // As the real store: the survivor is read after the move.
         ContactProfile? survivor = await this.GetContactAsync(organizationId, target.Id, ct).ConfigureAwait(false);
-        return new MergeContactsOutcome(OpStatus.Ok, survivor, moved, [.. roots], changed, open);
+        return new MergeContactsOutcome(OpStatus.Ok, survivor, moved, [.. roots], FollowUpsChanged: changed, OpenFollowUp: open);
     }
 
     private async Task<bool> HasGroupConversationAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct)

@@ -209,6 +209,24 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListOverseeRooms_MarksADeletedChannel_NotALiveOrAClosedOne()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsd", 3).ConfigureAwait(true);
+        RoomId live = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        RoomId deleted = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        RoomId closed = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET archived_at = now() WHERE organization_id = '{organization.Value}' AND id = '{deleted.Value}'").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET closed_at = now() WHERE organization_id = '{organization.Value}' AND id = '{closed.Value}'").ConfigureAwait(true);
+
+        (_, IReadOnlyList<OverseeRoomRecord> rooms) = await _store
+            .ListOverseeRoomsAsync(organization, members[0], RoomId.Empty, 10, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(
+            new Dictionary<RoomId, bool> { [live] = false, [deleted] = true, [closed] = false },
+            rooms.ToDictionary(static r => r.RoomId, static r => r.IsDeleted));
+    }
+
+    [Fact]
     public async Task OverseeRead_LeavesRoomMemberAndMessageTablesUnchanged()
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsu", 3).ConfigureAwait(true);

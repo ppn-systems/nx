@@ -97,7 +97,8 @@ internal sealed class OverseeSocketClient : IOverseeSocketClient
                 wire.Name ?? string.Empty,
                 wire.Topic ?? string.Empty,
                 wire.LastSeq,
-                wire.MemberCount);
+                wire.MemberCount,
+                wire.IsDeleted);
         }
 
         return snapshots;

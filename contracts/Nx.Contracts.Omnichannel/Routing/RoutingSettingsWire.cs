@@ -14,9 +14,6 @@ namespace Nx.Contracts.Omnichannel.Routing;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class RoutingSettingsWire
 {
-    /// <summary>Wire-level bound for <see cref="WorkingDays"/>; must equal <c>RoutingSettingsRules.MaxWorkingDays</c>.</summary>
-    public const int MaxWorkingDays = 28;
-
     /// <summary>Wire-level bound for <see cref="Agents"/>; must equal <c>RoutingSettingsRules.MaxAgents</c>.</summary>
     public const int MaxAgents = 200;
 
@@ -55,51 +52,14 @@ public sealed partial class RoutingSettingsWire
     [SerializeOrder(7)]
     public bool KeepReturningCustomerAgent { get; set; }
 
-    /// <summary>Minutes unread before escalating; <c>0</c> off.</summary>
-    [SerializeOrder(8)]
-    public int EscalateUnreadAfterMinutes { get; set; }
-
-    /// <summary>Maximum extra agents added by escalation.</summary>
-    [SerializeOrder(9)]
-    public int EscalationMaxExtraAgents { get; set; }
-
-    /// <summary>Whether working hours apply.</summary>
-    [SerializeOrder(10)]
-    public bool UseWorkingHours { get; set; }
-
-    /// <summary>UTC offset of working hours in minutes.</summary>
-    [SerializeOrder(11)]
-    public short UtcOffsetMinutes { get; set; }
-
-    /// <summary>Working hours per weekday.</summary>
-    [SerializeOrder(12)]
-    public WorkingDayWire[] WorkingDays { get; set; } = [];
-
-    /// <summary>Behaviour outside working hours.</summary>
-    [SerializeOrder(13)]
-    public OffHoursPolicy OffHoursPolicy { get; set; }
-
     /// <summary>Routing pool.</summary>
-    [SerializeOrder(14)]
+    [SerializeOrder(8)]
     public RoutingAgentWire[] Agents { get; set; } = [];
 
     /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>
     /// <returns>Whether this instance is within bounds.</returns>
     public bool IsWithinBounds()
     {
-        if (!WireBounds.Within(this.WorkingDays, MaxWorkingDays))
-        {
-            return false;
-        }
-
-        for (int i = 0; i < this.WorkingDays.Length; i++)
-        {
-            if (this.WorkingDays[i] is null)
-            {
-                return false;
-            }
-        }
-
         if (!WireBounds.Within(this.Agents, MaxAgents))
         {
             return false;

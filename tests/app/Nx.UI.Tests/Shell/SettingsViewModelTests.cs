@@ -1070,6 +1070,8 @@ public sealed class SettingsViewModelTests
 
         public IAgentAvailabilityClient? AgentAvailabilityClient => _inner.AgentAvailabilityClient;
 
+        public void CloseOverseeRooms() => _inner.CloseOverseeRooms();
+
         public Task<(OpStatus Status, bool HasMore, System.Collections.Generic.IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
             Guid afterRoomId,
             int limit = 50,

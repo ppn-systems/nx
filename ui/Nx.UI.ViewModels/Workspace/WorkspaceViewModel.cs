@@ -289,6 +289,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Room.RoomActions,
             () => this.NewDirectChatModal.IsOpen = false);
         this.WireDangerConfirmation();
+        this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
@@ -489,6 +490,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void OnConversationListRefreshed()
     {
+        this.Oversee.IsOpen = _cache.Rooms.Any(static r => r.IsOverseeReadOnly);
+
         // Every way a room goes ends here; the viewer of that room closes, whichever room is shown.
         this.MessageTimeline.RefreshPhotoViewer();
 
@@ -550,9 +553,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    private void ForgetOverseeListing() => this.Oversee.Forget();
-    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
-
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>
     [ObservableProperty]
     public partial bool IsReconnecting { get; set; }
@@ -569,7 +569,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private static string ServerName(string hostKey)
         => hostKey.EndsWith(":443", StringComparison.Ordinal) ? hostKey[..^4] : hostKey;
 
-    private void OnServerKeyLocaleChanged() => this.OnPropertyChanged(nameof(this.ServerKeyChangedMessage));
+    private void OnServerKeyLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.ServerKeyChangedMessage));
+        this.Oversee.NotifyLocaleChanged();
+    }
 
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]
@@ -676,9 +680,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Guid? peer = _cache.FindRoom(this.Room.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
         return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
-
-    /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
-    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, this.ActionBanner);
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact) => _sections.SetCompactLayout(isCompact);

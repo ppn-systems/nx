@@ -12,6 +12,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Deals;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -45,6 +46,7 @@ public sealed class InboxService : IInboxService
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IContactRealtimeNotifier _realtime;
+    private readonly IDealRealtimeNotifier _deals;
     private readonly IFollowUpRealtimeNotifier _followUps;
     private readonly TimeProvider _time;
     private readonly ILogger<InboxService> _logger;
@@ -54,6 +56,7 @@ public sealed class InboxService : IInboxService
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
+        IDealRealtimeNotifier deals,
         IFollowUpRealtimeNotifier followUps,
         TimeProvider time,
         ILogger<InboxService> logger)
@@ -61,6 +64,7 @@ public sealed class InboxService : IInboxService
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(deals);
         ArgumentNullException.ThrowIfNull(followUps);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -68,6 +72,7 @@ public sealed class InboxService : IInboxService
         _inbox = inbox;
         _members = members;
         _realtime = realtime;
+        _deals = deals;
         _followUps = followUps;
         _time = time;
         _logger = logger;
@@ -88,7 +93,7 @@ public sealed class InboxService : IInboxService
         }
 
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (profile is null || !await ContactVisibility.CanSeeAsync(_inbox, context, profile, ct).ConfigureAwait(false))
+        if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
         {
             return new ContactResult(OpStatus.NotFound, null);
         }
@@ -129,7 +134,7 @@ public sealed class InboxService : IInboxService
         }
 
         ContactProfile? existing = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (existing is null || !await ContactVisibility.CanSeeAsync(_inbox, context, existing, ct).ConfigureAwait(false))
+        if (existing is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, existing, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
@@ -176,7 +181,7 @@ public sealed class InboxService : IInboxService
         foreach (Guid contactId in (Guid[])[targetContactId, .. sources])
         {
             ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-            if (profile is null || !await ContactVisibility.CanSeeAsync(_inbox, context, profile, ct).ConfigureAwait(false))
+            if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
             {
                 return OpStatus.NotFound;
             }
@@ -192,6 +197,10 @@ public sealed class InboxService : IInboxService
 
         s_contactsMerged(_logger, context.OrganizationId.Value, survivor.Id, outcome.MergedContactIds.Count, null);
         await this.PublishMergedAsync(context.OrganizationId, survivor, outcome, ct).ConfigureAwait(false);
+        // Every row of the survivor, not only the moved ones: an open deal that moved changes the step they all show.
+        await DealPublishing
+            .PublishAsync(_inbox, _deals, _logger, context.OrganizationId, survivor.Id, outcome.ChangedDeals ?? [], conversationsChanged: true, ct)
+            .ConfigureAwait(false);
         return OpStatus.Ok;
     }
 

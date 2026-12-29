@@ -110,6 +110,7 @@ internal sealed class HostWorkers : IDisposable
             new PostgresNotificationListener(options.PostgresConnectionString, errorObserver: OmnichannelHostLogging.ListenerErrorObserver(loggerFactory.CreateLogger<OmnichannelInboundWorker>(), "inbound")),
             notifiers.Conversations,
             notifiers.Contacts,
+            notifiers.Deals,
             TimeProvider.System,
             TimeSpan.FromSeconds(30),
             loggerFactory.CreateLogger<OmnichannelInboundWorker>(),

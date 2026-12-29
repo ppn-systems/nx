@@ -31,6 +31,7 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="ManualUnread">Whether the conversation is manually marked unread.</param>
 /// <param name="ReplyDeadlineAtUnixMs">When the platform stops accepting replies, in Unix milliseconds; 0 = no reply window.</param>
 /// <param name="LastModSeq">Wire field of the same name.</param>
+/// <param name="OpenDealStageId">Step of the contact's open deal; <see cref="Guid.Empty"/> = no open deal.</param>
 /// <param name="FollowUpDueAtUnixMs">Due time of the contact's open follow-up in Unix milliseconds; 0 = none.</param>
 public sealed record ConversationSnapshot(
     Guid ConversationId,
@@ -53,4 +54,5 @@ public sealed record ConversationSnapshot(
     bool ManualUnread = false,
     long ReplyDeadlineAtUnixMs = 0,
     long LastModSeq = 0,
+    Guid OpenDealStageId = default,
     long FollowUpDueAtUnixMs = 0);

@@ -440,6 +440,62 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Merge_MovesTheOpenDealAndTheOpenFollowUpTogether()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("merge-both").ConfigureAwait(true);
+        Guid member = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid survivorConversation = await this.SeedConversationAsync(tenant, "a").ConfigureAwait(true);
+        Guid sourceConversation = await this.SeedConversationAsync(tenant, "b").ConfigureAwait(true);
+        Guid survivor = await this.ContactOfAsync(survivorConversation).ConfigureAwait(true);
+        Guid source = await this.ContactOfAsync(sourceConversation).ConfigureAwait(true);
+        // A live first message has opened a deal on each; the survivor keeps none, so that the source's one moves.
+        await this.ExecAsync($"DELETE FROM omni_deal_step WHERE deal_id IN (SELECT id FROM omni_deal WHERE contact_id = '{survivor}'); DELETE FROM omni_deal WHERE contact_id = '{survivor}';").ConfigureAwait(true);
+        PostgresDealStore deals = new(_runtime!);
+        Guid deal = (await deals.OpenAsync(tenant.Id, source, sourceConversation, new MemberId(member), this.Now).ConfigureAwait(true)).Deal!.Id;
+        FollowUpRecord followUp = (await this.SetAsync(tenant, sourceConversation, member, this.Now.AddHours(1)).ConfigureAwait(true)).Open!;
+
+        MergeContactsOutcome outcome = await _query!.MergeContactsAsync(tenant.Id, new MemberId(member), survivor, [source], this.Now).ConfigureAwait(true);
+
+        Assert.Equal((deal, survivor), (Assert.Single(outcome.ChangedDeals!).Id, Assert.Single(outcome.ChangedDeals!).ContactId));
+        Assert.Equal((followUp.Id, survivor), (outcome.OpenFollowUp!.Id, outcome.OpenFollowUp.ContactId));
+        ConversationSummary row = Assert.Single(await _query.GetRowsAsync(tenant.Id, new MemberId(member), [survivorConversation]).ConfigureAwait(true));
+        Assert.Equal((outcome.ChangedDeals![0].StageId, followUp.DueAt), (row.OpenDealStageId!.Value, row.FollowUpDueAt!.Value));
+    }
+
+    [Fact]
+    public async Task ContactErasure_WaitsForAWriteOfTheDealSteps_BeforeItLocksARow()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("erase-step-lock").ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "a").ConfigureAwait(true);
+        Guid contact = await this.ContactOfAsync(conversation).ConfigureAwait(true);
+        // With a deal the organization has steps; without one there is no lock of them to take.
+        _ = await new PostgresDealStore(_runtime!).OpenAsync(tenant.Id, contact, conversation, MemberId.NewVersion7(), this.Now).ConfigureAwait(true);
+
+        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (transaction.ConfigureAwait(true))
+            {
+                // What a write of the steps holds before it moves open deals.
+                using (NpgsqlCommand steps = new($"SELECT pg_advisory_xact_lock(hashtextextended('omni_deal_stage.organization_id:' || '{tenant.Id.Value}', 0))", holder, transaction))
+                {
+                    _ = await steps.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                Task scrub = Task.Run(() => _erasure!.ScrubContactAsync(tenant.Id, contact, this.Now));
+                await this.WaitForWaitersAsync(1, scrub).ConfigureAwait(true);
+
+                // It waits holding no row: these fail at once when it does.
+                await this.ExecAsync($"SELECT 1 FROM omni_conversation WHERE id = '{conversation}' FOR UPDATE NOWAIT").ConfigureAwait(true);
+                await this.ExecAsync($"SELECT 1 FROM omni_contact WHERE id = '{contact}' FOR UPDATE NOWAIT").ConfigureAwait(true);
+                await transaction.CommitAsync().ConfigureAwait(true);
+                await scrub.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Summary_HasTheDueTimeOfTheOpenOne_AndNoneAfterItIsClosed()
     {
         Organization tenant = await this.SeedOrganizationAsync("summary").ConfigureAwait(true);

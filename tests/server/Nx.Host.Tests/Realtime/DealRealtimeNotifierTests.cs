@@ -1,0 +1,120 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Contracts.Omnichannel.Deals.S2C;
+using Nx.Contracts.Omnichannel.Routing;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
+using Nx.Domain.Omnichannel.Routing;
+using Nx.Handlers.Realtime;
+using Xunit;
+
+namespace Nx.Host.Tests.Realtime;
+
+/// <summary>Who receives the deals of a contact and the steps of an organization.</summary>
+public sealed class DealRealtimeNotifierTests
+{
+    private readonly RealtimeTestKit _kit = new();
+
+    private RealtimeCollaborators Create(IAudienceResolver? resolver = null)
+        => RealtimeCollaborators.Create(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry, resolver);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADealOfAContact_ReachesWhoSeesItsConversation_AndTheRowOnlyWhenItChanged(bool rowsChanged)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId assignee = RealtimeIds.NewMember();
+        TestConnection assigned = await this.ReaderAsync(organization, assignee).ConfigureAwait(true);
+        TestConnection other = await this.ReaderAsync(organization, RealtimeIds.NewMember());
+        TestConnection manager = await this.ManagerAsync(organization);
+        ConversationSummary row = new()
+        {
+            Conversation = new ConversationRecord
+            {
+                OrganizationId = organization,
+                Id = Guid.CreateVersion7(),
+                ChannelAccountId = Guid.CreateVersion7(),
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "thread",
+                State = ConversationState.Open,
+                AssigneeMemberIds = [assignee.Value],
+            },
+        };
+
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        _ = resolver.ResolveManyAsync(organization, Arg.Any<IReadOnlyList<ConversationRecord>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, Audience> { [row.Conversation.Id] = new Audience(VisibilityMode.AssignedOnly, [assignee.Value]) });
+
+        await this.Create(resolver).Deals.PublishDealsChangedAsync(organization, [Deal()], [row], rowsChanged, CancellationToken.None).ConfigureAwait(true);
+
+        ushort[] expected = rowsChanged ? [DealChangedEvent.StaticOpCode, ConversationChangedEvent.StaticOpCode] : [DealChangedEvent.StaticOpCode];
+        Assert.Equal(expected, assigned.OpCodes);
+        Assert.Equal(expected, manager.OpCodes);
+        Assert.Empty(other.Received);
+    }
+
+    [Fact]
+    public async Task ADealOfAContactWithoutAConversation_ReachesManagersOnly()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        TestConnection manager = await this.ManagerAsync(organization);
+        TestConnection reader = await this.ReaderAsync(organization, RealtimeIds.NewMember());
+
+        await this.Create().Deals.PublishDealsChangedAsync(organization, [Deal()], [], true, CancellationToken.None);
+
+        Assert.Equal([DealChangedEvent.StaticOpCode], manager.OpCodes);
+        Assert.Empty(reader.Received);
+    }
+
+    [Fact]
+    public async Task ChangedSteps_ReachTheReadersOfTheirOrganizationOnly()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        TestConnection reader = await this.ReaderAsync(organization, RealtimeIds.NewMember());
+        TestConnection foreign = await this.ReaderAsync(RealtimeIds.NewOrganization(), RealtimeIds.NewMember());
+
+        await this.Create().Deals.PublishDealStagesChangedAsync(
+            organization,
+            [new DealStageRecord { Id = Guid.CreateVersion7(), Name = "Mới", SortOrder = 1 }],
+            CancellationToken.None);
+
+        Assert.Equal([DealStagesChangedEvent.StaticOpCode], reader.OpCodes);
+        Assert.Empty(foreign.Received);
+    }
+
+    private static DealRecord Deal()
+        => new()
+        {
+            Id = Guid.CreateVersion7(),
+            ContactId = Guid.CreateVersion7(),
+            StageId = Guid.CreateVersion7(),
+            ChannelAccountId = Guid.CreateVersion7(),
+        };
+
+    private async Task<TestConnection> ReaderAsync(OrganizationId organization, MemberId member)
+    {
+        TestConnection connection = _kit.Connect(organization, member, Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), connection.Connection, CancellationToken.None).ConfigureAwait(true);
+        return connection;
+    }
+
+    private async Task<TestConnection> ManagerAsync(OrganizationId organization)
+    {
+        TestConnection connection = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(organization), connection.Connection, CancellationToken.None).ConfigureAwait(true);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), connection.Connection, CancellationToken.None).ConfigureAwait(true);
+        return connection;
+    }
+}

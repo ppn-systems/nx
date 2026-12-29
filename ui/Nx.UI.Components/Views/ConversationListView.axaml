@@ -126,18 +126,27 @@
 
             <Button x:Name="OverseeButton"
                     Grid.Column="6"
-                    Command="{Binding Oversee.OpenCommand}"
-                    AutomationProperties.Name="{Binding L.OverseeEntryLabel}"
-                    ToolTip.Tip="{Binding L.OverseeEntryLabel}"
+                    Command="{Binding Oversee.ToggleCommand}"
+                    Classes.active="{Binding Oversee.IsOpen}"
+                    AutomationProperties.Name="{Binding Oversee.EntryLabel}"
+                    ToolTip.Tip="{Binding Oversee.EntryLabel}"
                     Margin="4,0,0,0"
                     Width="30"
                     Height="30"
                     Padding="0"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Background="Transparent"
-                    Foreground="{DynamicResource Nx.TextSecondary}">
+                    VerticalContentAlignment="Center">
+                <Button.Styles>
+                    <Style Selector="Button#OverseeButton">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                    </Style>
+                    <Style Selector="Button#OverseeButton.active">
+                        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                    </Style>
+                </Button.Styles>
                 <Button.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="Oversee.IsAvailable" />
@@ -215,14 +224,16 @@
                                         <TextBlock Text="{Binding L.BrowseGroupsTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
                                 </Button>
-                                <Button Command="{Binding Oversee.OpenCommand}"
+                                <Button x:Name="MobileOverseeItem"
+                                        Command="{Binding Oversee.ToggleCommand}"
+                                        AutomationProperties.Name="{Binding Oversee.EntryLabel}"
                                         IsVisible="{Binding Oversee.IsAvailable}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,9"
                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
-                                    <TextBlock Text="{Binding L.OverseeEntryLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding Oversee.EntryLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Button>
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
                                 <Button Command="{Binding ConversationList.MarkAllConversationsReadCommand}"

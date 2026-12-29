@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 
@@ -18,6 +19,7 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// <param name="Survivor">The surviving profile after the merge; <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 /// <param name="MovedConversationIds">Conversations whose <c>contact_id</c> moved to the survivor.</param>
 /// <param name="MergedContactIds">Roots that were folded into the survivor.</param>
+/// <param name="ChangedDeals">The deals the merge moved or closed, as they stand; publish them after commit.</param>
 /// <param name="FollowUpsChanged">Whether a follow-up moved to the survivor or was cancelled by the merge.</param>
 /// <param name="OpenFollowUp">The survivor's open follow-up after the merge, when <paramref name="FollowUpsChanged"/>.</param>
 public sealed record MergeContactsOutcome(
@@ -25,6 +27,7 @@ public sealed record MergeContactsOutcome(
     ContactProfile? Survivor,
     IReadOnlyList<Guid> MovedConversationIds,
     IReadOnlyList<Guid> MergedContactIds,
+    IReadOnlyList<DealRecord>? ChangedDeals = null,
     bool FollowUpsChanged = false,
     FollowUpRecord? OpenFollowUp = null);
 

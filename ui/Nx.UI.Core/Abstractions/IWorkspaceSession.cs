@@ -28,6 +28,9 @@ public interface IWorkspaceSession
       IChannelMessageRecallWorkspaceSession,
       IPollWorkspaceSession
 {
+    /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
+    void CloseOverseeRooms();
+
     /// <summary>
     /// Lists non-member channels reviewable in read-only oversee mode (every call is audited server-side).
     /// Implementations without oversee support must answer <see cref="OpStatus.Forbidden"/> themselves.

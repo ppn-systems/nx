@@ -2251,8 +2251,8 @@ async function main() {
             await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
             check('the availability page counts the owner as able to receive', (await ready()) === '1'
                 && (await page.locator('#availability-nobody').count()) === 0);
-            check('the availability page says working hours and returning customers are not counted',
-                (await page.locator('#availability-caveat').innerText()).includes('giờ làm việc'));
+            check('the availability page says a returning customer may still go to their old agent',
+                (await page.locator('#availability-caveat').innerText()).includes('Khách cũ quay lại'));
             const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
             await openRowMenu(ownerAgent);
             await ownerAgent.locator('.act-set-Away').click();

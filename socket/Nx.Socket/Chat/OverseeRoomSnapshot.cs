@@ -15,4 +15,5 @@ public sealed record OverseeRoomSnapshot(
     string Name,
     string Topic,
     long LastSeq,
-    int MemberCount);
+    int MemberCount,
+    bool IsDeleted);

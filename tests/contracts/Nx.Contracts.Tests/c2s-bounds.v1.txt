@@ -67,6 +67,9 @@ Nx.Contracts.Omnichannel.Contacts.C2S.MergeContacts.SourceContactIds | array | c
 Nx.Contracts.Omnichannel.Contacts.C2S.UpdateContact.DisplayName | chars | const=164
 Nx.Contracts.Omnichannel.Contacts.C2S.UpdateContact.Phone | chars | const=96
 Nx.Contracts.Omnichannel.Conversations.C2S.SetConversationAssignees.AssigneeMemberIds | array | const=20
+Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealStages.StageIds | array | const=8
+Nx.Contracts.Omnichannel.Deals.C2S.UpdateDeal.Need | chars | const=264
+Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage.Name | chars | const=104
 Nx.Contracts.Omnichannel.FollowUps.C2S.FinishFollowUp.NextNote | chars | const=264
 Nx.Contracts.Omnichannel.FollowUps.C2S.SetFollowUp.Note | chars | const=264
 Nx.Contracts.Omnichannel.FriendRequests.C2S.FindChannelFriendByPhone.Phone | chars | const=24
@@ -87,7 +90,6 @@ Nx.Contracts.Omnichannel.QuickReplies.QuickReplyWire.Body | chars | const=4000
 Nx.Contracts.Omnichannel.QuickReplies.QuickReplyWire.Shortcut | chars | const=96
 Nx.Contracts.Omnichannel.QuickReplies.QuickReplyWire.Title | chars | const=144
 Nx.Contracts.Omnichannel.Routing.RoutingSettingsWire.Agents | array | const=200
-Nx.Contracts.Omnichannel.Routing.RoutingSettingsWire.WorkingDays | array | const=28
 Nx.Contracts.Omnichannel.Tags.C2S.BulkTagConversations.AddTagIds | array | const=10
 Nx.Contracts.Omnichannel.Tags.C2S.BulkTagConversations.ConversationIds | array | const=100
 Nx.Contracts.Omnichannel.Tags.C2S.BulkTagConversations.RemoveTagIds | array | const=10

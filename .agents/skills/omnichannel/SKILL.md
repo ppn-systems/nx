@@ -65,6 +65,17 @@ Messenger specifics (signature check, Page token, the 24-hour window) are in [re
 - **A new statement that adds an assignee queues the push in the same transaction** (`CustomerPushSessionQueries.QueueAssignmentAsync`, with the member who did it). A push row is never queued after the commit: a crash would lose it and a replay would repeat it.
 - **Customer-care figures are counted when they happen.** `UpdateConversationAfterMessage` records an ended wait (`omni_answered_wait`) and the quarter-hour counters (`omni_care_count`) in the statement that sets or clears `waiting_since`, for single customers only, never for groups. Ids, times and counts only; the report never reads `omni_message`. A new path that answers a customer must go through that statement, or it is not counted.
 
+## Sales care (owner decision 2026-12-29)
+
+The app helps an agent look after a customer until there is an order. It is not order management.
+
+- A customer has at most one open deal and at most one open follow-up. A later purchase is a new deal, so it is counted again.
+- A deal ends as won, with an amount, or lost, with a reason. Won and lost are outcomes, not steps; an organization names its own steps.
+- A follow-up only reminds the agent. Nothing is sent to a customer by a deal, a step or a follow-up.
+- The app never opens a deal for a group.
+- What an agent writes about a customer here is personal data: export and erasure cover it, and no log, push or audit payload carries it or the customer's name.
+- Out of scope until the owner says otherwise: order forms, products, stock, prices, shipping, invoices and bulk messages.
+
 ## Where things are
 
 Policies in `server/Nx.Domain/Omnichannel`; services in `server/Nx.Application/Omnichannel`; inbound staging and apply, relay and routing workers in `server/Nx.Host/Omnichannel`; payload records and their JSON context in `server/Nx.Infrastructure/Omnichannel` (register every new payload type there); SQL in `server/Nx.Infrastructure/Persistence/Omnichannel`; client capability policies and the app's presentation table in `ui/Nx.UI.Core/Channels`; the portal's presentation table in `wasm/Nx.Web.ViewModels/Screens`. Both presentation tables name platforms, and `ClientChannelKindGuardTests` and `PortalChannelKindGuardTests` allow-list them. D15 (a) names the capability table as the only place, so this is a difference between code and decision that the owner knows of through the drift list; it is not a second permitted place. Add no further one.

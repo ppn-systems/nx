@@ -256,7 +256,7 @@ public sealed class FollowUpServiceTests
         (Guid keptConversation, Guid target) = await this.SeedAsync().ConfigureAwait(true);
         (Guid movedConversation, Guid source) = await this.SeedAsync().ConfigureAwait(true);
         FollowUpRecord open = (await this.SetAsync(Admin, sourceHasOne ? movedConversation : keptConversation).ConfigureAwait(true)).Open!;
-        InboxService inbox = new(_inbox, _identity, _realtime, _realtime, _time, NullLogger<InboxService>.Instance);
+        InboxService inbox = new(_inbox, _identity, _realtime, Substitute.For<IDealRealtimeNotifier>(), _realtime, _time, NullLogger<InboxService>.Instance);
 
         Assert.Equal(OpStatus.Ok, await inbox.MergeContactsAsync(Admin, target, [source]).ConfigureAwait(true));
 

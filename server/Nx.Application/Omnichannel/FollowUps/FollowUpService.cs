@@ -13,7 +13,6 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -227,7 +226,7 @@ public sealed class FollowUpService : IFollowUpService
         }
 
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        return profile is not null && await ContactVisibility.CanSeeAsync(_inbox, context, profile, ct).ConfigureAwait(false) ? profile : null;
+        return profile is not null && await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false) ? profile : null;
     }
 
     private async Task<(FollowUpRecord FollowUp, ContactProfile Contact)?> FindVisibleAsync(RequestContext context, Guid followUpId, CancellationToken ct)
@@ -279,12 +278,12 @@ public sealed class FollowUpService : IFollowUpService
         }
 
         MemberId member = new(memberId);
-        if ((await ContactVisibility.ListVisibleAsync(_inbox, organizationId, member, [preferred], firstFound: true, ct).ConfigureAwait(false)).Count > 0)
+        if ((await ConversationAccess.ListVisibleAsync(_inbox, organizationId, member, [preferred], firstFound: true, ct).ConfigureAwait(false)).Count > 0)
         {
             return preferred;
         }
 
-        IReadOnlyList<Guid> visible = await ContactVisibility
+        IReadOnlyList<Guid> visible = await ConversationAccess
             .ListVisibleAsync(_inbox, organizationId, member, contact.ConversationIds, firstFound: false, ct)
             .ConfigureAwait(false);
         IReadOnlyList<ConversationSummary> rows = await _inbox.GetRowsAsync(organizationId, MemberId.Empty, visible, ct).ConfigureAwait(false);

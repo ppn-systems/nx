@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence.Identity;
@@ -207,6 +208,9 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
+            // Before any row lock: a merge moves several open deals, and an archive of a step moves them in another order.
+            await DealSessionQueries.ShareStagesAsync(session, organizationId, ct).ConfigureAwait(false);
+
             // Plan: the requested ids plus their current roots. The conversations of the survivor and source roots are
             // locked first, then the planned contacts, each set in one statement ordered by id, so no writer can deadlock
             // with a merge.
@@ -324,6 +328,10 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            // The contacts are locked: no deal or follow-up of theirs can be opened or changed meanwhile. Deals first.
+            IReadOnlyList<DealRecord> deals = await DealSessionQueries
+                .MergeAsync(session, organizationId, sourceRoots, survivorId, actorMemberId.Value, now, ct)
+                .ConfigureAwait(false);
             (bool followUpsChanged, FollowUpRecord? followUp) = await FollowUpSessionQueries
                 .MergeAsync(session, organizationId, survivorId, sourceRoots, now, ct)
                 .ConfigureAwait(false);
@@ -349,7 +357,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
             ContactProfile? profile = await ReadProfileAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots, followUpsChanged, followUp);
+            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots, deals, followUpsChanged, followUp);
         }
     }
 

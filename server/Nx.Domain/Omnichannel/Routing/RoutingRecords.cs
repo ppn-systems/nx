@@ -7,12 +7,6 @@ using Nx.Contracts.Omnichannel.Routing;
 
 namespace Nx.Domain.Omnichannel.Routing;
 
-/// <summary>Working hours of one weekday (<c>0</c> Sunday .. <c>6</c> Saturday); minutes are of the local day, end may be lower than start for overnight shifts.</summary>
-/// <param name="DayOfWeek">Day of week, 0 Sunday through 6 Saturday.</param>
-/// <param name="StartMinute">Start minute of day, 0..1440.</param>
-/// <param name="EndMinute">End minute of day, 0..1440.</param>
-public readonly record struct WorkingDay(byte DayOfWeek, short StartMinute, short EndMinute);
-
 /// <summary>Routing configuration of one channel account (a missing row means <see cref="CreateDefault"/>).</summary>
 public sealed record RoutingSettings
 {
@@ -39,24 +33,6 @@ public sealed record RoutingSettings
 
     /// <summary>Gets a value indicating whether returning customers stay with their previous agent.</summary>
     public bool KeepReturningCustomerAgent { get; init; } = true;
-
-    /// <summary>Gets the minutes unread before escalation; <c>0</c> disables escalation.</summary>
-    public int EscalateUnreadAfterMinutes { get; init; }
-
-    /// <summary>Gets the maximum extra agents added by escalation.</summary>
-    public int EscalationMaxExtraAgents { get; init; } = 1;
-
-    /// <summary>Gets a value indicating whether working hours apply.</summary>
-    public bool UseWorkingHours { get; init; }
-
-    /// <summary>Gets the UTC offset of the working hours in minutes.</summary>
-    public short UtcOffsetMinutes { get; init; } = 420;
-
-    /// <summary>Gets the working hours per weekday.</summary>
-    public IReadOnlyList<WorkingDay> WorkingDays { get; init; } = [];
-
-    /// <summary>Gets the behaviour outside working hours.</summary>
-    public OffHoursPolicy OffHoursPolicy { get; init; } = OffHoursPolicy.Queue;
 
     /// <summary>Gets the optimistic version (incremented on every write).</summary>
     public int Version { get; init; } = 1;
@@ -94,7 +70,7 @@ public sealed record AutoAssignRequest
     /// <summary>Gets the strategy (round-robin or load-balanced).</summary>
     public required RoutingMode Mode { get; init; }
 
-    /// <summary>Gets the eligible members, already filtered by availability, presence and working hours, in preference order.</summary>
+    /// <summary>Gets the eligible members, already filtered by availability and presence, in preference order.</summary>
     public required IReadOnlyList<Guid> Candidates { get; init; }
 
     /// <summary>Gets the per-agent unreplied cap re-checked inside the transaction; <c>0</c> is unlimited.</summary>
@@ -108,7 +84,7 @@ public sealed record AutoAssignRequest
 
     /// <summary>
     /// Gets the member whose own action assigns, who is not told about it; <see langword="null"/> when the system
-    /// distributes or escalates.
+    /// distributes.
     /// </summary>
     public Guid? ActingMemberId { get; init; }
 }
@@ -122,13 +98,6 @@ public readonly record struct AutoAssignResult(Guid? AssignedMemberId);
 /// <param name="ChannelAccountId">Owning channel account.</param>
 /// <param name="WaitingSince">UTC time the oldest unanswered inbound arrived.</param>
 public readonly record struct QueuedConversation(Guid ConversationId, Guid ChannelAccountId, DateTimeOffset? WaitingSince);
-
-/// <summary>An assigned conversation that nobody read in time.</summary>
-/// <param name="ConversationId">Conversation.</param>
-/// <param name="ChannelAccountId">Owning channel account.</param>
-/// <param name="EscalationCount">Extra agents already added.</param>
-/// <param name="AssigneeMemberIds">Assignees at read time; the write re-checks them under the conversation lock.</param>
-public readonly record struct EscalationCandidate(Guid ConversationId, Guid ChannelAccountId, int EscalationCount, IReadOnlyList<Guid> AssigneeMemberIds);
 
 /// <summary>Who may see a conversation at publish time (used for per-connection realtime filtering).</summary>
 /// <param name="Visibility">Inbox visibility mode.</param>

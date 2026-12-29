@@ -91,6 +91,7 @@ public sealed partial class InMemoryChatStore
                         Topic = r.Topic ?? string.Empty,
                         LastSeq = r.LastSeq,
                         MemberCount = r.MemberCount,
+                        IsDeleted = r.ArchivedAt is not null,
                     }),
             ];
 

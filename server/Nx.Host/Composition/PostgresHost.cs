@@ -113,7 +113,6 @@ internal static class PostgresHost
                     notifiers.Conversations,
                     notifiers.Routing,
                     presence,
-                    TimeProvider.System,
                     loggerFactory),
                 omniAudienceResolver: stores.Audience,
                 omniTagFactory: notifiers => OmnichannelComposition.CreateTagService(
@@ -163,7 +162,16 @@ internal static class PostgresHost
                     stores.InboxQuery,
                     stores.Members,
                     notifiers.Contacts,
+                    notifiers.Deals,
                     notifiers.FollowUps,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
+                    stores.Deals,
+                    stores.DealStages,
+                    stores.InboxQuery,
+                    stores.Members,
+                    notifiers.Deals,
                     TimeProvider.System,
                     loggerFactory),
                 omniFollowUpFactory: (notifiers, permissions) => OmnichannelComposition.CreateFollowUpService(

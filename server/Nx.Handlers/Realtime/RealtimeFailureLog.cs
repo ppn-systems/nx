@@ -42,6 +42,7 @@ internal enum RealtimeOperation
     AnnouncementsChanged,
     PasswordGateReleased,
     RoomMembersChanged,
+    DealsChanged, DealStagesChanged,
 }
 
 /// <summary>

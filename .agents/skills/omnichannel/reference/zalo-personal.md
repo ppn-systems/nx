@@ -41,7 +41,7 @@ All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/
 
 ## Groups
 
-- Receive and reply only in groups the account is already in. Groups are never auto-distributed or escalated and produce no push.
+- Receive and reply only in groups the account is already in. Groups are never auto-distributed and produce no push.
 - The participants list is derived from senders of stored group messages. It is not the provider's roster, and it is never persisted or logged by clients.
 - Seen is sent to the provider only when the assignee's read position passes an inbound message, never on receipt and never for a supervisor who is only browsing.
 

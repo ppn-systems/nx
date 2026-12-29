@@ -241,6 +241,25 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
         Assert.True(await this.ScalarAsync<bool>($"SELECT quoted_message_id IS NULL FROM omni_message WHERE organization_id = '{organization.Value}' AND provider_message_id = 'mid-2';").ConfigureAwait(true));
     }
 
+    // The Zalo connector names the quoted message by the id that message was stored with; the worker links them for that platform too.
+    [Fact]
+    public async Task Worker_ZaloQuote_LinksAStoredMessage_AndStoresAnUnknownOneWithoutALink()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAsync("quote-zalo", ChannelKind.ZaloPersonal, "uid-1").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker(new RecordingLogger());
+        await this.StageAsync(organization, account, Payload("thread-1", "6500000000001")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+        await this.StageAsync(organization, account, Payload("thread-1", "6500000000002") with { QuotedMessageId = "6500000000001" }).ConfigureAwait(true);
+        await this.StageAsync(organization, account, Payload("thread-1", "6500000000003") with { QuotedMessageId = "6599999999999" }).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
+
+        string o = organization.Value.ToString();
+        Assert.Equal(3L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{o}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>(
+            $"SELECT m2.quoted_message_id = m1.id FROM omni_message m1, omni_message m2 WHERE m1.organization_id = '{o}' AND m2.organization_id = '{o}' AND m1.provider_message_id = '6500000000001' AND m2.provider_message_id = '6500000000002';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT quoted_message_id IS NULL FROM omni_message WHERE organization_id = '{o}' AND provider_message_id = '6500000000003';").ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task Worker_DuplicateMid_IsIdempotent()
     {
@@ -356,7 +375,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            new IdleListener(), _realtime, _realtime, _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            new IdleListener(), _realtime, _realtime, Substitute.For<IDealRealtimeNotifier>(), _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
 
     private async Task ExecAsync(string sql)
     {
