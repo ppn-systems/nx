@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# What .github/workflows/packages.yml decides, in one place so that it can be tested (scripts/release.test.sh).
+# What the workflows packages.yml (apps) and images.yml (server images) decide, in one place so that it can be tested
+# (scripts/release.test.sh).
 #
-#   release.sh plan      what a run builds, its version and whether that is a prerelease
-#   release.sh publish   puts the apps on the release of the version, with the update manifests on an official one
-#   release.sh summary   writes the summary of the run
+#   release.sh plan-images      the version and the images a run builds
+#   release.sh summary-images   writes the summary of that run
+#   release.sh plan-apps        the version, the apps and brands a run builds, and whether that is a prerelease
+#   release.sh publish          puts the apps on the release of the version, with the update manifests on an official one
+#   release.sh summary-apps     writes the summary of that run
 #
 # Every command takes its values from the environment, as the workflow sets them, and runs at the repository root.
 set -euo pipefail
@@ -15,34 +18,44 @@ die() {
 
 output() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
 
-plan() {
-  local version tag server android windows image brand asked prerelease matrix='[]' brands_matrix
+check_version() {
+  [[ "$1" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]] || die "Invalid version '$1'"
+}
+
+plan_images() {
+  local version image matrix
+  if [ "$EVENT_NAME" = release ]; then
+    version="${RELEASE_TAG#v}" image=all
+  else
+    version="${INPUT_VERSION#v}" image="${INPUT_IMAGE:-all}"
+  fi
+  check_version "$version"
+
+  matrix="$(jq -c --arg s "$image" 'map(select($s == "all" or . == $s))' <<<"$ALL_SERVICES")"
+  [ "$matrix" != '[]' ] || die "No image is called '$image'"
+
+  output version "$version"
+  output matrix "$matrix"
+}
+
+plan_apps() {
+  local version tag android windows brand asked prerelease brands_matrix
   if [ "$EVENT_NAME" = "release" ]; then
     tag="$RELEASE_TAG"
     version="${RELEASE_TAG#v}"
-    server=true android=true windows=true image=none brand="" asked="$RELEASE_PRERELEASE"
+    android=true windows=true brand="" asked="$RELEASE_PRERELEASE"
   else
     version="${INPUT_VERSION#v}"
     tag="v$version"
-    server="$INPUT_SERVER" android="$INPUT_ANDROID" windows="$INPUT_WINDOWS"
-    image="${INPUT_IMAGE:-none}" asked="$INPUT_PRERELEASE"
+    android="$INPUT_ANDROID" windows="$INPUT_WINDOWS" asked="$INPUT_PRERELEASE"
     brand="${INPUT_BRAND:-}"
     brand="${brand,,}"
   fi
 
-  [[ "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]] || die "Invalid version '$version'"
+  check_version "$version"
   [[ "$brand" =~ ^([a-z0-9]+(-[a-z0-9]+)*)?$ ]] || die "Invalid brand '$brand'"
-
-  # One single image stands for itself: the check boxes are not read then.
-  if [ "$image" != none ]; then
-    matrix="$(jq -c --arg s "$image" 'map(select(. == $s))' <<<"$ALL_SERVICES")"
-    [ "$matrix" != '[]' ] || die "No image is called '$image'"
-    android=false windows=false
-  elif [ "$server" = true ]; then
-    matrix="$(jq -c . <<<"$ALL_SERVICES")"
-  fi
-  if [ "$matrix" = '[]' ] && [ "$android" != true ] && [ "$windows" != true ]; then
-    die "Nothing is selected: tick server, android or windows, or choose one image"
+  if [ "$android" != true ] && [ "$windows" != true ]; then
+    die "Nothing is selected: tick android or windows"
   fi
 
   # The Windows program carries its version, and .NET takes no other form. Said here, before anything is published.
@@ -50,7 +63,7 @@ plan() {
     die "The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"
   fi
 
-  # The one answer to "is it a prerelease": for the release, the image tag latest and the update manifests.
+  # The one answer to "is it a prerelease": for the release and the update manifests.
   prerelease=false
   if [ "$asked" = true ] || [[ "$version" == *-* ]]; then
     prerelease=true
@@ -83,7 +96,6 @@ plan() {
   output version "$version"
   output tag "$tag"
   output prerelease "$prerelease"
-  output matrix "$matrix"
   output android "$android"
   output windows "$windows"
   output brand "$brand"
@@ -230,6 +242,7 @@ warn_of_another_commit() {
 
 publish() {
   local failed=()
+  if [ "$ANDROID" = true ] && [ "$ANDROID_CHECK_RESULT" != success ]; then failed+=("Android in the emulator"); fi
   if [ "$ANDROID" = true ] && [ "$ANDROID_RESULT" != success ]; then failed+=("Android"); fi
   if [ "$WINDOWS" = true ] && [ "$WINDOWS_RESULT" != success ]; then failed+=("Windows"); fi
   [ "${#failed[@]}" -eq 0 ] ||
@@ -297,39 +310,42 @@ publish() {
   fi
 }
 
-summary() {
+summary_apps() {
   {
-    echo "## Packages $VERSION"
+    echo "## Apps $VERSION"
     echo
     echo "- Commit: \`$GITHUB_SHA\`"
     echo "- Prerelease: $PRERELEASE"
-    echo
-    echo "### Files"
     echo
     if [ -n "${FILES:-}" ]; then
       echo "| File | Bytes | Digest |"
       echo "|:--|--:|:--|"
       echo "$FILES"
     else
-      echo "None was put on a release (apps: ${APPS_RESULT:-skipped})."
-    fi
-    echo
-    echo "### Images"
-    echo
-    if [ "$MATRIX" = '[]' ]; then
-      echo "None."
-    else
-      echo "Build: $IMAGES_RESULT"
-      echo
-      local service
-      for service in $(jq -r '.[]' <<<"$MATRIX"); do
-        echo "- \`ghcr.io/${OWNER,,}/nx-${service}:${VERSION}\`"
-      done
+      echo "No file was put on a release (apps: ${APPS_RESULT:-skipped})."
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 }
 
+summary_images() {
+  {
+    echo "## Server images $VERSION"
+    echo
+    echo "- Commit: \`$GITHUB_SHA\`"
+    echo "- Build: $IMAGES_RESULT"
+    echo
+    local service
+    for service in $(jq -r '.[]' <<<"$MATRIX"); do
+      echo "- \`ghcr.io/${OWNER,,}/nx-${service}:${VERSION}\`"
+    done
+  } >> "$GITHUB_STEP_SUMMARY"
+}
+
 case "${1:-}" in
-  plan | publish | summary) "$1" ;;
-  *) die "Usage: release.sh plan|publish|summary" ;;
+  plan-images) plan_images ;;
+  summary-images) summary_images ;;
+  plan-apps) plan_apps ;;
+  publish) publish ;;
+  summary-apps) summary_apps ;;
+  *) die "Usage: release.sh plan-images|summary-images|plan-apps|publish|summary-apps" ;;
 esac
