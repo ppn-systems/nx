@@ -281,8 +281,8 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         StaffRecord before = (await service.GetAsync(owner, record).ConfigureAwait(true)).Aggregate!.Record;
         PostgresDataSubjectErasureStore erasure = new(_runtime);
 
-        _ = await erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1).ConfigureAwait(true);
-        _ = await erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1).ConfigureAwait(true);
+        _ = await erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1, NoStaffFiles.Deleted).ConfigureAwait(true);
+        _ = await erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1, NoStaffFiles.Deleted).ConfigureAwait(true);
 
         StaffRecord after = (await service.GetAsync(owner, record).ConfigureAwait(true)).Aggregate!.Record;
         StaffRecord expected = before with { MemberId = null, Version = before.Version + 1 };
@@ -308,7 +308,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             Guid record = await this.CreateAsync(organization, service).ConfigureAwait(true);
 
             Task<OpStatus> link = service.WriteAsync(Caller(organization, "owner"), record, 1, new SetStaffAccountCommand(organization.Member));
-            Task erase = erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1);
+            Task erase = erasure.ScrubMemberAsync(organization.Id, new MemberId(organization.Member), DateTimeOffset.UtcNow, 1, NoStaffFiles.Deleted);
             await Task.WhenAll(link, erase).ConfigureAwait(true);
 
             Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record WHERE organization_id = '{organization.Id.Value}' AND member_id IS NOT NULL").ConfigureAwait(true));

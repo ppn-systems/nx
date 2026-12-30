@@ -257,7 +257,7 @@ public sealed class StaffRecordService : IStaffRecordService
                 context.OrganizationId,
                 recordId,
                 version,
-                current =>
+                (current, files) =>
                 {
                     StaffRecord record = current.Record;
                     bool allowed = record.RemovableAsMistake
@@ -270,7 +270,7 @@ public sealed class StaffRecordService : IStaffRecordService
                                 context,
                                 AuditAction.StaffRecordDeleted,
                                 recordId,
-                                AuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(record.LeavingDate), current.RetentionMonths),
+                                AuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(record.LeavingDate), current.RetentionMonths, files),
                                 now));
                 },
                 now,

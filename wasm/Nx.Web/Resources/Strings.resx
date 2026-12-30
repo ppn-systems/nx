@@ -1687,13 +1687,13 @@
   <data name="Toast_CustomerAdded" xml:space="preserve"><value>Đã thêm khách</value></data>
   <data name="Toast_CustomerSaved" xml:space="preserve"><value>Đã lưu thông tin khách</value></data>
   <data name="Perm_Name_staff_record_read" xml:space="preserve"><value>Xem hồ sơ nhân viên</value></data>
-  <data name="Perm_Text_staff_record_read" xml:space="preserve"><value>Xem hồ sơ nhân viên, trừ số giấy tờ, mã số thuế, số tài khoản và lương.</value></data>
+  <data name="Perm_Text_staff_record_read" xml:space="preserve"><value>Xem hồ sơ nhân viên, trừ số giấy tờ, mã số thuế, số tài khoản và lương. Với tệp trong hồ sơ chỉ thấy là có tệp, loại, dung lượng và ngày.</value></data>
   <data name="Perm_Risk_staff_record_read" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Hồ sơ chứa dữ liệu cá nhân và sức khỏe; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
   <data name="Perm_Name_staff_record_manage" xml:space="preserve"><value>Sửa hồ sơ nhân viên</value></data>
-  <data name="Perm_Text_staff_record_manage" xml:space="preserve"><value>Tạo, sửa và xóa hồ sơ nhân viên. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
+  <data name="Perm_Text_staff_record_manage" xml:space="preserve"><value>Tạo, sửa và xóa hồ sơ nhân viên; thêm, sửa và xóa tệp trong hồ sơ, và thấy tên tệp. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
   <data name="Perm_Risk_staff_record_manage" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Người này thay đổi được hồ sơ của mọi người; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
   <data name="Perm_Name_staff_record_reveal" xml:space="preserve"><value>Mở giá trị được bảo vệ</value></data>
-  <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>Xem số CCCD hoặc hộ chiếu, mã số thuế, số tài khoản và lương, mỗi lần mở đều ghi nhật ký. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
+  <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>Xem số CCCD hoặc hộ chiếu, mã số thuế, số tài khoản và lương, mở và tải mọi tệp trong hồ sơ; mỗi lần đều ghi nhật ký. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
   <data name="Perm_Risk_staff_record_reveal" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Người này đọc được lương và số giấy tờ; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
   <data name="Audit_Name_82" xml:space="preserve"><value>Tạo hồ sơ nhân viên</value></data>
   <data name="Audit_Sentence_82" xml:space="preserve"><value>đã tạo một hồ sơ nhân viên</value></data>
@@ -1772,4 +1772,33 @@
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Đã đặt quy trình mặc định</value></data>
   <data name="Toast_PipelineArchived" xml:space="preserve"><value>Đã lưu trữ quy trình</value></data>
   <data name="Toast_PipelineRestored" xml:space="preserve"><value>Đã dùng lại quy trình</value></data>
+  <data name="Audit_Name_90" xml:space="preserve"><value>Thêm tệp hồ sơ</value></data>
+  <data name="Audit_Sentence_90" xml:space="preserve"><value>đã thêm một tệp vào hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_91" xml:space="preserve"><value>Mở tệp hồ sơ</value></data>
+  <data name="Audit_Sentence_91" xml:space="preserve"><value>đã mở một tệp của hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_92" xml:space="preserve"><value>Tải tệp hồ sơ</value></data>
+  <data name="Audit_Sentence_92" xml:space="preserve"><value>đã tải về một tệp của hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_93" xml:space="preserve"><value>Sửa tệp hồ sơ</value></data>
+  <data name="Audit_Sentence_93" xml:space="preserve"><value>đã sửa thông tin một tệp của hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_94" xml:space="preserve"><value>Xóa tệp hồ sơ</value></data>
+  <data name="Audit_Sentence_94" xml:space="preserve"><value>đã xóa một tệp của hồ sơ nhân viên</value></data>
+  <data name="Audit_Detail_fileId" xml:space="preserve"><value>Mã tệp</value></data>
+  <data name="Audit_Detail_fileKind" xml:space="preserve"><value>Loại tệp</value></data>
+  <data name="Audit_Detail_filesContract" xml:space="preserve"><value>Tệp xóa theo: hợp đồng</value></data>
+  <data name="Audit_FileKind_1" xml:space="preserve"><value>Hợp đồng</value></data>
+  <data name="Audit_Detail_filesIdCardFront" xml:space="preserve"><value>Tệp xóa theo: CCCD mặt trước</value></data>
+  <data name="Audit_FileKind_2" xml:space="preserve"><value>CCCD mặt trước</value></data>
+  <data name="Audit_Detail_filesIdCardBack" xml:space="preserve"><value>Tệp xóa theo: CCCD mặt sau</value></data>
+  <data name="Audit_FileKind_3" xml:space="preserve"><value>CCCD mặt sau</value></data>
+  <data name="Audit_Detail_filesDegree" xml:space="preserve"><value>Tệp xóa theo: bằng cấp</value></data>
+  <data name="Audit_FileKind_4" xml:space="preserve"><value>Bằng cấp</value></data>
+  <data name="Audit_Detail_filesCv" xml:space="preserve"><value>Tệp xóa theo: Sơ yếu lý lịch</value></data>
+  <data name="Audit_FileKind_5" xml:space="preserve"><value>Sơ yếu lý lịch</value></data>
+  <data name="Audit_Detail_filesDecision" xml:space="preserve"><value>Tệp xóa theo: quyết định</value></data>
+  <data name="Audit_FileKind_6" xml:space="preserve"><value>Quyết định</value></data>
+  <data name="Audit_Detail_filesHealthCertificate" xml:space="preserve"><value>Tệp xóa theo: giấy khám sức khỏe</value></data>
+  <data name="Audit_FileKind_7" xml:space="preserve"><value>Giấy khám sức khỏe</value></data>
+  <data name="Audit_Detail_filesOther" xml:space="preserve"><value>Tệp xóa theo: khác</value></data>
+  <data name="Audit_FileKind_8" xml:space="preserve"><value>Khác</value></data>
+  <data name="Storage_Purpose_StaffRecordFile" xml:space="preserve"><value>Hồ sơ nhân viên</value></data>
 </root>

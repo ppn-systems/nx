@@ -1,0 +1,28 @@
+<Project>
+    <!-- The 32-bit Windows edition of the app and of the installer, chosen by the runtime identifier alone.
+
+         It runs on CoreCLR, not Native AOT: an x86 Native AOT program can crash during a garbage collection inside an
+         interface call (dotnet/runtime#138481, fixed in .NET's main branch only, not in 10.0.16 or release/10.0). -->
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x86'">
+        <PublishAot>false</PublishAot>
+        <SelfContained>true</SelfContained>
+        <PublishTrimmed>true</PublishTrimmed>
+        <PublishReadyToRun>true</PublishReadyToRun>
+        <!-- The installer copies itself, so it stays one file. -->
+        <PublishSingleFile Condition="'$(MSBuildProjectName)' == 'Nx.Install'">true</PublishSingleFile>
+    </PropertyGroup>
+
+    <!-- Nalix.Codec alone: its warnings are shown one by one, so that only the understood ones are suppressed
+         (Windows.x86.Suppressions.xml says why) and any other one still fails the publish. -->
+    <Target Name="SuppressUnderstoodTrimWarnings" AfterTargets="PrepareForILLink" BeforeTargets="_RunILLink"
+            Condition="'$(RuntimeIdentifier)' == 'win-x86'">
+        <ItemGroup>
+            <ManagedAssemblyToLink Condition="'%(Filename)' == 'Nalix.Codec'">
+                <TrimmerSingleWarn>false</TrimmerSingleWarn>
+            </ManagedAssemblyToLink>
+        </ItemGroup>
+        <PropertyGroup>
+            <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --link-attributes "$(MSBuildThisFileDirectory)Windows.x86.Suppressions.xml"</_ExtraTrimmerArgs>
+        </PropertyGroup>
+    </Target>
+</Project>

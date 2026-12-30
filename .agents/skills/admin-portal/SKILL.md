@@ -20,7 +20,7 @@ description: >-
 - A confirmed key is kept in browser storage keyed by server. A later change of that key is a hard mismatch error, never a new prompt, unless the user explicitly forgets the server.
 - It never hosts chat or inbox screens, adds no HTTP endpoint to any server process, and stores no password or message text in browser storage.
 - The user may type any `wss://` server domain. The address goes through the shared `ServerEndpointNormalizer`. The CSP allows `connect-src 'self' wss:` in production, with `ws://localhost:*` only in development. The session vault and the trusted key are keyed per server.
-- The portal moves the organization's logo, and no other file, directly to and from the one storage address configured at its deployment (amended 2026-12-30).
+- The portal moves the organization's logo and the files of staff records, and no other file, never one of a conversation or a customer, directly to and from the one storage address configured at its deployment (amended 2026-12-30).
 
 ## Rules that follow from them
 

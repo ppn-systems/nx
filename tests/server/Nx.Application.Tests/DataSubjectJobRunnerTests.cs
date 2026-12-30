@@ -181,7 +181,7 @@ public sealed class DataSubjectJobRunnerTests
     {
         Fixture f = new();
         DataSubjectRequest request = await f.InsertExportAsync().ConfigureAwait(true);
-        f.Writer.BeforeStore = () => f.Store.ScrubMemberAsync(f.Organization, f.Member, s_now, (byte)SessionRevokeReason.MemberErased);
+        f.Writer.BeforeStore = () => f.Store.ScrubMemberAsync(f.Organization, f.Member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
 
         _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
 

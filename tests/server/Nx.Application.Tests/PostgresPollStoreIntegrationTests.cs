@@ -19,6 +19,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Retention;
 using Xunit;
+using Nx.Server.TestDoubles;
 
 namespace Nx.Application.Tests;
 
@@ -351,7 +352,7 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
                 Task<PollVoteResult> vote = this.VoteAsync(seeded, leaving, 1);
                 await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
 
-                _ = await _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased)
+                _ = await _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)
                     .WaitAsync(s_bound).ConfigureAwait(true);
                 while (await _db.Identity.DataSubjects.Erasure.DeleteMemberRelationsBatchAsync(seeded.Organization, leaving, 100).ConfigureAwait(true) > 0)
                 {
@@ -384,7 +385,7 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
 
                 Task<PollVoteResult> vote = this.VoteAsync(seeded, leaving, 1);
                 await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
-                Task<DataSubjectMemberScrub> scrub = _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased);
+                Task<DataSubjectMemberScrub> scrub = _db.Identity.DataSubjects.Erasure.ScrubMemberAsync(seeded.Organization, leaving, _db.Now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
                 await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 Assert.False(scrub.IsCompleted);
 

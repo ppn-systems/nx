@@ -1,0 +1,68 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.IO;
+using Nx.Install.Application;
+using Nx.Install.Domain;
+using Xunit;
+
+namespace Nx.UI.Tests.Updates;
+
+public sealed class ElevationTargetTests
+{
+    private static readonly InstallLocations s_locations = new(
+        BrandInstallProfile.FromCurrentBrand(),
+        Path.Combine(Path.GetTempPath(), "program-files"),
+        Path.Combine(Path.GetTempPath(), "local-app-data"));
+
+    private static readonly string s_downloaded = Path.Combine(Path.GetTempPath(), "downloads", "Nx-Install.exe");
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void Choose_ElevatesAnInstalledCopyForAThirtyTwoBitInstallerElsewhere(bool fromTemp, bool installed, bool setup)
+    {
+        string? chosen = Choose(is32Bit: true, fromTemp, s_downloaded, installed, setup);
+
+        Assert.Equal(installed ? s_locations.InstallerPath : setup ? s_locations.SetupInstallerPath : null, chosen);
+    }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public void Choose_FallsBackToTheMsiCopyOrNothingForAThirtyTwoBitInstaller(bool fromTemp, bool installed, bool setup)
+    {
+        string? chosen = Choose(is32Bit: true, fromTemp, s_downloaded, installed, setup);
+
+        Assert.Equal(installed ? s_locations.InstallerPath : setup ? s_locations.SetupInstallerPath : null, chosen);
+        Assert.NotEqual(s_downloaded, chosen);
+    }
+
+    [Fact]
+    public void Choose_ElevatesAThirtyTwoBitInstallerThatLiesInAProtectedFolder()
+    {
+        Assert.Equal(s_locations.InstallerPath, Choose(true, false, s_locations.InstallerPath, true, true));
+        Assert.Equal(s_locations.SetupInstallerPath, Choose(true, false, s_locations.SetupInstallerPath, true, true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Choose_KeepsTheSixtyFourBitInstallerElevatingItself(bool installed) =>
+        Assert.Equal(s_downloaded, Choose(is32Bit: false, fromTemp: false, s_downloaded, installed, installed));
+
+    [Fact]
+    public void Choose_KeepsTheSixtyFourBitTemporaryCopyElevatingAnInstalledOne()
+    {
+        Assert.Equal(s_locations.InstallerPath, Choose(false, true, s_downloaded, true, true));
+        Assert.Equal(s_locations.SetupInstallerPath, Choose(false, true, s_downloaded, false, false));
+    }
+
+    private static string? Choose(bool is32Bit, bool fromTemp, string self, bool installed, bool setup) =>
+        ElevationTarget.Choose(is32Bit, fromTemp, self, s_locations, path =>
+            string.Equals(path, s_locations.InstallerPath, StringComparison.Ordinal) ? installed
+            : string.Equals(path, s_locations.SetupInstallerPath, StringComparison.Ordinal) && setup);
+}

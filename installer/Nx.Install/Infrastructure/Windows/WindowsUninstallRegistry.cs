@@ -25,6 +25,19 @@ internal sealed class WindowsUninstallRegistry : IUninstallRegistry
 
     public bool HasMachineEntry(string brandSlug) => OperatingSystem.IsWindows() && HasEntry(Registry.LocalMachine, brandSlug);
 
+    public bool HasOtherViewEntry(string brandSlug)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        using RegistryKey root = RegistryKey.OpenBaseKey(
+            RegistryHive.LocalMachine,
+            Environment.Is64BitProcess ? RegistryView.Registry32 : RegistryView.Registry64);
+        return HasEntry(root, brandSlug);
+    }
+
     public bool HasUserEntry(string brandSlug) => OperatingSystem.IsWindows() && HasEntry(Registry.CurrentUser, brandSlug);
 
     public void Register(

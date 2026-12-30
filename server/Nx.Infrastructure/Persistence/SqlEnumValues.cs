@@ -49,6 +49,13 @@ internal static class SqlEnumValues
     public const string StorageObjectPurposeOrganizationLogo = "7";
     public const string StorageObjectPurposeChatAttachment = "4";
     public const string StorageObjectPurposeOmniMedia = "5";
+    public const string StorageObjectPurposeStaffRecordFile = "8";
+
+    public const string StaffFileKindContract = "1";
+    public const string StaffFileKindCv = "5";
+    public const string StaffFileKindDecision = "6";
+
+    public const string AuditTargetKindStaffRecord = "14";
 
     public const string MessageDirectionInbound = "1";
     public const string MessageDirectionInternalNote = "3";
