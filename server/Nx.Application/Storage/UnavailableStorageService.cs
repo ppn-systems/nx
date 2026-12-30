@@ -36,4 +36,18 @@ public sealed class UnavailableStorageService : IStorageService
         StorageObjectId objectId,
         CancellationToken ct = default)
         => Task.FromResult(new RequestObjectDownloadOutcome { Status = OpStatus.Unavailable });
+
+    /// <inheritdoc />
+    public Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct = default)
+        => Task.FromResult(new RequestObjectUploadLinkOutcome { Status = OpStatus.Unavailable });
+
+    /// <inheritdoc />
+    public Task<RequestObjectDownloadLinkOutcome> RequestDownloadLinkAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+        => Task.FromResult(new RequestObjectDownloadLinkOutcome { Status = OpStatus.Unavailable });
 }

@@ -52,6 +52,7 @@ Nx.Contracts.Omnichannel.Routing.RoutingAgentWire | 0:MemberId:Guid | 1:Weight:I
 Nx.Contracts.Omnichannel.Routing.RoutingSettingsWire | 0:ChannelAccountId:Guid | 1:Mode:RoutingMode | 2:OnlinePolicy:OnlinePolicy | 3:Visibility:VisibilityMode | 4:ShuffleEachCycle:Boolean | 5:AutoAssignFirstReplier:Boolean | 6:MaxUnrepliedPerAgent:Int32 | 7:KeepReturningCustomerAgent:Boolean | 8:Agents:RoutingAgentWire[]
 Nx.Contracts.Omnichannel.Tags.TagWire | 0:TagId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:SortOrder:Int32 | 4:IsArchived:Boolean
 Nx.Contracts.Storage.StorageHolderUsageWire | 0:Name:String | 1:SizeBytes:Int64
+Nx.Contracts.Storage.StorageLinkHeaderWire | 0:Name:String | 1:Value:String
 Nx.Contracts.Storage.StorageMonthUsageWire | 0:MonthStartUnixMs:Int64 | 1:SizeBytes:Int64
 Nx.Contracts.Storage.StoragePurposeUsageWire | 0:Purpose:StorageObjectPurpose | 1:SizeBytes:Int64
 enum Nx.Contracts.Chat.Administration.AdministeredRoomFilter : Byte | None=0 | WithoutOwner=1 | Inactive=2 | Closed=4

@@ -2,9 +2,11 @@
 //
 // What it does:
 //   1. starts PostgreSQL (a throwaway local cluster, unless NX_SMOKE_PG_PORT points at a running one),
-//   2. starts Nx.Host with one bootstrapped organization and owner,
+//   2. starts Nx.Host with one bootstrapped organization and owner, and a stand-in for the Sidecar and the object
+//      store on another port,
 //   3. publishes the portal (non-"dev" build id), writes the host WebSocket URL and pinned public key into the
-//      published appsettings.json and serves the folder statically with the rules from wwwroot/_headers,
+//      published appsettings.json and serves the folder statically with the rules from wwwroot/_headers, with the
+//      stand-in's address added to connect-src and to Storage:Origin as a deployment does,
 //   4. drives Chromium through sign-in, members, roles, dialogs by keyboard, restore, service worker, offline, cross-tab sign-out,
 //      silent update and the first-load splash.
 //
@@ -783,7 +785,7 @@ async function otherShots(browser, base, dir, watch) {
 
 // ------------------------------------------------------------------- Nx.Host
 
-async function startHost(pg) {
+async function startHost(pg, sidecarUrl) {
     psql(pg, 'postgres', 'CREATE DATABASE nx_admin_smoke');
     const hostProject = join(repoRoot, 'server', 'Nx.Host', 'Nx.Host.csproj');
     log('building Nx.Host…');
@@ -797,6 +799,7 @@ async function startHost(pg) {
         NX_WS_PORT: String(port),
         NX_CERT_PATH: join(work, 'host.cert'),
         NX_CHANNEL_PROXY_KEY: Buffer.alloc(32, 7).toString('base64'),
+        NX_SIDECAR_INTERNAL_URL: sidecarUrl,
         DOTNET_CLI_TELEMETRY_OPTOUT: '1',
     };
     const owner = {
@@ -952,6 +955,171 @@ async function serve(root) {
     cleanups.push(() => server.close());
     state.base = `http://localhost:${server.address().port}`;
     return state;
+}
+
+// ------------------------------------------------------- The Sidecar and the store
+
+async function listen(handler) {
+    const server = createServer(handler);
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    cleanups.push(() => { server.closeAllConnections(); server.close(); });
+    return server.address().port;
+}
+
+function readBody(request) {
+    return new Promise(done => {
+        const chunks = [];
+        request.on('data', chunk => chunks.push(chunk));
+        request.on('end', () => done(Buffer.concat(chunks)));
+    });
+}
+
+// Stands in for both: it turns the Host's ticket into a link without checking its signature, and keeps the objects in
+// memory. It answers the preflight of the one allowed page origin and refuses a request whose headers differ from the
+// signed ones. `redirect` sends that method elsewhere; `browser` lists the requests a page made.
+async function startStorage() {
+    const store = { origin: '', pageOrigin: '', redirect: null, objects: new Map(), browser: [] };
+    const port = await listen(async (request, response) => {
+        const url = new URL(request.url, store.origin);
+        const body = await readBody(request);
+        const from = request.headers.origin;
+        const cors = from && from === store.pageOrigin ? { 'Access-Control-Allow-Origin': from } : {};
+        const answer = (status, headers = {}, content) => {
+            response.writeHead(status, { ...cors, ...headers });
+            response.end(content);
+        };
+        if (from) { store.browser.push(`${request.method} ${url.pathname}`); }
+        if (url.pathname === '/storage/presign') {
+            const [method, , , key, contentType, size] =
+                Buffer.from(JSON.parse(body.toString()).ticket.split('.')[0], 'base64url').toString().split('|');
+            const query = new URLSearchParams({ method, type: contentType, size, signature: 'smoke' });
+            return answer(200, { 'Content-Type': 'application/json' }, JSON.stringify({
+                url: `${store.origin}/object/${key}?${query}`,
+                method,
+                expiresAtUnixMs: Date.now() + 300000,
+                contentType,
+                headers: method === 'PUT' ? { 'If-None-Match': '*' } : null,
+            }));
+        }
+        if (request.method === 'OPTIONS') {
+            return answer(cors['Access-Control-Allow-Origin'] ? 204 : 403, {
+                'Access-Control-Allow-Methods': 'GET, PUT',
+                'Access-Control-Allow-Headers': 'content-type, if-none-match',
+            });
+        }
+        if (url.searchParams.get('method') !== request.method) { return answer(403); }
+        if (store.redirect?.method === request.method) { return answer(307, { Location: store.redirect.to }); }
+        const stored = store.objects.get(url.pathname);
+        if (request.method === 'PUT') {
+            if (request.headers['content-type'] !== url.searchParams.get('type') || request.headers['if-none-match'] !== '*'
+                || String(body.length) !== url.searchParams.get('size')) {
+                return answer(403);
+            }
+            if (stored) { return answer(412); }
+            store.objects.set(url.pathname, { body, type: request.headers['content-type'] });
+            return answer(200);
+        }
+        if (request.method === 'DELETE') {
+            store.objects.delete(url.pathname);
+            return answer(204);
+        }
+        if (!stored) { return answer(404); }
+        const headers = { 'Content-Type': stored.type, 'Content-Length': stored.body.length };
+        return answer(200, headers, request.method === 'HEAD' ? undefined : stored.body);
+    });
+    store.origin = `http://localhost:${port}`;
+    return store;
+}
+
+// An address the policy does not name: nothing may arrive here.
+async function startElsewhere() {
+    const elsewhere = { url: '', requests: 0 };
+    const port = await listen((request, response) => {
+        elsewhere.requests += 1;
+        response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
+        response.end();
+    });
+    elsewhere.url = `http://localhost:${port}/away`;
+    return elsewhere;
+}
+
+// The organization's logo: chosen, sent, shown, kept over a reload and removed, then what must not work.
+async function logoFlow(browser, site, settings, store, elsewhere, watch) {
+    const png = Buffer.from(standInQrPngBase64(), 'base64');
+    const file = { name: 'logo.png', mimeType: 'image/png', buffer: png };
+    const shown = `data:image/png;base64,${png.toString('base64')}`;
+
+    const context = await browser.newContext({ locale: 'vi-VN' });
+    const page = await context.newPage();
+    watch(page);
+    await signIn(page, site.base);
+    const openSettings = async () => {
+        await page.goto(`${site.base}/settings`);
+        await page.waitForSelector('#settings-logo', { timeout: 60000 });
+    };
+    const pictureShown = async () => {
+        await page.waitForSelector('#settings-logo-picture', { timeout: 30000 });
+        return page.$eval('#settings-logo-picture', image => ({ source: image.src, width: image.naturalWidth }));
+    };
+    const failure = async () => (await page.locator('#settings-logo-error').innerText({ timeout: 30000 })).trim();
+    const failed = 'Không chuyển được tệp. Hãy thử lại sau.';
+
+    await page.waitForSelector('nav a[href="settings"]');
+    await openSettings();
+    await page.setInputFiles('#settings-logo-file', file);
+    let picture = await pictureShown();
+    const sent = [...store.objects.values()];
+    check('the logo chosen in the page arrives in the store byte for byte', sent.length === 1 && sent[0].body.equals(png), `${sent.length} objects`);
+    check('the new logo is shown', picture.source === shown && picture.width > 0, String(picture.width));
+    await openSettings();
+    picture = await pictureShown();
+    check('the logo is shown again after a reload', picture.source === shown);
+
+    // A store that sends the download elsewhere.
+    store.redirect = { method: 'GET', to: elsewhere.url };
+    await openSettings();
+    check('a download redirected elsewhere is shown as failed', (await failure()) === failed);
+    check('and nothing arrives there', elsewhere.requests === 0, String(elsewhere.requests));
+    store.redirect = null;
+
+    await openSettings();
+    await pictureShown();
+    await page.click('#settings-logo-remove');
+    await page.click('#settings-logo-confirm');
+    await page.waitForSelector('#settings-logo-picture', { state: 'detached', timeout: 30000 });
+    await openSettings();
+    await sleep(500);
+    check('a removed logo stays removed', (await page.locator('#settings-logo-picture, #settings-logo-remove').count()) === 0);
+
+    // A store that sends the upload elsewhere.
+    store.redirect = { method: 'PUT', to: elsewhere.url };
+    await page.setInputFiles('#settings-logo-file', file);
+    check('an upload redirected elsewhere is shown as failed', (await failure()) === failed);
+    check('and no byte arrives there', elsewhere.requests === 0, String(elsewhere.requests));
+    store.redirect = null;
+
+    const blocked = await page.evaluate(address => new Promise(done => {
+        document.addEventListener('securitypolicyviolation', event => done(event.effectiveDirective), { once: true });
+        fetch(address).catch(() => { });
+    }), elsewhere.url);
+    check('the policy blocks a request to any other address', blocked === 'connect-src' && elsewhere.requests === 0, blocked);
+    await context.close();
+
+    // A deployment without the address: the page says so and sends nothing.
+    site.appsettings = { Server: settings.Server };
+    const plainContext = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+    const plain = await plainContext.newPage();
+    watch(plain);
+    const before = store.browser.length;
+    await signIn(plain, site.base);
+    await plain.waitForSelector('nav a[href="settings"]');
+    await plain.click('nav a[href="settings"]');
+    await plain.waitForSelector('#settings-logo');
+    check('without a storage address the page says that the app changes the logo',
+        (await plain.locator('#settings-logo').innerText()).includes('chưa được cài đặt để chuyển tệp'));
+    check('and offers no upload', (await plain.locator('#settings-logo-file').count()) === 0 && store.browser.length === before);
+    await plainContext.close();
+    site.appsettings = null;
 }
 
 // ---------------------------------------------------------------------- Steps
@@ -2716,18 +2884,29 @@ async function themeShots(page, base, theme) {
 
 async function main() {
     const pg = await startPostgres();
-    const host = await startHost(pg);
+    const store = await startStorage();
+    const elsewhere = await startElsewhere();
+    const host = await startHost(pg, store.origin);
     log(`Nx.Host listening on ${host.wsUrl}`);
 
     const root = publishPortal();
     check('publish produced index.html, _headers and _redirects',
         ['index.html', '_headers', '_redirects'].every(name => existsSync(join(root, name))));
-    const settings = { Server: { WebSocketUrl: host.wsUrl, PublicKeyHex: host.publicKey, OrganizationSlug: '' } };
+    const settings = {
+        Server: { WebSocketUrl: host.wsUrl, PublicKeyHex: host.publicKey, OrganizationSlug: '' },
+        Storage: { Origin: store.origin },
+    };
     writeFileSync(join(root, 'appsettings.json'), JSON.stringify(settings, null, 2));
     // The precompressed copies still hold the template: drop them so the edited file is what gets served.
     rmSync(join(root, 'appsettings.json.br'), { force: true });
     rmSync(join(root, 'appsettings.json.gz'), { force: true });
+    // What the deploy workflow does to the policy: the one address after "wss:", nothing else.
+    const headersFile = join(root, '_headers');
+    const headers = readFileSync(headersFile, 'utf8');
+    check('the published policy has one connect-src with wss:', headers.split("connect-src 'self' wss:").length === 2);
+    writeFileSync(headersFile, headers.replace("connect-src 'self' wss:", `connect-src 'self' wss: ${store.origin}`));
     const site = await serve(root);
+    store.pageOrigin = site.base;
     log(`portal served at ${site.base}`);
 
     const browser = await chromium.launch();
@@ -2735,11 +2914,13 @@ async function main() {
 
     const consoleLines = [];
     const watched = [];
+    // A link is a credential: the browser's own lines lose their query strings before anything prints them.
+    const keep = line => consoleLines.push(line.replace(/\?[^\s'"]*/g, '?…'));
     const watch = page => {
         watched.push(page);
-        page.on('console', message => consoleLines.push(`[${message.type()}] ${message.text()}`));
-        page.on('pageerror', error => consoleLines.push(`[pageerror] ${error.message}`));
-        page.on('requestfailed', request => consoleLines.push(`[requestfailed] ${request.url()} ${request.failure()?.errorText}`));
+        page.on('console', message => keep(`[${message.type()}] ${message.text()}`));
+        page.on('pageerror', error => keep(`[pageerror] ${error.message}`));
+        page.on('requestfailed', request => keep(`[requestfailed] ${request.url()} ${request.failure()?.errorText}`));
     };
 
     try {
@@ -3768,6 +3949,7 @@ async function main() {
         }
 
         await abroadFlow(browser, host, site.base, pg, watch);
+        await logoFlow(browser, site, settings, store, elsewhere, watch);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

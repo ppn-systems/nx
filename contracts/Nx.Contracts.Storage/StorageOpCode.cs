@@ -38,4 +38,16 @@ public static class StorageOpCode
 
     /// <summary>Server reply carrying the use and the limit that applies.</summary>
     public const ushort RequestStorageLevelReply = 0x600A;
+
+    /// <summary>Client request for a finished upload link, for a client that cannot reach the sidecar.</summary>
+    public const ushort RequestObjectUploadLink = 0x600C;
+
+    /// <summary>Server reply carrying the allocated object identifier and the finished upload link.</summary>
+    public const ushort RequestObjectUploadLinkReply = 0x600D;
+
+    /// <summary>Client request for a finished download link, for a client that cannot reach the sidecar.</summary>
+    public const ushort RequestObjectDownloadLink = 0x600E;
+
+    /// <summary>Server reply carrying the finished download link.</summary>
+    public const ushort RequestObjectDownloadLinkReply = 0x600F;
 }
