@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
@@ -31,11 +32,39 @@ internal sealed class DealSocketClient : IDealSocketClient
             ct);
 
     /// <inheritdoc />
-    public Task<UpsertDealStageOutcome> UpsertDealStageAsync(Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
+    public Task<UpsertDealStageOutcome> UpsertDealStageAsync(Guid stageId, string name, uint colorArgb, Guid pipelineId = default, CancellationToken ct = default)
         => _channel.RequestPooledAsync<UpsertDealStage, UpsertDealStageReply, UpsertDealStageOutcome>(
-            req => PopulateUpsertDealStage(req, stageId, name, colorArgb),
+            req => PopulateUpsertDealStage(req, stageId, name, colorArgb, pipelineId),
             static reply => new UpsertDealStageOutcome(reply.Status, reply.StageId),
             ct);
+
+    /// <inheritdoc />
+    public Task<ListDealPipelinesOutcome> ListDealPipelinesAsync(bool includeArchived, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<ListDealPipelines, ListDealPipelinesReply, ListDealPipelinesOutcome>(
+            req => PopulateListDealPipelines(req, includeArchived),
+            static reply => new ListDealPipelinesOutcome(reply.Status, CopyPipelines(reply.Pipelines)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<UpsertDealPipelineOutcome> UpsertDealPipelineAsync(DealPipelineDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        return _channel.RequestPooledAsync<UpsertDealPipeline, UpsertDealPipelineReply, UpsertDealPipelineOutcome>(
+            req => PopulateUpsertDealPipeline(req, draft),
+            static reply => new UpsertDealPipelineOutcome(reply.Status, reply.PipelineId),
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ArchiveDealPipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<ArchiveDealPipeline, ArchiveDealPipelineReply, OpStatus>(
+            req => PopulateArchiveDealPipeline(req, pipelineId, archived, moveToStageId),
+            static reply => reply.Status,
+            ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetDefaultDealPipelineAsync(Guid pipelineId, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetDefaultDealPipeline>(req => PopulateSetDefaultDealPipeline(req, pipelineId), ct);
 
     /// <inheritdoc />
     public Task<OpStatus> ArchiveDealStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
@@ -56,8 +85,8 @@ internal sealed class DealSocketClient : IDealSocketClient
             ct);
 
     /// <inheritdoc />
-    public Task<DealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
-        => this.WriteAsync<OpenDeal>(req => PopulateOpenDeal(req, contactId, conversationId), ct);
+    public Task<DealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId = default, CancellationToken ct = default)
+        => this.WriteAsync<OpenDeal>(req => PopulateOpenDeal(req, contactId, conversationId, pipelineId), ct);
 
     /// <inheritdoc />
     public Task<DealWriteOutcome> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
@@ -90,14 +119,47 @@ internal sealed class DealSocketClient : IDealSocketClient
     public IDisposable SubscribeDealStagesChanged(Action<IReadOnlyList<DealStageSnapshot>> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return _channel.Subscribe<DealStagesChangedEvent>(pkt => callback(CopyStages(pkt.Stages)));
+        return _channel.Subscribe<DealStagesChangedEvent>(pkt =>
+        {
+            if (pkt.StagesOmitted)
+            {
+                _ = this.DeliverListedStagesAsync(callback);
+                return;
+            }
+
+            Guid defaultPipelineId = pkt.DefaultPipelineId;
+            callback([.. CopyStages(pkt.Stages).Where(s => s.PipelineId == defaultPipelineId)]);
+        });
     }
 
     internal static void PopulateListDealStages(ListDealStages req, bool includeArchived)
         => req.IncludeArchived = includeArchived;
 
-    internal static void PopulateUpsertDealStage(UpsertDealStage req, Guid stageId, string? name, uint colorArgb)
+    internal static void PopulateListDealPipelines(ListDealPipelines req, bool includeArchived)
+        => req.IncludeArchived = includeArchived;
+
+    internal static void PopulateUpsertDealPipeline(UpsertDealPipeline req, DealPipelineDraft draft)
     {
+        req.PipelineId = draft.PipelineId;
+        req.Name = draft.Name ?? string.Empty;
+        req.Personal = draft.Personal;
+        req.ForEverybody = draft.ForEverybody;
+        req.MemberIds = [.. draft.MemberIds ?? []];
+    }
+
+    internal static void PopulateArchiveDealPipeline(ArchiveDealPipeline req, Guid pipelineId, bool archived, Guid moveToStageId)
+    {
+        req.PipelineId = pipelineId;
+        req.Archived = archived;
+        req.MoveToStageId = moveToStageId;
+    }
+
+    internal static void PopulateSetDefaultDealPipeline(SetDefaultDealPipeline req, Guid pipelineId)
+        => req.PipelineId = pipelineId;
+
+    internal static void PopulateUpsertDealStage(UpsertDealStage req, Guid stageId, string? name, uint colorArgb, Guid pipelineId)
+    {
+        req.PipelineId = pipelineId;
         req.StageId = stageId;
         req.Name = name ?? string.Empty;
         req.ColorArgb = colorArgb;
@@ -116,8 +178,9 @@ internal sealed class DealSocketClient : IDealSocketClient
     internal static void PopulateGetContactDeals(GetContactDeals req, Guid contactId)
         => req.ContactId = contactId;
 
-    internal static void PopulateOpenDeal(OpenDeal req, Guid contactId, Guid conversationId)
+    internal static void PopulateOpenDeal(OpenDeal req, Guid contactId, Guid conversationId, Guid pipelineId)
     {
+        req.PipelineId = pipelineId;
         req.ContactId = contactId;
         req.ConversationId = conversationId;
     }
@@ -163,7 +226,35 @@ internal sealed class DealSocketClient : IDealSocketClient
         for (int i = 0; i < wire.Length; i++)
         {
             DealStageWire w = wire[i];
-            result[i] = new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived);
+            result[i] = new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived, w.PipelineId);
+        }
+
+        return result;
+    }
+
+    internal static DealPipelineSnapshot[] CopyPipelines(DealPipelineWire[]? wire)
+    {
+        if (wire is null || wire.Length == 0)
+        {
+            return [];
+        }
+
+        DealPipelineSnapshot[] result = new DealPipelineSnapshot[wire.Length];
+        for (int i = 0; i < wire.Length; i++)
+        {
+            DealPipelineWire w = wire[i];
+            result[i] = new DealPipelineSnapshot(
+                w.PipelineId,
+                w.Name ?? string.Empty,
+                w.SortOrder,
+                w.IsArchived,
+                w.OwnerMemberId,
+                w.ForEverybody,
+                [.. w.MemberIds ?? []],
+                w.IsDefault,
+                w.CanUse,
+                w.CanChange,
+                CopyStages(w.Stages));
         }
 
         return result;
@@ -204,6 +295,26 @@ internal sealed class DealSocketClient : IDealSocketClient
 
     internal static DealWriteOutcome CopyWrite(DealWriteReply reply)
         => new(reply.Status, reply.Deals is { Length: > 0 } ? CopyDeal(reply.Deals[0]) : null);
+
+    // The event could not carry the steps: they are read, and a failure leaves the subscriber with what it has.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A push has no caller to tell; the next change or reconnect lists the steps again.")]
+    private async Task DeliverListedStagesAsync(Action<IReadOnlyList<DealStageSnapshot>> callback)
+    {
+        try
+        {
+            ListDealStagesOutcome outcome = await this.ListDealStagesAsync(includeArchived: true).ConfigureAwait(false);
+            if (outcome.IsOk)
+            {
+                callback(outcome.Stages);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+        }
+    }
 
     private Task<DealWriteOutcome> WriteAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
         Action<TRequest> populate,

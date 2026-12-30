@@ -1300,6 +1300,8 @@
   <data name="Audit_Sentence_78" xml:space="preserve"><value>saved the customer list as a file</value></data>
   <data name="Audit_Name_79" xml:space="preserve"><value>Customers imported</value></data>
   <data name="Audit_Sentence_79" xml:space="preserve"><value>imported customers from a file</value></data>
+  <data name="Audit_Name_80" xml:space="preserve"><value>Pipelines changed</value></data>
+  <data name="Audit_Sentence_80" xml:space="preserve"><value>changed the pipelines of customers</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Reason</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Over the device limit</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Shortest password</value></data>

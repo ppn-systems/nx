@@ -284,6 +284,12 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetCustomerTotals</c>.</summary>
     public const ushort GetCustomerTotalsReply = 0x40D3;
 
+    /// <summary>Client request reading a page of the deals closed lately.</summary>
+    public const ushort ListClosedDeals = 0x40D4;
+
+    /// <summary>Reply to <c>ListClosedDeals</c>.</summary>
+    public const ushort ListClosedDealsReply = 0x40D5;
+
     /// <summary>Client request reading a filtered page of conversations.</summary>
     public const ushort ListInboxConversations = 0x40E0;
 
@@ -338,6 +344,27 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>ExportCustomers</c>.</summary>
     public const ushort ExportCustomersReply = 0x40FD;
 
+    /// <summary>Client request listing pipelines of deals.</summary>
+    public const ushort ListDealPipelines = 0x4100;
+
+    /// <summary>Reply to <c>ListDealPipelines</c>.</summary>
+    public const ushort ListDealPipelinesReply = 0x4101;
+
+    /// <summary>Client request creating or changing a pipeline.</summary>
+    public const ushort UpsertDealPipeline = 0x4102;
+
+    /// <summary>Reply to <c>UpsertDealPipeline</c>.</summary>
+    public const ushort UpsertDealPipelineReply = 0x4103;
+
+    /// <summary>Client request archiving or restoring a pipeline.</summary>
+    public const ushort ArchiveDealPipeline = 0x4104;
+
+    /// <summary>Reply to <c>ArchiveDealPipeline</c>.</summary>
+    public const ushort ArchiveDealPipelineReply = 0x4105;
+
+    /// <summary>Client request making a pipeline the default. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetDefaultDealPipeline = 0x4106;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 
@@ -377,7 +404,7 @@ public static class OmnichannelOpCode
     /// <summary>Unsolicited server push reporting a changed deal.</summary>
     public const ushort DealChangedEvent = 0x4810;
 
-    /// <summary>Unsolicited server push reporting changed steps of deals.</summary>
+    /// <summary>Unsolicited server push reporting changed steps or pipelines of deals.</summary>
     public const ushort DealStagesChangedEvent = 0x4811;
 
     /// <summary>Unsolicited server push reporting the changed open follow-up of a contact.</summary>

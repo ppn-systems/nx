@@ -1300,6 +1300,8 @@
   <data name="Audit_Sentence_78" xml:space="preserve"><value>đã lưu danh sách khách thành tệp</value></data>
   <data name="Audit_Name_79" xml:space="preserve"><value>Nhập khách từ tệp</value></data>
   <data name="Audit_Sentence_79" xml:space="preserve"><value>đã nhập khách từ tệp</value></data>
+  <data name="Audit_Name_80" xml:space="preserve"><value>Thay đổi quy trình chăm sóc khách</value></data>
+  <data name="Audit_Sentence_80" xml:space="preserve"><value>đã thay đổi quy trình chăm sóc khách</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>

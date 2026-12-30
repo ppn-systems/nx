@@ -86,6 +86,7 @@ public static class AuditText
         AuditAction.DealStagesChanged,
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
+        AuditAction.DealPipelinesChanged,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -121,7 +122,7 @@ public static class AuditText
         AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
         AuditAction.RoomHistoryClearedForEveryone, AuditAction.DealStagesChanged,
-        AuditAction.CustomerListExported, AuditAction.CustomersImported,
+        AuditAction.CustomerListExported, AuditAction.CustomersImported, AuditAction.DealPipelinesChanged,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

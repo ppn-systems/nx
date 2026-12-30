@@ -26,6 +26,7 @@ public sealed class DealSocketClientTests
     private static readonly Guid s_deal = Guid.CreateVersion7();
     private static readonly Guid s_contact = Guid.CreateVersion7();
     private static readonly Guid s_stage = Guid.CreateVersion7();
+    private static readonly Guid s_pipeline = Guid.CreateVersion7();
 
     [Fact]
     public async Task Stages_AreListedUpsertedArchivedAndReordered()
@@ -35,20 +36,20 @@ public sealed class DealSocketClientTests
         using ListDealStagesReply list = new()
         {
             Status = OpStatus.Ok,
-            Stages = [new DealStageWire { StageId = s_stage, Name = "Mới", ColorArgb = 5, SortOrder = 2, IsArchived = true }],
+            Stages = [new DealStageWire { StageId = s_stage, Name = "Mới", ColorArgb = 5, SortOrder = 2, IsArchived = true, PipelineId = s_pipeline }],
         };
         channel.Reply = list;
 
         ListDealStagesOutcome listed = await client.ListDealStagesAsync(true);
 
         Assert.True(Assert.IsType<ListDealStages>(channel.Sent).IncludeArchived);
-        Assert.Equal(new DealStageSnapshot(s_stage, "Mới", 5, 2, true), Assert.Single(listed.Stages));
+        Assert.Equal(new DealStageSnapshot(s_stage, "Mới", 5, 2, true, s_pipeline), Assert.Single(listed.Stages));
 
         using UpsertDealStageReply upserted = new() { Status = OpStatus.Conflict, StageId = s_stage };
         channel.Reply = upserted;
-        Assert.Equal(new UpsertDealStageOutcome(OpStatus.Conflict, s_stage), await client.UpsertDealStageAsync(s_stage, "Báo giá", 7));
+        Assert.Equal(new UpsertDealStageOutcome(OpStatus.Conflict, s_stage), await client.UpsertDealStageAsync(s_stage, "Báo giá", 7, s_pipeline));
         UpsertDealStage upsert = Assert.IsType<UpsertDealStage>(channel.Sent);
-        Assert.Equal((s_stage, "Báo giá", 7u), (upsert.StageId, upsert.Name, upsert.ColorArgb));
+        Assert.Equal((s_stage, "Báo giá", 7u, s_pipeline), (upsert.StageId, upsert.Name, upsert.ColorArgb, upsert.PipelineId));
 
         Guid target = Guid.CreateVersion7();
         _ = await client.ArchiveDealStageAsync(s_stage, true, target);
@@ -82,9 +83,9 @@ public sealed class DealSocketClientTests
         channel.Reply = reply;
         Guid conversation = Guid.CreateVersion7();
 
-        DealWriteOutcome opened = await client.OpenDealAsync(s_contact, conversation);
+        DealWriteOutcome opened = await client.OpenDealAsync(s_contact, conversation, s_pipeline);
         OpenDeal open = Assert.IsType<OpenDeal>(channel.Sent);
-        Assert.Equal((s_contact, conversation), (open.ContactId, open.ConversationId));
+        Assert.Equal((s_contact, conversation, s_pipeline), (open.ContactId, open.ConversationId, open.PipelineId));
         Assert.Equal((OpStatus.Stale, s_deal), (opened.Status, opened.Deal!.DealId));
 
         _ = await client.UpdateDealAsync(s_deal, 4, "Học", null);
@@ -127,13 +128,98 @@ public sealed class DealSocketClientTests
         }
 
         using IDisposable second = client.SubscribeDealStagesChanged(s => stages = s);
-        using (DealStagesChangedEvent steps = new() { Stages = [new DealStageWire { StageId = s_stage, Name = "A" }] })
+        using (DealStagesChangedEvent steps = new()
+        {
+            DefaultPipelineId = s_pipeline,
+            Stages =
+            [
+                new DealStageWire { StageId = s_stage, Name = "A", PipelineId = s_pipeline },
+                new DealStageWire { StageId = Guid.CreateVersion7(), Name = "B", PipelineId = Guid.CreateVersion7() },
+            ],
+        })
         {
             channel.Push(steps);
         }
 
         Assert.Equal(s_deal, deal!.DealId);
         Assert.Equal(s_stage, Assert.Single(stages!).StageId);
+    }
+
+    [Fact]
+    public void AnEventWithoutSteps_ReadsTheStepsOfTheDefaultPipeline()
+    {
+        Channel channel = new();
+        DealSocketClient client = new(channel);
+        using ListDealStagesReply listed = new() { Status = OpStatus.Ok, Stages = [new DealStageWire { StageId = s_stage, PipelineId = s_pipeline }] };
+        channel.Reply = listed;
+        IReadOnlyList<DealStageSnapshot>? stages = null;
+        using IDisposable subscription = client.SubscribeDealStagesChanged(s => stages = s);
+
+        using (DealStagesChangedEvent omitted = new() { StagesOmitted = true, DefaultPipelineId = s_pipeline })
+        {
+            channel.Push(omitted);
+        }
+
+        Assert.True(Assert.IsType<ListDealStages>(channel.Sent).IncludeArchived);
+        Assert.Equal(s_stage, Assert.Single(stages!).StageId);
+    }
+
+    [Fact]
+    public async Task Pipelines_AreListedChangedArchivedAndMadeDefault()
+    {
+        Channel channel = new();
+        DealSocketClient client = new(channel);
+        Guid owner = Guid.CreateVersion7();
+        Guid member = Guid.CreateVersion7();
+        using ListDealPipelinesReply list = new()
+        {
+            Status = OpStatus.Ok,
+            Pipelines =
+            [
+                new DealPipelineWire
+                {
+                    PipelineId = s_pipeline,
+                    Name = "Bán hàng",
+                    SortOrder = 1,
+                    IsArchived = true,
+                    OwnerMemberId = owner,
+                    ForEverybody = true,
+                    MemberIds = [member],
+                    IsDefault = true,
+                    CanUse = true,
+                    CanChange = true,
+                    Stages = [new DealStageWire { StageId = s_stage, PipelineId = s_pipeline }],
+                },
+            ],
+        };
+        channel.Reply = list;
+
+        DealPipelineSnapshot pipeline = Assert.Single((await client.ListDealPipelinesAsync(true)).Pipelines);
+
+        Assert.True(Assert.IsType<ListDealPipelines>(channel.Sent).IncludeArchived);
+        Assert.Equal(
+            (s_pipeline, "Bán hàng", 1, true, owner, true, true, true, true),
+            (pipeline.PipelineId, pipeline.Name, pipeline.SortOrder, pipeline.IsArchived, pipeline.OwnerMemberId, pipeline.ForEverybody, pipeline.IsDefault, pipeline.CanUse, pipeline.CanChange));
+        Assert.Equal([member], pipeline.MemberIds);
+        Assert.Equal(s_stage, Assert.Single(pipeline.Stages).StageId);
+
+        using UpsertDealPipelineReply upserted = new() { Status = OpStatus.Conflict, PipelineId = s_pipeline };
+        channel.Reply = upserted;
+        Assert.Equal(
+            new UpsertDealPipelineOutcome(OpStatus.Conflict, s_pipeline),
+            await client.UpsertDealPipelineAsync(new DealPipelineDraft(s_pipeline, "Tuyển sinh", Personal: true, ForEverybody: false, [member])));
+        UpsertDealPipeline upsert = Assert.IsType<UpsertDealPipeline>(channel.Sent);
+        Assert.Equal((s_pipeline, "Tuyển sinh", true, false), (upsert.PipelineId, upsert.Name, upsert.Personal, upsert.ForEverybody));
+        Assert.Equal([member], upsert.MemberIds);
+
+        using ArchiveDealPipelineReply archived = new() { Status = OpStatus.Conflict };
+        channel.Reply = archived;
+        Assert.Equal(OpStatus.Conflict, await client.ArchiveDealPipelineAsync(s_pipeline, true, s_stage));
+        ArchiveDealPipeline archive = Assert.IsType<ArchiveDealPipeline>(channel.Sent);
+        Assert.Equal((s_pipeline, true, s_stage), (archive.PipelineId, archive.Archived, archive.MoveToStageId));
+
+        _ = await client.SetDefaultDealPipelineAsync(s_pipeline);
+        Assert.Equal(s_pipeline, Assert.IsType<SetDefaultDealPipeline>(channel.Sent).PipelineId);
     }
 
     [Fact]

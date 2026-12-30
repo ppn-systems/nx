@@ -232,4 +232,7 @@ public enum AuditAction : byte
 
     /// <summary>Customers were added from a file (the row carries the number added only).</summary>
     CustomersImported = 79,
+
+    /// <summary>A pipeline of deals was created, changed, archived, restored, made default or given to other members.</summary>
+    DealPipelinesChanged = 80,
 }
