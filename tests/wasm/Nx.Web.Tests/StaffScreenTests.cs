@@ -217,6 +217,33 @@ public sealed class StaffScreenTests
     }
 
     [Fact]
+    public async Task Create_RenamedAfterAnAnswerWasLost_LeavesOneRecordWithTheNewName()
+    {
+        int sends = 0;
+        _ = this._staff.Client.CreateAsync(default, default!, default).ReturnsForAnyArgs(call =>
+        {
+            // The server stores the first send and its answer is lost; a repeat of the id changes nothing.
+            if (++sends == 1 && call.ArgAt<string?>(1) is { } name)
+            {
+                Guid id = call.ArgAt<Guid>(0);
+                this._staff[id] = StaffFake.Snapshot(id, name);
+                return Task.FromResult(OpStatus.Fault);
+            }
+
+            return Task.FromResult(OpStatus.Ok);
+        });
+        StaffCreateFlow flow = new(() => this._staff.Client, this._can);
+        flow.Open("Lan");
+        Assert.Null(await flow.SubmitAsync().ConfigureAwait(true));
+
+        flow.Name = "Mai";
+        StaffCreated? created = await flow.SubmitAsync().ConfigureAwait(true);
+
+        Assert.NotNull(created);
+        Assert.Equal("Mai", Assert.Single(this._staff.Records).Personal.Name);
+    }
+
+    [Fact]
     public async Task List_AppliesNoAnswerThatArrivesAfterTheRightWent()
     {
         bool reads = true;
