@@ -34,7 +34,7 @@ internal static partial class PostgresTestCluster
 
     // Copies of one template may be made side by side; a session open on the template is what makes a copy fail.
     private const int CloneLimit = 4;
-    private const string CloneStrategy = "";
+    private const string CloneStrategy = " STRATEGY = FILE_COPY";
 
     private static readonly string s_runToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant();
     private static readonly string s_templateName = "nx_template_" + s_runToken;

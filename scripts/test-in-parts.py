@@ -8,13 +8,15 @@ Usage: python3 -I scripts/test-in-parts.py [--without-integration] [--results <f
 
 At most as many test processes run at once as the machine has cores, the longest first. A project of PARTS runs in
 several processes: its classes are read from the built assembly and dealt by the seconds in test-seconds.json, the
-heaviest first, each to the lightest part. The step fails before a test runs unless every class is in one part, and
+heaviest first, each to the lightest part; the classes of serial collections, which run one after another, are dealt
+first, each to the part with the least of them. The step fails before a test runs unless every class is in one part, and
 after the run unless every listed test method has a result in its own part and in no other. Each process has its own
 temporary and Nalix folders. Each log is printed whole, one after another, and after it the seconds of its classes and
 the line of its test database cluster. A process that runs too long is killed with its children, and what it wrote
 until then is printed.
 
---weigh writes test-seconds.json from the runs it is given, the median of each class. Each argument is one run.
+--weigh writes test-seconds.json from the runs it is given, the median of each class, and marks the classes that the
+sources of their project put into a collection. Each argument is one run.
 """
 
 import concurrent.futures
@@ -38,7 +40,7 @@ PARTS = {
 }
 # xunit's threads of a project that gets more than one for each core: its tests wait for PostgreSQL, not for a core.
 # Only when its integration tests run.
-THREADS = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": 8}
+THREADS = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": 4}
 # Seconds of a long project that runs whole, with and without its integration tests: only the order of starting.
 LONG_WHOLE = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": (250, 30)}
 
@@ -58,6 +60,9 @@ SLOWEST = 10
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-seconds.json")
 # A line of a downloaded job log may start with GitHub's time stamp, or with the job and step `gh run view --log` adds.
 CLASS_LINE = re.compile(r"^(?:[^\t]*\t)*\ufeff?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?\[nx-class\] (\S+) (\d+\.\d+) \d+ (\S+)\s*$")
+NAMESPACE = re.compile(r"^namespace ([\w.]+)", re.MULTILINE)
+# The class that follows the attribute, whatever other attributes, on several lines too, stand between.
+IN_COLLECTION = re.compile(r"^\[Collection\(.*?^(?:(?:public|internal|sealed|partial|abstract) )*class (\w+)", re.MULTILINE | re.DOTALL)
 
 
 def stem(project):
@@ -129,19 +134,23 @@ def read_table():
         return json.load(file)
 
 
-def deal(methods, seconds, count):
+def deal(methods, table, count):
     """The classes of each part and the weight of each part. A class without seconds weighs by its number of tests."""
+    seconds = {name: entry["seconds"] if isinstance(entry, dict) else entry for name, entry in table.items()}
+    serial = {name for name, entry in table.items() if isinstance(entry, dict) and entry.get("serial")}
     tests = {}
     for method in methods:
         tests[class_of(method)] = tests.get(class_of(method), 0) + 1
     known = [name for name in tests if name in seconds]
     each = sum(seconds[name] for name in known) / sum(tests[name] for name in known) if known else 1.0
     weights = {name: seconds[name] if name in seconds else tests[name] * (each or 1.0) for name in tests}
-    parts, loads = [[] for _ in range(count)], [0.0] * count
-    for name in sorted(weights, key=lambda item: (-weights[item], item)):
-        lightest = loads.index(min(loads))
+    parts, loads, queues = [[] for _ in range(count)], [0.0] * count, [0.0] * count
+    for name in sorted(weights, key=lambda item: (item not in serial, -weights[item], item)):
+        # A serial class by what the parts hold of such, then by all they hold; any other by all they hold.
+        lightest = min(range(count), key=lambda part: (queues[part] if name in serial else 0.0, loads[part], part))
         parts[lightest].append(name)
         loads[lightest] += weights[name]
+        queues[lightest] += weights[name] if name in serial else 0.0
     return parts, loads
 
 
@@ -317,6 +326,18 @@ def run_seconds(path):
     return seconds
 
 
+def serial_classes(project):
+    """The classes the sources of a project put into a collection: xunit runs those of one collection one by one."""
+    found = set()
+    for source in glob.glob(os.path.join(glob.escape(os.path.dirname(project)), "**", "*.cs"), recursive=True):
+        with open(source, encoding="utf-8-sig") as file:
+            text = file.read()
+        namespace = NAMESPACE.search(text)
+        if namespace:
+            found.update(f"{namespace.group(1)}.{match.group(1)}" for match in IN_COLLECTION.finditer(text))
+    return found
+
+
 def weigh(paths):
     runs = {}
     for path in paths:
@@ -327,11 +348,16 @@ def weigh(paths):
     table = {}
     for (project, name), values in runs.items():
         table.setdefault(project, {})[name] = round(statistics.median(values), 2)
-    with open(TABLE, "w", encoding="utf-8", newline="\n") as file:
-        json.dump(table, file, indent=1, sort_keys=True)
-        file.write("\n")
+    lines = []
     for project, classes in sorted(table.items()):
-        print(f"{project}: {len(classes)} classes, {sum(classes.values()):.0f} s")
+        serial = serial_classes(project)
+        entries = ",\n".join(
+            f'  {json.dumps(name)}: ' + json.dumps({"seconds": value, "serial": True} if name in serial else value)
+            for name, value in sorted(classes.items()))
+        lines.append(f" {json.dumps(project)}: {{\n{entries}\n }}")
+        print(f"{project}: {len(classes)} classes, {len(serial & set(classes))} of them serial, {sum(classes.values()):.0f} s")
+    with open(TABLE, "w", encoding="utf-8", newline="\n") as file:
+        file.write("{\n" + ",\n".join(lines) + "\n}\n")
     return 0
 
 

@@ -3,6 +3,8 @@
     <PropertyGroup>
         <IsTestProject>true</IsTestProject>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <!-- Tests hold pool threads while they wait; with one for each core, work queued meanwhile waits for seconds (#966). -->
+        <ThreadPoolMinThreads>32</ThreadPoolMinThreads>
     </PropertyGroup>
 
     <ItemGroup>

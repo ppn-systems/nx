@@ -156,6 +156,27 @@ public sealed partial class CiTestPartsTests : IDisposable
             Filters(output).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task TheClassesOfSerialCollectionsAreSharedOutFirst()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // By weight alone the two parts that are empty after E would take a second one of the serial four.
+        this.Tests("Nx.UI.Tests", ["T.A.One", "T.B.One", "T.C.One", "T.D.One", "T.E.One", "T.F.One"]);
+        string table = $"{{\"{Ui}\": {{\"T.A\": {{\"seconds\": 10, \"serial\": true}}, \"T.B\": {{\"seconds\": 10, \"serial\": true}}, "
+            + "\"T.C\": {\"seconds\": 10, \"serial\": true}, \"T.D\": {\"seconds\": 10, \"serial\": true}, \"T.E\": 100, \"T.F\": 1}}";
+
+        (int exit, string output) = await this.RunAsync(await this.CopyAsync(table).ConfigureAwait(true), [Ui]).ConfigureAwait(true);
+
+        Assert.True(exit == 0, output);
+        Assert.Equal(
+            ["FullyQualifiedName~T.A.|FullyQualifiedName~T.E.", "FullyQualifiedName~T.B.|FullyQualifiedName~T.F.", "FullyQualifiedName~T.C.", "FullyQualifiedName~T.D."],
+            Filters(output).Order(StringComparer.Ordinal));
+    }
+
     [Theory]
     [InlineData("parts[lightest].append(name)", "parts[lightest].extend([name] if not name.endswith(\"ATests\") else [])", "is in 0 parts")]
     [InlineData("parts[lightest].append(name)", "parts[lightest].append(name); parts[(lightest + 1) % count].append(name)", "is in 2 parts")]
@@ -314,7 +335,7 @@ public sealed partial class CiTestPartsTests : IDisposable
         {
             string line = Assert.Single(threaded);
             Assert.StartsWith("args Nx.Application.Tests ", line, StringComparison.Ordinal);
-            Assert.EndsWith(" -- xUnit.MaxParallelThreads=8", line, StringComparison.Ordinal);
+            Assert.EndsWith(" -- xUnit.MaxParallelThreads=4", line, StringComparison.Ordinal);
         }
     }
 
@@ -343,6 +364,10 @@ public sealed partial class CiTestPartsTests : IDisposable
             Path.Combine(_folder, "viewed.log"),
             "Test (server)\tRun tests\t\ufeff2030-01-01T00:00:00.0000000Z [nx-class] Nx.Host.Tests 4.00 1 H.SlowTests\n"
             + "Test (server)\tRun tests\t2030-01-01T00:00:00.0000000Z [nx-class] Nx.Host.Tests 2.00 1 H.FastTests\n").ConfigureAwait(true);
+        string sources = Directory.CreateDirectory(Path.Combine(_folder, "tests", "server", "Nx.Host.Tests", "Deep")).FullName;
+        await File.WriteAllTextAsync(
+            Path.Combine(sources, "SlowTests.cs"),
+            "namespace H;\n\n[Collection(\"One\")]\n[Trait(\"Category\", \"Integration\")]\npublic sealed class SlowTests\n{\n}\n").ConfigureAwait(true);
         string copy = await this.CopyAsync(null).ConfigureAwait(true);
 
         (int exit, string output) = await this.RunAsync(copy, ["--weigh", "run.trx", "downloaded.log", "viewed.log"]).ConfigureAwait(true);
@@ -351,7 +376,7 @@ public sealed partial class CiTestPartsTests : IDisposable
         string table = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(copy)!, "test-seconds.json")).ConfigureAwait(true);
         // The median of 3, 5 and 4; a project that runs whole has no line.
         Assert.Equal(
-            "{\n \"tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj\": {\n  \"H.FastTests\": 2.0,\n  \"H.SlowTests\": 4.0\n }\n}\n",
+            "{\n \"tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj\": {\n  \"H.FastTests\": 2.0,\n  \"H.SlowTests\": {\"seconds\": 4.0, \"serial\": true}\n }\n}\n",
             table);
     }
 
