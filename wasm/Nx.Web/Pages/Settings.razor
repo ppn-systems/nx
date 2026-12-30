@@ -44,8 +44,12 @@
                 <p class="field__help">@L["Settings_Logo_None"]</p>
             }
             <div class="field">
-                <label class="field__label" for="settings-logo-file">@L["Settings_Logo_Choose"]</label>
-                <input @key="_fileVersion" id="settings-logo-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="settings-logo-help" disabled="@_logo.IsBusy" @onchange="ChangeLogoAsync" />
+                <div class="cluster">
+                    <label class="btn btn--secondary file-pick">
+                        @L["Settings_Logo_Choose"]
+                        <input @key="_fileVersion" id="settings-logo-file" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="settings-logo-help" disabled="@_logo.IsBusy" @onchange="ChangeLogoAsync" />
+                    </label>
+                </div>
                 <p id="settings-logo-help" class="field__help">@L["Settings_Logo_Hint"]</p>
             </div>
             @if (_logo.IsBusy && !_logo.IsConfirmingRemoval)

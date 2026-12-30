@@ -49,7 +49,7 @@ Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Kho 
 
 ## Self-host object storage (SeaweedFS)
 
-SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
+SaaS dùng Cloudflare R2 (không cần gì thêm, trừ khi cổng quản trị chuyển logo: khi đó phải đặt CORS trên bucket, xem `admin-portal.md`). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
 
 - `NX_S3_ENDPOINT=http://object-storage:8333`, `NX_S3_PUBLIC_ENDPOINT=https://files-<env>.<domain>`, `NX_S3_REGION=us-east-1`, `NX_S3_FORCE_PATH_STYLE=true`.
 - `NX_S3_ACCESS_KEY` / `NX_S3_SECRET_KEY` là identity S3 của SeaweedFS (file cấu hình được sinh trong tmpfs lúc khởi động).
