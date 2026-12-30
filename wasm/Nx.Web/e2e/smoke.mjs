@@ -1219,6 +1219,13 @@ async function staffShots(page, label) {
     await page.setViewportSize({ width: 1280, height: 800 });
 }
 
+async function checkNothingKept(page, where) {
+    const kept = await page.evaluate(() => [location.href, decodeURIComponent(location.href), document.title,
+        JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join('\n'));
+    const found = ['Trần Thị Thử', 'Lê Văn Thử', 'NV-THU-01', 'tran thi'].filter(text => kept.includes(text));
+    check(`${where}: the address, title and browser storage hold no employee and no search text`, found.length === 0, found.join(', '));
+}
+
 async function staffRecords(browser, base, watch) {
     const memberName = 'Lê Văn Thử';
     const own = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1280, height: 800 } });
@@ -1260,6 +1267,7 @@ async function staffRecords(browser, base, watch) {
     check('a reload on the record shows what was saved', (await page.innerText('main')).includes('NV-THU-01'));
     await page.click('#staff-tab-personal');
     check('the saved phone number is there', (await page.innerText('main')).includes('0900000000'));
+    await checkNothingKept(page, 'record and form');
     await staffShots(page, 'record');
 
     await page.click('#staff-tab-sign-in');
@@ -1288,6 +1296,7 @@ async function staffRecords(browser, base, watch) {
     await page.fill('#staff-search', 'tran thi');
     await page.waitForFunction(() => document.querySelectorAll('#staff-table tbody tr').length === 1);
     check('the search finds a name typed without accents', true);
+    await checkNothingKept(page, 'searched list');
     await page.fill('#staff-search', '');
     await page.waitForFunction(() => document.querySelectorAll('#staff-table tbody tr').length === 2);
     await staffShots(page, 'list');
