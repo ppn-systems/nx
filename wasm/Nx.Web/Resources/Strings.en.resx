@@ -848,7 +848,7 @@
   <data name="Dsr_Erase_Title" xml:space="preserve"><value>Erase personal data</value></data>
   <data name="Dsr_Erase_Irreversible" xml:space="preserve"><value>This cannot be undone.</value></data>
   <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>The person's details (name, e-mail, photos, phone, password) are removed and the account is permanently disabled.</value></data>
-  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Messages the member sent stay as they are and show as "Deleted user".</value></data>
+  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Messages the person sent stay as they are and show as "Deleted user".</value></data>
   <data name="Dsr_Erase_Effect_3" xml:space="preserve"><value>All sessions and devices are signed out immediately.</value></data>
   <data name="Dsr_Erase_TypeEmail" xml:space="preserve"><value>Type "{0}" exactly to confirm</value></data>
   <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Erase permanently</value></data>

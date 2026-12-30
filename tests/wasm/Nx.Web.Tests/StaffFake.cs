@@ -70,7 +70,7 @@ internal sealed class StaffFake
     }
 
     public static StaffRecordSnapshot Snapshot(Guid id, string name, Guid account = default, string accountName = "")
-        => new(id, 1, default, account, accountName, false, false, new StaffPersonal(name), new StaffPapers(default, false, 0, string.Empty, 0),
+        => new(id, 1, default, account, accountName, true, false, new StaffPersonal(name), new StaffPapers(default, false, 0, string.Empty, 0),
             new StaffWork(), new StaffPayInsurance(default, 0, false, string.Empty, false), new StaffLeaving(),
             [], [], [], [], default);
 
