@@ -69,8 +69,6 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
             _protector.Dispose();
         }
 
-        public ChannelKind DeclaredKind => ChannelKind.FacebookPage;
-
         public string JobBodyMarker => Marker;
 
         public int ProviderCallCount => _handler.Requests.Count;

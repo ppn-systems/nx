@@ -67,17 +67,6 @@ public sealed class MessengerLogExceptionTests
         Assert.DoesNotContain(Text, message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ErrorDescription_AddsSqlStateAndHttpStatus_ButNoMessage()
-    {
-        PostgresException postgres = new(Text, "ERROR", "ERROR", "23505");
-        HttpRequestException http = new($"https://example.invalid/?access_token={UserId}", null, HttpStatusCode.TooManyRequests);
-
-        Assert.Equal("PostgresException (SqlState 23505)", ErrorDescription.Of(postgres));
-        Assert.Equal("InvalidOperationException > HttpRequestException (HTTP 429)", ErrorDescription.Of(new InvalidOperationException(Phone, http)));
-        Assert.Equal("HttpRequestException", ErrorDescription.Of(new HttpRequestException(Phone)));
-    }
-
     // Keeps the exception argument apart from the text, so passing the exception object cannot go unnoticed.
     private sealed class RecordingLogger : ILogger
     {

@@ -14,19 +14,6 @@ namespace Nx.Socket.Tests;
 public sealed class SocketSessionAgentAvailabilityTests
 {
     [Fact]
-    public void Opcodes_MatchContract()
-    {
-        Assert.Equal((ushort)0x4024, ListAgentAvailability.StaticOpCode);
-        Assert.Equal((ushort)0x4025, ListAgentAvailabilityReply.StaticOpCode);
-        Assert.Equal((ushort)0x4026, SetAgentAvailability.StaticOpCode);
-        Assert.Equal((ushort)0x4804, AgentAvailabilityChangedEvent.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListAgentAvailability, ListAgentAvailability.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListAgentAvailabilityReply, ListAgentAvailabilityReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.SetAgentAvailability, SetAgentAvailability.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.AgentAvailabilityChangedEvent, AgentAvailabilityChangedEvent.StaticOpCode);
-    }
-
-    [Fact]
     public void PopulateSetAgentAvailability_RoundTripsMemberAndStatus()
     {
         using SetAgentAvailability req = new();

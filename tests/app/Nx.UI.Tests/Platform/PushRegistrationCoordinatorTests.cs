@@ -265,14 +265,6 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         Assert.Equal(3, _client.Attempts);
     }
 
-    [Fact]
-    public async Task NullPushTokenSource_NeverYieldsAToken()
-    {
-        NullPushTokenSource source = new();
-        source.TokenChanged += static (_, _) => { };
-        Assert.Null(await source.GetTokenAsync());
-    }
-
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()

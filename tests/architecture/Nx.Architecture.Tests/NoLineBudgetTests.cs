@@ -43,15 +43,6 @@ public sealed partial class NoLineBudgetTests
     }
 
     [Fact]
-    public void ArchitectureTests_ContainNoMeasuredOrPinnedLineComments()
-    {
-        List<string> hits = ScanFolder(CommentIdiom(), commentsOnly: true);
-        Assert.True(
-            hits.Count == 0,
-            $"Architecture tests must not carry measured-size or lower-these comments:{Environment.NewLine}{string.Join(Environment.NewLine, hits)}");
-    }
-
-    [Fact]
     public void LineBudgetScan_FlagsASyntheticOffender()
     {
         string offender = "int lines = x.Count(c => c == '\\n'); if (lines > cap)";

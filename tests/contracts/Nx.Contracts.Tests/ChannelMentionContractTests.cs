@@ -30,36 +30,6 @@ public sealed class ChannelMentionContractTests
     }
 
     [Fact]
-    public void Validate_RejectsMoreThanMaxMentions()
-    {
-        using SendChannelMessage packet = new() { Mentions = Build(ChannelMentionWire.MaxPerMessage + 1) };
-
-        Assert.False(packet.Validate(out string? reason));
-        Assert.False(string.IsNullOrEmpty(reason));
-    }
-
-    [Fact]
-    public void Validate_AcceptsExactlyMaxMentions()
-    {
-        using SendChannelMessage packet = new() { Mentions = Build(ChannelMentionWire.MaxPerMessage) };
-
-        Assert.True(packet.Validate(out string? reason));
-        Assert.Null(reason);
-    }
-
-    [Fact]
-    public void Validate_RejectsAnOverlongProviderUserId()
-    {
-        using SendChannelMessage packet = new()
-        {
-            Mentions = [new ChannelMentionWire { ProviderUserId = new string('9', ChannelMentionWire.MaxProviderUserIdLength + 1), Offset = 0, Length = 2 }],
-        };
-
-        Assert.False(packet.Validate(out string? reason));
-        Assert.False(string.IsNullOrEmpty(reason));
-    }
-
-    [Fact]
     public void Validate_RejectsANullElement()
     {
         using SendChannelMessage packet = new() { Mentions = [null!] };

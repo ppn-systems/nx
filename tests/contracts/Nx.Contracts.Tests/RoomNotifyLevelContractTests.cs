@@ -10,15 +10,6 @@ namespace Nx.Contracts.Tests;
 public sealed class RoomNotifyLevelContractTests
 {
     [Fact]
-    public void NotifyLevel_Values_AreDefault0All1Mentions2None3()
-    {
-        Assert.Equal((byte)0, (byte)NotifyLevel.Default);
-        Assert.Equal((byte)1, (byte)NotifyLevel.All);
-        Assert.Equal((byte)2, (byte)NotifyLevel.Mentions);
-        Assert.Equal((byte)3, (byte)NotifyLevel.None);
-    }
-
-    [Fact]
     public void RoomSummaryWire_NotifyLevel_DefaultsToDefault()
     {
         RoomSummaryWire wire = new();

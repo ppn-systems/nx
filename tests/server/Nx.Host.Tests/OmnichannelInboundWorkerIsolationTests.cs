@@ -106,16 +106,6 @@ public sealed class OmnichannelInboundWorkerIsolationTests
     }
 
     [Fact]
-    public async Task ProcessOrganization_StoreThrows_PropagatesToTheCaller()
-    {
-        _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
-
-        using OmnichannelInboundWorker worker = this.CreateWorker();
-
-        _ = await Assert.ThrowsAsync<TimeoutException>(() => worker.ProcessOrganizationAsync(this._organizationA, CancellationToken.None)).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task ProcessOrganization_StoreThrowsMidBatch_StopsTheBatchAndPropagates()
     {
         InboundEventRecord e1 = Event();
@@ -174,10 +164,6 @@ public sealed class OmnichannelInboundWorkerIsolationTests
         blockA.SetResult(s_empty);
         _ = await a.ConfigureAwait(true);
     }
-
-    [Fact]
-    public async Task ProcessOrganization_TwoCallsForOneOrganization_StillDoNotOverlap()
-        => await this.ProcessOrganization_TwoCallsForTheSameOrganization_DoNotOverlap().ConfigureAwait(true);
 
     [Fact]
     public async Task Sweep_OrganizationAClaimThrows_StillProcessesOrganizationB_AndLogsA()

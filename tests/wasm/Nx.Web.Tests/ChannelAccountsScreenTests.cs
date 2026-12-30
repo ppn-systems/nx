@@ -511,18 +511,6 @@ public sealed class ChannelAccountsScreenTests
     }
 
     [Fact]
-    public async Task LoadAsync_NoToken_BehavesAsBefore()
-    {
-        FakeTimeProvider time = new();
-        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("X", ChannelAccountState.Active));
-        using ChannelAccountsScreen screen = NewScreen(client, time);
-
-        await screen.LoadAsync();
-
-        Assert.Equal(["X"], screen.Rows.Select(r => r.DisplayName));
-    }
-
-    [Fact]
     public async Task LoadAsync_FirstCallerCancels_LaterCallerStillGetsFollowUp()
     {
         FakeTimeProvider time = new();

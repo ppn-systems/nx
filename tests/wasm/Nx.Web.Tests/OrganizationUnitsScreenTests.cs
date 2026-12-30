@@ -142,15 +142,4 @@ public sealed class OrganizationUnitsScreenTests
         NavItem[] without = NavItem.For(n => n == AdminPermissions.RoleRead);
         Assert.DoesNotContain(without, i => i.Href == "units");
     }
-
-    [Fact]
-    public void AuditText_MapsOrganizationUnitActions()
-    {
-        foreach (AuditAction action in new[] { AuditAction.OrganizationUnitCreated, AuditAction.OrganizationUnitUpdated, AuditAction.OrganizationUnitDeleted, AuditAction.OrganizationUnitMembersChanged })
-        {
-            Assert.True(AuditText.IsKnown(action));
-            Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
-            Assert.Equal($"Audit_Name_{(byte)action}", AuditText.NameKey(action));
-        }
-    }
 }

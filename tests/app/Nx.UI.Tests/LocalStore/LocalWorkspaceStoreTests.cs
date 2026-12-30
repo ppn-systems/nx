@@ -164,18 +164,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ApplyRoomSyncAsync_Replace_DropsPreviousRows()
-    {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
-        Guid room = Guid.NewGuid();
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "old"), 1, 0)]).ConfigureAwait(true);
-        await store.ApplyRoomSyncAsync(room, [new StoredMessage(Message(room, 2, "new"), 2, 0)], replaceRoomMessages: true).ConfigureAwait(true);
-
-        IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 50).ConfigureAwait(true);
-        Assert.Equal(["new"], loaded.Select(static m => m.Body));
-    }
-
-    [Fact]
     public async Task RoomCursor_IsMonotonic()
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);

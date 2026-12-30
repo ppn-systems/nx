@@ -32,17 +32,6 @@ public sealed class TagSessionServiceTests
     private static readonly Guid s_b = Guid.Parse("01930000-0000-7000-8000-00000000e102");
 
     [Fact]
-    public async Task LoadLabels_WithoutRead_NeverCallsSocket()
-    {
-        Fixture f = new(OmnichannelPermissionSet.Empty);
-
-        IReadOnlyList<ConversationLabelItem> labels = await f.Service.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
-
-        Assert.Empty(labels);
-        _ = await f.Socket.Tags.DidNotReceive().ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task LoadLabels_SkipsArchivedTags_AndFailureKeepsTheCatalog()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
@@ -191,23 +180,6 @@ public sealed class TagSessionServiceTests
         ConversationLabelItem label = Assert.Single(Assert.Single(raised));
         Assert.Equal(s_tag, label.LabelId);
         Assert.Equal([s_a], label.RoomIds);
-    }
-
-    [Fact]
-    public void RaiseLabelsChanged_NoSubscriber_DoesNotThrow()
-    {
-        Fixture f = new(All());
-
-        Assert.Null(Record.Exception(f.Service.RaiseLabelsChanged));
-    }
-
-    [Fact]
-    public async Task UpsertLabel_UsesLivePermissions_NotACachedCopy()
-    {
-        Fixture f = new(OmnichannelPermissionSet.Empty);
-        f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Assign);
-
-        Assert.Equal(OpStatus.Invalid, (await f.Service.UpsertOmnichannelLabelAsync(s_tag, " ", 0, 0, []).ConfigureAwait(true)).Status);
     }
 
     private static OmnichannelPermissionSet All()

@@ -60,8 +60,6 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
 
         public IMessageSender Sender { get; }
 
-        public ChannelKind DeclaredKind => ChannelKind.ZaloPersonal;
-
         public string JobBodyMarker => Marker;
 
         public int ProviderCallCount => _api.ReceivedCalls().Count(static c => c.GetMethodInfo().Name is

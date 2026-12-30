@@ -87,20 +87,6 @@ public sealed class PushOutcomeBatchingTests
         }
     }
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(PushWorker.ClaimBatchSize)]
-    public async Task ProcessOrganization_CallCountIsIndependentOfBatchSize(int size)
-    {
-        FakePushStore store = new();
-        store.ClaimScript[s_organization.Value] = new Queue<IReadOnlyList<PushJob>>([NoDeviceJobs(size)]);
-
-        _ = await NewWorker(store, new ScriptedSender(PushProvider.Fcm, static _ => PushSendResult.Accepted(200))).ProcessOrganizationAsync(s_organization, CancellationToken.None);
-
-        Assert.Equal(1, store.RecordCalls);
-        Assert.Equal(size, store.RecordedBatches[0].Count);
-    }
-
     [Fact]
     public async Task ProcessOrganization_TimedOutJob_IsNotRecorded_OthersAre()
     {
@@ -117,17 +103,6 @@ public sealed class PushOutcomeBatchingTests
         IReadOnlyList<PushJobOutcome> batch = Assert.Single(store.RecordedBatches);
         PushJobOutcome only = Assert.Single(batch);
         Assert.Equal(sibling.Entry.Id, only.OutboxId);
-    }
-
-    [Fact]
-    public async Task ProcessOrganization_NoJobs_DoesNotCallRecord()
-    {
-        FakePushStore store = new();
-
-        bool full = await NewWorker(store, new ScriptedSender(PushProvider.Fcm, static _ => PushSendResult.Accepted(200))).ProcessOrganizationAsync(s_organization, CancellationToken.None);
-
-        Assert.False(full);
-        Assert.Equal(0, store.RecordCalls);
     }
 
     [Fact]

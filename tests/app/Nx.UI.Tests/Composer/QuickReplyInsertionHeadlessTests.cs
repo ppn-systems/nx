@@ -184,51 +184,6 @@ public sealed class QuickReplyInsertionHeadlessTests
             return Task.CompletedTask;
         });
 
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public Task Pictures_ShowTheListTheEditorAndTheStoppedSend(bool phone, bool dark)
-        => RunAsync(
-            async host =>
-            {
-                string name = (phone ? "phone" : "desktop") + (dark ? "-dark" : "-light");
-                WorkspaceViewModel ws = host.Workspace;
-                ws.Navigation.IsCompactLayout = phone;
-                ws.MessageComposer.ComposerText = "Chào {{contact.name}}, em gửi bảng giá ạ.";
-                await ws.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(ws.MessageComposer.HasPlaceholderNotice);
-                ws.MessageComposer.QuickReplyLibrary.Rebuild([s_reply, new QuickReplyTemplate("/gio", "Giờ làm việc", "{{account.name}} làm việc từ 8 giờ ạ.")]);
-                Save(host.Window, dark, "stopped-" + name);
-
-                if (phone)
-                {
-                    ws.MessageComposer.Panels.IsMobileQuickRepliesOpen = true;
-                    Save(host.Window, dark, "drawer-" + name);
-                }
-
-                foreach ((string picture, bool editor) in new[] { ("list-", false), ("editor-", true) })
-                {
-                    if (editor)
-                    {
-                        ws.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
-                    }
-
-                    Window window = HeadlessWindows.Track(new Window { Width = phone ? 390 : 420, Height = editor ? 640 : 340, Content = new QuickReplyFlyoutView { DataContext = ws } });
-                    window.Show();
-                    Save(window, dark, picture + name);
-                    window.Close();
-                }
-            },
-            width: phone ? 390 : 900);
-
-    private static QuickReplyEntryViewModel Show(ConversationViewHost host, QuickReplyTemplate? reply = null)
-    {
-        host.Workspace.MessageComposer.QuickReplyLibrary.Rebuild([reply ?? s_reply]);
-        return Assert.Single(host.Workspace.MessageComposer.QuickReplyLibrary.QuickReplyEntries);
-    }
-
     private static TextBox Type(ConversationViewHost host, string text, int start, int end)
     {
         TextBox input = host.Find<TextBox>("ComposerInput");

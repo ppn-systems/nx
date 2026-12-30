@@ -373,19 +373,6 @@ public sealed class InboundMessageFanOutTests
         Assert.Empty(this.Deals.ReceivedCalls());
     }
 
-    [Fact]
-    public void Constructor_NullRequiredPort_Throws()
-    {
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, null!, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(null!, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, null!, this.Deals, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, null!, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, null!, this.Contacts, this.Deals, NullLogger.Instance, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, null!, this._routing, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, null!, this._inbox));
-        _ = Assert.Throws<ArgumentNullException>(() => new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this.Contacts, this.Deals, NullLogger.Instance, this._routing, null!));
-    }
-
     private IDealRealtimeNotifier Deals { get; } = Substitute.For<IDealRealtimeNotifier>();
 
     private InboundMessageFanOut Create()

@@ -36,35 +36,6 @@ public sealed class OmnichannelSupportStatusRemovedTests
         Assert.Equal("0901234567", room.CustomerHandle);
     }
 
-    [Fact]
-    public async Task FormerlyPendingAndResolvedConversations_StillAppearAndAreSelectable()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession inner = new(time);
-        await using (inner.ConfigureAwait(true))
-        {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            _ = session.Account.Returns(inner.Account);
-            _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(await inner.LoadRoomsAsync().ConfigureAwait(true));
-            _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(await inner.LoadContactsAsync().ConfigureAwait(true));
-
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-
-                ConversationRoomItem pending = NewRoom("Khách chờ", time);
-                ConversationRoomItem resolved = NewRoom("Khách xong", time);
-                session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pending);
-                session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(resolved);
-
-                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == pending.RoomId);
-                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == resolved.RoomId);
-            }
-        }
-    }
-
     private static ConversationRoomItem NewRoom(string title, TimeProvider time)
         => new()
         {

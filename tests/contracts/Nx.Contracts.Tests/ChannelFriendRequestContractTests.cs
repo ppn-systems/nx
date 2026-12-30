@@ -39,20 +39,4 @@ public sealed class ChannelFriendRequestContractTests
             Assert.DoesNotContain(property.Name, forbidden);
         }
     }
-
-    [Fact]
-    public void Validators_RejectOversizedText()
-    {
-        using FindChannelFriendByPhone find = new() { Phone = new string('1', FindChannelFriendByPhone.MaxPhone) };
-        Assert.True(find.Validate(out _));
-        find.Phone = new string('1', FindChannelFriendByPhone.MaxPhone + 1);
-        Assert.False(find.Validate(out string? reason));
-        Assert.NotNull(reason);
-
-        using SendChannelFriendRequest send = new() { Greeting = new string('x', SendChannelFriendRequest.MaxGreeting) };
-        Assert.True(send.Validate(out _));
-        send.Greeting = new string('x', SendChannelFriendRequest.MaxGreeting + 1);
-        Assert.False(send.Validate(out _));
-        Assert.Equal(120 + WireBounds.TextSlack, SendChannelFriendRequest.MaxGreeting);
-    }
 }

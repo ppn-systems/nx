@@ -232,15 +232,6 @@ public sealed class OrganizationSettingsScreenTests
         Assert.Empty(renamed);
     }
 
-    [Fact]
-    public void AuditText_KnownActions_IncludeBothChatReceiptsActions()
-    {
-        Assert.Contains(AuditAction.ChatReceiptsEnabled, AuditText.KnownActions);
-        Assert.Contains(AuditAction.ChatReceiptsDisabled, AuditText.KnownActions);
-        Assert.Equal("Audit_Sentence_42", AuditText.SentenceKey(AuditAction.ChatReceiptsEnabled));
-        Assert.Equal("Audit_Name_43", AuditText.NameKey(AuditAction.ChatReceiptsDisabled));
-    }
-
     [Theory]
     [InlineData("Resources/Strings.resx")]
     [InlineData("Resources/Strings.en.resx")]

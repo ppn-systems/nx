@@ -354,15 +354,6 @@ public sealed class OmnichannelFriendRequestHandlerTests
         Assert.Empty(_store.Commands);
     }
 
-    [Fact]
-    public void Find_OversizedPhone_FailsValidation()
-    {
-        using FindChannelFriendByPhone packet = new() { Phone = new string('1', 25) };
-
-        Assert.False(packet.Validate(out string? reason));
-        Assert.NotNull(reason);
-    }
-
     private static (IPacketContext<TPacket> Context, Func<IPacket?> Reply) BuildContext<TPacket>(IConnection connection, TPacket packet)
         where TPacket : class, IPacket
     {

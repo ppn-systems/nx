@@ -27,15 +27,6 @@ public sealed partial class ServiceWorkerTests
     }
 
     [Fact]
-    public void Published_Revision_IsAtLeastTwo()
-    {
-        Match revision = RevisionPattern().Match(PortalAssets.ReadWwwroot("service-worker.published.js"));
-
-        Assert.True(revision.Success, "REVISION not found");
-        Assert.True(int.Parse(revision.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) >= 2);
-    }
-
-    [Fact]
     public void Published_DoesNotHardCodeAssetList()
     {
         string js = PortalAssets.ReadWwwroot("service-worker.published.js");

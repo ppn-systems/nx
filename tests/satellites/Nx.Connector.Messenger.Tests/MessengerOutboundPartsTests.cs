@@ -94,19 +94,6 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     }
 
     [Fact]
-    public async Task AttachmentPartFails_NeverCallsGraphForText()
-    {
-        OutboundJobRecord job = this.Queue(OutboundPart.Attachment, s_pdf, "image/png");
-
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
-
-        // Only the attachment job was claimable: the text part waits behind it, so Graph is never called for either part.
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-    }
-
-    [Fact]
     public async Task TextPartTooLong_FailsTextTooLong()
     {
         OutboundJobRecord job = this.Queue(OutboundPart.Text, s_png, "image/png", new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1));

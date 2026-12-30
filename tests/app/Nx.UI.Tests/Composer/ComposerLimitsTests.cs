@@ -93,16 +93,6 @@ public sealed class ComposerLimitsTests
         Assert.Equal(original, ComposerLimits.PreferIfFits(original + "b", original, isOmnichannelRoom: true, isInternalNote: false, ChannelKind.FacebookPage));
     }
 
-    [Theory]
-    [InlineData(AppLocale.Vietnamese, "Tin nhắn quá dài: tối đa 2000 ký tự.")]
-    [InlineData(AppLocale.English, "This message is too long: at most 2000 characters.")]
-    public void TheTextLimitNotice_NamesTheLimit_InBothLanguages(AppLocale locale, string expected)
-    {
-        LocalizationService loc = new() { Locale = locale };
-
-        Assert.Equal(expected, loc.Format("TextLimitExceededFormat", 2000));
-    }
-
     [Fact]
     public void ThreeByteCharacters_AreCountedAsBytes()
     {

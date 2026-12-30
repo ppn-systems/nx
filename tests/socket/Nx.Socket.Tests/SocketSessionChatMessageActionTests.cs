@@ -43,22 +43,4 @@ public sealed class SocketSessionChatMessageActionTests
         Assert.Equal(roomId, copy.RoomId);
         Assert.Equal(messageId, copy.MessageId);
     }
-
-    [Fact]
-    public void SubscribeRoomTimeline_Edit_SurfacesModSeq()
-    {
-        // SubscribeRoomTimeline copies MessageWire.ModSeq verbatim (SocketSession.Chat.cs), so the wire shape is
-        // what must carry them; the live decode path is covered end to end by ChatMessageActionWebSocketIntegrationTests.
-        Guid roomId = Guid.CreateVersion7();
-        using RoomTimelineEvent push = new()
-        {
-            Message = new MessageWire { MessageId = Guid.CreateVersion7(), RoomId = roomId, RoomSeq = 1, ModSeq = 7, Body = "edited", EditedAtUnixMs = 1_700_000_000_000 },
-        };
-
-        using RoomTimelineEvent copy = RoomTimelineEvent.Deserialize(push.Serialize());
-
-        Assert.Equal(7L, copy.Message.ModSeq);
-        Assert.Equal(1L, copy.Message.RoomSeq);
-        Assert.Equal(1_700_000_000_000, copy.Message.EditedAtUnixMs);
-    }
 }

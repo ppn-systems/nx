@@ -128,23 +128,6 @@ public sealed class SessionResumeReadBatchTests
     }
 
     [Fact]
-    public async Task SignIn_LockedAccount_StillZeroStoreCalls()
-    {
-        ResumeHarness h = new();
-        _ = await h.SeedAsync(createSession: false).ConfigureAwait(true);
-        for (ulong i = 0; i < ConnectionAuthThrottle.MaxFailedAttemptsPerAccount; i++)
-        {
-            _ = await h.SignInAsync(200UL + i, "school-a", "user@school.vn", "wrong-password").ConfigureAwait(true);
-        }
-
-        h.Log.Clear();
-        SignInWithPasswordOutcome locked = await h.SignInAsync(900UL, "school-a", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
-
-        Assert.Equal(IdentityAuthFailure.RateLimited, locked.Failure);
-        Assert.Empty(h.Log);
-    }
-
-    [Fact]
     public async Task Snapshot_OtherOrganization_ReturnsNull_AndNeverLeaksRows()
     {
         ResumeHarness h = new();

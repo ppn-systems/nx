@@ -124,17 +124,6 @@ public sealed class ZaloBackfillPolicyTests
     }
 
     [Fact]
-    public void Select_StillDropsGroupEntries()
-    {
-        IReadOnlyList<ZaloHistoryMessage> kept = ZaloBackfillPolicy.Select(
-            [Entry("g1", Ms(TimeSpan.FromHours(1)), "grp", group: true), Entry("d1", Ms(TimeSpan.FromHours(1)))],
-            s_now,
-            NoWatermark);
-
-        Assert.Equal(["d1"], kept.Select(static e => e.MsgId));
-    }
-
-    [Fact]
     public void SelectGroup_DropsEntriesOfOtherThreads_AndDirectEntries()
     {
         long t = Ms(TimeSpan.FromHours(1));

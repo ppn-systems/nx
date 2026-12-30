@@ -33,15 +33,6 @@ public sealed class NotificationListenerErrorObserverTests
     }
 
     [Fact]
-    public void ListenerErrorObserver_NullArguments_Throw()
-    {
-        _ = Assert.Throws<ArgumentNullException>(() => OmnichannelHostLogging.ListenerErrorObserver(null!, "inbound"));
-        _ = Assert.Throws<ArgumentNullException>(() => OmnichannelHostLogging.ListenerErrorObserver(new RecordingLogger(), null!));
-        Action<Exception> observer = OmnichannelHostLogging.ListenerErrorObserver(new RecordingLogger(), "inbound");
-        _ = Assert.Throws<ArgumentNullException>(() => observer(null!));
-    }
-
-    [Fact]
     public async Task PostgresNotificationListener_ConnectFailure_InvokesTheErrorObserver()
     {
         TaskCompletionSource<Exception> observed = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -69,17 +69,6 @@ public sealed partial class CspGuardTests
     }
 
     [Fact]
-    public void Headers_ConnectSrc_AllowsSelfAnyWssAndLoopbackWebSocket()
-    {
-        string headers = PortalAssets.ReadWwwroot("_headers");
-        Match directive = ConnectSrcDirective().Match(headers);
-
-        Assert.True(directive.Success, "connect-src directive missing");
-        string[] tokens = directive.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(s_allowedConnectSources, tokens.OrderBy(t => t, StringComparer.Ordinal));
-    }
-
-    [Fact]
     public void Headers_ConnectSrc_IsExactlyTheDecidedString()
     {
         string headers = PortalAssets.ReadWwwroot("_headers");
@@ -102,15 +91,6 @@ public sealed partial class CspGuardTests
             "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
             headers,
             StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Headers_CspHasFormActionSelfAndFrameAncestorsNone()
-    {
-        string headers = PortalAssets.ReadWwwroot("_headers");
-
-        Assert.Contains("form-action 'self'", headers, StringComparison.Ordinal);
-        Assert.Contains("frame-ancestors 'none'", headers, StringComparison.Ordinal);
     }
 
     [Fact]

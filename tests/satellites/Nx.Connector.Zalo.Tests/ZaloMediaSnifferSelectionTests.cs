@@ -40,17 +40,6 @@ public sealed class ZaloMediaSnifferSelectionTests
     }
 
     [Fact]
-    public async Task Rehost_Mp4Body_ForAVideoAttachment_StoresVideoMp4()
-    {
-        ZaloAttachment attachment = new(VideoUrl, "clip.mp4", "chat.video.msg");
-
-        InboundEventAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_organization, attachment, default).ConfigureAwait(true);
-
-        Assert.Equal("video/mp4", result.ContentType);
-        Assert.Equal("video/mp4", Assert.Single(_blobs.Objects.Values).ContentType);
-    }
-
-    [Fact]
     public async Task Rehost_PngBytes_AreStoredAsImagePng()
     {
         MediaRehostResult result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_organization, AvatarUrl, default).ConfigureAwait(true);

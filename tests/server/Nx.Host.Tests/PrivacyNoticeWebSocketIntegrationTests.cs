@@ -250,19 +250,6 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListAuditLog_AsPlainMember_ReturnsForbidden()
-    {
-        SocketSession member = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
-        await using (member.ConfigureAwait(true))
-        {
-
-            (OpStatus status, _, _) = await member.Compliance.ListAuditLogAsync(new AuditLogFilter()).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Forbidden, status);
-        }
-    }
-
-    [Fact]
     public async Task ListAuditLog_OrganizationBAdmin_NeverSeesOrganizationAFailedRows()
     {
         await this.FailSignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);

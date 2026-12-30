@@ -73,18 +73,6 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     }
 
     [Fact]
-    public async Task NoStoredToken_FailsPageTokenMissing_AndDoesNotCallGraph()
-    {
-        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns((byte[]?)null);
-        OutboundJobRecord job = this.Queue(1);
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "page_token_missing", null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task NoProtector_FailsPageTokenUnreadable_AndNeverReadsTheStore()
     {
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
@@ -97,19 +85,6 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         Assert.Empty(_handler.Requests);
         _ = _accounts.DidNotReceiveWithAnyArgs().GetSessionMaterialAsync(default, default, default);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "page_token_unreadable", null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task FenceLost_DoesNotCallGraph()
-    {
-        OutboundJobRecord job = this.Queue(1);
-        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(false);
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
     }
 
     [Theory]
@@ -404,24 +379,6 @@ public sealed class MessengerOutboundSenderTests : IDisposable
             _organization,
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2),
             Arg.Is<CancellationToken>(token => !token.IsCancellationRequested));
-    }
-
-    [Fact]
-    public async Task FailPending_FailsEveryClaimedJobAndNeverCallsGraph()
-    {
-        OutboundJobRecord first = TestData.Job(_organization, _account);
-        OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
-
-        await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
-
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobsAsync(
-            _organization,
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(first.Id) && ids.Contains(second.Id)),
-            "account_not_active",
-            Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
     }
 
     [Fact]

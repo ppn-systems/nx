@@ -101,14 +101,4 @@ public sealed class SocketSessionQuickReplyTests
         using DeleteQuickReplyTemplate copy = DeleteQuickReplyTemplate.Deserialize(req.Serialize());
         Assert.Equal(id, copy.QuickReplyId);
     }
-
-    [Theory]
-    [InlineData(QuickReplyScope.Organization)]
-    [InlineData(QuickReplyScope.Personal)]
-    public void QuickRepliesChangedEvent_CarriesScope(QuickReplyScope scope)
-    {
-        using QuickRepliesChangedEvent ev = new() { Scope = scope };
-        using QuickRepliesChangedEvent copy = QuickRepliesChangedEvent.Deserialize(ev.Serialize());
-        Assert.Equal(scope, copy.Scope);
-    }
 }

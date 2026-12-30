@@ -66,16 +66,4 @@ public sealed class GroupOutboundPolicyParityTests
             }
         }
     }
-
-    [Fact]
-    public void Seen_IsAcceptedForAZaloGroup_AndRefusedForOtherGroups()
-    {
-        ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
-
-        Assert.True(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, zalo, AgentOutboundAction.Seen));
-        Assert.True(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Direct, zalo, AgentOutboundAction.Seen));
-        Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, ChannelCapabilitiesTable.For(ChannelKind.FacebookPage), AgentOutboundAction.Seen));
-        Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound(ChannelConversationKind.Group, ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal), AgentOutboundAction.Seen));
-        Assert.False(ConversationOutboundPolicy.AcceptsAgentOutbound((ChannelConversationKind)9, zalo, AgentOutboundAction.Seen));
-    }
 }

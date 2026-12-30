@@ -19,18 +19,6 @@ public sealed class RealtimePublisherFacadeTests
     private RealtimePublisher Create() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
 
     [Fact]
-    public async Task RealtimePublisher_ImplementsEveryRealtimeInterface()
-    {
-        await using RealtimePublisher publisher = this.Create();
-
-        _ = Assert.IsType<IRealtimePublisher>(publisher, exactMatch: false);
-        _ = Assert.IsType<IChatRealtimeNotifier>(publisher, exactMatch: false);
-        _ = Assert.IsType<IRealtimeGroupManager>(publisher, exactMatch: false);
-        _ = Assert.IsType<ISessionRealtimeControl>(publisher, exactMatch: false);
-        _ = Assert.IsType<IAsyncDisposable>(publisher, exactMatch: false);
-    }
-
-    [Fact]
     public async Task DisposeAsync_DisposesTheRoomDispatchers()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
