@@ -3153,6 +3153,9 @@
   <data name="SettingsUpdateFailedFormat" xml:space="preserve">
     <value>Cập nhật thất bại: {0}</value>
   </data>
+  <data name="SettingsUpdateSetupMissing" xml:space="preserve">
+    <value>Thiếu tệp cài đặt. Hãy cài lại từ tệp MSI.</value>
+  </data>
   <data name="UpdateBannerAvailableFormat" xml:space="preserve">
     <value>Đã có phiên bản {0} mới</value>
   </data>

@@ -44,8 +44,7 @@ public sealed class ManifestReleaseCatalog : IReleaseCatalog
 
         ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(
             manifest,
-            ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture),
-            installer: false);
+            ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture));
         if (artifact is null)
         {
             return [];

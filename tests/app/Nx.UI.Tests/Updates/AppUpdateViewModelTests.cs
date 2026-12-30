@@ -24,6 +24,7 @@ using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform;
 using Nx.UI.Core.Updates;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
@@ -239,7 +240,7 @@ public sealed class AppUpdateViewModelTests
     }
 
     [Fact]
-    public async Task DesktopAppUpdateService_StagesVerifiedZipAndSelfHealsMissingSetupExe()
+    public async Task DesktopAppUpdateService_StagesVerifiedZip_AndWithoutASetupProgramFailsAndDownloadsNone()
     {
         string installDir = Path.Combine(Path.GetTempPath(), "nx-selfheal-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(installDir);
@@ -302,6 +303,7 @@ public sealed class AppUpdateViewModelTests
 
             ProcessStartInfo? launched = null;
             bool shutdownRequested = false;
+            LocalizationService localization = new();
             DesktopAppUpdateService service = new(
                 requestShutdown: () => shutdownRequested = true,
                 httpClient,
@@ -311,7 +313,9 @@ public sealed class AppUpdateViewModelTests
                     launched = info;
                     return true;
                 },
-                stagingDirOverride: Path.Combine(installDir, "updates"));
+                stagingDirOverride: Path.Combine(installDir, "updates"),
+                otherProgramFilesOverride: Path.Combine(installDir, "pf86"),
+                setupMissingMessage: () => localization.SettingsUpdateSetupMissing);
 
             await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
@@ -328,19 +332,19 @@ public sealed class AppUpdateViewModelTests
             Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
             Assert.Equal(1d, service.Current.DownloadProgress);
 
-            if (OperatingSystem.IsWindows())
-            {
-                bool applied = await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true);
-                Assert.True(applied);
-                Assert.True(shutdownRequested);
-                Assert.NotNull(launched);
-                Assert.Equal(
-                    setupPayload,
-                    await File.ReadAllBytesAsync(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
-                Assert.Equal(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName), launched.FileName);
-                Assert.StartsWith("--apply-staged --staged-zip ", launched.Arguments, StringComparison.Ordinal);
-                Assert.Contains(Path.Combine(installDir, "updates"), launched.Arguments, StringComparison.Ordinal);
-            }
+            // Neither beside the app nor in a setup folder: the channel still names an installer, and none is taken.
+            Assert.Null(service.TakeInstalledSetup());
+            Assert.Equal(AppUpdateStatus.Failed, service.Current.Status);
+            Assert.Equal("Thiếu tệp cài đặt. Hãy cài lại từ tệp MSI.", service.Current.ErrorMessage);
+
+            // The language the app has when the update fails, not the one it started with.
+            localization.Locale = AppLocale.English;
+            Assert.Null(service.TakeInstalledSetup());
+            Assert.Equal("The setup file is missing. Install again from the MSI file.", service.Current.ErrorMessage);
+            Assert.False(await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true));
+            Assert.Null(launched);
+            Assert.False(shutdownRequested);
+            Assert.Empty(Directory.GetFiles(installDir, "*.exe", SearchOption.AllDirectories));
         }
         finally
         {

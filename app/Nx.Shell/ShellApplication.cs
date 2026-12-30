@@ -104,7 +104,9 @@ public sealed class ShellApplication : Application
 
         IAppUpdateService appUpdateService = AppUpdateHost.Service
             ?? (OperatingSystem.IsWindows() && ShowcaseHost.SessionFactory is null
-                ? new DesktopAppUpdateService(() => Dispatcher.UIThread.Post(() => _shellViewModel?.QuitRequested?.Invoke()))
+                ? new DesktopAppUpdateService(
+                    () => Dispatcher.UIThread.Post(() => _shellViewModel?.QuitRequested?.Invoke()),
+                    setupMissingMessage: () => localization.SettingsUpdateSetupMissing)
                 : Nx.UI.Core.Updates.NullAppUpdateService.Instance);
 
         _shellViewModel = new AppShellViewModel(
