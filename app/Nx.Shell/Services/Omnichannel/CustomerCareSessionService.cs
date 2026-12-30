@@ -31,19 +31,68 @@ internal sealed class CustomerCareSessionService(
     Func<IReadOnlyList<Guid>, CancellationToken, Task<IReadOnlyDictionary<Guid, string>>> memberNames) : ICustomerCareClient
 {
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
+    public async Task<(OpStatus Status, IReadOnlyList<CustomerPipeline> Pipelines)> LoadPipelinesAsync(CancellationToken ct = default)
     {
         if (!state.OmnichannelPermissions.CanRead)
         {
             return (OpStatus.Forbidden, []);
         }
 
-        ListDealStagesOutcome outcome = await SocketCallGuard.AnsweredAsync(
-            () => deals.ListDealStagesAsync(includeArchived: true, ct),
-            static status => new ListDealStagesOutcome(status, []),
+        ListDealPipelinesOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => deals.ListDealPipelinesAsync(includeArchived: true, ct),
+            static status => new ListDealPipelinesOutcome(status, []),
             ct).ConfigureAwait(false);
-        return (outcome.Status, Map(outcome.Stages));
+        return (outcome.Status, [.. outcome.Pipelines.Select(static p => new CustomerPipeline(
+            p.PipelineId, p.Name, p.SortOrder, p.IsArchived, p.OwnerMemberId, p.IsDefault, p.CanUse, Map(p.Stages)))]);
     }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SavePipelineAsync(Guid pipelineId, string name, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanHandle)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        // The app makes the member's own pipelines only; on a rename the server ignores that.
+        DealPipelineDraft draft = new(pipelineId, name, Personal: true, ForEverybody: false, []);
+        UpsertDealPipelineOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => deals.UpsertDealPipelineAsync(draft, ct),
+            static status => new UpsertDealPipelineOutcome(status, Guid.Empty),
+            ct).ConfigureAwait(false);
+        return outcome.Status;
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ArchivePipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        => this.ShapeAsync(() => deals.ArchiveDealPipelineAsync(pipelineId, archived, moveToStageId, ct), ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ReorderPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+        => this.ShapeAsync(() => deals.ReorderDealPipelinesAsync(pipelineIds, ct), ct);
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SaveStageAsync(Guid pipelineId, Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanHandle)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        UpsertDealStageOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => deals.UpsertDealStageAsync(stageId, name, colorArgb, pipelineId, ct),
+            static status => new UpsertDealStageOutcome(status, Guid.Empty),
+            ct).ConfigureAwait(false);
+        return outcome.Status;
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ArchiveStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        => this.ShapeAsync(() => deals.ArchiveDealStageAsync(stageId, archived, moveToStageId, ct), ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ReorderStagesAsync(IReadOnlyList<Guid> stageIds, CancellationToken ct = default)
+        => this.ShapeAsync(() => deals.ReorderDealStagesAsync(stageIds, ct), ct);
 
     /// <inheritdoc />
     public async Task<CustomerDeals> LoadDealsAsync(Guid contactId, CancellationToken ct = default)
@@ -61,8 +110,8 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
-        => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, ct: ct), ct);
+    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
+        => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, pipelineId, ct), ct);
 
     /// <inheritdoc />
     public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
@@ -147,7 +196,8 @@ internal sealed class CustomerCareSessionService(
             return new CustomerListPage(OpStatus.Forbidden, [], null);
         }
 
-        CustomerListQuery query = new(request.EndOfDayUtc.ToUnixTimeMilliseconds(), request.Filter, request.StageId, request.Mine);
+        CustomerListQuery query = new(
+            request.EndOfDayUtc.ToUnixTimeMilliseconds(), request.Filter, request.StageId, request.Mine, PipelineId: request.PipelineId);
         CustomerPageKey? from = after is null ? null : new(after.ContactId, after.HasTask, after.AtUnixMs);
         CustomerListOutcome outcome = await SocketCallGuard.AnsweredAsync(
             () => customers.ListCustomersAsync(query, from, ct),
@@ -158,7 +208,7 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public async Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+    public async Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, Guid pipelineId, CancellationToken ct = default)
     {
         if (!state.OmnichannelPermissions.CanRead)
         {
@@ -166,7 +216,7 @@ internal sealed class CustomerCareSessionService(
         }
 
         CustomerTotalsOutcome outcome = await SocketCallGuard.AnsweredAsync(
-            () => customers.GetCustomerTotalsAsync(mine, endOfDayUtc.ToUnixTimeMilliseconds(), ct: ct),
+            () => customers.GetCustomerTotalsAsync(mine, endOfDayUtc.ToUnixTimeMilliseconds(), pipelineId, ct),
             static status => new CustomerTotalsOutcome(status, 0, 0, 0, 0, [], 0, 0, 0),
             ct).ConfigureAwait(false);
         return new CustomerTotals(
@@ -175,7 +225,28 @@ internal sealed class CustomerCareSessionService(
             outcome.Overdue,
             outcome.Today,
             outcome.WithoutFollowUp,
-            [.. outcome.Stages.Select(static s => new CustomerStageTotal(s.StageId, s.OpenDeals, s.Amount))]);
+            [.. outcome.Stages.Select(static s => new CustomerStageTotal(s.StageId, s.OpenDeals, s.Amount))],
+            outcome.Won,
+            outcome.Lost);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return new CustomerClosedPage(OpStatus.Forbidden, [], null);
+        }
+
+        ClosedDealQuery query = new(request.Outcome, request.PipelineId, request.Mine);
+        ClosedDealPageKey? from = after is null ? null : new(after.DealId, after.ClosedAtUnixMs);
+        ClosedDealListOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => customers.ListClosedDealsAsync(query, from, ct),
+            static status => new ClosedDealListOutcome(status, [], null),
+            ct).ConfigureAwait(false);
+        CustomerClosedKey? next = outcome.Next is { } key ? new(key.DealId, key.ClosedAtUnixMs) : null;
+        return new CustomerClosedPage(outcome.Status, [.. outcome.Customers.Select(Map)], next);
     }
 
     /// <inheritdoc />
@@ -190,10 +261,11 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged)
+    public IDisposable SubscribePipelinesChanged(Action onChanged)
     {
         ArgumentNullException.ThrowIfNull(onChanged);
-        return deals.SubscribeDealStagesChanged(stages => onChanged(Map(stages)));
+        // The steps the event carries are those of the default pipeline alone: only that something changed counts.
+        return deals.SubscribeDealStagesChanged(_ => onChanged());
     }
 
     /// <inheritdoc />
@@ -249,6 +321,11 @@ internal sealed class CustomerCareSessionService(
             }
         }
     }
+
+    private async Task<OpStatus> ShapeAsync(Func<Task<OpStatus>> call, CancellationToken ct)
+        => state.OmnichannelPermissions.CanHandle
+            ? await SocketCallGuard.AnsweredAsync(call, static status => status, ct).ConfigureAwait(false)
+            : OpStatus.Forbidden;
 
     private async Task<CustomerDealWrite> WriteAsync(Func<Task<DealWriteOutcome>> call, CancellationToken ct)
     {

@@ -735,7 +735,12 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         row.ChannelBadgeText = ChannelPresentationTable.For(channel).BadgeText;
         CustomerDealStage? stage = data.StageId == Guid.Empty ? null : _stages.Find(data.StageId);
         row.HasStep = stage is not null;
-        row.StepName = stage?.Name ?? string.Empty;
+        // Two pipelines may name a step alike.
+        row.StepName = stage is null
+            ? string.Empty
+            : _stages.Active.Count > 1 && _stages.Pipeline(_stages.PipelineOf(stage.StageId)) is { } pipeline
+                ? pipeline.Name + " · " + stage.Name
+                : stage.Name;
         row.StepColorArgb = stage?.ColorArgb ?? 0;
         row.TagsText = string.Join(", ", data.TagIds.Select(id => _tagNames.GetValueOrDefault(id, string.Empty)).Where(static n => n.Length > 0));
         row.PersonText = this.PersonOf(data.AssigneeIds);
