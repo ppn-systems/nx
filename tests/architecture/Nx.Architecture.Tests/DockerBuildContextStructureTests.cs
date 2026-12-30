@@ -243,6 +243,56 @@ public sealed class DockerBuildContextStructureTests
     }
 
     [Fact]
+    public void EveryDotnetDockerfile_CopiesEachProjectFolderOfTheClosureAndNoOther()
+    {
+        int checkedCount = 0;
+        List<string> failures = [];
+
+        foreach (string file in DockerfilePaths())
+        {
+            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
+            if (parsed.PublishTarget is null)
+            {
+                continue;
+            }
+
+            checkedCount++;
+            failures.AddRange(WrongSourceFolders(RepositoryLayout.Root, parsed).Select(wrong => $"{Path.GetFileName(file)}: {wrong}"));
+        }
+
+        Assert.True(checkedCount >= 5, "Expected at least five .NET Dockerfiles to be checked.");
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Theory]
+    [InlineData("COPY server/A/ server/A/\nCOPY server/B server/B\n", new string[0])]
+    [InlineData("COPY server/A/ server/A/\n", new[] { "'server/B/' is not COPYed before 'dotnet publish'." })]
+    [InlineData("COPY server/ server/\n", new[] { "'server/C/' is COPYed although the project does not need it." })]
+    public void SourceFolderCheck_WantsTheClosureAndNothingElse(string copies, string[] expected)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-docker-ctx-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach (string name in new[] { "A", "B", "C" })
+            {
+                _ = Directory.CreateDirectory(Path.Combine(root, "server", name));
+                File.WriteAllText(
+                    Path.Combine(root, "server", name, name + ".csproj"),
+                    name == "A" ? "<Project><ItemGroup><ProjectReference Include=\"..\\B\\B.csproj\" /></ItemGroup></Project>" : "<Project />");
+            }
+
+            ParsedDockerfile parsed = ParseDockerfile(
+                "COPY server/C/C.csproj server/C/\nRUN dotnet restore server/A/A.csproj\n" + copies + "RUN dotnet publish server/A/A.csproj\n");
+
+            Assert.Equal(expected, WrongSourceFolders(root, parsed));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AnalyzerConfigFiles_AreNotExcludedByDockerIgnore()
     {
         DockerIgnore ignore = DockerIgnore.Parse(File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".dockerignore")));
@@ -448,6 +498,34 @@ public sealed class DockerBuildContextStructureTests
         }
 
         return [.. required.Where(r => !IsCovered(r, before))];
+    }
+
+    // A folder of a project outside the closure would publish the image again for a change that cannot reach it.
+    private static List<string> WrongSourceFolders(string repoRoot, ParsedDockerfile parsed)
+    {
+        List<string> sources = [.. parsed.Copies
+            .Where(c => c.Order < parsed.PublishOrder)
+            .Select(static c => c.Source is "." or "./" ? string.Empty : c.Source.TrimEnd('/') + "/")];
+        HashSet<string> needed = [.. ProjectClosure(repoRoot, parsed.PublishTarget!).Select(FolderOf)];
+        List<string> wrong = [];
+        foreach (string folder in Directory.EnumerateFiles(repoRoot, "*.csproj", SearchOption.AllDirectories)
+            .Select(full => FolderOf(Path.GetRelativePath(repoRoot, full).Replace('\\', '/')))
+            .Order(StringComparer.Ordinal))
+        {
+            bool copied = sources.Any(source => folder.StartsWith(source, StringComparison.Ordinal));
+            if (needed.Contains(folder) && !copied)
+            {
+                wrong.Add($"'{folder}' is not COPYed before 'dotnet publish'.");
+            }
+            else if (!needed.Contains(folder) && copied)
+            {
+                wrong.Add($"'{folder}' is COPYed although the project does not need it.");
+            }
+        }
+
+        return wrong;
+
+        static string FolderOf(string project) => project[..(project.LastIndexOf('/') + 1)];
     }
 
     private static IReadOnlyList<string> AnalyzerConfigFiles(string repoRoot, ParsedDockerfile parsed)

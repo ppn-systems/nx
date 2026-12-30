@@ -1,0 +1,18 @@
+# Every text file is checked out with LF, as .editorconfig asks for. A CRLF checkout fails the build on code style and
+# gives the SQL migrations other checksums.
+* text=auto eol=lf
+
+# Visual Studio writes the solution with CRLF.
+*.sln text eol=crlf
+
+*.png binary
+*.ico binary
+*.dll binary
+*.pdb binary
+*.woff binary
+*.woff2 binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.zip binary
+*.snk binary
