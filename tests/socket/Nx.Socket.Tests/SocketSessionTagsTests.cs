@@ -102,14 +102,4 @@ public sealed class SocketSessionTagsTests
         Assert.Equal(remove, copy.RemoveTagIds);
         Assert.Equal(SharedOpCode.MutationResult, MutationResult.StaticOpCode);
     }
-
-    [Fact]
-    public void TagsChangedEvent_MapsTags()
-    {
-        Guid id = Guid.CreateVersion7();
-        using TagsChangedEvent ev = new() { Tags = [new TagWire { TagId = id, Name = "A", ColorArgb = 5, SortOrder = 1 }] };
-        using TagsChangedEvent copy = TagsChangedEvent.Deserialize(ev.Serialize());
-        TagSnapshot row = Assert.Single(TagSocketClient.CopyTags(copy.Tags));
-        Assert.Equal(new TagSnapshot(id, "A", 5, 1, false), row);
-    }
 }

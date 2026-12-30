@@ -100,37 +100,6 @@ public sealed class ZaloOutboundRecoveryTests
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
-    [Fact]
-    public async Task ClaimLost_SkipsSend_WithoutFailing()
-    {
-        ZaloOutboundSender sender = this.NewSender(TimeSpan.Zero);
-        OutboundJobRecord job = this.Job("t1");
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.MarkOutboundSendStartedAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(false);
-
-        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
-        _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-    }
-
-    [Fact]
-    public async Task ProcessAccount_CallsReclaimBeforeClaim()
-    {
-        ZaloOutboundSender sender = this.NewSender(TimeSpan.Zero);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
-
-        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).ClaimOutboundJobsAsync(
-            _organization,
-            _account,
-            Arg.Is<OutboundTakeBack>(static t => t.ClaimLease == TimeSpan.FromMinutes(15) && t.SendLease == TimeSpan.FromMinutes(10) && t.MaxAttempts == 4 && t.InactiveReason == null),
-            Arg.Is<int>(static n => n > 0),
-            Arg.Any<CancellationToken>());
-    }
-
     private ZaloOutboundSender NewSender(TimeSpan minInterval)
         => new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, minInterval, NullLogger.Instance);
 

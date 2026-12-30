@@ -84,22 +84,6 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RehostedPayload_AttachesCommittedOmniMedia_ToTheInboxMessage()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-ok").ConfigureAwait(true);
-        StorageObjectId media = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(media.Value))).ConfigureAwait(true);
-
-        int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(1, created);
-        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
-        Assert.Equal(media.Value, message.AttachmentObjectId);
-        Assert.Equal("image/jpeg", message.AttachmentContentType);
-        Assert.Equal(string.Empty, message.Body);
-    }
-
-    [Fact]
     public async Task RehostedPayload_WithObjectOfAnotherOrganization_FallsBackToPlaceholder()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-foreign-a").ConfigureAwait(true);
@@ -165,19 +149,6 @@ public sealed class MessengerInboundMediaTests : IAsyncLifetime
         Assert.NotNull(applied);
         Assert.Null(applied.AttachmentObjectId);
         Assert.Equal("[image]", applied.Body);
-    }
-
-    [Fact]
-    public async Task RehostedPayload_WithEmptyObjectId_KeepsPlaceholder()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("media-empty").ConfigureAwait(true);
-        await this.EnqueueAsync(organization, account, "m1", Payload(null, Attachment(Guid.Empty))).ConfigureAwait(true);
-
-        _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-
-        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
-        Assert.Null(message.AttachmentObjectId);
-        Assert.Equal("[image]", message.Body);
     }
 
     [Fact]

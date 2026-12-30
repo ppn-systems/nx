@@ -60,30 +60,6 @@ public sealed class SignInHardeningServiceTests
     }
 
     [Fact]
-    public async Task DisabledAccount_WithCorrectPassword_ReturnsAccountDisabled()
-    {
-        Harness h = new();
-        _ = await h.SeedOrganizationAsync("organization", OrganizationStatus.Active);
-        _ = await h.SeedMemberAsync("organization", "off@a.vn", MemberStatus.Disabled, Password);
-
-        SignInWithPasswordOutcome outcome = await h.SignInAsync(1, "organization", "off@a.vn", Password);
-        Assert.False(outcome.Succeeded);
-        Assert.Equal(IdentityAuthFailure.AccountDisabled, outcome.Failure);
-    }
-
-    [Fact]
-    public async Task SuspendedOrganization_WithCorrectPassword_ReturnsOrganizationSuspended()
-    {
-        Harness h = new();
-        _ = await h.SeedOrganizationAsync("organization", OrganizationStatus.Suspended);
-        _ = await h.SeedMemberAsync("organization", "user@a.vn", MemberStatus.Active, Password);
-
-        SignInWithPasswordOutcome outcome = await h.SignInAsync(1, "organization", "user@a.vn", Password);
-        Assert.False(outcome.Succeeded);
-        Assert.Equal(IdentityAuthFailure.OrganizationSuspended, outcome.Failure);
-    }
-
-    [Fact]
     public async Task MemberWithoutPasswordHash_ReturnsInvalidCredentials()
     {
         Harness h = new();

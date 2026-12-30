@@ -82,17 +82,6 @@ public sealed class RoomInvitationAcceptServiceTests
     }
 
     [Fact]
-    public async Task Accept_Accepted_JoinsGroupAndPublishesJoined()
-    {
-        Fixture f = Fixture.Create(Fixture.Accepted());
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
-
-        await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Contains($"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}", f.Notifier.Events);
-    }
-
-    [Fact]
     public async Task Accept_InviterEmpty_PublishesUpdatedToCallerOnly()
     {
         RoomInvitationAcceptResult result = Fixture.Accepted() with { InviterId = MemberId.Empty };

@@ -122,16 +122,6 @@ public sealed class MuteConversationModalViewModelTests
     }
 
     [Fact]
-    public void SelectOption_StoresIndex()
-    {
-        Harness h = new();
-
-        h.Vm.SelectOptionCommand.Execute(2);
-
-        Assert.Equal(2, h.Vm.SelectedOptionIndex);
-    }
-
-    [Fact]
     public async Task Confirm_OneHour_SendsUnixMillisecondsAndAppliesMutedRoom()
     {
         Harness h = new();

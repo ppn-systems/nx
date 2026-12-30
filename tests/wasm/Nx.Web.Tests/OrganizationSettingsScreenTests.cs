@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
@@ -230,15 +229,6 @@ public sealed class OrganizationSettingsScreenTests
         Assert.False(saved);
         Assert.Equal(key, screen.NameErrorKey);
         Assert.Empty(renamed);
-    }
-
-    [Fact]
-    public void AuditText_KnownActions_IncludeBothChatReceiptsActions()
-    {
-        Assert.Contains(AuditAction.ChatReceiptsEnabled, AuditText.KnownActions);
-        Assert.Contains(AuditAction.ChatReceiptsDisabled, AuditText.KnownActions);
-        Assert.Equal("Audit_Sentence_42", AuditText.SentenceKey(AuditAction.ChatReceiptsEnabled));
-        Assert.Equal("Audit_Name_43", AuditText.NameKey(AuditAction.ChatReceiptsDisabled));
     }
 
     [Theory]

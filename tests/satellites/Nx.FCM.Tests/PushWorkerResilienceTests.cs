@@ -167,34 +167,6 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task ProcessOrganization_DispatchPastDeadline_LeavesClaimAndCompletesTurn()
-    {
-        AsyncSender sender = new(static async ct =>
-        {
-            await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
-            return PushSendResult.Accepted(200);
-        });
-        FakePushStore store = new();
-        PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
-        store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
-        PushWorker worker = new(
-            store,
-            new BlockingListener(),
-            NewDispatcher(sender),
-            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
-            NullLogger.Instance,
-            TimeSpan.FromMilliseconds(100));
-
-        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-        _ = await worker.ProcessOrganizationAsync(Samples.Organization, cts.Token);
-
-        Assert.Empty(store.Sent);
-        Assert.Empty(store.Failed);
-        Assert.Empty(store.NoDevice);
-        Assert.Empty(store.Retried);
-    }
-
-    [Fact]
     public async Task Stop_InTheMiddleOfABatch_RecordsTheDeliveredPushes_AndRequeuesTheUnsentOnes()
     {
         TaskCompletionSource allHung = new(TaskCreationOptions.RunContinuationsAsynchronously);

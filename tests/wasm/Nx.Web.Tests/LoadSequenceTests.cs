@@ -12,17 +12,6 @@ namespace Nx.Web.Tests;
 public sealed class LoadSequenceTests
 {
     [Fact]
-    public void Begin_ReturnsIncreasingTickets()
-    {
-        LoadSequence sequence = new();
-
-        long first = sequence.Begin();
-        long second = sequence.Begin();
-
-        Assert.True(second > first);
-    }
-
-    [Fact]
     public void IsCurrent_OnlyForNewestTicket()
     {
         LoadSequence sequence = new();

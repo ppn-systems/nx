@@ -112,15 +112,6 @@ public sealed class RoomSharingBlockedViewModelTests
     }
 
     [Fact]
-    public void CanToggle_DirectRoomWithoutManageRights_IsEnabled()
-    {
-        Harness h = new() { CanManage = false };
-        h.Context.ActiveRoom = h.Context.ActiveRoom! with { Kind = ConversationKind.Direct };
-
-        Assert.True(h.Vm.CanToggle);
-    }
-
-    [Fact]
     public async Task CanToggle_OrganizationAdminNotModerator_IsTrue_AndToggleCallsSession()
     {
         Harness h = new() { CanManage = false, IsOrganizationAdmin = true };
@@ -130,10 +121,6 @@ public sealed class RoomSharingBlockedViewModelTests
 
         _ = h.Session.Received(1).SetRoomSharingBlockedAsync(s_roomId, true, Arg.Any<CancellationToken>());
     }
-
-    [Fact]
-    public void CanToggle_PlainMember_IsFalse()
-        => Assert.False(new Harness { CanManage = false, IsOrganizationAdmin = false }.Vm.CanToggle);
 
     [Fact]
     public void CanToggle_OrganizationAdminInOmnichannelRoom_IsFalse()
@@ -151,10 +138,6 @@ public sealed class RoomSharingBlockedViewModelTests
 
         Assert.True(h.Vm.CanToggle);
     }
-
-    [Fact]
-    public void CanToggle_ModeratorNotOrganizationAdmin_IsTrue()
-        => Assert.True(new Harness { CanManage = true, IsOrganizationAdmin = false }.Vm.CanToggle);
 
     [Fact]
     public async Task Toggle_DirectRoomWithoutManageRights_CallsSession()

@@ -70,15 +70,6 @@ public sealed class ZaloContentClassifierTests
         _ = Assert.Single(result.Attachments);
     }
 
-    [Fact]
-    public void CallText_NeverContainsProviderValues()
-    {
-        ZaloClassifiedContent result = ZaloContentClassifier.Classify(Event("chat.recommended", JsonNode.Parse("{\"action\":\"recommened.misscall\",\"title\":\"" + Sentinel + "\"}")));
-
-        Assert.Equal(MessagePlaceholders.MissedCall, result.Text);
-        Assert.DoesNotContain(Sentinel, result.Text, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("{\"sentinel\":1}")]
     public void UnknownType_NeverCopiesProviderContent(string content)

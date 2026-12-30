@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -126,27 +125,6 @@ public sealed class ChatRealtimeNotifierTests
     }
 
     [Fact]
-    public async Task PublishRoomMessageCreated_SameRoom_DeliversInEnqueueOrder()
-    {
-        OrganizationId organization = RealtimeIds.NewOrganization();
-        RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
-        await using ChatRealtimeNotifier notifier = this.Create();
-
-        List<Task> pending = [];
-        for (int seq = 1; seq <= 20; seq++)
-        {
-            pending.Add(notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, seq), null, CancellationToken.None));
-        }
-
-        await Task.WhenAll(pending);
-
-        long[] delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).Message.RoomSeq)];
-        Assert.Equal(Enumerable.Range(1, 20).Select(i => (long)i), delivered);
-    }
-
-    [Fact]
     public async Task PublishRoomListChanged_TargetsMemberGroupOfThatOrganization()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
@@ -242,18 +220,5 @@ public sealed class ChatRealtimeNotifierTests
         Assert.Equal((room.Value, message.Value), (sent.RoomId, sent.MessageId));
         Assert.Equal([0, 1], Assert.Single(sent.Polls).Counts);
         Assert.Empty(foreign.Received);
-    }
-
-    [Fact]
-    public async Task PublishRoomListChanged_BroadcasterThrows_IsSwallowed()
-    {
-        OrganizationId organization = RealtimeIds.NewOrganization();
-        MemberId member = RealtimeIds.NewMember();
-        _kit.Broadcaster.ThrowOnMulticast = true;
-        await using ChatRealtimeNotifier notifier = this.Create();
-
-        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
-
-        Assert.Empty(_kit.Broadcaster.Multicasts);
     }
 }

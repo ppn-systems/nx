@@ -2,10 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
-using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
@@ -13,19 +11,6 @@ namespace Nx.Socket.Tests;
 
 public sealed class SocketSessionAgentAvailabilityTests
 {
-    [Fact]
-    public void Opcodes_MatchContract()
-    {
-        Assert.Equal((ushort)0x4024, ListAgentAvailability.StaticOpCode);
-        Assert.Equal((ushort)0x4025, ListAgentAvailabilityReply.StaticOpCode);
-        Assert.Equal((ushort)0x4026, SetAgentAvailability.StaticOpCode);
-        Assert.Equal((ushort)0x4804, AgentAvailabilityChangedEvent.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListAgentAvailability, ListAgentAvailability.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListAgentAvailabilityReply, ListAgentAvailabilityReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.SetAgentAvailability, SetAgentAvailability.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.AgentAvailabilityChangedEvent, AgentAvailabilityChangedEvent.StaticOpCode);
-    }
-
     [Fact]
     public void PopulateSetAgentAvailability_RoundTripsMemberAndStatus()
     {

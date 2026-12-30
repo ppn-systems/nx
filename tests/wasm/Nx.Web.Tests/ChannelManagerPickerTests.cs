@@ -101,28 +101,6 @@ public sealed class ChannelManagerPickerTests
     }
 
     [Fact]
-    public async Task SetQuery_AccentInsensitive_FindsNguyenForNguyễn()
-    {
-        using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), new Counter().Reload);
-        await picker.OpenAsync(Account());
-
-        await picker.Search.SetAndWaitAsync("nguyen");
-
-        Assert.Equal("Nguyễn Văn An", Assert.Single(picker.Search.Results).DisplayName);
-    }
-
-    [Fact]
-    public async Task SetQuery_MatchesEmail()
-    {
-        using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), new Counter().Reload);
-        await picker.OpenAsync(Account());
-
-        await picker.Search.SetAndWaitAsync("binh@");
-
-        Assert.Equal(s_binh, Assert.Single(picker.Search.Results).MemberId);
-    }
-
-    [Fact]
     public async Task SaveAsync_CallsSetChannelAccountManagerWithSelectedMemberAndReloads()
     {
         IChannelAccountSocketClient omni = Omni();

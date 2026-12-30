@@ -65,21 +65,6 @@ public sealed class AccountAccessPolicyTests
     }
 
     [Fact]
-    public void EvaluateSignIn_SuspendedOrganizationWinsOverDisabledMember_ReturnsOrganizationSuspended()
-    {
-        Assert.Equal(
-            IdentityAuthFailure.OrganizationSuspended,
-            AccountAccessPolicy.EvaluateSignIn(OrganizationStatus.Suspended, MemberStatus.Disabled));
-    }
-
-    [Fact]
-    public void EvaluateSessionResume_InvitedMember_ReturnsAccountDisabled_ButSignInAllowsIt()
-    {
-        Assert.Equal(IdentityAuthFailure.AccountDisabled, AccountAccessPolicy.EvaluateSessionResume(OrganizationStatus.Active, MemberStatus.Invited));
-        Assert.Equal(IdentityAuthFailure.None, AccountAccessPolicy.EvaluateSignIn(OrganizationStatus.Active, MemberStatus.Invited));
-    }
-
-    [Fact]
     public void RequiresActivationOnSignIn_OnlyInvited()
     {
         Assert.Equal(

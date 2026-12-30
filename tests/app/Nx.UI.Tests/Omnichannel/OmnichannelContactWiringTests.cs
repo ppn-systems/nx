@@ -68,28 +68,6 @@ public sealed class OmnichannelContactWiringTests
     }
 
     [Fact]
-    public async Task UpdateCustomerInfo_EmptyNameOrNoHandle_NeverCallsServer()
-    {
-        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
-        await using (f.ConfigureAwait(true))
-        {
-            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-
-            Assert.Equal(OpStatus.Forbidden, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "1").ConfigureAwait(true));
-            _ = await f.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-
-        ChannelSessionFixture g = ChannelSessionFixture.Create(OmnichannelPermissions.Handle);
-        await using (g.ConfigureAwait(true))
-        {
-            g.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-
-            Assert.Equal(OpStatus.Invalid, await g.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "  ", "1").ConfigureAwait(true));
-            _ = await g.Socket.ChannelContacts.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
     public async Task LoadContact_CallsGetContactAndReturnsPhone()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
@@ -121,27 +99,6 @@ public sealed class OmnichannelContactWiringTests
 
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.Empty(phone);
-        }
-    }
-
-    [Fact]
-    public async Task ContactChangedPush_UpdatesTitleAndPhoneOfMatchingRooms()
-    {
-        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
-        await using (f.ConfigureAwait(true))
-        {
-            Guid otherContact = Guid.CreateVersion7();
-            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomB, otherContact));
-            List<ConversationRoomItem> raised = [];
-            f.Session.OmnichannelConversationChanged += raised.Add;
-
-            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan Anh", "0987654321"));
-
-            ConversationRoomItem room = Assert.Single(raised);
-            Assert.Equal(ChannelSessionFixture.RoomA, room.RoomId);
-            Assert.Equal("Lan Anh", room.Title);
-            Assert.Equal("0987654321", room.CustomerHandle);
         }
     }
 

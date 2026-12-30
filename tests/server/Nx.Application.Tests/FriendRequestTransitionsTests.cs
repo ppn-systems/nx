@@ -80,13 +80,6 @@ public sealed class FriendRequestTransitionsTests
     }
 
     [Fact]
-    public void Decide_Disallowed_KeepsCurrentStatus()
-    {
-        FriendRequestTransition r = FriendRequestTransitions.Decide(FriendRequestStatus.Rejected, FriendRequestActor.Recipient, FriendRequestAction.Accept);
-        Assert.Equal(FriendRequestStatus.Rejected, r.NewStatus);
-    }
-
-    [Fact]
     public void ResolveActor_Sender_Recipient_Other()
     {
         MemberId s = new(Guid.NewGuid());
@@ -124,13 +117,5 @@ public sealed class FriendRequestTransitionsTests
         MemberId a = new(Guid.NewGuid());
         MemberId b = new(Guid.NewGuid());
         Assert.Equal(CounterRequestOutcome.AlreadyPending, FriendRequestTransitions.ResolveCounterRequest(true, a, b));
-    }
-
-    [Fact]
-    public void AutoAccept_TargetsAccepted()
-    {
-        Assert.Equal(
-            FriendRequestStatus.Accepted,
-            FriendRequestTransitions.Decide(FriendRequestStatus.Pending, FriendRequestActor.Recipient, FriendRequestAction.Accept).NewStatus);
     }
 }

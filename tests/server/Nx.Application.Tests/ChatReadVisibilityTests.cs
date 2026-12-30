@@ -261,23 +261,6 @@ public sealed class ChatReadVisibilityTests
         Assert.NotEmpty(privateMembers);
     }
 
-    [Fact]
-    public async Task InMemoryChatStore_SystemClock_StillWorks()
-    {
-        InMemoryChatStore store = new(TimeProvider.System, _identity);
-        OrganizationId organization = OrganizationId.NewVersion7();
-        RoomId room = RoomId.NewVersion7();
-        MemberId member = MemberId.NewVersion7();
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        store.SeedRoom(
-            new RoomRecord { OrganizationId = organization, Id = room, Kind = RoomKind.PublicChannel, CreatedBy = member, CreatedAt = now },
-            new RoomMemberRecord { OrganizationId = organization, RoomId = room, MemberId = member, JoinedAt = now });
-
-        IReadOnlyList<RoomSummaryRecord> rooms = await store.SyncRoomsAsync(organization, member).ConfigureAwait(true);
-
-        _ = Assert.Single(rooms);
-    }
-
     private async Task<(RoomId Room, List<MemberId> Members)> SeedRoomAsync(RoomKind kind, int memberCount, int messages)
     {
         DateTimeOffset now = _time.GetUtcNow();

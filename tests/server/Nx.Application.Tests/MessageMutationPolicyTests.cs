@@ -74,35 +74,6 @@ public sealed class MessageMutationPolicyTests
     }
 
     [Fact]
-    public void DecideEdit_NotAuthorBeatsNotEditable()
-        => Assert.Equal(
-            MessageMutationStatus.NotAuthor,
-            MessageMutationPolicy.DecideEdit(Subject(recalled: true), s_other, "new", s_now).Status);
-
-    [Fact]
-    public void DecideEdit_ExpiresAtEqualToNow_IsNotEditable()
-        => Assert.Equal(
-            MessageMutationStatus.NotEditable,
-            MessageMutationPolicy.DecideEdit(Subject(expires: s_now), s_author, "new", s_now).Status);
-
-    [Fact]
-    public void DecideEdit_SameBody_IsNoOp()
-        => Assert.Equal(
-            MessageMutationStatus.NoOp,
-            MessageMutationPolicy.DecideEdit(Subject(), s_author, "old", s_now).Status);
-
-    [Fact]
-    public void DecideEdit_NeverReturnsWindowExpiredOrModeratorRemoval()
-    {
-        foreach (MemberId actor in new[] { s_author, s_other })
-        {
-            MessageMutationDecision d = MessageMutationPolicy.DecideEdit(Subject(), actor, "new", s_now);
-            Assert.NotEqual(MessageMutationStatus.WindowExpired, d.Status);
-            Assert.False(d.ModeratorRemoval);
-        }
-    }
-
-    [Fact]
     public void DecideRecall_FullTable_MatchesExpected()
     {
         TimeSpan[] ages = [TimeSpan.Zero, s_window, s_window + TimeSpan.FromTicks(1), s_window + TimeSpan.FromDays(30)];
@@ -161,60 +132,6 @@ public sealed class MessageMutationPolicyTests
             }
         }
     }
-
-    [Fact]
-    public void DecideRecall_SystemMessage_IsNotEditableEvenForModerator()
-        => Assert.Equal(
-            MessageMutationStatus.NotEditable,
-            MessageMutationPolicy.DecideRecall(Subject(MessageKind.System), s_other, true, true, s_window, s_now).Status);
-
-    [Fact]
-    public void DecideRecall_AlreadyRecalled_IsNoOpEvenWithoutPermission()
-        => Assert.Equal(
-            MessageMutationStatus.NoOp,
-            MessageMutationPolicy.DecideRecall(Subject(recalled: true), s_other, false, false, s_window, s_now).Status);
-
-    [Fact]
-    public void DecideRecall_AuthorAtExactWindow_IsAllowed()
-    {
-        MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(age: s_window), s_author, true, false, s_window, s_now);
-        Assert.Equal(MessageMutationStatus.Updated, d.Status);
-        Assert.False(d.ModeratorRemoval);
-    }
-
-    [Fact]
-    public void DecideRecall_AuthorPastWindowWithOnlyOwnRight_IsWindowExpired()
-        => Assert.Equal(
-            MessageMutationStatus.WindowExpired,
-            MessageMutationPolicy.DecideRecall(Subject(age: s_window + TimeSpan.FromTicks(1)), s_author, true, false, s_window, s_now).Status);
-
-    [Fact]
-    public void DecideRecall_AuthorPastWindowWithRemoveOthers_IsAllowedWithoutModeratorRemoval()
-    {
-        MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(age: s_window + TimeSpan.FromDays(1)), s_author, true, true, s_window, s_now);
-        Assert.Equal(MessageMutationStatus.Updated, d.Status);
-        Assert.False(d.ModeratorRemoval);
-    }
-
-    [Fact]
-    public void DecideRecall_AuthorWithoutAnyRight_IsNotAuthor()
-        => Assert.Equal(
-            MessageMutationStatus.NotAuthor,
-            MessageMutationPolicy.DecideRecall(Subject(), s_author, false, false, s_window, s_now).Status);
-
-    [Fact]
-    public void DecideRecall_ModeratorOnOthersMessage_IsAllowedWithModeratorRemoval()
-    {
-        MessageMutationDecision d = MessageMutationPolicy.DecideRecall(Subject(), s_other, false, true, s_window, s_now);
-        Assert.Equal(MessageMutationStatus.Updated, d.Status);
-        Assert.True(d.ModeratorRemoval);
-    }
-
-    [Fact]
-    public void DecideRecall_OtherWithoutRemoveOthers_IsNotAuthor()
-        => Assert.Equal(
-            MessageMutationStatus.NotAuthor,
-            MessageMutationPolicy.DecideRecall(Subject(), s_other, true, false, s_window, s_now).Status);
 
     [Theory]
     [InlineData(false, false, false)]

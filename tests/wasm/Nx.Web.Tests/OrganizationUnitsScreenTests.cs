@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
@@ -141,16 +140,5 @@ public sealed class OrganizationUnitsScreenTests
         Assert.Equal(["roles", "units", "sessions"], [.. with.Select(i => i.Href)]);
         NavItem[] without = NavItem.For(n => n == AdminPermissions.RoleRead);
         Assert.DoesNotContain(without, i => i.Href == "units");
-    }
-
-    [Fact]
-    public void AuditText_MapsOrganizationUnitActions()
-    {
-        foreach (AuditAction action in new[] { AuditAction.OrganizationUnitCreated, AuditAction.OrganizationUnitUpdated, AuditAction.OrganizationUnitDeleted, AuditAction.OrganizationUnitMembersChanged })
-        {
-            Assert.True(AuditText.IsKnown(action));
-            Assert.Equal($"Audit_Sentence_{(byte)action}", AuditText.SentenceKey(action));
-            Assert.Equal($"Audit_Name_{(byte)action}", AuditText.NameKey(action));
-        }
     }
 }

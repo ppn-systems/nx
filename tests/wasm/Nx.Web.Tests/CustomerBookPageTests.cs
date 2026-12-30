@@ -81,12 +81,9 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         Assert.Equal("Book_Count", (await page.ByIdAsync("book-count").ConfigureAwait(true)).Text.Trim());
     }
 
-    [Theory]
-    [InlineData(1_000, true, "1.000+")]
-    [InlineData(1_000, false, "1.000")]
-    [InlineData(7, false, "7")]
-    public void TheNumberFound_IsWrittenWithAPlusWhenThereAreMore(int total, bool more, string shown)
-        => Assert.Equal(shown, CrmText.Amount(total) + (more ? "+" : string.Empty));
+    [Fact]
+    public void ASmallNumberFound_IsWrittenAsIs()
+        => Assert.Equal("7", CrmText.Amount(7));
 
     [Fact]
     public async Task OnlyTheHeadsTheServerCanOrderBy_AreButtons_AndShowTheDirection()

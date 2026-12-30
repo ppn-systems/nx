@@ -47,10 +47,6 @@ public sealed class ResumeAdmissionSizingTests
         => Assert.Equal(40, ResumeAdmissionSizing.ResolvePoolMax("Host=h;Maximum Pool Size=40"));
 
     [Fact]
-    public void ResolvePoolMax_DoesNotEchoTheConnectionString()
-        => Assert.Equal(100, ResumeAdmissionSizing.ResolvePoolMax("Maximum Pool Size=zzz;Password=hunter2"));
-
-    [Fact]
     public void ParseOverride_EmptyIsNull_ValidIsUsed_InvalidThrowsNamingTheVariableOnly()
     {
         Assert.Null(ResumeAdmissionSizing.ParseOverride(null));

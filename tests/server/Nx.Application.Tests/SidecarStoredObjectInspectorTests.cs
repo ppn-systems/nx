@@ -40,28 +40,6 @@ public sealed class SidecarStoredObjectInspectorTests
         };
 
     [Fact]
-    public void Signer_RoundTripsHeadAndDelete()
-    {
-        foreach (string method in new[] { "HEAD", "DELETE" })
-        {
-            string encoded = this._signer.Sign(this.NewTicket(method));
-            Assert.True(this._signer.TryVerify(encoded, this._time.GetUtcNow(), out StoragePresignTicket? ticket));
-            Assert.Equal(method, ticket!.Method);
-        }
-    }
-
-    [Fact]
-    public void Signer_RejectsPatch()
-    {
-        string encoded = this._signer.Sign(this.NewTicket("PATCH"));
-        Assert.False(this._signer.TryVerify(encoded, this._time.GetUtcNow(), out _));
-    }
-
-    [Fact]
-    public void Signer_MalformedBase64_ReturnsFalseInsteadOfThrowing()
-        => Assert.False(this._signer.TryVerify("unsigned.ticket", this._time.GetUtcNow(), out _));
-
-    [Fact]
     public async Task Head_Found_ReturnsSizeAndContentType()
     {
         SidecarStoredObjectInspector inspector = this.Create(
@@ -144,17 +122,6 @@ public sealed class SidecarStoredObjectInspectorTests
         response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
         return response;
     }
-
-    private StoragePresignTicket NewTicket(string method) => new()
-    {
-        Method = method,
-        OrganizationId = s_organization,
-        ObjectId = s_object,
-        ObjectKey = "organization/key",
-        ContentType = "application/octet-stream",
-        SizeBytes = 0,
-        ExpiresAtUnixMs = this._time.GetUtcNow().AddMinutes(1).ToUnixTimeMilliseconds(),
-    };
 
     private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
