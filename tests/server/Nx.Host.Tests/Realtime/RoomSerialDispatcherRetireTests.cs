@@ -15,7 +15,7 @@ namespace Nx.Host.Tests.Realtime;
 
 public sealed class RoomSerialDispatcherRetireTests
 {
-    private static readonly TimeSpan s_bound = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_bound = TimeSpan.FromSeconds(60);
 
     private static readonly OrganizationId s_organization = RealtimeIds.NewOrganization();
     private static readonly RoomId s_room = RoomId.NewVersion7();

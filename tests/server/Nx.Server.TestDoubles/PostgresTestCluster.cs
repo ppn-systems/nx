@@ -26,27 +26,33 @@ internal static partial class PostgresTestCluster
     /// <summary>Optional superuser connection string of an existing server used instead of starting a container.</summary>
     internal const string ExternalConnectionVariable = "NX_TEST_POSTGRES_ADMIN_CONNECTION";
 
+    /// <summary>Optional file the diagnostics line is appended to; the console drops what is written at process exit.</summary>
+    private const string ReportFileVariable = "NX_TEST_REPORT_FILE";
+
     private const string Image = "postgres:17-alpine";
     private const string MaintenanceDatabase = "nx_it";
+
+    // Copies of one template may be made side by side; a session open on the template is what makes a copy fail.
+    private const int CloneLimit = 4;
+    private const string CloneStrategy = " STRATEGY = FILE_COPY";
 
     private static readonly string s_runToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(3)).ToLowerInvariant();
     private static readonly string s_templateName = "nx_template_" + s_runToken;
     private static readonly SemaphoreSlim s_startGate = new(1, 1);
-    private static readonly SemaphoreSlim s_cloneGate = new(1, 1);
+    private static readonly SemaphoreSlim s_cloneGate = new(CloneLimit, CloneLimit);
     private static readonly ConcurrentDictionary<string, byte> s_created = new(StringComparer.Ordinal);
 
     private static PostgreSqlContainer? s_container;
     private static NpgsqlConnectionStringBuilder? s_maintenance;
     private static bool s_external;
     private static bool s_started;
-    private static string s_cloneStrategy = string.Empty;
     private static long s_counter;
     private static long s_templateMs;
-    private static long s_defaultCloneMs;
-    private static long s_fileCopyCloneMs;
     private static long s_cloneCount;
     private static long s_cloneTotalMs;
     private static long s_cloneMaxMs;
+    private static long s_gateWaitMs;
+    private static long s_maxSessions;
     private static int s_containersStarted;
 
     [GeneratedRegex("^t_[a-z0-9]+_[0-9a-f]{6}_[0-9]+$", RegexOptions.CultureInvariant)]
@@ -58,20 +64,22 @@ internal static partial class PostgresTestCluster
         await EnsureStartedAsync().ConfigureAwait(false);
         string name = string.Create(CultureInfo.InvariantCulture, $"t_{Sanitize(label)}_{s_runToken}_{Interlocked.Increment(ref s_counter)}");
 
+        long waitStart = Stopwatch.GetTimestamp();
         await s_cloneGate.WaitAsync().ConfigureAwait(false);
+        _ = Interlocked.Add(ref s_gateWaitMs, (long)Stopwatch.GetElapsedTime(waitStart).TotalMilliseconds);
         try
         {
             long cloneStart = Stopwatch.GetTimestamp();
             string sql = empty
                 ? $"CREATE DATABASE \"{name}\""
-                : $"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{s_cloneStrategy}";
+                : $"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{CloneStrategy}";
             await ExecuteMaintenanceAsync(sql).ConfigureAwait(false);
             if (!empty)
             {
                 long ms = (long)Stopwatch.GetElapsedTime(cloneStart).TotalMilliseconds;
-                s_cloneCount++;
-                s_cloneTotalMs += ms;
-                s_cloneMaxMs = Math.Max(s_cloneMaxMs, ms);
+                _ = Interlocked.Increment(ref s_cloneCount);
+                _ = Interlocked.Add(ref s_cloneTotalMs, ms);
+                RaiseTo(ref s_cloneMaxMs, ms);
             }
         }
         finally
@@ -230,8 +238,6 @@ internal static partial class PostgresTestCluster
             $$;
             """).ConfigureAwait(false);
         s_templateMs = (long)Stopwatch.GetElapsedTime(templateStart).TotalMilliseconds;
-
-        await ChooseCloneStrategyAsync().ConfigureAwait(false);
     }
 
     private static void ReportDiagnostics()
@@ -239,38 +245,26 @@ internal static partial class PostgresTestCluster
         long mean = s_cloneCount == 0 ? 0 : s_cloneTotalMs / s_cloneCount;
         string line = string.Create(
             CultureInfo.InvariantCulture,
-            $"[nx-test] {AppDomain.CurrentDomain.FriendlyName}: containers started={s_containersStarted} (external server={s_external}), template build={s_templateMs} ms, probe clone default={s_defaultCloneMs} ms vs FILE_COPY={s_fileCopyCloneMs} ms (using {(s_cloneStrategy.Length == 0 ? "default" : "FILE_COPY")}), template clones={s_cloneCount}, clone mean={mean} ms max={s_cloneMaxMs} ms");
+            $"[nx-test] {AppDomain.CurrentDomain.FriendlyName}: containers started={s_containersStarted} (external server={s_external}), template build={s_templateMs} ms, template clones={s_cloneCount}, clone mean={mean} ms max={s_cloneMaxMs} ms, waited for the gate={s_gateWaitMs} ms in all, most sessions seen={s_maxSessions}");
         Console.Error.WriteLine(line);
         Console.WriteLine(line);
+        AppendLine(Environment.GetEnvironmentVariable(ReportFileVariable), line + Environment.NewLine);
+        AppendLine(Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY"), line + Environment.NewLine + Environment.NewLine);
+    }
+
+    private static void AppendLine(string? path, string text)
+    {
         try
         {
-            string? summary = Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY");
-            if (!string.IsNullOrEmpty(summary))
+            if (!string.IsNullOrEmpty(path))
             {
-                System.IO.File.AppendAllText(summary, line + Environment.NewLine + Environment.NewLine);
+                System.IO.File.AppendAllText(path, text);
             }
         }
         catch (System.IO.IOException)
         {
             // diagnostics only
         }
-    }
-
-    private static async Task ChooseCloneStrategyAsync()
-    {
-        s_defaultCloneMs = await TimeCloneAsync(string.Empty).ConfigureAwait(false);
-        s_fileCopyCloneMs = await TimeCloneAsync(" STRATEGY = FILE_COPY").ConfigureAwait(false);
-        s_cloneStrategy = s_fileCopyCloneMs < s_defaultCloneMs ? " STRATEGY = FILE_COPY" : string.Empty;
-    }
-
-    private static async Task<long> TimeCloneAsync(string strategy)
-    {
-        string name = string.Create(CultureInfo.InvariantCulture, $"t_probe_{s_runToken}_{Interlocked.Increment(ref s_counter)}");
-        Stopwatch sw = Stopwatch.StartNew();
-        await ExecuteMaintenanceAsync($"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{strategy}").ConfigureAwait(false);
-        long elapsed = sw.ElapsedMilliseconds;
-        await ExecuteMaintenanceAsync($"DROP DATABASE \"{name}\" WITH (FORCE)").ConfigureAwait(false);
-        return elapsed;
     }
 
     private static async Task SweepLeftoversAsync()
@@ -333,6 +327,30 @@ internal static partial class PostgresTestCluster
             await conn.OpenAsync().ConfigureAwait(false);
             using NpgsqlCommand cmd = new(sql, conn);
             _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+            await SampleSessionsAsync(conn).ConfigureAwait(false);
+        }
+    }
+
+    // Of all databases on purpose: max_connections is one budget for the whole server.
+    private static async Task SampleSessionsAsync(NpgsqlConnection conn)
+    {
+        using NpgsqlCommand count = new("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'", conn);
+        long sessions = (long)(await count.ExecuteScalarAsync().ConfigureAwait(false))!;
+        RaiseTo(ref s_maxSessions, sessions);
+    }
+
+    private static void RaiseTo(ref long maximum, long value)
+    {
+        long seen = Interlocked.Read(ref maximum);
+        while (value > seen)
+        {
+            long before = Interlocked.CompareExchange(ref maximum, value, seen);
+            if (before == seen)
+            {
+                break;
+            }
+
+            seen = before;
         }
     }
 }

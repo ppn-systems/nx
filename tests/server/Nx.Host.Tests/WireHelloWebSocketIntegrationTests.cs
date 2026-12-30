@@ -316,12 +316,12 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
             // The request a sync would make, with a shorter attempt so that its retry comes soon.
             using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
             Task pending = ((ISocketRequestChannel)session)
-                .RequestIdempotentAsync<SyncRoomsReply>(lease.Value, timeoutMs: 3_000, CancellationToken.None)
+                .RequestIdempotentAsync<SyncRoomsReply>(lease.Value, timeoutMs: 1_000, CancellationToken.None)
                 .AsTask();
             await UntilAsync(() => relay.Held[0] == 1).ConfigureAwait(true);
 
             // The first attempt has timed out and the retry waits its 300 ms; the drop and the reconnect fit in there.
-            await Task.Delay(TimeSpan.FromMilliseconds(3_050)).ConfigureAwait(true);
+            await Task.Delay(TimeSpan.FromMilliseconds(1_050)).ConfigureAwait(true);
             await relay.DropFirstAsync().ConfigureAwait(true);
             await UntilAsync(() => !session.IsNegotiated).ConfigureAwait(true);
 

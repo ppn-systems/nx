@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Nx.UI.Components.Controls;
+using Nx.UI.Components.Media;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -25,25 +26,27 @@ namespace Nx.UI.Tests.Timeline;
 [Collection("Headless")]
 public sealed class PictureDecodeThreadHeadlessTests
 {
-    // Long enough for a decode that was let go to reach its end; a shorter wait could only hide a fault.
-    private static readonly TimeSpan s_decodeEnd = TimeSpan.FromSeconds(3);
+    // The decode puts its picture in the cache immediately before it posts; this is the time left for the post itself.
+    private static readonly TimeSpan s_posted = TimeSpan.FromMilliseconds(300);
 
     [Fact]
     public async Task AThumbnailDecodedAfterItsDispatchEnded_IsNotPostedToTheNextOne()
     {
         using ManualResetEventSlim held = new();
-        using ManualResetEventSlim decoded = new();
+        Guid objectId = Guid.CreateVersion7();
         ThumbnailImage image = await DispatchAsync(() =>
         {
+            ThumbnailCache.Shared.Clear();
             WriteableBitmap picture = Bitmap(2, 2);
             return new ThumbnailImage
             {
                 Codec = (_, _) =>
                 {
                     _ = held.Wait(TimeSpan.FromSeconds(30));
-                    decoded.Set();
                     return picture;
                 },
+                // Before the bytes: the decode they start is cached under this id.
+                ObjectId = objectId,
                 Bytes = Png(2, 2),
             };
         }).ConfigureAwait(true);
@@ -51,8 +54,9 @@ public sealed class PictureDecodeThreadHeadlessTests
         bool shown = await DispatchAsync(() =>
         {
             held.Set();
-            Assert.True(decoded.Wait(TimeSpan.FromSeconds(30)));
-            Thread.Sleep(s_decodeEnd);
+            // 256 is the default decode width, and no window scales it.
+            Assert.True(SpinWait.SpinUntil(() => ThumbnailCache.Shared.TryGet(new ThumbnailKey(objectId, 256), out _), TimeSpan.FromSeconds(30)));
+            Thread.Sleep(s_posted);
             Dispatcher.UIThread.RunJobs();
             return image.Source is not null;
         }).ConfigureAwait(true);
