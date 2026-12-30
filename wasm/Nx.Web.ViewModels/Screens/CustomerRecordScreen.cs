@@ -673,6 +673,7 @@ public sealed class CustomerRecordScreen : IDisposable
         _finished = tasks.Finished;
         this.OpenTask = tasks.Open;
         this.Pipelines.Apply(pipelines.Pipelines);
+        this.KeepStartUsable();
         _conversationId = conversation;
         this.Channel = channel;
         this.AssigneeMemberIds = assignees;
@@ -701,6 +702,24 @@ public sealed class CustomerRecordScreen : IDisposable
         }
 
         return Guid.Empty;
+    }
+
+    // The pipeline chosen in the start dialog can leave use while the dialog is open: it says so and stands on another,
+    // and with none left it closes and the page says so.
+    private void KeepStartUsable()
+    {
+        IReadOnlyList<DealPipelineSnapshot> usable = this.StartChoices;
+        if (this.Starting is not { } chosen || usable.Any(p => p.PipelineId == chosen))
+        {
+            return;
+        }
+
+        this.Starting = usable.Count == 0 ? null : (usable.FirstOrDefault(static p => p.IsDefault) ?? usable[0]).PipelineId;
+        this.DialogErrorKey = usable.Count == 0 ? null : CrmText.TargetError;
+        if (usable.Count == 0)
+        {
+            this.ActionErrorKey = CrmText.TargetError;
+        }
     }
 
     private bool Closing(bool written)

@@ -2486,7 +2486,11 @@ async function pipelineFlow(page, pg) {
     const task = page.locator('.task-row:has(.task-row__name:text-is("Zyx Minh"))');
     await task.locator('.act-done').click({ timeout: 30000 });
     await task.waitFor({ state: 'detached', timeout: 15000 });
-    check('the task of a customer of the second pipeline is finished on the tasks page', true);
+    check('the task of a customer of the second pipeline is finished on the tasks page', await settled(`SELECT count(*) FROM omni_follow_up f
+        JOIN omni_contact c ON c.organization_id = f.organization_id AND c.id = f.contact_id
+        WHERE c.display_name = 'Zyx Minh' AND f.done_at IS NULL AND f.cancelled_at IS NULL`, '0') === '0'
+        && read(`SELECT count(*) FROM omni_follow_up f JOIN omni_contact c ON c.organization_id = f.organization_id AND c.id = f.contact_id
+            WHERE c.display_name = 'Zyx Minh' AND f.done_at IS NOT NULL`) === '1');
 
     // Wide enough for the five columns side by side: a drag does not scroll the board.
     await page.setViewportSize({ width: 1920, height: 900 });

@@ -480,6 +480,69 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], await StepsShownAsync(reloaded).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task AFurtherClosedPage_ThatArrivesAfterADealWasReopened_DoesNotBringItsCardBack()
+    {
+        TaskCompletionSource<ClosedDealListOutcome> late = new();
+        CustomerSnapshot reopened = default!;
+        CustomerSnapshot older = default!;
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: data =>
+        {
+            reopened = data.An with { DisplayName = "Khách Mở Lại", Deal = data.DealOf(data.An.ContactId, Quote.StageId, outcome: DealOutcome.Won) };
+            older = data.Binh with { DisplayName = "Khách Cũ Hơn", Deal = data.DealOf(data.Binh.ContactId, Quote.StageId, outcome: DealOutcome.Won) };
+            _ = data.Customers.ListClosedDealsAsync(default!, default, default).ReturnsForAnyArgs(call =>
+                call.ArgAt<ClosedDealQuery>(0) is not { Outcome: DealOutcome.Won }
+                    ? Task.FromResult(new ClosedDealListOutcome(OpStatus.Ok, [], null))
+                    : call.ArgAt<ClosedDealPageKey?>(1) is null
+                        ? Task.FromResult(new ClosedDealListOutcome(OpStatus.Ok, [reopened], new ClosedDealPageKey(Guid.CreateVersion7(), 1)))
+                        : late.Task);
+        }).ConfigureAwait(true);
+
+        Task more = page.ClickAsync((await page.FindAsync(static n => n.HasClass("act-more-closed")).ConfigureAwait(true))!);
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(reopened.Deal! with { Outcome = DealOutcome.Open, ClosedAtUnixMs = 0, Version = 2 })).ConfigureAwait(true);
+        // The late page still holds the deal as it was closed.
+        late.SetResult(new ClosedDealListOutcome(OpStatus.Ok, [reopened, older], null));
+        await more.ConfigureAwait(true);
+
+        string won = (await page.NodesAsync().ConfigureAwait(true)).Single(static n => n.Attribute("data-outcome") == "Won").Text;
+        Assert.Contains("Khách Cũ Hơn", won, StringComparison.Ordinal);
+        Assert.DoesNotContain("Khách Mở Lại", won, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheStartDialog_WhosePipelineLeftUse_SaysSo_AndStandsOnAnotherOrCloses(bool anotherLeft)
+    {
+        DomRenderer page = await this.RecordAsync(Handler, data =>
+        {
+            this.Two(data);
+            data.ContactDeals = [];
+        }).ConfigureAwait(true);
+        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).BoardPipelineId = this._support.PipelineId;
+        await page.ClickAsync(await page.ByIdAsync("record-start").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal(this._support.PipelineId.ToString(), (await page.ByIdAsync("start-pipeline").ConfigureAwait(true)).Attribute("value"));
+
+        await page.Dispatcher.InvokeAsync(() =>
+        {
+            this.Data.Use(Sales([New]) with { CanUse = anotherLeft }, this._support with { CanUse = false });
+            this.Data.Stages.Announce();
+        }).ConfigureAwait(true);
+
+        if (anotherLeft)
+        {
+            Assert.Equal(PipelineId.ToString(), (await page.ByIdAsync("start-pipeline").ConfigureAwait(true)).Attribute("value"));
+            Assert.Contains("Crm_Error_Target", (await page.ByIdAsync("start-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "start-pipeline").ConfigureAwait(true));
+            Assert.Contains("Crm_Error_Target", (await page.ByIdAsync("record-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        }
+
+        _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().OpenDealAsync(default, default, default, default).ConfigureAwait(true);
+    }
+
     private async Task<DomRenderer> RecordAsync(string[] permissions, Action<CrmData> arrange)
     {
         await this.SignInAsync(permissions, "customers", arrange).ConfigureAwait(true);

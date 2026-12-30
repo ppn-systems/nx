@@ -40,6 +40,8 @@ public sealed class CustomerListScreen : IDisposable
     private readonly ClientSubscription<IFollowUpSocketClient> _followUpPush;
     private readonly ITimer _gather;
     private readonly Dictionary<DealOutcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next)> _closed = [];
+    // The deals reopened since the last further page of a closing column was asked for.
+    private readonly HashSet<Guid> _reopened = [];
     private List<CustomerSnapshot> _rows = [];
     private CrmQuery _wanted = new();
     private CustomerPageKey? _next;
@@ -337,6 +339,7 @@ public sealed class CustomerListScreen : IDisposable
         }
 
         CrmQuery query = this.Query;
+        _reopened.Clear();
         await _sequence.RunAsync(
             v => this.IsLoading = v,
             k => this.ActionErrorKey = k,
@@ -350,14 +353,16 @@ public sealed class CustomerListScreen : IDisposable
                     return;
                 }
 
-                if (!_sequence.IsCurrent(ticket))
+                if (!_sequence.IsCurrent(ticket) || !_closed.TryGetValue(outcome, out (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next) now))
                 {
                     return;
                 }
 
-                // One card a deal: a customer may have several closed ones.
-                HashSet<Guid> ids = [.. held.Rows.Select(static r => r.Deal!.DealId)];
-                _closed[outcome] = ([.. held.Rows, .. read.Customers.Where(r => r.Deal is { } deal && ids.Add(deal.DealId))], read.Next);
+                // One card a deal: a customer may have several closed ones. The column is taken as it is now, and a
+                // deal reopened while the page was read stays out.
+                HashSet<Guid> ids = [.. now.Rows.Select(static r => r.Deal!.DealId)];
+                ids.UnionWith(_reopened);
+                _closed[outcome] = ([.. now.Rows, .. read.Customers.Where(r => r.Deal is { } deal && ids.Add(deal.DealId))], read.Next);
             },
             ct).ConfigureAwait(false);
 
@@ -748,8 +753,13 @@ public sealed class CustomerListScreen : IDisposable
         }
 
         // Reopened: its closed card goes. A card is never added from a push, which carries no name.
-        if (deal.Outcome == DealOutcome.Open)
+        if (deal.Outcome != DealOutcome.Open)
         {
+            _ = _reopened.Remove(deal.DealId);
+        }
+        else
+        {
+            _ = _reopened.Add(deal.DealId);
             foreach (DealOutcome outcome in _closed.Keys.ToList())
             {
                 (List<CustomerSnapshot> rows, ClosedDealPageKey? next) = _closed[outcome];

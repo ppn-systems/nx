@@ -39,7 +39,7 @@ Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên 
 
 ## CRM trên cổng
 
-Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Quy trình`. Chỉ người có quyền `omnichannel.conversation.assign` vào được `Quy trình`; thay đổi được gì ở đó là do máy chủ cho phép. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. Cổng không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số".
+Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Quy trình`. Menu chỉ hiện `Quy trình` cho người có quyền `omnichannel.conversation.assign`; người khác mở địa chỉ của trang thì thấy các quy trình mà máy chủ gửi cho họ và không đổi được gì ngoài quyền của mình. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. Cổng không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số".
 
 Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prompt 709 trở đi):
 
