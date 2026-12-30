@@ -1316,6 +1316,10 @@
   <data name="Stats_Account" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Stats_AllAccounts" xml:space="preserve"><value>Tất cả tài khoản</value></data>
   <data name="Stats_Export" xml:space="preserve"><value>Tải file CSV</value></data>
+  <data name="Stats_HowTitle" xml:space="preserve"><value>Cách tính</value></data>
+  <data name="Stats_More" xml:space="preserve"><value>Xem thêm số liệu</value></data>
+  <data name="Stats_AsTable" xml:space="preserve"><value>Xem dạng bảng</value></data>
+  <data name="Stats_Chart_Pick" xml:space="preserve"><value>Chọn một cột để xem số</value></data>
   <data name="Stats_Now" xml:space="preserve"><value>Hiện tại</value></data>
   <data name="Stats_InPeriod" xml:space="preserve"><value>Trong khoảng đã chọn</value></data>
   <data name="Stats_Open" xml:space="preserve"><value>Hội thoại đang mở</value></data>
@@ -1327,9 +1331,9 @@
   <data name="Stats_CustomerMessages" xml:space="preserve"><value>Tin khách gửi</value></data>
   <data name="Stats_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
   <data name="Stats_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
-  <data name="Stats_Median" xml:space="preserve"><value>Thời gian chờ ở giữa (trung vị)</value></data>
+  <data name="Stats_Median" xml:space="preserve"><value>Thời gian chờ thường gặp</value></data>
   <data name="Stats_P90" xml:space="preserve"><value>9 trên 10 lượt chờ không quá</value></data>
-  <data name="Stats_MedianSeconds" xml:space="preserve"><value>Trung vị (giây)</value></data>
+  <data name="Stats_MedianSeconds" xml:space="preserve"><value>Chờ thường gặp (giây)</value></data>
   <data name="Stats_P90Seconds" xml:space="preserve"><value>Mốc 90% (giây)</value></data>
   <data name="Stats_Within5" xml:space="preserve"><value>Trả lời trong 5 phút</value></data>
   <data name="Stats_Within15" xml:space="preserve"><value>Trả lời trong 15 phút</value></data>
@@ -1340,7 +1344,7 @@
   <data name="Stats_Measure_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
   <data name="Stats_Measure_NewConversations" xml:space="preserve"><value>Hội thoại mới</value></data>
   <data name="Stats_Measure_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
-  <data name="Stats_Measure_MedianWait" xml:space="preserve"><value>Thời gian chờ ở giữa (trung vị)</value></data>
+  <data name="Stats_Measure_MedianWait" xml:space="preserve"><value>Thời gian chờ thường gặp</value></data>
   <data name="Stats_Members" xml:space="preserve"><value>Theo nhân viên</value></data>
   <data name="Stats_Truncated" xml:space="preserve"><value>Chỉ hiển thị 200 người trả lời nhiều nhất.</value></data>
   <data name="Stats_NoMembers" xml:space="preserve"><value>Chưa có nhân viên nào trả lời trong khoảng này.</value></data>
@@ -1349,7 +1353,7 @@
   <data name="Stats_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Stats_Col_Replies" xml:space="preserve"><value>Tin trả lời</value></data>
   <data name="Stats_Col_AnsweredWaits" xml:space="preserve"><value>Lượt chờ đã trả lời</value></data>
-  <data name="Stats_Col_MedianWait" xml:space="preserve"><value>Trung vị thời gian chờ</value></data>
+  <data name="Stats_Col_MedianWait" xml:space="preserve"><value>Thời gian chờ thường gặp</value></data>
   <data name="Stats_Col_AssignedNow" xml:space="preserve"><value>Đang được giao</value></data>
   <data name="Stats_AssignedNow" xml:space="preserve"><value>Đang được giao</value></data>
   <data name="Stats_ErasedMember" xml:space="preserve"><value>Thành viên đã xóa dữ liệu</value></data>
@@ -1464,17 +1468,20 @@
   <data name="DealStages_Fixed" xml:space="preserve"><value>Có đơn và Không mua luôn có sẵn.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>Đang dùng {0}/{1} bước.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>Thêm bước</value></data>
+  <data name="DealStages_Actions" xml:space="preserve"><value>Thao tác với bước {0}</value></data>
+  <data name="DealStages_ArchivedBlock" xml:space="preserve"><value>Đã lưu trữ</value></data>
+  <data name="Pipelines_Actions" xml:space="preserve"><value>Thao tác với quy trình {0}</value></data>
+  <data name="Pipelines_MoveEarlier" xml:space="preserve"><value>Đưa ra trước</value></data>
+  <data name="Pipelines_MoveLater" xml:space="preserve"><value>Đưa ra sau</value></data>
   <data name="DealStages_EditTitle" xml:space="preserve"><value>Sửa bước</value></data>
   <data name="DealStages_Name" xml:space="preserve"><value>Tên bước</value></data>
   <data name="DealStages_Name_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
-  <data name="DealStages_Order" xml:space="preserve"><value>Thứ tự</value></data>
   <data name="DealStages_Up" xml:space="preserve"><value>Lên</value></data>
   <data name="DealStages_Down" xml:space="preserve"><value>Xuống</value></data>
   <data name="DealStages_UpName" xml:space="preserve"><value>Lên: {0}</value></data>
   <data name="DealStages_DownName" xml:space="preserve"><value>Xuống: {0}</value></data>
   <data name="DealStages_Archive" xml:space="preserve"><value>Lưu trữ</value></data>
   <data name="DealStages_Restore" xml:space="preserve"><value>Dùng lại</value></data>
-  <data name="DealStages_Archived" xml:space="preserve"><value>Bước đã lưu trữ</value></data>
   <data name="DealStages_ArchivedBadge" xml:space="preserve"><value>Đã lưu trữ</value></data>
   <data name="DealStages_Empty" xml:space="preserve"><value>Chưa có bước nào đang dùng</value></data>
   <data name="DealStages_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ bước “{0}”?</value></data>
@@ -1507,7 +1514,6 @@
   <data name="Nav_Tasks" xml:space="preserve"><value>Việc cần làm</value></data>
   <data name="Crm_View" xml:space="preserve"><value>Cách xem</value></data>
   <data name="Crm_Board" xml:space="preserve"><value>Bảng</value></data>
-  <data name="Crm_List" xml:space="preserve"><value>Danh sách</value></data>
   <data name="Crm_Filter" xml:space="preserve"><value>Lọc khách hàng</value></data>
   <data name="Crm_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hẹn</value></data>
@@ -1549,6 +1555,8 @@
   <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa bắt đầu chăm sóc</value></data>
   <data name="Crm_NoTask" xml:space="preserve"><value>Chưa hẹn việc nào</value></data>
   <data name="Crm_CancelTask" xml:space="preserve"><value>Hủy việc</value></data>
+  <data name="Crm_MoreActions" xml:space="preserve"><value>Việc khác với đơn này</value></data>
+  <data name="Crm_MoreTaskActions" xml:space="preserve"><value>Việc khác với việc hẹn này</value></data>
   <data name="Crm_NewTask" xml:space="preserve"><value>Thêm việc</value></data>
   <data name="Crm_History" xml:space="preserve"><value>Lịch sử</value></data>
   <data name="Crm_Reopen" xml:space="preserve"><value>Mở lại</value></data>
@@ -1577,6 +1585,9 @@
   <data name="Toast_DealWon" xml:space="preserve"><value>Đã ghi có đơn</value></data>
   <data name="Toast_DealLost" xml:space="preserve"><value>Đã ghi không mua</value></data>
   <data name="Book_View" xml:space="preserve"><value>Tất cả khách</value></data>
+  <data name="Book_Files" xml:space="preserve"><value>Nhập và lưu tệp</value></data>
+  <data name="Book_Times" xml:space="preserve"><value>{0} lần</value></data>
+  <data name="Book_TimesLast" xml:space="preserve"><value>{0} lần, gần nhất {1}</value></data>
   <data name="Book_Search" xml:space="preserve"><value>Tìm tên hoặc số điện thoại</value></data>
   <data name="Book_Filter" xml:space="preserve"><value>Lọc</value></data>
   <data name="Book_Direction" xml:space="preserve"><value>Chiều sắp xếp</value></data>
@@ -1758,7 +1769,6 @@
   <data name="Pipelines_Default" xml:space="preserve"><value>Mặc định</value></data>
   <data name="Pipelines_MakeDefault" xml:space="preserve"><value>Đặt làm mặc định</value></data>
   <data name="Pipelines_DefaultStays" xml:space="preserve"><value>Quy trình mặc định luôn dùng cho mọi người và không lưu trữ được.</value></data>
-  <data name="Pipelines_Archived" xml:space="preserve"><value>Quy trình đã lưu trữ</value></data>
   <data name="Pipelines_StagesOf" xml:space="preserve"><value>Các bước của</value></data>
   <data name="Pipelines_Everybody" xml:space="preserve"><value>Mọi người</value></data>
   <data name="Pipelines_Chosen" xml:space="preserve"><value>Người được chọn</value></data>

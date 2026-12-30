@@ -14,8 +14,7 @@
     <h1>@L["Nav_Customers"]</h1>
     <div class="page-header__actions">
         <span class="segmented" role="group" aria-label="@L["Crm_View"]">
-            <button id="crm-view-board" type="button" aria-pressed="@(!_isBook && !View.ShowsList ? "true" : "false")" @onclick="() => Show(false)">@L["Crm_Board"]</button>
-            <button id="crm-view-list" type="button" aria-pressed="@(!_isBook && View.ShowsList ? "true" : "false")" @onclick="() => Show(true)">@L["Crm_List"]</button>
+            <button id="crm-view-board" type="button" aria-pressed="@(_isBook ? "false" : "true")" @onclick="() => Show(false)">@L["Crm_Board"]</button>
             <button id="crm-view-book" type="button" aria-pressed="@(_isBook ? "true" : "false")" @onclick="ShowBook">@L["Book_View"]</button>
         </span>
     </div>
@@ -28,58 +27,70 @@
 else
 {
 
-<div class="toolbar crm-filters">
-    <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
-        @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
-        {
-            <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
-        }
-    </span>
-    @if (_screen.Pipelines.Several)
-    {
-        <div class="field">
-            <select id="crm-pipeline" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
-                @if (View.ShowsList)
-                {
-                    <option value="@Guid.Empty">@L["Crm_AllPipelines"]</option>
-                }
-                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
-                {
-                    <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@NameOf(pipeline)</option>
-                }
-            </select>
-        </div>
-    }
-    @* The chips above the board choose the step on a phone, so the board needs no select there unless a step filters it. *@
-    <div class="@(!View.ShowsList && _screen.Query.StageId == Guid.Empty ? "field crm-filters__step--board" : "field")">
-        <select id="crm-step" aria-label="@L["Crm_Step"]" value="@_screen.Query.StageId" @onchange="ChooseStep">
-            <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-            @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.Several)
+@* The customers who have a task and no step stand in no column: their list is behind the board. *@
+@if (View.ShowsList)
+{
+    <div><button id="crm-list-back" type="button" class="back-link" @onclick="() => Show(false)">@L["Crm_Board"]</button></div>
+}
+
+<CustomerFilterBar ButtonId="crm-more-filters" PanelId="crm-filter-panel" @bind-Open="_filtering" Count="Chips.Count" Chips="Chips" OnClear="() => Ask(View.Query with { StageId = Guid.Empty, Mine = false })">
+    <Start>
+        <span class="segmented crm-bar__due" role="group" aria-label="@L["Crm_Filter"]">
+            @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
             {
-                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
-                {
-                    <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
-                        @foreach (DealStageSnapshot stage in _screen.Pipelines.Steps(pipeline.PipelineId))
+                <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
+            }
+        </span>
+        @if (_screen.Pipelines.Several)
+        {
+            <div class="field">
+                <select id="crm-pipeline" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
+                    @if (View.ShowsList)
+                    {
+                        <option value="@Guid.Empty">@L["Crm_AllPipelines"]</option>
+                    }
+                    @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+                    {
+                        <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@NameOf(pipeline)</option>
+                    }
+                </select>
+            </div>
+        }
+    </Start>
+    <Panel>
+        <div id="crm-filter-panel" class="filter-panel" role="group" aria-label="@L["Crm_Filter"]" hidden="@(!_filtering)">
+            <div class="field">
+                <label class="field__label" for="crm-step">@L["Crm_Step"]</label>
+                <select id="crm-step" value="@_screen.Query.StageId" @onchange="ChooseStep">
+                    <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
+                    @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.Several)
+                    {
+                        @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+                        {
+                            <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
+                                @foreach (DealStageSnapshot stage in _screen.Pipelines.Steps(pipeline.PipelineId))
+                                {
+                                    <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+                                }
+                            </optgroup>
+                        }
+                    }
+                    else
+                    {
+                        @foreach (DealStageSnapshot stage in _screen.Stages)
                         {
                             <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
                         }
-                    </optgroup>
-                }
-            }
-            else
-            {
-                @foreach (DealStageSnapshot stage in _screen.Stages)
-                {
-                    <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
-                }
-            }
-        </select>
-    </div>
-    <label class="check">
-        <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(View.Query with { Mine = e.Value is true })" />
-        <span>@L["Crm_Mine"]</span>
-    </label>
-</div>
+                    }
+                </select>
+            </div>
+            <label class="check">
+                <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(View.Query with { Mine = e.Value is true })" />
+                <span>@L["Crm_Mine"]</span>
+            </label>
+        </div>
+    </Panel>
+</CustomerFilterBar>
 
 @if (_screen.ActionErrorKey is not null)
 {
@@ -219,6 +230,7 @@ else
     private Guid _dragged;
     private Guid _focus;
     private bool _isBook;
+    private bool _filtering;
 
     private static readonly DealOutcome[] Outcomes = [DealOutcome.Won, DealOutcome.Lost];
 
@@ -232,6 +244,7 @@ else
     protected override void Forget()
     {
         _screen.Clear();
+        _filtering = false;
         StateHasChanged();
     }
 
@@ -261,6 +274,26 @@ else
         (CustomerListFilter.Today, "Crm_Filter_Today", _screen.Totals?.Today),
         (CustomerListFilter.WithoutFollowUp, "Crm_Filter_None", _screen.Totals?.WithoutFollowUp),
     ];
+
+    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    {
+        get
+        {
+            List<CustomerFilterBar.Chip> chips = [];
+            if (_screen.Query.StageId != Guid.Empty)
+            {
+                string step = CrmPipelineText.Step(L, _screen.Query.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value;
+                chips.Add(new(step, () => Ask(View.Query with { StageId = Guid.Empty })));
+            }
+
+            if (_screen.Query.Mine)
+            {
+                chips.Add(new(L["Crm_Mine"], () => Ask(View.Query with { Mine = false })));
+            }
+
+            return chips;
+        }
+    }
 
     private IEnumerable<DealStageSnapshot> Columns
         => _screen.Stages.Where(s => _screen.Query.StageId == Guid.Empty || s.StageId == _screen.Query.StageId);

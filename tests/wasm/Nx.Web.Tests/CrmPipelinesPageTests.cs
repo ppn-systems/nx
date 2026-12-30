@@ -65,9 +65,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
     [Fact]
     public async Task List_ShowsEveryPipeline_AndNamesItBesideTheStep()
     {
-        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
-
-        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
+        await this.SignInAsync(Reader, arrange: this.Two).ConfigureAwait(true);
+        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = true;
+        DomRenderer page = await this.RenderAsync<Customers>().ConfigureAwait(true);
 
         DomNode list = await page.ByIdAsync("crm-list").ConfigureAwait(true);
         Assert.Contains("Bán hàng · Mới", list.Text, StringComparison.Ordinal);
@@ -461,13 +461,13 @@ public sealed class CrmPipelinesPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task TheChosenPipeline_SurvivesAReload_Back_AndATripThroughTheList()
+    public async Task TheChosenPipeline_SurvivesAReload_Back_AndATripThroughTheBook()
     {
         DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
         await ChooseAsync(page, "crm-pipeline", this._support.PipelineId).ConfigureAwait(true);
         string chosen = this.Navigation.Uri;
 
-        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("crm-view-book").ConfigureAwait(true)).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("crm-view-board").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Equal(this._support.PipelineId.ToString(), (await page.ByIdAsync("crm-pipeline").ConfigureAwait(true)).Attribute("value"));
 

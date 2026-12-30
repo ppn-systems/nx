@@ -7,45 +7,46 @@
 @inject FileSaver Files
 @using System.Globalization
 @using System.Threading
+@using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
 @using Nx.Socket.Omnichannel
 
-<div class="toolbar book-bar">
-    <div class="field field--search">
-        <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
-               value="@_screen.Text" @oninput="e => _screen.SetText(e.Value as string)" />
-    </div>
-    <button id="book-filter" type="button" class="btn btn--secondary" aria-expanded="@(_filtering ? "true" : "false")" @onclick="() => _filtering = !_filtering">
-        @L["Book_Filter"]
-        @if (_screen.Address.FilterCount > 0)
+<CustomerFilterBar ButtonId="book-filter" PanelId="book-filters" @bind-Open="_filtering" Count="_screen.Address.FilterCount" Chips="Chips" OnClear="() => Ask(_screen.Address.WithoutFilters())">
+    <Start>
+        <div class="field field--search">
+            <div class="search">
+                <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
+                       value="@_screen.Text" @oninput="e => _screen.SetText(e.Value as string)" />
+            </div>
+        </div>
+    </Start>
+    <End>
+        <p id="book-count" class="muted crm-bar__count" role="status">@Count</p>
+        @if (_add.CanAdd)
         {
-            <span id="book-filter-count" class="badge badge--info">@_screen.Address.FilterCount</span>
+            <button id="book-add" type="button" class="btn btn--primary btn--add" @onclick="_add.Open">@L["Book_Add"]</button>
         }
-    </button>
-    <p id="book-count" class="muted book-bar__count" role="status">@Count</p>
-    @if (_import.CanImport || _export.CanExport)
-    {
-        <span class="book-bar__files">
-            @if (_import.CanImport)
-            {
-                <button id="book-import" type="button" class="btn btn--secondary" @onclick="_import.Open">@L["Book_Import"]</button>
-            }
-            @if (_export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0)
-            {
-                <button id="book-export" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="AskExport">@L["Book_Export"]</button>
-            }
-        </span>
-    }
-    @if (_add.CanAdd)
-    {
-        <button id="book-add" type="button" class="btn btn--primary btn--add book-bar__add" @onclick="_add.Open">@L["Book_Add"]</button>
-    }
-</div>
-
-@if (_filtering)
-{
-    <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
-}
+        @if (_import.CanImport || CanSave)
+        {
+            <ActionMenu Id="book-files" Label="@L["Book_Files"]">
+                @if (_import.CanImport)
+                {
+                    <button id="book-import" type="button" class="menu__item" @onclick="_import.Open">@L["Book_Import"]</button>
+                }
+                @if (CanSave)
+                {
+                    <button id="book-export" type="button" class="menu__item" disabled="@_screen.IsLoading" @onclick="AskExport">@L["Book_Export"]</button>
+                }
+            </ActionMenu>
+        }
+    </End>
+    <Panel>
+        @if (_filtering)
+        {
+            <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
+        }
+    </Panel>
+</CustomerFilterBar>
 
 @if (_screen.IsLoaded && _screen.Customers.Count > 0)
 {
@@ -55,12 +56,10 @@
                 <tr>
                     <th aria-sort="@Sort(CustomerBookOrder.Name)">@Head(CustomerBookOrder.Name, "Crm_Customer")</th>
                     <th>@L["Crm_Phone"]</th>
-                    <th>@L["Crm_Channel"]</th>
                     <th>@L["Crm_Step"]</th>
                     <th>@L["Crm_Tags"]</th>
                     <th>@L["Crm_Assignee"]</th>
-                    <th aria-sort="@Sort(CustomerBookOrder.TimesBought)">@Head(CustomerBookOrder.TimesBought, "Book_TimesBought")</th>
-                    <th aria-sort="@Sort(CustomerBookOrder.LastPurchase)">@Head(CustomerBookOrder.LastPurchase, "Book_LastPurchase")</th>
+                    <th aria-sort="@Sort(CustomerBookOrder.TimesBought)">@Head(CustomerBookOrder.TimesBought, "Book_Bought")</th>
                     <th aria-sort="@Sort(CustomerBookOrder.LastMessage)">@Head(CustomerBookOrder.LastMessage, "Book_LastMessage")</th>
                 </tr>
             </thead>
@@ -71,27 +70,37 @@
                     string step = CrmPipelineText.Step(L, row.StageId, _screen.Pipelines, _screen.Names) ?? string.Empty;
                     IReadOnlyList<TagSnapshot> tags = _screen.TagsOf(row);
                     string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : string.Empty;
+                    string bought = Bought(row);
                     <tr @key="row.ContactId">
-                        <td class="cell-name"><a href="@($"customers/{row.ContactId}")" @onclick="() => View.Opened = (row.ContactId, row.ConversationId)">@(row.DisplayName.Length > 0 ? row.DisplayName : L["Book_NoName"].Value)</a></td>
-                        <td data-label="@L["Crm_Phone"]" class="@CellClass("cell-date", row.MaskedPhone)"><span>@Shown(row.MaskedPhone)</span></td>
-                        <td data-label="@L["Crm_Channel"]" class="@CellClass(null, channels)"><span>@Shown(channels)</span></td>
-                        <td data-label="@L["Crm_Step"]" class="@CellClass(null, step)"><span>@Shown(step)</span></td>
-                        <td data-label="@L["Crm_Tags"]" class="@CellClass(null, tags.Count > 0 ? "tags" : string.Empty)">
-                            <span>
+                        <td class="cell-name book__name">
+                            <a href="@($"customers/{row.ContactId}")" @onclick="() => View.Opened = (row.ContactId, row.ConversationId)">@(row.DisplayName.Length > 0 ? row.DisplayName : L["Book_NoName"].Value)</a>
+                            @if (channels.Length > 0)
+                            {
+                                <span class="cell-sub">@channels</span>
+                            }
+                        </td>
+                        <td class="cell-date book__phone @Empty(row.MaskedPhone)"><span>@Shown(row.MaskedPhone)</span></td>
+                        <td class="book__step @Empty(step)"><span>@Shown(step)</span></td>
+                        <td class="book__tags @Empty(tags.Count > 0 ? "tags" : string.Empty)">
+                            <span class="book__chips">
                                 @if (tags.Count == 0)
                                 {
                                     @("—")
                                 }
-                                @foreach (TagSnapshot tag in tags)
+                                @foreach (TagSnapshot tag in tags.Take(TagsShown))
                                 {
-                                    <span @key="tag.TagId" class="badge badge--neutral">@tag.Name</span>
+                                    <CustomerTagBadge @key="tag.TagId" Tag="tag" />
+                                }
+                                @if (tags.Count > TagsShown)
+                                {
+                                    string others = string.Join(", ", tags.Skip(TagsShown).Select(static t => t.Name));
+                                    <span class="book__more" title="@others">+@(tags.Count - TagsShown)<span class="visually-hidden">: @others</span></span>
                                 }
                             </span>
                         </td>
-                        <td data-label="@L["Crm_Assignee"]" class="@CellClass(null, people)"><span>@Shown(people)</span></td>
-                        <td data-label="@L["Book_TimesBought"]" class="@CellClass("cell-num", row.TimesBought > 0 ? "times" : string.Empty)"><span>@row.TimesBought</span></td>
-                        <td data-label="@L["Book_LastPurchase"]" class="@CellClass("cell-date", Day(row.LastPurchaseAtUnixMs))"><span>@Shown(Day(row.LastPurchaseAtUnixMs))</span></td>
-                        <td data-label="@L["Book_LastMessage"]" class="@CellClass("cell-date", Day(row.LastMessageAtUnixMs))"><span>@Shown(Day(row.LastMessageAtUnixMs))</span></td>
+                        <td class="book__person @Empty(people)"><span>@Shown(people)</span></td>
+                        <td class="book__bought @Empty(bought)"><span>@Shown(bought)</span></td>
+                        <td class="cell-date book__last @Empty(Day(row.LastMessageAtUnixMs))"><span>@Shown(Day(row.LastMessageAtUnixMs))</span></td>
                     </tr>
                 }
             </tbody>
@@ -125,6 +134,8 @@
 }
 
 @code {
+    private const int TagsShown = 2;
+
     private CustomerBookScreen _screen = default!;
     private CustomerAddScreen _add = default!;
     private CustomerImport _import = default!;
@@ -202,6 +213,68 @@
 
     private Task PauseAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, Time, ct);
 
+    private bool CanSave => _export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0;
+
+    private string Bought(CustomerBookEntry row)
+        => row.TimesBought <= 0 ? string.Empty
+            : row.LastPurchaseAtUnixMs == 0 ? string.Format(CultureInfo.CurrentCulture, L["Book_Times"].Value, row.TimesBought)
+            : string.Format(CultureInfo.CurrentCulture, L["Book_TimesLast"].Value, row.TimesBought, Day(row.LastPurchaseAtUnixMs));
+
+    // One chip for each filter in use; its cross takes that filter away.
+    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    {
+        get
+        {
+            CustomerBookAddress address = _screen.Address;
+            List<CustomerFilterBar.Chip> chips = [];
+            void Add(string label, CustomerBookAddress without) => chips.Add(new(label, () => Ask(without)));
+            if (address.StageId != Guid.Empty)
+            {
+                Add(CrmPipelineText.Step(L, address.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value, address with { StageId = Guid.Empty });
+            }
+
+            foreach (Guid tag in address.TagIds)
+            {
+                Add($"{L["Crm_Tags"]}: {_screen.TagName(tag) ?? "…"}", address with { TagIds = [.. address.TagIds.Where(t => t != tag)] });
+            }
+
+            if (address.Unassigned || address.PersonId != Guid.Empty)
+            {
+                string person = address.Unassigned ? L["Book_Nobody"].Value
+                    : address.PersonId == Session.MemberId ? L["Crm_Me"].Value : _screen.Names.Of(address.PersonId);
+                Add($"{L["Crm_Assignee"]}: {person}", address with { Unassigned = false, PersonId = Guid.Empty });
+            }
+
+            if (address.Phone != InboxPhoneFilter.Any)
+            {
+                Add(L[address.Phone == InboxPhoneFilter.WithPhone ? "Book_WithPhone" : "Book_WithoutPhone"], address with { Phone = InboxPhoneFilter.Any });
+            }
+
+            foreach (Guid channel in address.ChannelIds)
+            {
+                Add($"{L["Crm_Channel"]}: {_screen.Accounts.FirstOrDefault(a => a.ChannelAccountId == channel)?.DisplayName ?? "…"}",
+                    address with { ChannelIds = [.. address.ChannelIds.Where(c => c != channel)] });
+            }
+
+            if (address.Bought != CustomerBoughtFilter.Any)
+            {
+                Add(L[address.Bought == CustomerBoughtFilter.Bought ? "Book_HasBought" : "Book_NeverBought"], address with { Bought = CustomerBoughtFilter.Any });
+            }
+
+            if (address.From is { } from)
+            {
+                Add($"{L["Book_AddedFrom"]} {from.ToString("d", CultureInfo.CurrentCulture)}", address with { From = null });
+            }
+
+            if (address.To is { } to)
+            {
+                Add($"{L["Book_AddedTo"]} {to.ToString("d", CultureInfo.CurrentCulture)}", address with { To = null });
+            }
+
+            return chips;
+        }
+    }
+
     private string Count
         => _screen.Total is not { } total
             ? string.Empty
@@ -216,8 +289,7 @@
     // An empty cell is left out of the card a narrow screen shows.
     private const string EmptyClass = "cell-empty";
 
-    private static string CellClass(string? style, string value)
-        => value.Length > 0 ? style ?? string.Empty : style is null ? EmptyClass : style + " " + EmptyClass;
+    private static string Empty(string value) => value.Length > 0 ? string.Empty : EmptyClass;
 
     private static string Shown(string value) => value.Length > 0 ? value : "—";
 
