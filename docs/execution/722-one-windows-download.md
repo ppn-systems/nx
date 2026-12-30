@@ -54,7 +54,7 @@ Suspected; print the values in the CI log and use what they show:
 5. **The x64 installer knows both places:** the setup folder in either Program Files, and the product code in either registry view. The search order in the app is unchanged: the installer beside the app first.
 6. **Changing editions takes three steps, and the refusal of 721 names them:** uninstall the installed edition, which also removes the new MSI and its installer; open the downloaded MSI again; install. So the refusing installer ends after its message: were it still open, its file would be deleted at the next restart, after the MSI had put it back. Uninstalling stays complete; do not teach it to spare the MSI.
 7. **One MSI also when a version is built again:** after the upload `publish` deletes `<App>-<version>-windows-x64.msi` of that version from the release, leaves it out of `SHA256SUMS.txt`, and warns when the release's text still names it. It touches no other version.
-8. `<App>-<version>-Install.exe` and `-windows-x86-Install.exe` stay: installed apps download them.
+8. `<App>-<version>-Install.exe` stays: installed apps download it. **The 32-bit installer stays off the release as a file of its own** (decision on issue #948): .NET loads `kernel32.dll` from the installer's folder before our code runs, so it may only stand where administrators alone can write. This MSI is its one way to a computer, and the release text and the document say so.
 
 Rejected: a starter program in another language (a second toolchain); a WiX bundle (its own entry, cache and uninstall beside ours); 32-bit for everybody (it would move every existing installation).
 
@@ -71,6 +71,7 @@ Rejected: a starter program in another language (a second toolchain); a WiX bund
    - **The refusal:** with `CurrentBuildNumber` in the registry view the MSI reads set to 9600, then 10586, and put back in `finally`: the quiet install fails, no file or product appears, and the message window holds exactly the text of Decided 2, both languages, read from the window and kept as a picture. With 14393 the install succeeds.
    - Uninstall works while the value is 9600.
    - **Changing editions:** with the 32-bit edition installed, the new MSI places the x64 installer, which refuses and ends. After the uninstall of the 32-bit edition the same MSI again and its installer give the x64 edition, one product, and nothing scheduled for deletion at the next restart in the setup folder.
+   - The setup folder the MSI makes, and every parent below Program Files, gives a non-administrator no right to create or change files; read the access rules with the check 721 added.
    - Both installers inside the MSI are byte-identical to the files handed to *pack*.
 6. `docs/deploy/packages.md` in Vietnamese, with a short table for support staff: what the user sees, what it means, what to do. It holds the refusal text, "Windows protected your PC" and Smart App Control (the files are not signed), the setup's network error, and an empty window (start the app with `--drawing=software`). It also says what to ask for: a photo of the error, the `winver` window, the line *System type*.
 
