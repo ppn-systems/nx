@@ -2000,7 +2000,7 @@
   <data name="Staff_Leaving" xml:space="preserve"><value>Leaving</value></data>
   <data name="Staff_LeavingDate" xml:space="preserve"><value>Left on</value></data>
   <data name="Staff_LeavingReason" xml:space="preserve"><value>Reason</value></data>
-  <data name="Staff_Leaving_Record" xml:space="preserve"><value>Record leaving</value></data>
+  <data name="Staff_Leaving_Record" xml:space="preserve"><value>Enter leaving</value></data>
   <data name="Staff_Leaving_Correct" xml:space="preserve"><value>Correct the date</value></data>
   <data name="Staff_Leaving_Back" xml:space="preserve"><value>Emptying both the date and the reason means the person has come back to work.</value></data>
   <data name="Staff_Leaving_AccountOpen" xml:space="preserve"><value>This person's account stays open; Nx does not lock it by itself.</value></data>
