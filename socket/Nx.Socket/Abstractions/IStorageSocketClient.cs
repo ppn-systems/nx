@@ -32,6 +32,17 @@ public interface IStorageSocketClient
     /// <summary>Requests a short-lived download ticket for an authorized storage object.</summary>
     Task<ObjectDownloadTicketOutcome> RequestObjectDownloadAsync(Guid objectId, CancellationToken ct = default);
 
+    /// <summary>Requests a finished upload link, for a client that cannot reach the sidecar.</summary>
+    Task<ObjectUploadLinkOutcome> RequestObjectUploadLinkAsync(
+        StorageObjectPurpose purpose,
+        string originalFileName,
+        string contentType,
+        long sizeBytes,
+        CancellationToken ct = default);
+
+    /// <summary>Requests a finished download link, for a client that cannot reach the sidecar.</summary>
+    Task<ObjectDownloadLinkOutcome> RequestObjectDownloadLinkAsync(Guid objectId, CancellationToken ct = default);
+
     /// <summary>Reads the storage use and limit of the organization.</summary>
     Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default);
 
