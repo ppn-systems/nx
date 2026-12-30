@@ -235,4 +235,19 @@ public enum AuditAction : byte
 
     /// <summary>A pipeline of deals was created, changed, archived, restored, made default or given to other members.</summary>
     DealPipelinesChanged = 80,
+
+    /// <summary>A staff record was created.</summary>
+    StaffRecordCreated = 82,
+
+    /// <summary>A staff record was changed (the row names fields or the kind of row, never a value).</summary>
+    StaffRecordChanged = 83,
+
+    /// <summary>A protected value of a staff record was opened (the row says which, never the value).</summary>
+    StaffValueRevealed = 84,
+
+    /// <summary>A staff record was deleted.</summary>
+    StaffRecordDeleted = 85,
+
+    /// <summary>The retention term of staff records was set, changed or removed.</summary>
+    StaffRetentionChanged = 86,
 }

@@ -38,6 +38,9 @@ public static class PermissionCatalog
         new("organization.member.update", "people", Sensitive: true, NeedsAdminRank: true),
         new("organization.member.disable", "people", Sensitive: true, NeedsAdminRank: true),
         new("organization.unit.manage", "people"),
+        new("staff.record.read", "people", Sensitive: true, ExplicitOnly: true),
+        new("staff.record.manage", "people", Sensitive: true, ExplicitOnly: true),
+        new("staff.record.reveal", "people", Sensitive: true, ExplicitOnly: true),
         new("organization.role.read", "roles"),
         new("organization.role.manage", "roles", Sensitive: true, NeedsAdminRank: true),
         new("organization.role.assign", "roles", Sensitive: true, NeedsAdminRank: true),
@@ -86,6 +89,13 @@ public static class PermissionCatalog
     {
         ArgumentNullException.ThrowIfNull(entry);
         return entry == Everything || entry.EndsWith(".*", StringComparison.Ordinal);
+    }
+
+    /// <summary>Returns whether only a standing owner may grant the node: the staff record nodes.</summary>
+    public static bool IsOwnerOnly(string entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.StartsWith("staff.record.", StringComparison.Ordinal);
     }
 
     /// <summary>The known nodes a grant entry covers. A combined entry never covers an explicit-only node.</summary>

@@ -75,7 +75,7 @@ public sealed class MemberBulk
         get
         {
             RoleAuthority authority = _screen.Authority();
-            return [.. _screen.Roles.Where(r => authority.CanActOn([r.Slug]))];
+            return [.. _screen.Roles.Where(r => authority.CanGive([r.Slug]))];
         }
     }
 
@@ -308,6 +308,15 @@ public sealed class MemberBulk
             : status == OpStatus.Stale ? "Bulk_Reason_Changed"
             : ScreenErrors.ForStatus(status);
 
+    private bool KeepsOwnerOnlyRole(MemberRow member)
+    {
+        RoleAuthority authority = _screen.Authority();
+        return !authority.IsStandingOwner
+            && _screen.Roles.Any(r => member.RoleSlugs.Contains(r.Slug, StringComparer.Ordinal)
+                && !(this.Action == BulkAction.RemoveRole && r.Slug == this.RoleSlug)
+                && authority.IsOwnerOnlyRole(r));
+    }
+
     private IEnumerable<MemberRow> Selectable() => _screen.Visible.Where(m => this.BlockReason(m) is null);
 
     private string? SkipReason(MemberRow member)
@@ -315,6 +324,8 @@ public sealed class MemberBulk
         {
             // The request names what it was built from, and that list has a wire bound.
             BulkAction.AddRole or BulkAction.RemoveRole when member.RoleGrants.Count > SetMemberRoles.MaxBaseGrants => "Bulk_Skip_TooManyRoles",
+            // A role the account keeps counts as given, and one of these only an owner gives.
+            BulkAction.AddRole or BulkAction.RemoveRole when this.KeepsOwnerOnlyRole(member) => "Bulk_Skip_OwnerOnly",
             BulkAction.Lock => member.Status == MemberStatus.Disabled ? "Bulk_Skip_Locked" : null,
             BulkAction.Unlock => member.Status == MemberStatus.Disabled ? null : "Bulk_Skip_NotLocked",
             BulkAction.AddRole => this.RoleSlug.Length == 0 ? "Bulk_Skip_NoRoleChosen"

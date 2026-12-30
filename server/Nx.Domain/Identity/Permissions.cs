@@ -137,6 +137,15 @@ public static class Permissions
     /// <summary>Irreversibly erase a member's or customer contact's personal data (never granted implicitly by wildcard).</summary>
     public const string ComplianceErase = "compliance.erase";
 
+    /// <summary>Read staff records without their protected values (never granted implicitly by wildcard).</summary>
+    public const string StaffRecordRead = "staff.record.read";
+
+    /// <summary>Create, change and delete staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
+    public const string StaffRecordManage = "staff.record.manage";
+
+    /// <summary>Open the protected values of staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
+    public const string StaffRecordReveal = "staff.record.reveal";
+
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [
             SessionManageOwn,
@@ -179,6 +188,9 @@ public static class Permissions
             ComplianceAuditRead,
             ComplianceExport,
             ComplianceErase,
+            StaffRecordRead,
+            StaffRecordManage,
+            StaffRecordReveal,
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -193,7 +205,14 @@ public static class Permissions
         => string.Equals(node, ComplianceOverseeRead, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase);
+            || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase)
+            || IsStaffRecordNode(node);
+
+    /// <summary>Returns true for the nodes of staff records, which only a standing owner grants.</summary>
+    public static bool IsStaffRecordNode(string node)
+        => string.Equals(node, StaffRecordRead, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, StaffRecordManage, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, StaffRecordReveal, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Validates whether a role permission entry is a known node, valid prefix wildcard, or <c>*</c>.</summary>
     public static bool IsValidGrantEntry(string? entry)

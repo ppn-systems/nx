@@ -91,7 +91,8 @@ public sealed class RolesScreen
 
     /// <summary>Returns whether the edit action is offered.</summary>
     public bool CanEdit(OrganizationRoleDefinitionWire role)
-        => this.CanManage && !IsReadOnly(role) && this.Authority.Outranks(role.Priority);
+        => this.CanManage && !IsReadOnly(role) && this.Authority.Outranks(role.Priority)
+            && (this.Authority.IsStandingOwner || !this.Authority.IsOwnerOnlyRole(role));
 
     /// <summary>Returns whether the delete action is offered.</summary>
     public bool CanDelete(OrganizationRoleDefinitionWire role)
@@ -106,7 +107,8 @@ public sealed class RolesScreen
             return null;
         }
 
-        return !this.CanEdit(role) ? "Roles_Locked_Priority"
+        return !this.Authority.Outranks(role.Priority) ? "Roles_Locked_Priority"
+            : !this.CanEdit(role) ? "Roles_Locked_OwnerOnly"
             : !this.CanDelete(role) ? "Roles_Locked_Permissions"
             : null;
     }
@@ -325,7 +327,7 @@ public sealed class RolesScreen
     /// <summary>Returns the key that explains why a box cannot be ticked, or null.</summary>
     public string? BlockedReasonKey(string entry)
         => this.Draft is { } draft && !draft.Permissions.Contains(entry) && !this.Authority.CanGrant(entry)
-            ? "Roles_Blocked_NotHeld"
+            ? PermissionCatalog.IsOwnerOnly(entry) ? "Roles_Blocked_OwnerOnly" : "Roles_Blocked_NotHeld"
             : null;
 
     /// <summary>The nodes a group box ticks: the grantable ones that need not be named one by one.</summary>

@@ -47,4 +47,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>Organization announcement.</summary>
     Announcement = 13,
+
+    /// <summary>Staff record.</summary>
+    StaffRecord = 14,
 }
