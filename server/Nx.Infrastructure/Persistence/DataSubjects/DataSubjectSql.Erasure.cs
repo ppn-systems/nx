@@ -19,6 +19,13 @@ internal static partial class DataSubjectSql
         FOR UPDATE;
         """;
 
+    // $2 member. Only a record whose leaving date is set: its CVs go with the account.
+    internal const string LockLeftStaffRecords = """
+        SELECT id FROM staff_record
+        WHERE organization_id = $1 AND member_id = $2 AND leaving_date IS NOT NULL
+        FOR UPDATE;
+        """;
+
     // $3 now. permission_epoch only moves on the first scrub so a re-run changes nothing.
     // The staff record stays with the employer and loses its link ($2 member, $3 now). Once the leaving date is set, the
     // phone and the emergency contact go too.

@@ -720,6 +720,17 @@ column | staff_record.start_date date notnull=false gen= ident= default= collati
 column | staff_record.tax_code bytea notnull=false gen= ident= default= collation=-
 column | staff_record.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | staff_record.version bigint notnull=true gen= ident= default=1 collation=-
+column | staff_record_file.contract_row_id uuid notnull=false gen= ident= default= collation=-
+column | staff_record_file.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | staff_record_file.event_row_id uuid notnull=false gen= ident= default= collation=-
+column | staff_record_file.id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_file.kind smallint notnull=true gen= ident= default= collation=-
+column | staff_record_file.name text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record_file.object_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_file.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_file.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_file.uploader_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_file.version bigint notnull=true gen= ident= default=1 collation=-
 column | staff_retention.months integer notnull=true gen= ident= default= collation=-
 column | staff_retention.organization_id uuid notnull=true gen= ident= default= collation=-
 column | staff_year.days_off_tenths integer notnull=true gen= ident= default=0 collation=-
@@ -990,6 +1001,13 @@ constraint | staff_record staff_record_organization_id_fkey FOREIGN KEY (organiz
 constraint | staff_record staff_record_organization_id_manager_record_id_fkey FOREIGN KEY (organization_id, manager_record_id) REFERENCES staff_record(organization_id, id) deferrable=false validated=true
 constraint | staff_record staff_record_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | staff_record staff_record_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_check CHECK (((contract_row_id IS NULL) OR (event_row_id IS NULL))) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_organization_id_object_id_fkey FOREIGN KEY (organization_id, object_id) REFERENCES storage_object(organization_id, id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_organization_id_object_id_key UNIQUE (organization_id, object_id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_organization_id_record_id_contract_row_i_fkey FOREIGN KEY (organization_id, record_id, contract_row_id) REFERENCES staff_contract(organization_id, record_id, id) ON DELETE SET NULL (contract_row_id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_organization_id_record_id_event_row_id_fkey FOREIGN KEY (organization_id, record_id, event_row_id) REFERENCES staff_event(organization_id, record_id, id) ON DELETE SET NULL (event_row_id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) deferrable=false validated=true
+constraint | staff_record_file staff_record_file_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | staff_retention staff_retention_months_check CHECK ((months > 0)) deferrable=false validated=true
 constraint | staff_retention staff_retention_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | staff_retention staff_retention_pkey PRIMARY KEY (organization_id) deferrable=false validated=true
@@ -1884,6 +1902,18 @@ grant-table | staff_record nx_app DELETE grantable=false
 grant-table | staff_record nx_app INSERT grantable=false
 grant-table | staff_record nx_app SELECT grantable=false
 grant-table | staff_record nx_app UPDATE grantable=false
+grant-table | staff_record_file <owner> DELETE grantable=false
+grant-table | staff_record_file <owner> INSERT grantable=false
+grant-table | staff_record_file <owner> MAINTAIN grantable=false
+grant-table | staff_record_file <owner> REFERENCES grantable=false
+grant-table | staff_record_file <owner> SELECT grantable=false
+grant-table | staff_record_file <owner> TRIGGER grantable=false
+grant-table | staff_record_file <owner> TRUNCATE grantable=false
+grant-table | staff_record_file <owner> UPDATE grantable=false
+grant-table | staff_record_file nx_app DELETE grantable=false
+grant-table | staff_record_file nx_app INSERT grantable=false
+grant-table | staff_record_file nx_app SELECT grantable=false
+grant-table | staff_record_file nx_app UPDATE grantable=false
 grant-table | staff_retention <owner> DELETE grantable=false
 grant-table | staff_retention <owner> INSERT grantable=false
 grant-table | staff_retention <owner> MAINTAIN grantable=false
@@ -2001,6 +2031,9 @@ index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitatio
 index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree (organization_id, member_id) INCLUDE (room_id)
 index | CREATE INDEX ix_room_organization_channel_name ON public.room USING btree (organization_id, lower(nx_unaccent(COALESCE(name, ''::text))), id) WHERE ((kind <> 1) AND (archived_at IS NULL))
 index | CREATE INDEX ix_room_organization_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
+index | CREATE INDEX ix_staff_record_file_contract_row ON public.staff_record_file USING btree (organization_id, record_id, contract_row_id) WHERE (contract_row_id IS NOT NULL)
+index | CREATE INDEX ix_staff_record_file_event_row ON public.staff_record_file USING btree (organization_id, record_id, event_row_id) WHERE (event_row_id IS NOT NULL)
+index | CREATE INDEX ix_staff_record_file_record ON public.staff_record_file USING btree (organization_id, record_id, created_at DESC, id DESC)
 index | CREATE INDEX ix_staff_record_manager ON public.staff_record USING btree (organization_id, manager_record_id) WHERE (manager_record_id IS NOT NULL)
 index | CREATE INDEX ix_staff_record_name ON public.staff_record USING btree (organization_id, name_folded, id)
 index | CREATE INDEX ix_storage_object_chat_attachment ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 4))
@@ -2084,6 +2117,8 @@ index | CREATE UNIQUE INDEX staff_contract_pkey ON public.staff_contract USING b
 index | CREATE UNIQUE INDEX staff_event_pkey ON public.staff_event USING btree (organization_id, record_id, id)
 index | CREATE UNIQUE INDEX staff_key_check_pkey ON public.staff_key_check USING btree (organization_id)
 index | CREATE UNIQUE INDEX staff_pay_pkey ON public.staff_pay USING btree (organization_id, record_id, id)
+index | CREATE UNIQUE INDEX staff_record_file_organization_id_object_id_key ON public.staff_record_file USING btree (organization_id, object_id)
+index | CREATE UNIQUE INDEX staff_record_file_pkey ON public.staff_record_file USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX staff_record_pkey ON public.staff_record USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX staff_retention_pkey ON public.staff_retention USING btree (organization_id)
 index | CREATE UNIQUE INDEX staff_year_organization_id_record_id_year_key ON public.staff_year USING btree (organization_id, record_id, year)
@@ -2184,6 +2219,7 @@ policy | staff_event nx_staff_event_organization_isolation permissive=PERMISSIVE
 policy | staff_key_check nx_staff_key_check_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_pay nx_staff_pay_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_record nx_staff_record_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_record_file nx_staff_record_file_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_retention nx_staff_retention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_year nx_staff_year_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | storage_object nx_storage_object_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -2258,6 +2294,7 @@ table | staff_event kind=r rls=true force=true opts= owner=<owner>
 table | staff_key_check kind=r rls=true force=true opts= owner=<owner>
 table | staff_pay kind=r rls=true force=true opts= owner=<owner>
 table | staff_record kind=r rls=true force=true opts= owner=<owner>
+table | staff_record_file kind=r rls=true force=true opts= owner=<owner>
 table | staff_retention kind=r rls=true force=true opts= owner=<owner>
 table | staff_year kind=r rls=true force=true opts= owner=<owner>
 table | storage_object kind=r rls=true force=true opts= owner=<owner>

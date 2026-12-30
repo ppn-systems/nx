@@ -21,7 +21,7 @@ Một khách hàng có server riêng dùng một GitHub environment riêng (`sto
 | Bảy khóa bắt buộc | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `POSTGRES_PASSWORD`, `NX_DB_RUNTIME_PASSWORD` (secret); `DEPLOY_PATH`, `DEPLOY_SSH_KNOWN_HOSTS` (variable) |
 | Owner đầu tiên | `NX_BOOTSTRAP_ORGANIZATION_SLUG`, `NX_BOOTSTRAP_ORGANIZATION_NAME`, `NX_BOOTSTRAP_OWNER_EMAIL`, `NX_BOOTSTRAP_OWNER_NAME` (variable); `NX_BOOTSTRAP_OWNER_PASSWORD` (secret, xóa sau lần đăng nhập đầu) |
 | Tunnel | `CLOUDFLARE_TUNNEL_TOKEN` (secret) |
-| File | `NX_STORAGE_TICKET_SECRET`, `NX_S3_ACCESS_KEY`, `NX_S3_SECRET_KEY` (secret); `NX_SIDECAR_PUBLIC_URL=https://files.<domain>`, `NX_S3_ENDPOINT`, `NX_S3_BUCKET` (variable). Kho tự host: `NX_SELF_HOST_STORAGE=true` và thêm hostname cho kho, xem [README](README.md#self-host-object-storage-seaweedfs) |
+| File | `NX_STORAGE_TICKET_SECRET`, `NX_S3_ACCESS_KEY`, `NX_S3_SECRET_KEY` (secret); `NX_SIDECAR_PUBLIC_URL=https://files.<domain>`, `NX_S3_ENDPOINT`, `NX_S3_BUCKET` (variable). Kho tự host: `NX_SELF_HOST_STORAGE=true` và thêm hostname cho kho, xem [README](README.md#self-host-object-storage-seaweedfs). Tệp của hồ sơ nhân viên: `NX_STORAGE_ENCRYPTED_AT_REST=true` chỉ khi kho mã hóa dữ liệu lưu (R2: có; kho tự host của repository: không) |
 | Connector (nếu dùng) | `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`); Zalo: `NX_OMNI_SECRET_KEY`; Messenger: `NX_PAGE_TOKEN_KEY` và [messenger-webhook.md](messenger-webhook.md) |
 | Push (nếu dùng) | khóa của FCM, APNs, WNS: [push-providers.md](push-providers.md) |
 | Sao lưu (nên có) | đủ cả năm `NX_BACKUP_AGE_RECIPIENT`, `NX_BACKUP_S3_ENDPOINT`, `NX_BACKUP_S3_BUCKET`, `NX_BACKUP_S3_ACCESS_KEY`, `NX_BACKUP_S3_SECRET_KEY`, hoặc không khóa nào: [restore.md](restore.md) |

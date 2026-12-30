@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -125,6 +126,186 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
 
         Assert.Equal(19, handlers.Length);
         Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
+    }
+
+    [Fact]
+    public void EveryStaffFileHandler_DemandsEncryption()
+    {
+        MethodInfo[] handlers = [.. typeof(StaffFileHandlers)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(static m => m.GetCustomAttribute<PacketOpcodeAttribute>() is not null)];
+
+        Assert.Equal(7, handlers.Length);
+        Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData(" TRUE ", true)]
+    [InlineData("1", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("false", false)]
+    [InlineData(" False", false)]
+    [InlineData("0", false)]
+    public void StorageEncryptedAtRest_IsYesOnlyForTrueAndOne_AndSaysNothingForAPlainNo(string? value, bool encrypts)
+    {
+        CapturingLogger log = new();
+
+        Assert.Equal(encrypts, IdentityComposition.ResolveStorageEncryptedAtRest(value, log));
+        Assert.Empty(log.Entries);
+    }
+
+    [Fact]
+    public void StorageEncryptedAtRest_AnyOtherWord_IsNoAndWarnedByNameOnly()
+    {
+        CapturingLogger log = new();
+
+        Assert.False(IdentityComposition.ResolveStorageEncryptedAtRest("yes-SENTINEL", log));
+
+        string entry = Assert.Single(log.Entries);
+        Assert.Contains("[Warning]", entry, StringComparison.Ordinal);
+        Assert.Contains("NX_STORAGE_ENCRYPTED_AT_REST", entry, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", entry, StringComparison.Ordinal);
+    }
+
+    // Through the running host and the socket client, with a stand-in for the sidecar and its store.
+    [Fact]
+    public async Task EveryFileFieldGoesThereAndBack()
+    {
+        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(3));
+        ushort port = FreeTcpPort();
+        ushort sidecarPort = FreeTcpPort();
+        string sidecar = $"http://127.0.0.1:{sidecarPort}";
+        using HttpListener store = new();
+        store.Prefixes.Add(sidecar + "/");
+        store.Start();
+        Task serving = ServeStoreAsync(store, sidecar);
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            PostgresConnectionString = _postgres.GetConnectionString(),
+            StorageTicketSecret = "unit-test-storage-secret-key-2026",
+            SidecarInternalUrl = sidecar,
+            StorageEncryptedAtRest = "true",
+        };
+        await using HostRuntime unused = Startup.BuildHost(options, NullLogger.Instance);
+        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        try
+        {
+            SocketSession owner = await ConnectAsync(new($"ws://127.0.0.1:{port}/ws/"), host, stop.Token).ConfigureAwait(true);
+            await using (owner.ConfigureAwait(true))
+            {
+                _ = await this.SeedAsync().ConfigureAwait(true);
+                SignInWithPasswordOutcome signIn = await owner.DeviceSessions
+                    .SignInWithPasswordAsync(Slug, "owner@sr.vn", Password, Guid.NewGuid(), "Desktop")
+                    .ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, signIn.Status);
+                await ExerciseFilesAsync(owner.StaffRecords, stop.Token).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(true);
+            try
+            {
+                await host.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopping is how this test ends the host.
+            }
+
+            store.Stop();
+            await serving.ConfigureAwait(true);
+        }
+    }
+
+    private static async Task ExerciseFilesAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, CancellationToken ct)
+    {
+        Guid record = Guid.CreateVersion7();
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(record, "Lê Văn A", ct).ConfigureAwait(false));
+        StaffContract contract = new(Guid.CreateVersion7(), Guid.Empty, StaffContractType.FixedTerm, "HD-1", 20210405, 20270405);
+        Assert.Equal(OpStatus.Ok, await records.SaveContractAsync(record, 1, contract, ct).ConfigureAwait(false));
+        StaffEvent training = new(Guid.CreateVersion7(), StaffEventKind.Training, 20220607, "An toàn lao động");
+        Assert.Equal(OpStatus.Ok, await records.SaveEventAsync(record, 2, training, ct).ConfigureAwait(false));
+
+        StaffFileUpload upload = await records.RequestFileUploadAsync(record, "Application/PDF", 10, ct).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, upload.Status);
+        Assert.NotEqual(Guid.Empty, upload.ObjectId);
+        Assert.EndsWith("/object", upload.Url, StringComparison.Ordinal);
+        Assert.Equal("application/pdf", upload.ContentType);
+        Assert.Equal("*", upload.Headers["If-None-Match"]);
+
+        (OpStatus completed, Guid file) = await records
+            .CompleteFileUploadAsync(record, upload.ObjectId, new StaffFileEdit(StaffFileKind.Degree, "bằng.pdf", contract.RowId, Guid.Empty), ct)
+            .ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, completed);
+
+        (OpStatus listed, StaffFileList? list) = await records.ListFilesAsync(record, ct).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, listed);
+        Assert.True(list!.StoreEncrypts);
+        StaffFile row = Assert.Single(list.Files);
+        Assert.Equal(
+            (file, StaffFileKind.Degree, "bằng.pdf", "application/pdf", 10L, contract.RowId, Guid.Empty, 1L),
+            (row.FileId, row.Kind, row.Name, row.ContentType, row.SizeBytes, row.ContractRowId, row.EventRowId, row.Version));
+        Assert.Equal("Member", row.UploaderName);
+        Assert.InRange(row.CreatedAtUnixMs, DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds());
+
+        StaffFileLink opened = await records.OpenFileAsync(file, ct).ConfigureAwait(false);
+        StaffFileLink downloaded = await records.DownloadFileAsync(file, ct).ConfigureAwait(false);
+        Assert.Equal((OpStatus.Ok, OpStatus.Ok), (opened.Status, downloaded.Status));
+        Assert.EndsWith("/object", opened.Url, StringComparison.Ordinal);
+        Assert.EndsWith("/object", downloaded.Url, StringComparison.Ordinal);
+
+        StaffFileEdit change = new(StaffFileKind.Other, "khác.pdf", Guid.Empty, training.RowId);
+        Assert.Equal(OpStatus.Ok, await records.ChangeFileAsync(file, 1, change, ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Stale, await records.ChangeFileAsync(file, 1, change, ct).ConfigureAwait(false));
+        row = Assert.Single((await records.ListFilesAsync(record, ct).ConfigureAwait(false)).List!.Files);
+        Assert.Equal(
+            (StaffFileKind.Other, "khác.pdf", Guid.Empty, training.RowId, 2L),
+            (row.Kind, row.Name, row.ContractRowId, row.EventRowId, row.Version));
+
+        Assert.Equal(OpStatus.Ok, await records.DeleteFileAsync(file, ct).ConfigureAwait(false));
+        Assert.Empty((await records.ListFilesAsync(record, ct).ConfigureAwait(false)).List!.Files);
+        Assert.Equal(OpStatus.NotFound, (await records.OpenFileAsync(file, ct).ConfigureAwait(false)).Status);
+    }
+
+    // Answers a presign request with a URL of its own, and HEAD on that URL as a 10-byte PDF.
+    private static async Task ServeStoreAsync(HttpListener store, string url)
+    {
+        while (store.IsListening)
+        {
+            HttpListenerContext context;
+            try
+            {
+                context = await store.GetContextAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)
+            {
+                return;
+            }
+
+            if (context.Request.HttpMethod == "POST")
+            {
+                byte[] body = Encoding.UTF8.GetBytes(
+                    $"{{\"url\":\"{url}/object\",\"method\":\"PUT\",\"expiresAtUnixMs\":1,\"headers\":{{\"If-None-Match\":\"*\"}}}}");
+                context.Response.ContentType = "application/json";
+                context.Response.ContentLength64 = body.Length;
+                await context.Response.OutputStream.WriteAsync(body).ConfigureAwait(false);
+            }
+            else
+            {
+                context.Response.ContentType = "application/pdf";
+                context.Response.ContentLength64 = 10;
+            }
+
+            context.Response.Close();
+        }
     }
 
     [Fact]

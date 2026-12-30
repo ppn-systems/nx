@@ -97,6 +97,12 @@ internal static partial class Logging
     public static partial void StoragePendingSweepFailed(this ILogger logger, Exception exception, string scope);
 
     [LoggerMessage(
+        EventId = 2244,
+        Level = LogLevel.Error,
+        Message = "Storage sweep of unfiled staff uploads failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.")]
+    public static partial void StoragePendingStaffSweepFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(
         EventId = 2204,
         Level = LogLevel.Information,
         Message = "Retention purge OrganizationId={OrganizationId}, Tombstoned={Tombstoned}, ObjectsQueued={ObjectsQueued}, ObjectsDeleted={ObjectsDeleted}, AuditDeleted={AuditDeleted}, SessionsDeleted={SessionsDeleted}, NotificationsDeleted={NotificationsDeleted}, CareFiguresDeleted={CareFiguresDeleted}, ConnectorCommandsDeleted={ConnectorCommandsDeleted}, PushDevicesDeleted={PushDevicesDeleted}.")]

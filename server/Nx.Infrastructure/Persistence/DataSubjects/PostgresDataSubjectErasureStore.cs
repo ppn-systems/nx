@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
@@ -30,8 +31,15 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
     }
 
     /// <inheritdoc />
-    public async Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    public async Task<DataSubjectMemberScrub> ScrubMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        byte revokeReason,
+        Func<Guid, Guid, AuditLogEntry> staffFileDeleted,
+        CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(staffFileDeleted);
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
@@ -65,6 +73,8 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.QueueMemberExportObjects, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.CancelMemberExports, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubMember, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            // Before the unlink, which takes away the way to the record: with a leaving date the CVs go.
+            await DeleteStaffCvsAsync(db, organizationId, memberId, nowUtc, staffFileDeleted, ct).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.UnlinkStaffRecord, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
             // After the scrub, which holds the member row: a first request that runs now waits and then makes no new value.
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberLocalDataKeyShare, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
@@ -74,6 +84,40 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberPushDevices, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return new DataSubjectMemberScrub(false, revoked);
+        }
+    }
+
+    private static async Task DeleteStaffCvsAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        Func<Guid, Guid, AuditLogEntry> staffFileDeleted,
+        CancellationToken ct)
+    {
+        List<Guid> records = [];
+        using (NpgsqlCommand cmd = new(DataSubjectSql.LockLeftStaffRecords, db.Connection, db.Transaction))
+        {
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (r.ConfigureAwait(false))
+            {
+                while (await r.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    records.Add(r.GetGuid(0));
+                }
+            }
+        }
+
+        foreach (Guid recordId in records)
+        {
+            foreach ((Guid fileId, _) in await PostgresStaffFileStore
+                .RemoveOfRecordAsync(db, organizationId, recordId, StaffFileSql.DeleteCvsOfRecord, nowUtc, ct)
+                .ConfigureAwait(false))
+            {
+                await AuditLogWriter.InsertAuditLogAsync(db, organizationId, staffFileDeleted(recordId, fileId), ct).ConfigureAwait(false);
+            }
         }
     }
 

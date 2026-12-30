@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -218,7 +219,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         OrganizationId organizationId,
         Guid recordId,
         long expectedVersion,
-        Func<StaffRecordAggregate, StaffAuditDecision> decide,
+        Func<StaffRecordAggregate, IReadOnlyList<StaffFileKind>, StaffAuditDecision> decide,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
@@ -233,7 +234,12 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     return locked;
                 }
 
-                StaffAuditDecision decision = decide(current);
+                // Before the decision, which names them; a refusal commits nothing.
+                List<(Guid FileId, StaffFileKind Kind)> files = await PostgresStaffFileStore
+                    .RemoveOfRecordAsync(db, organizationId, recordId, StaffFileSql.DeleteOfRecord, nowUtc, ct)
+                    .ConfigureAwait(false);
+
+                StaffAuditDecision decision = decide(current, [.. files.Select(f => f.Kind)]);
                 if (decision.Status != OpStatus.Ok || decision.Audit is null)
                 {
                     return decision.Status;

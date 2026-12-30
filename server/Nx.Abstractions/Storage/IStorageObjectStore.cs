@@ -119,6 +119,23 @@ public interface IStorageObjectStore
         IReadOnlyList<StorageObjectId> objectIds,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Queues for deletion up to <paramref name="limit"/> uploads of staff files that were never completed and are older
+    /// than <paramref name="createdBeforeUtc"/>. They do not wait for the purge: no legal hold protects a scan nobody filed.
+    /// </summary>
+    Task QueueAbandonedStaffUploadsAsync(
+        OrganizationId organizationId,
+        System.DateTimeOffset createdBeforeUtc,
+        System.DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Queued abandoned uploads of staff files, whatever their next attempt and the legal hold.</summary>
+    Task<IReadOnlyList<PendingObjectRef>> ListAbandonedStaffDeletionsAsync(
+        OrganizationId organizationId,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Records one failed attempt per queued object and schedules each next attempt at its own time.</summary>
     Task RecordObjectDeletionFailuresAsync(
         OrganizationId organizationId,

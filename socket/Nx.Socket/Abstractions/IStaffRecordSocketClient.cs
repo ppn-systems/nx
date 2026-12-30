@@ -76,4 +76,28 @@ public interface IStaffRecordSocketClient
 
     /// <summary>Sets the retention term; <c>0</c> unsets it.</summary>
     Task<OpStatus> SetRetentionAsync(int months, CancellationToken ct = default);
+
+    /// <summary>Lists the files of a record, newest first; the list is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, StaffFileList? List)> ListFilesAsync(Guid recordId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Asks for an upload link. <see cref="OpStatus.Conflict"/> means the storage is full; <see cref="OpStatus.Unavailable"/>
+    /// also means that the store is not set up for staff files. Sent once.
+    /// </summary>
+    Task<StaffFileUpload> RequestFileUploadAsync(Guid recordId, string contentType, long sizeBytes, CancellationToken ct = default);
+
+    /// <summary>Turns the uploaded object into a file; sending it again answers with the same file.</summary>
+    Task<(OpStatus Status, Guid FileId)> CompleteFileUploadAsync(Guid recordId, Guid objectId, StaffFileEdit file, CancellationToken ct = default);
+
+    /// <summary>A link to look at a file. Audited each time, so never repeated on its own.</summary>
+    Task<StaffFileLink> OpenFileAsync(Guid fileId, CancellationToken ct = default);
+
+    /// <summary>A link to save a file. Audited each time, so never repeated on its own.</summary>
+    Task<StaffFileLink> DownloadFileAsync(Guid fileId, CancellationToken ct = default);
+
+    /// <summary>Changes the name, kind and link of a file of the version that was read.</summary>
+    Task<OpStatus> ChangeFileAsync(Guid fileId, long version, StaffFileEdit file, CancellationToken ct = default);
+
+    /// <summary>Deletes a file.</summary>
+    Task<OpStatus> DeleteFileAsync(Guid fileId, CancellationToken ct = default);
 }

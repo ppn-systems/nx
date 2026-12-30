@@ -66,14 +66,61 @@ public sealed class StorageLinkTests
         Assert.NotNull(await _objects.GetObjectAsync(_organization, outcome.ObjectId).ConfigureAwait(true));
     }
 
+    public static TheoryData<StorageObjectPurpose> EveryPurposeButTheLogo()
+    {
+        TheoryData<StorageObjectPurpose> purposes = [];
+        foreach (StorageObjectPurpose purpose in Enum.GetValues<StorageObjectPurpose>())
+        {
+            if (purpose != StorageObjectPurpose.OrganizationLogo)
+            {
+                purposes.Add(purpose);
+            }
+        }
+
+        purposes.Add((StorageObjectPurpose)250);
+        return purposes;
+    }
+
+    public static TheoryData<StorageObjectPurpose> EveryPurpose()
+    {
+        TheoryData<StorageObjectPurpose> purposes = [];
+        foreach (StorageObjectPurpose purpose in Enum.GetValues<StorageObjectPurpose>())
+        {
+            purposes.Add(purpose);
+        }
+
+        return purposes;
+    }
+
+    // What the generic requests answer the owner for their own file of each purpose. A purpose added to the enum has no row
+    // here and fails: somebody has to decide.
     [Theory]
-    [InlineData(StorageObjectPurpose.UserAvatar)]
-    [InlineData(StorageObjectPurpose.UserCover)]
-    [InlineData(StorageObjectPurpose.RoomAvatar)]
-    [InlineData(StorageObjectPurpose.ChatAttachment)]
-    [InlineData(StorageObjectPurpose.OmniMedia)]
-    [InlineData(StorageObjectPurpose.DataExport)]
-    [InlineData((StorageObjectPurpose)250)]
+    [MemberData(nameof(EveryPurpose))]
+    public async Task GenericRequests_AnswerEveryPurposeAsDecided(StorageObjectPurpose purpose)
+    {
+        (OpStatus upload, OpStatus complete, OpStatus download, OpStatus link) = purpose switch
+        {
+            StorageObjectPurpose.UserAvatar or StorageObjectPurpose.UserCover => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.RoomAvatar => (OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.ChatAttachment => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.OmniMedia => (OpStatus.Forbidden, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
+            StorageObjectPurpose.DataExport => (OpStatus.Invalid, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
+            StorageObjectPurpose.OrganizationLogo => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
+            StorageObjectPurpose.StaffRecordFile => (OpStatus.Invalid, OpStatus.NotFound, OpStatus.NotFound, OpStatus.NotFound),
+            _ => throw new InvalidOperationException($"No answer decided for purpose {purpose}."),
+        };
+        StorageService service = this.Service(_links);
+        StorageObjectId pending = await this.PendingAsync(purpose).ConfigureAwait(true);
+        StorageObjectId committed = await this.CommitAsync(purpose).ConfigureAwait(true);
+
+        Assert.Equal(upload, (await service.RequestUploadAsync(this.Owner(), Logo("image/png") with { Purpose = purpose }).ConfigureAwait(true)).Status);
+        Assert.Equal(complete, await service.CompleteUploadAsync(this.Owner(), pending).ConfigureAwait(true));
+        Assert.Equal(download, (await service.RequestDownloadAsync(this.Owner(), committed).ConfigureAwait(true)).Status);
+        Assert.Equal(link, (await service.RequestDownloadLinkAsync(this.Owner(), committed).ConfigureAwait(true)).Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPurposeButTheLogo))]
     public async Task UploadLink_AnyOtherPurpose_IsInvalidAndWritesNothing(StorageObjectPurpose purpose)
     {
         RequestObjectUploadLinkOutcome outcome = await this.Service(_links)
@@ -191,6 +238,13 @@ public sealed class StorageLinkTests
 
     private async Task<StorageObjectId> CommitAsync(StorageObjectPurpose purpose)
     {
+        StorageObjectId id = await this.PendingAsync(purpose).ConfigureAwait(true);
+        Assert.True(await _objects.CommitObjectAsync(_organization, id, _owner, _time.GetUtcNow()).ConfigureAwait(true));
+        return id;
+    }
+
+    private async Task<StorageObjectId> PendingAsync(StorageObjectPurpose purpose)
+    {
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _objects.CreatePendingObjectAsync(_organization, new StorageObjectRecord
         {
@@ -205,7 +259,6 @@ public sealed class StorageLinkTests
             Status = StorageObjectStatus.Pending,
             CreatedAt = _time.GetUtcNow(),
         }).ConfigureAwait(true);
-        Assert.True(await _objects.CommitObjectAsync(_organization, id, _owner, _time.GetUtcNow()).ConfigureAwait(true));
         return id;
     }
 
