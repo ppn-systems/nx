@@ -68,7 +68,7 @@ public sealed class MembersScreen
         _selfId = selfId ?? (static () => Guid.Empty);
         _gate = new MemberDialogGate();
         this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
-        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles, this.ReloadMemberAsync);
+        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles, this.ReloadMemberAsync, this.NeedsOwnerToSave);
         this.Lock = new MemberLockDialog(_gate, members, this.ReplaceRow);
         this.Edit = new MemberEditDialog(_gate, members, this.ReplaceRow);
         this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
@@ -125,6 +125,59 @@ public sealed class MembersScreen
         }
     }
 
+    /// <summary>Gets or sets a further filter of the administrative list, or null.</summary>
+    public Func<MemberRow, bool>? RowFilter { get; set; }
+
+    /// <summary>Applies the filters again, after what <see cref="RowFilter"/> reads changed.</summary>
+    public void Refilter() => this.ApplyFilter();
+
+    /// <summary>Gets the ids of every loaded member, filtered out or not.</summary>
+    public IEnumerable<Guid> LoadedIds => _members.Select(static m => m.MemberId);
+
+    /// <summary>
+    /// Gets a value indicating whether a role of the signed-in member allows staff records: true with a session that does
+    /// not, when listing the roles brought a stored owner role up to date.
+    /// </summary>
+    public bool HasStaffRecordRole
+    {
+        get
+        {
+            Guid self = _selfId();
+            IReadOnlyList<string> own = _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [];
+            return own.SelectMany(slug => RoleCompiler.Closure(slug, this.Roles))
+                .Any(static r => r.Permissions.Contains(AdminPermissions.StaffRecordRead));
+        }
+    }
+
+    /// <summary>
+    /// Returns whether a role dialog offers <paramref name="role"/>: a role with a staff record node only to a standing
+    /// owner, or when it is already held (hidden it would be sent along).
+    /// </summary>
+    public bool Offers(OrganizationRoleDefinitionWire role, IReadOnlyList<string> held)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(held);
+        if (held.Contains(role.Slug, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        RoleAuthority authority = this.Authority();
+        return authority.IsStandingOwner || !authority.IsOwnerOnlyRole(role);
+    }
+
+    /// <summary>Returns whether only a standing owner can save <paramref name="ticked"/>, and the caller is none.</summary>
+    public bool NeedsOwnerToSave(IEnumerable<string> ticked)
+    {
+        ArgumentNullException.ThrowIfNull(ticked);
+        RoleAuthority authority = this.Authority();
+        return !authority.IsStandingOwner
+            && ticked.Any(slug => this.Roles.Any(r => r.Slug == slug && authority.IsOwnerOnlyRole(r)));
+    }
+
+    /// <summary>Returns whether the caller may change an account that holds <paramref name="held"/> at all.</summary>
+    public bool CanActOnHolderOf(IReadOnlyList<string> held) => this.Authority().CanActOn(held);
+
     /// <summary>
     /// Gets or sets which accounts need a look (only meaningful on the administrative list). The rows are filtered by
     /// <see cref="AppliedCheck"/>.
@@ -147,7 +200,7 @@ public sealed class MembersScreen
     public bool CanCheckElevated => _can(AdminPermissions.RoleRead) && this.Roles is { Count: > 0 };
 
     /// <summary>Gets the text of an empty table: a search that found nobody is not an organization without members.</summary>
-    public string EmptyKey => this.Query.Trim().Length > 0 || this.StatusFilter is not null || this.AppliedCheck != AccountCheck.All ? "Members_NoMatch" : "Members_Empty";
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.RowFilter is not null || this.StatusFilter is not null || this.AppliedCheck != AccountCheck.All ? "Members_NoMatch" : "Members_Empty";
 
     /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
     public bool IsAdminList { get; private set; }
@@ -524,6 +577,11 @@ public sealed class MembersScreen
             }
 
             if (_statusFilter is not null && member.Status != _statusFilter)
+            {
+                continue;
+            }
+
+            if (this.RowFilter is { } only && !only(member))
             {
                 continue;
             }

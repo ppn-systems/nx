@@ -50,13 +50,13 @@
 <li><strong>&ldquo;Operator&rdquo;</strong>, <strong>&ldquo;we&rdquo;</strong>, <strong>&ldquo;us&rdquo;</strong> and <strong>&ldquo;our&rdquo;</strong> mean {{LEGAL_OPERATOR_NAME}}, whose postal address is {{LEGAL_OPERATOR_ADDRESS}} and whose privacy contact is {{LEGAL_CONTACT_EMAIL}}.</li>
 <li><strong>&ldquo;Service&rdquo;</strong> means Nx internal chat, the omnichannel customer inbox, the mobile and desktop applications, and the web-based administration portal that serves this page.</li>
 <li><strong>&ldquo;Organization&rdquo;</strong> means the company, school, team or other body that has been set up on the Service and that uses it for its own purposes.</li>
-<li><strong>&ldquo;Staff&rdquo;</strong> means the people (for example employees, teachers, contractors or volunteers) for whom an Organization has created an account on the Service.</li>
+<li><strong>&ldquo;Staff&rdquo;</strong> means the people (for example employees, teachers, contractors or volunteers) who work for or with an Organization, whether or not the Organization has created an account for them on the Service.</li>
 <li><strong>&ldquo;Customer&rdquo;</strong> means a person who contacts an Organization through Facebook Messenger or through Zalo, and whose conversation therefore appears in the Organization&rsquo;s inbox.</li>
 <li><strong>&ldquo;Platforms&rdquo;</strong> means Meta Platforms (Facebook and Messenger) and Zalo, together with their operators.</li>
 <li><strong>&ldquo;Personal data&rdquo;</strong> has the meaning given by applicable law, including Law 91/2025/QH15 on Personal Data Protection and Decree 356/2025/ND-CP of the Socialist Republic of Vietnam.</li>
 </ul>
 <p>Some Organizations run Nx on their own infrastructure (&ldquo;self-hosted&rdquo;). In a self-hosted deployment the deploying Organization operates the entire Service itself, and in that case &ldquo;Operator&rdquo; in this policy means that Organization.</p>
-<p>The Service is not a public website or a consumer product. It is available only to Staff whose accounts an Organization has created. This policy is published so that Staff, Customers, Organizations and the Platforms can see how personal data is handled.</p>
+<p>The Service is not a public website or a consumer product. Only Staff whose accounts an Organization has created can use it. An Organization may also keep in it an employment record about an employee who has no account. This policy is published so that Staff, Customers, Organizations and the Platforms can see how personal data is handled.</p>
 
 <h2 id="roles">2. Who is responsible for personal data</h2>
 <p>Responsibility for personal data depends on whose data it is and how the Service is deployed.</p>
@@ -116,12 +116,17 @@
 <li>Sign-in and sign-out events and administrative actions. Audit records identify people and objects by internal identifiers rather than by copying their content.</li>
 <li>Technical logs needed to run and secure the Service.</li>
 </ul>
-<p><strong>Content you type.</strong> The Service cannot classify what people write. Staff and Customers may type any kind of personal data into a message, including sensitive data. Each Organization must not collect or request data it has no basis to collect, and the Operator does not seek sensitive data.</p>
+<p><strong>Content you type.</strong> The Service cannot classify what people write. Staff and Customers may type any kind of personal data into a message, including sensitive data. Each Organization must not collect or request data it has no basis to collect, and the Operator does not seek sensitive data in messages.</p>
+
+<h3>Employment records</h3>
+<p>An Organization may keep a record about an employee, with or without an account. It may hold personal details, an emergency contact, the identity paper, work, pay and insurance, leaving, contracts, pay history, training, discipline, accidents, occupational disease, and days off and overtime by year. Accidents and occupational disease are health data, which is sensitive personal data. The identity card or passport number, tax code, bank account number and every salary are stored encrypted.</p>
+<p>Only members of the Organization to whom its owner has granted access to these records can see them.</p>
 
 <h2 id="purposes">5. Why personal data is processed</h2>
 <p>Personal data is processed only for the following purposes:</p>
 <ul>
 <li>providing internal chat and the customer inbox to the Organization and its Staff, including delivering, storing, searching and synchronizing messages and files;</li>
+<li>keeping the Organization&rsquo;s employment records, including what the labour management book of Article 3(2) of Decree 145/2020 asks for;</li>
 <li>authenticating users, enforcing permissions and keeping each Organization&rsquo;s data separate from every other Organization&rsquo;s data;</li>
 <li>delivering notifications to registered devices (notification payloads never contain message text);</li>
 <li>detecting, preventing and responding to fraud, abuse, security incidents and technical faults;</li>
@@ -162,13 +167,14 @@
 <li>Ordinary messages and files are kept according to the Organization&rsquo;s own retention settings. Messages that are set to disappear are cleared shortly after they expire.</li>
 <li>Sign-in records, device-session records and audit records are kept for configurable periods and are then removed.</li>
 <li>Raw inbound events received from the Platforms are kept only briefly, while they are being processed, and are then emptied.</li>
+<li>An employment record is kept until a person of the Organization deletes it. The Organization may set a term in months after the employee has left; none is set by default, and the Service deletes no record by itself. Erasing an account does not delete the record.</li>
 <li>A legal hold set by an Organization suspends deletion for as long as the hold applies.</li>
 <li>Records that the law requires to be kept are kept for the period the law requires.</li>
 </ul>
 <p>We do not publish fixed retention periods here because they differ between deployments. The applicable periods can be requested from the Organization or from the Operator.</p>
 
 <h2 id="backups">10. Backups</h2>
-<p>Encrypted backups are made for disaster recovery. Data that has been deleted or anonymized in the live Service can still exist in backups until those backups are rotated out, which takes place within a limited period: <strong>{{LEGAL_BACKUP_RETENTION}}</strong>. If the Service is ever restored from a backup, deletions and anonymizations that had previously been completed are applied again before the Service resumes. Backups are used only for recovery and are not used for any other purpose.</p>
+<p>Encrypted backups are made for disaster recovery. Data that has been deleted or anonymized in the live Service can still exist in backups until those backups are rotated out, which takes place within a limited period: <strong>{{LEGAL_BACKUP_RETENTION}}</strong>. If the Service is ever restored from a backup, deletions and anonymizations that had previously been completed are applied again before the Service resumes. A deleted employment record is not among them: it comes back with a backup made before it was deleted. Backups are used only for recovery and are not used for any other purpose.</p>
 
 <h2 id="security">11. Security</h2>
 <p>We use reasonable technical and organizational measures to protect personal data. They include:</p>

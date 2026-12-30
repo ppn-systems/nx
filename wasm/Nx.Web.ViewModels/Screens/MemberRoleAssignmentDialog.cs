@@ -19,17 +19,21 @@ public sealed class MemberRoleAssignmentDialog
     private readonly MemberDialogGate _gate;
     private readonly Func<IRoleSocketClient?> _roles;
     private readonly Func<Guid, CancellationToken, Task<(string? ErrorKey, MemberRow? Member)>> _reload;
+    private readonly Func<IEnumerable<string>, bool> _needsOwner;
     private RoleGrantWire[] _basedOn = [];
 
     /// <summary>Initializes the dialog.</summary>
     /// <param name="gate">Shared busy flag.</param>
     /// <param name="roles">Accessor of the live roles client (changes after a reconnect).</param>
     /// <param name="reload">Reads the list again and returns the present row, or why it could not.</param>
+    /// <param name="needsOwner">Whether only an owner can save the ticked roles, and the caller is none.</param>
     public MemberRoleAssignmentDialog(
         MemberDialogGate gate,
         Func<IRoleSocketClient?> roles,
-        Func<Guid, CancellationToken, Task<(string? ErrorKey, MemberRow? Member)>> reload)
+        Func<Guid, CancellationToken, Task<(string? ErrorKey, MemberRow? Member)>> reload,
+        Func<IEnumerable<string>, bool>? needsOwner = null)
     {
+        _needsOwner = needsOwner ?? (static _ => false);
         _gate = gate;
         _roles = roles;
         _reload = reload;
@@ -105,7 +109,7 @@ public sealed class MemberRoleAssignmentDialog
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
         MemberRow? target = this.Target;
-        if (target is null)
+        if (target is null || _needsOwner(this.Selected))
         {
             return false;
         }

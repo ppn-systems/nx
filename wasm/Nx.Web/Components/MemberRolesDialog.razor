@@ -8,10 +8,10 @@
             <div class="dialog__body">
                 <p class="muted">@L["MemberRoles_Hint"]</p>
                 <fieldset>
-                    @foreach (var role in Roles)
+                    @foreach (var role in Roles.Where(r => Screen?.Offers(r, Held) != false))
                     {
                         <label class="check">
-                            <input type="checkbox" disabled="@(!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants)" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
+                            <input type="checkbox" disabled="@(LockedByOwnerRole || (!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants))" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
                             <span>@RoleText.Name(L, role)</span>
                             @if (Dialog.ExpiresAtUnixMs(role.Slug) is > 0 and var until)
                             {
@@ -20,6 +20,10 @@
                         </label>
                     }
                 </fieldset>
+                @if (NeedsOwner)
+                {
+                    <p id="mr-needs-owner" class="field__help">@L["Staff_RoleNeedsOwner"]</p>
+                }
                 @if (Dialog.ErrorKey is not null)
                 {
                     <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
@@ -35,7 +39,7 @@
                 {
                     <button type="button" class="btn btn--secondary act-load-present" disabled="@IsBusy" @onclick="OnLoadPresent">@L["Action_LoadPresent"]</button>
                 }
-                <button class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+                <button class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(IsBusy || NeedsOwner)" aria-busy="@(IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>
     </div>
@@ -47,6 +51,16 @@
     [Parameter, EditorRequired] public IReadOnlyList<Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire> Roles { get; set; } = default!;
 
     [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Says which roles the caller is offered; without it all are.</summary>
+    [Parameter] public MembersScreen? Screen { get; set; }
+
+    private IReadOnlyList<string> Held => Dialog.Target?.RoleSlugs ?? [];
+
+    // Without authority over somebody holding a staff role nothing can be sent for them.
+    private bool LockedByOwnerRole => Screen is not null && Screen.NeedsOwnerToSave(Held) && !Screen.CanActOnHolderOf(Held);
+
+    private bool NeedsOwner => Screen is not null && (LockedByOwnerRole || Screen.NeedsOwnerToSave(Dialog.Selected));
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 
