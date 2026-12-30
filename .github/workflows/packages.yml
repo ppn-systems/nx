@@ -244,7 +244,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Windows app + standalone installer, x64 and x86: zips, the x64 .msi and the x64 <Brand>-Install.exe, which needs no .NET.
+  # The Windows app and its installer, x64 and x86: the zips the app and the installer download, and one .msi for people.
   windows:
     name: Windows app (${{ matrix.brand }})
     needs: plan
@@ -324,6 +324,7 @@ jobs:
           foreach ($arch in 'x64', 'x86') {
             ./scripts/pack-windows.ps1 -Arch $arch -Brand $env:BRAND -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/windows"
           }
+          ./scripts/pack-windows-msi.ps1 -Brand $env:BRAND -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/windows"
 
       - name: Sign the MSI
         shell: pwsh

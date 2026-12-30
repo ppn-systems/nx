@@ -432,65 +432,65 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void SetupProgram_IsTheOneBesideTheApp_ElseTheCopyTheMsiPlaced(bool beside)
+    [InlineData(true, false, false, "beside")]
+    [InlineData(false, true, true, "own")]
+    [InlineData(false, false, true, "other")]
+    public void SetupProgram_IsTheOneBesideTheApp_ElseACopyTheMsiPlacedInEitherProgramFiles(
+        bool beside, bool own, bool other, string found)
     {
         string root = Path.Combine(Path.GetTempPath(), "nx-find-" + Guid.NewGuid().ToString("N"));
-        string app = Path.Combine(root, ClientBrand.AssemblyName);
-        string copy = Path.Combine(root, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
+        string app = Path.Combine(root, "pf", ClientBrand.AssemblyName);
+        string otherProgramFiles = Path.Combine(root, "pf86");
+        Dictionary<string, (string Path, bool There)> places = new()
+        {
+            ["beside"] = (Path.Combine(app, ClientBrand.InstallerExecutableFileName), beside),
+            ["own"] = (SetupIn(Path.Combine(root, "pf")), own),
+            ["other"] = (SetupIn(otherProgramFiles), other),
+        };
         _ = Directory.CreateDirectory(app);
         try
         {
-            if (beside)
+            foreach ((string path, bool there) in places.Values)
             {
-                File.WriteAllText(Path.Combine(app, ClientBrand.InstallerExecutableFileName), "x");
+                if (there)
+                {
+                    _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllText(path, "x");
+                }
             }
 
-            string expected = beside ? Path.Combine(app, ClientBrand.InstallerExecutableFileName) : copy;
-            Assert.Equal(expected, DesktopAppUpdateService.FindInstalledSetup(app));
+            Assert.Equal(places[found].Path, DesktopAppUpdateService.FindInstalledSetup(app, otherProgramFiles));
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
+
+        static string SetupIn(string programFiles) =>
+            Path.Combine(programFiles, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
     }
 
     [Fact]
-    public async Task MissingSetupProgram_IsRecoveredFromTheInstallerArtifactNotTheArchive()
+    public void SetupProgram_InTheOtherProgramFiles_IsTakenWhenNoneLiesBesideTheApp()
     {
-        byte[] setup = Encoding.UTF8.GetBytes("setup program");
-        ReleaseChannelManifest manifest = new() { SchemaVersion = 1, Brand = ClientBrand.Slug, Version = "99.0.0" };
-        foreach ((string key, byte[] bytes) in new[] { ("win-x64", "archive"u8.ToArray()), ("win-x64-install", setup) })
-        {
-            manifest.Artifacts[key] = new ReleaseArtifactEntry
-            {
-                Url = "https://releases.example.com/" + key,
-                Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-                SizeBytes = bytes.Length,
-            };
-        }
-
-        manifest.Artifacts["win-arm64"] = manifest.Artifacts["win-x64"];
-        manifest.Artifacts["win-arm64-install"] = manifest.Artifacts["win-x64-install"];
-        using ArtifactServer server = new(setup);
-        using HttpClient client = new(server);
-        DesktopAppUpdateService service = new(httpClient: client);
-        string root = Path.Combine(Path.GetTempPath(), "nx-setup-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "nx-take-" + Guid.NewGuid().ToString("N"));
+        string other = Path.Combine(root, "pf86");
+        string placed = Path.Combine(other, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(placed)!);
         try
         {
-            string path = Path.Combine(root, "setup.exe");
+            File.WriteAllText(placed, "x");
+            DesktopAppUpdateService service = new(
+                httpClient: _client,
+                installDirOverride: Path.Combine(root, "pf", ClientBrand.AssemblyName),
+                otherProgramFilesOverride: other);
 
-            Assert.True(await service.TryDownloadSetupExecutableAsync(manifest, path, CancellationToken.None).ConfigureAwait(true));
-
-            Assert.Equal(setup, await File.ReadAllBytesAsync(path).ConfigureAwait(true));
+            Assert.Equal(placed, service.TakeInstalledSetup());
+            Assert.NotEqual(AppUpdateStatus.Failed, service.Current.Status);
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            Directory.Delete(root, recursive: true);
         }
     }
 

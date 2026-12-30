@@ -331,9 +331,14 @@ public sealed class MachineInstaller
 
     private List<string> EarlierMsiProducts()
     {
-        string? setupProduct = _products.GetSetupProductCode(_brand.Slug);
+        // Both registry views: a 64-bit installer must not take the 32-bit MSI that placed it for an earlier product.
+        string?[] setupProducts =
+        [
+            _products.GetSetupProductCode(_brand.Slug, otherView: false),
+            _products.GetSetupProductCode(_brand.Slug, otherView: true),
+        ];
         return [.. _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug))
-            .Where(product => !string.Equals(product, setupProduct, StringComparison.OrdinalIgnoreCase))];
+            .Where(product => !setupProducts.Contains(product, StringComparer.OrdinalIgnoreCase))];
     }
 
     private void SetShortcuts(InstallCommand command) => _shortcuts.SetShortcuts(
@@ -400,6 +405,11 @@ public sealed class MachineInstaller
         _shortcuts.RemoveShortcuts(_brand.DisplayName, allUsers: true);
         DirectorySwapper.Delete(_locations.InstallDirectory, _deleteOnReboot);
         DirectorySwapper.Delete(_locations.SetupDirectory, _deleteOnReboot);
+        if (_locations.OtherSetupDirectory is { } otherSetup)
+        {
+            DirectorySwapper.Delete(otherSetup, _deleteOnReboot);
+        }
+
         DirectorySwapper.Delete(_locations.BackupMarkerPath, _deleteOnReboot);
         DirectorySwapper.Delete(_locations.BackupDirectory, _deleteOnReboot);
         this.ClearWork();
@@ -408,9 +418,7 @@ public sealed class MachineInstaller
 
     private void StepOut()
     {
-        if (_selfPath is null
-            || !(InstallLocations.IsInside(_selfPath, _locations.InstallDirectory)
-                || InstallLocations.IsInside(_selfPath, _locations.SetupDirectory)))
+        if (_selfPath is null || !_locations.Holds(_selfPath))
         {
             return;
         }

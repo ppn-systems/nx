@@ -14,6 +14,7 @@ public static class AccountChecks
 {
     private const string Page = "members";
     private const string Parameter = "check";
+    private const string AccountsView = "view=accounts";
     private const long DayMs = 24L * 60 * 60 * 1000;
 
     // The values in the address; a link that was shared has to keep working, so they are never renamed.
@@ -34,9 +35,27 @@ public static class AccountChecks
     public static AccountCheck Parse(string? value)
         => s_values.FirstOrDefault(v => string.Equals(v.Value, value, StringComparison.Ordinal)).Check;
 
-    /// <summary>Returns the member list with <paramref name="check"/> chosen, relative to the base of the portal.</summary>
-    public static string Address(AccountCheck check)
-        => check == AccountCheck.All ? Page : Page + "?" + Parameter + "=" + Value(check);
+    /// <summary>
+    /// Returns the account list with <paramref name="check"/> chosen, relative to the base of the portal. For a reader of
+    /// staff records the bare page is the employees, so the accounts are named there.
+    /// </summary>
+    public static string Address(AccountCheck check, bool readsRecords = false)
+        => check != AccountCheck.All ? Page + "?" + Parameter + "=" + Value(check)
+            : readsRecords ? Page + "?" + AccountsView
+            : Page;
+
+    /// <summary>
+    /// Returns whether <paramref name="relative"/>, a list address, means the accounts: <c>view=accounts</c> or any
+    /// <c>check</c>.
+    /// </summary>
+    public static bool MeansAccounts(string relative)
+    {
+        ArgumentNullException.ThrowIfNull(relative);
+        string beforeFragment = relative.Split('#')[0];
+        int start = beforeFragment.IndexOf('?', StringComparison.Ordinal);
+        return start >= 0 && beforeFragment[(start + 1)..].Split('&')
+            .Any(static pair => pair == AccountsView || pair.StartsWith(Parameter + "=", StringComparison.Ordinal));
+    }
 
     /// <summary>Returns whether <paramref name="relative"/> is the member list itself.</summary>
     public static bool IsListAddress(string relative)

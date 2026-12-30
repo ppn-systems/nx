@@ -64,8 +64,13 @@ internal sealed class SetupStrings(bool vietnamese, string product)
     internal string CannotOpen(string detail) => this.Pick("Không mở được cửa sổ cài đặt: ", "The setup window cannot open: ") + detail;
 
     internal string OtherEdition => this.Pick(
-        $"Máy đã cài {product} bản khác. Gỡ bản đó rồi mở lại tệp cài đặt vừa tải.",
-        $"Another edition of {product} is installed. Uninstall it, then open the setup file again.");
+        $"Máy đã cài {product} bản khác. Gỡ bản đó, mở lại tệp MSI vừa tải, rồi cài đặt.",
+        $"Another edition of {product} is installed. Uninstall it, open the MSI again, then install.");
+
+    // A method, not a property: longer than a line of the window, it is said in a message of its own.
+    internal string TooOld() => this.Pick(
+        $"Máy này dùng Windows quá cũ nên không cài được {product}. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.",
+        $"This computer's Windows is too old for {product}. Windows 10 version 1607 or later is needed. Update Windows or use another computer.");
 
     internal string Refused => this.Pick("Bạn đã từ chối quyền quản trị.", "Administrator permission was refused.");
 

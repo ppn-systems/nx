@@ -4,8 +4,9 @@
 # The Windows installer on a real Windows, for the nx brand. It builds the installer with a release address on this
 # computer, serves a stand-in release there, and installs, updates and uninstalls: the MSI, silent runs, and the window
 # walked by keyboard, with a picture of every step in light and dark. Then the x86 edition beside it: silently installed,
-# updated and removed, never both at once, its window once; and the installer released with v0.1.1 against a channel
-# that offers both.
+# updated and removed, never both at once, its window once. The one MSI for both: its 32-bit side (shown by a copy whose
+# conditions read a property nobody sets), changing editions, and its refusal of a Windows that is too old. Last, the
+# installer and the MSI released with v0.1.1.
 #
 # It changes the machine it runs on: Program Files, the registry, the trusted root certificates. Run it on a throwaway
 # computer only, such as a CI runner, from an elevated prompt. Such a runner has no administrator prompt, so the prompt
@@ -31,7 +32,8 @@ foreach ($folder in $pictures, $logs, $channel) { $null = New-Item -ItemType Dir
 
 $installDir = Join-Path $env:ProgramFiles 'Nx'
 $installDir86 = Join-Path ${env:ProgramFiles(x86)} 'Nx'
-$setupDir = Join-Path $env:ProgramFiles 'Nx Setup'
+# The MSI is a 32-bit package: its folder is in Program Files (x86), for both installers it may place.
+$setupDir = Join-Path ${env:ProgramFiles(x86)} 'Nx Setup'
 $app = Join-Path $installDir 'Nx.exe'
 $installer = Join-Path $installDir 'Nx-Install.exe'
 $setupInstaller = Join-Path $setupDir 'Nx-Install.exe'
@@ -132,6 +134,12 @@ function Test-Refused {
     Assert-That (-not (Test-Path $Folder)) "the refused $Edition installer placed nothing"
 }
 
+function Build-Msi {
+    param([string]$Version, [string]$X64, [string]$X86, [string]$Output, [string]$Brand = 'nx')
+    pwsh (Join-Path $repoRoot 'scripts\build-windows-msi.ps1') -Brand $Brand -Version $Version -InstallerX64 $X64 -InstallerX86 $X86 -OutputMsi $Output
+    Assert-That ($LASTEXITCODE -eq 0) "$(Split-Path $Output -Leaf) builds"
+}
+
 function Invoke-Msi {
     param([string]$Action, [string]$Target, [string]$Name)
     $arguments = @($Action, "`"$Target`"", '/qn', '/norestart', '/l*v', "`"$logs\msi-$Name.log`"")
@@ -142,12 +150,94 @@ function Invoke-Msi {
 Add-Type -Namespace Setup -Name Msi -MemberDefinition @'
 [DllImport("msi.dll", CharSet = CharSet.Unicode)]
 public static extern uint MsiEnumRelatedProductsW(string upgradeCode, uint reserved, uint index, System.Text.StringBuilder product);
+[DllImport("msi.dll", CharSet = CharSet.Unicode)] static extern uint MsiOpenDatabaseW(string path, IntPtr persist, out IntPtr database);
+[DllImport("msi.dll", CharSet = CharSet.Unicode)] static extern uint MsiDatabaseOpenViewW(IntPtr database, string query, out IntPtr view);
+[DllImport("msi.dll")] static extern uint MsiViewExecute(IntPtr view, IntPtr record);
+[DllImport("msi.dll")] static extern uint MsiViewFetch(IntPtr view, out IntPtr record);
+[DllImport("msi.dll", CharSet = CharSet.Unicode)] static extern uint MsiRecordGetStringW(IntPtr record, uint field, System.Text.StringBuilder value, ref uint length);
+[DllImport("msi.dll")] static extern uint MsiDatabaseCommit(IntPtr database);
+[DllImport("msi.dll")] static extern uint MsiCloseHandle(IntPtr handle);
+
+static void Check(uint result, string what) { if (result != 0) throw new System.InvalidOperationException(what + " failed with " + result); }
+
+// Runs one statement on the package and returns the first column of its rows.
+public static string[] Query(string path, string sql, bool write)
+{
+    IntPtr database, view, record;
+    Check(MsiOpenDatabaseW(path, (IntPtr)(write ? 1 : 0), out database), "open " + path);
+    try
+    {
+        Check(MsiDatabaseOpenViewW(database, sql, out view), sql);
+        Check(MsiViewExecute(view, IntPtr.Zero), sql);
+        var rows = new System.Collections.Generic.List<string>();
+        while (!write && MsiViewFetch(view, out record) == 0)
+        {
+            var value = new System.Text.StringBuilder(512);
+            uint length = 512;
+            Check(MsiRecordGetStringW(record, 1, value, ref length), sql);
+            rows.Add(value.ToString());
+            MsiCloseHandle(record);
+        }
+        MsiCloseHandle(view);
+        if (write) Check(MsiDatabaseCommit(database), "commit " + path);
+        return rows.ToArray();
+    }
+    finally { MsiCloseHandle(database); }
+}
 '@
+
+# The visible windows of the machine with a control that holds a text: what a person would read there.
+Add-Type -Namespace Setup -Name Screen -MemberDefinition @'
+delegate bool Each(IntPtr window, IntPtr data);
+[DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+[DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr data);
+[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr wParam, System.Text.StringBuilder lParam, uint flags, uint timeout, out IntPtr result);
+
+public static IntPtr Window;
+public static string Text;
+
+public static bool Find(string part)
+{
+    Window = IntPtr.Zero;
+    Text = null;
+    EnumWindows((window, data) =>
+    {
+        if (!IsWindowVisible(window)) return true;
+        EnumChildWindows(window, (child, more) =>
+        {
+            var text = new System.Text.StringBuilder(2048);
+            IntPtr result;
+            // WM_GETTEXT, and give up on a window that does not answer.
+            SendMessageTimeoutW(child, 0x000D, (IntPtr)text.Capacity, text, 2, 2000, out result);
+            if (!text.ToString().Contains(part)) return true;
+            Window = window;
+            Text = text.ToString();
+            return false;
+        }, IntPtr.Zero);
+        return Window == IntPtr.Zero;
+    }, IntPtr.Zero);
+    return Window != IntPtr.Zero;
+}
+'@
+
+# A copy of a package that takes the side of a 32-bit Windows: its conditions read a property nobody sets instead of
+# VersionNT64.
+function Copy-As32BitSide {
+    param([string]$Source, [string]$Target)
+    Copy-Item $Source $Target -Force
+    $conditions = @([Setup.Msi]::Query($Target, 'SELECT `Condition` FROM `Component`', $false) | Sort-Object)
+    Assert-That (($conditions -join ',') -eq 'NOT VersionNT64,VersionNT64') "the package chooses by VersionNT64 ($conditions)"
+    foreach ($side in @(@('InstallerX64', 'NOBODYSETSTHIS'), @('InstallerX86', 'NOT NOBODYSETSTHIS'))) {
+        $null = [Setup.Msi]::Query($Target, "UPDATE ``Component`` SET ``Condition``='$($side[1])' WHERE ``Component``='$($side[0])'", $true)
+    }
+}
 
 # The installed products of the brand. Callers wrap it in @(), so that none and one stay a list.
 function Get-MsiProducts {
+    param([string]$Code = $upgradeCode)
     $product = [System.Text.StringBuilder]::new(39)
-    for ($index = 0; [Setup.Msi]::MsiEnumRelatedProductsW($upgradeCode, 0, $index, $product) -eq 0; $index++) {
+    for ($index = 0; [Setup.Msi]::MsiEnumRelatedProductsW($Code, 0, $index, $product) -eq 0; $index++) {
         $product.ToString()
     }
 }
@@ -160,31 +250,44 @@ dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c
 Assert-That ($LASTEXITCODE -eq 0) 'the installer publishes with Native AOT'
 $built = Join-Path $publish 'Nx-Install.exe'
 
-$msi = @{}
-foreach ($build in @(@('first', '1.0.0'), @('again', '1.0.0'), @('higher', '1.0.1'))) {
-    $msi[$build[0]] = Join-Path $work "Nx-$($build[0]).msi"
-    pwsh (Join-Path $repoRoot 'scripts\build-windows-msi.ps1') -Version $build[1] -InstallerExe $built -OutputMsi $msi[$build[0]]
-    Assert-That ($LASTEXITCODE -eq 0) "the $($build[0]) MSI builds"
-}
-
 # The x86 edition: one file too, on CoreCLR.
-function Publish-X86 {
-    param([string]$Folder, [string]$BaseUrl)
-    dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c Release -r win-x86 -o (Join-Path $work $Folder) `
-        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=$BaseUrl
-    Assert-That ($LASTEXITCODE -eq 0) "the x86 installer publishes to $Folder"
-    return Join-Path $work "$Folder\Nx-Install.exe"
+function Publish-Installer {
+    param([string]$Folder, [string]$Runtime, [string]$BaseUrl, [string[]]$More = @(), [string]$Name = 'Nx')
+    dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c Release -r $Runtime -o (Join-Path $work $Folder) `
+        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=$BaseUrl @More
+    Assert-That ($LASTEXITCODE -eq 0) "the $Runtime installer publishes to $Folder"
+    return Join-Path $work "$Folder\$Name-Install.exe"
 }
 
-$built86 = @(Publish-X86 'installer-x86' 'https://localhost:8443/channel')[-1]
+$built86 = @(Publish-Installer 'installer-x86' 'win-x86' 'https://localhost:8443/channel')[-1]
 Assert-That ((Get-Machine $built86) -eq 0x14c) 'the x86 installer is a 32-bit program'
 Assert-That (@(Get-ChildItem (Split-Path $built86) -Filter *.dll).Count -eq 0) 'the x86 installer is one file'
+
+$msi = @{}
+foreach ($build in @(@('first', '1.0.0'), @('again', '1.0.0'), @('higher', '1.0.1'), @('later', '1.0.2'), @('latest', '1.0.3'), @('after', '1.0.4'))) {
+    $msi[$build[0]] = Join-Path $work "Nx-$($build[0]).msi"
+    Build-Msi $build[1] $built $built86 $msi[$build[0]]
+}
+$msi32 = Join-Path $work 'Nx-first-as-32-bit.msi'
+Copy-As32BitSide $msi.first $msi32
+$msi32Later = Join-Path $work 'Nx-later-as-32-bit.msi'
+Copy-As32BitSide $msi.later $msi32Later
+
+# The installers of the sto brand, as released, and its new package.
+$stoBuilt = @(Publish-Installer 'installer-sto' 'win-x64' 'https://github.com/ppn-systems/nx/releases/latest/download' @('-p:Brand=sto') 'STO')[-1]
+$stoBuilt86 = @(Publish-Installer 'installer-sto-x86' 'win-x86' 'https://github.com/ppn-systems/nx/releases/latest/download' @('-p:Brand=sto') 'STO')[-1]
+$stoMsi = Join-Path $work 'STO-9.0.0-windows.msi'
+Build-Msi '9.0.0' $stoBuilt $stoBuilt86 $stoMsi 'sto'
 
 # The released installer, fetched before github.com points here.
 $released = Join-Path $work 'STO-0.1.1-Install.exe'
 Invoke-WebRequest https://github.com/ppn-systems/nx/releases/download/v0.1.1/STO-0.1.1-Install.exe -OutFile $released
 Assert-That ((Get-FileHash $released -Algorithm SHA256).Hash -eq '7c46e3c30de876d947682d1087f36471b0f8b8e0266c6e5109d9aa7997e5d20e') `
     'the installer of v0.1.1 is the released file'
+$releasedMsi = Join-Path $work 'STO-0.1.1-windows-x64.msi'
+Invoke-WebRequest https://github.com/ppn-systems/nx/releases/download/v0.1.1/STO-0.1.1-windows-x64.msi -OutFile $releasedMsi
+Assert-That ((Get-FileHash $releasedMsi -Algorithm SHA256).Hash -eq '49e90c84bb655f48d3f7b8f2e4ca7a03d2776d00a942f5d30a64ebf27bdc519d') `
+    'the MSI of v0.1.1 is the released file'
 
 # ---- A release channel on this computer -------------------------------------------------------------------------------
 
@@ -360,10 +463,14 @@ try {
 
     Invoke-Msi '/i' $msi.first 'first'
     Assert-That (Test-Path $setupInstaller) 'the MSI places the installer'
+    Assert-That ((Get-FileHash $setupInstaller).Hash -eq (Get-FileHash $built).Hash) 'on 64-bit Windows it is the x64 installer'
+    Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx Setup'))) 'nothing of the MSI is in Program Files'
+    Test-AdministratorsOnly $setupInstaller
     Assert-That (-not (Test-Path $app)) 'a quiet MSI does not install the app'
     $product = @(Get-MsiProducts)
     Assert-That ($product.Count -eq 1) 'one product of the UpgradeCode'
-    $arp = Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($product[0])"
+    # The package is 32-bit, so Windows keeps its own entry in the 32-bit view.
+    $arp = Get-ItemProperty "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$($product[0])"
     Assert-That ($arp.SystemComponent -eq 1) 'the MSI has no entry in Installed apps'
 
     foreach ($upgrade in 'first', 'again', 'higher') {
@@ -374,6 +481,13 @@ try {
         $after = @(Get-MsiProducts)[0]
         # The same package again repairs; another build takes the earlier product's place.
         Assert-That (($after -eq $before) -eq ($upgrade -eq 'first')) "the product code after the $upgrade MSI"
+    }
+
+    # A computer that changes sides, as Windows on ARM upgraded to one that runs x64: the file is there after each.
+    foreach ($side in @(@($msi32Later, 0x14c, '32-bit'), @($msi.latest, 0x8664, '64-bit'))) {
+        Invoke-Msi '/i' $side[0] "side-$($side[2])"
+        Assert-That ((Test-Path $setupInstaller) -and (Get-Machine $setupInstaller) -eq $side[1]) "the $($side[2]) installer took the place of the other"
+        Assert-That (@(Get-MsiProducts).Count -eq 1) "one product on the $($side[2]) side"
     }
 
     # ---- A silent install over an earlier per-user installation --------------------------------------------------------
@@ -388,8 +502,10 @@ try {
     Set-ItemProperty -Path $runKey -Name 'PPNSystems.Nx' -Value "`"$earlierDir\Nx.exe`" --tray"
     Set-Content -Path (Join-Path $dataDir 'keep.txt') -Value 'data of the member'
 
+    $placedBy = @(Get-MsiProducts)[0]
     $code = Invoke-Setup $setupInstaller '--install', '--silent'
     Assert-That ($code -eq 0) "the silent install ends with 0, not $code"
+    Assert-That ((@(Get-MsiProducts) -join ',') -eq $placedBy) 'the installer did not take the MSI that placed it for an earlier one'
     Assert-That ((Test-Path $app) -and (Test-Path $installer)) 'the app and its installer are in Program Files'
     Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the release of the channel is installed'
     $registered = Get-ItemProperty "HKLM:\$entry"
@@ -402,7 +518,9 @@ try {
     Assert-That (-not (Test-Path "HKCU:\$entry")) 'the per-user entry is gone'
     Assert-That (-not (Test-Path $userLink)) 'the per-user shortcut is gone'
     Assert-That ((Get-ItemPropertyValue $runKey 'PPNSystems.Nx') -eq "`"$app`" --tray") 'start with Windows points to the new place'
-    Assert-That (@(Get-MsiProducts).Count -eq 1) 'the MSI that placed the installer stays'
+    Invoke-Msi '/i' $msi.after 'over-the-app'
+    Assert-That (@(Get-MsiProducts).Count -eq 1 -and @(Get-MsiProducts)[0] -ne $placedBy) 'a later MSI replaces it'
+    Assert-That ((Test-Path $app) -and (Test-Path $setupInstaller)) 'and the app stays'
     Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx.work'))) 'no work folder is left'
 
     # ---- The other edition refuses --------------------------------------------------------------------------------------
@@ -502,15 +620,91 @@ try {
     Assert-That ((Get-Content $errors -Raw) -match 'No release for Windows') 'and says that there is no package'
     Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86") -and -not (Test-Path $installDir)) 'and installs nothing'
 
+    # ---- The 32-bit side of the MSI -------------------------------------------------------------------------------------
+
+    $null = Publish-Release '1.0.0'
+    Assert-That (@(Get-MsiProducts).Count -eq 0 -and -not (Test-Path $setupDir)) 'no MSI and no setup folder are left'
+    Invoke-Msi '/i' $msi32 'as-32-bit'
+    Assert-That ((Get-FileHash $setupInstaller).Hash -eq (Get-FileHash $built86).Hash) 'without VersionNT64 the MSI places the x86 installer'
+    Test-AdministratorsOnly $setupInstaller
+    $setup86 = Start-Process $setupInstaller -PassThru
+    $window = Wait-SetupWindow
+    Assert-That (Test-Wow64 $setup86) 'it starts, a 32-bit process'
+    Save-Picture $window '12-x86-window-from-the-msi'
+    Stop-Process -Id $setup86.Id -Force
+    Wait-SetupClosed
+    Remove-ItemProperty -Path 'HKCU:\Software\PPNSystems\nx\Setup' -Name Language -ErrorAction SilentlyContinue
+    $placedBy = @(Get-MsiProducts)[0]
+    $code = Invoke-Setup $setupInstaller '--install', '--silent'
+    Assert-That ($code -eq 0 -and (Test-Path $app86) -and (Get-Machine $app86) -eq 0x14c) 'and installs the 32-bit edition'
+    Assert-That ((@(Get-MsiProducts) -join ',') -eq $placedBy) 'the MSI that placed it stays'
+
+    # ---- Changing editions ------------------------------------------------------------------------------------------------
+
+    $code = Invoke-Setup $installer86 '--uninstall', '--silent'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0 -and -not (Test-Path $setupDir)) 'uninstalling the edition removes the MSI and its installer'
+    $code = Invoke-Setup (Join-Path $download86 'Nx-Install.exe') '--install', '--silent'
+    Assert-That ($code -eq 0) "the 32-bit edition is installed, ended with $code"
+    Invoke-Msi '/i' $msi.first 'beside-32-bit'
+    Assert-That ((Get-Machine $setupInstaller) -eq 0x8664) 'the MSI places the x64 installer'
+    Test-Refused $setupInstaller 'x64-from-the-msi' $installDir
+    Assert-That (@(Get-Process Nx-Install -ErrorAction SilentlyContinue).Count -eq 0) 'the refusing installer has ended'
+    $code = Invoke-Setup $installer86 '--uninstall', '--silent'
+    Assert-That ($code -eq 0 -and -not (Test-Path $installDir86) -and -not (Test-Path $setupDir)) 'the 32-bit edition is uninstalled'
+    Invoke-Msi '/i' $msi.first 'after-32-bit'
+    $code = Invoke-Setup $setupInstaller '--install', '--silent'
+    Assert-That ($code -eq 0 -and (Get-Machine $app) -eq 0x8664) 'the same MSI again, and its installer gives the x64 edition'
+    Assert-That (@(Get-MsiProducts).Count -eq 1) 'one product'
+    Assert-That ((Test-Path "HKLM:\$entry") -and -not (Test-Path "HKLM:\$entry86")) 'one entry'
+    $pending = @((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PSObject.Properties |
+            Where-Object Name -like 'PendingFileRenameOperations*' | ForEach-Object { $_.Value })
+    Assert-That (@($pending | Where-Object { $_ -like '*Nx Setup*' }).Count -eq 0) 'nothing of the setup folder is to be deleted at the next restart'
+    $code = Invoke-Setup $installer '--uninstall', '--silent'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0) 'and is uninstalled'
+
+    # ---- A Windows that is too old --------------------------------------------------------------------------------------
+
+    # The MSI is a 32-bit package, so this view is the one it reads.
+    $versionKey = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion'
+    $realBuild = Get-ItemPropertyValue $versionKey 'CurrentBuildNumber'
+    $tooOld = "Máy này dùng Windows quá cũ nên không cài được Nx. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.`n" +
+        "This computer's Windows is too old for Nx. Windows 10 version 1607 or later is needed. Update Windows or use another computer."
+    try {
+        foreach ($build in '9600', '10586') {
+            Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value $build
+            $log = Join-Path $logs "msi-build-$build.log"
+            $process = Start-Process msiexec.exe -ArgumentList '/i', "`"$($msi.first)`"", '/qn', '/norestart', '/l*v', "`"$log`"" -Wait -PassThru
+            Get-Content $log | Select-String 'CURRENTBUILDNUMBER =|VersionNT =|VersionNT64 =|WindowsBuild =' | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
+            Assert-That ($process.ExitCode -ne 0) "build ${build}: the quiet install fails with $($process.ExitCode)"
+            Assert-That (-not (Test-Path $setupDir) -and @(Get-MsiProducts).Count -eq 0) "build ${build}: no file and no product appears"
+
+            $full = Start-Process msiexec.exe -ArgumentList '/i', "`"$($msi.first)`"" -PassThru
+            Wait-Until { [Setup.Screen]::Find('1607') } "the message of build $build"
+            Start-Sleep -Seconds 1
+            $said = [Setup.Screen]::Text.Replace("`r", '')
+            Save-Picture ([Setup.Screen]::Window) "13-msi-too-old-$build"
+            Stop-Process -Id $full.Id -Force
+            Wait-Until { -not [Setup.Screen]::Find('1607') } 'the message to close'
+            Assert-That ($said -ceq $tooOld) "build ${build}: the window holds exactly the decided text, both languages: $said"
+        }
+
+        Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value '14393'
+        Invoke-Msi '/i' $msi.first 'build-14393'
+        Assert-That ((Test-Path $setupInstaller) -and @(Get-MsiProducts).Count -eq 1) 'build 14393: the install succeeds'
+
+        Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value '9600'
+        Invoke-Msi '/fa' $msi.first 'repair-9600'
+        Invoke-Msi '/x' @(Get-MsiProducts)[0] 'uninstall-9600'
+        Assert-That (-not (Test-Path $setupDir) -and @(Get-MsiProducts).Count -eq 0) 'what is installed is repaired and removed on such a Windows'
+    } finally {
+        Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value $realBuild
+    }
+
     # ---- The window, by keyboard ----------------------------------------------------------------------------------------
 
     # Only the GitHub releases list names more than one version, so this part runs the installer as it is released, with
     # github.com and api.github.com of this computer pointing to a server here until the script ends.
-    $publicPublish = Join-Path $work 'installer-public'
-    dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c Release -r win-x64 -o $publicPublish `
-        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=https://github.com/ppn-systems/nx/releases/latest/download
-    Assert-That ($LASTEXITCODE -eq 0) 'the installer publishes with the released address'
-    $built = Join-Path $publicPublish 'Nx-Install.exe'
+    $built = @(Publish-Installer 'installer-public' 'win-x64' 'https://github.com/ppn-systems/nx/releases/latest/download')[-1]
 
     $githubRoot = Join-Path $work 'github'
     $downloads = Join-Path $githubRoot 'ppn-systems\nx\releases\latest\download'
@@ -621,7 +815,7 @@ try {
 
     $assets = @{}
     foreach ($asset in @(
-            @('win-x64', 'STO-9.0.0-windows-x64.zip'), @('win-x64-install', 'STO-9.0.0-Install.exe'),
+            @('win-x64', 'STO-9.0.0-windows-x64.zip'),
             @('win-x86', 'STO-9.0.0-windows-x86.zip'),
             @('android-apk', 'STO-9.0.0-android.apk'))) {
         $path = Join-Path $downloads $asset[1]
@@ -651,6 +845,83 @@ try {
     Assert-That ((Get-Content (Join-Path $stoDir 'version.txt')) -eq 'win-x64') 'it installs the x64 zip of the manifest with the new keys'
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
     Assert-That ($code -eq 0 -and -not (Test-Path $stoDir)) 'and removes it again'
+
+    # ---- From the released MSI of v0.1.1 --------------------------------------------------------------------------------
+
+    $stoCode = '{F5F95A42-1A03-014D-B0A9-7EA47875D1A7}'
+    $stoSetup64 = Join-Path $env:ProgramFiles 'STO Setup'
+    $stoSetup = Join-Path ${env:ProgramFiles(x86)} 'STO Setup'
+    $stoData = Join-Path $env:LOCALAPPDATA 'STO\Chat'
+    Assert-That (@(Get-MsiProducts $stoCode).Count -eq 0) 'no MSI of sto is installed to begin with'
+
+    Invoke-Msi '/i' $releasedMsi 'released'
+    $releasedProduct = @(Get-MsiProducts $stoCode)[0]
+    Assert-That ((Get-ItemPropertyValue 'HKLM:\Software\PPNSystems\sto\Setup' 'ProductCode') -eq $releasedProduct) 'the released MSI writes its product code in the 64-bit view'
+    $code = Invoke-Setup (Join-Path $stoSetup64 'STO-Install.exe') '--install', '--silent'
+    Assert-That ($code -eq 0) "the released setup installs the app, ended with $code"
+    $null = New-Item -ItemType Directory -Path $stoData -Force
+    Set-Content -Path (Join-Path $stoData 'keep.txt') -Value 'data of the member'
+    function Get-Tree { param([string]$Folder) (Get-ChildItem $Folder -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName)=$((Get-FileHash $_.FullName).Hash)" }) -join ';' }
+    $before = Get-Tree $stoDir
+
+    Invoke-Msi '/i' $stoMsi 'sto-new'
+    $products = @(Get-MsiProducts $stoCode)
+    Assert-That ($products.Count -eq 1 -and $products[0] -ne $releasedProduct) 'one product of sto, the new one'
+    Assert-That (-not (Test-Path $stoSetup64)) 'the old setup folder is gone'
+    Assert-That (Test-Path (Join-Path $stoSetup 'STO-Install.exe')) 'the new setup folder is there'
+    Assert-That ($null -eq (Get-ItemProperty 'HKLM:\Software\PPNSystems\sto\Setup' -Name ProductCode -ErrorAction SilentlyContinue)) 'the old 64-bit registry value is gone'
+    Assert-That ((Get-Tree $stoDir) -eq $before) 'the installed app is untouched'
+    Assert-That ((Get-Content (Join-Path $stoData 'keep.txt')) -eq 'data of the member') 'the data of the member is untouched'
+
+    # A newer release of sto, whose installer is the new one.
+    function Publish-Sto {
+        param([string]$Version, [string]$Installer = $stoBuilt)
+        $content = Join-Path $work "sto-release-$Version"
+        $null = New-Item -ItemType Directory -Path $content -Force
+        Copy-Item "$env:SystemRoot\System32\hostname.exe" (Join-Path $content 'STO.exe') -Force
+        Copy-Item $Installer (Join-Path $content 'STO-Install.exe') -Force
+        Set-Content -Path (Join-Path $content 'version.txt') -Value $Version
+        $zip = Join-Path $downloads "STO-$Version-windows-x64.zip"
+        Compress-Archive -Path "$content\*" -DestinationPath $zip -Force
+        @{ schemaVersion = 1; brand = 'sto'; version = $Version; artifacts = @{ 'win-x64' = @{
+                    url       = "https://github.com/ppn-systems/nx/releases/latest/download/STO-$Version-windows-x64.zip"
+                    sha256    = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                    sizeBytes = (Get-Item $zip).Length
+                } } } | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $downloads 'sto-latest.json') -Encoding utf8
+        $staged = Join-Path $work "sto-staged-$Version.zip"
+        Copy-Item $zip $staged -Force
+        return $staged
+    }
+
+    # The new installer of the setup folder keeps the package that placed it: its code is in the 32-bit view alone.
+    $staged = Publish-Sto '9.0.1'
+    $code = Invoke-Setup (Join-Path $stoSetup 'STO-Install.exe') '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '9.0.1'
+    Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.1') 'an update through the new setup folder works'
+    Assert-That ((@(Get-MsiProducts $stoCode) -join ',') -eq $products[0]) 'and keeps the new package'
+
+    # The app takes the installer beside it, here the new one the update brought.
+    $staged = Publish-Sto '9.0.2'
+    $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '9.0.2'
+    Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.2') 'an update through the installed installer works'
+    Assert-That (@(Get-MsiProducts $stoCode).Count -eq 1) 'and there is still one product'
+
+    $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
+    Assert-That ($code -eq 0 -and -not (Test-Path $stoDir) -and -not (Test-Path $stoSetup) -and @(Get-MsiProducts $stoCode).Count -eq 0) 'uninstall removes app, folder and product'
+
+    # An installer of v0.1.1 beside an app reads the 64-bit view only: it takes the new package for an earlier one and
+    # removes it. Logged, not asserted as wanted: the released program cannot be changed, and app and update are whole.
+    Invoke-Msi '/i' $releasedMsi 'released-again'
+    $null = Publish-Sto '9.0.0' $released
+    $code = Invoke-Setup (Join-Path $stoSetup64 'STO-Install.exe') '--install', '--silent'
+    Assert-That ($code -eq 0) "the released setup installs the app again, ended with $code"
+    Assert-That ((Get-FileHash (Join-Path $stoDir 'STO-Install.exe')).Hash -eq (Get-FileHash $released).Hash) 'the installer of v0.1.1 lies beside the app'
+    Invoke-Msi '/i' $stoMsi 'sto-new-again'
+    $staged = Publish-Sto '9.0.3'
+    $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '9.0.3'
+    Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.3') 'an update through the installer of v0.1.1 works'
+    Write-Host "NOTE: MSI products of sto after an update by the installer of v0.1.1: $(@(Get-MsiProducts $stoCode).Count)"
+    $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
+    Assert-That ($code -eq 0 -and -not (Test-Path $stoDir) -and @(Get-MsiProducts $stoCode).Count -eq 0) 'and uninstalls'
 
     Write-Host 'The Windows installer passed.'
 } finally {

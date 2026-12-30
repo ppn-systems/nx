@@ -28,12 +28,12 @@ public static class ElevationTarget
         {
             return !fromTemp ? selfPath
                 : exists(locations.InstallerPath) ? locations.InstallerPath
+                : locations.OtherSetupInstallerPath is { } other && exists(other) ? other
                 : locations.SetupInstallerPath;
         }
 
-        bool isProtected = InstallLocations.IsInside(selfPath, locations.InstallDirectory)
-            || InstallLocations.IsInside(selfPath, locations.SetupDirectory);
-        return !fromTemp && isProtected ? selfPath
+        // A 32-bit installer has no other setup folder, so nothing outside its own two counts.
+        return !fromTemp && locations.Holds(selfPath) ? selfPath
             : exists(locations.InstallerPath) ? locations.InstallerPath
             : exists(locations.SetupInstallerPath) ? locations.SetupInstallerPath
             : null;
