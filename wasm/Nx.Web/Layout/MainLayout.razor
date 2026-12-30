@@ -44,6 +44,8 @@
         string path = relative.Split('?', '#')[0].TrimEnd('/');
         // A member with one area gets no rail and no bottom bar: the strip is the whole menu, also on a page of no area.
         NavArea? shown = current ?? (areas.Length == 1 ? areas[0] : null);
+        // Whether the strip names the page on screen, so that a narrow screen can leave its title to the screen reader.
+        bool named = shown is { Pages.Count: > 1 } && shown.Pages.Any(item => item.Href == path);
         <div class="@(areas.Length > 1 ? "shell shell--tabbed" : "shell")">
             @if (Session.IsOffline)
             {
@@ -112,8 +114,9 @@
                     </div>
                 </div>
             </header>
-            <main class="content">
-                @if (Channels.CanManage && Channels.AttentionCount > 0)
+            <main class="@(named ? "content content--named" : "content")">
+                @* The overview says the same in its first block. *@
+                @if (Channels.CanManage && Channels.AttentionCount > 0 && path != "overview")
                 {
                     <div id="relogin-notice" class="notice notice--warning" role="alert">
                         <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, Channels.AttentionCount)</span>

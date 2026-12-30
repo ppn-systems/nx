@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -23,23 +24,34 @@ public sealed record MemberFigures(
     OverviewCount Active,
     OverviewCount Invited,
     OverviewCount Disabled,
-    OverviewCount NotYetIn,
-    OverviewCount ActiveSessions);
+    OverviewCount NotYetIn);
 
 /// <summary>
-/// Data-subject request figures. <see cref="Open"/> is queued or running, <see cref="Overdue"/> the open ones past
-/// their deadline, and <see cref="OlderNotChecked"/> says that older requests exist beyond the pages read.
+/// Data-subject request figures. An open request is queued or running: <see cref="Overdue"/> counts those past their
+/// deadline, <see cref="Pending"/> those still within it, and <see cref="OlderNotChecked"/> says that older requests exist
+/// beyond the pages read.
 /// </summary>
-public sealed record RequestFigures(OverviewCount Open, OverviewCount Failed, OverviewCount Blocked, OverviewCount Overdue, bool OlderNotChecked);
+public sealed record RequestFigures(
+    OverviewCount Failed,
+    OverviewCount Blocked,
+    OverviewCount Overdue,
+    bool OlderNotChecked,
+    OverviewCount Pending = default);
 
 /// <summary>
-/// Channel accounts by state. <see cref="Unserved"/> counts the active accounts that no connector serves; they are not in
-/// <see cref="Active"/>.
+/// Channel accounts by state. <see cref="Active"/> leaves out the accounts that no connector serves, and
+/// <see cref="DegradedForShort"/> counts the degraded accounts that do not yet need attention.
 /// </summary>
-public sealed record ChannelFigures(int Active, int Connecting, int Degraded, int NeedsRelogin, int Disabled, int Unserved = 0);
+public sealed record ChannelFigures(int Active, int Connecting, int NeedsRelogin, int Disabled, int DegradedForShort = 0);
 
-/// <summary>Failed sign-ins and lockouts of the last seven days, and the lockouts of the last 24 hours.</summary>
-public sealed record SignInFigures(OverviewCount FailedSevenDays, OverviewCount LockoutsSevenDays, OverviewCount LockoutsLastDay);
+/// <summary>
+/// The customers of this moment: who waits for a reply, open conversations without anybody in charge, open conversations,
+/// the longest present wait (null when nobody waits), and when this was read.
+/// </summary>
+public sealed record CareNow(int Waiting, int Unassigned, int Open, TimeSpan? LongestWait, DateTimeOffset ReadAt);
+
+/// <summary>The sign-in lockouts of the last 24 hours.</summary>
+public sealed record SignInFigures(OverviewCount LockoutsLastDay);
 
 /// <summary>
 /// The latest administrative actions, newest first. <see cref="OlderNotRead"/> says that the list is short because

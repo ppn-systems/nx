@@ -9,7 +9,6 @@
         <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
             <p class="auth__product">@L["App_Title"]</p>
             <h1>@L["Login_Title"]</h1>
-            <p class="muted"><span id="login-server">@Session.Selection.DisplayHost</span> <button id="login-change-server" type="button" class="btn btn--link btn--sm" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button></p>
             @if (_screen.AsksForOrganization)
             {
                 <div class="field">
@@ -34,8 +33,10 @@
                 <p class="error" role="alert">@L[_error]</p>
             }
             <button id="login-submit" class="@("btn btn--primary btn--block" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
+            <p class="auth__forgot">@L["Auth_Forgot"]</p>
         </form>
         <LegalLinks />
+        <p class="auth__server"><span id="login-server">@Session.Selection.DisplayHost</span> <button id="login-change-server" type="button" class="btn btn--link btn--sm" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button></p>
     </AuthPage>
 }
 

@@ -24,7 +24,7 @@ using Xunit;
 
 namespace Nx.Web.Tests;
 
-/// <summary>The overview: a verdict that never claims more than was checked, figures, and one block per right.</summary>
+/// <summary>The overview: a verdict that never claims more than was checked, the customers of this moment, and one block per right.</summary>
 public sealed class OverviewScreenTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
@@ -37,11 +37,12 @@ public sealed class OverviewScreenTests
             this.Time = new FakeTimeProvider(s_now);
             bool can(string node) => !this.Revoked.Contains(node) && set.Has(node);
             this.Channels = new ChannelAccountsScreen(() => this.Disconnected ? null : this.Replacement ?? this.Omni, can, this.Time);
-            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, () => this.Offline ? null : this.Session.Storage, this.Channels, can, this.Time);
+            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, () => this.Offline ? null : this.Session.Storage, () => this.Offline ? null : this.Session.CareReports, this.Channels, can, this.Time);
             this.SetAccounts();
             this.SetMembers();
             this.SetRequests();
             this.SetStorage(0, 0);
+            this.SetCare(new CareReportOutcome(OpStatus.Ok, Report()));
             _ = this.Session.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult(this.Audit(call.Arg<AuditLogFilter>())));
         }
@@ -77,6 +78,10 @@ public sealed class OverviewScreenTests
             => _ = this.Session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)members)));
 
+        public void SetCare(CareReportOutcome outcome)
+            => _ = this.Session.CareReports.GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(outcome));
+
         public void SetStorage(long used, long limit)
             => _ = this.Session.Storage.GetStorageLevelAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new StorageLevelSnapshot(OpStatus.Ok, limit, used)));
@@ -85,6 +90,9 @@ public sealed class OverviewScreenTests
             => _ = this.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)requests)));
     }
+
+    private static CareReportSnapshot Report(int open = 0, int unassigned = 0, int waiting = 0, long longestSince = 0)
+        => new(open, unassigned, waiting, longestSince, new CareFiguresSnapshot(0, 0, 0, 0, 0, 0, 0, 0, 0), [], [], false);
 
     private static AdminMemberSnapshot Member(MemberStatus status, bool mustChange = false, long lastSeen = 5, int sessions = 0)
         => new(Guid.CreateVersion7(), "An", "an@example.test", status, mustChange, [], lastSeen, 1, sessions);
@@ -109,8 +117,8 @@ public sealed class OverviewScreenTests
 
         Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
         Assert.Empty(f.Screen.Attention);
-        Assert.Equal(new ChannelFigures(1, 0, 0, 0, 0), f.Screen.ChannelFigures);
-        Assert.Equal(1, f.Screen.Requests.Data!.Open.Value);
+        Assert.Equal(new ChannelFigures(1, 0, 0, 0), f.Screen.ChannelFigures);
+        Assert.Equal(1, f.Screen.Requests.Data!.Pending.Value);
     }
 
     [Fact]
@@ -124,7 +132,7 @@ public sealed class OverviewScreenTests
             Request(DataSubjectRequestStatus.Blocked),
             Request(DataSubjectRequestStatus.Running, overdue: true));
         f.Audit = filter => filter.Action == AuditAction.SignInLockedOut
-            ? (OpStatus.Ok, [Entry(AuditAction.SignInLockedOut, TimeSpan.FromHours(23)), Entry(AuditAction.SignInLockedOut, TimeSpan.FromHours(25))], false)
+            ? (OpStatus.Ok, [Entry(AuditAction.SignInLockedOut, TimeSpan.FromHours(23))], false)
             : (OpStatus.Ok, [], false);
 
         await f.Screen.LoadAsync().ConfigureAwait(true);
@@ -139,7 +147,6 @@ public sealed class OverviewScreenTests
                 ("Overview_Item_Lockouts", "1", "audit"),
             ],
             f.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text, i.Href)));
-        Assert.Equal("2", f.Screen.SignIns.Data!.LockoutsSevenDays.Text);
     }
 
     [Theory]
@@ -160,7 +167,7 @@ public sealed class OverviewScreenTests
     }
 
     [Fact]
-    public async Task SignIns_AskForSevenDays_AndMarkAFullPageAsAtLeast()
+    public async Task SignIns_AskForTheLockoutsOfADay_AndMarkAFullPageAsAtLeast()
     {
         List<AuditLogFilter> filters = [];
         Fixture f = new()
@@ -168,36 +175,21 @@ public sealed class OverviewScreenTests
             Audit = filter =>
             {
                 filters.Add(filter);
-                TimeSpan age = filter.Action == AuditAction.SignInLockedOut ? TimeSpan.FromHours(1) : TimeSpan.FromDays(3);
-                return (OpStatus.Ok, Entries(100, filter.Action, age), true);
+                return (OpStatus.Ok, Entries(100, filter.Action, TimeSpan.FromHours(1)), true);
             },
         };
 
         await f.Screen.SignIns.LoadAsync().ConfigureAwait(true);
 
-        Assert.Equal("100+", f.Screen.SignIns.Data!.FailedSevenDays.Text);
-        Assert.Equal("100+", f.Screen.SignIns.Data.LockoutsSevenDays.Text);
-        Assert.Equal("100+", f.Screen.SignIns.Data.LockoutsLastDay.Text);
-        Assert.All(filters, static x => Assert.Equal((s_now.AddDays(-7).ToUnixTimeMilliseconds(), 100), (x.FromUnixMs, x.Limit)));
+        Assert.Equal("100+", f.Screen.SignIns.Data!.LockoutsLastDay.Text);
+        AuditLogFilter asked = Assert.Single(filters);
+        Assert.Equal(
+            (AuditAction.SignInLockedOut, s_now.AddDays(-1).ToUnixTimeMilliseconds(), 100),
+            (asked.Action, asked.FromUnixMs, asked.Limit));
     }
 
     [Fact]
-    public async Task Lockouts_FullPageReachingPastADay_GivesTheExactCountOfTheDay()
-    {
-        Fixture f = new()
-        {
-            Audit = filter => filter.Action == AuditAction.SignInLockedOut
-                ? (OpStatus.Ok, [.. Entries(2, filter.Action, TimeSpan.FromHours(1)), .. Entries(98, filter.Action, TimeSpan.FromDays(2))], true)
-                : (OpStatus.Ok, [], false),
-        };
-
-        await f.Screen.SignIns.LoadAsync().ConfigureAwait(true);
-
-        Assert.Equal("2", f.Screen.SignIns.Data!.LockoutsLastDay.Text);
-    }
-
-    [Fact]
-    public async Task Members_CountByStatus_NotYetIn_AndSessions()
+    public async Task Members_CountByStatus_AndNotYetIn()
     {
         Fixture f = new();
         f.SetMembers(
@@ -209,7 +201,7 @@ public sealed class OverviewScreenTests
         await f.Screen.Members.LoadAsync().ConfigureAwait(true);
 
         MemberFigures figures = f.Screen.Members.Data!;
-        Assert.Equal(("2", "1", "1", "2", "3"), (figures.Active.Text, figures.Invited.Text, figures.Disabled.Text, figures.NotYetIn.Text, figures.ActiveSessions.Text));
+        Assert.Equal(("2", "1", "1", "2"), (figures.Active.Text, figures.Invited.Text, figures.Disabled.Text, figures.NotYetIn.Text));
     }
 
     [Fact]
@@ -221,18 +213,18 @@ public sealed class OverviewScreenTests
         await f.Screen.Requests.LoadAsync().ConfigureAwait(true);
 
         // The stub answers every page with the same full one, so the bound is reached.
-        Assert.Equal("500+", f.Screen.Requests.Data!.Open.Text);
+        Assert.Equal("500+", f.Screen.Requests.Data!.Pending.Text);
         Assert.Equal("—", f.Screen.Requests.Data.Failed.Text);
         Assert.True(f.Screen.Requests.Data.OlderNotChecked);
         _ = f.Session.Compliance.Received(5).ListDataSubjectRequestsAsync(100, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Activity_KeepsTheTenNewestAdministrativeActions_ReadingOlderPagesPastSignIns()
+    public async Task Activity_KeepsTheThreeNewestAdministrativeActions_ReadingOlderPagesPastSignIns()
     {
         Fixture f = new();
         IReadOnlyList<AuditEntrySnapshot> first =
-            [.. Entries(95, AuditAction.PasswordSignInSucceeded, TimeSpan.Zero), .. Entries(5, AuditAction.MemberDisabled, TimeSpan.Zero)];
+            [.. Entries(99, AuditAction.PasswordSignInSucceeded, TimeSpan.Zero), .. Entries(1, AuditAction.MemberDisabled, TimeSpan.Zero)];
         IReadOnlyList<AuditEntrySnapshot> second = Entries(20, AuditAction.MemberEnabled, TimeSpan.FromDays(1));
         f.Audit = filter => filter.Action != AuditAction.None ? (OpStatus.Ok, [], false)
             : filter.BeforeId == Guid.Empty ? (OpStatus.Ok, first, true)
@@ -242,7 +234,7 @@ public sealed class OverviewScreenTests
         await f.Screen.Activity.LoadAsync().ConfigureAwait(true);
 
         Assert.Equal(
-            first.Skip(95).Concat(second.Take(5)).Select(static e => e.Id),
+            first.Skip(99).Concat(second.Take(2)).Select(static e => e.Id),
             f.Screen.Activity.Data!.Rows.Select(static r => r.Entry.Id));
     }
 
@@ -304,7 +296,7 @@ public sealed class OverviewScreenTests
             f.Screen.Activity.Data is not null,
             f.Screen.ChannelFigures is not null));
         Assert.Equal(members ? 1 : 0, f.Session.Members.ReceivedCalls().Count());
-        Assert.Equal((requests ? 1 : 0) + (audit ? 3 : 0), f.Session.Compliance.ReceivedCalls().Count());
+        Assert.Equal((requests ? 1 : 0) + (audit ? 2 : 0), f.Session.Compliance.ReceivedCalls().Count());
         Assert.Equal(channels ? 1 : 0, f.Omni.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelAccountSocketClient.ListChannelAccountsAsync)));
         Assert.Equal(requests || audit || channels ? OverviewVerdict.InOrder : OverviewVerdict.None, f.Screen.Verdict);
         Assert.Equal(members || requests || audit || channels, f.Screen.HasBlocks);
@@ -570,5 +562,176 @@ public sealed class OverviewScreenTests
         _ = f.Session.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
         Assert.Null(f.Screen.Members.ErrorKey);
         Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+    }
+
+    [Fact]
+    public async Task Care_ReadsTheFiguresOfNow_WithTheDayBoundsOfTheFiguresPage()
+    {
+        Fixture f = new();
+        f.SetCare(new CareReportOutcome(OpStatus.Ok, Report(7, 3, 2, s_now.AddMinutes(-25).ToUnixTimeMilliseconds())));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(new CareNow(2, 3, 7, TimeSpan.FromMinutes(25), s_now), f.Screen.Care.Data);
+        CareReportScreen figures = new(() => f.Session.CareReports, () => f.Omni, f.Time);
+        await figures.SetPeriodAsync(CarePeriodChoice.Today).ConfigureAwait(true);
+        object?[][] asked = [.. f.Session.CareReports.ReceivedCalls().Select(static c => c.GetArguments()[..4])];
+        Assert.Equal(2, asked.Length);
+        Assert.Equal(asked[1], asked[0]);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Unavailable)]
+    [InlineData(OpStatus.RateLimited)]
+    public async Task Care_Failing_ChangesNeitherTheVerdictNorItsRetry(OpStatus status)
+    {
+        Fixture f = new();
+        f.SetCare(new CareReportOutcome(status, null));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.NotNull(f.Screen.Care.ErrorKey);
+        Assert.Null(f.Screen.Care.Data);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+        Assert.Empty(f.Screen.Attention);
+        Assert.False(f.Screen.CanRetryVerdict);
+        Assert.False(f.Screen.IsChecking);
+        Assert.NotNull(f.Screen.Activity.Data);
+    }
+
+    [Fact]
+    public async Task Care_StillLoading_HoldsBackNeitherTheVerdictNorTheActions()
+    {
+        Fixture f = new();
+        TaskCompletionSource<CareReportOutcome> answer = new();
+        _ = f.Session.CareReports.GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+
+        Task load = f.Screen.LoadAsync();
+
+        Assert.True(f.Screen.Care.IsLoading);
+        Assert.False(f.Screen.IsChecking);
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+        Assert.NotNull(f.Screen.Activity.Data);
+        answer.SetResult(new CareReportOutcome(OpStatus.Ok, Report()));
+        await load.ConfigureAwait(true);
+        Assert.NotNull(f.Screen.Care.Data);
+    }
+
+    [Fact]
+    public async Task Care_WithoutTheReportRight_AsksForNothing()
+    {
+        Fixture f = new(AdminPermissions.AuditRead, AdminPermissions.ChannelAccountManage);
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+        await f.Screen.SyncRightsAsync().ConfigureAwait(true);
+
+        Assert.False(f.Screen.Care.IsShown);
+        Assert.Empty(f.Session.CareReports.ReceivedCalls());
+        Assert.False(OverviewScreen.CanOpen(new PermissionSet([AdminPermissions.ReportRead]).Has));
+    }
+
+    [Fact]
+    public async Task Activity_IsAskedForAfterTheSourcesOfTheVerdict()
+    {
+        Fixture f = new();
+        TaskCompletionSource<StorageLevelSnapshot> level = new();
+        _ = f.Session.Storage.GetStorageLevelAsync(Arg.Any<CancellationToken>()).Returns(level.Task);
+        List<AuditAction> asked = [];
+        f.Audit = filter =>
+        {
+            asked.Add(filter.Action);
+            return (OpStatus.Ok, [], false);
+        };
+
+        Task load = f.Screen.LoadAsync();
+
+        Assert.DoesNotContain(AuditAction.None, asked);
+        level.SetResult(new StorageLevelSnapshot(OpStatus.Ok, 0, 0));
+        await load.ConfigureAwait(true);
+        Assert.Equal(AuditAction.None, asked[^1]);
+    }
+
+    [Fact]
+    public async Task Requests_OpenAndNotOverdue_AreCountedApart_AndAreNoTrouble()
+    {
+        Fixture f = new();
+        f.SetRequests(
+            Request(DataSubjectRequestStatus.Queued),
+            Request(DataSubjectRequestStatus.Running),
+            Request(DataSubjectRequestStatus.Running, overdue: true),
+            Request(DataSubjectRequestStatus.Completed));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal("2", f.Screen.Requests.Data!.Pending.Text);
+        Assert.Equal("Overview_Item_Overdue", Assert.Single(f.Screen.Attention).TextKey);
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.ChannelAccountManage + " " + AdminPermissions.AuditRead, "Overview_InOrder_Both")]
+    [InlineData(AdminPermissions.ChannelAccountManage, "Overview_InOrder_Channels")]
+    [InlineData(AdminPermissions.AuditRead, "Overview_InOrder_System")]
+    public async Task InOrder_NamesOnlyWhatWasChecked(string permissions, string key)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        Fixture f = new(permissions.Split(' '));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
+        Assert.Equal(key, f.Screen.InOrderKey);
+    }
+
+    [Fact]
+    public async Task Channels_DegradedForAShortTime_AreCountedApartFromTheTroubles()
+    {
+        Fixture f = new();
+        _ = f.Omni.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListChannelAccountsOutcome(
+            OpStatus.Ok,
+            [
+                ChannelTestSupport.Account("a", ChannelAccountState.Degraded) with { DownSinceUnixMs = s_now.AddMinutes(-2).ToUnixTimeMilliseconds() },
+                ChannelTestSupport.Account("b", ChannelAccountState.Degraded) with { DownSinceUnixMs = s_now.AddMinutes(-20).ToUnixTimeMilliseconds() },
+            ],
+            true)));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, f.Screen.ChannelFigures!.DegradedForShort);
+    }
+
+    [Theory]
+    [InlineData("*", true, true)]
+    [InlineData(AdminPermissions.ChannelAccountManage, true, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage + " " + AdminPermissions.MemberRead, true, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage + " " + AdminPermissions.MemberCreate, true, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage + " " + AdminPermissions.MemberRead + " " + AdminPermissions.MemberCreate, true, true)]
+    [InlineData(AdminPermissions.MemberRead + " " + AdminPermissions.MemberCreate + " " + AdminPermissions.AuditRead, false, true)]
+    public async Task FirstDay_OffersEachStepByItsRight(string permissions, bool start, bool employees)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        Fixture f = new(permissions.Split(' '));
+        f.SetMembers(Member(MemberStatus.Active));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        // The block is for whoever can see that there is no channel account; its second step needs the right to add.
+        Assert.Equal(start, f.Screen.ShowsStart);
+        Assert.Equal(employees, f.Screen.OffersAddEmployees);
+    }
+
+    [Fact]
+    public async Task FirstDay_AStepThatIsDone_GoesAway()
+    {
+        Fixture f = new();
+        f.SetMembers(Member(MemberStatus.Active), Member(MemberStatus.Invited, lastSeen: 0));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.True(f.Screen.ShowsStart);
+        Assert.False(f.Screen.OffersAddEmployees);
+        f.SetAccounts(ChannelAccountState.Active);
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+        Assert.False(f.Screen.ShowsStart);
     }
 }

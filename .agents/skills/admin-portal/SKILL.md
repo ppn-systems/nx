@@ -56,6 +56,8 @@ description: >-
 
 - Keys go into both `wasm/Nx.Web/Resources/Strings.resx` and `Strings.en.resx`; Razor holds no visible literal. `LocalizationParityTests` checks both files and every key used in Razor.
 - The portal loads all globalization data; do not switch that off.
+- A page of the menu has its menu word as title. The words are a shop's words, not the product's: the areas are Overview, Customers, People, Channels, Company and Log.
+- The overview shows no contact, message or phone number, its green line claims only what was checked, and its customer figures are no part of that verdict.
 - Components, tokens, breakpoints and the steps for a new page are in `wasm/Nx.Web/README.md`. Keep the element ids and `act-*` classes the smoke script uses.
 
 ## Build, run, test

@@ -24,7 +24,7 @@ public sealed record NavItem(string Href, string LabelKey)
             && AdminPermissions.AccessNodes.Any(node => node is not (AdminPermissions.ConversationRead or AdminPermissions.StaffRecordRead) && can(node));
     }
 
-    /// <summary>Returns the entries the signed-in member may see, in display order.</summary>
+    /// <summary>Returns the entries the signed-in member may see. The first is where the member lands; the menu orders them by area.</summary>
     public static NavItem[] For(Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(can);
