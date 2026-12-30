@@ -26,23 +26,17 @@ public static class ReleaseDecision
         : architecture == Architecture.Arm64 ? ["win-arm64", "win-x64"]
         : ["win-x64"];
 
-    /// <summary>The Windows archive, or the installer, for <paramref name="architecture"/> (<see cref="WindowsTargets"/>).</summary>
+    /// <summary>The Windows archive for <paramref name="architecture"/> (<see cref="WindowsTargets"/>).</summary>
     /// <remarks>
-    /// A 32-bit program is never given an installer, whatever the manifest offers: that installer would run a
-    /// kernel32.dll lying beside it, so it only ever comes from the MSI, into a folder administrators alone write.
+    /// Never an installer: a program a person or an app downloads could load a library lying beside it, so the
+    /// installer only comes from the MSI or from inside an archive, into a folder administrators alone write.
     /// </remarks>
-    public static ReleaseArtifactEntry? SelectWindowsArtifact(ReleaseChannelManifest manifest, Architecture architecture, bool installer)
+    public static ReleaseArtifactEntry? SelectWindowsArtifact(ReleaseChannelManifest manifest, Architecture architecture)
     {
         ArgumentNullException.ThrowIfNull(manifest);
-        if (installer && architecture == Architecture.X86)
-        {
-            return null;
-        }
-
-        string suffix = installer ? "-install" : string.Empty;
         foreach (string target in WindowsTargets(architecture))
         {
-            if (manifest.Artifacts.TryGetValue(target + suffix, out ReleaseArtifactEntry? artifact))
+            if (manifest.Artifacts.TryGetValue(target, out ReleaseArtifactEntry? artifact))
             {
                 return artifact;
             }

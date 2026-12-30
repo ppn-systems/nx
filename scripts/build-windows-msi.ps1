@@ -5,9 +5,12 @@
     [Parameter(Mandatory = $true)]
     [string]$Version,
 
-    # The published <Brand>-Install.exe, the one file the MSI places.
+    # The published <Brand>-Install.exe of each architecture. The MSI holds both and places the one Windows can run.
     [Parameter(Mandatory = $true)]
-    [string]$InstallerExe,
+    [string]$InstallerX64,
+
+    [Parameter(Mandatory = $true)]
+    [string]$InstallerX86,
 
     [Parameter(Mandatory = $true)]
     [string]$OutputMsi
@@ -113,7 +116,8 @@ if (-not (Test-Path $iconPath)) {
     throw "Brand icon not found at $iconPath"
 }
 
-$installerPath = (Resolve-Path $InstallerExe).Path
+$installerX64Path = (Resolve-Path $InstallerX64).Path
+$installerX86Path = (Resolve-Path $InstallerX86).Path
 $installerName = "$assemblyName-Install.exe"
 
 $cleanVersion = $Version.Trim().TrimStart('v', 'V')
@@ -125,14 +129,21 @@ if ($parts.Count -ge 4 -and [int]$parts[3] -gt 0) {
     $msiVersion = "$msiVersion.$($parts[3])"
 }
 
-# Deterministic UpgradeCode GUID per brand so upgrades cleanly replace prior MSI installations.
-$seedBytes = [System.Text.Encoding]::UTF8.GetBytes("ppn-systems.nx.msi.$normalizedBrand")
-$hash = [System.Security.Cryptography.SHA256]::HashData($seedBytes)
-$guidBytes = New-Object byte[] 16
-[Array]::Copy($hash, 0, $guidBytes, 0, 16)
-$guidBytes[6] = ($guidBytes[6] -band 0x0F) -bor 0x40
-$guidBytes[8] = ($guidBytes[8] -band 0x3F) -bor 0x80
-$upgradeCode = ([Guid]::new($guidBytes)).ToString("D").ToUpperInvariant()
+# A GUID that is the same on every build.
+function Get-SeededGuid {
+    param([string]$Seed)
+    $hash = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($Seed))
+    $guidBytes = New-Object byte[] 16
+    [Array]::Copy($hash, 0, $guidBytes, 0, 16)
+    $guidBytes[6] = ($guidBytes[6] -band 0x0F) -bor 0x40
+    $guidBytes[8] = ($guidBytes[8] -band 0x3F) -bor 0x80
+    return ([Guid]::new($guidBytes)).ToString("D").ToUpperInvariant()
+}
+
+# Per brand: the UpgradeCode, so that upgrades cleanly replace prior MSI installations, and the two components.
+$upgradeCode = Get-SeededGuid "ppn-systems.nx.msi.$normalizedBrand"
+$installerX64Guid = Get-SeededGuid "ppn-systems.nx.msi.$normalizedBrand.setup-x64"
+$installerX86Guid = Get-SeededGuid "ppn-systems.nx.msi.$normalizedBrand.setup-x86"
 
 $outputParent = Split-Path -Parent $OutputMsi
 if (-not [string]::IsNullOrWhiteSpace($outputParent)) {
@@ -164,7 +175,7 @@ if (-not ($extList -match 'WixToolset\.UI\.wixext')) {
 
 $wxsPath = Join-Path $repoRoot "installer\msi\Package.wxs"
 try {
-    wix build $wxsPath -arch x64 `
+    wix build $wxsPath -arch x86 `
         -ext WixToolset.UI.wixext `
         -d DisplayName="$displayName" `
         -d Manufacturer="$manufacturer" `
@@ -174,7 +185,10 @@ try {
         -d AssemblyName="$assemblyName" `
         -d InstallerName="$installerName" `
         -d IconPath="$iconPath" `
-        -d InstallerPath="$installerPath" `
+        -d InstallerX64Path="$installerX64Path" `
+        -d InstallerX86Path="$installerX86Path" `
+        -d InstallerX64Guid="$installerX64Guid" `
+        -d InstallerX86Guid="$installerX86Guid" `
         -d LicenseRtfPath="$licenseRtfPath" `
         -d DialogBitmapPath="$dialogBitmapPath" `
         -d BannerBitmapPath="$bannerBitmapPath" `

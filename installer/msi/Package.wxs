@@ -1,17 +1,34 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <!-- The MSI places the installer and nothing else; the installer installs the app. -->
+  <!-- The MSI places the installer and nothing else; the installer installs the app. One 32-bit package holds both
+       installers: VersionNT64 places the 64-bit one, its absence the 32-bit one, under the same name. It stays
+       undefined where Windows on ARM cannot run x64 programs. -->
   <Package Name="$(var.DisplayName)"
            Manufacturer="$(var.Manufacturer)"
            Version="$(var.MsiVersion)"
            UpgradeCode="$(var.UpgradeCode)"
            Scope="perMachine"
            InstallerVersion="500"
+           Codepage="65001"
            Compressed="yes">
-    <!-- The earlier product is removed after the new one is in place: what both hold, the installer, stays on disk. -->
+    <!-- The earlier product is removed before the new one is placed: a computer that changed sides holds the same file
+         as another component, and a removal after placing would take the new file with it. -->
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
                   AllowSameVersionUpgrades="yes"
-                  Schedule="afterInstallExecute" />
+                  Schedule="afterInstallInitialize" />
+    <!-- Always places the file, although the one the removal takes away has the same version. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <!-- Windows 10 version 1607, the floor of the installer (WindowsFloor). VersionNT and WindowsBuild stop at 603 and
+         9600 on later Windows, so the registry says which it is. Install only: what is installed is repaired and
+         removed. The message box of Windows Installer holds six lines and cuts the rest: no blank line between the
+         two languages. -->
+    <Property Id="CURRENTBUILDNUMBER" Secure="yes">
+      <RegistrySearch Id="CurrentBuildNumber" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR CURRENTBUILDNUMBER &gt;= 14393"
+            Message="Máy này dùng Windows quá cũ nên không cài được [ProductName]. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.&#13;&#10;This computer's Windows is too old for [ProductName]. Windows 10 version 1607 or later is needed. Update Windows or use another computer." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="BrandIcon.ico" SourceFile="$(var.IconPath)" />
@@ -23,7 +40,7 @@
     <WixVariable Id="WixUIDialogBmp" Value="$(var.DialogBitmapPath)" />
     <WixVariable Id="WixUIBannerBmp" Value="$(var.BannerBitmapPath)" />
 
-    <StandardDirectory Id="ProgramFiles6432Folder">
+    <StandardDirectory Id="ProgramFilesFolder">
       <Directory Id="SETUPFOLDER" Name="$(var.AssemblyName) Setup" />
     </StandardDirectory>
 
@@ -46,8 +63,18 @@
 
   <Fragment>
     <ComponentGroup Id="Installer" Directory="SETUPFOLDER">
-      <Component>
-        <File Source="$(var.InstallerPath)" Name="$(var.InstallerName)" KeyPath="yes" />
+      <!-- Two components for one path: each needs its own fixed GUID, or Windows Installer takes them for one. -->
+      <Component Id="InstallerX64" Guid="$(var.InstallerX64Guid)" Condition="VersionNT64">
+        <File Id="InstallerX64" Source="$(var.InstallerX64Path)" Name="$(var.InstallerName)" KeyPath="yes" />
+        <!-- Tells the installer which product of the UpgradeCode placed it, so that it removes only earlier ones. -->
+        <RegistryValue Root="HKLM"
+                       Key="Software\PPNSystems\$(var.BrandSlug)\Setup"
+                       Name="ProductCode"
+                       Type="string"
+                       Value="[ProductCode]" />
+      </Component>
+      <Component Id="InstallerX86" Guid="$(var.InstallerX86Guid)" Condition="NOT VersionNT64">
+        <File Id="InstallerX86" Source="$(var.InstallerX86Path)" Name="$(var.InstallerName)" KeyPath="yes" />
         <!-- Tells the installer which product of the UpgradeCode placed it, so that it removes only earlier ones. -->
         <RegistryValue Root="HKLM"
                        Key="Software\PPNSystems\$(var.BrandSlug)\Setup"

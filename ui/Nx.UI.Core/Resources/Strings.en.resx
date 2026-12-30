@@ -3153,6 +3153,9 @@
   <data name="SettingsUpdateFailedFormat" xml:space="preserve">
     <value>Update failed: {0}</value>
   </data>
+  <data name="SettingsUpdateSetupMissing" xml:space="preserve">
+    <value>The setup file is missing. Install again from the MSI file.</value>
+  </data>
   <data name="UpdateBannerAvailableFormat" xml:space="preserve">
     <value>Version {0} is available</value>
   </data>
