@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using NSubstitute;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -642,4 +643,354 @@ public sealed partial class CustomerListViewModelTests
             Assert.Equal(this._loc.Get("PipelineNameTaken"), mine.Notice);
         },
         s_owner);
+
+    [Fact]
+    public Task AReconnect_ReadsThePipelinesAgain_AndKeepsTheirOrder() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        this._care.Others.Add(Warranty() with { PipelineId = Guid.CreateVersion7(), Name = "Đại lý", SortOrder = 2 });
+        this._care.Others.Add(Warranty());
+
+        this.Reconnect();
+
+        await UntilAsync(() => vm.Customers.Chooser.Choices.Count(static c => c.PipelineId != Guid.Empty) == 3).ConfigureAwait(true);
+        Assert.Equal(
+            ["Bán hàng", "Bảo hành", "Đại lý"],
+            vm.Customers.Chooser.Choices.Where(static c => c.PipelineId != Guid.Empty).Select(c => c.AccessibleName.Split(':')[0]));
+    });
+
+    [Fact]
+    public Task ARefusedReadOfThePipelines_IsReadAgainOnAReconnect()
+    {
+        this._care.PipelinesStatus = OpStatus.Unavailable;
+        return this.RunAsync(async vm =>
+        {
+            this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+            Enter(vm);
+            this._care.PipelinesStatus = OpStatus.Ok;
+
+            this.Reconnect();
+
+            await UntilAsync(() => vm.Customers.Columns.Count == 2).ConfigureAwait(true);
+        });
+    }
+
+    [Fact]
+    public Task APipelineArchivedElsewhere_MakesTheRowsAndTheInboxReadAgain()
+    {
+        this._inboxStage = s_received;
+        this.Ship(Warranty());
+        return this.RunAsync(async vm =>
+        {
+            this.Board(("Lan", ChannelVmFixture.Contact, s_received));
+            Enter(vm);
+            vm.Customers.ChoosePipelineCommand.Execute(Choice(vm, s_warranty));
+            int rows = this._care.Requests.Count;
+            this._session.ClearReceivedCalls();
+
+            this._care.Others[0] = Warranty(archived: true);
+            this._care.PushPipelines();
+            this._time.Advance(TimeSpan.FromSeconds(2));
+
+            await UntilAsync(() => this._care.Requests.Count > rows
+                && this._session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == "LoadRoomsAsync")).ConfigureAwait(true);
+        });
+    }
+
+    [Fact]
+    public Task AStepOfAPipelineNotListedYet_ReachesTheCareCardAfterOneRead() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New), ("Minh", s_minh, s_received));
+        this._care.Deals.Add(Deal(s_minh) with { StageId = s_received });
+        this._care.Others.Add(Warranty());
+        Enter(vm);
+        vm.Customers.ShowListCommand.Execute(null);
+
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+
+        await UntilAsync(() => vm.CustomerCare.Steps.Any(static s => s.IsCurrent && s.Name == "Tiếp nhận")).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AnAnswerForThePipelineLeft_IsDropped() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        this._care.Page = (request, _) => new(
+            OpStatus.Ok,
+            request.PipelineId == s_warranty || request.StageId == s_received
+                ? []
+                : [.. this._care.Customers.Where(c => c.Deal!.StageId == request.StageId || request.StageId == Guid.Empty)],
+            null);
+        TaskCompletionSource hold = new();
+        this._care.HoldList = hold;
+        Enter(vm);
+
+        vm.Customers.ChoosePipelineCommand.Execute(Choice(vm, s_warranty));
+        hold.SetResult();
+        await Task.Delay(20).ConfigureAwait(true);
+
+        Assert.All(vm.Customers.Columns, static c => Assert.Empty(c.Rows));
+        Assert.Equal(["Tiếp nhận", "Đang sửa"], vm.Customers.Columns.Select(static c => c.Name));
+    });
+
+    [Fact]
+    public Task ACustomerAColleagueMovesIn_AppearsWithItsName() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        CustomerListEntry moved = Entry("Hà", s_gone);
+        this._care.Customers.Add(moved);
+
+        this._care.PushDeal(moved.Deal! with { Version = 2 });
+        this._time.Advance(TimeSpan.FromSeconds(2));
+
+        await UntilAsync(() => vm.Customers.Columns.SelectMany(static c => c.Rows).Any(static r => r.Name == "Hà")).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheChooserCountsAndTheOverdueLine_FollowACustomerHandedOverElsewhere() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        this._care.Totals = new(OpStatus.Ok, 1, 0, 0, 0, []);
+        this._care.PipelineTotals[FakeCustomerCareClient.Sales] = new(OpStatus.Ok, 1, 0, 0, 0, [new(FakeCustomerCareClient.New, 1, 0)]);
+        this._care.PipelineTotals[s_warranty] = new(OpStatus.Ok, 0, 0, 0, 0, []);
+        Enter(vm);
+
+        this._care.Totals = new(OpStatus.Ok, 2, 1, 0, 0, [new(FakeCustomerCareClient.New, 1, 0), new(s_received, 1, 0)]);
+        this._care.PipelineTotals[s_warranty] = new(OpStatus.Ok, 1, 1, 0, 0, []);
+        this._care.PushDeal(Deal(s_gone) with { StageId = s_received });
+        this._time.Advance(TimeSpan.FromSeconds(2));
+        await UntilAsync(() => Choice(vm, s_warranty).CountText == "1").ConfigureAwait(true);
+
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
+
+        Assert.Equal(this._loc.Format("CustomerElsewhereFormat", 1), vm.Customers.NoStepText);
+    });
+
+    [Fact]
+    public Task AClosingColumn_ReadsTheNextPageByDeal() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        CustomerListEntry first = Closed("Lan", ChannelVmFixture.Contact, DealOutcome.Won, day: 1);
+        CustomerListEntry second = Closed("Lan", ChannelVmFixture.Contact, DealOutcome.Won, day: 2);
+        CustomerClosedKey key = new(first.Deal!.DealId, 1);
+        this._care.ClosedPage = (request, after) => request.Outcome != DealOutcome.Won
+            ? new(OpStatus.Ok, [], null)
+            : after is null ? new(OpStatus.Ok, [first], key) : new(OpStatus.Ok, [second], null);
+        Enter(vm);
+        await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
+
+        await vm.Customers.LoadMoreCommand.ExecuteAsync(Won(vm)).ConfigureAwait(true);
+
+        Assert.Equal(2, Won(vm).Cards.Count);
+        Assert.Contains(this._care.ClosedRequests, r => r.After == key);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ADealAColleagueCloses_IsReadIntoItsColumn_AndAMergeAddsNone(bool mine) => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        if (vm.Customers.IsMineOnly != mine)
+        {
+            vm.Customers.IsMineOnly = mine;
+        }
+
+        await UntilAsync(() => this._care.ClosedRequests.Count >= 2).ConfigureAwait(true);
+        CustomerListEntry merged = Closed("Hà", s_gone, DealOutcome.Lost, day: 0);
+        this._care.PushDeal(merged.Deal! with { LostReason = DealLostReason.Merged, Version = 3 });
+        CustomerListEntry won = Closed("Minh", s_minh, DealOutcome.Won, day: 0);
+        this._care.Won.Add(won);
+        this._care.PushDeal(won.Deal! with { Version = 3 });
+        this._time.Advance(TimeSpan.FromSeconds(2));
+
+        await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
+        Assert.Empty(Lost(vm).Cards);
+        Assert.All(this._care.ClosedRequests.TakeLast(1), r => Assert.Equal(mine, r.Request.Mine));
+    });
+
+    [Fact]
+    public Task WithheldConversations_KeepNoClosedCardAndNoDialog() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        this._care.Won.Add(Closed("Lan", ChannelVmFixture.Contact, DealOutcome.Won, day: 1));
+        Enter(vm);
+        await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
+        vm.Customers.CloseCardCommand.Execute(Close(vm, DealOutcome.Won));
+        CustomerClosedColumnViewModel column = Won(vm);
+        this._care.Won.Clear();
+
+        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+
+        Assert.Empty(column.Cards);
+        Assert.False(vm.Customers.Closing.IsOpen);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task NotNow_WritesTheTask_AlsoWithAnOpenOneAndWithoutAConversation(bool openTask) => this.RunAsync(async vm =>
+    {
+        CustomerListEntry entry = Entry("Hà", s_gone, due: openTask ? s_now.AddHours(1) : null) with { ConversationId = Guid.Empty };
+        this._care.Customers.Clear();
+        this._care.Customers.Add(entry);
+        this._care.Deals.Add(entry.Deal!);
+        Enter(vm);
+        vm.Customers.CloseCardCommand.Execute(Close(vm, DealOutcome.Lost));
+        await vm.Customers.Closing.LoseCommand
+            .ExecuteAsync(vm.Customers.Closing.Reasons.Single(static r => r.Value is DealLostReason.NotNow))
+            .ConfigureAwait(true);
+
+        await vm.Customers.Closing.TaskForm.SaveOwnCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Contains($"set contact {s_gone}", this._care.Calls);
+        Assert.InRange((this._care.Draft!.DueAtUtc - s_now).TotalDays, 29, 31);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Reopening_SendsOneWrite_AlsoWhenThePipelineWasArchived(bool archived) => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty(archived: archived));
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        CustomerListEntry won = Closed("Hà", s_gone, DealOutcome.Won, day: 1);
+        won = won with { Deal = won.Deal! with { StageId = s_received } };
+        this._care.Won.Add(won);
+        // The server puts a deal of an archived pipeline on the first step of the default one.
+        this._care.Deals.Add(won.Deal! with { StageId = archived ? FakeCustomerCareClient.New : s_received });
+        Enter(vm);
+        await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
+        CustomerDealCardViewModel card = Won(vm).Cards[0];
+
+        await vm.Customers.ReopenCardCommand
+            .ExecuteAsync(new CustomerReopen(card, archived ? FakeCustomerCareClient.Quoting : Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Contains($"reopen {won.Deal!.Version}", this._care.Calls);
+        Assert.DoesNotContain(this._care.Calls, static c => c.StartsWith("move", StringComparison.Ordinal));
+        if (archived)
+        {
+            Assert.Contains("Bán hàng", vm.Customers.Notice, StringComparison.Ordinal);
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task StartingCare_OpensInTheChosenPipeline_AndSaysWhenItWasArchivedMeanwhile(bool archived) => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        vm.Customers.ShowListCommand.Execute(null);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+        await UntilAsync(() => vm.CustomerCare.OffersOpenDeal).ConfigureAwait(true);
+        vm.CustomerCare.ChooseOpenPipelineCommand.Execute(vm.CustomerCare.OpenTargets.Single(static t => t.PipelineId == s_warranty));
+        if (archived)
+        {
+            this._care.Refusal = OpStatus.NotFound;
+            this._care.Others[0] = Warranty(archived: true);
+        }
+
+        await vm.CustomerCare.OpenNewDealCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Contains(this._care.Calls, static c => c.EndsWith($" in {s_warranty}", StringComparison.Ordinal));
+        if (archived)
+        {
+            await UntilAsync(() => vm.CustomerCare.Notice == this._loc.Get("CarePipelineGone")).ConfigureAwait(true);
+        }
+    });
+
+    [Fact]
+    public Task AReader_GetsNoMoveToAnotherPipeline_OnTheCareCard() => this.RunAsync(
+        async vm =>
+        {
+            this.Ship(Warranty());
+            this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New), ("Minh", s_minh, FakeCustomerCareClient.New));
+            this._care.Deals.Add(Deal(s_minh));
+            Enter(vm);
+            vm.Customers.ShowListCommand.Execute(null);
+            vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+            await UntilAsync(() => vm.CustomerCare.HasOpenDeal).ConfigureAwait(true);
+
+            Assert.False(vm.CustomerCare.CanChangePipeline);
+            Assert.Empty(vm.CustomerCare.PipelineTargets);
+            Assert.Empty(vm.CustomerCare.OpenTargets);
+        },
+        [OmnichannelPermissions.Read]);
+
+    [Fact]
+    public Task APipelineNotUsable_IsNotOfferedAsATarget() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty(canUse: false));
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New), ("Minh", s_minh, FakeCustomerCareClient.New));
+        this._care.Deals.Add(Deal(s_minh));
+        Enter(vm);
+        vm.Customers.ShowListCommand.Execute(null);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+        await UntilAsync(() => vm.CustomerCare.HasOpenDeal).ConfigureAwait(true);
+
+        Assert.Empty(vm.CustomerCare.PipelineTargets);
+    });
+
+    [Fact]
+    public Task AManagersNewPipeline_IsMadeForThemself_AndItsNameAndOrderAreKept() => this.RunAsync(
+        async vm =>
+        {
+            this.Ship(Warranty(ChannelSessionFixture.Me));
+            this.Ship(Warranty(ChannelSessionFixture.Me) with { PipelineId = s_gone, Name = "Khách quen", SortOrder = 2, Stages = [] });
+            Enter(vm);
+            CustomerPipelinesViewModel mine = vm.Customers.Pipelines;
+            mine.OpenCommand.Execute(null);
+
+            await mine.ReorderAsync(mine.Items[1], 0).ConfigureAwait(true);
+            Assert.Equal($"order pipelines {s_gone} {s_warranty}", this._care.Shapes[^1]);
+
+            this._care.ShapeAnswers.Enqueue(OpStatus.Conflict);
+            mine.NewName = "Bán hàng";
+            await mine.AddCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(this._loc.Get("PipelineNameTaken"), mine.Notice);
+        },
+        [.. s_owner, OmnichannelPermissions.Assign]);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ArchivingAStepWithAHiddenCustomer_NamesTheManager_AndChangesNothing(bool afterATarget) => this.RunAsync(
+        async vm =>
+        {
+            this.Ship(Warranty(ChannelSessionFixture.Me));
+            Enter(vm);
+            CustomerPipelinesViewModel mine = vm.Customers.Pipelines;
+            mine.OpenCommand.Execute(null);
+            mine.EditCommand.Execute(mine.Items[0]);
+            this._care.ShapeAnswers.Enqueue(afterATarget ? OpStatus.Conflict : OpStatus.Forbidden);
+
+            await mine.ArchiveStepCommand.ExecuteAsync(mine.Steps[0]).ConfigureAwait(true);
+            if (afterATarget)
+            {
+                this._care.ShapeAnswers.Enqueue(OpStatus.Forbidden);
+                await mine.ConfirmArchiveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal($"archive stage {s_received} True {s_repairing}", this._care.Shapes[^1]);
+            }
+
+            Assert.Equal(this._loc.Get("PipelineHiddenCustomer"), mine.Notice);
+            Assert.False(mine.IsAsking);
+            Assert.Equal(["Tiếp nhận", "Đang sửa"], mine.Steps.Select(static l => l.Name));
+        },
+        s_owner);
+
+    private void Reconnect()
+    {
+        ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this._session;
+        connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
+        connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+    }
 }
