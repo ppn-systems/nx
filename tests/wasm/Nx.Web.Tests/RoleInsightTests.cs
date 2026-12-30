@@ -20,7 +20,7 @@ using Xunit;
 
 namespace Nx.Web.Tests;
 
-/// <summary>Member counts, read view, comparison, copy and the guarded editor of the roles page.</summary>
+/// <summary>Member counts, comparison, copy and the guarded editor of the roles page.</summary>
 public sealed class RoleInsightTests
 {
     private static readonly Guid s_self = Guid.CreateVersion7();
@@ -51,7 +51,6 @@ public sealed class RoleInsightTests
         Assert.Equal(1, screen.MemberCount("base"));
         Assert.Equal(1, screen.MemberCount("lead"));
         Assert.Equal(0, screen.MemberCount("owner"));
-        Assert.Equal(3, screen.PermissionCount(screen.Roles[2]));
         _ = await members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
 
@@ -141,16 +140,15 @@ public sealed class RoleInsightTests
     }
 
     [Fact]
-    public async Task View_OpensForASystemRole()
+    public async Task ASystemRole_IsFoundForReading_AndOffersNoChange()
     {
         RolesScreen screen = await LoadAsync(Members(Member(s_self, "peer")), s_admin);
 
-        screen.OpenView(screen.Roles[0]);
+        OrganizationRoleDefinitionWire owner = screen.Role("owner")!;
 
-        Assert.Equal("owner", screen.Viewed?.Slug);
-        Assert.True(screen.HasOpenDialog);
-        screen.CloseView();
-        Assert.Null(screen.Viewed);
+        Assert.False(screen.CanEdit(owner));
+        Assert.Null(screen.Role("gone"));
+        Assert.Null(screen.Draft);
     }
 
     [Fact]
@@ -189,7 +187,7 @@ public sealed class RoleInsightTests
         Assert.False(draft.IsEdit);
         Assert.Equal(string.Empty, draft.Slug);
         Assert.Equal(string.Empty, draft.DisplayName);
-        Assert.Equal((short)50, draft.Priority);
+        Assert.Equal((short)10, draft.Priority);
         Assert.Empty(draft.Inherits);
         Assert.Equal(["chat.message.post", "organization.role.manage"], draft.Permissions.Order(StringComparer.Ordinal));
         Assert.Equal(["compliance.oversee.read"], draft.Omitted.Where(static o => o.ReasonKey == "Roles_Omitted_Explicit").Select(static o => o.Node));
@@ -201,13 +199,13 @@ public sealed class RoleInsightTests
     }
 
     [Fact]
-    public async Task Copy_LeavesOutWhatTheMemberDoesNotHoldAndRanksBelowThem()
+    public async Task Copy_LeavesOutWhatTheMemberDoesNotHold_AndTakesNoRankOfTheSource()
     {
         RolesScreen screen = await LoadAsync(Members(Member(s_self, "peer")), [.. s_admin.Where(static p => p != "chat.message.post")]);
 
         screen.OpenCopy(screen.Roles[3]);
 
-        Assert.Equal((short)209, screen.Draft!.Priority);
+        Assert.Equal((short)10, screen.Draft!.Priority);
         Assert.Empty(screen.Draft.Permissions);
         Assert.Equal(
             [new OmittedGrant("chat.message.pin", "Roles_Omitted_NotHeld")],

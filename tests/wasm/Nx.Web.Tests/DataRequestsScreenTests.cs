@@ -48,6 +48,25 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task Shown_PutsTheOverdueFirst_AndARowStaysOpenAcrossReads()
+    {
+        DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
+        DataSubjectRequestSnapshot late = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.FromDays(-20), overdue: true);
+        DataSubjectRequestSnapshot oldest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromDays(-30));
+        (_, DataRequestsScreen screen) = NewScreen(newest, late, oldest);
+        await screen.LoadAsync();
+
+        screen.Toggle(late.RequestId);
+        await screen.RefreshAsync();
+
+        Assert.Equal([late.RequestId, newest.RequestId, oldest.RequestId], [.. screen.Shown.Select(static i => i.RequestId)]);
+        Assert.True(screen.IsOpen(late.RequestId));
+        Assert.False(screen.IsOpen(newest.RequestId));
+        screen.Toggle(late.RequestId);
+        Assert.False(screen.IsOpen(late.RequestId));
+    }
+
+    [Fact]
     public async Task List_RendersQueue_NewestFirst_WithOverdueBadge()
     {
         DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);

@@ -54,6 +54,7 @@ description: >-
 
 ## Strings and design
 
+- Roles: hiding the code and the rank must never change them. The rank of a present role changes only when the answer to "manages other accounts" or the number under "Nâng cao" changed, never on the portal's own initiative, and `compliance.oversee.read` is never ticked by a copy, a group or a start role.
 - Keys go into both `wasm/Nx.Web/Resources/Strings.resx` and `Strings.en.resx`; Razor holds no visible literal. `LocalizationParityTests` checks both files and every key used in Razor.
 - The portal loads all globalization data; do not switch that off.
 - A page of the menu has its menu word as title. The words are a shop's words, not the product's: the areas are Overview, Customers, People, Channels, Company and Log.

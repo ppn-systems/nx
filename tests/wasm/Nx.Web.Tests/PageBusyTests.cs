@@ -65,7 +65,12 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Members)] = static (page, _) => Field<MembersScreen>(page, "_screen").Provision.Open(),
         [typeof(Proxies)] = static (page, _) => Field<EgressProxiesScreen>(page, "_screen").OpenCreate(),
         [typeof(QuickReplies)] = static (page, _) => Field<QuickRepliesScreen>(page, "_screen").OpenCreate(),
-        [typeof(Roles)] = static (page, _) => Field<RolesScreen>(page, "_screen").OpenCreate(),
+        [typeof(RoleSheet)] = static (page, _) =>
+        {
+            Field<RolesScreen>(page, "_screen").OpenCreate();
+            Field<RolesScreen>(page, "_screen").SetName("Ca toi");
+        },
+        [typeof(Roles)] = static (page, _) => Field<RolesScreen>(page, "_screen").RequestDelete(new OrganizationRoleDefinitionWire { Slug = "ca-toi" }),
         [typeof(Rooms)] = static (page, _) => Field<RoomsScreen>(page, "_screen").Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, "Phong")),
         [typeof(Sessions)] = static (page, _) => Field<SessionsScreen>(page, "_screen").RequestRevoke(new DeviceSessionSnapshot(s_id, "Phone", 1, 2, false)),
         [typeof(Settings)] = static (page, _) => SetField(page, "_name", "Truong moi"),

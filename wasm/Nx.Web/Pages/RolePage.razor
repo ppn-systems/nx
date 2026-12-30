@@ -1,0 +1,12 @@
+@page "/roles/new"
+@page "/roles/new/{From}"
+@page "/roles/role/{Slug}"
+
+@* A component per address: moving from one role to another starts with nothing of the last one. *@
+<RoleSheet @key="(Slug, From)" Slug="@Slug" From="@From" />
+
+@code {
+    [Parameter] public string? Slug { get; set; }
+
+    [Parameter] public string? From { get; set; }
+}

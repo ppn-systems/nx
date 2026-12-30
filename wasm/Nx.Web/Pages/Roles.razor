@@ -1,6 +1,7 @@
 @page "/roles"
 @inherits ReconnectingPage
 @inject ToastService Toasts
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 
 <div class="page-header">
@@ -8,7 +9,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="roles-new" class="btn btn--primary btn--add" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
+            <button id="roles-new" class="btn btn--primary btn--add" type="button" @onclick="() => Nav.NavigateTo(RoleAddresses.New)">@L["Roles_New"]</button>
         </div>
     }
 </div>
@@ -44,40 +45,37 @@ else
         <table class="grid" id="roles-table">
             <thead>
                 <tr>
-                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th class="cell-num">@L["Roles_Priority"]</th>
+                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Col_Purpose"]</th>
                     @if (_screen.HasMemberCounts)
                     {
                         <th class="cell-num">@L["Roles_Members"]</th>
                     }
-                    <th class="cell-num">@L["Roles_PermissionCount"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                    <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var role in _screen.Roles)
                 {
-                    <tr @key="role.Slug">
-                        <td class="role-name cell-name">@RoleText.Name(L, role) @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
+                    <tr @key="role.Slug" data-role="@role.Slug">
+                        <td class="role-name cell-name"><a class="act-view" href="@RoleAddresses.Of(role.Slug)">@RoleText.Name(L, role)</a> @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
                             @if (_screen.LockedReasonKey(role) is { } locked)
                             {
                                 <span class="cell-sub">@L[locked]</span>
                             }
                         </td>
-                        <td class="role-slug cell-mono" data-label="@L["Roles_Slug"]">@role.Slug</td>
-                        <td class="cell-num" data-label="@L["Roles_Priority"]">@role.Priority</td>
+                        <td class="role-purpose" data-label="@L["Roles_Col_Purpose"]">@RoleText.Purpose(L, role, _screen.Roles)</td>
                         @if (_screen.MemberCount(role.Slug) is { } count)
                         {
                             <td class="cell-num role-members" data-label="@L["Roles_Members"]">@count</td>
                         }
-                        <td class="cell-num role-permissions" data-label="@L["Roles_PermissionCount"]">@_screen.PermissionCount(role)</td>
                         <td class="actions">
-                            <button type="button" class="btn btn--secondary btn--sm act-view" @onclick="() => _screen.OpenView(role)">@L["Roles_View"]</button>
                             @if (_screen.CanManage)
                             {
                                 <ActionMenu Id="@($"role-menu-{role.Slug}")" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Actions"].Value, RoleText.Name(L, role))">
-                                    <button type="button" class="menu__item act-copy" @onclick="() => _screen.OpenCopy(role)">@L["Roles_Copy"]</button>
+                                    <button type="button" class="menu__item act-copy" @onclick="() => Nav.NavigateTo(RoleAddresses.Copy(role.Slug))">@L["Roles_Copy"]</button>
                                     @if (_screen.CanEdit(role))
                                     {
-                                        <button type="button" class="menu__item act-edit" @onclick="() => _screen.OpenEdit(role)">@L["Common_Edit"]</button>
+                                        <button type="button" class="menu__item act-edit" @onclick="() => Nav.NavigateTo(RoleAddresses.Of(role.Slug))">@L["Common_Edit"]</button>
                                     }
                                     @if (_screen.CanDelete(role))
                                     {
@@ -94,10 +92,6 @@ else
                    IsEmpty="!_screen.IsLoading && _screen.Roles.Count == 0" EmptyText="@L["Roles_Empty"]" />
     </div>
 }
-
-@* A dialog is a child component: without Changed the page would keep showing what it showed before. *@
-<RoleViewDialog Screen="_screen" Changed="StateHasChanged" />
-<RoleEditorDialog Screen="_screen" Changed="StateHasChanged" />
 
 @if (_screen.PendingDeleteRole is { } pending)
 {
@@ -120,7 +114,7 @@ else
 
     protected override string BusyKey => "roles";
 
-    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null;
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.PendingDeleteSlug is not null;
 
     private async Task DeleteAsync()
     {

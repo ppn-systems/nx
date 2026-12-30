@@ -201,6 +201,7 @@ public sealed class DataRequestsScreen : IDisposable
     private readonly TimeProvider _time;
     private readonly SubjectProfiles _profiles;
     private readonly CancellationTokenSource _life = new();
+    private readonly HashSet<Guid> _open = [];
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
@@ -241,6 +242,21 @@ public sealed class DataRequestsScreen : IDisposable
 
     /// <summary>Gets the loaded requests, newest first.</summary>
     public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
+
+    /// <summary>The loaded requests as the page lists them: the overdue ones first, each part newest first.</summary>
+    public IReadOnlyList<DataSubjectRequestSnapshot> Shown => [.. _items.OrderByDescending(static i => i.IsOverdue)];
+
+    /// <summary>Returns whether the row of the request is open.</summary>
+    public bool IsOpen(Guid requestId) => _open.Contains(requestId);
+
+    /// <summary>Opens or closes the row of the request.</summary>
+    public void Toggle(Guid requestId)
+    {
+        if (!_open.Remove(requestId))
+        {
+            _ = _open.Add(requestId);
+        }
+    }
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }

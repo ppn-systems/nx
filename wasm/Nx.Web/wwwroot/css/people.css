@@ -44,3 +44,16 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 @media (forced-colors: active) {
     .avatar, .pick.is-selected { border: 1px solid CanvasText; }
 }
+
+/* The page of one role: groups of permissions that open, each with how much of it the role holds. */
+.perm-group > summary { padding: var(--space-2) 0; cursor: pointer; font-weight: 600; }
+.perm-group__count { margin-left: var(--space-2); color: var(--text-secondary); font-weight: 400; }
+
+/* The log and the requests for personal data: one search beside the filter button, and a row that opens. */
+.audit-filters .person-filter { max-width: 420px; }
+table.grid tr.dsr-detail td { background: var(--state-hover); }
+
+@media (max-width: 899.98px) {
+    table.grid tr.dsr-detail { padding-top: 0; }
+    table.grid tbody tr.dsr-row + tr.dsr-detail { border-top: 0; }
+}

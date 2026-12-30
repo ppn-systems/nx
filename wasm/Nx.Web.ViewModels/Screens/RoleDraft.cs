@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
@@ -26,14 +27,52 @@ public sealed class RoleDraft
     /// <summary>Maximum inherited roles of one role.</summary>
     public const int MaxInherits = UpsertOrganizationRole.MaxInherits;
 
-    /// <summary>Gets or sets the slug (read-only when editing an existing role).</summary>
-    public string Slug { get; set; } = string.Empty;
+    /// <summary>The rank of a role whose holders do not manage other accounts, unless the maker's own is lower.</summary>
+    public const short OrdinaryRank = 10;
+
+    private string _slug = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the slug (read-only when editing an existing role). A code set here is kept; while none is, the
+    /// code of a new role follows its name.
+    /// </summary>
+    public string Slug
+    {
+        get => _slug;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _slug = value;
+            this.IsSlugTyped = value.Length > 0;
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the code was written by the member, not made from the name.</summary>
+    public bool IsSlugTyped { get; private set; }
+
+    /// <summary>Gets or sets a value indicating whether the code field must be brought into sight.</summary>
+    public bool ShowsCode { get; set; }
+
+    internal void SetAutoSlug(string slug) => _slug = slug;
 
     /// <summary>Gets or sets the display name.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the priority (anti-escalation rank).</summary>
-    public short Priority { get; set; } = 10;
+    public short Priority { get; set; } = OrdinaryRank;
+
+    /// <summary>Gets a value indicating whether holders of this role may be given the management of other accounts.</summary>
+    public bool ManagesAccounts => this.Priority >= PermissionCatalog.AdminPriority;
+
+    // What the draft held when it was opened, to tell whether leaving loses anything.
+    internal string Opened { get; set; } = string.Empty;
+
+    internal string Content() => string.Join('\n',
+        this.DisplayName,
+        this.Priority.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        this.IsSlugTyped ? this.Slug : string.Empty,
+        string.Join(' ', this.Permissions.Order(StringComparer.Ordinal)),
+        string.Join(' ', this.Inherits.Order(StringComparer.Ordinal)));
 
     /// <summary>Gets a value indicating whether an existing role is being edited.</summary>
     public bool IsEdit { get; set; }

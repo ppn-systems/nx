@@ -7,7 +7,7 @@
 }
 @if (RolesScreen.RankBlocked(Permissions, Priority) is { Count: > 0 } blocked)
 {
-    <p class="notice notice--warning role-warning-rank">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Warn_Rank"].Value, Priority, string.Join(", ", blocked.Select(n => PermissionText.Name(L, n))))</p>
+    <p class="notice notice--warning role-warning-rank">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Warn_Rank"].Value, string.Join(", ", blocked.Select(n => PermissionText.Name(L, n))))</p>
 }
 
 @code {

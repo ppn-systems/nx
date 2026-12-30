@@ -122,7 +122,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show("Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show("Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`); while a dialog is open only the newest message shows, above it | rendered by `ToastHost` |
-| Audit log: `.audit-filters`, `.segmented--wrap`, `.btn[aria-pressed]`, `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | Quick ranges and ready questions, active filters that can be removed, a member search that ignores accents, one heading per day, a name that filters by its person, a state mark, labelled detail. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
+| Audit log: `.audit-pickers`, `.filter-panel`, `.filter-count`, `.audit-filters`, `.segmented--wrap`, `.btn[aria-pressed]`, `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | One member search that ignores accents; "Lọc" opens the side (did it or was done to), the ready questions, the action and the dates. Active filters can be removed; one heading per day. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected says why in its cell | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
 | `.board` > `.board__col` > `.crm-card` (`CustomerCard`, `CustomerClosedCard`), `.board-steps` | The customers in care of one pipeline, one column per step, and last the two `.board__col--closed` columns of the deals won or lost in the last 30 days (`.board__period`); `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu, and a drop on a closing column opens a dialog before anything is sent | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
@@ -142,7 +142,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.figures` > `OverviewFigure` (`.stat`, `.stat--warning`) | Large numbers with short labels, in a definition list; `IsWarning` for a figure that asks for somebody | `<dl class="figures"><OverviewFigure Label="…" Value="12" IsWarning="true" /></dl>` |
 | `.card__head` | A card heading with something on its right, such as the time a figure was read and a reload button | `<div class="card__head"><h2>…</h2><button class="btn btn--icon">↻</button></div>` |
 | `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
-| `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
+| `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|needs-yes`, `.perm-list`, `.check--perm`, `details.perm-group`, `.perm-group__count` | A permission: name, what it allows, why it needs care. Groups are closed and say how many are held. Permission nodes are listed only under "Nâng cao" (`PermissionNodes`, `.perm__node`) | `<PermissionLabel Entry="@node" />` |
 | `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
@@ -192,6 +192,18 @@ address (`?pipeline=`), never its name. The list also offers every pipeline; the
 when the address names none. The tasks page never filters by pipeline. `deal-stages` lists the pipelines and the steps
 of the chosen one; what may be changed follows what the server says (`CanChange`). A record shows the pipeline and step
 of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them again.
+
+## Roles and personal data requests
+
+The role list shows name, what the role is for (made from its permission groups) and how many people hold it; the
+comparison is the second tab. A role is made, changed, copied or read on its own page (`roles/new`,
+`roles/new/{slug}`, `roles/role/{slug}`). The code is made from the name (`RoleCode`) and the rank follows the question
+"Có quản lý tài khoản của người khác không?"; a save never changes the rank of a present role unless the answer changed.
+Code, rank, inherited roles and permission nodes are under "Nâng cao". Saving takes two presses: the first names what
+people gain and lose.
+
+The data requests list shows kind, subject, due time and state, overdue ones first among the loaded rows; a row opens to
+show when it was asked, its size and until when it can be downloaded.
 
 ## Adding a page
 
