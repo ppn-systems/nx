@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -83,7 +84,8 @@ public sealed partial class PortalStyleTests
 
     // Two rules for one selector silently merge: the later one wins wherever both set a property.
     [Theory]
-    [InlineData("fonts.css", "boot.css", "tokens.css", "components.css", "layout.css")]
+    [InlineData("fonts.css", "boot.css", "tokens.css", "brands.css", "base.css", "controls.css", "lists.css",
+        "dialogs.css", "overview.css", "crm.css", "setup.css", "people.css", "layout.css")]
     [InlineData("fonts.css", "legal.css")]
     public void Css_NoSelectorHasASecondRuleOutsideAMediaQuery(params string[] sheets)
     {
@@ -164,12 +166,25 @@ public sealed partial class PortalStyleTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Tokens_MeetTheContrastMinimum(bool dark)
+    // nx, whose colours are those of tokens.css, and every brand of brands/, each in both themes.
+    public static TheoryData<string, bool> EveryBrandAndTheme()
     {
-        Dictionary<string, string> theme = Theme(dark);
+        TheoryData<string, bool> data = [];
+        foreach (string brand in Brands().Prepend("nx"))
+        {
+            data.Add(brand, false);
+            data.Add(brand, true);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryBrandAndTheme))]
+    public void Tokens_MeetTheContrastMinimum(string brand, bool dark)
+    {
+        ArgumentNullException.ThrowIfNull(brand);
+        Dictionary<string, string> theme = Theme(dark, brand);
         string[] grounds = ["surface-page", "surface-1", "surface-2", "state-hover"];
         List<(string Fore, string Back, double Minimum)> pairs = [];
         foreach (string ground in grounds)
@@ -187,9 +202,11 @@ public sealed partial class PortalStyleTests
         pairs.AddRange(
         [
             ("link", "surface-1", 4.5), ("link", "surface-page", 4.5), ("link", "info-soft", 4.5),
+            ("link", "accent-soft", 4.5), ("link", "surface-2", 4.5), ("link", "state-hover", 4.5),
+            ("text-primary", "accent-soft", 4.5), ("text-secondary", "accent-soft", 4.5),
             ("accent-contrast", "accent", 4.5), ("accent-contrast", "accent-hover", 4.5),
             ("surface-1", "danger", 4.5),
-            ("hero-text", "hero-bg", 4.5), ("hero-muted", "hero-bg", 4.5),
+            ("hero-text", "hero-bg", 4.5), ("hero-muted", "hero-bg", 4.5), ("hero-text", "hero-active", 4.5),
             ("control-border", "surface-1", 3), ("control-border", "surface-page", 3), ("control-border", "surface-2", 3),
             ("control-border", "state-hover", 3), ("accent", "state-hover", 3),
             ("accent", "surface-1", 3), ("accent", "surface-page", 3), ("accent", "surface-2", 3),
@@ -206,6 +223,92 @@ public sealed partial class PortalStyleTests
         }
 
         Assert.Empty(failures);
+    }
+
+    // The three blocks the generator writes for a brand: light, dark following the system, dark chosen.
+    [Fact]
+    public void Brands_EveryBrandHasItsThreeBlocksAndBothDarkFormsAreEqual()
+    {
+        Assert.NotEmpty(Brands());
+        foreach (string brand in Brands())
+        {
+            Dictionary<string, string> light = Declarations(BrandBlock(brand, BrandForm.Light));
+            Dictionary<string, string> system = Declarations(BrandBlock(brand, BrandForm.SystemDark));
+            Dictionary<string, string> chosen = Declarations(BrandBlock(brand, BrandForm.ChosenDark));
+
+            Assert.NotEmpty(light);
+            Assert.Equal(light.Keys.Order(StringComparer.Ordinal), chosen.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(system.OrderBy(static d => d.Key, StringComparer.Ordinal), chosen.OrderBy(static d => d.Key, StringComparer.Ordinal));
+        }
+    }
+
+    // brands.css is what the generator wrote from brands/<slug>/brand.json: an edit of the one without the other shows.
+    [Fact]
+    public void Brands_TheSheetHoldsTheColoursOfTheirBrandFiles()
+    {
+        foreach (string brand in Brands())
+        {
+            using JsonDocument file = JsonDocument.Parse(File.ReadAllText(PortalAssets.RepositoryPath(Path.Combine("brands", brand, "brand.json"))));
+            JsonElement colors = file.RootElement.GetProperty("portalColors");
+            foreach ((string scheme, BrandForm form) in new[] { ("light", BrandForm.Light), ("dark", BrandForm.ChosenDark) })
+            {
+                Dictionary<string, string> block = Declarations(BrandBlock(brand, form));
+                Dictionary<string, string> expected = colors.GetProperty(scheme).EnumerateObject().ToDictionary(
+                    static c => "--" + CamelHump().Replace(c.Name, "-$0").ToLowerInvariant(),
+                    static c => c.Value.GetString()!,
+                    StringComparer.Ordinal);
+
+                Assert.Equal(expected.OrderBy(static d => d.Key, StringComparer.Ordinal), block.OrderBy(static d => d.Key, StringComparer.Ordinal));
+            }
+        }
+    }
+
+    // The pages that do not read tokens.css name the page colour themselves.
+    [Fact]
+    public void PageColours_AreTheSameInTheLegalPagesTheShellAndTheManifest()
+    {
+        Dictionary<string, string> light = Theme(dark: false);
+        Dictionary<string, string> dark = Theme(dark: true);
+
+        string legal = Comment().Replace(PortalAssets.ReadWwwroot("css/legal.css"), string.Empty);
+        int media = legal.IndexOf("@media (prefers-color-scheme: dark)", StringComparison.Ordinal);
+        Assert.True(media > 0);
+        foreach ((string block, Dictionary<string, string> theme) in new[] { (legal[..media], light), (legal[media..legal.IndexOf('}', media)], dark) })
+        {
+            Match[] colors = [.. HexToken().Matches(block).Cast<Match>()];
+            Assert.NotEmpty(colors);
+            Assert.All(colors, m => Assert.Equal(theme[m.Groups[1].Value], m.Groups[2].Value));
+        }
+
+        string index = PortalAssets.ReadWwwroot("index.html");
+        Assert.Contains($"content=\"{light["surface-page"]}\" data-scheme=\"light\"", index, StringComparison.Ordinal);
+        Assert.Contains($"content=\"{dark["surface-page"]}\" data-scheme=\"dark\"", index, StringComparison.Ordinal);
+
+        using JsonDocument manifest = JsonDocument.Parse(PortalAssets.ReadWwwroot("manifest.webmanifest"));
+        Assert.Equal(light["surface-page"], manifest.RootElement.GetProperty("theme_color").GetString());
+        Assert.Equal(light["surface-page"], manifest.RootElement.GetProperty("background_color").GetString());
+    }
+
+    private enum BrandForm
+    {
+        Light,
+        SystemDark,
+        ChosenDark,
+    }
+
+    private static string[] Brands()
+        => [.. Directory.GetDirectories(PortalAssets.RepositoryPath("brands"))
+            .Where(static d => File.Exists(Path.Combine(d, "brand.json")))
+            .Select(static d => Path.GetFileName(d))
+            .Order(StringComparer.Ordinal)];
+
+    private static string BrandBlock(string brand, BrandForm form)
+    {
+        string root = $":root[data-brand=\"{brand}\"]";
+        string opening = form == BrandForm.Light ? $"\n{root} {{"
+            : form == BrandForm.ChosenDark ? $"\n{root}[data-theme=\"dark\"] {{"
+            : $"\n@media (prefers-color-scheme: dark) {{\n    {root}:not([data-theme=\"light\"]) {{";
+        return Block(opening, "brands.css");
     }
 
     // What can put a class on an element: class attributes (and component parameters named ...Class), C# members
@@ -287,10 +390,20 @@ public sealed partial class PortalStyleTests
             .Distinct(StringComparer.Ordinal);
     }
 
-    private static Dictionary<string, string> Theme(bool dark)
+    private static Dictionary<string, string> Theme(bool dark, string brand = "nx")
     {
+        List<string> blocks = dark ? [Block(LightBlock), Block(ChosenDarkBlock)] : [Block(LightBlock)];
+        if (brand != "nx")
+        {
+            blocks.Add(BrandBlock(brand, BrandForm.Light));
+            if (dark)
+            {
+                blocks.Add(BrandBlock(brand, BrandForm.ChosenDark));
+            }
+        }
+
         Dictionary<string, string> theme = [];
-        foreach (string block in (string[])(dark ? [Block(LightBlock), Block(ChosenDarkBlock)] : [Block(LightBlock)]))
+        foreach (string block in blocks)
         {
             foreach (Match m in HexToken().Matches(block))
             {
@@ -301,12 +414,12 @@ public sealed partial class PortalStyleTests
         return theme;
     }
 
-    // The body of the one rule of tokens.css that starts with this text.
-    private static string Block(string opening)
+    // The body of the one rule of a sheet (tokens.css) that starts with this text.
+    private static string Block(string opening, string sheet = "tokens.css")
     {
-        string css = Comment().Replace(PortalAssets.ReadWwwroot("css/tokens.css"), string.Empty).ReplaceLineEndings("\n");
+        string css = Comment().Replace(PortalAssets.ReadWwwroot("css/" + sheet), string.Empty).ReplaceLineEndings("\n");
         int start = css.IndexOf(opening, StringComparison.Ordinal);
-        Assert.True(start >= 0 && css.IndexOf(opening, start + 1, StringComparison.Ordinal) < 0, "tokens.css needs one " + opening);
+        Assert.True(start >= 0 && css.IndexOf(opening, start + 1, StringComparison.Ordinal) < 0, sheet + " needs one " + opening);
         start += opening.Length;
         return css[start..css.IndexOf('}', start)];
     }
@@ -399,6 +512,9 @@ public sealed partial class PortalStyleTests
 
     [GeneratedRegex(@"var\(\s*(--[a-z0-9-]+)")]
     private static partial Regex Use();
+
+    [GeneratedRegex("[A-Z]")]
+    private static partial Regex CamelHump();
 
     [GeneratedRegex(@"--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\b")]
     private static partial Regex HexToken();

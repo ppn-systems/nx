@@ -14,7 +14,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="proxies-new" class="btn btn--primary" type="button" disabled="@(!_screen.IsLoaded || _screen.IsFull)" @onclick="_screen.OpenCreate">@L["Proxy_New"]</button>
+            <button id="proxies-new" class="btn btn--primary btn--add" type="button" disabled="@(!_screen.IsLoaded || _screen.IsFull)" @onclick="_screen.OpenCreate">@L["Proxy_New"]</button>
         </div>
     }
 </div>
@@ -44,7 +44,7 @@ else
                 <tr>
                     <th>@L["Proxy_Name"]</th>
                     <th>@L["Proxy_Address"]</th>
-                    <th>@L["Proxy_Accounts"]</th>
+                    <th class="cell-num">@L["Proxy_Accounts"]</th>
                     <th>@L["Proxy_LastCheck"]</th>
                     <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 </tr>

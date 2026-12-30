@@ -1,0 +1,78 @@
+/* The CRM: the board of steps, the rows of tasks and history, and the table of all customers. */
+
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.board__title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); }
+.board__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board__count { color: var(--text-secondary); font-weight: 500; }
+.board__cards { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.board-steps { display: none; margin-bottom: var(--space-3); }
+.crm-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-card); }
+.crm-card[draggable="true"] { cursor: grab; }
+.crm-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.crm-card__name { display: flex; align-items: center; min-height: var(--control-height); min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.crm-card__line { margin: 0; overflow-wrap: anywhere; }
+.task-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
+.card .task-row { padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; }
+#record-show-phone { margin-inline-start: var(--space-3); }
+.history-amount { margin-inline-start: var(--space-2); }
+.crm-filters { align-items: center; }
+.crm-filters .segmented { align-self: center; }
+.task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.task-row__name { font-weight: 600; }
+
+/* The table of all customers. A row opens its record: the link of the name is stretched over it. */
+.book-bar { align-items: center; }
+.book-bar__count { margin: 0 auto 0 0; }
+.book-bar__files { display: contents; }
+.file-pick { position: relative; cursor: pointer; }
+.file-pick:focus-within { box-shadow: var(--focus-ring); }
+.file-row { margin-bottom: var(--space-3); }
+.file-row__name { min-width: 0; overflow-wrap: anywhere; }
+.btn--link.file-row__sample { padding-inline: 0; }
+.book-filters { margin-bottom: var(--space-4); }
+.book-filters__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); column-gap: var(--space-3); }
+.book-filters__checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+table.book tbody tr { position: relative; }
+table.book td.cell-name a { overflow-wrap: anywhere; }
+table.book td.cell-name a::after { content: ""; position: absolute; inset: 0; }
+table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text-secondary); }
+.book-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+th[aria-sort="ascending"] .book-sort::after { content: " \25B2"; }
+th[aria-sort="descending"] .book-sort::after { content: " \25BC"; }
+.birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }
+.birthday__fields input { width: 100%; min-width: 0; }
+/* The two closing columns, always last, and the head that says which days they cover. */
+.board__col--closed { border: 1px dashed var(--control-border); }
+.board__period { color: var(--text-secondary); font-size: var(--text-xs); }
+.crm-card--closed { cursor: default; }
+
+@media (min-width: 900px) {
+    table.book th, table.book td { padding-inline: var(--space-2); }
+    table.book td.cell-name { min-width: 160px; }
+    table.book thead th { white-space: nowrap; }
+}
+
+/* A narrow screen shows each row as a card with what is filled in; the order is chosen among the filters. */
+@media (max-width: 899.98px) {
+    table.book thead { display: none; }
+    table.grid.book td.cell-empty { display: none; }
+}
+
+/* One column at a time where only one fits; the line of steps above chooses it. The board keeps its own width. */
+@media (max-width: 699.98px) {
+    .board-steps { display: inline-flex; }
+    .crm-filters .segmented { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+    .crm-filters .segmented button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
+    .crm-filters .field { flex: 1 1 0; }
+    .crm-filters__step--board { display: none; }
+    .book-bar__files { display: grid; flex: 1 1 100%; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); }
+    .book-bar__add { flex: 1 1 100%; }
+    .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
+    .board__col:not(.board__col--shown) { display: none; }
+}
+
+@media (forced-colors: active) {
+    .crm-card, .task-row { border-color: CanvasText; }
+}

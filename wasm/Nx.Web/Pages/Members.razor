@@ -20,7 +20,7 @@
             {
                 <button id="members-import" class="btn btn--secondary" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
             }
-            <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenAdd">@L["Members_Add"]</button>
+            <button id="members-add" class="btn btn--primary btn--add" type="button" @onclick="OpenAdd">@L["Members_Add"]</button>
         </div>
     }
 </div>
@@ -94,7 +94,7 @@ else
                     <th>@L["Members_Status"]</th>
                     <th>@L["Members_RolesColumn"]</th>
                     <th>@L["Members_LastSeen"]</th>
-                    <th>@L["Members_Devices"]</th>
+                    <th class="cell-num">@L["Members_Devices"]</th>
                 }
                 <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
             </tr>

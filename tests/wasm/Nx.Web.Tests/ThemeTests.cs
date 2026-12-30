@@ -215,11 +215,13 @@ public sealed partial class ThemeTests
     public void Chooser_IsAPillGroupThatShowsTheChoiceAndTheFocus()
     {
         string component = PortalAssets.ReadSource("Components/ThemeChooser.razor");
-        string sheet = PortalAssets.ReadWwwroot("css/components.css");
+        string sheet = PortalAssets.ReadWwwroot("css/controls.css");
 
         Assert.Contains("<span class=\"segmented\">", component, StringComparison.Ordinal);
         Assert.Matches(@"\.segmented input\[type=""radio""\] \{ position: absolute; inset: 0;[^}]* opacity: 0;", sheet);
-        Assert.Matches(@"\.segmented input:checked \+ span \{ background: var\(--accent\);", sheet);
+        // Chosen is an edge and the soft ground, never a shadow; the others have an unseen edge as wide.
+        Assert.Matches(@"\.segmented input:checked \+ span \{ border-color: var\(--accent\); background: var\(--accent-soft\); color: var\(--link\);", sheet);
+        Assert.Matches(@"\.segmented label span \{[^}]*border: 1px solid transparent;", sheet);
         Assert.Matches(@"\.segmented input:focus-visible \+ span \{[^}]*box-shadow: var\(--focus-ring\)", sheet);
         Assert.Matches(@"\.segmented button, \.segmented label span \{ min-height: 44px; \}", sheet);
     }

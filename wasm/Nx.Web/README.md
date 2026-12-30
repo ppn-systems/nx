@@ -31,12 +31,20 @@ per-language variants).
 
 ## Design system
 
-The look follows the n12d console: flat panels told apart by lightness alone, one ink accent, pill buttons, large radii. Only its
-token values were taken; the CSS, markup and artwork are the portal's own.
+One coloured surface (the rail of areas, and half of the sign-in page), white cards with a thin edge on a cool light grey,
+the brand colour for what can be pressed or is chosen, and tints only for a state. What is chosen is never drawn with a
+shadow: a shadow is a focus ring.
 
 Plain CSS in `wwwroot/css/`, loaded in this order by `index.html`: `fonts.css`, `boot.css` (splash), `tokens.css`,
-`components.css`, `layout.css`. `legal.css` styles the two static legal pages, which carry their own copy of the palette. No
-framework, no preprocessor, no icon font.
+`brands.css` (generated), then one sheet per group of pieces, each with its narrow-screen rules beside it: `base.css`
+(type, focus, page chrome, cards), `controls.css` (buttons, fields, menus), `lists.css` (tables, filters, states, badges),
+`dialogs.css`, `overview.css`, `crm.css`, `setup.css`, `people.css`, and last `layout.css` (the frame and the screens before
+sign-in). `legal.css` styles the two static legal pages, which carry their own copy of the palette. No framework, no
+preprocessor, no icon font.
+
+**Brand colours.** `tokens.css` holds the colours of the `nx` brand. Every other brand states `portalColors` (light and dark)
+in `brands/<name>/brand.json`; `scripts/generate-brand-assets.py` writes them to `css/brands.css` under
+`:root[data-brand="<name>"]`, and `js/brand.js` sets that attribute from the host name. Never edit `brands.css` by hand.
 
 **Fonts.** IBM Plex Sans and Be Vietnam Pro (400, 500, 600), self-hosted in `wwwroot/fonts/` with their OFL texts and loaded with
 `font-display: swap`. When the page language is Vietnamese (`:root:lang(vi)`) Be Vietnam Pro comes first, for its diacritics.
@@ -47,11 +55,15 @@ framework, no preprocessor, no icon font.
   rows, `--control-border` around anything that can be operated.
 - Text and meaning: `--text-primary`, `--text-secondary`, `--accent` (ink), `--link`, and `--success`, `--warning`, `--danger`,
   `--info`, each with a `-soft` tint.
-- Brand and sign-in: `--brand-tile`, `--hero-*`.
-- Shape and space: `--radius-sm` 8, `--radius` 12, `--radius-lg` 20, `--radius-pill`; `--space-1..7` (4 px base);
-  `--control-height` 36 px (44 px for a coarse pointer).
-- Type and layout: `--font-sans`, `--font-mono`, `--text-xs..2xl`, `--page-gutter`, `--content-max`, `--tabbar-height`,
-  `--focus-ring`, `--duration`, `--scrim`, `--shadow-float`.
+- Chosen and brand: `--accent-soft` (ground of what is chosen), `--brand-tile`, `--hero-*` (rail and sign-in).
+- Shape and space: `--radius-sm` 8, `--radius` 10, `--radius-lg` 16, `--radius-pill` (badges, counters, switches and
+  avatars only); `--space-1..7` (4 px base); `--control-height` 36 px (44 px for a coarse pointer).
+- Type: `--font-sans`, `--font-mono`; `--text-xs` 12 px (badges, area names, chart scales and permission notes only),
+  `--text-label` 13, `--text-sm` 14, `--text-md` 16, `--text-lg` 18 (h2), `--text-xl` 24 (h1), `--text-2xl` 28 (figures).
+  Headings are 600; no letter spacing and no all-capitals text.
+- Layout: `--page-gutter`, `--content-max`, `--rail-width`, `--bar-height`, `--tabbar-height`, `--focus-ring`,
+  `--duration`, `--duration-dialog`, `--scrim`, `--shadow-card`, `--shadow-float`. The frame, the sheets, the row menu
+  and the bulk bar change at 900 px; only the customer board keeps its own width.
 
 **Light/dark:** light in `:root`. The account menu and the screens before sign-in offer the system's theme (default), light or dark; `js/theme.js` sets
 `<html data-theme>` before the first paint, and without the attribute `prefers-color-scheme` decides. The dark values stand in two
@@ -84,23 +96,28 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 | Class / component | Use | Markup |
 |:--|:--|:--|
-| `BrandMark` (Razor) | Logo on the ink tile, `sm` 40 px (top bar) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
+| `BrandMark` (Razor) | Logo on the brand tile, `sm` 40 px (rail, or top bar on a phone) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
 | `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices; one column below 900 px | `<AuthPage><form class="card">…</form></AuthPage>` |
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
+| `.btn--add` | The one solid button of a page header that adds something: a plus is drawn before its label | `<button class="btn btn--primary btn--add">Thêm thẻ</button>` |
+| `.back-link` | The way up, above the page title (a member, a customer, a unit's members, a channel's routing) | `<a class="back-link" href="members">…</a>` |
+| `.tabs` | The parts of one page (a staff record, roles), drawn like the strip; the current button has `aria-pressed="true"` | `<div class="tabs" role="group" aria-label="…"><button aria-pressed="true">…</button></div>` |
+| `.toolbar` > `.field--search` > `.search`, `.filter-count`, `.filter-panel`, `.chips` > `.chip` > `.chip__cross` | The bar over a list: a search box, a "Lọc" button with the number of filters in use, the filters in a panel, a chip with a cross for each one and "Xóa lọc". No search text or person's name goes into the address | see `Pages/Rooms.razor` |
+| `.field__unit-row` | A short number with its unit beside it | `<span class="field__unit-row"><input type="number" />ngày</span>` |
 | `.btn.is-loading` | Spinner in place of the label, keeps width; add `aria-busy="true"` and `disabled` | `<button class="btn btn--primary is-loading" aria-busy="true" disabled>Save</button>` |
-| `ActionMenu` (Razor) | The "…" button of a row that has more than two actions. A native popover in the top layer, so no scrolling box clips it; Escape and a click outside close it; arrow keys move in it (`js/menu.js`). It also closes when focus leaves it. Without the popover API the items lie in the row instead. A list whose rows hold one needs `@key`, or an open menu can pass to another row. A bottom sheet below 700 px | `<ActionMenu Id="member-menu-…" Label="…"><button class="menu__item">…</button></ActionMenu>` |
+| `ActionMenu` (Razor) | The "…" button of a row that has more than two actions. A native popover in the top layer, so no scrolling box clips it; Escape and a click outside close it; arrow keys move in it (`js/menu.js`). It also closes when focus leaves it. Without the popover API the items lie in the row instead. A list whose rows hold one needs `@key`, or an open menu can pass to another row. A bottom sheet below 900 px | `<ActionMenu Id="member-menu-…" Label="…"><button class="menu__item">…</button></ActionMenu>` |
 | `.field` | Label, control, help and error. `.field--invalid` outlines the control. Keep `role="alert"` on the error and link it with `aria-describedby` | `<div class="field"><label class="field__label" for="x">Name</label><input id="x" /><p class="field__help">…</p></div>` |
 | `label.check`, `.check--switch`, `fieldset` / `legend` | Checkbox rows, an on/off setting, groups | `<label class="check check--switch"><input type="checkbox" /><span>Label</span></label>` |
 | `fieldset.choices` > `.choice` | One of several options that each need a sentence of explanation | `<fieldset class="choices"><legend>…</legend><div class="choice"><label class="check">…</label><p class="field__help">…</p></div></fieldset>` |
 | `.segmented` | A small one-of-a-few control: buttons, the current one with `aria-pressed="true"`, or `label` > radio + `span` | the language and theme choices in the account menu and in `AuthPage` |
-| `.table-wrap` > `table.grid` | `td.actions` right-aligned buttons; `.cell-name`, `.cell-date`, `.cell-mail`, `.cell-num`, `.cell-mono`. Below 900 px each row is a card: give a cell `data-label` with its column name; a cell without one spans the card | `<div class="table-wrap"><table class="grid">…</table></div>` |
+| `.table-wrap` > `table.grid` | `td.actions` right-aligned buttons; `.cell-name`, `.cell-date`, `.cell-mail`, `.cell-num` (right-aligned; give the `th` the same class), `.cell-mono`, `.cell-sub` (a second line). An empty cell with a `data-label` shows "—"; delete is the last item of a row menu. `.table-wrap--fit` keeps the head in view where every column fits. Below 900 px each row is a card: give a cell `data-label` with its column name; a cell without one spans the card | `<div class="table-wrap"><table class="grid">…</table></div>` |
 | `.state` `--empty` `--loading` `--error` | Empty, loading (with `.skeleton--row`) and error (with a retry `.btn`) blocks, placed inside `.table-wrap` or a `.card` | `<div class="state state--empty"><p class="state__title">Nothing here</p></div>` |
 | `.skeleton` `--row` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
-| `ListState` (Razor) | Loading, error (with retry) and empty state of a list, over the `.state` blocks | `<ListState IsLoading="…" ErrorKey="…" OnRetry="ReloadAsync" IsEmpty="…" EmptyText="@L["Roles_Empty"]" />` |
+| `ListState` (Razor) | Loading, error (with retry) and empty state of a list, over the `.state` blocks; the empty state takes a `Hint` and one action (`ActionText`, `OnAction`) | `<ListState IsLoading="…" ErrorKey="…" OnRetry="ReloadAsync" IsEmpty="…" EmptyText="@L["Roles_Empty"]" />` |
 | `ConfirmDialog` (Razor) | Confirm step: with `Title` a form dialog, without it an `alertdialog` labelled by the message | `<ConfirmDialog MessageId="…" Message="…" ConfirmText="…" OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />` |
 | `.figure` | The one big number a page is about, with its label in the line below | `<p class="figure">3</p><p>agents ready</p>` |
 | `.badge` `--neutral` `--success` `--warning` `--danger` `--info` | Status text (the text carries the meaning) | `<span class="badge badge--success">Active</span>` |
-| `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer`. A bottom sheet below 700 px | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
+| `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer`. A bottom sheet below 900 px | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
 | `js/dialog.js` | Keyboard behaviour of every `aria-modal="true"` dialog: focus moves to the first field (to Cancel in a `.dialog--confirm`), Tab stays inside, Escape presses the button marked `data-dialog-cancel` unless something in the dialog has `aria-busy="true"`, and focus returns to the opener (a row menu's button, or the page heading when the opener is gone). A dialog writes no focus or key code of its own, only the two attributes | `<button type="button" class="btn btn--secondary" data-dialog-cancel>` |
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show("Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show("Toast_RoleDeleted");` |
@@ -126,21 +143,30 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
 | `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
 | `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
-| `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
+| `.stack` `.stack--sm\|--lg`, `.cluster` `--between` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
 `url(…)` that points to no file.
 
 ## Navigation
 
-The top bar holds the brand, the areas and the account menu (name, own devices, language, theme, sign out). Areas group the pages and are
-defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
-administration page), CRM (customers, tasks, figures, pipelines at `deal-stages`), people (members, roles, groups), channels, organization (settings), oversight
-(audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
-strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
-bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.
+From 900 px the areas are a fixed rail on the brand's colour, each an icon over its name, with the brand mark on top; a white
+sticky bar holds the organization, the pages of the current area (the strip, without icons) and the account menu. Below
+900 px the organization and the account stand on top, the strip under them, and the areas are a bar at the bottom, clear of
+the home indicator. A strip that does not fit wraps to a second line; nothing is cut and nothing scrolls sideways. A member
+with one area has no rail and no bar: the strip is the whole menu. The legal links are in the account menu (and on the
+sign-in pages). The number of channel accounts that need a new sign-in sits on the channels area.
 
-Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area class (`.area--{key}`) and by page link `href`.
+Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
+administration page), CRM (customers, tasks, figures, pipelines at `deal-stages`), people (members, roles, groups),
+channels, organization (settings), oversight (audit log, data requests). An area is shown only when the member may open one
+of its pages and links to the first such page. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
+`layout.css` by area class (`.area--{key}`).
+
+The markup stands in the order of the wide frame (brand, rail, strip, account), so from 900 px Tab follows what is seen in
+every browser. Below 900 px `order` moves the account above the strip, and `reading-flow: source-order` with `reading-order`
+keeps Tab in the order seen (brand, account, strip, bottom bar). A browser without `reading-flow` follows the markup there;
+that limit is accepted.
 
 ## The CRM's pages
 
@@ -153,7 +179,7 @@ of its deal and can move it to another pipeline. A change event of the pipelines
 ## Adding a page
 
 1. Add the route page under `Pages/`, a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route to an area in
-   `NavArea.cs`; add an `img/nav-<route>.svg` and its `a[href="<route>"]` rule in `layout.css`.
+   `NavArea.cs`. A new area needs an `img/nav-*.svg` file and its `.area--<key>` rule in `layout.css`.
 2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers. Put
    at most two buttons in a table row; the rest go in an `ActionMenu`.
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).

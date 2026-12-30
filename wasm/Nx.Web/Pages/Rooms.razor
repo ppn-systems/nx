@@ -8,14 +8,12 @@
 @using Nx.Contracts.Chat.Rooms
 @using Nx.Socket.Chat
 
+@if (_screen.Selected is not null)
+{
+    <button id="rooms-back" class="back-link" type="button" @onclick="_screen.CloseRoom">@L["Rooms_Back"]</button>
+}
 <div class="page-header">
     <h1>@L["Rooms_Title"]</h1>
-    @if (_screen.Selected is not null)
-    {
-        <div class="page-header__actions">
-            <button id="rooms-back" class="btn btn--secondary" type="button" @onclick="_screen.CloseRoom">@L["Rooms_Back"]</button>
-        </div>
-    }
 </div>
 
 @if (_screen.Selected is not { } room)
@@ -23,10 +21,22 @@
     <p class="muted">@L["Rooms_Intro"]</p>
 
     <form class="toolbar" role="search" @onsubmit="ReloadListAsync" @onsubmit:preventDefault autocomplete="off">
-        <div class="field">
-            <label class="field__label" for="rooms-query">@L["Rooms_Search"]</label>
-            <input id="rooms-query" type="search" maxlength="@RoomsScreen.MaxQueryLength" @bind="_screen.Query" @bind:event="oninput" />
+        <div class="field field--search">
+            <label class="field__label visually-hidden" for="rooms-query">@L["Rooms_Search"]</label>
+            <div class="search">
+                <input id="rooms-query" type="search" placeholder="@L["Rooms_Search"]" maxlength="@RoomsScreen.MaxQueryLength" @bind="_screen.Query" @bind:event="oninput" />
+            </div>
         </div>
+        <button id="rooms-find" class="btn btn--secondary" type="submit">@L["Rooms_Find"]</button>
+        <button id="rooms-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="rooms-filters" @onclick="() => _filtersOpen = !_filtersOpen">
+            @L["Filter_Button"]
+            @if (FiltersInUse.Count > 0)
+            {
+                <span class="filter-count">@FiltersInUse.Count</span>
+            }
+        </button>
+    </form>
+    <div id="rooms-filters" class="filter-panel" role="group" aria-label="@L["Rooms_Only"]" hidden="@(!_filtersOpen)">
         <div class="field">
             <label class="field__label" for="rooms-kind">@L["Rooms_Kind"]</label>
             <select id="rooms-kind" value="@_screen.Kind" @onchange="SetKindAsync">
@@ -35,18 +45,28 @@
                 <option value="@AdministeredRoomKindFilter.Private">@L["Rooms_Kind_Private"]</option>
             </select>
         </div>
-        <button id="rooms-find" class="btn btn--secondary" type="submit">@L["Rooms_Find"]</button>
-    </form>
-    <div class="toolbar" role="group" aria-label="@L["Rooms_Only"]">
         <label class="check"><input id="rooms-no-owner" type="checkbox" checked="@Has(AdministeredRoomFilter.WithoutOwner)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.WithoutOwner, e)" /><span>@L["Rooms_WithoutOwner"]</span></label>
         <label class="check"><input id="rooms-inactive" type="checkbox" checked="@Has(AdministeredRoomFilter.Inactive)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Inactive, e)" /><span>@L["Rooms_Inactive"]</span></label>
         <label class="check"><input id="rooms-closed" type="checkbox" checked="@Has(AdministeredRoomFilter.Closed)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Closed, e)" /><span>@L["Rooms_Closed"]</span></label>
     </div>
+    @if (FiltersInUse.Count > 0)
+    {
+        <div id="rooms-chips" class="chips">
+            @foreach ((string label, Func<Task> remove) in FiltersInUse)
+            {
+                <button type="button" class="chip" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Filter_Remove"].Value, label)" @onclick="remove">
+                    <span>@label</span>
+                    <span class="chip__cross" aria-hidden="true">×</span>
+                </button>
+            }
+            <button id="rooms-clear" type="button" class="btn btn--link btn--sm" @onclick="ClearFiltersAsync">@L["Filter_Clear"]</button>
+        </div>
+    }
 
     <div class="table-wrap">
         <table class="grid" id="rooms-table">
             <thead>
-                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th>@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th class="cell-num">@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
             </thead>
             <tbody>
                 @foreach (AdministeredRoomSnapshot item in _screen.Rooms)
@@ -66,7 +86,9 @@
             </tbody>
         </table>
         <ListState IsLoading="_screen.IsLoading" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
-                   IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]" />
+                   IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]"
+                   Hint="@(FiltersInUse.Count > 0 ? L["Filter_Empty_Hint"].Value : null)"
+                   ActionText="@(FiltersInUse.Count > 0 ? L["Filter_Clear"].Value : null)" OnAction="ClearFiltersAsync" />
     </div>
     @if (_screen.HasMore)
     {
@@ -191,6 +213,44 @@ else
 
 @code {
     private RoomsScreen _screen = default!;
+    private bool _filtersOpen;
+
+    // Each filter in use, with its words and how it is taken off.
+    private List<(string Label, Func<Task> Remove)> FiltersInUse
+    {
+        get
+        {
+            List<(string, Func<Task>)> inUse = [];
+            if (_screen.Kind != AdministeredRoomKindFilter.Any)
+            {
+                inUse.Add((L[_screen.Kind == AdministeredRoomKindFilter.Private ? "Rooms_Kind_Private" : "Rooms_Kind_Public"],
+                    () => _screen.SetKindAsync(AdministeredRoomKindFilter.Any)));
+            }
+
+            foreach ((AdministeredRoomFilter filter, string key) in new[]
+            {
+                (AdministeredRoomFilter.WithoutOwner, "Rooms_WithoutOwner"),
+                (AdministeredRoomFilter.Inactive, "Rooms_Inactive"),
+                (AdministeredRoomFilter.Closed, "Rooms_Closed"),
+            })
+            {
+                if (Has(filter))
+                {
+                    inUse.Add((L[key], () => _screen.SetFilterAsync(filter, false)));
+                }
+            }
+
+            return inUse;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        foreach ((_, Func<Task> remove) in FiltersInUse)
+        {
+            await remove();
+        }
+    }
 
     protected override async Task ReloadAsync()
     {

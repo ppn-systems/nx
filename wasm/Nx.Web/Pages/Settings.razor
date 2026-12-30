@@ -92,17 +92,26 @@
         <form @onsubmit="SubmitRulesAsync" @onsubmit:preventDefault novalidate>
             <div class="field">
                 <label class="field__label" for="sr-password">@L["SignInRules_Password"]</label>
-                <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" aria-describedby="sr-password-help" />
+                <span class="field__unit-row">
+                    <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" aria-describedby="sr-password-help" />
+                    <span>@L["Unit_Characters"]</span>
+                </span>
                 <p class="field__help" id="sr-password-help">@L["SignInRules_Password_Help"]</p>
             </div>
             <div class="field">
                 <label class="field__label" for="sr-idle">@L["SignInRules_Idle"]</label>
-                <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" aria-describedby="sr-idle-help" />
+                <span class="field__unit-row">
+                    <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" aria-describedby="sr-idle-help" />
+                    <span>@L["Unit_Days"]</span>
+                </span>
                 <p class="field__help" id="sr-idle-help">@L["SignInRules_Idle_Help"]</p>
             </div>
             <div class="field">
                 <label class="field__label" for="sr-max">@L["SignInRules_Max"]</label>
-                <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" aria-describedby="sr-max-help" />
+                <span class="field__unit-row">
+                    <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" aria-describedby="sr-max-help" />
+                    <span>@L["Unit_Days"]</span>
+                </span>
                 <p class="field__help" id="sr-max-help">@L["SignInRules_Max_Help"]</p>
             </div>
             <div class="field">
