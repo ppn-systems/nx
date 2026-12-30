@@ -25,7 +25,7 @@ Mỗi lần probe:
 - `GET http://sidecar:8080/healthz` trả lời;
 - cổng của host (`NX_WS_PORT`, mặc định `57300`) nhận kết nối TCP. Chỉ mở rồi đóng, không gửi request, nên host không ghi log.
 
-Khi gate hỏng, output nêu từng service và lý do (state, số lần restart kể từ deploy, health, hoặc probe nào không trả lời), không in giá trị nào của `.env`.
+Khi gate hỏng, output nêu từng service và lý do (state, số lần restart kể từ deploy, health, hoặc probe nào không trả lời), không in giá trị nào của `.env`. Service của Nx bị restart còn được in 200 dòng log đầu tiên kể từ lúc deploy, để đọc được lỗi của lần khởi động đầu; service của bên thứ ba (`postgres`, `cloudflared`…) chỉ được nêu tên kèm lệnh `docker logs` để xem trên server.
 
 Gate **không** thấy lỗi xảy ra sau cửa sổ của nó (host chết sau khi đã đạt 6 lần), và không thử đăng nhập hay gửi tin qua `/ws/`. Chỉnh bằng biến môi trường của `remote-deploy.sh`: `NX_GATE_ROW` (6), `NX_GATE_INTERVAL` (5 giây), `NX_GATE_ATTEMPTS` (30).
 
