@@ -14,7 +14,8 @@ namespace Nx.Architecture.Tests;
 /// <summary>
 /// One CI run analyzes the code once: a test shard builds <c>tests/Nx.Tests.slnx</c> with analyzers and the other builds
 /// only compile. That build is then the only check of code style, trimming and of reflection that nothing calls, so it
-/// has to hold every project and every C# file, and nothing may turn its analyzers off.
+/// has to hold every project and every C# file, and nothing may turn its analyzers off. The mobile heads are not in it:
+/// each is analyzed only where it is built, which for the iOS head is a run started by hand.
 /// </summary>
 public sealed partial class CiAnalyzerRunTests
 {
@@ -93,8 +94,10 @@ public sealed partial class CiAnalyzerRunTests
                 .Where(static at => HeadBuild().IsMatch(at.step)),
         ];
 
-        // Android alone, iOS, and the APK the emulator job publishes.
-        Assert.Equal(3, heads.Count);
+        // Android alone, iOS, and the APK the emulator job publishes; another step would be checked with them.
+        Assert.All(
+            ["dotnet build app/Nx.Android/", "dotnet build app/Nx.iOS/", "dotnet publish app/Nx.Android/"],
+            command => Assert.Contains(heads, at => at.Step.Contains(command, StringComparison.Ordinal)));
         Assert.Empty(SwitchesIn(workflow[..workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)]));
         Assert.All(heads, static at =>
         {
@@ -102,6 +105,16 @@ public sealed partial class CiAnalyzerRunTests
             // What comes before the steps is the job's own, its environment included.
             Assert.Empty(SwitchesIn(at.Job[..at.Job.IndexOf("\n    steps:\n", StringComparison.Ordinal)]));
         });
+    }
+
+    [Fact]
+    public void TheOtherWorkflowsKeepTheirAnalyzers()
+    {
+        string[] workflows = [.. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"), "*.yml")
+            .Where(static file => Path.GetFileName(file) != "ci.yml")];
+
+        Assert.NotEmpty(workflows);
+        Assert.All(workflows, static file => Assert.Empty(SwitchesIn(File.ReadAllText(file))));
     }
 
     [Fact]

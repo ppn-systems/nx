@@ -34,6 +34,17 @@ public sealed class LineEndingGuardTests
             "`.gitattributes`, commit or stash your work and run `git rm -r --cached -q . && git reset --hard`:\n" + string.Join('\n', hits.Take(50)));
     }
 
+    // A checkout on Linux is LF with or without the attributes, so only git's answer shows here what Windows would get.
+    [Fact]
+    public void GitChecksOutEveryFileWithTheLineEndingOfItsKind()
+    {
+        List<string> wrong = [.. CommittableFiles.EndOfLineAttributes()
+            .Where(static file => file.Value != (file.Path.EndsWith(".sln", StringComparison.Ordinal) ? "crlf" : "lf"))
+            .Select(static file => $"{file.Path}: eol is {file.Value}")];
+
+        Assert.True(wrong.Count == 0, $".gitattributes must give these files their line ending ({wrong.Count}):\n" + string.Join('\n', wrong.Take(50)));
+    }
+
     [Theory]
     [InlineData("a\nb\n", false)]
     [InlineData("a\r\nb\n", true)]

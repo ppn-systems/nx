@@ -41,7 +41,7 @@ git rm -r --cached -q .
 git reset --hard
 ```
 
-A development database that a Host built from a CRLF checkout has migrated holds other checksums and is refused with "checksum mismatch": create it again (`docker compose -f deploy/docker-compose.dev.yml down -v`, then `up -d`).
+Any database that a Host built from a CRLF checkout has migrated holds other checksums, and a Host built from LF refuses it with "checksum mismatch": a development, staging or self-host database alike. The published images are built from LF and are not affected. Create a development database again (`docker compose -f deploy/docker-compose.dev.yml down -v`, then `up -d`). Nx has no tool that rewrites stored checksums, and `down -v` deletes the data: for a database whose data has to be kept, ask the maintainers before you change anything in it.
 
 ### Local dependencies (development only)
 
