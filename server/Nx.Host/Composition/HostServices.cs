@@ -70,6 +70,9 @@ internal sealed record HostServices
     /// <summary>Gets the member administration service.</summary>
     public IMemberAdminService? MemberAdmin { get; init; }
 
+    /// <summary>Gets the staff record service.</summary>
+    public IStaffRecordService? StaffRecords { get; init; }
+
     /// <summary>Gets the privacy notice service.</summary>
     public IPrivacyNoticeService? PrivacyNotices { get; init; }
 
