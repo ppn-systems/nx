@@ -7,12 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
 namespace Nx.Web.Tests;
 
-/// <summary>Staff records as the server would keep them: versions, one account per record, pages of the list.</summary>
+/// <summary>The people as the server would keep them: records with versions, accounts, one account per record.</summary>
 internal sealed class StaffFake
 {
     private readonly Dictionary<Guid, StaffRecordSnapshot> _records = [];
@@ -20,24 +21,30 @@ internal sealed class StaffFake
     public StaffFake(IStaffRecordSocketClient client)
     {
         this.Client = client;
-        _ = client.ListAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.List(call.ArgAt<StaffRecordQuery>(0))));
+        _ = client.ListPeopleAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.List(call.ArgAt<PeopleQuery>(0))));
         _ = client.GetAsync(default, default).ReturnsForAnyArgs(call => Task.FromResult(
             _records.TryGetValue(call.ArgAt<Guid>(0), out StaffRecordSnapshot? record)
                 ? (OpStatus.Ok, (StaffRecordSnapshot?)record)
                 : (OpStatus.NotFound, null)));
-        _ = client.FindByAccountsAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.Find(call.ArgAt<Guid[]>(0))));
-        _ = client.CreateAsync(default, default!, default).ReturnsForAnyArgs(call =>
+        _ = client.CreateAsync(default, default!, default!, default).ReturnsForAnyArgs(call =>
         {
             Guid id = call.ArgAt<Guid>(0);
 
             // A test that sets another answer calls with default arguments while doing so.
-            if (call.ArgAt<string?>(1) is { } name)
+            if (call.ArgAt<string?>(1) is { } name && !_records.ContainsKey(id))
             {
-                _records[id] = Snapshot(id, name);
+                StaffRecordSnapshot record = Snapshot(id, name);
+                _records[id] = record with { Personal = record.Personal with { Email = call.ArgAt<string>(2) } };
             }
 
             return Task.FromResult(OpStatus.Ok);
         });
+        _ = client.EnsureRecordAsync(default, default, default).ReturnsForAnyArgs(call => Task.FromResult(
+            this.Ensure(call.ArgAt<Guid>(0), call.ArgAt<Guid>(1))));
+        _ = client.GiveSignInAsync(default, default, default!, default).ReturnsForAnyArgs(call => Task.FromResult(
+            this.Give(call.ArgAt<Guid>(0), call.ArgAt<long>(1), call.ArgAt<SignInGrant?>(2))));
+        _ = client.MergeAsync(default, default, default, default, default).ReturnsForAnyArgs(call => Task.FromResult(
+            this.Merge(call.ArgAt<Guid>(0), call.ArgAt<Guid>(2))));
         _ = client.SetAccountAsync(default, default, default, default).ReturnsForAnyArgs(call => Task.FromResult(
             this.SetAccount(call.ArgAt<Guid>(0), call.ArgAt<long>(1), call.ArgAt<Guid>(2))));
         _ = client.SavePersonalAsync(default, default, default!, default).ReturnsForAnyArgs(call => Task.FromResult(
@@ -50,6 +57,12 @@ internal sealed class StaffFake
 
     public IReadOnlyCollection<StaffRecordSnapshot> Records => _records.Values;
 
+    /// <summary>Gets the accounts; one without a record is in the list too.</summary>
+    public List<AdminMemberSnapshot> Accounts { get; } = [];
+
+    /// <summary>Gets or sets a value indicating whether the caller has the administrative list right.</summary>
+    public bool Administers { get; set; } = true;
+
     public StaffRecordSnapshot this[Guid id]
     {
         get => _records[id];
@@ -57,7 +70,8 @@ internal sealed class StaffFake
     }
 
     public static StaffRecordSnapshot Snapshot(Guid id, string name, Guid account = default, string accountName = "")
-        => new(id, 1, default, account, accountName, false, false, new StaffPersonal(name), null!, new StaffWork(), null!, null!,
+        => new(id, 1, default, account, accountName, false, false, new StaffPersonal(name), new StaffPapers(default, false, 0, string.Empty, 0),
+            new StaffWork(), new StaffPayInsurance(default, 0, false, string.Empty, false), new StaffLeaving(),
             [], [], [], [], default);
 
     public StaffRecordSnapshot Add(string name, Guid account = default, string accountName = "")
@@ -71,22 +85,91 @@ internal sealed class StaffFake
     public void Change(Guid id, Func<StaffRecordSnapshot, StaffRecordSnapshot> change)
         => _records[id] = change(_records[id]) with { Version = _records[id].Version + 1 };
 
-    private (OpStatus, StaffRecordPage?) List(StaffRecordQuery query)
+    public void Remove(Guid id) => _ = _records.Remove(id);
+
+    private (OpStatus, PeoplePage?) List(PeopleQuery query)
     {
-        StaffRecordRow[] rows =
+        List<PersonRow> rows =
         [
-            .. _records.Values
-                .Where(r => r.Personal.Name.Contains(query.Search, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(static r => r.Personal.Name, StringComparer.Ordinal)
-                .Select(static r => new StaffRecordRow(
-                    r.RecordId, r.Personal.Name, r.Work.EmployeeCode, r.Work.Position, r.Work.Department, r.Work.StartDate, 0,
-                    r.AccountMemberId != Guid.Empty, 0, r.Missing)),
+            .. _records.Values.Select(r => this.Row(r.RecordId, r.AccountMemberId, r.Personal.Name, r.Personal.Email, r.Work, r.Leaving.Date)),
+            .. this.Accounts
+                .Where(a => _records.Values.All(r => r.AccountMemberId != a.MemberId))
+                .Select(a => this.Row(Guid.Empty, a.MemberId, a.DisplayName, string.Empty, new StaffWork(), 0)),
         ];
-        return (OpStatus.Ok, new StaffRecordPage(default, rows, false, string.Empty, Guid.Empty));
+        rows = [.. rows
+            .Where(r => query.RecordId == Guid.Empty || r.RecordId == query.RecordId)
+            .Where(r => query.AccountMemberId == Guid.Empty || r.AccountMemberId == query.AccountMemberId)
+            .Where(r => r.Name.Contains(query.Search, StringComparison.OrdinalIgnoreCase)
+                || r.AccountEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase)
+                || r.ContactEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(static r => r.Name, StringComparer.Ordinal)];
+        return (OpStatus.Ok, new PeoplePage(default, rows, null));
     }
 
-    private (OpStatus, IReadOnlyList<StaffAccountRecord>) Find(Guid[] accounts)
-        => (OpStatus.Ok, [.. _records.Values.Where(r => accounts.Contains(r.AccountMemberId)).Select(static r => new StaffAccountRecord(r.AccountMemberId, r.RecordId))]);
+    private PersonRow Row(Guid recordId, Guid accountId, string name, string email, StaffWork work, int leaving)
+    {
+        AdminMemberSnapshot? account = this.Accounts.FirstOrDefault(a => a.MemberId == accountId);
+        return new PersonRow(
+            recordId, accountId, name, account?.DisplayName ?? string.Empty, account?.Email ?? string.Empty, email,
+            work.EmployeeCode, work.Position, work.Department, leaving, 0, default, this.Administers ? account : null);
+    }
+
+    private (OpStatus, Guid) Ensure(Guid account, Guid id)
+    {
+        if (_records.Values.FirstOrDefault(r => r.AccountMemberId == account) is { } present)
+        {
+            return (OpStatus.Ok, present.RecordId);
+        }
+
+        string name = this.Accounts.FirstOrDefault(a => a.MemberId == account)?.DisplayName ?? "Account";
+        _records[id] = Snapshot(id, name, account, name);
+        return (OpStatus.Ok, id);
+    }
+
+    private SignInGranted Give(Guid id, long version, SignInGrant? grant)
+    {
+        if (grant is null)
+        {
+            return new SignInGranted(OpStatus.Ok, Guid.Empty, 0);
+        }
+
+        if (!_records.TryGetValue(id, out StaffRecordSnapshot? record))
+        {
+            return new SignInGranted(OpStatus.NotFound, Guid.Empty, 0);
+        }
+
+        if (record.AccountMemberId != Guid.Empty || this.Accounts.Any(a => a.Email == grant.Email))
+        {
+            return new SignInGranted(OpStatus.Conflict, Guid.Empty, 0);
+        }
+
+        if (record.Version != version)
+        {
+            return new SignInGranted(OpStatus.Stale, Guid.Empty, 0);
+        }
+
+        Guid account = Guid.CreateVersion7();
+        this.Accounts.Add(new AdminMemberSnapshot(account, grant.DisplayName, grant.Email, MemberStatus.Active, false, [], 0, 1, 0));
+        _records[id] = record with { AccountMemberId = account, AccountName = grant.DisplayName, Version = version + 1 };
+        return new SignInGranted(OpStatus.Ok, account, 0);
+    }
+
+    // The entry with more than a name stays; a record only here never has more, so the first one does.
+    private (OpStatus, Guid) Merge(Guid first, Guid second)
+    {
+        if (!_records.TryGetValue(first, out StaffRecordSnapshot? a) || !_records.TryGetValue(second, out StaffRecordSnapshot? b))
+        {
+            return (OpStatus.NotFound, Guid.Empty);
+        }
+
+        _ = _records.Remove(second);
+        if (a.AccountMemberId == Guid.Empty)
+        {
+            _records[first] = a with { AccountMemberId = b.AccountMemberId, AccountName = b.AccountName, Version = a.Version + 1 };
+        }
+
+        return (OpStatus.Ok, first);
+    }
 
     private OpStatus SetAccount(Guid id, long version, Guid account)
     {

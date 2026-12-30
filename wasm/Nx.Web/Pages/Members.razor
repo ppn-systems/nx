@@ -154,7 +154,7 @@ else
 
 <ProvisionMemberDialog Dialog="_screen.Provision" Screen="_screen" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
 <PersonAddDialog Flow="_add" Roles="_screen.Roles" Offers="role => _screen.Offers(role, [])" OnSubmit="SubmitAddAsync" />
-<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" OnChanged="ReloadPeopleAsync" OnErased="ReloadAsync" />
+<MemberDialogs Screen="_screen" StaysListed="ReadsStaff" OnStateChanged="StateHasChanged" OnChanged="ReloadPeopleAsync" OnErased="ReloadAsync" />
 
 @code {
     private MembersScreen _screen = default!;

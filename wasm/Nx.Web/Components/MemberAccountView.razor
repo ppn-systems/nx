@@ -219,7 +219,7 @@
             break;
     }
 
-    <MemberDialogs Screen="_page.Directory" OnStateChanged="StateHasChanged" OnChanged="ChangedAsync" />
+    <MemberDialogs Screen="_page.Directory" StaysListed="Session.Can(AdminPermissions.StaffRecordRead)" OnStateChanged="StateHasChanged" OnChanged="ChangedAsync" />
 
     <RevokeSessionDialog Screen="_page.Devices" OnConfirm="RevokeAsync" />
 

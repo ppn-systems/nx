@@ -12,6 +12,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
 using Nx.Web.Layout;
@@ -38,26 +39,28 @@ public sealed class StaffPageTests : CrmHarness
 
     [Theory]
     [InlineData(new[] { AdminPermissions.AuditRead }, false, false, false)]
-    [InlineData(new[] { Read }, true, false, false)]
-    [InlineData(new[] { Read, Manage }, true, false, true)]
+    [InlineData(new[] { Read }, true, true, false)]
+    [InlineData(new[] { Read, Manage }, true, true, true)]
     [InlineData(new[] { Read, Directory }, true, true, false)]
     [InlineData(new[] { Manage, AdminPermissions.AuditRead }, false, false, false)]
     [InlineData(new[] { Directory, Administer }, true, false, false)]
-    public async Task TheMembersPage_ShowsWhatTheCallerMay(string[] nodes, bool entry, bool tabs, bool add)
+    public async Task TheMembersPage_ShowsWhatTheCallerMay(string[] nodes, bool entry, bool people, bool add)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         DomRenderer page = await this.OpenAsync<Members>(nodes, "members").ConfigureAwait(true);
 
         Assert.Equal(entry, NavItem.For(this.Admin.Can).Any(static i => i.Href == "members"));
-        Assert.Equal(tabs, await page.FindAsync(static n => n.Attribute("id") == "members-views").ConfigureAwait(true) is not null);
 
-        // A reader of records sees the employees at "members"; everybody else sees today's accounts.
-        Assert.Equal(!nodes.Contains(Read), await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true) is not null);
-        Assert.Equal(add, await page.FindAsync(static n => n.Attribute("id") == "staff-add").ConfigureAwait(true) is not null);
+        // A reader of records sees the one list of people; everybody else sees today's accounts.
+        Assert.Equal(people, await page.FindAsync(static n => n.Attribute("id") == "people-table").ConfigureAwait(true) is not null);
+        Assert.Equal(!people, await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true) is not null);
+        Assert.Equal(add, await page.FindAsync(static n => n.Attribute("id") == "members-add").ConfigureAwait(true) is not null);
         if (!nodes.Contains(Read))
         {
             Assert.Empty(this.Session.StaffRecords.ReceivedCalls());
-            Assert.DoesNotContain("Staff_", await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+            string text = await TextsAsync(page).ConfigureAwait(true);
+            Assert.DoesNotContain("Staff_", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("People_", text, StringComparison.Ordinal);
         }
         else
         {
@@ -70,6 +73,33 @@ public sealed class StaffPageTests : CrmHarness
         }
     }
 
+    [Theory]
+    [InlineData(new[] { Read }, "People_LimitedEmail", false)]
+    [InlineData(new[] { Read, Directory }, "People_LimitedLocked", false)]
+    [InlineData(new[] { Read, Directory, Administer }, null, true)]
+    public async Task TheColumnsOfTheList_FollowTheAdministrativeRight(string[] nodes, string? line, bool administers)
+    {
+        DomRenderer page = await this.OpenAsync<Members>(nodes, "members").ConfigureAwait(true);
+
+        DomNode? limited = await page.FindAsync(static n => n.Attribute("id") == "people-limited").ConfigureAwait(true);
+        Assert.Equal(line, limited?.Text.Trim());
+        Assert.Equal(administers, (await page.ByIdAsync("people-table").ConfigureAwait(true)).Text.Contains("Members_RolesColumn", StringComparison.Ordinal));
+        Assert.Equal(administers, await page.FindAsync(static n => n.HasClass("act-edit")).ConfigureAwait(true) is not null);
+    }
+
+    [Fact]
+    public async Task AnAccountAndAPersonWithoutOne_AreRowsOfOneList()
+    {
+        DomRenderer page = await this.OpenAsync<Members>(
+            [Read, Directory, Administer, AdminPermissions.MemberDisable], "members", arrange: () => _ = this._staff.Add("Minh")).ConfigureAwait(true);
+
+        List<DomNode> cells = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("person-sign-in"))];
+
+        Assert.Equal(2, cells.Count);
+        _ = Assert.Single(cells, static c => c.Text.Contains("People_NoSignIn", StringComparison.Ordinal));
+        _ = Assert.Single(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("act-select"));
+    }
+
     [Fact]
     public void ReadingRecordsBesideConversations_OpensNoScreenOfTheInbox()
     {
@@ -79,35 +109,14 @@ public sealed class StaffPageTests : CrmHarness
         Assert.DoesNotContain(items, static i => i.Href is "tags" or "quick-replies" or "availability");
     }
 
-    [Theory]
-    [InlineData("members?view=accounts")]
-    [InlineData("members?check=not-yet-in")]
-    public async Task AnAddressThatMeansAccounts_OpensThemForAReader(string address)
-    {
-        DomRenderer page = await this.OpenAsync<Members>([Read, Directory, Administer], address).ConfigureAwait(true);
-
-        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true));
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "staff-table").ConfigureAwait(true));
-    }
-
     [Fact]
-    public async Task TheAccounts_MarkThoseWithAndWithoutARecord_AndAnErasedOneNeither()
+    public async Task AnAddressWithACheck_AsksTheListThatQuestion()
     {
-        Guid without = Guid.CreateVersion7();
-        Guid erased = Guid.CreateVersion7();
-        DomRenderer page = await this.OpenAsync<Members>(
-            [Read, Manage, Directory, Administer],
-            "members?view=accounts",
-            accounts: [Account(s_account, "Lan"), Account(without, "Minh"), Account(erased, string.Empty) with { Status = MemberStatus.Disabled, Email = string.Empty }])
-            .ConfigureAwait(true);
+        _ = await this.OpenAsync<Members>([Read, Directory, Administer], "members?check=not-yet-in").ConfigureAwait(true);
 
-        List<DomNode> cells = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("member-record"))];
-
-        Assert.Equal(3, cells.Count);
-        Assert.Contains(cells, static c => c.Text.Contains("Staff_OpenRecord", StringComparison.Ordinal));
-        Assert.Contains(cells, static c => c.Text.Contains("Staff_NoRecord", StringComparison.Ordinal));
-        Assert.Contains(cells, static c => c.Text.Trim().Length == 0);
-        _ = Assert.Single(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("act-record-create"));
+        _ = this.Session.StaffRecords.Received(1).ListPeopleAsync(
+            Arg.Is<PeopleQuery>(static q => q.SignIn == PeopleSignInFilter.NotYetIn && q.Employment == StaffEmploymentFilter.All),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -163,116 +172,92 @@ public sealed class StaffPageTests : CrmHarness
     [InlineData("members/{0}/sessions", "?at=devices")]
     public async Task AnOldLinkToAnAccount_LeadsAReaderToTheSignInTabOfItsRecord(string address, string query)
     {
+        ArgumentNullException.ThrowIfNull(query);
         string at = string.Format(System.Globalization.CultureInfo.InvariantCulture, address, s_account);
         _ = await this.OpenAsync<Member>(
-            [Read, Directory], at, parameters: new() { [nameof(Member.MemberIdText)] = s_account.ToString() }).ConfigureAwait(true);
+            [Read, Directory], at, parameters: new()
+            {
+                [nameof(Member.MemberIdText)] = s_account.ToString(),
+                [nameof(Member.TabKey)] = query.Length == 0 ? null : "sessions",
+            }).ConfigureAwait(true);
 
         Guid record = this._staff.Records.Single().RecordId;
         Assert.Contains("members/records/" + record + "/sign-in" + query, this.Navigation.Visited);
     }
 
-    [Theory]
-    [InlineData(new[] { Read, Manage, Directory }, true)]
-    [InlineData(new[] { Read, Directory }, false)]
-    [InlineData(new[] { Directory }, false)]
-    public async Task AnAccountWithoutARecord_StaysWhereItWas_AndOffersARecordToAManagerAlone(string[] nodes, bool offers)
+    [Fact]
+    public async Task AnAccountWithoutARecord_ShowsTheSamePage_AndOnlyTheFirstSaveMakesOne()
     {
         Guid without = Guid.CreateVersion7();
-        DomRenderer page = await this.OpenAsync<Member>(
-            nodes, "members/" + without, accounts: [Account(without, "Minh")],
-            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() }).ConfigureAwait(true);
+        DomRenderer page = await this.OpenAccountAsync([Read, Manage, Directory], without).ConfigureAwait(true);
 
-        Assert.Equal(offers, await page.FindAsync(static n => n.Attribute("id") == "member-record-actions").ConfigureAwait(true) is not null);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "staff-tabs").ConfigureAwait(true));
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "staff-missing-data").ConfigureAwait(true));
+        await page.ClickAsync(await page.ByIdAsync("staff-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        _ = this.Session.StaffRecords.DidNotReceiveWithAnyArgs().EnsureRecordAsync(default, default, default);
+        _ = Assert.Single(this._staff.Records);
         Assert.DoesNotContain(this.Navigation.Visited, static u => u.Contains("records", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task AnAccountWhoseRecordCouldNotBeLookedUp_IsOfferedNone()
+    public async Task AnAccountNobodyAnswersFor_IsShownAsAnAccount()
     {
-        Guid without = Guid.CreateVersion7();
+        Guid unseen = Guid.CreateVersion7();
         DomRenderer page = await this.OpenAsync<Member>(
-            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Minh")],
-            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() },
-            arrange: () => _ = this.Session.StaffRecords.FindByAccountsAsync(default!, default)
-                .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<StaffAccountRecord>)>((OpStatus.Fault, []))))
+            [Read, Manage, Directory], "members/" + unseen, parameters: new() { [nameof(Member.MemberIdText)] = unseen.ToString() })
             .ConfigureAwait(true);
 
-        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "member-facts").ConfigureAwait(true));
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "member-record-actions").ConfigureAwait(true));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "staff-tabs").ConfigureAwait(true));
+        Assert.Contains("Member_NotFound", await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(new[] { Read, Manage, Directory }, true)]
+    [InlineData(new[] { Read, Directory }, false)]
+    public async Task APersonWhoDoesNotSignIn_IsOfferedASignInByThoseWhoMayGiveOne(string[] nodes, bool manages)
+    {
+        this.SignsInAsAdmin = true;
+        DomRenderer page = await this.OpenRecordAsync(
+            manages ? [.. nodes, AdminPermissions.MemberCreate] : nodes, StaffAddresses.SignInTab, linked: false).ConfigureAwait(true);
+
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "staff-no-account").ConfigureAwait(true));
+        Assert.Equal(manages, await page.FindAsync(static n => n.Attribute("id") == "staff-give-sign-in").ConfigureAwait(true) is not null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheAddDialog_SaysWhatWillHappen_AndTheButtonFollowsThePassword(bool creates)
+    {
+        this.SignsInAsAdmin = true;
+        DomRenderer page = await this.OpenAsync<Members>(
+            creates ? [Read, Manage, Directory, AdminPermissions.MemberCreate] : [Read, Manage, Directory], "members").ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("members-add").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(creates, await page.FindAsync(static n => n.Attribute("id") == "pa-password").ConfigureAwait(true) is not null);
+        Assert.Equal(!creates, await page.FindAsync(static n => n.Attribute("id") == "pa-admin-only").ConfigureAwait(true) is not null);
+        if (!creates)
+        {
+            Assert.Equal("Person_Add", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
+            return;
+        }
+
+        Assert.Equal("Person_AddWithoutSignIn", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
+        await page.RaiseAsync(
+            await page.ByIdAsync("pa-password").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "secret password" }).ConfigureAwait(true);
+        Assert.Equal("Person_AddWithSignIn", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
     }
 
     [Fact]
-    public async Task TheAccountPage_DropsThePickerWithItsRows_WhenTheRightGoes()
+    public async Task TheList_DropsEveryTraceOfPeopleWithoutAccounts_WhenTheRightGoes()
     {
-        Guid without = Guid.CreateVersion7();
-        DomRenderer page = await this.OpenAsync<Member>(
-            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Lan")],
-            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() }).ConfigureAwait(true);
-        await page.ClickAsync(await ByClassAsync(page, "act-record-link").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "rp-results").ConfigureAwait(true));
-        this.Session.StaffRecords.ClearReceivedCalls();
-
-        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
-        await this.PushAsync(page, [Read, Manage, Directory]).ConfigureAwait(true);
-
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "rp-results").ConfigureAwait(true));
-        Assert.DoesNotContain(this.Session.StaffRecords.ReceivedCalls(), static c => c.GetMethodInfo().Name == "ListAsync");
-    }
-
-    [Fact]
-    public async Task TheAccountPage_DropsTheCreateForm_WhenTheRightGoes()
-    {
-        Guid without = Guid.CreateVersion7();
-        DomRenderer page = await this.OpenAsync<Member>(
-            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Minh")],
-            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() }).ConfigureAwait(true);
-        await page.ClickAsync(await ByClassAsync(page, "act-record-create").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "sc-name").ConfigureAwait(true));
-
-        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
-        await this.PushAsync(page, [Read, Manage, Directory]).ConfigureAwait(true);
-
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "sc-name").ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task TheAccountPage_OffersARetryForAFailedLookup_AndThenLeadsToTheRecord()
-    {
-        int asked = 0;
-        DomRenderer page = await this.OpenAsync<Member>(
-            [Read, Directory], "members/" + s_account, parameters: new() { [nameof(Member.MemberIdText)] = s_account.ToString() },
-            arrange: () => _ = this.Session.StaffRecords.FindByAccountsAsync(default!, default).ReturnsForAnyArgs(_ => Task.FromResult<(OpStatus, IReadOnlyList<StaffAccountRecord>)>(
-                ++asked == 1 ? (OpStatus.Fault, []) : (OpStatus.Ok, [new StaffAccountRecord(s_account, this._staff.Records.Single().RecordId)]))))
-            .ConfigureAwait(true);
-        DomNode notice = await page.ByIdAsync("staff-lookup-failed").ConfigureAwait(true);
-
-        await page.ClickAsync(notice.All().Single(static n => n.Handlers.ContainsKey("onclick"))).ConfigureAwait(true);
-
-        Assert.Contains("members/records/" + this._staff.Records.Single().RecordId + "/sign-in", this.Navigation.Visited);
-    }
-
-    [Fact]
-    public async Task TheAccounts_ForgetTheirRecords_WhenTheRightGoes()
-    {
-        DomRenderer page = await this.OpenAsync<Members>([Read, Directory], "members?view=accounts").ConfigureAwait(true);
-        this.Session.StaffRecords.ClearReceivedCalls();
-
-        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
-        await this.PushAsync(page, [Read, Directory]).ConfigureAwait(true);
-
-        _ = Assert.Single(this.Session.StaffRecords.ReceivedCalls(), static c => c.GetMethodInfo().Name == "FindByAccountsAsync");
-    }
-
-    [Fact]
-    public async Task TheEmployees_GiveWayToTheLoadedAccounts_WhenTheRightGoes()
-    {
-        DomRenderer page = await this.OpenAsync<Members>([Read, Directory, Administer], "members").ConfigureAwait(true);
+        DomRenderer page = await this.OpenAsync<Members>(
+            [Read, Directory, Administer], "members", arrange: () => _ = this._staff.Add("Minh")).ConfigureAwait(true);
 
         await this.PushAsync(page, [Directory, Administer]).ConfigureAwait(true);
 
+        Assert.DoesNotContain("Minh", await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
         Assert.Contains("Lan", (await page.ByIdAsync("members-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
-        await this.PushAsync(page, [Read, Directory, Administer]).ConfigureAwait(true);
-        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true));
     }
 
     [Fact]
@@ -287,15 +272,19 @@ public sealed class StaffPageTests : CrmHarness
     }
 
     [Theory]
-    [InlineData("act-export", "Dsr_Export_Staff")]
-    [InlineData("act-erase", "Dsr_Erase_Effect_Staff")]
-    public async Task TheDataDialogs_SayWhatBecomesOfAnEmploymentRecord(string action, string sentence)
+    [InlineData(false, "act-export", "Dsr_Export_Staff", false)]
+    [InlineData(false, "act-erase", "Dsr_Erase_Effect_Staff", false)]
+    [InlineData(true, "act-erase", "Dsr_Erase_Effect_Staff", true)]
+    public async Task TheDataDialogs_SayWhatBecomesOfAnEmploymentRecord(bool reads, string action, string sentence, bool stays)
     {
-        DomRenderer page = await this.OpenAsync<Members>(EveryNode.ButStaffRecords, "members").ConfigureAwait(true);
+        DomRenderer page = await this.OpenAsync<Members>(
+            reads ? [.. EveryNode.ButStaffRecords, Read] : EveryNode.ButStaffRecords, "members").ConfigureAwait(true);
 
         await page.ClickAsync(await ByClassAsync(page, action).ConfigureAwait(true)).ConfigureAwait(true);
 
-        Assert.Contains(sentence, await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+        string text = await TextsAsync(page).ConfigureAwait(true);
+        Assert.Contains(sentence, text, StringComparison.Ordinal);
+        Assert.Equal(stays, text.Contains("Dsr_Erase_Effect_Stays", StringComparison.Ordinal));
     }
 
     private static async Task<DomNode> ByClassAsync(DomRenderer page, string name)
@@ -308,21 +297,6 @@ public sealed class StaffPageTests : CrmHarness
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task LinkingFromARecord_SaysWhomTheSearchCannotFind_WithoutTheAdministrativeList(bool administers)
-    {
-        DomRenderer page = await this.OpenRecordAsync(
-            administers ? [Read, Manage, Directory, Administer] : [Read, Manage, Directory], tab: StaffAddresses.SignInTab, linked: false)
-            .ConfigureAwait(true);
-
-        await page.ClickAsync(await page.ByIdAsync("staff-link-account").ConfigureAwait(true)).ConfigureAwait(true);
-
-        Assert.Equal(!administers, await page.FindAsync(static n => n.Attribute("id") == "ap-limit").ConfigureAwait(true) is not null);
-        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "ap-results").ConfigureAwait(true) is not null);
-    }
-
-    [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
     [InlineData(true, true, false)]
@@ -330,7 +304,7 @@ public sealed class StaffPageTests : CrmHarness
     {
         string[] nodes = sessionHasIt ? [Read, Directory, Administer, AdminPermissions.RoleRead] : [Directory, Administer, AdminPermissions.RoleRead];
         DomRenderer page = await this.OpenAsync<Members>(
-            nodes, sessionHasIt ? "members?view=accounts" : "members",
+            nodes, "members",
             accounts: [Account(Me, "Owner") with { RoleGrants = [RoleGrantWire.Permanent("owner")] }],
             roles: [new OrganizationRoleDefinitionWire { Slug = "owner", Priority = 255, Permissions = roleHasTheNode ? [Read] : [Directory] }])
             .ConfigureAwait(true);
@@ -396,7 +370,7 @@ public sealed class StaffPageTests : CrmHarness
         where TPage : IComponent
     {
         await this.SignInAsync(nodes, address).ConfigureAwait(true);
-        this._staff = new StaffFake(this.Session.StaffRecords);
+        this._staff = new StaffFake(this.Session.StaffRecords) { Administers = nodes.Contains(Directory) && nodes.Contains(Administer) };
         _ = this._staff.Add("Lan Nguyen", s_account, "Lan");
         IReadOnlyList<AdminMemberSnapshot> members = accounts ?? [Account(s_account, "Lan")];
         _ = this.Session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
@@ -404,9 +378,19 @@ public sealed class StaffPageTests : CrmHarness
         IReadOnlyList<DeviceSessionSnapshot> devices = [];
         _ = this.Session.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, devices)));
+        if (nodes.Contains(Directory))
+        {
+            this._staff.Accounts.AddRange(members);
+        }
+
         arrange?.Invoke();
         return await this.RenderAsync<TPage>(parameters).ConfigureAwait(true);
     }
+
+    private async Task<DomRenderer> OpenAccountAsync(string[] nodes, Guid account)
+        => await this.OpenAsync<Member>(
+            nodes, "members/" + account, accounts: [Account(account, "Minh")],
+            parameters: new() { [nameof(Member.MemberIdText)] = account.ToString() }).ConfigureAwait(true);
 
     private async Task<DomRenderer> OpenRecordAsync(string[] nodes, string tab = StaffAddresses.PersonalTab, bool linked = true)
     {

@@ -54,6 +54,9 @@ public abstract class CrmHarness : IAsyncLifetime
 
     internal InMemoryVault Vault => this._vault;
 
+    /// <summary>Gets or sets a value indicating whether the next sign-in has an administrator's rank.</summary>
+    internal bool SignsInAsAdmin { get; set; }
+
     /// <summary>The clock: noon of a weekday, so that "today" has hours before and after.</summary>
     internal FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero));
 
@@ -141,7 +144,7 @@ public abstract class CrmHarness : IAsyncLifetime
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Me, Guid.CreateVersion7(), "Owner", permissions)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Me, Guid.CreateVersion7(), "Owner", permissions, IsOrganizationAdmin: this.SignsInAsAdmin)));
         return session;
     }
 
