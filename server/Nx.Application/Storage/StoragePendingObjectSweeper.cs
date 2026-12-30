@@ -106,8 +106,48 @@ public sealed class StoragePendingObjectSweeper
         }
     }
 
+    // A staff scan that was uploaded and never filed: its row stays until the store confirms, so a failed deletion is
+    // tried again here. The purge is not asked, which a legal hold or an operator may have stopped.
+    private async Task SweepStaffUploadsAsync(OrganizationId organizationId, DateTimeOffset cutoff, CancellationToken ct)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        await _store.QueueAbandonedStaffUploadsAsync(organizationId, cutoff, now, _batchSize, ct).ConfigureAwait(false);
+        IReadOnlyList<PendingObjectRef> queued = await _store
+            .ListAbandonedStaffDeletionsAsync(organizationId, _batchSize, ct)
+            .ConfigureAwait(false);
+
+        List<StorageObjectId> gone = [];
+        List<ObjectDeletionRetry> failed = [];
+        foreach (PendingObjectRef item in queued)
+        {
+            if (await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false))
+            {
+                gone.Add(item.Id);
+            }
+            else
+            {
+                failed.Add(new ObjectDeletionRetry(item.Id, now));
+            }
+        }
+
+        if (gone.Count > 0)
+        {
+            _ = await _store.CompleteObjectDeletionsAsync(organizationId, gone, ct).ConfigureAwait(false);
+            _logger.StoragePendingSwept(organizationId.Value, gone.Count);
+        }
+
+        if (failed.Count > 0)
+        {
+            // Moves them behind the others, so that one object the store keeps refusing does not fill every batch.
+            await _store.RecordObjectDeletionFailuresAsync(organizationId, failed, ct).ConfigureAwait(false);
+            _logger.StoragePendingSweepDeferred(organizationId.Value, failed.Count);
+        }
+    }
+
     private async Task SweepOrganizationAsync(OrganizationId organizationId, DateTimeOffset cutoff, CancellationToken ct)
     {
+        await this.SweepStaffUploadsAsync(organizationId, cutoff, ct).ConfigureAwait(false);
+
         IReadOnlyList<PendingObjectRef> expired = await _store
             .ListExpiredPendingObjectsAsync(organizationId, cutoff, _batchSize, ct)
             .ConfigureAwait(false);

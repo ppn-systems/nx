@@ -17,7 +17,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 **Không** được sao lưu ở đây:
 
-- Object trong bucket media (`NX_S3_*`): bật versioning/sao chép riêng ở nhà cung cấp.
+- Object trong bucket media (`NX_S3_*`): bật versioning/sao chép riêng ở nhà cung cấp. Database khôi phục về thời điểm trước một lần xóa vẫn hiện các tệp hồ sơ nhân viên mà object đã mất; và khi bucket bật versioning, bản chụp đã xóa còn nằm đó đến hết thời hạn giữ phiên bản.
 - Secret/Variable trong GitHub Environments. **Giữ bản sao của `NX_OMNI_SECRET_KEY` do chủ sở hữu quản lý: thiếu khóa này thì dữ liệu omnichannel đã mã hóa trong database khôi phục không đọc được.**
 - **Giữ bản sao của `NX_STAFF_RECORD_KEY` do chủ sở hữu quản lý: thiếu khóa này thì số CCCD/hộ chiếu, mã số thuế, số tài khoản và lương trong hồ sơ nhân viên bị mất.** Phần còn lại của hồ sơ vẫn đọc được. Khi khóa đã đổi, việc nhập và xem bốn giá trị bị từ chối để hai khóa không lẫn vào nhau. Muốn bắt đầu lại với khóa mới (giá trị cũ không đọc được nữa và phải nhập lại), người vận hành xóa giá trị kiểm tra khóa của tổ chức: `DELETE FROM staff_key_check WHERE organization_id = '<organization-id>';` (chạy bằng tài khoản quản trị database).
 - Cấu hình Cloudflare Tunnel.

@@ -43,7 +43,7 @@ internal static partial class DataSubjectSql
         SELECT s.id, s.purpose, s.original_file_name, s.content_type, s.size_bytes, s.created_at, s.committed_at
         FROM storage_object s
         WHERE s.organization_id = $1
-          AND s.purpose <> {StorageObjectPurposeDataExport}
+          AND s.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
           AND (s.uploader_id = $2
                OR s.id IN (SELECT m.attachment_object_id FROM message m
                            WHERE m.organization_id = $1 AND m.sender_id = $2 AND m.attachment_object_id IS NOT NULL))

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.DataSubjects;
 
@@ -22,8 +23,16 @@ public interface IDataSubjectErasureStore
     /// Phase 1: scrubs the member's profile PII, disables the account, removes role assignments, revokes every device session,
     /// clears token lookups and push devices. Returns the identifiers of sessions revoked by this call (for live disconnects).
     /// Refused, in the same transaction and before any write, when the organization would keep no permanent owner.
+    /// Where the member's staff record has a leaving date, its CVs go too, each with the audit row
+    /// <paramref name="staffFileDeleted"/> gives for the record and the file.
     /// </summary>
-    Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
+    Task<DataSubjectMemberScrub> ScrubMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        byte revokeReason,
+        Func<Guid, Guid, AuditLogEntry> staffFileDeleted,
+        CancellationToken ct = default);
 
     /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions, poll votes); returns the number deleted.</summary>
     Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);

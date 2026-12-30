@@ -534,7 +534,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         Assert.Empty(await ds.Exports.ListExportMessagesAsync(organizationB, memberA, DateTimeOffset.MinValue, Guid.Empty, 100).ConfigureAwait(true));
         Assert.Empty(await ds.Exports.ListExportAttachmentsAsync(organizationB, memberA).ConfigureAwait(true));
         Assert.Empty(await ds.Exports.ListExportSessionsAsync(organizationB, memberA).ConfigureAwait(true));
-        Assert.Empty((await ds.Erasure.ScrubMemberAsync(organizationB, memberA, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions);
+        Assert.Empty((await ds.Erasure.ScrubMemberAsync(organizationB, memberA, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions);
         Assert.Equal(0, await ds.Erasure.DeleteMemberRelationsBatchAsync(organizationB, memberA, 100).ConfigureAwait(true));
         Assert.Equal(0, await ds.Erasure.QueueMemberProfileObjectsAsync(organizationB, memberA, s_now).ConfigureAwait(true));
 
@@ -747,8 +747,8 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("ds-revoke").ConfigureAwait(true);
         _ = await this.SeedMemberDataAsync(organization, member).ConfigureAwait(true);
 
-        IReadOnlyList<DeviceSessionId> first = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions;
-        IReadOnlyList<DeviceSessionId> second = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions;
+        IReadOnlyList<DeviceSessionId> first = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions;
+        IReadOnlyList<DeviceSessionId> second = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions;
 
         _ = Assert.Single(first);
         Assert.Empty(second);

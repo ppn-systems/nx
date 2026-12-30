@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -42,12 +43,15 @@ public interface IStaffRecordStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>Deletes one record with its rows and takes it off every record that names it as manager.</summary>
+    /// <summary>
+    /// Deletes one record with its rows and files and takes it off every record that names it as manager. The decision is
+    /// given the kinds of the files that go with the record; a refusal leaves everything as it was.
+    /// </summary>
     Task<OpStatus> DeleteAsync(
         OrganizationId organizationId,
         Guid recordId,
         long expectedVersion,
-        Func<StaffRecordAggregate, StaffAuditDecision> decide,
+        Func<StaffRecordAggregate, IReadOnlyList<StaffFileKind>, StaffAuditDecision> decide,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 

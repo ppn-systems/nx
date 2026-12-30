@@ -39,7 +39,7 @@ Quy trình xử lý sự cố, xác định phạm vi theo tổ chức bằng nh
 
 ## Kho S3 phải hỗ trợ gì
 
-Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Kho S3 khác phải có:
+Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Tệp của hồ sơ nhân viên (bản chụp CCCD, hợp đồng, giấy khám sức khỏe) chỉ được nhận khi người vận hành khai `NX_STORAGE_ENCRYPTED_AT_REST=true`: R2 tự mã hóa nên đặt `true`; Nx không kiểm tra lời khai. Kho S3 khác phải có:
 
 - URL ký sẵn (Signature V4) cho `PUT`, `GET`, `HEAD`, `DELETE`, và ghi đè `response-content-type`, `response-content-disposition` khi `GET`.
 - **Ghi có điều kiện `If-None-Match: *` trên `PUT`**: khóa đã tồn tại thì trả `412`, kể cả khi hai `PUT` đến cùng lúc. Link tải lên chỉ ghi được một lần nhờ header này (header nằm trong chữ ký, nên `PUT` thiếu nó bị từ chối). Amazon S3 và Cloudflare R2 công bố hỗ trợ; SeaweedFS 4.58 được đo trong test tương thích S3. Kho bỏ qua header thì người tải lên thay được file đã gửi trong thời hạn của link: không dùng kho đó. Không có thiết lập nào tắt điều kiện này.
@@ -52,6 +52,7 @@ Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Kho 
 SaaS dùng Cloudflare R2 (không cần gì thêm, trừ khi cổng quản trị chuyển logo: khi đó phải đặt CORS trên bucket, xem `admin-portal.md`). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
 
 - `NX_S3_ENDPOINT=http://object-storage:8333`, `NX_S3_PUBLIC_ENDPOINT=https://files-<env>.<domain>`, `NX_S3_REGION=us-east-1`, `NX_S3_FORCE_PATH_STYLE=true`.
+- Để trống `NX_STORAGE_ENCRYPTED_AT_REST`: SeaweedFS trong `deploy/` ghi dữ liệu không mã hóa, nên không tải được tệp vào hồ sơ nhân viên. Chỉ đặt `true` khi người vận hành đã tự bảo đảm đĩa hoặc kho mã hóa dữ liệu lưu; đổi giá trị không làm gì với tệp đã lưu.
 - `NX_S3_ACCESS_KEY` / `NX_S3_SECRET_KEY` là identity S3 của SeaweedFS (file cấu hình được sinh trong tmpfs lúc khởi động).
 - Ingress `files-<env>.<domain>` → `http://object-storage:8333`: xem `cloudflare-tunnel.md`.
 - Dữ liệu object storage cũ (nếu có): sao chép bằng bất kỳ công cụ S3 sync nào.
@@ -119,6 +120,7 @@ Mất kết nối SSH (hoặc job bị ngắt) trong lúc migration: script kế
 
 - Tự động: nếu health gate thất bại, `deploy/remote-deploy.sh` khôi phục `.env.previous` (tag cũ) và job báo lỗi.
 - Thủ công: chạy `deploy.yml` với `version` cũ.
+- **Khi đã có tệp trong hồ sơ nhân viên, không chạy image cũ hơn bản đưa vào tính năng này.** Bản cũ không biết loại tệp đó (purpose 8): các yêu cầu file chung của nó trao tệp cho bất kỳ thành viên nào biết id, không cần quyền và không ghi audit, và việc xóa hồ sơ của nó thất bại vì dòng tệp còn đó.
 
 ## Thiết lập lần đầu
 

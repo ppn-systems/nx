@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identity;
 
@@ -43,7 +44,7 @@ public sealed class DataSubjectExportBuilder
         "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. "
         + "Names and topics of rooms, and which conversations carry which private label, are not included either. "
         + "The server keeps a secret part of the key of the data on the member's devices once a device has asked for it; the value is not included. "
-        + "An employment record about the member may exist and is not included either; the employer shows it on request.";
+        + "An employment record about the member, with files such as copies of papers, may exist and is not included either; the employer shows it on request.";
 
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
@@ -453,15 +454,17 @@ public sealed class DataSubjectExportBuilder
         for (int i = 0; i < rows.Count; i++)
         {
             DataSubjectExportAuditEvent r = rows[i];
+            // Rows about a staff record keep what was done and when: record id, file id and kind belong to the employer.
+            bool staffRecord = r.TargetKind == (short)AuditTargetKind.StaffRecord;
             w.WriteStartObject();
             w.WriteString("id", r.Id);
             w.WriteNumber("action", r.Action);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteNumber("targetKind", r.TargetKind);
-            WriteNullableGuid(w, "targetId", r.TargetId);
+            WriteNullableGuid(w, "targetId", staffRecord ? null : r.TargetId);
             WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
             WriteNullableGuid(w, "targetMemberId", r.TargetMemberId);
-            w.WriteString("detailJson", r.DetailJson);
+            w.WriteString("detailJson", staffRecord ? null : r.DetailJson);
             EndRow(w);
         }
 
