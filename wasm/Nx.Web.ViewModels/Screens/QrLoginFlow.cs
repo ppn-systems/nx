@@ -84,6 +84,11 @@ public sealed class QrLoginFlow : IDisposable
     private int _generation;
     private Guid _proxyId;
 
+    // The server's country when the running login was sent from abroad without a proxy, else empty; and the same
+    // country once that login was refused.
+    private string _sentFromAbroad = string.Empty;
+    private string _refusedFromAbroad = string.Empty;
+
     /// <summary>Initializes the flow.</summary>
     /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="time">Time source for the countdown and the time-outs.</param>
@@ -129,6 +134,7 @@ public sealed class QrLoginFlow : IDisposable
         {
             _proxyId = value;
             this.MustChooseProxy = false;
+            this.AcknowledgedAbroad = false;
             this.Changed?.Invoke();
         }
     }
@@ -141,7 +147,37 @@ public sealed class QrLoginFlow : IDisposable
 
     /// <summary>Gets a value indicating whether the login can be started.</summary>
     public bool CanStart => this.Phase == QrLoginPhase.Warning && this.Acknowledged && !this.MustChooseProxy
-        && (!this.OffersProxy || this.Proxies.IsRead);
+        && (!this.OffersProxy || this.Proxies.IsRead)
+        && !(this.ExpectsHomeCountry && this.HasNoProxy && this.Proxies.IsReading)
+        && (!this.ShowsAbroadNotice || this.AcknowledgedAbroad);
+
+    /// <summary>
+    /// Gets a value indicating whether the first step warns that the server is abroad and no proxy is chosen or assigned.
+    /// It asks for <see cref="AcknowledgedAbroad"/>; it never stops a login by itself.
+    /// </summary>
+    public bool ShowsAbroadNotice => this.Phase == QrLoginPhase.Warning && this.AbroadWithoutProxy;
+
+    /// <summary>Gets or sets a value indicating whether the user goes on from abroad without a proxy.</summary>
+    public bool AcknowledgedAbroad { get; set; }
+
+    /// <summary>Gets a value indicating whether a login sent from abroad without a proxy was refused.</summary>
+    public bool ShowsAbroadAdvice => this.Phase == QrLoginPhase.Failed && _refusedFromAbroad.Length > 0;
+
+    private bool ExpectsHomeCountry
+    {
+        get
+        {
+            ChannelCapabilities platform = ChannelCapabilitiesTable.For(this.Kind);
+            return platform.EgressProxy && platform.HomeCountry.Length > 0;
+        }
+    }
+
+    private bool HasNoProxy => (this.TargetAccountId == Guid.Empty ? this.ProxyId : this.TargetProxyId) == Guid.Empty;
+
+    // A list that was not read says nothing: the notice is a hint and stays away.
+    private bool AbroadWithoutProxy => this.ExpectsHomeCountry && this.HasNoProxy && this.Proxies.IsRead
+        && this.Proxies.ServerCountry.Length > 0
+        && !string.Equals(this.Proxies.ServerCountry, ChannelCapabilitiesTable.For(this.Kind).HomeCountry, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gets the proxy of the account being logged in again, or <see cref="Guid.Empty"/>.</summary>
     public Guid TargetProxyId { get; private set; }
@@ -172,6 +208,16 @@ public sealed class QrLoginFlow : IDisposable
         return string.Format(CultureInfo.CurrentCulture, localize(this.ErrorKey ?? "Channels_Login_Failed"), localize(ChannelPresentationTable.For(this.Kind).KindLabelKey));
     }
 
+    /// <summary>Gets the text of <see cref="ShowsAbroadNotice"/>.</summary>
+    /// <param name="localize">Reads the text of a resource key.</param>
+    public string AbroadNoticeText(Func<string, string> localize)
+        => this.FormatAbroad(localize, "Channels_Login_Abroad", this.Proxies.ServerCountry);
+
+    /// <summary>Gets the text of <see cref="ShowsAbroadAdvice"/>.</summary>
+    /// <param name="localize">Reads the text of a resource key.</param>
+    public string AbroadAdviceText(Func<string, string> localize)
+        => this.FormatAbroad(localize, "Channels_Login_Abroad_Refused", _refusedFromAbroad);
+
     /// <summary>Gets the id of the running login, or <see cref="Guid.Empty"/>.</summary>
     public Guid LoginId { get; private set; }
 
@@ -198,10 +244,12 @@ public sealed class QrLoginFlow : IDisposable
         this.TargetAccountId = targetAccountId;
         this.TargetDisplayName = targetDisplayName ?? string.Empty;
         this.Acknowledged = false;
+        this.AcknowledgedAbroad = false;
         this.ProxyId = Guid.Empty;
         this.TargetProxyId = targetAccountId == Guid.Empty ? Guid.Empty : targetProxyId;
         this.SetPhase(QrLoginPhase.Warning);
-        if (this.OffersProxy || this.TargetProxyId != Guid.Empty)
+        // An account without a proxy reads the list to learn where the server is.
+        if (this.OffersProxy || this.TargetProxyId != Guid.Empty || this.ExpectsHomeCountry)
         {
             _ = this.Proxies.LoadAsync();
         }
@@ -224,6 +272,20 @@ public sealed class QrLoginFlow : IDisposable
         if (this.Phase is not (QrLoginPhase.Expired or QrLoginPhase.Declined or QrLoginPhase.Failed
             or QrLoginPhase.Cancelled or QrLoginPhase.NoResponse or QrLoginPhase.ConnectionLost))
         {
+            return;
+        }
+
+        // Refused from abroad: a new account goes back to the step where a proxy can be chosen, ticks kept.
+        if (this.ShowsAbroadAdvice && this.TargetAccountId == Guid.Empty)
+        {
+            _generation++;
+            this.Reset();
+            this.SetPhase(QrLoginPhase.Warning);
+            if (!this.Proxies.IsRead)
+            {
+                await this.Proxies.LoadAsync().ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -263,9 +325,14 @@ public sealed class QrLoginFlow : IDisposable
         }
     }
 
-    /// <summary>Reads the proxies again when the open dialog offers a choice of them; call after the list was forgotten.</summary>
+    /// <summary>
+    /// Reads the proxies again when the open dialog offers a choice of them or needs the server's country; call after the
+    /// list was forgotten.
+    /// </summary>
     public Task ReadProxiesAsync()
-        => this.Phase == QrLoginPhase.Warning && this.OffersProxy ? this.Proxies.LoadAsync() : Task.CompletedTask;
+        => this.Phase == QrLoginPhase.Warning && (this.OffersProxy || (this.ExpectsHomeCountry && this.HasNoProxy))
+            ? this.Proxies.LoadAsync()
+            : Task.CompletedTask;
 
     /// <summary>Called when the socket connection was replaced: events of the lost connection can never arrive.</summary>
     public void OnConnectionReplaced()
@@ -330,6 +397,7 @@ public sealed class QrLoginFlow : IDisposable
         }
 
         int generation = ++_generation;
+        _sentFromAbroad = this.AbroadWithoutProxy ? this.Proxies.ServerCountry : string.Empty;
         this.SetPhase(QrLoginPhase.Starting);
         this.StartTimers();
         _subscription = client.SubscribeQrLoginUpdated(this.OnEvent);
@@ -403,6 +471,7 @@ public sealed class QrLoginFlow : IDisposable
     private void ChooseAgain()
     {
         _proxyId = Guid.Empty;
+        this.AcknowledgedAbroad = false;
         this.MustChooseProxy = true;
         this.ErrorKey = "Channels_Proxy_Gone";
         this.SetPhase(QrLoginPhase.Warning);
@@ -498,6 +567,7 @@ public sealed class QrLoginFlow : IDisposable
         }
 
         this.FailedOnProxy = failure == QrLoginFailure.ProxyUnavailable;
+        _refusedFromAbroad = failure is QrLoginFailure.ZaloRefused or QrLoginFailure.SessionNotConfirmed ? _sentFromAbroad : string.Empty;
         this.ErrorKey = failure switch
         {
             QrLoginFailure.ProxyUnavailable => "Channels_Login_ProxyUnavailable",
@@ -509,6 +579,12 @@ public sealed class QrLoginFlow : IDisposable
             QrLoginFailure.None or QrLoginFailure.StartingLater or _ => "Channels_Login_Failed",
         };
         this.SetPhase(QrLoginPhase.Failed);
+    }
+
+    private string FormatAbroad(Func<string, string> localize, string key, string country)
+    {
+        ArgumentNullException.ThrowIfNull(localize);
+        return string.Format(CultureInfo.CurrentCulture, localize(key), localize(ChannelPresentationTable.For(this.Kind).KindLabelKey), country);
     }
 
     private async Task ReloadAsync()
@@ -622,6 +698,8 @@ public sealed class QrLoginFlow : IDisposable
         this.ConnectedName = string.Empty;
         this.ErrorKey = null;
         this.FailedOnProxy = false;
+        _sentFromAbroad = string.Empty;
+        _refusedFromAbroad = string.Empty;
         _expiresAtUnixMs = 0;
         _replied = false;
         _serverTerminal = false;

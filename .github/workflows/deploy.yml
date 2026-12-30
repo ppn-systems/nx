@@ -113,6 +113,7 @@ jobs:
       NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER: ${{ vars.NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER }}
       NX_RESUME_MAX_CONCURRENT: ${{ vars.NX_RESUME_MAX_CONCURRENT }}
       NX_STORAGE_CEILING_GB: ${{ vars.NX_STORAGE_CEILING_GB }}
+      NX_SERVER_COUNTRY: ${{ vars.NX_SERVER_COUNTRY }}
       NX_OMNICHANNEL_CONNECTORS: ${{ vars.NX_OMNICHANNEL_CONNECTORS }}
       NX_BACKUP_S3_ENDPOINT: ${{ vars.NX_BACKUP_S3_ENDPOINT }}
       NX_BACKUP_S3_BUCKET: ${{ vars.NX_BACKUP_S3_BUCKET }}
@@ -293,6 +294,9 @@ jobs:
           while IFS= read -r line; do
             [ -n "$line" ] && override["${line%%=*}"]="${line#*=}"
           done <<<"$overrides"
+          # The country the server stands in: the variable when set, else looked up from the public address of
+          # DEPLOY_HOST. It prints two letters or nothing and never fails the deploy.
+          override[NX_SERVER_COUNTRY]="$(sh deploy/resolve-server-country.sh)"
           # Every key of deploy/.env.example, taken from the matching secret/variable unless overridden.
           while IFS= read -r line; do
             case "$line" in ''|'#'*) continue ;; esac

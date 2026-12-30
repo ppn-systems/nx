@@ -50,6 +50,7 @@ public sealed class SocketSessionEgressProxyTests
         {
             Status = OpStatus.Ok,
             CanStoreCredentials = true,
+            ServerCountry = "SG",
             Proxies =
             [
                 new EgressProxyWire
@@ -72,6 +73,7 @@ public sealed class SocketSessionEgressProxyTests
             new EgressProxySnapshot(proxyId, "Office", EgressProxyKind.Http, "proxy.example", 8080, true, 1_700_000_000_000, EgressProxyCheckOutcome.Works, 3),
             Assert.Single(ChannelAccountSocketClient.CopyEgressProxies(copy.Proxies)));
         Assert.Empty(ChannelAccountSocketClient.CopyEgressProxies(null));
+        Assert.Equal("SG", copy.ServerCountry);
         Assert.DoesNotContain("secret", new EgressProxyDraft(proxyId, "n", EgressProxyKind.Http, "h", 1, "secretUser", "secret").ToString(), StringComparison.Ordinal);
     }
 }
