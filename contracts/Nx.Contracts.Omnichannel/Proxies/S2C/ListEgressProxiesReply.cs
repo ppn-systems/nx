@@ -30,4 +30,8 @@ public sealed partial class ListEgressProxiesReply : PacketBase<ListEgressProxie
     /// <summary>Whether the server can store proxy credentials.</summary>
     [SerializeOrder(2)]
     public bool CanStoreCredentials { get; set; }
+
+    /// <summary>Two letters of the country the server stands in, empty when unknown.</summary>
+    [SerializeOrder(3)]
+    public string ServerCountry { get; set; } = string.Empty;
 }

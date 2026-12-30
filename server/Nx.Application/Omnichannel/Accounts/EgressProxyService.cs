@@ -29,19 +29,26 @@ public sealed class EgressProxyService : IEgressProxyService
     private readonly IProxyCredentialProtector? _protector;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
+    private readonly string _serverCountry;
 
-    /// <summary>Initializes a new <see cref="EgressProxyService"/>; without a protector credentials cannot be saved.</summary>
+    /// <summary>
+    /// Initializes a new <see cref="EgressProxyService"/>; without a protector credentials cannot be saved.
+    /// <paramref name="serverCountry"/> is the two letters of the server's country, empty when unknown.
+    /// </summary>
     public EgressProxyService(
         IEgressProxyStore proxies,
         IChannelAccountStore accounts,
         IProxyCredentialProtector? protector,
         CallerAccessGuard guard,
-        TimeProvider time)
+        TimeProvider time,
+        string serverCountry = "")
     {
         ArgumentNullException.ThrowIfNull(proxies);
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(serverCountry);
+        _serverCountry = serverCountry;
         _proxies = proxies;
         _accounts = accounts;
         _protector = protector;
@@ -55,11 +62,11 @@ public sealed class EgressProxyService : IEgressProxyService
         OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new ListEgressProxiesResult(gate, [], false);
+            return new ListEgressProxiesResult(gate, [], false, string.Empty);
         }
 
         IReadOnlyList<EgressProxyUsage> proxies = await _proxies.ListEgressProxiesAsync(context.OrganizationId, ct).ConfigureAwait(false);
-        return new ListEgressProxiesResult(OpStatus.Ok, proxies, _protector is not null);
+        return new ListEgressProxiesResult(OpStatus.Ok, proxies, _protector is not null, _serverCountry);
     }
 
     /// <inheritdoc />

@@ -1,0 +1,234 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.StaffRecords;
+
+namespace Nx.Domain.Identity;
+
+/// <summary>
+/// A staff record as stored. The protected values are ciphertext; <see langword="null"/> is "not entered". Printing it
+/// gives the id only.
+/// </summary>
+public sealed record StaffRecord
+{
+    /// <summary>Record id, made by the client.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>Linked account, if any.</summary>
+    public Guid? MemberId { get; init; }
+
+    /// <summary>Name; the only field a record must have.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Gender.</summary>
+    public MemberGender Gender { get; init; }
+
+    /// <summary>Birth date.</summary>
+    public DateOnly? BirthDate { get; init; }
+
+    /// <summary>Nationality.</summary>
+    public string Nationality { get; init; } = string.Empty;
+
+    /// <summary>Residence.</summary>
+    public string Residence { get; init; } = string.Empty;
+
+    /// <summary>Phone number.</summary>
+    public string Phone { get; init; } = string.Empty;
+
+    /// <summary>Name of the emergency contact.</summary>
+    public string EmergencyName { get; init; } = string.Empty;
+
+    /// <summary>Relation of the emergency contact.</summary>
+    public string EmergencyRelation { get; init; } = string.Empty;
+
+    /// <summary>Phone number of the emergency contact.</summary>
+    public string EmergencyPhone { get; init; } = string.Empty;
+
+    /// <summary>Kind of identity paper.</summary>
+    public StaffPaperKind PaperKind { get; init; }
+
+    /// <summary>Encrypted ID card or passport number.</summary>
+    public byte[]? IdNumber { get; init; }
+
+    /// <summary>Issue date of the paper.</summary>
+    public DateOnly? IssueDate { get; init; }
+
+    /// <summary>Issue place of the paper.</summary>
+    public string IssuePlace { get; init; } = string.Empty;
+
+    /// <summary>Expiry of the paper.</summary>
+    public DateOnly? PaperExpiry { get; init; }
+
+    /// <summary>Employee code, unique in the organization when given.</summary>
+    public string EmployeeCode { get; init; } = string.Empty;
+
+    /// <summary>Position.</summary>
+    public string Position { get; init; } = string.Empty;
+
+    /// <summary>Department.</summary>
+    public string Department { get; init; } = string.Empty;
+
+    /// <summary>Start date.</summary>
+    public DateOnly? StartDate { get; init; }
+
+    /// <summary>Qualification.</summary>
+    public string Qualification { get; init; } = string.Empty;
+
+    /// <summary>Skill grade.</summary>
+    public string SkillGrade { get; init; } = string.Empty;
+
+    /// <summary>Record of the direct manager, if any.</summary>
+    public Guid? ManagerRecordId { get; init; }
+
+    /// <summary>Answer on social insurance.</summary>
+    public StaffSocialInsurance SocialInsurance { get; init; }
+
+    /// <summary>First date of social insurance.</summary>
+    public DateOnly? SocialInsuranceSince { get; init; }
+
+    /// <summary>Encrypted tax code.</summary>
+    public byte[]? TaxCode { get; init; }
+
+    /// <summary>Bank.</summary>
+    public string Bank { get; init; } = string.Empty;
+
+    /// <summary>Encrypted account number.</summary>
+    public byte[]? AccountNumber { get; init; }
+
+    /// <summary>Leaving date.</summary>
+    public DateOnly? LeavingDate { get; init; }
+
+    /// <summary>Leaving reason.</summary>
+    public string LeavingReason { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Whether the record may still be deleted as made by mistake: a start date, a leaving date or a row, once saved, ends
+    /// it for good.
+    /// </summary>
+    public bool RemovableAsMistake { get; init; } = true;
+
+    /// <summary>Raised by every write of the record.</summary>
+    public long Version { get; init; } = 1;
+
+    /// <summary>The id only, never a value.</summary>
+    public override string ToString() => $"{nameof(StaffRecord)} {this.Id}";
+}
+
+/// <summary>A contract, or an annex when <see cref="ContractId"/> names one.</summary>
+public sealed record StaffContractRow(
+    Guid Id,
+    Guid? ContractId,
+    StaffContractType Type,
+    string Number,
+    DateOnly SigningDate,
+    DateOnly? Expiry);
+
+/// <summary>A pay row; the salary is ciphertext.</summary>
+public sealed record StaffPayRowRecord(Guid Id, DateOnly EffectiveDate, byte[]? Salary, string PayGrade);
+
+/// <summary>An event; printing it gives the id only.</summary>
+public sealed record StaffEventRow(Guid Id, StaffEventKind Kind, DateOnly Date, string Text)
+{
+    /// <summary>The id only, never the text.</summary>
+    public override string ToString() => $"{nameof(StaffEventRow)} {this.Id}";
+}
+
+/// <summary>Days off and overtime hours of one year, in tenths.</summary>
+public sealed record StaffYearRow(Guid Id, int Year, int DaysOffTenths, int OvertimeTenths);
+
+/// <summary>A record with its rows and what decisions about it need.</summary>
+public sealed record StaffRecordAggregate
+{
+    /// <summary>The record.</summary>
+    public required StaffRecord Record { get; init; }
+
+    /// <summary>Required fields the record lacks; filled where one record is read to be shown.</summary>
+    public StaffMissingFields Missing { get; init; }
+
+    /// <summary>Contracts and annexes.</summary>
+    public IReadOnlyList<StaffContractRow> Contracts { get; init; } = [];
+
+    /// <summary>Pay rows.</summary>
+    public IReadOnlyList<StaffPayRowRecord> Pay { get; init; } = [];
+
+    /// <summary>Events.</summary>
+    public IReadOnlyList<StaffEventRow> Events { get; init; } = [];
+
+    /// <summary>Figures by year.</summary>
+    public IReadOnlyList<StaffYearRow> Years { get; init; } = [];
+
+    /// <summary>Name of the linked account.</summary>
+    public string AccountName { get; init; } = string.Empty;
+
+    /// <summary>Name of the direct manager.</summary>
+    public string ManagerName { get; init; } = string.Empty;
+
+    /// <summary>Whether the organization is under legal hold.</summary>
+    public bool LegalHold { get; init; }
+
+    /// <summary>Retention term in months after leaving; <c>0</c> is not set.</summary>
+    public int RetentionMonths { get; init; }
+
+    /// <summary>The organization's encrypted check value, once a protected value was stored.</summary>
+    public byte[]? KeyCheck { get; init; }
+}
+
+/// <summary>One row to add, correct or delete.</summary>
+public sealed record StaffRowWrite(
+    StaffRowKind Kind,
+    Guid RowId,
+    bool Delete = false,
+    StaffContractRow? Contract = null,
+    StaffPayRowRecord? Pay = null,
+    StaffEventRow? Event = null,
+    StaffYearRow? Year = null);
+
+/// <summary>
+/// What a write of one record does, decided inside the transaction that holds it. A status other than
+/// <see cref="OpStatus.Ok"/>, or no <see cref="Record"/>, writes nothing.
+/// </summary>
+public sealed record StaffWriteDecision(
+    OpStatus Status,
+    StaffRecord? Record = null,
+    StaffRowWrite? Row = null,
+    AuditLogEntry? Audit = null,
+    byte[]? KeyCheck = null);
+
+/// <summary>A decision that only records something, or refuses.</summary>
+public sealed record StaffAuditDecision(OpStatus Status, AuditLogEntry? Audit = null);
+
+/// <summary>Which records to list.</summary>
+public sealed record StaffListFilter(
+    string Search,
+    StaffEmploymentFilter Employment,
+    bool MissingOnly,
+    int ContractExpiringDays,
+    bool RetentionOverOnly,
+    string AfterName,
+    Guid AfterRecordId,
+    DateOnly Today,
+    int PageSize);
+
+/// <summary>One row of the list; <see cref="SortName"/> is the cursor key.</summary>
+public sealed record StaffListRow(
+    Guid RecordId,
+    string Name,
+    string SortName,
+    string EmployeeCode,
+    string Position,
+    string Department,
+    DateOnly? StartDate,
+    DateOnly? LeavingDate,
+    bool IsLinked,
+    DateOnly? ContractExpiry,
+    StaffMissingFields Missing);
+
+/// <summary>A page of rows and the organization's check value.</summary>
+public sealed record StaffListPage(IReadOnlyList<StaffListRow> Rows, bool HasMore, byte[]? KeyCheck);
+
+/// <summary>An account and the staff record linked to it.</summary>
+public sealed record StaffAccountLink(Guid AccountMemberId, Guid RecordId);

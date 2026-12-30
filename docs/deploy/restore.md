@@ -19,6 +19,7 @@ Bản dump logic của PostgreSQL (`pg_dump -Fc`) được **mã hóa trên host
 
 - Object trong bucket media (`NX_S3_*`): bật versioning/sao chép riêng ở nhà cung cấp.
 - Secret/Variable trong GitHub Environments. **Giữ bản sao của `NX_OMNI_SECRET_KEY` do chủ sở hữu quản lý: thiếu khóa này thì dữ liệu omnichannel đã mã hóa trong database khôi phục không đọc được.**
+- **Giữ bản sao của `NX_STAFF_RECORD_KEY` do chủ sở hữu quản lý: thiếu khóa này thì số CCCD/hộ chiếu, mã số thuế, số tài khoản và lương trong hồ sơ nhân viên bị mất.** Phần còn lại của hồ sơ vẫn đọc được. Khi khóa đã đổi, việc nhập và xem bốn giá trị bị từ chối để hai khóa không lẫn vào nhau. Muốn bắt đầu lại với khóa mới (giá trị cũ không đọc được nữa và phải nhập lại), người vận hành xóa giá trị kiểm tra khóa của tổ chức: `DELETE FROM staff_key_check WHERE organization_id = '<organization-id>';` (chạy bằng tài khoản quản trị database).
 - Cấu hình Cloudflare Tunnel.
 
 Nhật ký xóa dữ liệu có RPO khoảng 15 phút khi việc tải lên hoạt động bình thường.
