@@ -21,56 +21,6 @@ $work = (Resolve-Path $WorkDir).Path
 $installers = @{}
 foreach ($arch in 'x64', 'x86') { $installers[$arch] = (Resolve-Path (Join-Path $OutDir "$arch\setup\Nx-Install.exe")).Path }
 
-# ---- Libraries beside the x86 installer -------------------------------------------------------------------------------
-
-Add-Type -Namespace Nx -Name Modules -MemberDefinition @'
-[DllImport("psapi.dll", SetLastError = true)]
-public static extern bool EnumProcessModulesEx(IntPtr process, [Out] IntPtr[] modules, int size, out int needed, uint filter);
-[DllImport("psapi.dll", CharSet = CharSet.Unicode)]
-public static extern uint GetModuleFileNameExW(IntPtr process, IntPtr module, System.Text.StringBuilder name, uint size);
-'@
-
-# Every library of a process, the 32-bit ones of a 32-bit process too.
-function Get-Modules {
-    param([System.Diagnostics.Process]$Process)
-    $modules = [IntPtr[]]::new(1024)
-    $needed = 0
-    Assert-That ([Nx.Modules]::EnumProcessModulesEx($Process.Handle, $modules, 1024 * [IntPtr]::Size, [ref]$needed, 3)) 'the modules are listed'
-    foreach ($module in $modules[0..([int]($needed / [IntPtr]::Size) - 1)]) {
-        $name = [System.Text.StringBuilder]::new(1024)
-        $null = [Nx.Modules]::GetModuleFileNameExW($Process.Handle, $module, $name, 1024)
-        $name.ToString()
-    }
-}
-
-# The system's own libraries under the installer's folder: a program that looks beside itself first finds these.
-$beside = Join-Path $work 'beside'
-$null = New-Item -ItemType Directory -Path $beside -Force
-Copy-Item $installers.x86 $beside -Force
-# Every library the .NET assemblies of the installer call into (SystemLibraries), and version.dll.
-$standIns = 'advapi32.dll', 'bcrypt.dll', 'crypt32.dll', 'iphlpapi.dll', 'kernel32.dll', 'ncrypt.dll', 'ntdll.dll', 'ole32.dll',
-    'oleaut32.dll', 'shell32.dll', 'sspicli.dll', 'ucrtbase.dll', 'version.dll', 'winhttp.dll', 'ws2_32.dll'
-foreach ($library in $standIns) { Copy-Item (Join-Path $env:SystemRoot "SysWOW64\$library") $beside -Force }
-
-$run = Start-Process (Join-Path $beside 'Nx-Install.exe') -PassThru
-try {
-    if ($run.WaitForExit(20000)) { throw "FAILED: the installer beside the stand-ins ended with $($run.ExitCode)" }
-    $loaded = @(Get-Modules $run)
-    Write-Host "modules of the x86 installer:`n  $($loaded -join "`n  ")"
-    Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq 'kernel32.dll' }).Count -gt 0) 'the list holds the system libraries'
-    $own = @($loaded | Where-Object { (Split-Path $_) -eq $beside -and (Split-Path $_ -Leaf) -ne 'Nx-Install.exe' })
-    Assert-That ($own.Count -eq 0) "the x86 installer loads no module from its own folder: $own"
-    # Libraries .NET calls only once the window looks for the release: the run went that far.
-    foreach ($late in 'bcrypt.dll', 'winhttp.dll', 'ncrypt.dll') {
-        Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq $late }).Count -gt 0) "$late is loaded"
-    }
-} finally {
-    if (-not $run.HasExited) {
-        $run.Kill()
-        $run.WaitForExit()
-    }
-}
-
 # ---- Libraries named in the environment -------------------------------------------------------------------------------
 
 # A library that only writes down that it was loaded.
@@ -141,3 +91,53 @@ try {
 }
 Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx')) -and -not (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Nx'))) `
     'nothing was installed'
+
+# ---- Libraries beside the x86 installer -------------------------------------------------------------------------------
+
+Add-Type -Namespace Nx -Name Modules -MemberDefinition @'
+[DllImport("psapi.dll", SetLastError = true)]
+public static extern bool EnumProcessModulesEx(IntPtr process, [Out] IntPtr[] modules, int size, out int needed, uint filter);
+[DllImport("psapi.dll", CharSet = CharSet.Unicode)]
+public static extern uint GetModuleFileNameExW(IntPtr process, IntPtr module, System.Text.StringBuilder name, uint size);
+'@
+
+# Every library of a process, the 32-bit ones of a 32-bit process too.
+function Get-Modules {
+    param([System.Diagnostics.Process]$Process)
+    $modules = [IntPtr[]]::new(1024)
+    $needed = 0
+    Assert-That ([Nx.Modules]::EnumProcessModulesEx($Process.Handle, $modules, 1024 * [IntPtr]::Size, [ref]$needed, 3)) 'the modules are listed'
+    foreach ($module in $modules[0..([int]($needed / [IntPtr]::Size) - 1)]) {
+        $name = [System.Text.StringBuilder]::new(1024)
+        $null = [Nx.Modules]::GetModuleFileNameExW($Process.Handle, $module, $name, 1024)
+        $name.ToString()
+    }
+}
+
+# The system's own libraries under the installer's folder: a program that looks beside itself first finds these.
+$beside = Join-Path $work 'beside'
+$null = New-Item -ItemType Directory -Path $beside -Force
+Copy-Item $installers.x86 $beside -Force
+# Every library the .NET assemblies of the installer call into (SystemLibraries), and version.dll.
+$standIns = 'advapi32.dll', 'bcrypt.dll', 'crypt32.dll', 'iphlpapi.dll', 'kernel32.dll', 'ncrypt.dll', 'ntdll.dll', 'ole32.dll',
+    'oleaut32.dll', 'shell32.dll', 'sspicli.dll', 'ucrtbase.dll', 'version.dll', 'winhttp.dll', 'ws2_32.dll'
+foreach ($library in $standIns) { Copy-Item (Join-Path $env:SystemRoot "SysWOW64\$library") $beside -Force }
+
+$run = Start-Process (Join-Path $beside 'Nx-Install.exe') -PassThru
+try {
+    if ($run.WaitForExit(20000)) { throw "FAILED: the installer beside the stand-ins ended with $($run.ExitCode)" }
+    $loaded = @(Get-Modules $run)
+    Write-Host "modules of the x86 installer:`n  $($loaded -join "`n  ")"
+    Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq 'kernel32.dll' }).Count -gt 0) 'the list holds the system libraries'
+    $own = @($loaded | Where-Object { (Split-Path $_) -eq $beside -and (Split-Path $_ -Leaf) -ne 'Nx-Install.exe' })
+    Assert-That ($own.Count -eq 0) "the x86 installer loads no module from its own folder: $own"
+    # Libraries .NET calls only once the window looks for the release: the run went that far.
+    foreach ($late in 'bcrypt.dll', 'winhttp.dll', 'ncrypt.dll') {
+        Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq $late }).Count -gt 0) "$late is loaded"
+    }
+} finally {
+    if (-not $run.HasExited) {
+        $run.Kill()
+        $run.WaitForExit()
+    }
+}
