@@ -84,6 +84,8 @@ public sealed class ClientGuardCoverageTests
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "only the Blazor portal sends it, which keeps at most eight active steps; not guarded by ComposerLimits",
+        ["ReorderDealPipelines.MaxPipelineIds"] = "no screen of the app or the portal orders pipelines yet; not guarded by ComposerLimits",
+        ["UpsertDealPipeline.MaxMemberIds"] = "no screen of the app or the portal edits pipelines yet, so nothing sends a list of members; not guarded by ComposerLimits",
     };
 
     [Fact]

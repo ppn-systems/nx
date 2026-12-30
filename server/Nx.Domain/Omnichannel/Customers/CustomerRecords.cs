@@ -23,6 +23,11 @@ public sealed record CustomerScope(Guid MemberId, bool SeesEveryContact, bool Mi
 /// <param name="ContactId">The contact.</param>
 public sealed record CustomerCursor(bool HasFollowUp, DateTimeOffset At, Guid ContactId);
 
+/// <summary>Where a page of closed deals ended; the time is a whole millisecond.</summary>
+/// <param name="ClosedAt">When that deal was closed.</param>
+/// <param name="DealId">The deal.</param>
+public sealed record ClosedDealCursor(DateTimeOffset ClosedAt, Guid DealId);
+
 /// <summary>One customer in care.</summary>
 public sealed record CustomerRecord
 {
@@ -68,4 +73,14 @@ public sealed record CustomerStageTotal(Guid StageId, int OpenDeals, long Amount
 /// <param name="Today">With a follow-up due in the rest of the day.</param>
 /// <param name="WithoutFollowUp">With an open deal and no follow-up.</param>
 /// <param name="Stages">One per step that holds an open deal.</param>
-public sealed record CustomerTotals(int All, int Overdue, int Today, int WithoutFollowUp, IReadOnlyList<CustomerStageTotal> Stages);
+public sealed record CustomerTotals(int All, int Overdue, int Today, int WithoutFollowUp, IReadOnlyList<CustomerStageTotal> Stages)
+{
+    /// <summary>Gets those with a follow-up and no open deal, whichever pipeline was asked for.</summary>
+    public int WithoutDeal { get; init; }
+
+    /// <summary>Gets the deals won lately.</summary>
+    public int Won { get; init; }
+
+    /// <summary>Gets the deals lost lately.</summary>
+    public int Lost { get; init; }
+}

@@ -292,6 +292,7 @@ internal static class OmnichannelComposition
     internal static DealService CreateDealService(
         IDealStore deals,
         IDealStageStore stages,
+        IDealPipelineStore pipelines,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IDealRealtimeNotifier realtime,
@@ -303,6 +304,7 @@ internal static class OmnichannelComposition
         return new DealService(
             deals,
             stages,
+            pipelines,
             inbox,
             members,
             realtime,

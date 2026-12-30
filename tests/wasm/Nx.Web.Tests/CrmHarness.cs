@@ -247,7 +247,7 @@ internal sealed class CrmData
             Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, new CustomerDetailsSnapshot(0, 0, 0, 0, string.Empty, default))));
         _ = this.Customers.GetCustomerTotalsAsync(default, default, default).ReturnsForAnyArgs(
             _ => Task.FromResult(new CustomerTotalsOutcome(
-                OpStatus.Ok, 3, 1, 1, 0, [new CustomerStageTotalSnapshot(New.StageId, 4, 1_500_000), new CustomerStageTotalSnapshot(Advise.StageId, 1, 0)])));
+                OpStatus.Ok, 3, 1, 1, 0, [new CustomerStageTotalSnapshot(New.StageId, 4, 1_500_000), new CustomerStageTotalSnapshot(Advise.StageId, 1, 0)], 0, 0, 0)));
 
         _ = this.Deals.SubscribeDealChanged(Arg.Do<Action<DealSnapshot>>(cb => this.PushDeal = cb)).Returns(this.DealSubscription);
         _ = this.FollowUps.SubscribeFollowUpChanged(Arg.Do<Action<FollowUpChange>>(cb => this.PushTask = cb)).Returns(this.TaskSubscription);

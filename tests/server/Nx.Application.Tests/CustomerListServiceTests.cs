@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
@@ -49,10 +50,33 @@ public sealed class CustomerListServiceTests
         Assert.Equal(OpStatus.Forbidden, (await _service.ListAsync(none, this.Request()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.ListAsync(assignOnly, this.Request()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unauthorized, (await _service.ListAsync(disabled, this.Request()).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await _service.CountAsync(none, mine: false, this.InAnHour).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Unauthorized, (await _service.CountAsync(disabled, mine: false, this.InAnHour).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await _service.CountAsync(none, mine: false, this.InAnHour, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await _service.CountAsync(disabled, mine: false, this.InAnHour, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Empty(_store.Lists);
         Assert.Empty(_store.Counts);
+    }
+
+    [Fact]
+    public async Task ClosedDeals_NeedTheReadNode_AnOutcomeAndAUsableCursor_AndReachBackThirtyDays()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        RequestContext reader = Context(s_member, Permissions.OmnichannelConversationRead);
+        Guid pipeline = Guid.CreateVersion7();
+        ClosedDealListRequest asked = new(DealOutcome.Won, pipeline, Mine: true, Guid.Empty, 0, 0);
+
+        Assert.Equal(OpStatus.Forbidden, (await _service.ListClosedAsync(Context(s_member), asked).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await _service.ListClosedAsync(reader, asked with { Outcome = DealOutcome.Open }).ConfigureAwait(true)).Status);
+        Assert.Equal(
+            OpStatus.Invalid,
+            (await _service.ListClosedAsync(reader, asked with { AfterDealId = Guid.CreateVersion7(), AfterClosedAtUnixMs = long.MaxValue }).ConfigureAwait(true)).Status);
+        Assert.Empty(_store.ClosedLists);
+
+        Assert.Equal(OpStatus.Ok, (await _service.ListClosedAsync(reader, asked).ConfigureAwait(true)).Status);
+
+        (_, CustomerScope scope, DealOutcome outcome, Guid asPipeline, DateTimeOffset since, ClosedDealCursor? after, int limit) = Assert.Single(_store.ClosedLists);
+        Assert.Equal((DealOutcome.Won, pipeline, _time.GetUtcNow().AddDays(-30), 50), (outcome, asPipeline, since, limit));
+        Assert.Equal((s_member.Value, false, true), (scope.MemberId, scope.SeesEveryContact, scope.Mine));
+        Assert.Null(after);
     }
 
     [Theory]
@@ -69,7 +93,7 @@ public sealed class CustomerListServiceTests
         OpStatus expected = accepted ? OpStatus.Ok : OpStatus.Invalid;
 
         Assert.Equal(expected, (await _service.ListAsync(reader, this.Request() with { EndOfDayAtUnixMs = this.NowMs + ahead }).ConfigureAwait(true)).Status);
-        Assert.Equal(expected, (await _service.CountAsync(reader, mine: false, this.NowMs + ahead).ConfigureAwait(true)).Status);
+        Assert.Equal(expected, (await _service.CountAsync(reader, mine: false, this.NowMs + ahead, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Equal(accepted ? (1, 1) : (0, 0), (_store.Lists.Count, _store.Counts.Count));
     }
 
@@ -103,7 +127,7 @@ public sealed class CustomerListServiceTests
         CustomerListResult page = await _service
             .ListAsync(agent, new CustomerListRequest(CustomerListFilter.Today, stage, true, end, after, true, 12_345, 20))
             .ConfigureAwait(true);
-        CustomerTotalsResult totals = await _service.CountAsync(assigner, mine: true, end).ConfigureAwait(true);
+        CustomerTotalsResult totals = await _service.CountAsync(assigner, mine: true, end, Guid.Empty).ConfigureAwait(true);
 
         Assert.Same(_store.Page, page.Page);
         Assert.Same(_store.Totals, totals.Totals);

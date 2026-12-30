@@ -7,18 +7,42 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Deals;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
+/// <summary>A pipeline as stored. <c>Usable</c> says whether the member it was read for may put a customer into it.</summary>
+internal sealed record PipelineRow(
+    Guid Id,
+    string Name,
+    int SortOrder,
+    bool Archived,
+    Guid OwnerMemberId,
+    bool ForEverybody,
+    bool IsFirst,
+    bool IsDefault,
+    bool Usable)
+{
+    /// <summary>What the steps of the pipeline store: nothing for the first one.</summary>
+    public Guid? StageKey => this.IsFirst ? null : this.Id;
+}
+
+/// <summary>Where a step stands, and whether the member it was read for may put a customer into its pipeline.</summary>
+internal sealed record StagePlace(Guid PipelineId, bool StageArchived, bool PipelineArchived, bool Usable);
+
 /// <summary>Deal statements that run inside a transaction another store opened, shared by every writer of deals.</summary>
 internal static class DealSessionQueries
 {
-    /// <summary>Stores the first steps of an organization that has none.</summary>
+    /// <summary>
+    /// Stores the first pipeline and the first steps of an organization that has none. Call it before any row lock of the
+    /// caller where that is possible.
+    /// </summary>
     public static async Task EnsureStagesAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
+        await EnsureFirstPipelineAsync(session, organizationId, now, ct).ConfigureAwait(false);
         using (NpgsqlCommand has = Command(session, DealStageSql.HasStages, organizationId.Value))
         {
             if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
@@ -29,6 +53,24 @@ internal static class DealSessionQueries
 
         await LockStagesAsync(session, organizationId, ct).ConfigureAwait(false);
         await InsertDefaultStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Stores the first pipeline when the organization has none. It takes no lock of the steps, because an inbound message
+    /// gets here while it holds rows.
+    /// </summary>
+    public static async Task EnsureFirstPipelineAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+    {
+        using (NpgsqlCommand has = Command(session, DealPipelineSql.HasFirst, organizationId.Value))
+        {
+            if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+            {
+                return;
+            }
+        }
+
+        using NpgsqlCommand insert = Command(session, DealPipelineSql.InsertFirst, organizationId.Value, Guid.CreateVersion7(), DealRules.FirstPipelineName, now);
+        _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Serializes the writes of the steps of one organization until the transaction ends.</summary>
@@ -72,19 +114,19 @@ internal static class DealSessionQueries
     }
 
     /// <summary>
-    /// Opens a deal at the first step, with its step row. The caller holds the contact's row lock and the organization has
-    /// steps. Returns <see langword="null"/> while the contact has an open deal.
+    /// Opens a deal at a step, with its step row. The caller holds the contact's row lock and the step's share lock. Returns
+    /// <see langword="null"/> while the contact has an open deal.
     /// </summary>
     public static async Task<DealRecord?> InsertDealAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         Guid contactId,
+        Guid stageId,
         Guid channelAccountId,
         Guid? by,
         DateTimeOffset now,
         CancellationToken ct)
     {
-        Guid stageId = await LockFirstStageAsync(session, organizationId, ct).ConfigureAwait(false);
         DealRecord? deal;
         using (NpgsqlCommand insert = Command(session, DealSql.Insert, organizationId.Value, Guid.CreateVersion7(), contactId, stageId, channelAccountId == Guid.Empty ? null : channelAccountId, by, now))
         {
@@ -99,13 +141,109 @@ internal static class DealSessionQueries
         return deal;
     }
 
-    /// <summary>The first active step, share-locked so that it cannot be archived before the transaction ends.</summary>
-    public static async Task<Guid> LockFirstStageAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
+    /// <summary>
+    /// The first active step of a pipeline, or of the default one for <see cref="Guid.Empty"/>, share-locked so that neither
+    /// can be archived before the transaction ends. <see cref="Guid.Empty"/> when there is none.
+    /// </summary>
+    public static async Task<Guid> LockFirstStageAsync(OrganizationDbSession session, OrganizationId organizationId, Guid pipelineId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, DealSql.LockFirstStage, organizationId.Value);
-        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid id
-            ? id
-            : throw new InvalidOperationException("The organization has no active deal step.");
+        // A statement that waited for an archive or for another default sees the row it waited for gone, and only the next
+        // one sees what took its place.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            using NpgsqlCommand cmd = new(DealSql.LockFirstStage, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = pipelineId == Guid.Empty ? DBNull.Value : pipelineId });
+            if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid id)
+            {
+                return id;
+            }
+        }
+
+        return Guid.Empty;
+    }
+
+    /// <summary>One pipeline, with whether the member may put a customer into it, or <see langword="null"/>.</summary>
+    public static async Task<PipelineRow?> ReadPipelineAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid pipelineId,
+        DealActor actor,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = Command(session, DealPipelineSql.Get, organizationId.Value, pipelineId, actor.MemberId, actor.ManagesAll);
+        List<PipelineRow> rows = await ReadPipelinesAsync(cmd, ct).ConfigureAwait(false);
+        return rows.Count == 0 ? null : rows[0];
+    }
+
+    /// <summary>The pipelines a statement returns.</summary>
+    public static async Task<List<PipelineRow>> ReadPipelinesAsync(NpgsqlCommand cmd, CancellationToken ct)
+    {
+        List<PipelineRow> rows = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                rows.Add(new PipelineRow(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetInt32(2),
+                    reader.GetBoolean(3),
+                    await reader.ReadNullableGuidAsync(4, ct).ConfigureAwait(false) ?? Guid.Empty,
+                    reader.GetBoolean(5),
+                    reader.GetBoolean(6),
+                    reader.GetBoolean(7),
+                    reader.GetBoolean(8)));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The step with its pipeline, share-locked, and whether the member may put a customer into that pipeline, or
+    /// <see langword="null"/> when there is no such step.
+    /// </summary>
+    public static async Task<StagePlace?> LockStageAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid stageId,
+        DealActor actor,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = Command(session, DealPipelineSql.LockStageForDeal, organizationId.Value, stageId, actor.MemberId, actor.ManagesAll);
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? new StagePlace(reader.GetGuid(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetBoolean(3))
+                : null;
+        }
+    }
+
+    /// <summary>The steps a statement returns, each with its pipeline.</summary>
+    public static async Task<List<DealStageRecord>> ReadStagesAsync(NpgsqlCommand cmd, CancellationToken ct)
+    {
+        List<DealStageRecord> rows = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                rows.Add(new DealStageRecord
+                {
+                    Id = reader.GetGuid(0),
+                    Name = reader.GetString(1),
+                    ColorArgb = (uint)reader.GetInt64(2),
+                    SortOrder = reader.GetInt32(3),
+                    Archived = reader.GetBoolean(4),
+                    PipelineId = reader.GetGuid(5),
+                });
+            }
+        }
+
+        return rows;
     }
 
     /// <summary>Records that a deal reached a step.</summary>

@@ -185,6 +185,18 @@ public sealed class DataSubjectErasureRunnerTests
     }
 
     [Fact]
+    public async Task OwnPipelines_AreNoLongerTheMembers_AfterTheErasure()
+    {
+        Fixture f = new();
+        f.Store.SeedDealPipeline(f.Organization, f.Member, new DataSubjectExportDealPipeline(Guid.CreateVersion7(), "Riêng", false, s_now, s_now));
+        DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
+
+        _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Empty(await f.Store.ListExportDealPipelinesAsync(f.Organization, f.Member).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task OrganizationUnitRemoval_RunsInBatches_AndLeavesNothingBehind()
     {
         Fixture f = new();

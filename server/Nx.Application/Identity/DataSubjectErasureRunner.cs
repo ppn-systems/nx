@@ -124,6 +124,8 @@ public sealed class DataSubjectErasureRunner
             }
             while (removedReplies >= BatchSize);
 
+            await _erasure.ReleaseMemberDealPipelinesAsync(organization, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+
             int removedAssignments;
             do
             {

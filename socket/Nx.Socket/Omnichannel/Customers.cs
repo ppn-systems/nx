@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Deals;
 
 namespace Nx.Socket.Omnichannel;
 
@@ -15,12 +16,40 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="StageId">Only those on this step; empty = any.</param>
 /// <param name="Mine">Only the caller's own.</param>
 /// <param name="Limit">Most rows a page; 0 = the most the server gives.</param>
+/// <param name="PipelineId">Only those whose deal stands in this pipeline; empty = any.</param>
 public sealed record CustomerListQuery(
     long EndOfDayAtUnixMs,
     CustomerListFilter Filter = CustomerListFilter.All,
     Guid StageId = default,
     bool Mine = false,
+    int Limit = 0,
+    Guid PipelineId = default);
+
+/// <summary>Which closed deals a page asks for.</summary>
+/// <param name="Outcome">Won or lost.</param>
+/// <param name="PipelineId">Only deals of this pipeline; empty = any.</param>
+/// <param name="Mine">Only the caller's own customers.</param>
+/// <param name="Limit">Most rows a page; 0 = the most the server gives.</param>
+public sealed record ClosedDealQuery(
+    DealOutcome Outcome,
+    Guid PipelineId = default,
+    bool Mine = false,
     int Limit = 0);
+
+/// <summary>Where a page of closed deals ended.</summary>
+/// <param name="DealId">Deal of the last row.</param>
+/// <param name="ClosedAtUnixMs">When it was closed.</param>
+public sealed record ClosedDealPageKey(Guid DealId, long ClosedAtUnixMs);
+
+/// <summary>Client outcome of <c>ListClosedDeals</c>.</summary>
+/// <param name="Status">Operation outcome.</param>
+/// <param name="Customers">The page, newest first; the deal of a row is the closed one.</param>
+/// <param name="Next">What to ask the next page after; <see langword="null"/> at the end.</param>
+public sealed record ClosedDealListOutcome(OpStatus Status, IReadOnlyList<CustomerSnapshot> Customers, ClosedDealPageKey? Next)
+{
+    /// <summary>Gets a value indicating whether the call succeeded.</summary>
+    public bool IsOk => this.Status == OpStatus.Ok;
+}
 
 /// <summary>Where a page ended, to ask for the next one.</summary>
 /// <param name="ContactId">Contact of the last row.</param>
@@ -70,13 +99,19 @@ public sealed record CustomerStageTotalSnapshot(Guid StageId, int OpenDeals, lon
 /// <param name="Today">With a follow-up due in the rest of the day.</param>
 /// <param name="WithoutFollowUp">With an open deal and no follow-up.</param>
 /// <param name="Stages">One entry per step that holds an open deal.</param>
+/// <param name="WithoutDeal">With a follow-up and no open deal, whichever pipeline was asked for.</param>
+/// <param name="Won">Deals won in the last 30 days.</param>
+/// <param name="Lost">Deals lost in the last 30 days.</param>
 public sealed record CustomerTotalsOutcome(
     OpStatus Status,
     int All,
     int Overdue,
     int Today,
     int WithoutFollowUp,
-    IReadOnlyList<CustomerStageTotalSnapshot> Stages)
+    IReadOnlyList<CustomerStageTotalSnapshot> Stages,
+    int WithoutDeal,
+    int Won,
+    int Lost)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

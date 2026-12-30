@@ -84,17 +84,23 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
 
     public async Task PublishDealStagesChangedAsync(
         OrganizationId organizationId,
-        IReadOnlyList<DealStageRecord> stages,
+        DealStageSet stages,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stages);
 
-        await _sender.ToReadersAsync<DealStagesChangedEvent, IReadOnlyList<DealStageRecord>>(
+        await _sender.ToReadersAsync<DealStagesChangedEvent, DealStageSet>(
             RealtimeOperation.DealStagesChanged,
             organizationId,
             static () => PacketFactory<DealStagesChangedEvent>.Acquire(),
             stages,
-            static (packet, steps) => packet.Stages = OmnichannelWireMapper.ToWire(steps),
+            static (packet, set) =>
+            {
+                bool omitted = set.Stages.Count > DealRules.MaxEventStages;
+                packet.Stages = omitted ? [] : OmnichannelWireMapper.ToWire(set.Stages);
+                packet.DefaultPipelineId = set.DefaultPipelineId;
+                packet.StagesOmitted = omitted;
+            },
             ct).ConfigureAwait(false);
     }
 }
