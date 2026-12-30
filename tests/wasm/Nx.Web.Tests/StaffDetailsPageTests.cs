@@ -16,6 +16,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
 using Nx.Web.Pages;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
@@ -178,6 +179,38 @@ public sealed class StaffDetailsPageTests : CrmHarness
         Assert.False(await HasAsync(page, "staff-delete-ask").ConfigureAwait(true));
         Assert.False(await HasAsync(page, "staff-delete-confirm").ConfigureAwait(true));
         Assert.True(await HasAsync(page, "staff-delete-admin").ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData("manage")]
+    [InlineData("create")]
+    [InlineData("rank")]
+    public async Task TheSignInForm_IsGone_OnceASignInMayNoLongerBeGiven(string lost)
+    {
+        this.SignsInAsAdmin = true;
+        Action<bool>? rank = null;
+        string[] all = [Read, Manage, AdminPermissions.MemberRead, AdminPermissions.MemberCreate];
+        DomRenderer page = await this.OpenAsync(
+            all, StaffAddresses.SignInTab, linked: false,
+            signingIn: () => _ = this.Session.Roles.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(callback => rank = callback)))
+            .ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("staff-give-sign-in").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.True(await HasAsync(page, "si-submit").ConfigureAwait(true));
+
+        if (lost == "rank")
+        {
+            await page.Dispatcher.InvokeAsync(() => rank!(false)).ConfigureAwait(true);
+            await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+        }
+        else
+        {
+            string gone = lost == "manage" ? Manage : AdminPermissions.MemberCreate;
+            await this.PushAsync(page, [.. all.Where(n => n != gone)]).ConfigureAwait(true);
+        }
+
+        Assert.False(await HasAsync(page, "sign-in-form").ConfigureAwait(true));
+        Assert.False(await HasAsync(page, "si-submit").ConfigureAwait(true));
+        Assert.False(await HasAsync(page, "staff-give-sign-in").ConfigureAwait(true));
     }
 
     [Theory]

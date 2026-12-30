@@ -408,7 +408,7 @@ public sealed partial class StaffRecordScreen
 
     /// <summary>
     /// Follows the rights: an opened value goes without the right to open it, everything typed without the right to
-    /// change, and a password that may not be used any more.
+    /// change, and the sign-in form without the right to give one.
     /// </summary>
     public void FollowRights()
     {
@@ -417,7 +417,7 @@ public sealed partial class StaffRecordScreen
             this.Hide();
         }
 
-        if (!this.CanManage && (this.IsEditing || this.IsAsking) && this.SignIn is null)
+        if (this.SignIn is null ? !this.CanManage && (this.IsEditing || this.IsAsking) : !this.CanGiveSignIn)
         {
             this.Cancel();
         }
@@ -425,12 +425,6 @@ public sealed partial class StaffRecordScreen
         if (!this.CanDelete)
         {
             this.IsConfirmingDelete = false;
-        }
-
-        if (this.SignIn is { } form && !this.CanGiveSignIn && form.Password.Length > 0)
-        {
-            form.Password = string.Empty;
-            form.ErrorKey = "Person_Error_NeedsAdmin";
         }
     }
 
