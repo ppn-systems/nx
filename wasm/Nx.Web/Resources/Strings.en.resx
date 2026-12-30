@@ -1266,7 +1266,20 @@
   <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>
   <data name="Settings_Name_TooLong" xml:space="preserve"><value>The name is too long. Use at most 120 characters.</value></data>
   <data name="Settings_Name_Invalid" xml:space="preserve"><value>The name has characters that cannot be used. Type it again with ordinary letters, digits and punctuation.</value></data>
-  <data name="Settings_Logo_InApp" xml:space="preserve"><value>The organization logo is changed in the Nx app, under Settings.</value></data>
+  <data name="Settings_Logo_InApp" xml:space="preserve"><value>This portal is not set up for file transfer. Change the organization logo in the Nx app, under Settings.</value></data>
+  <data name="Settings_Logo_Title" xml:space="preserve"><value>Organization logo</value></data>
+  <data name="Settings_Logo_Alt" xml:space="preserve"><value>The current organization logo</value></data>
+  <data name="Settings_Logo_None" xml:space="preserve"><value>The organization has no logo.</value></data>
+  <data name="Settings_Logo_Choose" xml:space="preserve"><value>Choose a new picture</value></data>
+  <data name="Settings_Logo_Hint" xml:space="preserve"><value>A PNG, JPEG, GIF or WebP picture, at most 10 MB.</value></data>
+  <data name="Settings_Logo_Sending" xml:space="preserve"><value>Uploading the picture…</value></data>
+  <data name="Settings_Logo_Remove" xml:space="preserve"><value>Remove logo</value></data>
+  <data name="Settings_Logo_Remove_Confirm" xml:space="preserve"><value>Remove the organization logo? Members will no longer see it.</value></data>
+  <data name="Settings_Logo_OtherServer" xml:space="preserve"><value>Files of this server cannot be moved from this portal.</value></data>
+  <data name="Settings_Logo_TooLarge" xml:space="preserve"><value>The picture is too large. At most 10 MB.</value></data>
+  <data name="Settings_Logo_WrongType" xml:space="preserve"><value>Only PNG, JPEG, GIF and WebP pictures can be used.</value></data>
+  <data name="Settings_Logo_Refused" xml:space="preserve"><value>The server refused this change.</value></data>
+  <data name="Settings_Logo_Failed" xml:space="preserve"><value>The file could not be transferred. Try again later.</value></data>
   <data name="Audit_Name_69" xml:space="preserve"><value>Organization renamed</value></data>
   <data name="Audit_Sentence_69" xml:space="preserve"><value>renamed the organization</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Organization logo changed</value></data>

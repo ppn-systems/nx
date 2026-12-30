@@ -1,6 +1,9 @@
 @page "/settings"
 @inherits ReconnectingPage
+@using Nx.Web.ViewModels.Abstractions
 @inject ToastService Toasts
+@inject IFileTransfer Transfer
+@inject StorageOptions Storage
 @inject IStringLocalizer<Strings> L
 
 <div class="page-header">
@@ -22,8 +25,43 @@
             <p id="settings-name-error" class="error" role="alert">@L[_screen.NameErrorKey]</p>
         }
         <div><button id="settings-name-save" class="@("btn btn--primary" + (_screen.IsRenaming ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsRenaming || _name is null)" aria-busy="@(_screen.IsRenaming ? "true" : "false")">@L["Common_Save"]</button></div>
-        <p class="field__help">@L["Settings_Logo_InApp"]</p>
     </form>
+
+    <section class="card stack stack--sm" id="settings-logo" aria-labelledby="settings-logo-title">
+        <h2 id="settings-logo-title">@L["Settings_Logo_Title"]</h2>
+        @if (_logo.IsNotSetUp)
+        {
+            <p class="field__help">@L["Settings_Logo_InApp"]</p>
+        }
+        else if (_logo.IsSetUp)
+        {
+            @if (_logo.Picture is not null)
+            {
+                <img id="settings-logo-picture" class="settings-logo" src="@_logo.Picture" alt="@L["Settings_Logo_Alt"]" />
+            }
+            else if (Session.OrganizationLogoId == Guid.Empty)
+            {
+                <p class="field__help">@L["Settings_Logo_None"]</p>
+            }
+            <div class="field">
+                <label class="field__label" for="settings-logo-file">@L["Settings_Logo_Choose"]</label>
+                <input @key="_fileVersion" id="settings-logo-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="settings-logo-help" disabled="@_logo.IsBusy" @onchange="ChangeLogoAsync" />
+                <p id="settings-logo-help" class="field__help">@L["Settings_Logo_Hint"]</p>
+            </div>
+            @if (_logo.IsBusy && !_logo.IsConfirmingRemoval)
+            {
+                <p id="settings-logo-busy" role="status">@L["Settings_Logo_Sending"]</p>
+            }
+            @if (Session.OrganizationLogoId != Guid.Empty)
+            {
+                <div><button id="settings-logo-remove" class="btn btn--secondary" type="button" disabled="@_logo.IsBusy" @onclick="_logo.AskRemoval">@L["Settings_Logo_Remove"]</button></div>
+            }
+            @if (_logo.ErrorKey is not null && !_logo.IsConfirmingRemoval)
+            {
+                <p id="settings-logo-error" class="error" role="alert">@L[_logo.ErrorKey]</p>
+            }
+        }
+    </section>
 }
 
 <div class="card">
@@ -91,6 +129,12 @@
 </section>
 </div>
 
+@if (_logo.IsConfirmingRemoval)
+{
+    <ConfirmDialog Message="@L["Settings_Logo_Remove_Confirm"]" MessageId="settings-logo-confirm-text" ConfirmId="settings-logo-confirm"
+                   ConfirmText="@L["Settings_Logo_Remove"]" ErrorKey="@_logo.ErrorKey" IsBusy="_logo.IsBusy" OnConfirm="RemoveLogoAsync" OnCancel="_logo.CancelRemoval" />
+}
+
 @if (_rules.IsConfirming)
 {
     <ConfirmDialog Title="@L["SignInRules_Confirm_Title"]" TitleId="sr-confirm-title" Message="@WarningText()" ConfirmId="sr-confirm"
@@ -100,22 +144,76 @@
 @code {
     private OrganizationSettingsScreen _screen = default!;
     private SignInRulesScreen _rules = default!;
+    private OrganizationLogoScreen _logo = default!;
+    private int _fileVersion;
+    private bool _logoShown;
     private int _renderVersion;
 
     // What is typed and not yet saved; null shows the organization's current name, whoever changed it last.
     private string? _name;
 
     // A reload would replace what was typed and not saved yet.
-    protected override bool CanReload => !_rules.IsChanged;
+    protected override bool CanReload => !_rules.IsChanged && !_logo.IsBusy;
 
     protected override async Task ReloadAsync()
     {
         await _screen.LoadAsync();
         await _rules.LoadAsync();
+        _logoShown = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (Session.State != AdminState.SignedIn || !_screen.CanManage)
+        {
+            return;
+        }
+
+        // Also when only the logo changed, here or in the app.
+        if (!_logoShown || _logo.LogoId != Session.OrganizationLogoId)
+        {
+            _logoShown = true;
+            await _logo.ShowAsync(Session.OrganizationLogoId);
+            StateHasChanged();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _ = _logo.StopAsync();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private async Task ChangeLogoAsync()
+    {
+        bool saved = await _logo.ChangeAsync("settings-logo-file");
+
+        // A new element, so that choosing the same file again is a change. Not before: the script reads the old one.
+        _fileVersion++;
+        if (saved)
+        {
+            Toasts.Show("Toast_SettingsSaved");
+        }
+    }
+
+    private async Task RemoveLogoAsync()
+    {
+        if (await _logo.RemoveAsync())
+        {
+            Toasts.Show("Toast_SettingsSaved");
+        }
     }
 
     protected override async Task OnInitializedAsync()
     {
+        _logo = new OrganizationLogoScreen(() => Session.Settings, () => Session.Storage, Transfer, Storage, Session.ApplyOrganizationLogo);
+        // The base class listens to the session and repaints.
+        base.OnInitialized();
         _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can, Session.ApplyOrganizationName);
         _rules = new SignInRulesScreen(() => Session.Settings, Session.Can);
         await _screen.LoadAsync();
@@ -124,7 +222,7 @@
 
     protected override string BusyKey => "settings";
 
-    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.IsRenaming || _name is not null || _rules.IsBusy || _rules.IsChanged;
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.IsRenaming || _name is not null || _rules.IsBusy || _rules.IsChanged || _logo.IsBusy || _logo.IsConfirmingRemoval;
 
 
     private void OnNameInput(ChangeEventArgs e) => _name = e.Value as string ?? string.Empty;

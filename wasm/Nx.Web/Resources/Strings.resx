@@ -1266,7 +1266,20 @@
   <data name="Settings_Name_Required" xml:space="preserve"><value>Hãy nhập tên tổ chức.</value></data>
   <data name="Settings_Name_TooLong" xml:space="preserve"><value>Tên dài quá. Tối đa 120 ký tự.</value></data>
   <data name="Settings_Name_Invalid" xml:space="preserve"><value>Tên có ký tự không dùng được. Hãy nhập lại bằng chữ, số và dấu câu thông thường.</value></data>
-  <data name="Settings_Logo_InApp" xml:space="preserve"><value>Logo của tổ chức được đổi trong ứng dụng Nx, ở phần Cài đặt.</value></data>
+  <data name="Settings_Logo_InApp" xml:space="preserve"><value>Trang quản trị này chưa được cài đặt để chuyển tệp. Hãy đổi logo của tổ chức trong ứng dụng Nx, ở phần Cài đặt.</value></data>
+  <data name="Settings_Logo_Title" xml:space="preserve"><value>Logo của tổ chức</value></data>
+  <data name="Settings_Logo_Alt" xml:space="preserve"><value>Logo hiện tại của tổ chức</value></data>
+  <data name="Settings_Logo_None" xml:space="preserve"><value>Tổ chức chưa có logo.</value></data>
+  <data name="Settings_Logo_Choose" xml:space="preserve"><value>Chọn ảnh mới</value></data>
+  <data name="Settings_Logo_Hint" xml:space="preserve"><value>Ảnh PNG, JPEG, GIF hoặc WebP, tối đa 10 MB.</value></data>
+  <data name="Settings_Logo_Sending" xml:space="preserve"><value>Đang tải ảnh lên…</value></data>
+  <data name="Settings_Logo_Remove" xml:space="preserve"><value>Gỡ logo</value></data>
+  <data name="Settings_Logo_Remove_Confirm" xml:space="preserve"><value>Gỡ logo của tổ chức? Mọi thành viên sẽ không còn thấy logo này.</value></data>
+  <data name="Settings_Logo_OtherServer" xml:space="preserve"><value>Không thể chuyển tệp của máy chủ này từ trang quản trị này.</value></data>
+  <data name="Settings_Logo_TooLarge" xml:space="preserve"><value>Ảnh lớn quá. Tối đa 10 MB.</value></data>
+  <data name="Settings_Logo_WrongType" xml:space="preserve"><value>Chỉ dùng được ảnh PNG, JPEG, GIF hoặc WebP.</value></data>
+  <data name="Settings_Logo_Refused" xml:space="preserve"><value>Máy chủ từ chối thay đổi này.</value></data>
+  <data name="Settings_Logo_Failed" xml:space="preserve"><value>Không chuyển được tệp. Hãy thử lại sau.</value></data>
   <data name="Audit_Name_69" xml:space="preserve"><value>Đổi tên tổ chức</value></data>
   <data name="Audit_Sentence_69" xml:space="preserve"><value>đã đổi tên tổ chức</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Đổi logo tổ chức</value></data>

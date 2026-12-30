@@ -39,6 +39,12 @@ internal static class Program
         BuildInfo build = new();
         PortalBrand portalBrand = new();
         _ = builder.Services.AddSingleton(server);
+        _ = builder.Services.AddSingleton(new StorageOptions
+        {
+            Origin = configuration["Storage:Origin"] ?? string.Empty,
+            Unknown = server.Unavailable,
+        });
+        _ = builder.Services.AddScoped<IFileTransfer>(static sp => new BrowserFileTransfer(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<StorageOptions>()));
         _ = builder.Services.AddSingleton(build);
         _ = builder.Services.AddSingleton(portalBrand);
         _ = builder.Services.AddSingleton(TimeProvider.System);
