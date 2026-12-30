@@ -16,7 +16,6 @@ using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
@@ -33,13 +32,13 @@ public sealed class MemberAccountService : IMemberAccountService
 {
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IMemberCredentialStore _credentialStore;
-    private readonly IOrganizationRoleStore _roleStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _timeProvider;
     private readonly IPushDeviceRegistry _pushDevices;
     private readonly IOrganizationStore _organizations;
+    private readonly MemberProvisioning _provisioning;
 
     /// <summary>Initializes a new <see cref="MemberAccountService"/>.</summary>
     public MemberAccountService(
@@ -64,10 +63,10 @@ public sealed class MemberAccountService : IMemberAccountService
         ArgumentNullException.ThrowIfNull(pushDevices);
 
         _organizations = organizations;
+        _provisioning = new MemberProvisioning(memberDirectory, roleStore, organizations, timeProvider);
         _pushDevices = pushDevices;
         _memberDirectory = memberDirectory;
         _credentialStore = credentialStore;
-        _roleStore = roleStore;
         _sessionStore = sessionStore;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
@@ -87,92 +86,17 @@ public sealed class MemberAccountService : IMemberAccountService
             return new ProvisionMemberOutcome(OpStatus.Forbidden, default);
         }
 
-        if (!EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
-            || !IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName))
-        {
-            return new ProvisionMemberOutcome(OpStatus.Invalid, default);
-        }
-
-        SignInRules rules = await this.ReadRulesAsync(context.OrganizationId, ct).ConfigureAwait(false);
-        if (!rules.AllowsPassword(command.InitialPassword))
-        {
-            return new ProvisionMemberOutcome(OpStatus.Invalid, default, rules.LengthNeededFor(command.InitialPassword));
-        }
-
-        MemberRecord? duplicate = await _memberDirectory
-            .FindMemberByEmailAsync(context.OrganizationId, normalizedEmail, ct)
-            .ConfigureAwait(false);
-        if (duplicate is not null)
-        {
-            return new ProvisionMemberOutcome(OpStatus.Conflict, default);
-        }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _roleStore
-            .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
-            .ConfigureAwait(false);
-
-        // Hashed once, and only for a request that is allowed, however often the roles are decided again.
-        string? passwordHash = null;
-        MemberId memberId = MemberId.NewVersion7();
-
-        return await RoleCatalogDecision.WriteAsync(
-            _roleStore,
-            context.OrganizationId,
-            DecideAndCreateAsync,
-            new ProvisionMemberOutcome(OpStatus.Stale, default),
+        return await _provisioning.CreateAsync(
+            context,
+            command,
+            async (member, assignments, audit, stamp) =>
+            {
+                OpStatus status = await _credentialStore
+                    .TryCreateMemberWithDecidedRolesAsync(context.OrganizationId, member, assignments, audit, stamp, ct)
+                    .ConfigureAwait(false);
+                return status == OpStatus.Stale ? null : status;
+            },
             ct).ConfigureAwait(false);
-
-        async Task<(bool CatalogChanged, ProvisionMemberOutcome Result)> DecideAndCreateAsync(
-            IReadOnlyList<OrganizationRoleDefinition> catalog,
-            RoleCatalogStamp stamp)
-        {
-            IReadOnlyList<string> requestedSlugs = command.RoleSlugs.Count == 0
-                ? [SystemRoleCatalog.MemberSlug]
-                : command.RoleSlugs;
-
-            IReadOnlyList<DateTimeOffset?>? requestedExpires = command.RoleSlugs.Count == 0
-                ? null
-                : command.RoleExpiresAtUtc;
-
-            AssignableRolesResolution resolution =
-                RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
-
-            if (resolution.Status != OpStatus.Ok)
-            {
-                return (false, new ProvisionMemberOutcome(resolution.Status, default));
-            }
-
-            EffectivePermissionSet effective = resolution.Effective;
-
-            MemberRecord member = new()
-            {
-                OrganizationId = context.OrganizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = normalizedEmail,
-                PasswordHash = passwordHash ??= Pbkdf2.Encoded.Hash(command.InitialPassword),
-                MustChangePassword = command.MustChangePassword,
-                PermissionEpoch = 1,
-                Role = effective.ToSummaryRole(),
-                Capabilities = effective.ToSummaryCapabilities(),
-                Status = MemberStatus.Active,
-                CreatedAt = now,
-            };
-
-            AuditLogEntry audit = AuditLogEntry.Create(
-                context.OrganizationId,
-                context.MemberId,
-                AuditAction.MemberProvisioned,
-                now,
-                targetMemberId: memberId);
-
-            bool created = await _credentialStore
-                .TryCreateMemberWithDecidedRolesAsync(context.OrganizationId, member, resolution.Assignments, audit, stamp, ct)
-                .ConfigureAwait(false);
-
-            return (!created, new ProvisionMemberOutcome(OpStatus.Ok, memberId));
-        }
     }
 
     /// <inheritdoc />

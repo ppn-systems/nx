@@ -38,6 +38,9 @@ public sealed partial class SaveStaffPersonal : PacketBase<SaveStaffPersonal>, I
     /// <summary>Wire-level bound for <see cref="EmergencyPhone"/>.</summary>
     public const int MaxEmergencyPhone = 32 + WireBounds.TextSlack;
 
+    /// <summary>Wire-level bound for <see cref="Email"/>.</summary>
+    public const int MaxEmail = 254 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SaveStaffPersonal;
 
@@ -85,6 +88,10 @@ public sealed partial class SaveStaffPersonal : PacketBase<SaveStaffPersonal>, I
     [SerializeOrder(10)]
     public string EmergencyPhone { get; set; } = string.Empty;
 
+    /// <summary>Contact e-mail.</summary>
+    [SerializeOrder(11)]
+    public string Email { get; set; } = string.Empty;
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
@@ -127,6 +134,12 @@ public sealed partial class SaveStaffPersonal : PacketBase<SaveStaffPersonal>, I
         if (!WireBounds.Within(this.EmergencyPhone, MaxEmergencyPhone))
         {
             failureReason = "EmergencyPhone exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Email, MaxEmail))
+        {
+            failureReason = "Email exceeds the wire bound.";
             return false;
         }
 

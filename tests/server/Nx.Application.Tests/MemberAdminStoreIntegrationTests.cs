@@ -143,7 +143,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         Assert.Equal((null, 1), Of(erased));
         Assert.DoesNotContain(rows, r => r.Id == abroad);
         await PostgresPlan.AssertReadOnceAsync(
-            _adminDataSource!, MemberSql.ListMembersForAdmin, "device_session", s.Organization.Value, s_now, 5000).ConfigureAwait(true);
+            _adminDataSource!, MemberSql.ListMembersForAdmin, "device_session", s.Organization.Value, s_now, 5000, DBNull.Value).ConfigureAwait(true);
     }
 
     private async Task ExecuteAsync(string sql, params object[] parameters)

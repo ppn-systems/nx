@@ -946,7 +946,10 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<bool> TryCreateMemberWithDecidedRolesAsync(
+    private bool HasEmailLocked(OrganizationId organizationId, string? email)
+        => email is not null && _members.Values.Any(m => m.OrganizationId == organizationId && string.Equals(m.EmailNormalized, email, StringComparison.Ordinal));
+
+    public Task<OpStatus> TryCreateMemberWithDecidedRolesAsync(
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
@@ -958,11 +961,16 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             if (this.CatalogChangedLocked(organizationId, decidedOn))
             {
-                return Task.FromResult(false);
+                return Task.FromResult(OpStatus.Stale);
             }
 
-            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
-            return Task.FromResult(true);
+            if (this.HasEmailLocked(organizationId, member?.EmailNormalized))
+            {
+                return Task.FromResult(OpStatus.Conflict);
+            }
+
+            _ = this.CreateProvisionedMemberAsync(organizationId, member!, roleAssignments, auditEntry, ct);
+            return Task.FromResult(OpStatus.Ok);
         }
     }
 
@@ -980,7 +988,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(false);
             }
 
-            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
+            _ = this.CreateProvisionedMemberAsync(organizationId, member!, roleAssignments, auditEntry, ct);
             return Task.FromResult(true);
         }
     }

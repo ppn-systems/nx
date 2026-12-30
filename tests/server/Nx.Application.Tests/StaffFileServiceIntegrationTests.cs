@@ -656,12 +656,12 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         => new(new PostgresStaffFileStore(_runtime), this.Storage(), storeEncrypts, _time);
 
     private StaffRecordService Records()
-        => new(new PostgresStaffRecordStore(_runtime), null, _time, _log.For<StaffRecordService>());
+        => new(new PostgresStaffRecordStore(_runtime), null, new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time), _time, _log.For<StaffRecordService>());
 
     private async Task<Guid> RecordAsync(Organization organization)
     {
         Guid record = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await this.Records().CreateAsync(this.Caller(organization, "owner"), record, "Nguyễn Văn A").ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await this.Records().CreateAsync(this.Caller(organization, "owner"), record, "Nguyễn Văn A", string.Empty).ConfigureAwait(false));
         return record;
     }
 

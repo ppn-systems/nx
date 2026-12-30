@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 
 namespace Nx.Socket.Identity;
@@ -52,7 +53,8 @@ public sealed record StaffPersonal(
     string Phone = "",
     string EmergencyName = "",
     string EmergencyRelation = "",
-    string EmergencyPhone = "");
+    string EmergencyPhone = "",
+    string Email = "");
 
 /// <summary>What a save does with a protected text value.</summary>
 public sealed record StaffSecretEdit(StaffValueAction Action, string Value)
@@ -167,3 +169,58 @@ public sealed record StaffRevealOutcome(OpStatus Status, string Value, IReadOnly
     /// <summary>Never prints the values.</summary>
     public override string ToString() => $"{nameof(StaffRevealOutcome)} {this.Status}";
 }
+
+/// <summary>
+/// Which people to list. With <paramref name="RecordId"/> or <paramref name="AccountMemberId"/> the answer is that one person,
+/// or nobody, and the other filters do not apply.
+/// </summary>
+public sealed record PeopleQuery(
+    string Search = "",
+    StaffEmploymentFilter Employment = StaffEmploymentFilter.All,
+    bool MissingOnly = false,
+    int ContractExpiringDays = 0,
+    bool RetentionOverOnly = false,
+    PeopleSignInFilter SignIn = PeopleSignInFilter.All,
+    Guid RecordId = default,
+    Guid AccountMemberId = default,
+    PeopleCursor? After = null);
+
+/// <summary>Where a page of people ended.</summary>
+public sealed record PeopleCursor(string Name, Guid RecordId, Guid AccountId);
+
+/// <summary>
+/// One person. An empty <see cref="AccountMemberId"/> is a person who does not sign in; <see cref="Account"/> is there for a
+/// caller with the administrative list right.
+/// </summary>
+public sealed record PersonRow(
+    Guid RecordId,
+    Guid AccountMemberId,
+    string Name,
+    string AccountName,
+    string AccountEmail,
+    string ContactEmail,
+    string EmployeeCode,
+    string Position,
+    string Department,
+    int LeavingDate,
+    int ContractExpiry,
+    StaffMissingFields Missing,
+    AdminMemberSnapshot? Account);
+
+/// <summary>One page of people; <see cref="Next"/> is null on the last one.</summary>
+public sealed record PeoplePage(StaffProtectionState Protection, IReadOnlyList<PersonRow> People, PeopleCursor? Next);
+
+/// <summary>The account to make for a person who has a record.</summary>
+public sealed record SignInGrant(
+    string Email,
+    string DisplayName,
+    string Password,
+    bool MustChangePassword,
+    IReadOnlyList<RoleGrantWire> RoleGrants)
+{
+    /// <summary>Never prints the password, the e-mail or the name.</summary>
+    public override string ToString() => nameof(SignInGrant);
+}
+
+/// <summary>The answer to giving a person an account.</summary>
+public sealed record SignInGranted(OpStatus Status, Guid MemberId, int MinPasswordLength);

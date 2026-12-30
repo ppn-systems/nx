@@ -41,14 +41,26 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, decidedOn: null, ct);
 
     /// <inheritdoc />
-    public Task<bool> TryCreateMemberWithDecidedRolesAsync(
+    public async Task<OpStatus> TryCreateMemberWithDecidedRolesAsync(
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         AuditLogEntry auditEntry,
         RoleCatalogStamp decidedOn,
         CancellationToken ct = default)
-        => this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, decidedOn, ct);
+    {
+        try
+        {
+            return await this.CreateMemberAsync(organizationId, member, roleAssignments, auditEntry, onlyFirst: false, decidedOn, ct).ConfigureAwait(false)
+                ? OpStatus.Ok
+                : OpStatus.Stale;
+        }
+        catch (PostgresException ex) when (IsTakenEmail(ex))
+        {
+            // Two at once passed the service's look: the second is told what the first would have been.
+            return OpStatus.Conflict;
+        }
+    }
 
     /// <inheritdoc />
     public Task<bool> TryCreateFirstMemberAsync(
@@ -99,35 +111,54 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
                 return false;
             }
 
-            // The caller computed the summary before this transaction; a role may have changed since.
-            MemberRecord stored = roleAssignments.Count == 0
-                ? member
-                : await WithCommittedSummaryAsync(db, organizationId, member, roleAssignments, ct).ConfigureAwait(false);
-            await InsertMemberRowAsync(db, organizationId, stored, ct).ConfigureAwait(false);
-
-            if (roleAssignments.Count > 0)
-            {
-                Guid[] roleIds = new Guid[roleAssignments.Count];
-                DateTimeOffset?[] expiries = new DateTimeOffset?[roleAssignments.Count];
-                for (int i = 0; i < roleAssignments.Count; i++)
-                {
-                    roleIds[i] = roleAssignments[i].RoleId.Value;
-                    expiries[i] = roleAssignments[i].ExpiresAtUtc;
-                }
-
-                using NpgsqlCommand roleCmd = new(OrganizationRoleSql.InsertMemberRoles, db.Connection, db.Transaction);
-                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
-                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, member.Id.Value);
-                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, member.CreatedAt);
-                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, roleIds);
-                _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, expiries);
-                _ = await roleCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await InsertMemberAsync(db, organizationId, member, roleAssignments, auditEntry, ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return true;
         }
+    }
+
+    internal static bool IsTakenEmail(PostgresException ex)
+        => ex.SqlState == PostgresErrorCodes.UniqueViolation
+            && ex.TableName == "member"
+            && ex.ConstraintName?.EndsWith("_email", StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// Inserts a member with its roles and audit row in the caller's transaction, which holds the permission lock.
+    /// </summary>
+    internal static async Task InsertMemberAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry auditEntry,
+        CancellationToken ct)
+    {
+        // The caller computed the summary before this transaction; a role may have changed since.
+        MemberRecord stored = roleAssignments.Count == 0
+            ? member
+            : await WithCommittedSummaryAsync(db, organizationId, member, roleAssignments, ct).ConfigureAwait(false);
+        await InsertMemberRowAsync(db, organizationId, stored, ct).ConfigureAwait(false);
+
+        if (roleAssignments.Count > 0)
+        {
+            Guid[] roleIds = new Guid[roleAssignments.Count];
+            DateTimeOffset?[] expiries = new DateTimeOffset?[roleAssignments.Count];
+            for (int i = 0; i < roleAssignments.Count; i++)
+            {
+                roleIds[i] = roleAssignments[i].RoleId.Value;
+                expiries[i] = roleAssignments[i].ExpiresAtUtc;
+            }
+
+            using NpgsqlCommand roleCmd = new(OrganizationRoleSql.InsertMemberRoles, db.Connection, db.Transaction);
+            _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, organizationId.Value);
+            _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Uuid, member.Id.Value);
+            _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.TimestampTz, member.CreatedAt);
+            _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, roleIds);
+            _ = roleCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, expiries);
+            _ = await roleCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

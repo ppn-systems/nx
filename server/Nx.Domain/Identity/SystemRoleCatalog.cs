@@ -16,6 +16,9 @@ namespace Nx.Domain.Identity;
 /// </summary>
 public static class SystemRoleCatalog
 {
+    /// <summary>The priority of the administrator role; a role at or above it is elevated.</summary>
+    public const short AdminPriority = 200;
+
     /// <summary>Slug of the organization owner role.</summary>
     public const string OwnerSlug = "owner";
 
@@ -73,7 +76,7 @@ public static class SystemRoleCatalog
                 OrganizationId = organizationId,
                 Slug = AdminSlug,
                 DisplayName = "Administrator",
-                Priority = 200,
+                Priority = AdminPriority,
                 AuthorityTier = PermissionLevel.TENANT_ADMINISTRATOR,
                 IsSystem = true,
                 Permissions =

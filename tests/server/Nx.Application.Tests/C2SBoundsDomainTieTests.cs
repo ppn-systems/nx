@@ -136,6 +136,13 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("CompleteStaffFileUpload.Name", CompleteStaffFileUpload.MaxName, StaffFileLimits.MaxName, true);
         rows.Add("RequestStaffFileUpload.ContentType", RequestStaffFileUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
         rows.Add("CreateStaffRecord.Name", CreateStaffRecord.MaxName, StaffRecordPolicy.MaxName, true);
+        rows.Add("CreateStaffRecord.Email", CreateStaffRecord.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("SaveStaffPersonal.Email", SaveStaffPersonal.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("ListPeople.Search", ListPeople.MaxSearch, StaffRecordPolicy.MaxText, true);
+        rows.Add("GiveSignIn.Email", GiveSignIn.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("GiveSignIn.DisplayName", GiveSignIn.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
+        rows.Add("GiveSignIn.Password", GiveSignIn.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("GiveSignIn.RoleGrants", GiveSignIn.MaxRoleGrants, RoleAuthorizationPolicy.MaxRolesPerMember, false);
         rows.Add("FindStaffRecordsByAccount.AccountMemberIds", FindStaffRecordsByAccount.MaxAccountMemberIds, StaffRecordPolicy.MaxAccountLookup, false);
         rows.Add("ListStaffRecords.Search", ListStaffRecords.MaxSearch, StaffRecordPolicy.MaxText, true);
         rows.Add("SaveStaffContract.Number", SaveStaffContract.MaxNumber, StaffRecordPolicy.MaxCode, true);

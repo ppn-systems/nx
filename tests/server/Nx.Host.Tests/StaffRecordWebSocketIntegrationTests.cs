@@ -117,6 +117,134 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    // Who is to sign in is given a password; who is not is a record alone, and no password opens it.
+    [Fact]
+    public async Task SomebodyWithoutASignIn_IsGivenOne_AndSignsInWithItOverTheSocket()
+    {
+        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(3));
+        ushort port = FreeTcpPort();
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            PostgresConnectionString = _postgres.GetConnectionString(),
+        };
+        Uri uri = new($"ws://127.0.0.1:{port}/ws/");
+        await using HostRuntime unused = Startup.BuildHost(options, NullLogger.Instance);
+        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        try
+        {
+            SocketSession owner = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
+            await using (owner.ConfigureAwait(true))
+            {
+                (OrganizationId organization, MemberId member) = await this.SeedAsync().ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, (await SignInAsync(owner, "owner@sr.vn", Password).ConfigureAwait(true)).Status);
+                long members = await this.CountMembersAsync().ConfigureAwait(true);
+
+                Guid record = Guid.CreateVersion7();
+                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateWithEmailAsync(record, "Trần Thị Thử", "chua.co@sr.vn", stop.Token).ConfigureAwait(true));
+                Assert.Equal(members, await this.CountMembersAsync().ConfigureAwait(true));
+                foreach (string password in new[] { string.Empty, "x", Password })
+                {
+                    SocketSession stranger = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
+                    await using (stranger.ConfigureAwait(true))
+                    {
+                        OpStatus unknown = (await SignInAsync(stranger, "khong.ai@sr.vn", password).ConfigureAwait(true)).Status;
+                        Assert.NotEqual(OpStatus.Ok, unknown);
+                        Assert.Equal(unknown, (await SignInAsync(stranger, "chua.co@sr.vn", password).ConfigureAwait(true)).Status);
+                    }
+                }
+
+                // Staff nodes and the right to create members, below an administrator's level: a record, but no account.
+                _ = await this.GrantHrAsync(organization, member).ConfigureAwait(true);
+                SocketSession clerk = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
+                await using (clerk.ConfigureAwait(true))
+                {
+                    Assert.Equal(OpStatus.Ok, (await SignInAsync(clerk, "member@sr.vn", Password).ConfigureAwait(true)).Status);
+                    Assert.Equal(OpStatus.Ok, await clerk.StaffRecords.CreateWithEmailAsync(Guid.CreateVersion7(), "Người Mới", string.Empty, stop.Token).ConfigureAwait(true));
+                    SignInGranted refused = await clerk.StaffRecords
+                        .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", Password, false, []), stop.Token)
+                        .ConfigureAwait(true);
+                    Assert.Equal(OpStatus.Forbidden, refused.Status);
+                    Assert.Equal(members, await this.CountMembersAsync().ConfigureAwait(true));
+                }
+
+                SignInGranted tooShort = await owner.StaffRecords
+                    .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", "a1", false, []), stop.Token)
+                    .ConfigureAwait(true);
+                Assert.Equal(OpStatus.Invalid, tooShort.Status);
+                Assert.True(tooShort.MinPasswordLength > 2);
+                SignInGranted granted = await owner.StaffRecords
+                    .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", Password, false, []), stop.Token)
+                    .ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, granted.Status);
+
+                // The account's record and an empty one of the same person become one, and the account still signs in.
+                Guid twice = Guid.CreateVersion7();
+                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateWithEmailAsync(twice, "Trần Thị Thử", "rieng@sr.vn", stop.Token).ConfigureAwait(true));
+                // Both are empty: the second goes, so the one that has the account is named first.
+                Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.MergeAsync(record, 2, twice, 1, stop.Token).ConfigureAwait(true));
+                Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.EnsureRecordAsync(granted.MemberId, Guid.CreateVersion7(), stop.Token).ConfigureAwait(true));
+
+                (OpStatus listed, Nx.Socket.Identity.PeoplePage? page) = await owner.StaffRecords
+                    .ListPeopleAsync(new PeopleQuery(AccountMemberId: granted.MemberId), stop.Token)
+                    .ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, listed);
+                PersonRow person = Assert.Single(page!.People);
+                Assert.Equal(
+                    (record, granted.MemberId, "chua.co@sr.vn", "Thử"),
+                    (person.RecordId, person.AccountMemberId, person.AccountEmail, person.AccountName));
+                Assert.Equal(granted.MemberId, person.Account?.MemberId);
+                Assert.Null(page.Next);
+
+                SocketSession newcomer = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
+                await using (newcomer.ConfigureAwait(true))
+                {
+                    Assert.Equal(OpStatus.Ok, (await SignInAsync(newcomer, "chua.co@sr.vn", Password).ConfigureAwait(true)).Status);
+                }
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(true);
+            try
+            {
+                await host.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopping is how this test ends the host.
+            }
+        }
+    }
+
+    private static Task<SignInWithPasswordOutcome> SignInAsync(SocketSession session, string email, string password)
+        => session.DeviceSessions.SignInWithPasswordAsync(Slug, email, password, Guid.NewGuid(), "Desktop");
+
+    private async Task<long> CountMembersAsync()
+    {
+        using NpgsqlCommand command = _dataSource!.CreateCommand("SELECT count(*) FROM member");
+        return (long)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
+    }
+
+    private async Task<int> GrantHrAsync(OrganizationId organization, MemberId member)
+    {
+        using NpgsqlCommand command = _dataSource!.CreateCommand(
+            $"""
+            WITH role AS (
+                INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+                VALUES ('{organization.Value}', gen_random_uuid(), 'clerk', 'Clerk', 120, 1,
+                        '{"{"}staff.record.read,staff.record.manage,organization.member.create{"}"}')
+                RETURNING id)
+            INSERT INTO member_role (organization_id, member_id, role_id)
+            SELECT '{organization.Value}', '{member.Value}', id FROM role
+            """);
+        return await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
     [Fact]
     public void EveryStaffRecordHandler_DemandsEncryption()
     {
@@ -124,7 +252,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(static m => m.GetCustomAttribute<PacketOpcodeAttribute>() is not null)];
 
-        Assert.Equal(19, handlers.Length);
+        Assert.Equal(23, handlers.Length);
         Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
     }
 
@@ -360,7 +488,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             version++;
         }
 
-        StaffPersonal personal = new("Lê Văn An", MemberGender.Male, 19900203, "Việt Nam", "Huế", "0000001", "Lê Thị B", "Chị", "0000002");
+        StaffPersonal personal = new("Lê Văn An", MemberGender.Male, 19900203, "Việt Nam", "Huế", "0000001", "Lê Thị B", "Chị", "0000002", "an.rieng@sr.vn");
         await Saved(records.SavePersonalAsync(id, version, personal, ct)).ConfigureAwait(false);
         await Saved(records.SavePapersAsync(id, version, new StaffPapersEdit(StaffPaperKind.Passport, StaffSecretEdit.Set("P000123"), 20200304, "Đà Nẵng", 20300304), ct)).ConfigureAwait(false);
         StaffWork work = new("NV-7", "Kế toán", "Phòng A", 20210405, "Cử nhân", "Bậc 3", manager);
