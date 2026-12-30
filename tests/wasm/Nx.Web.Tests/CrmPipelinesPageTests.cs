@@ -54,6 +54,7 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         await ChooseAsync(page, "crm-pipeline", this._support.PipelineId).ConfigureAwait(true);
 
         Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], await StepsShownAsync(page).ConfigureAwait(true));
+        _ = await this.Data.Customers.Received().GetCustomerTotalsAsync(false, Arg.Any<long>(), this._support.PipelineId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.EndsWith($"customers?pipeline={this._support.PipelineId}", this.Navigation.Uri, StringComparison.Ordinal);
         Assert.Contains("Khách Dung", (await page.ByIdAsync("crm-board").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Khách An", (await page.ByIdAsync("crm-board").ConfigureAwait(true)).Text, StringComparison.Ordinal);
@@ -163,10 +164,15 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "crm-elsewhere").ConfigureAwait(true));
     }
 
-    [Fact]
-    public async Task ClosingColumns_KeepTheirCardsUnderEveryFilter_AndACustomerWithSeveralDealsIsShownOnce_PerDeal()
+    [Theory]
+    [InlineData("")]
+    [InlineData("filter=overdue")]
+    [InlineData("filter=today")]
+    [InlineData("filter=none")]
+    [InlineData("mine=1")]
+    public async Task ClosingColumns_KeepTheirCardsUnderEveryFilter_AndACustomerWithSeveralDealsIsShownOnce_PerDeal(string filter)
     {
-        DomRenderer page = await this.ShowAsync<Customers>(Reader, $"customers?filter=today&step={New.StageId}", data =>
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, $"customers?{filter}&step={New.StageId}", data =>
         {
             data.ClosedRows.Add(data.An with { Deal = data.DealOf(data.An.ContactId, Quote.StageId, outcome: DealOutcome.Won) });
             data.ClosedRows.Add(data.An with { Deal = data.DealOf(data.An.ContactId, Quote.StageId, outcome: DealOutcome.Won) });
@@ -290,6 +296,8 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         }
 
         Assert.Equal(offered, (await page.NodesAsync().ConfigureAwait(true)).Any(static n => n.HasClass("act-move-pipeline")));
+        // Inside the pipeline a card still moves, whether or not the member may move customers into it.
+        Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("act-move"));
     }
 
     [Fact]
@@ -432,6 +440,44 @@ public sealed class CrmPipelinesPageTests : CrmHarness
 
         Assert.Contains("Error_Network", (await page.ByIdAsync("close-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         Assert.Contains("Khách An", (await ColumnAsync(page, New.StageId).ConfigureAwait(true)).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AChangeOfTheDefaultPipeline_LeavesTheBoardOfAnotherAlone()
+    {
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
+        await ChooseAsync(page, "crm-pipeline", this._support.PipelineId).ConfigureAwait(true);
+
+        await page.Dispatcher.InvokeAsync(() =>
+        {
+            this.Data.Use(Sales([New with { Name = "Đổi tên" }, Advise]), this._support);
+            this.Data.Stages.Announce();
+        }).ConfigureAwait(true);
+
+        Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], await StepsShownAsync(page).ConfigureAwait(true));
+        DomNode board = await page.ByIdAsync("crm-board").ConfigureAwait(true);
+        Assert.Contains("Khách Dung", board.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Đổi tên", board.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheChosenPipeline_SurvivesAReload_Back_AndATripThroughTheList()
+    {
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
+        await ChooseAsync(page, "crm-pipeline", this._support.PipelineId).ConfigureAwait(true);
+        string chosen = this.Navigation.Uri;
+
+        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("crm-view-board").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal(this._support.PipelineId.ToString(), (await page.ByIdAsync("crm-pipeline").ConfigureAwait(true)).Attribute("value"));
+
+        // A reload: a new page on the same address.
+        DomRenderer reloaded = await this.RenderAsync<Customers>().ConfigureAwait(true);
+        Assert.Equal(this._support.PipelineId.ToString(), (await reloaded.ByIdAsync("crm-pipeline").ConfigureAwait(true)).Attribute("value"));
+
+        await ChooseAsync(reloaded, "crm-pipeline", PipelineId).ConfigureAwait(true);
+        await reloaded.Dispatcher.InvokeAsync(() => this.Navigation.Go(chosen)).ConfigureAwait(true);
+        Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], await StepsShownAsync(reloaded).ConfigureAwait(true));
     }
 
     private async Task<DomRenderer> RecordAsync(string[] permissions, Action<CrmData> arrange)

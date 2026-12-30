@@ -425,6 +425,101 @@ public sealed class DealPipelinesPageTests : CrmHarness
         Assert.Contains("Pipelines_Error_Duplicate", (await page.ByIdAsync("pipeline-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("manager", true, true, true)]
+    [InlineData("manager without the directory", true, true, false)]
+    [InlineData("member with only their own pipelines", false, false, false)]
+    [InlineData("other agent", false, false, false)]
+    [InlineData("reader", false, false, false)]
+    public async Task EachCaller_GetsTheEntry_AndTheControlsOfTheirRights(string caller, bool enters, bool ownOffered, bool picker)
+    {
+        string[] permissions = caller switch
+        {
+            "manager" => [.. Lead, AdminPermissions.PipelineOwn],
+            "manager without the directory" => [.. Handler, AdminPermissions.ConversationAssign, AdminPermissions.PipelineOwn],
+            "member with only their own pipelines" => [.. Handler, AdminPermissions.PipelineOwn],
+            "other agent" => Handler,
+            _ => Reader,
+        };
+        Assert.Equal(enters, NavItem.For(permissions.Contains).Any(static i => i.Href == "deal-stages"));
+        DealPipelineSnapshot[] listed = enters ? All() : [.. All().Select(static p => p with { CanChange = false })];
+        DomRenderer page = await this.PageAsync(permissions, listed).ConfigureAwait(true);
+
+        _ = await page.ByIdAsync("pipelines-table").ConfigureAwait(true);
+        Assert.Equal(enters, await page.FindAsync(static n => n.Attribute("id") == "pipelines-new").ConfigureAwait(true) is not null);
+        if (!enters)
+        {
+            Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "button");
+            return;
+        }
+
+        await page.ClickAsync(await page.ByIdAsync("pipelines-new").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal(ownOffered, await page.FindAsync(static n => n.Attribute("id") == "pipeline-own").ConfigureAwait(true) is not null);
+        await CheckAsync(page, "pipeline-members").ConfigureAwait(true);
+        Assert.Equal(picker, await page.FindAsync(static n => n.Attribute("id") == "pipeline-member").ConfigureAwait(true) is not null);
+    }
+
+    [Theory]
+    [InlineData("name")]
+    [InlineData("everybody")]
+    public async Task RenamingAndGivingToEverybody_SendTheChange(string what)
+    {
+        DomRenderer page = await this.PageAsync(null, Sales([New]), Support(false, [Colleague])).ConfigureAwait(true);
+        DealPipelineDraft? sent = null;
+        _ = this.Data.Deals.UpsertDealPipelineAsync(Arg.Do<DealPipelineDraft>(d => sent = d), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new UpsertDealPipelineOutcome(OpStatus.Ok, s_support)));
+        await EditAsync(page, s_support).ConfigureAwait(true);
+
+        if (what == "name")
+        {
+            await NameAsync(page, "Gọi lại").ConfigureAwait(true);
+        }
+        else
+        {
+            await CheckAsync(page, "pipeline-everybody").ConfigureAwait(true);
+        }
+
+        await SubmitAsync(page).ConfigureAwait(true);
+
+        Assert.Equal(s_support, sent!.PipelineId);
+        Assert.Equal(what == "name" ? "Gọi lại" : "Chăm sóc lại", sent.Name);
+        Assert.Equal(what == "everybody", sent.ForEverybody);
+        Assert.Equal(what == "name" ? [Colleague] : [], sent.MemberIds);
+    }
+
+    [Fact]
+    public async Task ArchivingOneWithoutOpenDeals_AsksForNoTarget()
+    {
+        DomRenderer page = await this.PageAsync().ConfigureAwait(true);
+        _ = this.Data.Deals.ArchiveDealPipelineAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+
+        await ArchiveAsync(page, s_support).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("pipeline-archive-confirm").ConfigureAwait(true)).ConfigureAwait(true);
+
+        _ = await this.Data.Deals.Received(1).ArchiveDealPipelineAsync(s_support, true, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") is "pipeline-move-to" or "pipeline-archive-confirm").ConfigureAwait(true));
+        Assert.Equal(["Toast_PipelineArchived"], this.Toasts);
+    }
+
+    [Fact]
+    public async Task AChangeOfTheDefaultPipeline_LeavesTheStepsOfAnotherAlone()
+    {
+        DealPipelineSnapshot support = Support();
+        await this.SignInAsync(Lead, $"deal-stages?pipeline={s_support}", data => data.Use(Sales([New, Advise]), support)).ConfigureAwait(true);
+        DomRenderer page = await this.RenderAsync<DealStages>().ConfigureAwait(true);
+
+        await page.Dispatcher.InvokeAsync(() =>
+        {
+            this.Data.Use(Sales([New with { Name = "Đổi tên" }, Advise, Quote]), support);
+            this.Data.Stages.Announce();
+        }).ConfigureAwait(true);
+
+        Assert.Contains("Chăm sóc lại", (await page.ByIdAsync("stages-of").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Equal(
+            ["Mới", "Tư vấn"],
+            (await page.ByIdAsync("deal-stages-table").ConfigureAwait(true)).All().Where(static n => n.HasClass("stage-name")).Select(static n => n.Text.Trim()));
+    }
+
     private static async Task<DomNode> RowAsync(DomRenderer page, Guid pipeline)
         => (await page.NodesAsync().ConfigureAwait(false)).Single(n => n.Tag == "tr" && n.Attribute("data-pipeline") == pipeline.ToString());
 
