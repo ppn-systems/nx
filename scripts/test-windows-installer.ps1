@@ -469,7 +469,8 @@ try {
     Assert-That (-not (Test-Path $app)) 'a quiet MSI does not install the app'
     $product = @(Get-MsiProducts)
     Assert-That ($product.Count -eq 1) 'one product of the UpgradeCode'
-    $arp = Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($product[0])"
+    # The package is 32-bit, so Windows keeps its own entry in the 32-bit view.
+    $arp = Get-ItemProperty "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$($product[0])"
     Assert-That ($arp.SystemComponent -eq 1) 'the MSI has no entry in Installed apps'
 
     foreach ($upgrade in 'first', 'again', 'higher') {
