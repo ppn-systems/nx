@@ -1436,7 +1436,10 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     const name = 'Đỗ Văn Thử';
     const secrets = { idNumber: '079999000111', taxCode: '8999000222', account: '0099900033344', salary: '13579000' };
     const salaryShown = '13.579.000';
-    const own = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1366, height: 768 } });
+    // The sto copy changes brand.js, which the service worker of the published site would refuse.
+    const own = await browser.newContext({
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, serviceWorkers: process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    });
     const page = await own.newPage();
     watch(page);
     const mine = [];
