@@ -220,6 +220,22 @@ public sealed class StaffPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task TheAccountPage_DropsTheCreateForm_WhenTheRightGoes()
+    {
+        Guid without = Guid.CreateVersion7();
+        DomRenderer page = await this.OpenAsync<Member>(
+            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Minh")],
+            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() }).ConfigureAwait(true);
+        await page.ClickAsync(await ByClassAsync(page, "act-record-create").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "sc-name").ConfigureAwait(true));
+
+        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
+        await this.PushAsync(page, [Read, Manage, Directory]).ConfigureAwait(true);
+
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "sc-name").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task TheAccountPage_OffersARetryForAFailedLookup_AndThenLeadsToTheRecord()
     {
         int asked = 0;

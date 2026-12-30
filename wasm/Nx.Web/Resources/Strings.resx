@@ -1810,7 +1810,7 @@
   <data name="Staff_Unlink" xml:space="preserve"><value>Gỡ liên kết</value></data>
   <data name="Staff_Unlink_Body" xml:space="preserve"><value>Gỡ liên kết tài khoản khỏi hồ sơ này? Hồ sơ và tài khoản đều được giữ lại.</value></data>
   <data name="Staff_Views" xml:space="preserve"><value>Chọn danh sách</value></data>
-  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>Hồ sơ lao động, nếu có, không bị xóa cùng tài khoản: liên kết bị gỡ; số điện thoại và người liên hệ khẩn cấp được xóa khi người đó đã nghỉ việc.</value></data>
+  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>Hồ sơ lao động, nếu có, không bị xóa cùng tài khoản: liên kết bị gỡ; số điện thoại và người liên hệ khẩn cấp được xóa khi đã nhập ngày nghỉ việc.</value></data>
   <data name="Dsr_Export_Staff" xml:space="preserve"><value>Hồ sơ lao động, nếu có, không nằm trong tệp xuất; tổ chức cho xem khi được yêu cầu.</value></data>
   <data name="Pipelines_New" xml:space="preserve"><value>Thêm quy trình</value></data>
   <data name="Pipelines_Edit" xml:space="preserve"><value>Sửa quy trình</value></data>

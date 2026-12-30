@@ -217,30 +217,20 @@ public sealed class StaffScreenTests
     }
 
     [Fact]
-    public async Task Create_RenamedAfterAnAnswerWasLost_LeavesOneRecordWithTheNewName()
+    public async Task List_AppliesNoAnswerThatArrivesAfterTheRightWent()
     {
-        int sends = 0;
-        _ = this._staff.Client.CreateAsync(default, default!, default).ReturnsForAnyArgs(call =>
-        {
-            // The server stores the first send and its answer is lost; a repeat of the id changes nothing.
-            if (++sends == 1 && call.ArgAt<string?>(1) is { } name)
-            {
-                Guid id = call.ArgAt<Guid>(0);
-                this._staff[id] = StaffFake.Snapshot(id, name);
-                return Task.FromResult(OpStatus.Fault);
-            }
+        bool reads = true;
+        TaskCompletionSource<(OpStatus, StaffRecordPage?)> held = new();
+        _ = this._staff.Client.ListAsync(default!, default).ReturnsForAnyArgs(held.Task);
+        StaffListScreen list = new(() => this._staff.Client, _ => reads, TimeProvider.System);
+        Task loading = list.LoadAsync();
 
-            return Task.FromResult(OpStatus.Ok);
-        });
-        StaffCreateFlow flow = new(() => this._staff.Client, this._can);
-        flow.Open("Lan");
-        Assert.Null(await flow.SubmitAsync().ConfigureAwait(true));
+        reads = false;
+        held.SetResult((OpStatus.Ok, new StaffRecordPage(
+            default, [new StaffRecordRow(Guid.CreateVersion7(), "Lan", "", "", "", default, 0, false, 0, default)], false, string.Empty, Guid.Empty)));
+        await loading.ConfigureAwait(true);
 
-        flow.Name = "Mai";
-        StaffCreated? created = await flow.SubmitAsync().ConfigureAwait(true);
-
-        Assert.NotNull(created);
-        Assert.Equal("Mai", Assert.Single(this._staff.Records).Personal.Name);
+        Assert.Empty(list.Rows);
     }
 
     [Theory]

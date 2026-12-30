@@ -1810,7 +1810,7 @@
   <data name="Staff_Unlink" xml:space="preserve"><value>Unlink</value></data>
   <data name="Staff_Unlink_Body" xml:space="preserve"><value>Unlink the account from this record? The record and the account both stay.</value></data>
   <data name="Staff_Views" xml:space="preserve"><value>Choose a list</value></data>
-  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>An employment record, if any, is not deleted with the account: the link is cut, and the phone number and emergency contact are removed when the person has left.</value></data>
+  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>An employment record, if any, is not deleted with the account: the link is cut, and the phone number and emergency contact are removed once a leaving date is entered.</value></data>
   <data name="Dsr_Export_Staff" xml:space="preserve"><value>An employment record, if any, is not in the file; the organization shows it on request.</value></data>
   <data name="Pipelines_New" xml:space="preserve"><value>New pipeline</value></data>
   <data name="Pipelines_Edit" xml:space="preserve"><value>Edit pipeline</value></data>

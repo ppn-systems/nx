@@ -128,7 +128,7 @@ public sealed class StaffListScreen
             {
                 this.Changed?.Invoke();
                 (OpStatus status, StaffRecordPage? page) = await client.ListAsync(this.Query(), ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
+                if (!_loads.IsCurrent(ticket) || !_can(AdminPermissions.StaffRecordRead))
                 {
                     return;
                 }
@@ -163,7 +163,7 @@ public sealed class StaffListScreen
                 this.Changed?.Invoke();
                 StaffRecordQuery query = this.Query() with { AfterName = _nextName, AfterRecordId = _nextId };
                 (OpStatus status, StaffRecordPage? page) = await client.ListAsync(query, ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
+                if (!_loads.IsCurrent(ticket) || !_can(AdminPermissions.StaffRecordRead))
                 {
                     return;
                 }

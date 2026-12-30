@@ -29,7 +29,6 @@ public sealed class StaffCreateFlow
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private Guid _recordId;
-    private string? _sentName;
     private int _generation;
     private string _name = string.Empty;
 
@@ -109,7 +108,6 @@ public sealed class StaffCreateFlow
         this.ErrorKey = null;
         _name = string.Empty;
         _recordId = Guid.Empty;
-        _sentName = null;
     }
 
     /// <summary>
@@ -157,23 +155,10 @@ public sealed class StaffCreateFlow
                 }
             }
 
-            string? sentBefore = _sentName;
-            _sentName = name;
             OpStatus status = await client.CreateAsync(recordId, name, ct).ConfigureAwait(false);
             if (generation != _generation)
             {
                 return null;
-            }
-
-            // An earlier send whose answer was lost may have stored the record under the name typed then, and the repeat
-            // answers Ok without changing it.
-            if (status == OpStatus.Ok && sentBefore is not null && sentBefore != name)
-            {
-                status = await RenameAsync(client, recordId, name, ct).ConfigureAwait(false);
-                if (generation != _generation)
-                {
-                    return null;
-                }
             }
 
             if (status != OpStatus.Ok)
@@ -209,18 +194,5 @@ public sealed class StaffCreateFlow
                 this.IsBusy = false;
             }
         }
-    }
-
-    private static async Task<OpStatus> RenameAsync(IStaffRecordSocketClient client, Guid recordId, string name, CancellationToken ct)
-    {
-        (OpStatus read, StaffRecordSnapshot? stored) = await client.GetAsync(recordId, ct).ConfigureAwait(false);
-        if (read != OpStatus.Ok || stored is null)
-        {
-            return read == OpStatus.Ok ? OpStatus.Fault : read;
-        }
-
-        return stored.Personal.Name == name
-            ? OpStatus.Ok
-            : await client.SavePersonalAsync(recordId, stored.Version, stored.Personal with { Name = name }, ct).ConfigureAwait(false);
     }
 }
