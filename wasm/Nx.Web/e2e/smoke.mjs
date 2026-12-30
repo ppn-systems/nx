@@ -1469,10 +1469,11 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
 
     await page.click('#staff-papers-edit');
     await page.selectOption('#sd-kind', 'IdCard');
-    await page.fill('#sd-number', secrets.idNumber);
     await page.fill('#sd-issued', '2021-05-04');
     await page.fill('#sd-place', 'Nơi cấp thử');
+    // No picture holds a protected value: each form is photographed before one is typed.
     await detailsPicture(page, 'papers-form');
+    await page.fill('#sd-number', secrets.idNumber);
     await page.click('#staff-save');
     await saved();
 
@@ -1504,17 +1505,17 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.click('#staff-insurance-edit');
     await page.selectOption('#si-social', 'Yes');
     await page.fill('#si-since', '2025-01-02');
-    await page.fill('#si-tax', secrets.taxCode);
     await page.fill('#si-bank', 'Ngân hàng thử');
-    await page.fill('#si-account', secrets.account);
     await detailsPicture(page, 'insurance-form');
+    await page.fill('#si-tax', secrets.taxCode);
+    await page.fill('#si-account', secrets.account);
     await page.click('#staff-save');
     await saved();
     await page.click('#staff-pay-add');
     await page.fill('#sr-effective', '2025-01-02');
-    await page.fill('#sr-salary', salaryShown);
     await page.fill('#sr-grade', 'Bậc 2');
     await detailsPicture(page, 'salary-dialog', false);
+    await page.fill('#sr-salary', salaryShown);
     await page.click('#sr-save');
     await rowSaved();
     await detailsPicture(page, 'pay');

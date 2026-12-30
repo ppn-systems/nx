@@ -23,7 +23,7 @@
 .person-sign-in .field__help { display: block; }
 
 /* A protected value while it is shown. */
-.secret-value { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; margin-right: var(--space-2); }
+.secret-value { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; }
 
 /* The two entries of a merge, side by side; on a phone one under the other. */
 .pm-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-3); }
