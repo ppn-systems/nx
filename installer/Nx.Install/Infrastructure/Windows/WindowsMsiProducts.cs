@@ -35,14 +35,16 @@ internal sealed partial class WindowsMsiProducts : IMsiProducts
         return products;
     }
 
-    public string? GetSetupProductCode(string brandSlug)
+    public string? GetSetupProductCode(string brandSlug, bool otherView)
     {
         if (!OperatingSystem.IsWindows())
         {
             return null;
         }
 
-        using RegistryKey? key = Registry.LocalMachine.OpenSubKey($@"Software\PPNSystems\{brandSlug}\Setup", writable: false);
+        RegistryView view = Environment.Is64BitProcess != otherView ? RegistryView.Registry64 : RegistryView.Registry32;
+        using RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+        using RegistryKey? key = root.OpenSubKey($@"Software\PPNSystems\{brandSlug}\Setup", writable: false);
         return key?.GetValue("ProductCode") as string;
     }
 

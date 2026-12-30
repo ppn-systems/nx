@@ -18,12 +18,16 @@ namespace Nx.Shell.Updates;
 /// <summary>Desktop update download and staged installer launcher.</summary>
 public sealed class DesktopAppUpdateService : ManifestUpdateService
 {
+    // Shown to the member; its translation waits for issue #952.
+    private const string SetupMissingMessage = "The setup file is missing. Install again from the MSI file.";
+
     private static readonly Architecture s_architecture =
         ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture);
 
     private readonly Action? _requestShutdown;
     private readonly string _installDir;
     private readonly string _stagingDir;
+    private readonly string? _otherProgramFiles;
     private readonly Func<ProcessStartInfo, bool> _processLauncher;
     private readonly TimeProvider? _timeProvider;
     private readonly Lock _gate = new();
@@ -39,7 +43,8 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         string? installDirOverride = null,
         Func<ProcessStartInfo, bool>? processLauncher = null,
         TimeProvider? timeProvider = null,
-        string? stagingDirOverride = null)
+        string? stagingDirOverride = null,
+        string? otherProgramFilesOverride = null)
         : base(httpClient)
     {
         _timeProvider = timeProvider;
@@ -53,6 +58,9 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             ClientBrand.StorageProduct,
             "updates");
         _processLauncher = processLauncher ?? DefaultLaunchProcess;
+        // A 64-bit app is beside a second Program Files, where the MSI places the installer; a 32-bit one is not.
+        _otherProgramFiles = otherProgramFilesOverride
+            ?? (Environment.Is64BitProcess ? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) : null);
     }
 
     /// <inheritdoc />
@@ -60,7 +68,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
 
     /// <inheritdoc />
     protected override ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest) =>
-        ReleaseDecision.SelectWindowsArtifact(manifest, s_architecture, installer: false);
+        ReleaseDecision.SelectWindowsArtifact(manifest, s_architecture);
 
     /// <inheritdoc />
     protected override AppUpdateSnapshot Adopt(
@@ -156,45 +164,25 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     }
 
     /// <inheritdoc />
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Installer recovery failures must transition the update snapshot cleanly.")]
-    public override async Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken)
+    public override Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows())
         {
-            return false;
+            return Task.FromResult(false);
         }
 
         string? stagedZip;
         string? targetVersion;
-        ReleaseChannelManifest? manifest;
         lock (_gate)
         {
             stagedZip = _stagedZipPath;
-            manifest = _latestManifest;
-            targetVersion = manifest?.Version;
+            targetVersion = _latestManifest?.Version;
         }
 
-        if (string.IsNullOrWhiteSpace(stagedZip) || !File.Exists(stagedZip))
+        if (string.IsNullOrWhiteSpace(stagedZip) || !File.Exists(stagedZip) || this.TakeInstalledSetup() is not { } setupExe)
         {
-            return false;
-        }
-
-        // Beside the app, else the copy the MSI placed: both are where only administrators write. A download into the
-        // member's own folder is the last resort, and the installer does not keep that file.
-        string setupExe = FindInstalledSetup(_installDir);
-        if (!File.Exists(setupExe))
-        {
-            setupExe = Path.Combine(_stagingDir, ClientBrand.InstallerExecutableFileName);
-            if (!await this.TryDownloadSetupExecutableAsync(manifest, setupExe, cancellationToken).ConfigureAwait(false))
-            {
-                this.Publish(current => current with
-                {
-                    Status = AppUpdateStatus.Failed,
-                    ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
-                });
-                return false;
-            }
+            return Task.FromResult(false);
         }
 
         bool started = _processLauncher(BuildApplyStartInfo(setupExe, stagedZip, Environment.ProcessId, targetVersion));
@@ -204,19 +192,41 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             _requestShutdown?.Invoke();
         }
 
-        return started;
+        return Task.FromResult(started);
     }
 
-    // The installer beside the app, else the one in the MSI's folder next to the app's; the latter may not exist either.
-    internal static string FindInstalledSetup(string installDir)
+    // Beside the app, else the copy the MSI placed: both are where only administrators write. No program is downloaded:
+    // one in the member's own folder could be changed, and could load a library lying beside it.
+    internal string? TakeInstalledSetup()
+    {
+        string setupExe = FindInstalledSetup(_installDir, _otherProgramFiles);
+        if (File.Exists(setupExe))
+        {
+            return setupExe;
+        }
+
+        this.Publish(current => current with
+        {
+            Status = AppUpdateStatus.Failed,
+            ErrorMessage = SetupMissingMessage,
+        });
+        return null;
+    }
+
+    // The installer beside the app, else the one in a setup folder of the MSI; the result may not exist.
+    internal static string FindInstalledSetup(string installDir, string? otherProgramFiles)
     {
         string beside = Path.Combine(installDir, ClientBrand.InstallerExecutableFileName);
-        return File.Exists(beside)
-            ? beside
-            : Path.Combine(
-                Path.GetDirectoryName(installDir) ?? installDir,
-                ClientBrand.AssemblyName + " Setup",
-                ClientBrand.InstallerExecutableFileName);
+        if (File.Exists(beside))
+        {
+            return beside;
+        }
+
+        string setup = SetupIn(Path.GetDirectoryName(installDir) ?? installDir);
+        return !File.Exists(setup) && !string.IsNullOrWhiteSpace(otherProgramFiles) ? SetupIn(otherProgramFiles) : setup;
+
+        static string SetupIn(string programFiles) =>
+            Path.Combine(programFiles, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
     }
 
     // No install folder: the installer has one place. It starts outside the folder it is about to replace.
@@ -229,40 +239,6 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         WorkingDirectory = Environment.SystemDirectory,
         UseShellExecute = true,
     };
-
-    internal async Task<bool> TryDownloadSetupExecutableAsync(
-        ReleaseChannelManifest? manifest,
-        string setupExePath,
-        CancellationToken cancellationToken)
-    {
-        if (manifest is null
-            || ReleaseDecision.SelectWindowsArtifact(manifest, s_architecture, installer: true) is not { } setupArtifact)
-        {
-            return false;
-        }
-
-        try
-        {
-            string? dir = Path.GetDirectoryName(setupExePath);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                _ = Directory.CreateDirectory(dir);
-            }
-
-            await VerifiedArtifactDownloader
-                .DownloadAsync(this.HttpClient, setupArtifact, setupExePath, onProgress: null, onRetry: null, timeProvider: null, cancellationToken)
-                .ConfigureAwait(false);
-            return File.Exists(setupExePath);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
 
     private static void DeleteEarlierDownloads(string directory)
     {

@@ -41,6 +41,12 @@ internal static partial class Program
         InstallCommand command = InstallCommand.Parse(args);
         string? selfPath = Environment.ProcessPath;
 
+        // Before any window or download.
+        if (WindowsFloor.Refuses(command.Operation, Environment.OSVersion.Version))
+        {
+            return RefuseWindows(brand, locations, command);
+        }
+
         WindowsUninstallRegistry entries = new();
         if (EditionRule.Refuses(
             command.Operation,
@@ -77,6 +83,37 @@ internal static partial class Program
                 return ShowFailure(brand, () => OperatingSystem.IsWindows() ? RunWindow(brand, locations, command, selfPath) : WorkerChannel.Failed);
         }
     }
+
+    // In the window's language, or on stderr for a silent run.
+    [SupportedOSPlatform("windows")]
+    private static int RefuseWindows(BrandInstallProfile brand, InstallLocations locations, InstallCommand command)
+    {
+        if (command.Silent)
+        {
+            Console.Error.WriteLine(new SetupStrings(vietnamese: false, brand.DisplayName).TooOld());
+            return WorkerChannel.Failed;
+        }
+
+        bool vietnamese = new WindowsUninstallRegistry().GetSetupLanguage(brand.Slug) is { } stored
+            ? stored == "vi"
+            : SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage());
+        RestartManagerProcessController controller = new();
+        return WindowStartup.TellAndStartAgainAsync(
+            command,
+            new SetupStrings(vietnamese, brand.DisplayName).TooOld(),
+            message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError),
+            pid => controller.WaitForExitAsync(pid, CancellationToken.None),
+            () => StartInstalledAppAsync(brand, locations, controller)).GetAwaiter().GetResult();
+    }
+
+    // After an update that did not happen, the app may still be the earlier per-user one.
+    private static Task StartInstalledAppAsync(BrandInstallProfile brand, InstallLocations locations, RestartManagerProcessController controller) =>
+        controller.LaunchAsync(
+            File.Exists(locations.ApplicationPath)
+                ? locations.ApplicationPath
+                : Path.Combine(locations.EarlierUserDirectory, brand.ExecutableFileName),
+            verify: false,
+            CancellationToken.None);
 
     // Never two editions of a brand on one computer: a message in the window's place, or on stderr for a silent run.
     private static int RefuseEdition(BrandInstallProfile brand, InstallCommand command)
@@ -129,12 +166,7 @@ internal static partial class Program
                 message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError),
                 () => SetupWindow.FocusExisting(brand.Slug),
                 pid => controller.WaitForExitAsync(pid, CancellationToken.None),
-                () => controller.LaunchAsync(
-                    File.Exists(locations.ApplicationPath)
-                        ? locations.ApplicationPath
-                        : Path.Combine(locations.EarlierUserDirectory, brand.ExecutableFileName),
-                    verify: false,
-                    CancellationToken.None)).GetAwaiter().GetResult();
+                () => StartInstalledAppAsync(brand, locations, controller)).GetAwaiter().GetResult();
         }
 
         using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };

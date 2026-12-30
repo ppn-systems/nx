@@ -432,7 +432,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.installer == 'true'
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -458,6 +458,7 @@ jobs:
             ./scripts/publish-windows.ps1 -Arch $arch -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps" -Pictures "$env:RUNNER_TEMP/installer-check/pictures"
             ./scripts/pack-windows.ps1 -Arch $arch -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps"
           }
+          ./scripts/pack-windows-msi.ps1 -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps"
           ./scripts/test-windows-packages.ps1 -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps"
 
       # The later checks run although an earlier one failed, so that one run shows everything that fails.
@@ -476,7 +477,7 @@ jobs:
       - name: Install, update and uninstall
         if: ${{ !cancelled() }}
         shell: pwsh
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: ./scripts/test-windows-installer.ps1 -WorkDir "$env:RUNNER_TEMP/installer-check"
 
       - uses: actions/upload-artifact@v7
