@@ -889,8 +889,20 @@ public sealed partial class CustomerListViewModelTests
         this._care.Tasks.Add(this._care.Customers[0].Task!);
     }
 
+    // On one thread, as in the app: a continuation or a posted action never runs beside another one.
     private async System.Threading.Tasks.Task RunAsync(
         Func<WorkspaceViewModel, System.Threading.Tasks.Task> test, string[]? permissions = null)
+    {
+        using SingleThreadContext context = new();
+        _ = await context.RunAsync(async () =>
+        {
+            await this.RunOnThisThreadAsync(test, permissions).ConfigureAwait(true);
+            return true;
+        }).ConfigureAwait(true);
+    }
+
+    private async System.Threading.Tasks.Task RunOnThisThreadAsync(
+        Func<WorkspaceViewModel, System.Threading.Tasks.Task> test, string[]? permissions)
     {
         this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact));
         this._care.Customers.Add(Entry("Minh", s_minh));
@@ -934,7 +946,7 @@ public sealed partial class CustomerListViewModelTests
                 ? (OpStatus.Ok, (ConversationRoomItem?)found)
                 : (OpStatus.NotFound, null)));
         _ = this._session.CustomerCareClient.Returns(this._care);
-        WorkspaceViewModel vm = new(this._session, new SynchronousUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(this._session, new SingleThreadUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
