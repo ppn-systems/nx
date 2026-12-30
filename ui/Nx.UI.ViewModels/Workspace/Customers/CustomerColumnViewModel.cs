@@ -4,31 +4,28 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
 
-/// <summary>One column of the board: the customers of one step, paged by themselves. The list is one more.</summary>
-public sealed partial class CustomerColumnViewModel : ObservableObject
+/// <summary>What heads a column of the board, and what a phone shows one of: a step, or a way a deal ends.</summary>
+public abstract partial class CustomerBoardColumnViewModel : ObservableObject
 {
-    internal CustomerColumnViewModel(Guid stageId) => this.StageId = stageId;
+    private protected CustomerBoardColumnViewModel()
+    {
+    }
 
-    /// <summary>The step; empty for the list without a step filter.</summary>
-    public Guid StageId { get; internal set; }
-
-    /// <summary>The cards, in the server's order.</summary>
-    public ObservableRangeList<CustomerRowViewModel> Rows { get; } = [];
-
-    /// <summary>Name of the step.</summary>
+    /// <summary>Name of the column.</summary>
     [ObservableProperty]
     public partial string Name { get; set; } = string.Empty;
 
-    /// <summary>Colour of the step.</summary>
+    /// <summary>Colour of the step; 0 for a closing column.</summary>
     [ObservableProperty]
     public partial uint ColorArgb { get; set; }
 
-    /// <summary>How many customers stand on the step; empty until known.</summary>
+    /// <summary>How many stand in it; empty until known.</summary>
     [ObservableProperty]
     public partial string CountText { get; set; } = string.Empty;
 
@@ -36,11 +33,9 @@ public sealed partial class CustomerColumnViewModel : ObservableObject
     [ObservableProperty]
     public partial string AccessibleName { get; set; } = string.Empty;
 
-    /// <summary>True for the step a phone shows.</summary>
+    /// <summary>True for the column a phone shows.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
-
-    internal CustomerListKey? Next { get; set; }
 
     internal bool Reading { get; set; }
 
@@ -55,6 +50,20 @@ public sealed partial class CustomerColumnViewModel : ObservableObject
         this.Reading = false;
         this.LoadingMore = false;
     }
+}
+
+/// <summary>One column of the board: the customers of one step, paged by themselves. The list is one more.</summary>
+public sealed class CustomerColumnViewModel : CustomerBoardColumnViewModel
+{
+    internal CustomerColumnViewModel(Guid stageId) => this.StageId = stageId;
+
+    /// <summary>The step; empty for the list without a step filter.</summary>
+    public Guid StageId { get; internal set; }
+
+    /// <summary>The cards, in the server's order.</summary>
+    public ObservableRangeList<CustomerRowViewModel> Rows { get; } = [];
+
+    internal CustomerListKey? Next { get; set; }
 
     internal void Forget()
     {
@@ -70,3 +79,13 @@ public sealed partial class CustomerColumnViewModel : ObservableObject
 /// <param name="Row">The card.</param>
 /// <param name="StageId">The step.</param>
 public sealed record CustomerMove(CustomerRowViewModel Row, Guid StageId);
+
+/// <summary>A card and the way its deal is to end.</summary>
+/// <param name="Row">The card.</param>
+/// <param name="Outcome">Won or lost.</param>
+public sealed record CustomerClose(CustomerRowViewModel Row, DealOutcome Outcome);
+
+/// <summary>A closed deal to open again, and the step it was put on.</summary>
+/// <param name="Card">The card of the closed deal.</param>
+/// <param name="StageId">The step; empty = wherever reopening puts it.</param>
+public sealed record CustomerReopen(CustomerDealCardViewModel Card, Guid StageId);

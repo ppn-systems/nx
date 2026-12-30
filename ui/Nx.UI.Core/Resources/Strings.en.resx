@@ -3840,4 +3840,163 @@
   <data name="InboxRetry" xml:space="preserve">
     <value>Retry</value>
   </data>
+  <data name="CustomerAllPipelines" xml:space="preserve">
+    <value>All pipelines</value>
+  </data>
+  <data name="CustomerPipelineButtonFormat" xml:space="preserve">
+    <value>Pipeline: {0}</value>
+  </data>
+  <data name="CustomerPipelineViewOnly" xml:space="preserve">
+    <value>View only</value>
+  </data>
+  <data name="CustomerClosedPeriod" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="CustomerElsewhereFormat" xml:space="preserve">
+    <value>{0} more in other pipelines or in none</value>
+  </data>
+  <data name="CustomerChangePipeline" xml:space="preserve">
+    <value>Move to another pipeline</value>
+  </data>
+  <data name="CustomerReopen" xml:space="preserve">
+    <value>Reopen</value>
+  </data>
+  <data name="CustomerMovedToPipelineFormat" xml:space="preserve">
+    <value>moved to the pipeline {0}</value>
+  </data>
+  <data name="CustomerReopenedElsewhereFormat" xml:space="preserve">
+    <value>reopened in the pipeline {0}</value>
+  </data>
+  <data name="CustomerReopenedNotMoved" xml:space="preserve">
+    <value>reopened on the first step; it could not be moved to the chosen one</value>
+  </data>
+  <data name="CustomerAlreadyInCare" xml:space="preserve">
+    <value>This customer is already being cared for</value>
+  </data>
+  <data name="CustomerCloseWonTitleFormat" xml:space="preserve">
+    <value>Order · {0}</value>
+  </data>
+  <data name="CustomerCloseLostTitleFormat" xml:space="preserve">
+    <value>No purchase · {0}</value>
+  </data>
+  <data name="CustomerCloseConfirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="CareOpenInFormat" xml:space="preserve">
+    <value>Pipeline: {0}</value>
+  </data>
+  <data name="CarePipelineGone" xml:space="preserve">
+    <value>That pipeline was just archived or is no longer available</value>
+  </data>
+  <data name="PipelineMine" xml:space="preserve">
+    <value>My pipelines</value>
+  </data>
+  <data name="PipelineNewName" xml:space="preserve">
+    <value>Name of a new pipeline</value>
+  </data>
+  <data name="PipelineAdd" xml:space="preserve">
+    <value>Create pipeline</value>
+  </data>
+  <data name="PipelineName" xml:space="preserve">
+    <value>Pipeline name</value>
+  </data>
+  <data name="PipelineRename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="PipelineEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="PipelineMoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="PipelineMoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="PipelineArchive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="PipelineRestore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="PipelineArchived" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="PipelineSteps" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="PipelineNewStep" xml:space="preserve">
+    <value>Name of a new step</value>
+  </data>
+  <data name="PipelineAddStep" xml:space="preserve">
+    <value>Add step</value>
+  </data>
+  <data name="PipelineStepName" xml:space="preserve">
+    <value>Step name</value>
+  </data>
+  <data name="PipelineColor" xml:space="preserve">
+    <value>Step colour</value>
+  </data>
+  <data name="PipelineBack" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="PipelineTargetPipeline" xml:space="preserve">
+    <value>Move customers to pipeline</value>
+  </data>
+  <data name="PipelineTargetStep" xml:space="preserve">
+    <value>Into step</value>
+  </data>
+  <data name="PipelineConfirmArchive" xml:space="preserve">
+    <value>Move and archive</value>
+  </data>
+  <data name="PipelineColor0" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="PipelineColor1" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="PipelineColor2" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+  <data name="PipelineColor3" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="PipelineColor4" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="PipelineColor5" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="PipelineColor6" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="PipelineColor7" xml:space="preserve">
+    <value>Indigo</value>
+  </data>
+  <data name="PipelineNameTaken" xml:space="preserve">
+    <value>This name is already in use</value>
+  </data>
+  <data name="PipelineOrganizationLimit" xml:space="preserve">
+    <value>The organization has reached its most pipelines</value>
+  </data>
+  <data name="PipelineOwnLimit" xml:space="preserve">
+    <value>Each member has at most 5 pipelines</value>
+  </data>
+  <data name="PipelineStepLimit" xml:space="preserve">
+    <value>A pipeline has at most 8 steps</value>
+  </data>
+  <data name="PipelineOrderChanged" xml:space="preserve">
+    <value>The list just changed; order it again</value>
+  </data>
+  <data name="PipelineTargetGone" xml:space="preserve">
+    <value>That choice is no longer available; choose again</value>
+  </data>
+  <data name="PipelineHiddenCustomer" xml:space="preserve">
+    <value>Some customers here are ones you cannot see. Ask a manager to move them or to archive this for you.</value>
+  </data>
+  <data name="PipelineChangedElsewhere" xml:space="preserve">
+    <value>The pipeline was just changed elsewhere</value>
+  </data>
+  <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
+    <value>"{0}" still holds customers. Where should they go?</value>
+  </data>
 </root>

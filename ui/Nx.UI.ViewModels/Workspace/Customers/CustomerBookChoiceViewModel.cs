@@ -24,4 +24,20 @@ public sealed class CustomerBookChoiceViewModel : InboxChoiceViewModel
 
     /// <summary>True when a colour is shown.</summary>
     public bool HasColor => this.ColorArgb != 0;
+
+    /// <summary>The pipeline named above this step, when the steps of several are offered; empty otherwise.</summary>
+    public string GroupText
+    {
+        get;
+        set
+        {
+            if (this.SetProperty(ref field, value))
+            {
+                this.OnPropertyChanged(nameof(this.HasGroup));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>True when <see cref="GroupText"/> is shown.</summary>
+    public bool HasGroup => this.GroupText.Length > 0;
 }

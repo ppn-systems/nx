@@ -84,9 +84,9 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(UpsertOrganizationRole)}.{nameof(UpsertOrganizationRole.MaxPermissions)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
-        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "only the Blazor portal sends it, which keeps at most eight active steps; not guarded by ComposerLimits",
-        ["ReorderDealPipelines.MaxPipelineIds"] = "no screen of the app or the portal orders pipelines yet; not guarded by ComposerLimits",
-        ["UpsertDealPipeline.MaxMemberIds"] = "no screen of the app or the portal edits pipelines yet, so nothing sends a list of members; not guarded by ComposerLimits",
+        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "the app and the portal keep at most eight active steps in a pipeline; not guarded by ComposerLimits",
+        ["ReorderDealPipelines.MaxPipelineIds"] = "the app orders only the member's own pipelines, at most five, and the portal keeps within the server's own limit; not guarded by ComposerLimits",
+        ["UpsertDealPipeline.MaxMemberIds"] = "the app sends no list of members; not guarded by ComposerLimits",
     };
 
     [Fact]

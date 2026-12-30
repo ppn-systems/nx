@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
@@ -9,7 +9,8 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              x:Class="Nx.UI.Components.Views.Details.CustomerTaskFormView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:WorkspaceViewModel"
+             x:Name="TaskFormSelf">
     <UserControl.Styles>
         <Style Selector="Button.care">
             <Setter Property="Padding" Value="10,6" />
@@ -57,17 +58,14 @@
             Classes.touch="{Binding Navigation.IsCompactLayout}"
             Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
             CornerRadius="{DynamicResource Nx.RadiusLarge}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
-        <Border.KeyBindings>
-            <KeyBinding Gesture="Escape" Command="{Binding CustomerCare.TaskForm.DismissCommand}" />
-        </Border.KeyBindings>
         <ScrollViewer x:Name="TaskFormScroll">
             <StackPanel Spacing="8">
-                <TextBlock Text="{Binding L.CareTaskTitle}" IsVisible="{Binding !CustomerCare.TaskForm.IsOfferingNext}"
+                <TextBlock Text="{Binding L.CareTaskTitle}" IsVisible="{Binding !#TaskFormSelf.Form.IsOfferingNext}"
                            FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                <TextBlock Text="{Binding L.CareTaskDoneOffer}" IsVisible="{Binding CustomerCare.TaskForm.IsOfferingNext}" TextWrapping="Wrap"
+                <TextBlock Text="{Binding L.CareTaskDoneOffer}" IsVisible="{Binding #TaskFormSelf.Form.IsOfferingNext}" TextWrapping="Wrap"
                            FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                <ItemsControl x:Name="CareKinds" ItemsSource="{Binding CustomerCare.TaskForm.Kinds}" AutomationProperties.Name="{Binding L.CareTaskKind}">
+                <ItemsControl x:Name="CareKinds" ItemsSource="{Binding #TaskFormSelf.Form.Kinds}" AutomationProperties.Name="{Binding L.CareTaskKind}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -76,7 +74,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="omnichannel:CustomerChoice">
                             <Button Classes="care" Classes.selected="{Binding IsSelected}" Margin="0,0,4,4" Content="{Binding Label}"
-                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.TaskForm.ChooseKindCommand}"
+                                    Command="{Binding $parent[details:CustomerTaskFormView].Form.ChooseKindCommand}"
                                     CommandParameter="{Binding}">
                                 <AutomationProperties.Name>
                                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
@@ -95,30 +93,30 @@
                 <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,4">
                     <Panel>
-                        <TextBox x:Name="CareTaskNoteBox" Classes="care bare" Padding="0" VerticalContentAlignment="Center" Text="{Binding CustomerCare.TaskForm.Note, Mode=TwoWay}"
+                        <TextBox x:Name="CareTaskNoteBox" Classes="care bare" Padding="0" VerticalContentAlignment="Center" Text="{Binding #TaskFormSelf.Form.Note, Mode=TwoWay}"
                             MaxLength="{x:Static omnichannel:CustomerTaskFormViewModel.MaxNoteLength}" TextWrapping="Wrap" FontSize="12.5"
                             AutomationProperties.Name="{Binding L.CareTaskNote}" PlaceholderText="{Binding L.CareTaskNote}" />
                     </Panel>
                 </Border>
 
-                <StackPanel IsVisible="{Binding CustomerCare.TaskForm.CanChooseMember}" Spacing="6">
-                    <Button x:Name="CareTaskMemberButton" Classes="care" Command="{Binding CustomerCare.TaskForm.ToggleMembersCommand}">
+                <StackPanel IsVisible="{Binding #TaskFormSelf.Form.CanChooseMember}" Spacing="6">
+                    <Button x:Name="CareTaskMemberButton" Classes="care" Command="{Binding #TaskFormSelf.Form.ToggleMembersCommand}">
                         <AutomationProperties.Name>
                             <MultiBinding StringFormat="{}{0}: {1}">
                                 <Binding Path="L.CareTaskFor" />
-                                <Binding Path="CustomerCare.TaskForm.MemberName" />
+                                <Binding Path="#TaskFormSelf.Form.MemberName" />
                             </MultiBinding>
                         </AutomationProperties.Name>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="11" Height="11" />
-                            <TextBlock Text="{Binding CustomerCare.TaskForm.MemberName}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Text="{Binding #TaskFormSelf.Form.MemberName}" AutomationProperties.AccessibilityView="Raw" />
                         </StackPanel>
                     </Button>
-                    <StackPanel IsVisible="{Binding CustomerCare.TaskForm.IsChoosingMember}" Spacing="4">
+                    <StackPanel IsVisible="{Binding #TaskFormSelf.Form.IsChoosingMember}" Spacing="4">
                         <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
                                 CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,4">
                             <Panel>
-                                <TextBox x:Name="CareTaskMemberBox" Classes="care search inline" Text="{Binding CustomerCare.TaskForm.MemberQuery, Mode=TwoWay}"
+                                <TextBox x:Name="CareTaskMemberBox" Classes="care search inline" Text="{Binding #TaskFormSelf.Form.MemberQuery, Mode=TwoWay}"
                                     MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" FontSize="12"
                                     AutomationProperties.Name="{Binding L.CareTaskSearch}" PlaceholderText="{Binding L.CareTaskSearch}" />
                             </Panel>
@@ -126,13 +124,13 @@
                         <ScrollViewer MaxHeight="160">
                             <StackPanel>
                                 <Button Classes="care quiet" HorizontalAlignment="Stretch" Content="{Binding L.CareTaskForMe}"
-                                        Command="{Binding CustomerCare.TaskForm.ChooseMemberCommand}" />
-                                <ItemsControl x:Name="CareTaskMembers" ItemsSource="{Binding CustomerCare.TaskForm.Members}">
+                                        Command="{Binding #TaskFormSelf.Form.ChooseMemberCommand}" />
+                                <ItemsControl x:Name="CareTaskMembers" ItemsSource="{Binding #TaskFormSelf.Form.Members}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="models:ConversationMemberItem">
                                             <Button Classes="care quiet" HorizontalAlignment="Stretch" Content="{Binding DisplayName}"
                                                     AutomationProperties.Name="{Binding DisplayName}"
-                                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.TaskForm.ChooseMemberCommand}"
+                                                    Command="{Binding $parent[details:CustomerTaskFormView].Form.ChooseMemberCommand}"
                                                     CommandParameter="{Binding}" />
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -142,7 +140,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <ItemsControl x:Name="CareTimes" ItemsSource="{Binding CustomerCare.TaskForm.Times}">
+                <ItemsControl x:Name="CareTimes" ItemsSource="{Binding #TaskFormSelf.Form.Times}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -151,7 +149,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="omnichannel:CustomerChoice">
                             <Button Classes="care" Margin="0,0,4,4" Content="{Binding Label}" AutomationProperties.Name="{Binding Label}"
-                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.TaskForm.ChooseTimeCommand}"
+                                    Command="{Binding $parent[details:CustomerTaskFormView].Form.ChooseTimeCommand}"
                                     CommandParameter="{Binding}" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -159,24 +157,24 @@
 
                 <TextBlock Text="{Binding L.CareTimeOwn}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                 <CalendarDatePicker x:Name="CareTaskDateField" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}"
-                                    SelectedDate="{Binding CustomerCare.TaskForm.Own.Date, Mode=TwoWay}" SelectedDateFormat="Custom"
+                                    SelectedDate="{Binding #TaskFormSelf.Form.Own.Date, Mode=TwoWay}" SelectedDateFormat="Custom"
                                     CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="{Binding L.CareTaskDate}" />
                 <TimePicker x:Name="CareTaskTimeField" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}" MinWidth="0" ClockIdentifier="24HourClock"
-                            SelectedTime="{Binding CustomerCare.TaskForm.Own.Time, Mode=TwoWay}" AutomationProperties.Name="{Binding L.CareTaskTime}" />
+                            SelectedTime="{Binding #TaskFormSelf.Form.Own.Time, Mode=TwoWay}" AutomationProperties.Name="{Binding L.CareTaskTime}" />
                 <TextBlock x:Name="CareTaskFormWindowNotice" Text="{Binding L.CareReplyWindowNotice}"
-                           IsVisible="{Binding CustomerCare.TaskForm.IsAfterReplyWindow}"
+                           IsVisible="{Binding #TaskFormSelf.Form.IsAfterReplyWindow}"
                            FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
-                <TextBlock x:Name="CareTaskRefusal" Text="{Binding CustomerCare.TaskForm.Refusal}" IsVisible="{Binding CustomerCare.TaskForm.HasRefusal}"
+                <TextBlock x:Name="CareTaskRefusal" Text="{Binding #TaskFormSelf.Form.Refusal}" IsVisible="{Binding #TaskFormSelf.Form.HasRefusal}"
                            AutomationProperties.LiveSetting="Polite" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                <TextBlock Text="{Binding CustomerCare.Notice}" IsVisible="{Binding CustomerCare.HasNotice}"
+                <TextBlock Text="{Binding #TaskFormSelf.Notice}" IsVisible="{Binding #TaskFormSelf.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-                    <Button x:Name="CareTaskCancelButton" Classes="care" IsVisible="{Binding !CustomerCare.TaskForm.IsOfferingNext}"
-                            Command="{Binding CustomerCare.TaskForm.DismissCommand}" Content="{Binding L.CareCancel}" />
-                    <Button x:Name="CareTaskNoNextButton" Classes="care" IsVisible="{Binding CustomerCare.TaskForm.IsOfferingNext}"
-                            Command="{Binding CustomerCare.TaskForm.DismissCommand}" Content="{Binding L.CareTaskNoNext}" />
-                    <Button x:Name="CareTaskSaveButton" Classes="care primary" Command="{Binding CustomerCare.TaskForm.SaveOwnCommand}"
+                    <Button x:Name="CareTaskCancelButton" Classes="care" IsVisible="{Binding !#TaskFormSelf.Form.IsOfferingNext}"
+                            Command="{Binding #TaskFormSelf.Form.DismissCommand}" Content="{Binding L.CareCancel}" />
+                    <Button x:Name="CareTaskNoNextButton" Classes="care" IsVisible="{Binding #TaskFormSelf.Form.IsOfferingNext}"
+                            Command="{Binding #TaskFormSelf.Form.DismissCommand}" Content="{Binding L.CareTaskNoNext}" />
+                    <Button x:Name="CareTaskSaveButton" Classes="care primary" Command="{Binding #TaskFormSelf.Form.SaveOwnCommand}"
                             Content="{Binding L.CareSave}" />
                 </StackPanel>
             </StackPanel>

@@ -1,27 +1,27 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
+using System.Threading;
+using System;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Components.Views.Details;
@@ -29,11 +29,12 @@ using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
+using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -541,8 +542,9 @@ public sealed class CustomerSectionHeadlessTests
         window.KeyReleaseQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        MenuItem entry = Assert.Single(columns[0].RowMenu!.Items.OfType<MenuItem>());
-        Assert.Equal("Chuyển sang Báo giá", entry.Header);
+        MenuItem[] entries = [.. columns[0].RowMenu!.Items.OfType<MenuItem>()];
+        Assert.Equal(["Chuyển sang Báo giá", "Chuyển sang Có đơn", "Chuyển sang Không mua"], entries.Select(static e => e.Header));
+        MenuItem entry = entries[0];
         entry.Command!.Execute(entry.CommandParameter);
         Dispatcher.UIThread.RunJobs();
 
@@ -558,7 +560,8 @@ public sealed class CustomerSectionHeadlessTests
         Open(vm, list: false);
 
         Button[] steps = [.. Find<ItemsControl>(view, "CustomerStepLine").GetVisualDescendants().OfType<Button>()];
-        Assert.Equal(["Mới: 2 khách, Đã chọn", "Báo giá: 0 khách"], steps.Select(AutomationProperties.GetName));
+        Assert.Equal(["Mới: 2 khách, Đã chọn", "Báo giá: 0 khách", "Có đơn: 0 khách, 30 ngày qua", "Không mua: 0 khách, 30 ngày qua"],
+            steps.Select(AutomationProperties.GetName));
         Assert.All(steps, static b => Assert.True(b.Bounds.Height >= 44));
         CustomerColumnView column = Find<CustomerColumnView>(view, "CustomerStepColumn");
         Assert.True(column.IsEffectivelyVisible);
@@ -602,7 +605,13 @@ public sealed class CustomerSectionHeadlessTests
             Open(vm, list: false);
 
             ScrollViewer board = Find<ScrollViewer>(view, "CustomerBoard");
-            double[] widths = [.. Columns(view).Select(static c => c.Bounds.Width)];
+            // The closing columns share the board with the steps.
+            double[] widths =
+            [
+                .. Columns(view).Select(static c => c.Bounds.Width),
+                .. board.GetVisualDescendants().OfType<CustomerClosedColumnView>().Select(static c => c.Bounds.Width),
+            ];
+            Assert.Equal(4, widths.Length);
             double shared = (board.Viewport.Width - 12 - ((widths.Length - 1) * 6)) / widths.Length;
             Assert.All(widths, w => Assert.InRange(w, Math.Clamp(shared, 264, 440) - 1, Math.Clamp(shared, 264, 440)));
             Assert.Equal(shared < 264, board.Extent.Width > board.Viewport.Width);
@@ -722,12 +731,12 @@ public sealed class CustomerSectionHeadlessTests
                 Dispatcher.UIThread.RunJobs();
                 try
                 {
-                    Assert.Equal(["Tất cả 5", "Quá hẹn 2", "Hôm nay 1", "Chưa hẹn 1"], vm.Customers.Chips.Select(static c => $"{c.Label} {c.CountText}"));
-                    Assert.Equal(5, vm.Customers.Rows.Count);
+                    Assert.Equal(["Tất cả 9", "Quá hẹn 3", "Hôm nay 1", "Chưa hẹn 3"], vm.Customers.Chips.Select(static c => $"{c.Label} {c.CountText}"));
+                    Assert.Equal(9, vm.Customers.Rows.Count);
                     ViewPictures.Save(window, $"{device}-full");
 
                     Press(window, Find<ItemsControl>(view, "CustomerChips").GetVisualDescendants().OfType<Button>().ElementAt(1));
-                    Assert.Equal(2, vm.Customers.Rows.Count);
+                    Assert.Equal(3, vm.Customers.Rows.Count);
                     ViewPictures.Save(window, $"{device}-overdue");
 
                     Press(window, Find<Button>(view, "CustomerFilterButton"));
@@ -842,8 +851,9 @@ public sealed class CustomerSectionHeadlessTests
             this._care.Customers.Add(Entry("Minh", s_minh, s_minhRoom));
             this._care.Tasks.Add(this._care.Customers[0].Task!);
 
+            string[] rights = mayRead ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle] : [];
             IWorkspaceSession session = ChannelVmFixture.CreateSession(
-                OmnichannelPermissionSet.Create(mayRead ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle] : []), withConnection: true);
+                OmnichannelPermissionSet.Create(this._ownsPipelines ? [.. rights, OmnichannelPermissions.OwnPipeline] : rights), withConnection: true);
             IReadOnlyList<ConversationRoomItem> rooms =
             [
                 .. new[] { (ChannelVmFixture.Contact, "Lan"), (s_minh, "Minh") }.Select(c => new ConversationRoomItem
@@ -895,4 +905,258 @@ public sealed class CustomerSectionHeadlessTests
 
             return true;
         }, CancellationToken.None);
+
+    // Several pipelines: the chooser, the closing columns and their dialog, the member's own page and the menus.
+    private static readonly Guid s_warranty = Guid.Parse("01930000-0000-7000-8000-00000000d102");
+    private static readonly Guid s_received = Guid.Parse("01930000-0000-7000-8000-00000000d201");
+    private const string LongName = "Bảo hành và chăm sóc sau bán hàng dài 40";
+
+    // Set by a test whose member may make pipelines of their own.
+    private bool _ownsPipelines;
+
+    private static CustomerPipeline Warranty(string name = "Bảo hành", Guid owner = default)
+        => new(
+            s_warranty, name, 1, false, owner, false, true,
+            [
+                new(s_received, "Tiếp nhận", 0xFF3B82F6, 0, false),
+                new(Guid.Parse("01930000-0000-7000-8000-00000000d202"), "Đang sửa", 0xFF22C55E, 1, false),
+            ]);
+
+    private static CustomerClosedColumnView Won(Control view)
+        => view.GetVisualDescendants().OfType<CustomerClosedColumnView>()
+            .First(static c => c.IsEffectivelyVisible && c.DataContext is CustomerClosedColumnViewModel { Outcome: DealOutcome.Won });
+
+    private void WithClosedDeal()
+    {
+        CustomerListEntry entry = this._care.Customers[2];
+        this._care.Won.Add(entry with
+        {
+            Name = "Hà",
+            Deal = entry.Deal! with
+            {
+                DealId = Guid.CreateVersion7(),
+                Outcome = DealOutcome.Won,
+                ClosedAtUtc = s_now.AddDays(-1),
+            },
+        });
+    }
+
+    // A pipeline somebody made while the app was open.
+    private void Ship(CustomerPipeline pipeline)
+    {
+        this._care.Others.Add(pipeline);
+        this._care.PushPipelines();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task UntilShown(Func<bool> done)
+    {
+        for (int i = 0; i < 300 && !done(); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+
+        Assert.True(done());
+    }
+
+    private static void ContextKey(Window window, Control card)
+    {
+        _ = card.GetVisualAncestors().OfType<ListBoxItem>().First().Focus();
+        window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
+    public Task TheChooser_FitsAPhoneWithALongName_AndItsMenuChangesThePipeline(AppLocale locale)
+        => this.RunAsync(320, async (vm, window, view) =>
+        {
+            this._loc.Locale = locale;
+            this.Ship(Warranty(LongName));
+            this.WithDeals();
+            vm.Navigation.IsCompactLayout = true;
+            Open(vm, list: false);
+
+            Button chooser = Find<Button>(view, "CustomerPipelineButton");
+            Assert.True(chooser.IsEffectivelyVisible);
+            Assert.True(chooser.Bounds.Height >= 44);
+            Assert.True(chooser.Bounds.Right <= 320);
+            Press(window, chooser);
+
+            MenuItem[] entries = [.. ((CustomerSectionView)view).PipelineMenu!.Items.OfType<MenuItem>()];
+            MenuItem warranty = entries.Single(e => AutomationProperties.GetName(e)?.StartsWith(LongName, StringComparison.Ordinal) == true);
+            warranty.Command!.Execute(warranty.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(LongName, Find<TextBlock>(view, "CustomerPipelineTitle").Text);
+            Assert.True(chooser.Bounds.Right <= 320);
+            Assert.Contains(LongName, AutomationProperties.GetName(chooser), StringComparison.Ordinal);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    [Fact]
+    public Task CtrlRight_FromTheLastStep_Asks_AndEscapeSendsNothing() => this.RunAsync(1440, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        CustomerColumnView[] columns = Columns(view);
+        _ = Card(columns[0], "Minh").GetVisualAncestors().OfType<ListBoxItem>().First().Focus();
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+        await UntilShown(() => Names(columns[1]).Length == 1).ConfigureAwait(true);
+        _ = Card(columns[1], "Minh").GetVisualAncestors().OfType<ListBoxItem>().First().Focus();
+
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(vm.Customers.Closing.IsOpen);
+        CustomerCloseDealView dialog = view.GetVisualDescendants().OfType<CustomerCloseDealView>().Single();
+        Assert.True(dialog.IsEffectivelyVisible);
+        Assert.True(Find<TextBox>(dialog, "CloseAmountBox").IsFocused);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.Customers.Closing.IsOpen);
+        Assert.DoesNotContain(this._care.Calls, static c => c.StartsWith("win", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task TheMenuOfACard_OffersTheOtherPipelines() => this.RunAsync(1440, async (vm, window, view) =>
+    {
+        this.Ship(Warranty());
+        this.WithDeals();
+        Open(vm, list: false);
+
+        CustomerColumnView first = Columns(view)[0];
+        ContextKey(window, Card(first, "Minh"));
+
+        MenuItem change = first.RowMenu!.Items.OfType<MenuItem>().Last();
+        Assert.Equal(this._loc.Get("CustomerChangePipeline"), change.Header);
+        MenuItem target = Assert.Single(change.Items.OfType<MenuItem>());
+        target.Command!.Execute(target.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains($"move 1 {s_received}", this._care.Calls);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ACardDraggedToTheEdge_ScrollsTheBoard_AndDropsOnAClosingColumn() => this.RunAsync(700, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        Open(vm, list: false);
+        ScrollViewer board = Find<ScrollViewer>(view, "CustomerBoard");
+        Assert.True(board.Extent.Width > board.Viewport.Width);
+        CustomerColumnView first = Columns(view)[0];
+        Avalonia.Point from = Centre(Card(first, "Minh"), window);
+        Avalonia.Point edge = board.TranslatePoint(new Avalonia.Point(board.Bounds.Width - 10, 200), window)!.Value;
+
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(edge, RawInputModifiers.LeftMouseButton);
+        await UntilShown(() => board.Offset.X >= board.Extent.Width - board.Viewport.Width - 1).ConfigureAwait(true);
+        CustomerClosedColumnView lost = view.GetVisualDescendants().OfType<CustomerClosedColumnView>()
+            .First(static c => c.DataContext is CustomerClosedColumnViewModel { Outcome: DealOutcome.Lost });
+        Avalonia.Point over = Centre(lost, window);
+        window.MouseMove(over, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(over, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(vm.Customers.Closing.IsOpen);
+        Assert.True(vm.Customers.Closing.IsLosing);
+    });
+
+    [Fact]
+    public Task AClosedCard_OffersToOpenAgain() => this.RunAsync(1440, async (vm, window, view) =>
+    {
+        this.WithDeals();
+        this.WithClosedDeal();
+        this._care.Deals.Add(this._care.Won[0].Deal!);
+        Open(vm, list: false);
+        await UntilShown(() => Won(view).DataContext is CustomerClosedColumnViewModel { Cards.Count: 1 }).ConfigureAwait(true);
+        CustomerClosedColumnView won = Won(view);
+        Border card = won.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("card"));
+        Assert.StartsWith("Hà, ", AutomationProperties.GetName(card), StringComparison.Ordinal);
+
+        ContextKey(window, card);
+
+        MenuItem reopen = won.CardMenu!.Items.OfType<MenuItem>().First();
+        Assert.Equal(this._loc.Get("CustomerReopen"), reopen.Header);
+        reopen.Command!.Execute(reopen.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("reopen 1", this._care.Calls);
+    });
+
+    [Fact]
+    public Task TheMembersOwnPipelines_AreAPage_LeftStepByStepWithEscape()
+    {
+        this._ownsPipelines = true;
+        return this.RunAsync(360, async (vm, window, view) =>
+        {
+            this.Ship(Warranty(owner: ChannelSessionFixture.Me));
+            vm.Navigation.IsCompactLayout = true;
+            Open(vm, list: false);
+            vm.Customers.Pipelines.OpenCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            CustomerPipelinesView page = view.GetVisualDescendants().OfType<CustomerPipelinesView>().Single();
+            Assert.True(page.IsEffectivelyVisible);
+            Assert.Equal(this._loc.Get("PipelineBack"), AutomationProperties.GetName(Find<Button>(page, "PipelinesBackButton")));
+            Assert.True(Find<Button>(page, "PipelinesBackButton").Bounds.Height >= 44);
+            Button edit = page.GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("edit"));
+            Press(window, edit);
+            Assert.True(vm.Customers.Pipelines.IsEditing);
+
+            // A step's handle dragged below the next step changes their order.
+            ItemsControl steps = Find<ItemsControl>(page, "PipelineStepLines");
+            Border handle = steps.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("handle"));
+            Control second = steps.ContainerFromIndex(1)!;
+            window.MouseDown(Centre(handle, window), MouseButton.Left);
+            Avalonia.Point below = second.TranslatePoint(new Avalonia.Point(20, second.Bounds.Height - 4), window)!.Value;
+            window.MouseMove(below, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(below, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains($"order stages 01930000-0000-7000-8000-00000000d202 {s_received}", this._care.Shapes);
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(vm.Customers.Pipelines.IsOpen);
+            Assert.False(vm.Customers.Pipelines.IsEditing);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(vm.Customers.Pipelines.IsOpen);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    [Fact]
+    public Task TheCareCardAndLine_NameThePipeline_AndMoveTheDeal() => this.RunAsync(1100, async (vm, window, view) =>
+    {
+        this.Ship(Warranty());
+        this.WithDeals();
+        Open(vm, list: true);
+        // Minh: the card of Lan was read for the open conversation before the deals were there.
+        Tap(window, Items(view)[2]);
+        await UntilShown(() => vm.CustomerCare.CanChangePipeline).ConfigureAwait(true);
+
+        CustomerCareCardView card = view.GetVisualDescendants().OfType<CustomerCareCardView>().Single();
+        Assert.Equal("Bán hàng", Find<TextBlock>(card, "CarePipelineName").Text);
+        Press(window, Find<Button>(card, "CarePipelineButton"));
+        MenuItem target = Assert.Single(card.PipelineMenu!.Items.OfType<MenuItem>());
+        card.PipelineMenu.Close();
+
+        CustomerCareLineView line = new() { DataContext = vm };
+        window.Content = line;
+        Dispatcher.UIThread.RunJobs();
+        Button more = Find<Button>(line, "CareLinePipelineButton");
+        Assert.True(more.IsEffectivelyVisible);
+        Assert.Equal(this._loc.Get("CustomerChangePipeline"), AutomationProperties.GetName(more));
+        Press(window, more);
+        MenuItem same = Assert.Single(line.PipelineMenu!.Items.OfType<MenuItem>());
+        same.Command!.Execute(same.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(target.Command!.GetType(), same.Command.GetType());
+        Assert.Contains($"move 1 {s_received}", this._care.Calls);
+    });
 }

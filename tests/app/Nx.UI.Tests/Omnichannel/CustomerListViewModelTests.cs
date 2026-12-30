@@ -41,6 +41,9 @@ public sealed partial class CustomerListViewModelTests
     // Set before RunAsync to give Lan a second conversation.
     private Guid _secondChannel;
 
+    // Set before RunAsync to give Lan's conversation an open deal on this step in the inbox.
+    private Guid _inboxStage;
+
     [Fact]
     public Task TheSection_IsThereOnlyWithTheRightToRead() => this.RunAsync(
         async vm =>
@@ -903,6 +906,7 @@ public sealed partial class CustomerListViewModelTests
                 ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = c.Item2,
                 ChannelContactId = c.Item1,
+                OpenDealStageId = c.Item1 == ChannelVmFixture.Contact ? this._inboxStage : Guid.Empty,
                 AvatarObjectId = c.Item1 == s_minh ? Guid.Empty : s_picture,
                 LastSeq = 1,
                 // Something unread, so that a conversation that is seen is marked read.
