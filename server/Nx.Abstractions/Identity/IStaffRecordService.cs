@@ -21,8 +21,34 @@ public interface IStaffRecordService
     /// <summary>Reads one record without its protected values.</summary>
     Task<StaffRecordOutcome> GetAsync(RequestContext context, Guid recordId, CancellationToken ct = default);
 
-    /// <summary>Creates a record under a client-made id; a second time does nothing.</summary>
-    Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, CancellationToken ct = default);
+    /// <summary>
+    /// Creates a record under a client-made id; a second time with the same name and e-mail does nothing, with others is
+    /// <see cref="OpStatus.Conflict"/>.
+    /// </summary>
+    Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, string email, CancellationToken ct = default);
+
+    /// <summary>Lists one page of people.</summary>
+    Task<PeopleOutcome> ListPeopleAsync(RequestContext context, PeopleQuery query, CancellationToken ct = default);
+
+    /// <summary>Names the record of an account, making it under <paramref name="recordId"/> when there is none.</summary>
+    Task<(OpStatus Status, Guid RecordId)> EnsureAsync(RequestContext context, Guid accountMemberId, Guid recordId, CancellationToken ct = default);
+
+    /// <summary>Makes the account of a person who has a record and joins the two.</summary>
+    Task<ProvisionMemberOutcome> GiveSignInAsync(
+        RequestContext context,
+        Guid recordId,
+        long version,
+        ProvisionMemberCommand account,
+        CancellationToken ct = default);
+
+    /// <summary>Makes one of two records of the same person and names the one that stays.</summary>
+    Task<(OpStatus Status, Guid RecordId)> MergeAsync(
+        RequestContext context,
+        Guid firstRecordId,
+        long firstVersion,
+        Guid secondRecordId,
+        long secondVersion,
+        CancellationToken ct = default);
 
     /// <summary>Names the records of the accounts of the caller's organization among <paramref name="accountMemberIds"/>.</summary>
     Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(

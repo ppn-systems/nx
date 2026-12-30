@@ -42,6 +42,41 @@ internal static class StaffRecordWireMapper
         reply.NextRecordId = last?.RecordId ?? Guid.Empty;
     }
 
+    public static void Fill(ListPeopleReply reply, PeopleOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.Protection = outcome.Protection;
+        reply.People =
+        [
+            .. outcome.Rows.Select(static row => new PersonRowWire
+            {
+                RecordId = row.RecordId,
+                AccountMemberId = row.AccountMemberId,
+                Name = row.Name,
+                AccountName = row.AccountName,
+                AccountEmail = row.AccountEmail,
+                ContactEmail = row.ContactEmail,
+                EmployeeCode = row.EmployeeCode,
+                Position = row.Position,
+                Department = row.Department,
+                LeavingDate = StaffRecordPolicy.ToWireDate(row.LeavingDate),
+                ContractExpiry = StaffRecordPolicy.ToWireDate(row.ContractExpiry),
+                Missing = row.Missing,
+            }),
+        ];
+        reply.Accounts = IdentityWireMapper.ToWireAdminMembers(outcome.Accounts);
+        reply.HasMore = outcome.HasMore;
+        PeopleRow? last = outcome.HasMore && outcome.Rows.Count > 0 ? outcome.Rows[^1] : null;
+        reply.NextName = last?.SortName ?? string.Empty;
+
+        // The record's id where there is one, else the account's: what orders the row.
+        reply.NextRecordId = last?.RecordId ?? Guid.Empty;
+        reply.NextAccountId = last is { RecordId: var record, AccountMemberId: var account } && record == Guid.Empty ? account : Guid.Empty;
+    }
+
+    public static PeopleQuery ToQuery(ListPeople p)
+        => new(p.Search, p.Employment, p.MissingOnly, p.ContractExpiringDays, p.RetentionOverOnly, p.SignIn, p.RecordId, p.AccountMemberId, p.AfterName, p.AfterRecordId, p.AfterAccountId);
+
     public static void Fill(FindStaffRecordsByAccountReply reply, OpStatus status, IReadOnlyList<StaffAccountLink> links)
     {
         reply.Status = status;
@@ -75,6 +110,7 @@ internal static class StaffRecordWireMapper
             EmergencyName = record.EmergencyName,
             EmergencyRelation = record.EmergencyRelation,
             EmergencyPhone = record.EmergencyPhone,
+            Email = record.Email,
         };
         reply.Papers = record is null ? new StaffPapersWire() : new StaffPapersWire
         {
@@ -168,7 +204,7 @@ internal static class StaffRecordWireMapper
     }
 
     public static SaveStaffPersonalCommand ToCommand(SaveStaffPersonal p)
-        => new(p.Name, p.Gender, p.BirthDate, p.Nationality, p.Residence, p.Phone, p.EmergencyName, p.EmergencyRelation, p.EmergencyPhone);
+        => new(p.Name, p.Gender, p.BirthDate, p.Nationality, p.Residence, p.Phone, p.EmergencyName, p.EmergencyRelation, p.EmergencyPhone, p.Email);
 
     public static SaveStaffPapersCommand ToCommand(SaveStaffPapers p)
         => new(p.Kind, p.IdNumberAction, p.IdNumber, p.IssueDate, p.IssuePlace, p.Expiry);

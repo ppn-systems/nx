@@ -23,6 +23,9 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// </summary>
 public sealed class PostgresStaffRecordStore : IStaffRecordStore
 {
+    // What a person without a record lacks: every field of the legal minimum.
+    private static readonly StaffMissingFields s_everyField = Enum.GetValues<StaffMissingFields>().Aggregate(static (all, field) => all | field);
+
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresStaffRecordStore"/>.</summary>
@@ -136,7 +139,225 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
     }
 
     /// <inheritdoc />
-    public Task CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public Task<PeoplePage> ListPeopleAsync(OrganizationId organizationId, PeopleFilter filter, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return this.InSessionAsync(
+            organizationId,
+            async db =>
+            {
+                (List<PeopleRow> rows, bool hasMore) = await ReadPeopleAsync(db, organizationId, filter, ct).ConfigureAwait(false);
+                IReadOnlyList<AdminMemberRow> accounts = filter.WithAccounts
+                    ? await ReadAccountsAsync(db, organizationId, rows, filter.Now, ct).ConfigureAwait(false)
+                    : [];
+                using NpgsqlCommand check = Command(db, StaffRecordSql.SelectKeyCheck, organizationId.Value);
+                byte[]? keyCheck = await check.ExecuteScalarAsync(ct).ConfigureAwait(false) as byte[];
+                return new PeoplePage(rows, accounts, hasMore, keyCheck);
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, Guid RecordId)> EnsureAsync(
+        OrganizationId organizationId,
+        Guid accountMemberId,
+        Guid recordId,
+        AuditLogEntry audit,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        return this.InSessionAsync<(OpStatus, Guid)>(
+            organizationId,
+            async db =>
+            {
+                string name;
+                using (NpgsqlCommand account = Command(db, StaffRecordSql.LockAccountForRecord, organizationId.Value, accountMemberId))
+                {
+                    NpgsqlDataReader r = await account.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (r.ConfigureAwait(false))
+                    {
+                        if (!await r.ReadAsync(ct).ConfigureAwait(false) || r.GetBoolean(0))
+                        {
+                            return (OpStatus.NotFound, Guid.Empty);
+                        }
+
+                        name = r.GetString(1);
+                    }
+                }
+
+                // Under the lock: whoever made or joined a record for this account has committed.
+                using (NpgsqlCommand existing = Command(db, StaffRecordSql.SelectByAccount, organizationId.Value, accountMemberId))
+                {
+                    if (await existing.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid found)
+                    {
+                        return (OpStatus.Ok, found);
+                    }
+                }
+
+                using (NpgsqlCommand insert = Command(db, StaffRecordSql.InsertForAccount, organizationId.Value, recordId))
+                {
+                    _ = insert.Parameters.AddWithValue(accountMemberId);
+                    _ = insert.Parameters.AddWithValue(name);
+                    _ = insert.Parameters.AddWithValue(nowUtc);
+                    if (await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
+                    {
+                        return (OpStatus.Conflict, Guid.Empty);
+                    }
+                }
+
+                await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit, ct).ConfigureAwait(false);
+                await db.CommitAsync(ct).ConfigureAwait(false);
+                return (OpStatus.Ok, recordId);
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus?> GiveSignInAsync(
+        OrganizationId organizationId,
+        Guid recordId,
+        long expectedVersion,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry memberAudit,
+        AuditLogEntry recordAudit,
+        RoleCatalogStamp decidedOn,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(roleAssignments);
+        ArgumentNullException.ThrowIfNull(memberAudit);
+        ArgumentNullException.ThrowIfNull(recordAudit);
+        return this.InSessionAsync<OpStatus?>(
+            organizationId,
+            async db =>
+            {
+                // Before any row, as an erasure does.
+                if (!await PostgresOrganizationRoleStore.LockPermissionWritesFirstAsync(db, organizationId, decidedOn, ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                using (NpgsqlCommand record = Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
+                {
+                    NpgsqlDataReader r = await record.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (r.ConfigureAwait(false))
+                    {
+                        if (!await r.ReadAsync(ct).ConfigureAwait(false))
+                        {
+                            return OpStatus.NotFound;
+                        }
+
+                        if (!await r.IsDBNullAsync(0, ct).ConfigureAwait(false))
+                        {
+                            return OpStatus.Conflict;
+                        }
+
+                        if (r.GetInt64(1) != expectedVersion)
+                        {
+                            return OpStatus.Stale;
+                        }
+                    }
+                }
+
+                await PostgresMemberCredentialStore
+                    .InsertMemberAsync(db, organizationId, member, roleAssignments, memberAudit, ct)
+                    .ConfigureAwait(false);
+                using (NpgsqlCommand link = Command(db, StaffRecordSql.LinkAccount, organizationId.Value, recordId))
+                {
+                    _ = link.Parameters.AddWithValue(member.Id.Value);
+                    _ = link.Parameters.AddWithValue(member.CreatedAt);
+                    _ = await link.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                await AuditLogWriter.InsertAuditLogAsync(db, organizationId, recordAudit, ct).ConfigureAwait(false);
+                await db.CommitAsync(ct).ConfigureAwait(false);
+                return OpStatus.Ok;
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> MergeAsync(
+        OrganizationId organizationId,
+        (Guid RecordId, long Version) first,
+        (Guid RecordId, long Version) second,
+        Func<StaffMergeCandidate, StaffMergeCandidate, StaffMergeDecision> decide,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(decide);
+        return this.InSessionAsync(
+            organizationId,
+            async db =>
+            {
+                // The accounts first, then the records, both in id order.
+                Guid? firstLink = await ReadLinkAsync(db, organizationId, first.RecordId, ct).ConfigureAwait(false);
+                Guid? secondLink = await ReadLinkAsync(db, organizationId, second.RecordId, ct).ConfigureAwait(false);
+                foreach (Guid member in new[] { firstLink, secondLink }.OfType<Guid>().Order())
+                {
+                    _ = await LockLiveMemberAsync(db, organizationId, member, ct).ConfigureAwait(false);
+                }
+
+                bool stale = false;
+                foreach ((Guid recordId, long version, Guid? link) in new (Guid RecordId, long Version, Guid? Link)[]
+                {
+                    (first.RecordId, first.Version, firstLink),
+                    (second.RecordId, second.Version, secondLink),
+                }.OrderBy(static r => r.RecordId))
+                {
+                    using NpgsqlCommand record = Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId);
+                    NpgsqlDataReader r = await record.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (r.ConfigureAwait(false))
+                    {
+                        if (!await r.ReadAsync(ct).ConfigureAwait(false))
+                        {
+                            return OpStatus.NotFound;
+                        }
+
+                        Guid? linkedNow = await r.IsDBNullAsync(0, ct).ConfigureAwait(false) ? null : r.GetGuid(0);
+                        stale |= linkedNow != link || r.GetInt64(1) != version;
+                    }
+                }
+
+                if (stale)
+                {
+                    return OpStatus.Stale;
+                }
+
+                StaffMergeDecision decision = decide(
+                    await ReadCandidateAsync(db, organizationId, first.RecordId, ct).ConfigureAwait(false),
+                    await ReadCandidateAsync(db, organizationId, second.RecordId, ct).ConfigureAwait(false));
+                if (decision.Status != OpStatus.Ok || decision.Kept is not { } kept || decision.Audits is not { } audits)
+                {
+                    return decision.Status;
+                }
+
+                // The one that goes first: the account may move from it, and a record holds an account alone.
+                using (NpgsqlCommand delete = Command(db, StaffRecordSql.Delete, organizationId.Value, decision.Removed))
+                {
+                    _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                if (decision.KeptChanged)
+                {
+                    await UpdateAsync(db, organizationId, kept, nowUtc, ct).ConfigureAwait(false);
+                }
+
+                foreach (AuditLogEntry audit in audits)
+                {
+                    await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit, ct).ConfigureAwait(false);
+                }
+
+                await db.CommitAsync(ct).ConfigureAwait(false);
+                return OpStatus.Ok;
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(audit);
@@ -147,13 +368,25 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 using NpgsqlCommand insert = Command(db, StaffRecordSql.Insert, organizationId.Value, record.Id);
                 _ = insert.Parameters.AddWithValue(record.Name);
                 _ = insert.Parameters.AddWithValue(nowUtc);
+                _ = insert.Parameters.AddWithValue(record.Email);
                 if (await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1)
                 {
                     await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit, ct).ConfigureAwait(false);
                     await db.CommitAsync(ct).ConfigureAwait(false);
+                    return OpStatus.Ok;
                 }
 
-                return true;
+                using NpgsqlCommand existing = Command(db, StaffRecordSql.SelectNameAndEmail, organizationId.Value, record.Id);
+                NpgsqlDataReader r = await existing.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    // The same request again, after a lost answer, is done; another one under this id is not.
+                    return await r.ReadAsync(ct).ConfigureAwait(false)
+                        && string.Equals(r.GetString(0), record.Name, StringComparison.Ordinal)
+                        && string.Equals(r.GetString(1), record.Email, StringComparison.Ordinal)
+                        ? OpStatus.Ok
+                        : OpStatus.Conflict;
+                }
             },
             ct);
     }
@@ -368,11 +601,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         long expectedVersion,
         CancellationToken ct)
     {
-        Guid? linked;
-        using (NpgsqlCommand link = Command(db, StaffRecordSql.SelectLink, organizationId.Value, recordId))
-        {
-            linked = await link.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
-        }
+        Guid? linked = await ReadLinkAsync(db, organizationId, recordId, ct).ConfigureAwait(false);
 
         if (linked is { } member)
         {
@@ -399,6 +628,119 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
 
         return (OpStatus.Ok, await ReadAggregateAsync(db, organizationId, recordId, ct).ConfigureAwait(false));
     }
+
+    private static async Task<Guid?> ReadLinkAsync(OrganizationDbSession db, OrganizationId organizationId, Guid recordId, CancellationToken ct)
+    {
+        using NpgsqlCommand link = Command(db, StaffRecordSql.SelectLink, organizationId.Value, recordId);
+        return await link.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
+    }
+
+    private static async Task<StaffMergeCandidate> ReadCandidateAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        Guid recordId,
+        CancellationToken ct)
+    {
+        StaffRecordAggregate aggregate = await ReadAggregateAsync(db, organizationId, recordId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("A locked staff record is gone.");
+        using NpgsqlCommand files = Command(db, StaffFileSql.CountOfRecord, organizationId.Value, recordId);
+        bool hasFiles = await files.ExecuteScalarAsync(ct).ConfigureAwait(false) is int count && count > 0;
+        using NpgsqlCommand manager = Command(db, StaffRecordSql.IsManager, organizationId.Value, recordId);
+        bool isManager = await manager.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
+        return new StaffMergeCandidate(aggregate, hasFiles, isManager);
+    }
+
+    private static async Task<(List<PeopleRow> Rows, bool HasMore)> ReadPeopleAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        PeopleFilter filter,
+        CancellationToken ct)
+    {
+        List<PeopleRow> rows = [];
+        using NpgsqlCommand cmd = Command(db, StaffRecordSql.ListPeople, organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(filter.Search);
+        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Working);
+        _ = cmd.Parameters.AddWithValue(filter.Today);
+        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Left);
+        _ = cmd.Parameters.AddWithValue(filter.After?.SortName ?? string.Empty);
+        _ = cmd.Parameters.Add(Nullable(Given(filter.After?.RecordId ?? Guid.Empty), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.Add(Nullable(Given(filter.After?.AccountMemberId ?? Guid.Empty), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.AddWithValue(filter.MissingOnly);
+        _ = cmd.Parameters.AddWithValue(filter.ContractExpiringDays);
+        _ = cmd.Parameters.AddWithValue(filter.RetentionOverOnly);
+        _ = cmd.Parameters.AddWithValue(filter.PageSize + 1);
+        _ = cmd.Parameters.AddWithValue((short)filter.SignIn);
+        _ = cmd.Parameters.AddWithValue(filter.Now);
+        _ = cmd.Parameters.AddWithValue(filter.AccountsWithoutRecord);
+        _ = cmd.Parameters.AddWithValue(filter.ActiveAccountsOnly);
+        _ = cmd.Parameters.AddWithValue(filter.WithEmail);
+        _ = cmd.Parameters.Add(Nullable(Given(filter.RecordId), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.Add(Nullable(Given(filter.AccountMemberId), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.AddWithValue(SystemRoleCatalog.AdminPriority);
+        NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (r.ConfigureAwait(false))
+        {
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                if (rows.Count == filter.PageSize)
+                {
+                    return (rows, true);
+                }
+
+                Guid recordId = await r.IsDBNullAsync(0, ct).ConfigureAwait(false) ? Guid.Empty : r.GetGuid(0);
+                Guid accountId = await r.IsDBNullAsync(1, ct).ConfigureAwait(false) ? Guid.Empty : r.GetGuid(1);
+                StaffMissingFields missing = await r.IsDBNullAsync(12, ct).ConfigureAwait(false) ? s_everyField : (StaffMissingFields)r.GetInt32(12);
+                rows.Add(new PeopleRow(
+                    recordId,
+                    accountId,
+                    r.GetString(2),
+                    r.GetString(3),
+                    r.GetString(4),
+                    r.GetString(5),
+                    r.GetString(6),
+                    r.GetString(7),
+                    r.GetString(8),
+                    r.GetString(9),
+                    OptionalDate(r, 10),
+                    OptionalDate(r, 11),
+                    missing));
+            }
+        }
+
+        return (rows, false);
+    }
+
+    private static async Task<IReadOnlyList<AdminMemberRow>> ReadAccountsAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        List<PeopleRow> people,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+    {
+        Guid[] ids = [.. people.Select(static p => p.AccountMemberId).Where(static id => id != Guid.Empty)];
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        List<AdminMemberRow> rows = [];
+        using NpgsqlCommand cmd = Command(db, MemberSql.ListMembersForAdmin, organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(nowUtc);
+        _ = cmd.Parameters.AddWithValue(ids.Length);
+        _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids);
+        NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (r.ConfigureAwait(false))
+        {
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                rows.Add(await IdentityDataReaderMapper.ReadAdminMemberRowAsync(r, ct).ConfigureAwait(false));
+            }
+        }
+
+        return rows;
+    }
+
+    private static Guid? Given(Guid id) => id == Guid.Empty ? null : id;
 
     private static async Task<bool> LockLiveMemberAsync(OrganizationDbSession db, OrganizationId organizationId, Guid memberId, CancellationToken ct)
     {
@@ -446,6 +788,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         _ = update.Parameters.AddWithValue(record.RemovableAsMistake);
         _ = update.Parameters.AddWithValue(record.Version + 1);
         _ = update.Parameters.AddWithValue(nowUtc);
+        _ = update.Parameters.AddWithValue(record.Email);
         _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -631,6 +974,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             LeavingReason = r.GetString(28),
             RemovableAsMistake = r.GetBoolean(29),
             Version = r.GetInt64(30),
+            Email = r.GetString(36),
         };
 
     private static async Task<IReadOnlyList<T>> ReadRowsAsync<T>(
@@ -664,6 +1008,10 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
             {
                 return await work(db).ConfigureAwait(false);
             }
+        }
+        catch (PostgresException ex) when (typeof(T) == typeof(OpStatus?) && PostgresMemberCredentialStore.IsTakenEmail(ex))
+        {
+            return (T)(object)OpStatus.Conflict;
         }
         catch (PostgresException ex) when (typeof(T) == typeof(OpStatus)
             && ex.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation)

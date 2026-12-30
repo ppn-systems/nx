@@ -111,12 +111,14 @@ internal static class IdentityComposition
     internal static IStaffRecordService CreateStaffRecordService(
         NpgsqlDataSource dataSource,
         IStaffValueProtector? protector,
+        MemberProvisioning provisioning,
         ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
         return new StaffRecordService(
             new PostgresStaffRecordStore(dataSource),
             protector,
+            provisioning,
             TimeProvider.System,
             loggerFactory.CreateLogger<StaffRecordService>());
     }

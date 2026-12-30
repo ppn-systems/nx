@@ -179,6 +179,7 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(nowUtc);
             _ = first.Parameters.AddWithValue(AdminMemberListLimit);
+            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid, Value = DBNull.Value });
 
             List<AdminMemberRow> rows = [];
             NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);

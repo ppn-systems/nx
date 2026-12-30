@@ -48,6 +48,9 @@ public sealed record StaffRecord
     /// <summary>Phone number of the emergency contact.</summary>
     public string EmergencyPhone { get; init; } = string.Empty;
 
+    /// <summary>Contact e-mail; it opens nothing and no sign-in reads it.</summary>
+    public string Email { get; init; } = string.Empty;
+
     /// <summary>Kind of identity paper.</summary>
     public StaffPaperKind PaperKind { get; init; }
 
@@ -232,3 +235,73 @@ public sealed record StaffListPage(IReadOnlyList<StaffListRow> Rows, bool HasMor
 
 /// <summary>An account and the staff record linked to it.</summary>
 public sealed record StaffAccountLink(Guid AccountMemberId, Guid RecordId);
+
+/// <summary>
+/// Which people to list, with what the caller may see already decided. <see cref="RecordId"/> or
+/// <see cref="AccountMemberId"/> names one person and comes with no other filter.
+/// </summary>
+public sealed record PeopleFilter(
+    string Search,
+    StaffEmploymentFilter Employment,
+    bool MissingOnly,
+    int ContractExpiringDays,
+    bool RetentionOverOnly,
+    PeopleSignInFilter SignIn,
+    Guid RecordId,
+    Guid AccountMemberId,
+    PeopleCursor? After,
+    bool AccountsWithoutRecord,
+    bool ActiveAccountsOnly,
+    bool WithEmail,
+    bool WithAccounts,
+    DateOnly Today,
+    DateTimeOffset Now,
+    int PageSize)
+{
+    /// <summary>Never prints the search text or a cursor name.</summary>
+    public override string ToString() => $"{nameof(PeopleFilter)} {this.SignIn}";
+}
+
+/// <summary>Where a page ended: the name and the one id of its last row.</summary>
+public sealed record PeopleCursor(string SortName, Guid RecordId, Guid AccountMemberId)
+{
+    /// <summary>The ids only.</summary>
+    public override string ToString() => $"{nameof(PeopleCursor)} {this.RecordId} {this.AccountMemberId}";
+}
+
+/// <summary>One person: a record, its account, or both. An empty id is none; printing it gives the ids only.</summary>
+public sealed record PeopleRow(
+    Guid RecordId,
+    Guid AccountMemberId,
+    string Name,
+    string SortName,
+    string AccountName,
+    string AccountEmail,
+    string ContactEmail,
+    string EmployeeCode,
+    string Position,
+    string Department,
+    DateOnly? LeavingDate,
+    DateOnly? ContractExpiry,
+    StaffMissingFields Missing)
+{
+    /// <summary>The ids only, never a value.</summary>
+    public override string ToString() => $"{nameof(PeopleRow)} {this.RecordId} {this.AccountMemberId}";
+}
+
+/// <summary>A page of people, the accounts on it where they were asked for, and the organization's check value.</summary>
+public sealed record PeoplePage(IReadOnlyList<PeopleRow> Rows, IReadOnlyList<AdminMemberRow> Accounts, bool HasMore, byte[]? KeyCheck);
+
+/// <summary>Two records that may be one person, as the transaction that holds them read them.</summary>
+public sealed record StaffMergeCandidate(StaffRecordAggregate Aggregate, bool HasFiles, bool IsManager);
+
+/// <summary>
+/// What a merge does: a status other than <see cref="OpStatus.Ok"/> writes nothing; else <see cref="Removed"/> goes and
+/// <see cref="Kept"/> is written when <see cref="KeptChanged"/> is set.
+/// </summary>
+public sealed record StaffMergeDecision(
+    OpStatus Status,
+    StaffRecord? Kept = null,
+    bool KeptChanged = false,
+    Guid Removed = default,
+    IReadOnlyList<AuditLogEntry>? Audits = null);

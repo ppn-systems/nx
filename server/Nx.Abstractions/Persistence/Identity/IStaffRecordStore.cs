@@ -27,8 +27,56 @@ public interface IStaffRecordStore
     /// <summary>Returns the accounts among <paramref name="accountMemberIds"/> that have a record.</summary>
     Task<IReadOnlyList<StaffAccountLink>> FindByAccountsAsync(OrganizationId organizationId, Guid[] accountMemberIds, CancellationToken ct = default);
 
-    /// <summary>Inserts a record and its audit row; an id that exists already changes nothing.</summary>
-    Task CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default);
+    /// <summary>Lists one page of people, records and the accounts without one, by name.</summary>
+    Task<PeoplePage> ListPeopleAsync(OrganizationId organizationId, PeopleFilter filter, CancellationToken ct = default);
+
+    /// <summary>
+    /// Names the record of an account, or inserts <paramref name="recordId"/> joined to it under the account's display name,
+    /// with <paramref name="audit"/>. <see cref="OpStatus.NotFound"/> for an erased or unknown account,
+    /// <see cref="OpStatus.Conflict"/> when the id is taken by another record.
+    /// </summary>
+    Task<(OpStatus Status, Guid RecordId)> EnsureAsync(
+        OrganizationId organizationId,
+        Guid accountMemberId,
+        Guid recordId,
+        AuditLogEntry audit,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates <paramref name="member"/> with its roles and joins it to the record, in one transaction that takes the
+    /// permission lock first. <see cref="OpStatus.NotFound"/> for no record, <see cref="OpStatus.Conflict"/> for a record
+    /// with an account or a taken e-mail, <see cref="OpStatus.Stale"/> for another version; null when the role catalog
+    /// is no longer the one of <paramref name="decidedOn"/>.
+    /// </summary>
+    Task<OpStatus?> GiveSignInAsync(
+        OrganizationId organizationId,
+        Guid recordId,
+        long expectedVersion,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AuditLogEntry memberAudit,
+        AuditLogEntry recordAudit,
+        RoleCatalogStamp decidedOn,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Holds the accounts of two records and then both, in id order, and writes what <paramref name="decide"/> says of
+    /// them. <see cref="OpStatus.NotFound"/> and <see cref="OpStatus.Stale"/> come without asking it.
+    /// </summary>
+    Task<OpStatus> MergeAsync(
+        OrganizationId organizationId,
+        (Guid RecordId, long Version) first,
+        (Guid RecordId, long Version) second,
+        Func<StaffMergeCandidate, StaffMergeCandidate, StaffMergeDecision> decide,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Inserts a record and its audit row. An id that exists already changes nothing: <see cref="OpStatus.Ok"/> with the
+    /// same name and e-mail, else <see cref="OpStatus.Conflict"/>.
+    /// </summary>
+    Task<OpStatus> CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default);
 
     /// <summary>
     /// Writes one record at <paramref name="expectedVersion"/>. Answers <see cref="OpStatus.NotFound"/> or

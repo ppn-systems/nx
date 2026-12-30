@@ -54,6 +54,9 @@ public sealed class PostgresIdentityAuditReader : IIdentityAuditReader
             _ = first.Parameters.AddWithValue((short)AuditTargetKind.OrganizationUnit);
             _ = first.Parameters.AddWithValue((short)AuditTargetKind.Tag);
             _ = first.Parameters.AddWithValue((short)AuditTargetKind.QuickReply);
+            _ = first.Parameters.AddWithValue(query.ShowStaffRecords);
+            _ = first.Parameters.AddWithValue((short)AuditTargetKind.StaffRecord);
+            _ = first.Parameters.AddWithValue((short)AuditAction.StaffRecordChanged);
 
             List<AuditLogListItem> items = [];
             NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
