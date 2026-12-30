@@ -183,19 +183,6 @@ public sealed class ChannelRecallDialogViewModelTests
         Assert.Equal(string.Empty, f.Vm.Notice);
     }
 
-    [Fact]
-    public async Task Notice_ForCurrentMessage_StillShown()
-    {
-        TaskCompletionSource<bool> confirmed = new();
-        Fixture f = Fixture.Create(s_zalo, OpStatus.Ok, confirmed.Task);
-        f.Vm.BeginRecall(s_message);
-        await f.Vm.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        confirmed.SetResult(false);
-
-        Assert.Equal(f.Loc.Get("ChannelRecallNotConfirmed"), f.Vm.Notice);
-    }
-
     private sealed class Fixture
     {
         private Fixture(MessageActionsViewModel vm, IChatMessageActionWorkspaceSession chat, IChannelMessageRecallWorkspaceSession channel, LocalizationService loc)

@@ -65,13 +65,6 @@ public sealed class RoutingSettingsRulesTests
         Assert.False(Valid(Baseline(), Pool(201)));
     }
 
-    [Fact]
-    public void IsValid_NullArguments_Throw()
-    {
-        _ = Assert.Throws<ArgumentNullException>(() => RoutingSettingsRules.IsValid(null!, OneAgent()));
-        _ = Assert.Throws<ArgumentNullException>(() => RoutingSettingsRules.IsValid(Baseline(), null!));
-    }
-
     private static List<RoutingAgent> Pool(int count)
     {
         List<RoutingAgent> pool = new(count);

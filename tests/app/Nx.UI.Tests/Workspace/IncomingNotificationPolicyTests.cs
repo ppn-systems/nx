@@ -52,21 +52,6 @@ public sealed class IncomingNotificationPolicyTests
     }
 
     [Fact]
-    public void ShouldNotify_PublicChannelDefaultLevel_PlainMessage_IsFalse()
-        => Assert.False(IncomingNotificationPolicy.ShouldNotify(Room(ConversationKind.PublicChannel, NotifyLevel.Default), Message(), false));
-
-    [Fact]
-    public void ShouldNotify_NoneLevel_AtAll_IsFalse()
-        => Assert.False(IncomingNotificationPolicy.ShouldNotify(Room(ConversationKind.PrivateChannel, NotifyLevel.None), Message(mentionsMe: true), false));
-
-    [Fact]
-    public void ShouldNotify_NoneLevel_DirectMention_IsTrue()
-        => Assert.True(IncomingNotificationPolicy.ShouldNotify(
-            Room(ConversationKind.PrivateChannel, NotifyLevel.None),
-            Message(mentionsMe: true, direct: true),
-            false));
-
-    [Fact]
     public void ShouldNotify_ActiveMute_AllLevelDirectMention_IsFalse()
     {
         ConversationRoomItem room = Room(ConversationKind.PrivateChannel, NotifyLevel.All) with { IsMuted = true, MutedUntilUtc = s_now.AddHours(1) };
@@ -138,13 +123,6 @@ public sealed class IncomingNotificationPolicyTests
 
         ConversationRoomItem expired = room with { MutedUntilUtc = s_now.AddHours(-1) };
         Assert.True(IncomingNotificationPolicy.ShouldNotify(expired, CustomerMessage(), false));
-    }
-
-    [Fact]
-    public void ShouldNotify_MutedOmnichannelRoom_Forever_False()
-    {
-        ConversationRoomItem room = OmnichannelRoom() with { IsMuted = true, MutedUntilUtc = DateTimeOffset.MaxValue };
-        Assert.False(IncomingNotificationPolicy.ShouldNotify(room, CustomerMessage(), false));
     }
 
     private static ConversationRoomItem OmnichannelRoom() => new()

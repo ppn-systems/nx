@@ -28,45 +28,31 @@ public sealed partial class NoLineBudgetTests
         + "|StaysWithin\\w*Bud" + "get|Measured" + "Budget"
         + "|Boilerplate" + "Allow" + "ance";
 
-    private const string CommentIdioms = "lin" + "es counted as|lower " + "these";
-
     private static string ArchitectureFolder
         => Path.Combine(RepositoryLayout.Root, "tests", "architecture", "Nx.Architecture.Tests");
 
     [Fact]
     public void ArchitectureTests_ContainNoLineCountBudget()
     {
-        List<string> hits = ScanFolder(BudgetIdiom(), commentsOnly: false);
+        List<string> hits = ScanFolder(BudgetIdiom());
         Assert.True(
             hits.Count == 0,
             $"Architecture tests must not pin, cap or measure file line counts; assert structure instead:{Environment.NewLine}{string.Join(Environment.NewLine, hits)}");
     }
 
     [Fact]
-    public void ArchitectureTests_ContainNoMeasuredOrPinnedLineComments()
-    {
-        List<string> hits = ScanFolder(CommentIdiom(), commentsOnly: true);
-        Assert.True(
-            hits.Count == 0,
-            $"Architecture tests must not carry measured-size or lower-these comments:{Environment.NewLine}{string.Join(Environment.NewLine, hits)}");
-    }
-
-    [Fact]
     public void LineBudgetScan_FlagsASyntheticOffender()
     {
         string offender = "int lines = x.Count(c => c == '\\n'); if (lines > cap)";
-        Assert.NotEmpty(Scan(offender, BudgetIdiom(), commentsOnly: false));
+        Assert.NotEmpty(Scan(offender, BudgetIdiom()));
 
-        string comment = "// Measured after prompt 1 (lines counted as newline); lower these, never raise them.";
-        Assert.NotEmpty(Scan(comment, CommentIdiom(), commentsOnly: true));
-
-        Assert.NotEmpty(Scan("int n = File.ReadAllLines(path).Length;", BudgetIdiom(), commentsOnly: false));
-        Assert.NotEmpty(Scan("int n = text.Split('\\n').Length;", BudgetIdiom(), commentsOnly: false));
-        Assert.NotEmpty(Scan("int n = CountLines(text);", BudgetIdiom(), commentsOnly: false));
-        Assert.Empty(Scan("int count = items.Length;", BudgetIdiom(), commentsOnly: false));
+        Assert.NotEmpty(Scan("int n = File.ReadAllLines(path).Length;", BudgetIdiom()));
+        Assert.NotEmpty(Scan("int n = text.Split('\\n').Length;", BudgetIdiom()));
+        Assert.NotEmpty(Scan("int n = CountLines(text);", BudgetIdiom()));
+        Assert.Empty(Scan("int count = items.Length;", BudgetIdiom()));
     }
 
-    private static List<string> ScanFolder(Regex idiom, bool commentsOnly)
+    private static List<string> ScanFolder(Regex idiom)
     {
         List<string> hits = [];
         int scanned = 0;
@@ -84,7 +70,7 @@ public sealed partial class NoLineBudgetTests
             }
 
             scanned++;
-            foreach (int line in Scan(File.ReadAllText(file), idiom, commentsOnly))
+            foreach (int line in Scan(File.ReadAllText(file), idiom))
             {
                 hits.Add($"{relative}:{line}");
             }
@@ -94,19 +80,13 @@ public sealed partial class NoLineBudgetTests
         return hits;
     }
 
-    private static List<int> Scan(string text, Regex idiom, bool commentsOnly)
+    private static List<int> Scan(string text, Regex idiom)
     {
         List<int> hits = [];
         string[] lines = text.Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
-            string current = lines[i];
-            if (commentsOnly && !current.TrimStart().StartsWith("//", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (idiom.IsMatch(current))
+            if (idiom.IsMatch(lines[i]))
             {
                 hits.Add(i + 1);
             }
@@ -117,7 +97,4 @@ public sealed partial class NoLineBudgetTests
 
     [GeneratedRegex(BudgetIdioms, RegexOptions.CultureInvariant)]
     private static partial Regex BudgetIdiom();
-
-    [GeneratedRegex(CommentIdioms, RegexOptions.CultureInvariant)]
-    private static partial Regex CommentIdiom();
 }

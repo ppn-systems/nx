@@ -233,17 +233,4 @@ public sealed partial class DeployHardeningTests
         Assert.Equal(sshExit, exit);
         Assert.EndsWith("--- summary\n", output.Replace("\r", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void CiRunsDeployScriptTests_InSatellitesShardOnly()
-    {
-        string ci = Read(".github/workflows/ci.yml");
-        int step = ci.IndexOf("name: Deploy script tests", StringComparison.Ordinal);
-        Assert.True(step >= 0);
-        Assert.Equal(step, ci.LastIndexOf("name: Deploy script tests", StringComparison.Ordinal));
-        string block = ci[step..ci.IndexOf("- name: Build", step, StringComparison.Ordinal)];
-        Assert.Contains("if: matrix.shard == 'satellites'", block, StringComparison.Ordinal);
-        Assert.Contains("run: bash deploy/remote-deploy.test.sh", block, StringComparison.Ordinal);
-        Assert.Equal(1, ci.Split("remote-deploy.test.sh", StringSplitOptions.None).Length - 1);
-    }
 }

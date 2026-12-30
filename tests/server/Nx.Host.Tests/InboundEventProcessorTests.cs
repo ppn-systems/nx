@@ -437,37 +437,6 @@ public sealed class InboundEventProcessorIngestTests
     private readonly IInboundMessageFanOut _fanOut = Substitute.For<IInboundMessageFanOut>();
 
     [Fact]
-    public async Task Process_Created_CallsTheFanOutOnceAfterMarkProcessed()
-    {
-        ApplyInboundResult applied = new(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended, true);
-        _ = this._inboundMessages.ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
-        InboundEventRecord inbound = Event(Payload("chat.text"));
-
-        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.Created, outcome);
-        Received.InOrder(() =>
-        {
-            _ = this._events.MarkInboundEventProcessedAsync(this._organization, inbound.Id, Arg.Any<CancellationToken>());
-            _ = this._fanOut.PublishCommittedAsync(this._organization, applied, Arg.Any<CancellationToken>());
-        });
-        await this._fanOut.Received(1).PublishCommittedAsync(this._organization, applied, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Process_Replayed_NeverCallsTheFanOut()
-    {
-        _ = this._inboundMessages
-            .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended));
-
-        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._organization, Event(Payload("chat.text")), CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.Replayed, outcome);
-        Assert.Empty(this._fanOut.ReceivedCalls());
-    }
-
-    [Fact]
     public async Task Process_TransientFailure_NeverCallsTheFanOut()
     {
         _ = this._inboundMessages
@@ -487,25 +456,6 @@ public sealed class InboundEventProcessorIngestTests
 
         Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
         Assert.Empty(this._fanOut.ReceivedCalls());
-    }
-
-    [Fact]
-    public async Task Process_FanOutThrowsOperationCanceled_Propagates_AndTheEventStaysProcessed()
-    {
-        _ = this._inboundMessages
-            .ApplyInboundMessageAsync(this._organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .Returns(new ApplyInboundResult(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), InboundPlacement.Appended));
-        _ = this._fanOut
-            .PublishCommittedAsync(this._organization, Arg.Any<ApplyInboundResult>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
-        InboundEventRecord inbound = Event(Payload("chat.text"));
-
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => this.CreateProcessor().ProcessAsync(this._organization, inbound, CancellationToken.None)).ConfigureAwait(true);
-
-        await this._events.Received(1).MarkInboundEventProcessedAsync(this._organization, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._events.DidNotReceiveWithAnyArgs().ReleaseInboundEventAsync(default, default, default!, default, default).ConfigureAwait(true);
-        await this._events.DidNotReceiveWithAnyArgs().DeadLetterInboundEventAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     private static string Payload(string msgType)

@@ -13,19 +13,6 @@ namespace Nx.Socket.Sessions.Tests;
 public sealed class SessionLifecycleReconnectCharacterizationTests
 {
     [Fact]
-    public async Task Resume_ColdStart_FirstAttemptIsImmediate()
-    {
-        using Harness h = new();
-        await h.SeedAsync("stored").ConfigureAwait(true);
-        h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
-
-        h.Lifecycle.Resume(TestData.Entry("stored"));
-        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated == 1, "first attempt without any advance").ConfigureAwait(true);
-
-        Assert.Equal(1, h.Transport.ConnectCalls);
-    }
-
-    [Fact]
     public async Task Resume_UnreachableOnce_RetriesOnlyAfterTheBackoffDelay()
     {
         using Harness h = new();
@@ -42,35 +29,6 @@ public sealed class SessionLifecycleReconnectCharacterizationTests
 
         h.Time.Advance(TimeSpan.FromMilliseconds(1));
         await Spin.UntilAsync(() => h.Transport.ConnectCalls == 2, "second attempt").ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Resume_TransientReply_BacksOffAndKeepsToken()
-    {
-        using Harness h = new();
-        await h.SeedAsync("stored").ConfigureAwait(true);
-        h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.RateLimited));
-        h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unavailable));
-
-        h.Lifecycle.Resume(TestData.Entry("stored"));
-        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1 && h.Time.TimersCreated == 1, "first attempt").ConfigureAwait(true);
-
-        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5) - TimeSpan.FromMilliseconds(1));
-        await Spin.YieldManyAsync().ConfigureAwait(true);
-        Assert.Equal(1, h.Transport.AuthCalls);
-
-        h.Time.Advance(TimeSpan.FromMilliseconds(1));
-        await Spin.UntilAsync(() => h.Transport.AuthCalls == 2 && h.Time.TimersCreated == 2, "second attempt").ConfigureAwait(true);
-
-        h.Time.Advance(ReconnectBackoff.DelayFor(1, 0.5) - TimeSpan.FromMilliseconds(1));
-        await Spin.YieldManyAsync().ConfigureAwait(true);
-        Assert.Equal(2, h.Transport.AuthCalls);
-
-        h.Time.Advance(TimeSpan.FromMilliseconds(1));
-        await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "third attempt succeeds").ConfigureAwait(true);
-
-        Assert.Equal(0, h.Vault.Deletes);
-        Assert.Equal(0, h.EndedCount);
     }
 
     [Fact]

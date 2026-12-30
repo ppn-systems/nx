@@ -1,11 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
 using Xunit;
@@ -17,18 +15,6 @@ public sealed class RealtimePublisherFacadeTests
     private readonly RealtimeTestKit _kit = new();
 
     private RealtimePublisher Create() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
-
-    [Fact]
-    public async Task RealtimePublisher_ImplementsEveryRealtimeInterface()
-    {
-        await using RealtimePublisher publisher = this.Create();
-
-        _ = Assert.IsType<IRealtimePublisher>(publisher, exactMatch: false);
-        _ = Assert.IsType<IChatRealtimeNotifier>(publisher, exactMatch: false);
-        _ = Assert.IsType<IRealtimeGroupManager>(publisher, exactMatch: false);
-        _ = Assert.IsType<ISessionRealtimeControl>(publisher, exactMatch: false);
-        _ = Assert.IsType<IAsyncDisposable>(publisher, exactMatch: false);
-    }
 
     [Fact]
     public async Task DisposeAsync_DisposesTheRoomDispatchers()

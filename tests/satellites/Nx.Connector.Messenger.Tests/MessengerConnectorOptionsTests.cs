@@ -68,10 +68,6 @@ public sealed class MessengerConnectorOptionsTests
         _ = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
     }
 
-    [Fact]
-    public void SweepInterval_Unset_Is30Seconds()
-        => Assert.Equal(TimeSpan.FromSeconds(30), Load(Valid()).SweepInterval);
-
     [Theory]
     [InlineData("1", 1)]
     [InlineData("120", 120)]

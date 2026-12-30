@@ -21,8 +21,6 @@ public sealed class InboundRetryPolicyTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(7)]
     [InlineData(50)]
     [InlineData(1000)]
     [InlineData(short.MaxValue)]

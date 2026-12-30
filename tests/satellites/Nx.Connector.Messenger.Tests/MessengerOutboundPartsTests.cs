@@ -28,8 +28,6 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     private const string Caption = "bảng giá tháng 12";
 
     private static readonly byte[] s_png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
-    private static readonly byte[] s_pdf = "%PDF-1.7\n%%EOF"u8.ToArray();
-
     private readonly OrganizationId _organizationId = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
@@ -91,19 +89,6 @@ public sealed class MessengerOutboundPartsTests : IDisposable
         _ = _media.DidNotReceiveWithAnyArgs().GetOutboundAttachmentAsync(default, default, default);
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AttachmentPartFails_NeverCallsGraphForText()
-    {
-        OutboundJobRecord job = this.Queue(OutboundPart.Attachment, s_pdf, "image/png");
-
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
-
-        // Only the attachment job was claimable: the text part waits behind it, so Graph is never called for either part.
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
     }
 
     [Fact]

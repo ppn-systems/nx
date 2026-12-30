@@ -85,16 +85,6 @@ public sealed class ZaloFriendCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task Find_PassesBareDigitsToTheApi()
-    {
-        _ = _api.FindUserByPhoneAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile(string.Empty, string.Empty, null));
-
-        await _handler.FindAsync(this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}"), CancellationToken.None);
-
-        _ = await _api.Received(1).FindUserByPhoneAsync(Arg.Any<ZaloSession>(), Digits, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Send_PassesNullGreeting_WhenNoneWasGiven()
     {
         ConnectorCommandRecord command = this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\"}}");

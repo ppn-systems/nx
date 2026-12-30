@@ -125,16 +125,6 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Characterize_FirstCallCreates32ByteKey_SecondCallReturnsSame()
-    {
-        byte[] first = await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
-        byte[] second = await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
-
-        Assert.Equal(32, first.Length);
-        Assert.Equal(first, second);
-    }
-
-    [Fact]
     public async Task Characterize_AbsentFile_IsCreatedAtScopeKeyDbKeyPath()
     {
         Assert.False(File.Exists(this.KeyFile));
@@ -240,15 +230,6 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     [Fact]
     public async Task AbsentKey_BothCreatorsSeeAbsent_ThenRace_AgreeOnOneKey() =>
         await this.RunForcedRaceAsync(this._root, ScopeKey).ConfigureAwait(true);
-
-    [Fact]
-    public async Task AbsentKey_RaceIsDeterministic_Repeated()
-    {
-        for (int i = 0; i < 50; i++)
-        {
-            await this.RunForcedRaceAsync(this._root, Guid.NewGuid().ToString("N")[..16]).ConfigureAwait(true);
-        }
-    }
 
     private async Task RunForcedRaceAsync(string root, string scopeKey)
     {

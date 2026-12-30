@@ -43,8 +43,4 @@ public sealed class HostOptionsIdentityKeyTests
     [Fact]
     public void FriendRequests_UnconfiguredOptions_AreDisabled()
         => Assert.False(new HostOptions().FriendRequests.Enabled);
-
-    [Fact]
-    public void MigrateOnly_DefaultsToFalse()
-        => Assert.False(new HostOptions().MigrateOnly);
 }

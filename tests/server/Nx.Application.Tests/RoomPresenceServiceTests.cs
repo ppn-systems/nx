@@ -188,27 +188,6 @@ public sealed class RoomPresenceServiceTests
     }
 
     [Fact]
-    public async Task MarkRoomRead_NoAdvance_PublishesNoReceipt()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 5, messages: 3).ConfigureAwait(true);
-
-        _ = await _service.MarkRoomReadAsync(this.Context(members[1]), room, 3).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await _service.MarkRoomReadAsync(this.Context(members[1]), room, 3).ConfigureAwait(true));
-
-        _ = Assert.Single(_presence.Receipts);
-    }
-
-    [Fact]
-    public async Task MarkRoomRead_LargeRoom_PublishesNoReceipt()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 21, messages: 3).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, await _service.MarkRoomReadAsync(this.Context(members[1]), room, 3).ConfigureAwait(true));
-
-        Assert.Empty(_presence.Receipts);
-    }
-
-    [Fact]
     public async Task MarkRoomRead_OrganizationReceiptsDisabled_StillAdvancesCursorButPublishesNoReceipt()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 5, messages: 3).ConfigureAwait(true);

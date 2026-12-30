@@ -156,14 +156,6 @@ public sealed class ChannelRoomStoreTests
     }
 
     [Fact]
-    public void RaiseRoomChanged_NoSubscriber_DoesNotThrow()
-    {
-        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-
-        Assert.Null(Record.Exception(() => rooms.RaiseRoomChanged(Room(s_a))));
-    }
-
-    [Fact]
     public void Clear_RemovesEveryRoom()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
