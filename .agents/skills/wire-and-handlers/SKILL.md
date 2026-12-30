@@ -59,6 +59,7 @@ Review the golden diff like code: it is the wire change.
 - Each method carries `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`, `[PacketRateLimit]` and `[PacketTimeout]`. Only the first two are test-enforced; a missing encryption, rate-limit or timeout attribute is silent, so copy a neighbouring handler and check all five.
 - Fine-grained permission: `[RequirePermission(Permissions.<Node>)]`, or an entry with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` when the service checks instead. A denial is a `FAIL` directive for every reply shape; the socket session returns it as the status of a mutation and throws `RequestRejectedException` for a typed request.
 - Reply through `PacketReplies` (`ExecuteAuthenticatedMutationAsync`, `ExecuteAuthenticatedReplyAsync`). Copy what you need out of `context.Packet` first and pass `static` lambdas: packet and context return to the pool when the handler returns. One request, exactly one reply. An expected failure is an `OpStatus`, not an exception.
+- A handler method and a middleware's `InvokeAsync` allocate nothing themselves (`NALIX037`): a copy of a packet or result array, or a wire object, is made in a wire mapper (`server/Nx.Handlers/Internal`) or a private static helper. Do not rent or cache it: it outlives the pooled packet.
 - Unsolicited pushes go through the notifier classes in `server/Nx.Handlers/Realtime` to a named group. Group names come only from `RealtimeGroupNames` and always contain the organization id. Never broadcast to every connection.
 - Negotiation and sign-in state live in `ConnectionRegistry`, keyed by connection id. A client signs in again on every connection, resumed or not.
 - Middleware order is fixed in `server/Nx.Host/Composition/DispatchPipeline.cs`. The policy attributes do nothing without their middleware, and no middleware compares organizations: isolation is the `RequestContext` you pass on to services and SQL.
@@ -75,4 +76,4 @@ Review the golden diff like code: it is the wire change.
 - Rate limiting is partitioned per connection, with a generous per-address allowance, because a whole school or office arrives from one address.
 - The server identity key file must persist; a new key breaks every pinned client (see `deploy-and-ci`).
 - TLS ends at the reverse proxy; the listener itself is plain WebSocket and authenticity comes from the pinned key. Native clients send no `Origin`, so a missing one is allowed, and browser origins are restricted by `NX_WS_ALLOWED_ORIGINS`.
-- Three NALIX diagnostics are suppressed on purpose around the host build in `server/Nx.Host/Startup.cs`. Do not "fix" them by adding a TCP listener.
+- The transport is WebSocket only: there is deliberately no TCP listener (D1).
