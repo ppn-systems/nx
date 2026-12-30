@@ -46,14 +46,20 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 }
 
 /* The page of one role: groups of permissions that open, each with how much of it the role holds. */
+.card.perm-group { padding-block: var(--space-2); }
 .perm-group > summary { padding: var(--space-2) 0; cursor: pointer; font-weight: 600; }
 .perm-group__count { margin-left: var(--space-2); color: var(--text-secondary); font-weight: 400; }
+.page-header h1 .badge { margin-left: var(--space-3); vertical-align: middle; }
+#role-form .choices + * { margin-top: var(--space-3); }
 
 /* The log and the requests for personal data: one search beside the filter button, and a row that opens. */
 .audit-filters .person-filter { max-width: 420px; }
 table.grid tr.dsr-detail td { background: var(--state-hover); }
 
 @media (max-width: 899.98px) {
+    /* A long state is a sentence: it wraps and does not widen its card. */
+    #dsr-table .badge,
+    #dsr-table td.cell-date { white-space: normal; }
     table.grid tr.dsr-detail { padding-top: 0; }
     table.grid tbody tr.dsr-row + tr.dsr-detail { border-top: 0; }
 }
