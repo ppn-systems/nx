@@ -389,14 +389,14 @@ public sealed partial class CustomerListViewModelTests
     [Fact]
     public Task AnUnknownStep_IsReadOnce_AndNotAskedAgainUntilAPush() => this.RunAsync(async vm =>
     {
-        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New), ("Minh", s_minh, FakeCustomerCareClient.New));
         Enter(vm);
         int reads = this._care.PipelineReads;
 
         this._care.PushDeal(Deal(ChannelVmFixture.Contact, version: 2) with { StageId = s_received });
         await UntilAsync(() => this._care.PipelineReads > reads).ConfigureAwait(true);
         int after = this._care.PipelineReads;
-        this._care.PushDeal(Deal(ChannelVmFixture.Contact, version: 3) with { StageId = s_received });
+        this._care.PushDeal(Deal(s_minh, version: 3) with { StageId = s_received });
         await Task.Delay(50).ConfigureAwait(true);
 
         Assert.Equal(after, this._care.PipelineReads);
