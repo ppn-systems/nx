@@ -69,7 +69,8 @@ public sealed partial class CiTestShardTests
                 Assert.True(native >= 0 && native < first && stop >= 0 && stop < first, $"Job '{name}' must stop at the first failed dotnet command.");
             }
 
-            // The installer's job runs no test project: its script is the check, and the step takes its result.
+            // The installer's job runs no test project as a whole, in no part and on no list of them: its scripts are the
+            // check, and each step takes its script's result.
             if (name == "windows-installer")
             {
                 continue;

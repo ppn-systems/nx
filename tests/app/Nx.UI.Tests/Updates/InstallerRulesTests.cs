@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -346,6 +347,46 @@ public sealed class InstallerRulesTests
         Assert.Equal(["0.0.7", "0.0.6"], offered.Select(static r => r.Version));
         Assert.Contains("per_page=100", handler.Asked, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void GitHubReleases_GiveAThirtyTwoBitInstallerTheX86ArchiveAndNoOther()
+    {
+        string digest = "sha256:" + new string('a', 64);
+        GitHubReleaseItem Item(string tag, params string[] targets) => new()
+        {
+            TagName = tag,
+            Assets = [.. targets.Select(t => new GitHubReleaseAsset
+            {
+                Name = $"{s_brand.AssemblyName}-{tag}-windows-{t}.zip",
+                BrowserDownloadUrl = $"https://github.com/a/{tag}/{t}",
+                Size = 10,
+                Digest = digest,
+            })],
+        };
+        string json = JsonSerializer.Serialize(new[] { Item("v2.0.0", "x64", "arm64"), Item("v1.0.0", "x64", "x86") });
+
+        IReadOnlyList<ReleasePackage> offered = GitHubReleasesApiCatalog.ParseAvailableReleases(json, s_brand.AssemblyName, Architecture.X86);
+
+        ReleasePackage only = Assert.Single(offered);
+        Assert.Equal(("1.0.0", "https://github.com/a/v1.0.0/x86"), (only.Version, only.Artifact.Url));
+        Assert.Empty(GitHubReleasesApiCatalog.ParseAvailableReleases(
+            JsonSerializer.Serialize(new[] { Item("v2.0.0", "x64", "arm64") }), s_brand.AssemblyName, Architecture.X86));
+    }
+
+    // Each edition sees its own entry in its own view and the other edition's in the other one.
+    [Theory]
+    [InlineData(InstallOperation.Install, true, false, true, true)]
+    [InlineData(InstallOperation.ApplyStaged, true, false, true, true)]
+    [InlineData(InstallOperation.Uninstall, true, false, true, false)]
+    [InlineData(InstallOperation.Install, true, false, false, false)]
+    [InlineData(InstallOperation.Install, true, true, false, false)]
+    [InlineData(InstallOperation.Install, true, true, true, false)]
+    // A 32-bit Windows has one view: its own entry is found in both.
+    [InlineData(InstallOperation.Install, false, true, true, false)]
+    [InlineData(InstallOperation.ApplyStaged, false, true, true, false)]
+    [InlineData(InstallOperation.Install, false, false, true, false)]
+    public void Editions_NeverStandBesideEachOther(InstallOperation operation, bool windows64, bool own, bool other, bool refused) =>
+        Assert.Equal(refused, EditionRule.Refuses(operation, windows64, own, other));
 
     [Fact]
     public async Task Catalogs_WithNothingPublished_SayThatThereIsNoPackage()

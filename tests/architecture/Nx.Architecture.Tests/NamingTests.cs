@@ -41,6 +41,7 @@ public sealed partial class NamingTests
         // Third-party and standards text (proper names, not abbreviations of Organization).
         ("LICENSE", "apache.org"),
         ("nuget.config", "nuget.org"),
+        ("scripts/check-windows-imports.cs", "nuget.org"),
         ("docs/deploy/secrets-and-variables.md", "nuget.org"),
         ("tests/architecture/Nx.Architecture.Tests/NuGetSourceTests.cs", "nuget.org"),
         ("tests/architecture/Nx.Architecture.Tests/NuGetSourceTests.cs", "NuGetOrg"),

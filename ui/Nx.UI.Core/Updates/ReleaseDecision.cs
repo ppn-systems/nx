@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace Nx.UI.Core.Updates;
@@ -9,18 +10,36 @@ namespace Nx.UI.Core.Updates;
 /// <summary>What a verified manifest means for this build: which artifact is its own, and whether to offer it.</summary>
 public static class ReleaseDecision
 {
-    /// <summary>Chooses the Windows archive, or the installer, for <paramref name="architecture"/>; ARM64 falls back to x64.</summary>
+    /// <summary>
+    /// The architecture a release is chosen for. A 32-bit program runs the 32-bit edition, on whatever Windows; every
+    /// other one follows Windows, so that an x64 program on ARM64 moves to an ARM64 build when there is one.
+    /// </summary>
+    public static Architecture EditionArchitecture(Architecture process, Architecture operatingSystem) =>
+        process == Architecture.X86 ? Architecture.X86 : operatingSystem;
+
+    /// <summary>
+    /// The Windows targets a program of <paramref name="architecture"/> takes, the preferred one first: x86 takes its
+    /// own and no other, ARM64 falls back to x64.
+    /// </summary>
+    public static IReadOnlyList<string> WindowsTargets(Architecture architecture) =>
+        architecture == Architecture.X86 ? ["win-x86"]
+        : architecture == Architecture.Arm64 ? ["win-arm64", "win-x64"]
+        : ["win-x64"];
+
+    /// <summary>The Windows archive, or the installer, for <paramref name="architecture"/> (<see cref="WindowsTargets"/>).</summary>
     public static ReleaseArtifactEntry? SelectWindowsArtifact(ReleaseChannelManifest manifest, Architecture architecture, bool installer)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         string suffix = installer ? "-install" : string.Empty;
-        if (architecture == Architecture.Arm64
-            && manifest.Artifacts.TryGetValue("win-arm64" + suffix, out ReleaseArtifactEntry? arm64))
+        foreach (string target in WindowsTargets(architecture))
         {
-            return arm64;
+            if (manifest.Artifacts.TryGetValue(target + suffix, out ReleaseArtifactEntry? artifact))
+            {
+                return artifact;
+            }
         }
 
-        return manifest.Artifacts.TryGetValue("win-x64" + suffix, out ReleaseArtifactEntry? x64) ? x64 : null;
+        return null;
     }
 
     /// <summary>

@@ -39,6 +39,16 @@ internal static partial class Program
         InstallCommand command = InstallCommand.Parse(args);
         string? selfPath = Environment.ProcessPath;
 
+        WindowsUninstallRegistry entries = new();
+        if (EditionRule.Refuses(
+            command.Operation,
+            Environment.Is64BitOperatingSystem,
+            entries.HasMachineEntry(brand.Slug),
+            entries.HasOtherViewEntry(brand.Slug)))
+        {
+            return RefuseEdition(brand, command);
+        }
+
         switch (StartupRoute.Decide(command, locations, selfPath, WindowsElevationService.IsProcessElevated()))
         {
             case StartupKind.Worker:
@@ -64,6 +74,22 @@ internal static partial class Program
             default:
                 return ShowFailure(brand, () => OperatingSystem.IsWindows() ? RunWindow(brand, locations, command, selfPath) : WorkerChannel.Failed);
         }
+    }
+
+    // Never two editions of a brand on one computer: a message in the window's place, or on stderr for a silent run.
+    private static int RefuseEdition(BrandInstallProfile brand, InstallCommand command)
+    {
+        if (command.Silent)
+        {
+            Console.Error.WriteLine(new SetupStrings(vietnamese: false, brand.DisplayName).OtherEdition);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            SetupStrings strings = new(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName);
+            _ = Win32.MessageBoxW(0, strings.OtherEdition, brand.DisplayName, Win32.MbIconError);
+        }
+
+        return WorkerChannel.Failed;
     }
 
     [SupportedOSPlatform("windows")]

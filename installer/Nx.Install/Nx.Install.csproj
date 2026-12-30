@@ -40,4 +40,7 @@
 
     <Import Project="..\..\brands\Brand.targets" />
 
+    <!-- win-x86 is not Native AOT. -->
+    <Import Project="..\..\app\Nx.Desktop\Windows.x86.targets" />
+
 </Project>

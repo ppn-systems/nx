@@ -169,7 +169,7 @@ app_files() {
   assets="$(jq -r '.assets[].name' <<<"$state")"
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
     app_name="$(app_name_of "$brand")"
-    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -android.apk; do
+    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -windows-x86.zip -windows-x86-Install.exe -android.apk; do
       name="${app_name}-${VERSION}${ext}"
       if [ -f "$target/$name" ] || ! grep -qxF -- "$name" <<<"$assets"; then
         continue
@@ -212,6 +212,8 @@ publish_manifests() {
 win-x64|-windows-x64.zip
 win-x64-install|-Install.exe
 win-x64-msi|-windows-x64.msi
+win-x86|-windows-x86.zip
+win-x86-install|-windows-x86-Install.exe
 android-apk|-android.apk
 TARGETS
     if [ "${#artifact_args[@]}" -gt 0 ]; then
