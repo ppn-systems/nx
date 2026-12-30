@@ -59,7 +59,8 @@
         Guid kept = await Flow.ConfirmAsync();
         if (kept != Guid.Empty)
         {
-            Nav.NavigateTo(StaffAddresses.Record(kept), replace: true);
+            // The filters travel with the person, so that the way back keeps them.
+            Nav.NavigateTo(StaffAddresses.Record(kept, query: StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString()), replace: true);
         }
     }
 }

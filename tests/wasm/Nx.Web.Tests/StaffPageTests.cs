@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -410,6 +411,30 @@ public sealed class StaffPageTests : CrmHarness
 
         arrange?.Invoke();
         return await this.RenderAsync<TPage>(parameters).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AfterAMerge_TheWayBackKeepsTheFilters()
+    {
+        this.SignsInAsAdmin = true;
+        Guid id = Guid.CreateVersion7();
+        DomRenderer page = await this.OpenAsync<StaffRecord>(
+            [Read, Manage, Directory, Administer], StaffAddresses.Record(id, query: "?work=left"),
+            parameters: new() { [nameof(StaffRecord.RecordIdText)] = id.ToString(), [nameof(StaffRecord.TabKey)] = StaffAddresses.PersonalTab },
+            arrange: () =>
+            {
+                this._staff[id] = StaffFake.Snapshot(id, "Lan Nguyen", default, string.Empty);
+                _ = this._staff.Add("Minh");
+            }).ConfigureAwait(true);
+
+        foreach (string control in new[] { "act-merge", "act-pick-person", "pm-confirm" })
+        {
+            DomNode button = (await page.NodesAsync().ConfigureAwait(true)).First(n => n.Attribute("id") == control || n.HasClass(control));
+            await page.RaiseAsync(button, "onclick", new MouseEventArgs()).ConfigureAwait(true);
+        }
+
+        Assert.EndsWith("?work=left", this.Navigation.Visited[^1], StringComparison.Ordinal);
+        Assert.Contains("members/records/", this.Navigation.Visited[^1], StringComparison.Ordinal);
     }
 
     private async Task<DomRenderer> OpenAccountAsync(string[] nodes, Guid account)
