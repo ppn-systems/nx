@@ -78,14 +78,20 @@ public sealed class ReleaseDecisionTests
         Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.Arm64, installer));
     }
 
-    [Theory]
-    [InlineData(false, "win-x86")]
-    [InlineData(true, "win-x86-install")]
-    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramTheX86Build(bool installer, string expected)
+    [Fact]
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramTheX86Build()
     {
         ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-x86", "win-arm64", "win-x64-install", "win-x86-install");
 
-        Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer));
+        Assert.Same(manifest.Artifacts["win-x86"], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: false));
+    }
+
+    [Fact]
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNoInstallerToDownload()
+    {
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x86", "win-x64-install", "win-x86-install");
+
+        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: true));
     }
 
     [Theory]

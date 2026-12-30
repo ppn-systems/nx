@@ -5,7 +5,8 @@
 # approved at the administrator prompt, would run. After publish-windows.ps1 for both architectures, nx brand, from an
 # elevated prompt. Needs the C++ tools of Visual Studio, as Native AOT does.
 #
-#   - The x86 installer, with libraries of its own names beside it, loads none of them.
+#   - The x86 installer, with libraries of its own names beside it, loads none of them but kernel32.dll, which .NET
+#     loads before any code of the installer (issue #948). That is why the x86 installer is never released by itself.
 #   - With the environment variables by which the .NET runtime loads a library before the program starts, it is
 #     recorded whether each installer loads it. The x64 one must not.
 
@@ -130,7 +131,11 @@ try {
     Write-Host "modules of the x86 installer:`n  $($loaded -join "`n  ")"
     Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq 'kernel32.dll' }).Count -gt 0) 'the list holds the system libraries'
     $own = @($loaded | Where-Object { (Split-Path $_) -eq $beside -and (Split-Path $_ -Leaf) -ne 'Nx-Install.exe' })
-    Assert-That ($own.Count -eq 0) "the x86 installer loads no module from its own folder: $own"
+    # The one exception, issue #948. It is required to be there, so that it is removed when .NET no longer does this.
+    $kernel = Join-Path $beside 'kernel32.dll'
+    $others = @($own | Where-Object { $_ -ne $kernel })
+    Assert-That ($others.Count -eq 0) "the x86 installer loads no other module from its own folder: $others"
+    Assert-That (@($own | Where-Object { $_ -eq $kernel }).Count -eq 1) 'kernel32.dll is still loaded from its own folder; if not, remove the exception of issue #948'
     # Libraries .NET calls only once the window looks for the release: the run went that far.
     foreach ($late in 'bcrypt.dll', 'winhttp.dll', 'ncrypt.dll') {
         Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq $late }).Count -gt 0) "$late is loaded"

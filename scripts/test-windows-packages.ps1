@@ -14,8 +14,8 @@ param(
 $files = Join-Path $OutDir 'files'
 foreach ($arch in 'x64', 'x86') {
     $handed = (Get-FileHash (Join-Path $OutDir "$arch\setup\Nx-Install.exe")).Hash
-    $standalone = if ($arch -eq 'x64') { "Nx-$Version-Install.exe" } else { "Nx-$Version-windows-x86-Install.exe" }
-    Assert-That ((Get-FileHash (Join-Path $files $standalone)).Hash -eq $handed) "$standalone is the file handed to pack"
+    $standalone = if ($arch -eq 'x64') { Join-Path $files "Nx-$Version-Install.exe" } else { Join-Path $OutDir "for-msi\Nx-$Version-windows-x86-setup.exe" }
+    Assert-That ((Get-FileHash $standalone).Hash -eq $handed) "$(Split-Path $standalone -Leaf) is the file handed to pack"
 
     $unpacked = Join-Path $OutDir "unpacked-$arch"
     Expand-Archive (Join-Path $files "Nx-$Version-windows-$arch.zip") $unpacked -Force
@@ -23,6 +23,9 @@ foreach ($arch in 'x64', 'x86') {
     $machine = if ($arch -eq 'x64') { 0x8664 } else { 0x14c }
     Assert-That ((Get-Machine (Join-Path $unpacked 'Nx.exe')) -eq $machine) "the app in the $arch zip is an $arch program"
 }
+
+Assert-That (@(Get-ChildItem $files -Filter '*x86*' | Where-Object { $_.Extension -ne '.zip' }).Count -eq 0) `
+    'no x86 installer is among the files of a release'
 
 # An administrative installation unpacks what the MSI places, without installing anything.
 $placed = Join-Path $OutDir 'msi'

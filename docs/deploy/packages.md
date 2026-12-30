@@ -68,18 +68,19 @@ Mỗi lần **Apps** chạy có app Windows, CI dựng song song cho tất cả 
 
 ### Windows 32-bit
 
-Cả hai bản cần Windows 10 phiên bản 1607 (build 14393) trở lên. Máy Windows 32-bit dùng file riêng:
+Cả hai bản cần Windows 10 phiên bản 1607 (build 14393) trở lên.
 
-- `<Brand>-<version>-windows-x86-Install.exe`: bộ cài đặt cho Windows 32-bit. Bản này không có MSI.
-- `<Brand>-<version>-windows-x86.zip`: gói mà bộ cài đặt x86 và bản cập nhật trong app x86 tải về.
+**Chưa có file tải về cho Windows 32-bit.** Release chỉ có `<Brand>-<version>-windows-x86.zip` (khóa `win-x86` trong manifest), là gói mà bộ cài đặt x86 và bản cập nhật trong app x86 tải về. Bộ cài đặt x86 sẽ chỉ đến máy qua MSI (đặt trong thư mục chỉ quản trị viên ghi được), khi MSI đó có.
 
-Trong manifest hai file này là `win-x86-install` và `win-x86`. Chương trình 32-bit chỉ nhận bản x86; kênh không có `win-x86` thì app không báo cập nhật và bộ cài báo không có gói. Một máy chỉ cài một bản: trên Windows 64-bit, bộ cài của bản kia từ chối và yêu cầu gỡ bản đang cài rồi mở lại tệp cài đặt. App nằm ở `Program Files (x86)\<Brand>`.
+Không có bộ cài x86 rời vì .NET nạp `kernel32.dll` nằm cạnh bộ cài trước khi code của bộ cài chạy (issue #948): một file cùng tên trong thư mục Downloads sẽ chạy bên trong nó. **Không gửi riêng file `<Brand>-Install.exe` bản x86 cho ai**, kể cả file lấy từ zip hay từ máy đã cài. Giải nén zip x86 không phải là cách cài đặt.
+
+App 32-bit cập nhật bằng bộ cài nằm cạnh nó hoặc trong thư mục của MSI; nếu không có, app báo không tìm thấy bộ cài và không tải bộ cài nào. Chương trình 32-bit chỉ nhận bản x86. Một máy chỉ cài một bản: trên Windows 64-bit, bộ cài của bản kia từ chối và yêu cầu gỡ bản đang cài. App nằm ở `Program Files (x86)\<Brand>`.
 
 Bản x86 chạy trên CoreCLR (tự chứa, đã trim và ReadyToRun), không phải Native AOT, vì Native AOT cho x86 chưa an toàn (dotnet/runtime#138481). Bản x64 vẫn là Native AOT. .NET 10 hỗ trợ x86 trên Windows 11 và Windows 10 Enterprise/IoT 1607, 1809, 21H2; Windows 10 bản phổ thông 22H2 không được nêu tên.
 
 **Build x86 lỗi thì cả đợt phát hành bị giữ lại**, kể cả bản x64 và APK.
 
-`packages.yml` và CI dùng chung hai script, việc ký số nằm giữa: `scripts/publish-windows.ps1` (publish và kiểm tra các hàm Windows được gọi đều có ở build 14393) rồi `scripts/pack-windows.ps1` (chỉ đóng gói file đã đưa vào, không build lại). Chạy trên Windows:
+`packages.yml` và CI dùng chung hai script, việc ký số nằm giữa: `scripts/publish-windows.ps1` (publish và kiểm tra các hàm Windows được gọi đều có ở build 14393) rồi `scripts/pack-windows.ps1` (chỉ đóng gói file đã đưa vào, không build lại; bộ cài x86 được để ở `for-msi/`, release không lấy). Chạy trên Windows:
 
 ```powershell
 foreach ($arch in 'x64', 'x86') { ./scripts/publish-windows.ps1 -Arch $arch -Version 1.2.3 -OutDir out }
@@ -88,7 +89,7 @@ foreach ($arch in 'x64', 'x86') { ./scripts/pack-windows.ps1 -Arch $arch -Versio
 
 Kiểm tra báo một hàm mới hơn build 14393 hoặc không có trong dữ liệu Windows thì chỉ thêm vào `scripts/check-windows-imports.exceptions.txt` khi có lý do chắc chắn là app không gọi nó trên Windows cũ, và ghi lý do đó.
 
-**Những điều không có kiểm tra nào chứng minh.** Runner của CI là Windows Server 64-bit không có hộp xin quyền quản trị: driver, không gian địa chỉ 2 GB, phông chữ, registry chỉ có một view của Windows 32-bit và những gì hộp xin quyền chuyển sang tiến trình mới đều chưa được thử. Kiểm tra hàm Windows không chứng minh app chạy trên 1607, cũng không thấy được những gì Skia và ANGLE tìm lúc chạy. **Trước khi công bố bản 32-bit, một người phải thử trên máy Windows 10 32-bit thật**: chữ hiện ra, đăng nhập được, mở được ảnh, khởi động lại vẫn còn đăng nhập, và cài được một bản cập nhật.
+**Những điều không có kiểm tra nào chứng minh.** Runner của CI là Windows Server 64-bit không có hộp xin quyền quản trị: driver, không gian địa chỉ 2 GB, phông chữ, registry chỉ có một view của Windows 32-bit và những gì hộp xin quyền chuyển sang tiến trình mới đều chưa được thử. Kiểm tra hàm Windows không chứng minh app chạy trên 1607, cũng không thấy được những gì Skia và ANGLE tìm lúc chạy. **Trước khi công bố bản 32-bit (cùng với MSI của nó), một người phải thử trên máy Windows 10 32-bit thật**: chữ hiện ra, đăng nhập được, mở được ảnh, khởi động lại vẫn còn đăng nhập, và cài được một bản cập nhật.
 
 ## File APK cho Android
 

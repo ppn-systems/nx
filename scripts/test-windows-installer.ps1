@@ -65,6 +65,32 @@ function Invoke-Setup {
     return $process.ExitCode
 }
 
+# The x86 installer would run a kernel32.dll laid beside it (issue #948), so it is only ever where administrators alone
+# write: no folder from its own up to Program Files (x86) may let anyone else create or change a file.
+function Test-AdministratorsOnly {
+    param([string]$File)
+    # Administrators, SYSTEM, TrustedInstaller; CREATOR OWNER is whoever could already create.
+    $trusted = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0'
+    # Write and append data, extended and plain attributes, delete, delete children, change rights, take ownership,
+    # and the generic write and all.
+    $change = 0x500D0156
+    $paths = @($File)
+    for ($folder = Split-Path $File; $folder -ne ${env:ProgramFiles(x86)}; $folder = Split-Path $folder) {
+        Assert-That ($folder.StartsWith(${env:ProgramFiles(x86)})) "$folder is below Program Files (x86)"
+        $paths += $folder
+    }
+    foreach ($path in $paths) {
+        $acl = Get-Acl $path
+        $owner = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+        Assert-That ($trusted -contains $owner) "$path belongs to an administrator ($owner)"
+        $open = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | Where-Object {
+                $_.AccessControlType -eq 'Allow' -and $trusted -notcontains $_.IdentityReference.Value -and
+                (([int]$_.FileSystemRights) -band $change) -ne 0
+            })
+        Assert-That ($open.Count -eq 0) "nobody but administrators may change $path$(($open | ForEach-Object { " [$($_.IdentityReference) $($_.FileSystemRights)]" }) -join '')"
+    }
+}
+
 # The installer of the other edition installs nothing beside the installed one, and says what to do.
 function Test-Refused {
     param([string]$Exe, [string]$Edition, [string]$Folder)
@@ -398,6 +424,7 @@ try {
     Assert-That ((Get-Machine $app86) -eq 0x14c -and (Get-Machine $installer86) -eq 0x14c) 'they are 32-bit files'
     Assert-That (-not (Test-Path $installDir)) 'nothing of it is in Program Files'
     Assert-That ((Test-Path "HKLM:\$entry86") -and -not (Test-Path "HKLM:\$entry")) 'its entry is in the 32-bit registry view alone'
+    Test-AdministratorsOnly $installer86
 
     Test-Refused $built 'x64' $installDir
 
@@ -408,6 +435,7 @@ try {
     Assert-That ($code -eq 0) "the x86 staged update ends with 0, not $code"
     Assert-That ((Get-Content (Join-Path $installDir86 'version.txt')) -eq '1.0.1') 'the x86 staged update is applied'
     Assert-That ((Get-Machine $app86) -eq 0x14c) 'the updated app is still a 32-bit file'
+    Test-AdministratorsOnly $installer86
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the x86 silent uninstall ends with 0, not $code"
@@ -554,7 +582,7 @@ try {
     $assets = @{}
     foreach ($asset in @(
             @('win-x64', 'STO-9.0.0-windows-x64.zip'), @('win-x64-install', 'STO-9.0.0-Install.exe'),
-            @('win-x86', 'STO-9.0.0-windows-x86.zip'), @('win-x86-install', 'STO-9.0.0-windows-x86-Install.exe'),
+            @('win-x86', 'STO-9.0.0-windows-x86.zip'),
             @('android-apk', 'STO-9.0.0-android.apk'))) {
         $path = Join-Path $downloads $asset[1]
         if ($asset[1].EndsWith('.zip')) {

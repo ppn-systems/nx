@@ -167,8 +167,7 @@ template: |
 
   ## Downloads
 
-  - **Windows (64-bit):** the file that ends in `-windows-x64.msi`
-  - **Windows (32-bit):** the file that ends in `-windows-x86-Install.exe`. Windows 10 version 1607 or newer.
+  - **Windows:** the file that ends in `-windows-x64.msi`
   - **Android:** the file that ends in `-android.apk`
 
   `SHA256SUMS.txt` lists the digest of every file.
