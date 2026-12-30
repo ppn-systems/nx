@@ -3985,7 +3985,7 @@ async function main() {
                     await sleep(500);
                     await shot.screenshot({ path: join(dir, `${name}-member-end-all.png`) });
                     await shot.keyboard.press('Escape');
-                    await shot.click('nav a[href="members"]');
+                    await openAccounts(shot);
                     await shot.waitForSelector('#members-add');
                     await shot.click('#members-add');
                     await shot.waitForSelector('.dialog');
