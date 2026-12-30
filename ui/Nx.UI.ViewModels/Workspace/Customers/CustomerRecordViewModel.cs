@@ -105,6 +105,15 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         _follow();
     }
 
+    // A customer without a conversation gets its name from the server.
+    internal void Rename(Guid contactId, string name)
+    {
+        if (this.ContactId == contactId && name.Length > 0)
+        {
+            this.Name = name;
+        }
+    }
+
     // The inbox may have opened another conversation meanwhile, so the record's is opened again.
     internal void OnSectionChanged() => this.Show();
 

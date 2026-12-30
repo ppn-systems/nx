@@ -136,4 +136,16 @@ public sealed record UserPreferences
         // The source-generated reader hands an absent property null, not the initializer.
         init => field = value ?? new Dictionary<string, bool>();
     } = new Dictionary<string, bool>();
+
+    /// <summary>
+    /// The scope keys whose customers section was last shown as the list of all customers. An entry goes when that
+    /// account is signed out.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> CustomerBookChoices
+    {
+        get;
+
+        // The source-generated reader hands an absent property null, not the initializer.
+        init => field = value ?? new Dictionary<string, bool>();
+    } = new Dictionary<string, bool>();
 }

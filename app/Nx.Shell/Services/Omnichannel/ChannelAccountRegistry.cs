@@ -45,6 +45,10 @@ internal sealed class ChannelAccountRegistry
     /// <summary>Forgets that the server has listed the accounts: what it said before the member's rights changed.</summary>
     internal void ForgetListed() => _listed = false;
 
+    /// <summary>The accounts the server listed, by name.</summary>
+    internal IReadOnlyList<CustomerChannelAccount> Known()
+        => [.. _accounts.Select(static a => new CustomerChannelAccount(a.Key, a.Value.DisplayName)).OrderBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>Returns the current notices without a server call.</summary>
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync()
         => Task.FromResult(this.BuildNotices());

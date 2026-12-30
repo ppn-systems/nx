@@ -122,6 +122,61 @@ public sealed class CustomerSectionShellTests
         });
 
     [Fact]
+    public Task TheListOfAllCustomers_IsKeptForTheAccount_UntilItSignsOut()
+        => RunAsync(1320, async (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            string scope = vm.Account.ScopeKey;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+
+            vm.Customers.ShowBookCommand.Execute(null);
+
+            Assert.True(shell.Settings.ToPreferences().CustomerBookChoices[scope]);
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+
+            vm.Customers.ShowBoardCommand.Execute(null);
+
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBookChoices.Keys);
+            vm.Customers.ShowBookCommand.Execute(null);
+
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBookChoices.Keys);
+            Assert.Empty(vm.CustomerBook.Rows);
+        });
+
+    [Fact]
+    public Task TheAppLock_EmptiesTheBook_AndUnlockingReadsItAgain()
+        => RunAsync(1320, (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+            vm.Customers.ShowBookCommand.Execute(null);
+            Pump();
+            Assert.Equal(30, vm.CustomerBook.Rows.Count);
+            vm.CustomerBook.OpenCommand.Execute(vm.CustomerBook.Rows.First(static r => r.Name == "Anh Minh Đức"));
+            Pump();
+            Assert.NotEmpty(vm.RecordDetails.Phone);
+
+            shell.IsWorkspaceLocked = true;
+            Pump();
+
+            Assert.Empty(vm.CustomerBook.Rows);
+            Assert.Empty(vm.RecordDetails.Phone);
+
+            shell.IsWorkspaceLocked = false;
+            Pump();
+
+            Assert.Equal(30, vm.CustomerBook.Rows.Count);
+            Assert.NotEmpty(vm.RecordDetails.Phone);
+
+            // Back closes the record of a customer picked from the list of all, and then leaves the section.
+            Assert.True(Back(window, byKey: false));
+            Assert.False(vm.Customers.Record.IsOpen);
+            Assert.True(vm.Customers.IsBook);
+        });
+
+    [Fact]
     public Task TheRecord_NamesTheTagsTheCustomerHas()
         => RunAsync(1320, (window, view, shell) =>
         {

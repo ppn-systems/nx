@@ -28,7 +28,7 @@ public sealed class WorkspaceFactoryTests
     public async Task Create_AppliesTheLayout_AndForwardsScreenCapture()
     {
         List<bool> captures = [];
-        List<(string ScopeKey, bool Board)> chosen = [];
+        List<(string ScopeKey, bool? Board)> chosen = [];
         WorkspaceFactory factory = new(
             new SynchronousUIDispatcher(),
             new LocalizationService(),
@@ -64,6 +64,19 @@ public sealed class WorkspaceFactoryTests
             Assert.Empty(chosen);
             workspace.Customers.ShowListCommand.Execute(null);
             Assert.Equal((session.Account.ScopeKey, false), Assert.Single(chosen));
+
+            // All customers is reported with neither.
+            workspace.Customers.ShowBookCommand.Execute(null);
+            Assert.Equal((session.Account.ScopeKey, null), chosen[^1]);
+        }
+
+        preferences = preferences with { CustomerBookChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
+        WorkspaceViewModel again = factory.Create(new ShowcaseWorkspaceSession(_time), preferences, isCompactLayout: false);
+        await using (again.ConfigureAwait(true))
+        {
+            Assert.True(again.Customers.IsBook);
+            Assert.False(again.Customers.IsBoard);
+            Assert.False(again.Customers.IsList);
         }
     }
 }

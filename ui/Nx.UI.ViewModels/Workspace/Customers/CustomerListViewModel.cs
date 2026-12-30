@@ -71,6 +71,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private bool? _mineChosen;
     private bool _mine;
     private bool? _boardChosen;
+    private bool _book;
     private bool _open;
     private bool _disposed;
     private DateTimeOffset _boundary = DateTimeOffset.MaxValue;
@@ -159,10 +160,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     public bool IsShown => this.IsAvailable && _navigation.IsCrmSection;
 
     /// <summary>True for the board: as chosen, or else by the width.</summary>
-    public bool IsBoard => _boardChosen ?? !_navigation.IsCompactLayout;
+    public bool IsBoard => !_book && (_boardChosen ?? !_navigation.IsCompactLayout);
 
     /// <summary>True for the list.</summary>
-    public bool IsList => !this.IsBoard;
+    public bool IsList => !_book && !this.IsBoard;
+
+    /// <summary>True for the book of all customers, which <see cref="CustomerBookViewModel"/> reads.</summary>
+    public bool IsBook => _book;
 
     /// <summary>True when the board shows its columns beside each other.</summary>
     public bool ShowsColumns => this.IsBoard && !_navigation.IsCompactLayout;
@@ -170,8 +174,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>True when the board shows one step at a time, as on a phone.</summary>
     public bool ShowsOneStep => this.IsBoard && _navigation.IsCompactLayout;
 
-    /// <summary>Raised when the member chooses the board or the list; true for the board.</summary>
-    internal event Action<bool>? ViewChosen;
+    /// <summary>Raised when the member chooses a view: true for the board, false for the list, none for the book.</summary>
+    internal event Action<bool?>? ViewChosen;
 
     /// <summary>True when the member may move a card to another step.</summary>
     public bool CanMove => _permissions().CanHandle;
@@ -246,6 +250,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     /// <summary>Text of the switch's second part.</summary>
     public string ListText => _loc.Get("CustomerViewList");
+
+    /// <summary>Text of the switch's third part.</summary>
+    public string BookText => _loc.Get("CustomerViewBook");
 
     /// <summary>Name of the step line of a phone.</summary>
     public string StepsName => _loc.Get("CustomerStepsName");
@@ -365,12 +372,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>What the member chose before, on this device; <see langword="null"/> leaves it to the width.</summary>
-    internal void RememberView(bool? board)
+    internal void RememberView(bool? board, bool book)
     {
-        if (board != _boardChosen)
+        if (board != _boardChosen || book != _book)
         {
-            bool before = this.IsBoard;
+            (bool, bool) before = (this.IsBoard, _book);
             _boardChosen = board;
+            _book = book;
             this.ShowView(before);
         }
     }
@@ -393,18 +401,38 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void ShowList() => this.ChooseView(board: false);
 
+    [RelayCommand]
+    private void ShowBook()
+    {
+        (bool, bool) before = (this.IsBoard, _book);
+        _book = true;
+        this.ShowView(before);
+        this.ViewChosen?.Invoke(null);
+    }
+
     private void ChooseView(bool board)
     {
-        bool before = this.IsBoard;
+        (bool, bool) before = (this.IsBoard, _book);
         _boardChosen = board;
+        _book = false;
         this.ShowView(before);
         this.ViewChosen?.Invoke(board);
     }
 
-    private void ShowView(bool wasBoard)
+    private void ShowView((bool Board, bool Book) before)
     {
         this.ShowViewKind();
-        if (this.IsBoard != wasBoard)
+        if (_book)
+        {
+            // The book reads for itself: the board and the list stop listening.
+            this.ShowTabs();
+        }
+        else if (before.Book)
+        {
+            this.StartOver();
+            this.ShowTabs();
+        }
+        else if (this.IsBoard != before.Board)
         {
             this.StartOver();
         }
@@ -414,6 +442,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         this.OnPropertyChanged(nameof(this.IsBoard));
         this.OnPropertyChanged(nameof(this.IsList));
+        this.OnPropertyChanged(nameof(this.IsBook));
         this.OnPropertyChanged(nameof(this.ShowsColumns));
         this.OnPropertyChanged(nameof(this.ShowsOneStep));
     }
@@ -822,12 +851,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void ShowTabs()
     {
         this.OnPropertyChanged(nameof(this.IsShown));
-        if (_disposed || this.IsShown == _open)
+        bool wanted = this.IsShown && !_book;
+        if (_disposed || wanted == _open)
         {
             return;
         }
 
-        if (this.IsShown)
+        if (wanted)
         {
             this.OpenView();
         }

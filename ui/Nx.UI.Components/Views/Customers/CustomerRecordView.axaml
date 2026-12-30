@@ -4,6 +4,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              x:Class="Nx.UI.Components.Views.Customers.CustomerRecordView"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              x:DataType="vm:WorkspaceViewModel">
@@ -25,6 +26,9 @@
         </Style>
         <!-- Also the buttons of the card and the panels the record borrows from the details pane. -->
         <!-- Not the repeat buttons: they are the scroll bar's, which they would widen over the content. -->
+        <Style Selector=".touch TextBox, .touch ComboBox">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
         <Style Selector=".touch :is(Button):not(RepeatButton)">
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="MinWidth" Value="44" />
@@ -106,6 +110,48 @@
                                         Command="{Binding CustomerInfo.Export.OpenCommand}" Content="{Binding CustomerInfo.Export.EntryText}"
                                         AutomationProperties.Name="{Binding CustomerInfo.Export.EntryText}" />
                             </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="CustomerRecordDetails" IsVisible="{Binding RecordDetails.IsVisible}" Background="{DynamicResource Nx.SidebarBg}" Padding="14,10">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding RecordDetails.HasPhone}">
+                                <TextBlock Text="{Binding RecordDetails.PhoneLabel}" Width="88" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                <TextBlock x:Name="CustomerRecordPhone" Grid.Column="1" Text="{Binding RecordDetails.Phone}" FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Grid>
+                            <StackPanel Spacing="6" IsVisible="{Binding !RecordDetails.IsEditing}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <TextBlock Text="{Binding RecordDetails.BirthdayLabel}" Width="88" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock x:Name="CustomerRecordBirthday" Grid.Column="1" Text="{Binding RecordDetails.BirthdayText}" FontSize="12.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <TextBlock Text="{Binding RecordDetails.EmailLabel}" Width="88" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock x:Name="CustomerRecordEmail" Grid.Column="1" Text="{Binding RecordDetails.EmailText}" FontSize="12.5"
+                                               TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <TextBlock Text="{Binding RecordDetails.GenderLabel}" Width="88" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock x:Name="CustomerRecordGender" Grid.Column="1" Text="{Binding RecordDetails.GenderText}" FontSize="12.5"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+                                <Button x:Name="CustomerDetailsEdit" Classes="record" HorizontalAlignment="Left" IsVisible="{Binding RecordDetails.CanEdit}"
+                                        Command="{Binding RecordDetails.EditCommand}" Content="{Binding RecordDetails.EditText}"
+                                        AutomationProperties.Name="{Binding RecordDetails.EditText}" />
+                            </StackPanel>
+                            <StackPanel Spacing="6" IsVisible="{Binding RecordDetails.IsEditing}">
+                                <customerViews:CustomerDetailsFormView x:Name="CustomerDetailsEditor" DataContext="{Binding RecordDetails.Form}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                    <Button x:Name="CustomerDetailsCancel" Classes="record" Command="{Binding RecordDetails.CancelCommand}"
+                                            Content="{Binding RecordDetails.CancelText}" AutomationProperties.Name="{Binding RecordDetails.CancelText}" />
+                                    <Button x:Name="CustomerDetailsSave" Classes="record primary" Command="{Binding RecordDetails.SaveCommand}"
+                                            Content="{Binding RecordDetails.SaveText}" AutomationProperties.Name="{Binding RecordDetails.SaveText}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock x:Name="CustomerDetailsMessage" Text="{Binding RecordDetails.Message}" IsVisible="{Binding RecordDetails.HasMessage}"
+                                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource Nx.Danger}" />
                         </StackPanel>
                     </Border>
 
