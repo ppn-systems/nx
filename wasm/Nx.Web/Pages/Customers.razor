@@ -252,6 +252,15 @@ else
     {
         _screen = NewScreen();
         Nav.LocationChanged += OnLocationChanged;
+
+        // A list chosen on an earlier visit opens the book: the list is only behind the board of this visit.
+        if (View.ShowsList && !CustomerBookAddress.IsBook(Nav.Uri))
+        {
+            View.ShowsList = false;
+            Nav.NavigateTo(View.Book.ToAddress(), replace: true);
+            return;
+        }
+
         await LoadAsync();
     }
 

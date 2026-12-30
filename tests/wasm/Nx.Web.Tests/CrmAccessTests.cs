@@ -103,9 +103,11 @@ public sealed partial class CrmAccessTests : CrmHarness
     public async Task NothingOfACustomer_GoesToTheBrowser_TheAddress_OrTheLog()
     {
         await this.SignInAsync(Lead, arrange: static data => _ = data.AddSupport()).ConfigureAwait(true);
-        // The list behind the board, as its line of customers without a step leaves it.
-        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = true;
         DomRenderer board = await this.RenderAsync<Customers>().ConfigureAwait(true);
+
+        // The list behind the board, as its links open it.
+        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = true;
+        await board.Dispatcher.InvokeAsync(() => this.Navigation.Go("customers")).ConfigureAwait(true);
         await board.RaiseAsync(
             await board.ByIdAsync("crm-pipeline").ConfigureAwait(true), "onchange",
             new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = this.Data.StepsOf.Keys.Last().ToString() }).ConfigureAwait(true);

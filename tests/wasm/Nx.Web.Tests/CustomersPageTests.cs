@@ -75,7 +75,7 @@ public sealed class CustomersPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task TheChosenView_IsKeptForTheNextVisit()
+    public async Task AListChosenOnAnEarlierVisit_OpensTheBook()
     {
         DomRenderer page = await this.ShowAsync<Customers>(Reader).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("crm-without-step").ConfigureAwait(true)).ConfigureAwait(true);
@@ -85,10 +85,10 @@ public sealed class CustomersPageTests : CrmHarness
         await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable scope = again.ConfigureAwait(true);
         await again.ShowAsync<Customers>().ConfigureAwait(true);
 
-        Assert.Null(await again.FindAsync(static n => n.Attribute("id") == "crm-board").ConfigureAwait(true));
-        _ = await again.ByIdAsync("crm-list").ConfigureAwait(true);
+        Assert.Equal("true", (await again.ByIdAsync("crm-view-book").ConfigureAwait(true)).Attribute("aria-pressed"));
+        Assert.Null(await again.FindAsync(static n => n.Attribute("id") == "crm-list").ConfigureAwait(true));
 
-        await again.ClickAsync(await again.ByIdAsync("crm-list-back").ConfigureAwait(true)).ConfigureAwait(true);
+        await again.ClickAsync(await again.ByIdAsync("crm-view-board").ConfigureAwait(true)).ConfigureAwait(true);
         _ = await again.ByIdAsync("crm-board").ConfigureAwait(true);
     }
 

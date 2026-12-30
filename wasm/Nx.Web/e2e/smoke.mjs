@@ -2174,7 +2174,8 @@ async function dealStagesFlow(page, context, pg, base) {
     await moveByKeyboard('Chốt lịch', '.act-up');
     await listed(['Mới', 'Tư vấn', 'Chốt lịch', 'Báo giá']);
     await focusIsOnEdit('Chốt lịch');
-    check('a step moves up with the keyboard and the focus stays on its row', true);
+    check('a step moves up with the keyboard and the focus stays on its row',
+        await row('Chốt lịch').locator('.act-edit').evaluate(button => button === document.activeElement));
     await moveByKeyboard('Chốt lịch', '.act-up');
     await listed(['Mới', 'Chốt lịch', 'Tư vấn', 'Báo giá']);
     await focusIsOnEdit('Chốt lịch');
