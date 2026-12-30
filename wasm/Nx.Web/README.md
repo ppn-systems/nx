@@ -163,8 +163,10 @@ channels, organization (settings), oversight (audit log, data requests). An area
 of its pages and links to the first such page. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
 `layout.css` by area class (`.area--{key}`).
 
-The order of the markup is brand, areas, account, strip. `reading-flow: source-order` on `.nav`, with `order` and
-`reading-order` for each width, keeps Tab in the order that is seen (Chromium; other engines follow the markup).
+The markup stands in the order of the wide frame (brand, rail, strip, account), so from 900 px Tab follows what is seen in
+every browser. Below 900 px `order` moves the account above the strip, and `reading-flow: source-order` with `reading-order`
+keeps Tab in the order seen (brand, account, strip, bottom bar). A browser without `reading-flow` follows the markup there;
+that limit is accepted.
 
 ## The CRM's pages
 

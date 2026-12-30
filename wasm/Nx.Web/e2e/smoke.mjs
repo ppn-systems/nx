@@ -3311,6 +3311,15 @@ async function frameFlow(browser, base, watch) {
             const order = stops.map(stop => stop.part).filter((part, at, all) => part !== all[at - 1]);
             check(`${language} ${width}px: Tab goes through the whole frame in the order seen`,
                 stops.length === links && order.join() === expected.join(), `${stops.length}/${links} ${order.join(' > ')}`);
+            if (width >= 900) {
+                // No browser needs reading-flow here: the markup itself is in the order seen.
+                const markup = await page.evaluate(() => ({
+                    flow: getComputedStyle(document.querySelector('.nav')).getPropertyValue('reading-flow'),
+                    parts: [...document.querySelectorAll('.nav .areas, .nav .strip, .nav .account')].map(e => e.classList[0]),
+                }));
+                check(`${language} ${width}px: the markup of the frame is in the order seen, without reading-flow`,
+                    markup.flow !== 'source-order' && markup.parts.join() === expected.join(), JSON.stringify(markup));
+            }
             check(`${language} ${width}px: every stop of the frame is on screen with a ring`,
                 stops.every(stop => stop.ring && stop.seen), JSON.stringify(stops.filter(stop => !stop.ring || !stop.seen)));
         }
