@@ -40,7 +40,7 @@ PARTS = {
 }
 # xunit's threads of a project that gets more than one for each core: its tests wait for PostgreSQL, not for a core.
 # Only when its integration tests run.
-THREADS = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": 4}
+THREADS = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": 8}
 # Seconds of a long project that runs whole, with and without its integration tests: only the order of starting.
 LONG_WHOLE = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": (250, 30)}
 

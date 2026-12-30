@@ -335,7 +335,7 @@ public sealed partial class CiTestPartsTests : IDisposable
         {
             string line = Assert.Single(threaded);
             Assert.StartsWith("args Nx.Application.Tests ", line, StringComparison.Ordinal);
-            Assert.EndsWith(" -- xUnit.MaxParallelThreads=4", line, StringComparison.Ordinal);
+            Assert.EndsWith(" -- xUnit.MaxParallelThreads=8", line, StringComparison.Ordinal);
         }
     }
 
