@@ -59,12 +59,12 @@ public sealed class DealPipelinesPageTests : CrmHarness
     {
         DomRenderer page = await this.PageAsync().ConfigureAwait(true);
 
-        DomNode table = await page.ByIdAsync("pipelines-table").ConfigureAwait(true);
+        DomNode tabs = await page.ByIdAsync("pipeline-tabs").ConfigureAwait(true);
 
         Assert.Equal(
             ["Bán hàng", "Chăm sóc lại", "Bán hàng (Pipeline_Mine)", "Bán hàng (Đồng Nghiệp)"],
-            table.All().Where(static n => n.HasClass("pipeline-name")).Select(static n => n.All().Single(c => c.Tag == "a").Text.Trim()));
-        _ = Assert.Single(table.All(), static n => n.HasClass("badge"));
+            tabs.All().Where(static n => n.Tag == "button").Select(static n => n.Text.Trim()));
+        _ = Assert.Single((await page.ByIdAsync("pipeline-head").ConfigureAwait(true)).All(), static n => n.HasClass("badge"));
         Assert.Contains("Cũ (Pipeline_Archived)", (await page.ByIdAsync("pipelines-archived-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
@@ -73,7 +73,7 @@ public sealed class DealPipelinesPageTests : CrmHarness
     {
         DomRenderer page = await this.PageAsync([AdminPermissions.ConversationRead, AdminPermissions.ConversationAssign]).ConfigureAwait(true);
 
-        Assert.Contains("Bán hàng (Pipeline_AMember)", (await page.ByIdAsync("pipelines-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Contains("Bán hàng (Pipeline_AMember)", (await page.ByIdAsync("pipeline-tabs").ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -83,11 +83,11 @@ public sealed class DealPipelinesPageTests : CrmHarness
             null, Sales([New]), Support(), Pipeline(s_theirs, "Riêng", 0, owner: Colleague, everybody: false),
             Pipeline(s_mine, "Khóa", 3, canChange: false)).ConfigureAwait(true);
 
-        Assert.Equal(["act-pipeline-down", "act-pipeline-edit", "act-pipeline-up"], await ActionsAsync(page, PipelineId).ConfigureAwait(true));
+        Assert.Equal(["act-pipeline-down", "act-pipeline-edit"], await ActionsAsync(page, PipelineId).ConfigureAwait(true));
         Assert.Equal(["act-pipeline-archive", "act-pipeline-default", "act-pipeline-down", "act-pipeline-edit", "act-pipeline-up"], await ActionsAsync(page, s_support).ConfigureAwait(true));
         Assert.Equal(["act-pipeline-archive", "act-pipeline-edit"], await ActionsAsync(page, s_theirs).ConfigureAwait(true));
         Assert.Empty(await ActionsAsync(page, s_mine).ConfigureAwait(true));
-        Assert.Contains("Pipelines_DefaultStays", (await RowAsync(page, PipelineId).ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Contains("Pipelines_DefaultStays", (await HeadAsync(page, PipelineId).ConfigureAwait(true)).Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,7 +96,8 @@ public sealed class DealPipelinesPageTests : CrmHarness
         DomRenderer page = await this.PageAsync(
             Reader, Sales([New, Advise]) with { CanChange = false }, Support() with { CanChange = false }).ConfigureAwait(true);
 
-        Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "button");
+        // The tabs only choose what is looked at.
+        Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "button" && !n.Has("data-pipeline"));
     }
 
     [Fact]
@@ -341,7 +342,7 @@ public sealed class DealPipelinesPageTests : CrmHarness
         _ = this.Data.Deals.ReorderDealPipelinesAsync(Arg.Do<IReadOnlyList<Guid>>(ids => sent = ids), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
 
-        await page.ClickAsync((await RowAsync(page, own ? second : s_support).ConfigureAwait(true)).All().Single(static n => n.HasClass("act-pipeline-up"))).ConfigureAwait(true);
+        await page.ClickAsync((await HeadAsync(page, own ? second : s_support).ConfigureAwait(true)).All().Single(static n => n.HasClass("act-pipeline-up"))).ConfigureAwait(true);
 
         Assert.Equal(own ? [second, s_mine] : [s_support, PipelineId], sent);
     }
@@ -352,7 +353,7 @@ public sealed class DealPipelinesPageTests : CrmHarness
         DomRenderer page = await this.PageAsync().ConfigureAwait(true);
         _ = this.Data.Deals.SetDefaultDealPipelineAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
-        await page.ClickAsync((await RowAsync(page, s_support).ConfigureAwait(true)).All().Single(static n => n.HasClass("act-pipeline-default"))).ConfigureAwait(true);
+        await page.ClickAsync((await HeadAsync(page, s_support).ConfigureAwait(true)).All().Single(static n => n.HasClass("act-pipeline-default"))).ConfigureAwait(true);
 
         _ = await this.Data.Deals.Received(1).SetDefaultDealPipelineAsync(s_support, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(["Toast_PipelineDefault"], this.Toasts);
@@ -445,11 +446,12 @@ public sealed class DealPipelinesPageTests : CrmHarness
         DealPipelineSnapshot[] listed = enters ? All() : [.. All().Select(static p => p with { CanChange = false })];
         DomRenderer page = await this.PageAsync(permissions, listed).ConfigureAwait(true);
 
-        _ = await page.ByIdAsync("pipelines-table").ConfigureAwait(true);
+        _ = await page.ByIdAsync("pipeline-head").ConfigureAwait(true);
         Assert.Equal(enters, await page.FindAsync(static n => n.Attribute("id") == "pipelines-new").ConfigureAwait(true) is not null);
         if (!enters)
         {
-            Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "button");
+            // The tabs only choose what is looked at.
+            Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "button" && !n.Has("data-pipeline"));
             return;
         }
 
@@ -520,19 +522,29 @@ public sealed class DealPipelinesPageTests : CrmHarness
             (await page.ByIdAsync("deal-stages-table").ConfigureAwait(true)).All().Where(static n => n.HasClass("stage-name")).Select(static n => n.Text.Trim()));
     }
 
-    private static async Task<DomNode> RowAsync(DomRenderer page, Guid pipeline)
-        => (await page.NodesAsync().ConfigureAwait(false)).Single(n => n.Tag == "tr" && n.Attribute("data-pipeline") == pipeline.ToString());
+    // A pipeline is opened by its tab; its actions stand above its steps.
+    private static async Task<DomNode> HeadAsync(DomRenderer page, Guid pipeline)
+    {
+        DomNode? tab = await page.FindAsync(n => n.Tag == "button" && n.Attribute("data-pipeline") == pipeline.ToString()).ConfigureAwait(false);
+        if (tab is not null)
+        {
+            await page.ClickAsync(tab).ConfigureAwait(false);
+        }
+
+        return (await page.NodesAsync().ConfigureAwait(false))
+            .Single(n => n.Attribute("id") == "pipeline-head" && n.Attribute("data-pipeline") == pipeline.ToString());
+    }
 
     private static async Task<IEnumerable<string>> ActionsAsync(DomRenderer page, Guid pipeline)
-        => [.. (await RowAsync(page, pipeline).ConfigureAwait(false)).All().Where(static n => n.Tag == "button")
-            .Select(static n => n.Attribute("class")!.Split(' ').Single(static c => c.StartsWith("act-", StringComparison.Ordinal)))
+        => [.. (await HeadAsync(page, pipeline).ConfigureAwait(false)).All().Where(static n => n.Tag == "button")
+            .SelectMany(static n => n.Attribute("class")!.Split(' ').Where(static c => c.StartsWith("act-", StringComparison.Ordinal)))
             .Order(StringComparer.Ordinal)];
 
     private static async Task EditAsync(DomRenderer page, Guid pipeline)
-        => await page.ClickAsync((await RowAsync(page, pipeline).ConfigureAwait(false)).All().Single(static n => n.HasClass("act-pipeline-edit"))).ConfigureAwait(false);
+        => await page.ClickAsync((await HeadAsync(page, pipeline).ConfigureAwait(false)).All().Single(static n => n.HasClass("act-pipeline-edit"))).ConfigureAwait(false);
 
     private static async Task ArchiveAsync(DomRenderer page, Guid pipeline)
-        => await page.ClickAsync((await RowAsync(page, pipeline).ConfigureAwait(false)).All().Single(static n => n.HasClass("act-pipeline-archive"))).ConfigureAwait(false);
+        => await page.ClickAsync((await HeadAsync(page, pipeline).ConfigureAwait(false)).All().Single(static n => n.HasClass("act-pipeline-archive"))).ConfigureAwait(false);
 
     private static async Task NameAsync(DomRenderer page, string name)
         => await page.RaiseAsync(await page.ByIdAsync("pipeline-name").ConfigureAwait(false), "oninput", new ChangeEventArgs { Value = name }).ConfigureAwait(false);

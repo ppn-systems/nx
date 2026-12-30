@@ -1,6 +1,7 @@
 @page "/customers/{ContactId:guid}"
 @inherits CrmPage
 @inject CrmViewState View
+@inject NavigationManager Nav
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -18,234 +19,247 @@
     </div>
 
     <div class="stack">
-        <section class="card">
-            <dl class="facts">
-                <div>
-                    <dt>@L["Crm_Phone"]</dt>
-                    <dd>
-                        <span id="record-phone">@(_screen.HasPhone ? _screen.Phone : "—")</span>
-                        @if (_screen.HasPhone && !_screen.IsPhoneShown)
-                        {
-                            <button id="record-show-phone" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.ShowPhone">@L["Crm_ShowPhone"]</button>
-                        }
-                    </dd>
-                </div>
-                <div>
-                    <dt>@L["Crm_Channel"]</dt>
-                    <dd>@(_screen.Channel is { } channel ? L[ChannelPresentationTable.For(channel).KindLabelKey].Value : "—")</dd>
-                </div>
-                <div>
-                    <dt>@L["Crm_Assignee"]</dt>
-                    <dd>@(_screen.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(_screen.AssigneeMemberIds) : "—")</dd>
-                </div>
-                <div>
-                    <dt>@L["Crm_Tags"]</dt>
-                    <dd>
-                        @if (_screen.Tags.Count == 0)
-                        {
-                            @("—")
-                        }
-                        @foreach (TagSnapshot tag in _screen.Tags)
-                        {
-                            <span @key="tag.TagId" class="badge badge--neutral">@tag.Name</span>
-                        }
-                    </dd>
-                </div>
-            </dl>
-        </section>
-
-        <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
-
         @if (_screen.ActionErrorKey is not null && _screen.TaskDraft is null)
         {
             <p id="record-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
         }
 
-        <section class="card stack stack--sm" aria-labelledby="record-care">
-            <h2 id="record-care">@L["Crm_Care"]</h2>
-            @if (_screen.Deal is { } deal)
-            {
-                @if (_screen.Pipelines.Several && _screen.DealPipeline is { } pipeline)
-                {
-                    <dl class="facts">
-                        <div>
-                            <dt>@L["Crm_Pipeline"]</dt>
-                            <dd id="record-pipeline">@CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)</dd>
-                        </div>
-                    </dl>
-                }
-                <div class="field">
-                    <label class="field__label" for="record-step">@L["Crm_Step"]</label>
-                    @if (_screen.CanHandle)
-                    {
-                        <select id="record-step" value="@deal.StageId" disabled="@_screen.IsBusy" @onchange="MoveAsync">
-                            @foreach (DealStageSnapshot stage in _screen.Steps)
+        @* Who it is and the deal on the left, what is to do and what was done on the right. *@
+        <div class="record">
+            <div class="stack">
+            <section class="card">
+                <dl class="facts">
+                    <div>
+                        <dt>@L["Crm_Phone"]</dt>
+                        <dd>
+                            <span id="record-phone">@(_screen.HasPhone ? _screen.Phone : "—")</span>
+                            @if (_screen.HasPhone && !_screen.IsPhoneShown)
                             {
-                                <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                                <button id="record-show-phone" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.ShowPhone">@L["Crm_ShowPhone"]</button>
                             }
-                        </select>
-                    }
-                    else
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>@L["Crm_Channel"]</dt>
+                        <dd>@(_screen.Channel is { } channel ? L[ChannelPresentationTable.For(channel).KindLabelKey].Value : "—")</dd>
+                    </div>
+                    <div>
+                        <dt>@L["Crm_Assignee"]</dt>
+                        <dd>@(_screen.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(_screen.AssigneeMemberIds) : "—")</dd>
+                    </div>
+                    <div>
+                        <dt>@L["Crm_Tags"]</dt>
+                        <dd>
+                            @if (_screen.Tags.Count == 0)
+                            {
+                                @("—")
+                            }
+                            <span class="cluster">
+                                @foreach (TagSnapshot tag in _screen.Tags)
+                                {
+                                    <CustomerTagBadge @key="tag.TagId" Tag="tag" />
+                                }
+                            </span>
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
+
+            <section class="card stack stack--sm" aria-labelledby="record-care">
+                <h2 id="record-care">@L["Crm_Care"]</h2>
+                @if (_screen.Deal is { } deal)
+                {
+                    @if (_screen.Pipelines.Several && _screen.DealPipeline is { } pipeline)
                     {
-                        <span id="record-step">@_screen.StepName(deal.StageId)</span>
+                        <dl class="facts">
+                            <div>
+                                <dt>@L["Crm_Pipeline"]</dt>
+                                <dd id="record-pipeline">@CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)</dd>
+                            </div>
+                        </dl>
                     }
-                </div>
-                @if (_screen.Editor == CrmEditor.Need && _screen.CanHandle)
-                {
-                    <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
-                        <div class="field">
-                            <label class="field__label" for="record-need">@L["Crm_Need"]</label>
-                            <input id="record-need" type="text" maxlength="@CrmText.MaxNeedLength" @bind="_screen.NeedInput" />
-                        </div>
-                        <div class="field">
-                            <label class="field__label" for="record-amount">@L["Crm_Amount"]</label>
-                            <input id="record-amount" type="text" inputmode="numeric" @bind="_screen.AmountInput" />
-                        </div>
-                        <div class="cluster">
-                            <button id="record-need-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
-                            <button type="button" class="btn btn--secondary act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
-                        </div>
-                    </form>
-                }
-                else
-                {
-                    <dl class="facts">
-                        <div><dt>@L["Crm_Need"]</dt><dd id="record-need-text">@(deal.Need.Length > 0 ? deal.Need : "—")</dd></div>
-                    </dl>
-                }
-                @if (_screen.CanHandle)
-                {
-                    if (_screen.Editor == CrmEditor.Won)
+                    <div class="field">
+                        <label class="field__label" for="record-step">@L["Crm_Step"]</label>
+                        @if (_screen.CanHandle)
+                        {
+                            <select id="record-step" value="@deal.StageId" disabled="@_screen.IsBusy" @onchange="MoveAsync">
+                                @foreach (DealStageSnapshot stage in _screen.Steps)
+                                {
+                                    <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <span id="record-step">@_screen.StepName(deal.StageId)</span>
+                        }
+                    </div>
+                    @if (_screen.Editor == CrmEditor.Need && _screen.CanHandle)
                     {
-                        <form id="record-won-form" class="stack stack--sm" @onsubmit="WinAsync" @onsubmit:preventDefault autocomplete="off">
+                        <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
                             <div class="field">
-                                <label class="field__label" for="record-won-amount">@L["Crm_WonAmount"]</label>
-                                <input id="record-won-amount" type="text" inputmode="numeric" @bind="_screen.AmountInput" />
+                                <label class="field__label" for="record-need">@L["Crm_Need"]</label>
+                                <input id="record-need" type="text" maxlength="@CrmText.MaxNeedLength" @bind="_screen.NeedInput" />
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="record-amount">@L["Crm_Amount"]</label>
+                                <input id="record-amount" type="text" inputmode="numeric" @bind="_screen.AmountInput" />
                             </div>
                             <div class="cluster">
-                                <button id="record-won-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Crm_Confirm"]</button>
+                                <button id="record-need-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
                                 <button type="button" class="btn btn--secondary act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
                             </div>
                         </form>
                     }
-                    else if (_screen.Editor == CrmEditor.Lost)
+                    else
                     {
-                        <fieldset id="record-lost-form">
-                            <legend>@L["Crm_LostWhy"]</legend>
-                            <div class="cluster">
-                                @foreach (DealLostReason reason in Reasons)
-                                {
-                                    <button @key="reason" type="button" class="btn btn--secondary" data-reason="@reason" disabled="@_screen.IsBusy" @onclick="() => LoseAsync(reason)">@L[CrmText.ReasonKey(reason)]</button>
-                                }
-                                <button type="button" class="btn btn--link act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
-                            </div>
-                        </fieldset>
+                        <dl class="facts">
+                            <div><dt>@L["Crm_Need"]</dt><dd id="record-need-text">@(deal.Need.Length > 0 ? deal.Need : "—")</dd></div>
+                        </dl>
                     }
-                    else if (_screen.Editor == CrmEditor.None)
+                    @if (_screen.CanHandle)
+                    {
+                        if (_screen.Editor == CrmEditor.Won)
+                        {
+                            <form id="record-won-form" class="stack stack--sm" @onsubmit="WinAsync" @onsubmit:preventDefault autocomplete="off">
+                                <div class="field">
+                                    <label class="field__label" for="record-won-amount">@L["Crm_WonAmount"]</label>
+                                    <input id="record-won-amount" type="text" inputmode="numeric" @bind="_screen.AmountInput" />
+                                </div>
+                                <div class="cluster">
+                                    <button id="record-won-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Crm_Confirm"]</button>
+                                    <button type="button" class="btn btn--secondary act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
+                                </div>
+                            </form>
+                        }
+                        else if (_screen.Editor == CrmEditor.Lost)
+                        {
+                            <fieldset id="record-lost-form">
+                                <legend>@L["Crm_LostWhy"]</legend>
+                                <div class="cluster">
+                                    @foreach (DealLostReason reason in Reasons)
+                                    {
+                                        <button @key="reason" type="button" class="btn btn--secondary" data-reason="@reason" disabled="@_screen.IsBusy" @onclick="() => LoseAsync(reason)">@L[CrmText.ReasonKey(reason)]</button>
+                                    }
+                                    <button type="button" class="btn btn--link act-cancel-editor" @onclick="_screen.CancelEditor">@L["Common_Cancel"]</button>
+                                </div>
+                            </fieldset>
+                        }
+                        else if (_screen.Editor == CrmEditor.None)
+                        {
+                            <div class="cluster">
+                                <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CrmEditor.Won)">@L["Crm_Won"]</button>
+                                <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Lost)">@L["Crm_Lost"]</button>
+                                <ActionMenu Id="record-deal-more" Label="@L["Crm_MoreActions"]">
+                                    <button id="record-edit" type="button" class="menu__item" @onclick="() => _screen.Edit(CrmEditor.Need)">@L["Common_Edit"]</button>
+                                    @if (_screen.CanMoveAway)
+                                    {
+                                        <button id="record-move-pipeline" type="button" class="menu__item" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
+                                    }
+                                </ActionMenu>
+                            </div>
+                        }
+                    }
+                }
+                else if (_screen.CanStart)
+                {
+                    <div><button id="record-start" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync(View.BoardPipelineId)">@L["Crm_Start"]</button></div>
+                }
+                else
+                {
+                    <p class="muted">@L["Crm_NoDeal"]</p>
+                }
+            </section>
+
+            </div>
+            <div class="stack">
+            <section class="card stack stack--sm" aria-labelledby="record-task-title">
+                <h2 id="record-task-title">@L["Crm_NextTask"]</h2>
+                @if (_screen.OpenTask is { } task)
+                {
+                    <p id="record-task">
+                        @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDay.Overdue)
+                        {
+                            <span class="badge badge--danger">@L["Crm_Overdue"]</span>
+                        }
+                        @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)} · {_screen.Names.Of(task.MemberId)}")
+                    </p>
+                    @if (task.Note.Length > 0)
+                    {
+                        <p class="muted">@task.Note</p>
+                    }
+                    @if (_screen.CanHandle)
                     {
                         <div class="cluster">
-                            <button id="record-edit" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Need)">@L["Common_Edit"]</button>
-                            <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CrmEditor.Won)">@L["Crm_Won"]</button>
-                            <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Lost)">@L["Crm_Lost"]</button>
-                            @if (_screen.CanMoveAway)
-                            {
-                                <button id="record-move-pipeline" type="button" class="btn btn--secondary" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
-                            }
+                            <button id="record-task-done" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="DoneAsync">@L["Crm_Done"]</button>
+                            <button id="record-task-move" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.RescheduleTask">@L["Crm_Reschedule"]</button>
+                            <ActionMenu Id="record-task-more" Label="@L["Crm_MoreTaskActions"]">
+                                <button id="record-task-cancel" type="button" class="menu__item" disabled="@_screen.IsBusy" @onclick="() => _screen.CancelTaskAsync()">@L["Crm_CancelTask"]</button>
+                            </ActionMenu>
                         </div>
                     }
                 }
-            }
-            else if (_screen.CanStart)
-            {
-                <div><button id="record-start" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync(View.BoardPipelineId)">@L["Crm_Start"]</button></div>
-            }
-            else
-            {
-                <p class="muted">@L["Crm_NoDeal"]</p>
-            }
-        </section>
-
-        <section class="card stack stack--sm" aria-labelledby="record-task-title">
-            <h2 id="record-task-title">@L["Crm_NextTask"]</h2>
-            @if (_screen.OpenTask is { } task)
-            {
-                <p id="record-task">
-                    @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDay.Overdue)
-                    {
-                        <span class="badge badge--danger">@L["Crm_Overdue"]</span>
-                    }
-                    @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)} · {_screen.Names.Of(task.MemberId)}")
-                </p>
-                @if (task.Note.Length > 0)
+                else if (_screen.CanStart)
                 {
-                    <p class="muted">@task.Note</p>
+                    <div><button id="record-task-new" type="button" class="btn btn--secondary" @onclick="_screen.NewTask">@L["Crm_NewTask"]</button></div>
                 }
-                @if (_screen.CanHandle)
+                else
                 {
-                    <div class="cluster">
-                        <button id="record-task-done" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="DoneAsync">@L["Crm_Done"]</button>
-                        <button id="record-task-move" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.RescheduleTask">@L["Crm_Reschedule"]</button>
-                        <button id="record-task-cancel" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="() => _screen.CancelTaskAsync()">@L["Crm_CancelTask"]</button>
-                    </div>
+                    <p class="muted">@L["Crm_NoTask"]</p>
                 }
-            }
-            else if (_screen.CanStart)
-            {
-                <div><button id="record-task-new" type="button" class="btn btn--secondary" @onclick="_screen.NewTask">@L["Crm_NewTask"]</button></div>
-            }
-            else
-            {
-                <p class="muted">@L["Crm_NoTask"]</p>
-            }
-        </section>
-
-        @if (_screen.Closed.Count > 0 || _screen.Finished.Count > 0)
-        {
-            <section class="card" aria-labelledby="record-history-title">
-                <h2 id="record-history-title">@L["Crm_History"]</h2>
-                <ul class="task-list" id="record-history">
-                    @foreach (DealSnapshot closed in _screen.Closed)
-                    {
-                        <li @key="closed.DealId" class="task-row">
-                            <div class="task-row__text">
-                                <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
-                                @if (Detail(closed) is { Length: > 0 } detail)
-                                {
-                                    <span class="muted">@detail</span>
-                                }
-                                @* The value of a deal is shown only when asked for. *@
-                                @if (closed.Amount is { } amount)
-                                {
-                                    <div>
-                                        <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
-                                        @if (_opened.Contains(closed.DealId))
-                                        {
-                                            <span class="history-amount">@CrmText.Money(amount)</span>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                            @if (_screen.CanReopen(closed))
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
-                            }
-                        </li>
-                    }
-                    @foreach (FollowUpSnapshot finished in _screen.Finished)
-                    {
-                        <li @key="finished.FollowUpId" class="task-row">
-                            <div class="task-row__text">
-                                <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
-                                @if (finished.Note.Length > 0)
-                                {
-                                    <span class="muted">@finished.Note</span>
-                                }
-                            </div>
-                        </li>
-                    }
-                </ul>
             </section>
-        }
+
+            @if (_screen.Closed.Count > 0 || _screen.Finished.Count > 0)
+            {
+                <section class="card" aria-labelledby="record-history-title">
+                    <h2 id="record-history-title">@L["Crm_History"]</h2>
+                    <ul class="task-list" id="record-history">
+                        @foreach (DealSnapshot closed in _screen.Closed)
+                        {
+                            <li @key="closed.DealId" class="task-row">
+                                <div class="task-row__text">
+                                    <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
+                                    @if (Detail(closed) is { Length: > 0 } detail)
+                                    {
+                                        <span class="muted">@detail</span>
+                                    }
+                                    @* The value of a deal is shown only when asked for. *@
+                                    @if (closed.Amount is { } amount)
+                                    {
+                                        <div>
+                                            <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
+                                            @if (_opened.Contains(closed.DealId))
+                                            {
+                                                <span class="history-amount">@CrmText.Money(amount)</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                @if (_screen.CanReopen(closed))
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
+                                }
+                            </li>
+                        }
+                        @foreach (FollowUpSnapshot finished in _screen.Finished)
+                        {
+                            <li @key="finished.FollowUpId" class="task-row">
+                                <div class="task-row__text">
+                                    <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
+                                    @if (finished.Note.Length > 0)
+                                    {
+                                        <span class="muted">@finished.Note</span>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            </div>
+        </div>
     </div>
 }
 
@@ -457,6 +471,12 @@
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
             _members.Dispose();
+
+            // Left for another page: the next visit of the customers page is not a way back.
+            if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("customers", StringComparison.Ordinal))
+            {
+                View.ReturnsToList = false;
+            }
         }
 
         base.Dispose(disposing);

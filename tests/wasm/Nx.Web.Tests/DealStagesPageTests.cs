@@ -73,7 +73,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
             Within(nodes, "deal-stages-table").Where(static n => n.HasClass("stage-name")).Select(static n => n.Text.Trim()));
         Assert.Contains(nodes, static n => n.HasClass("swatch--blue"));
         Assert.Contains("Tags_Color_blue", Within(nodes, "deal-stages-table").First(static n => n.Tag == "tbody").Text, StringComparison.Ordinal);
-        Assert.Contains("DealStages_Fixed", Assert.Single(nodes, static n => n.HasClass("muted")).Text, StringComparison.Ordinal);
+        Assert.Contains(nodes, static n => n.HasClass("muted") && n.Text.Contains("DealStages_Fixed", StringComparison.Ordinal));
         Assert.Contains(Old.Name, Within(nodes, "deal-stages-archived-table").First().Text, StringComparison.Ordinal);
         Assert.DoesNotContain(nodes, static n => n.Attribute("id") is "stage-title" or "stage-archive-text");
     }
@@ -192,32 +192,52 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         _ = fake.Client.ReorderDealStagesAsync(Arg.Do<IReadOnlyList<Guid>>(ids => sent = ids), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         fake.Returns(OpStatus.Ok, after);
 
-        // A kept element is captured once, so its reference is read before the click.
-        DomNode pressed = await ButtonOfAsync(page, name, button).ConfigureAwait(true);
+        // A kept element is captured once, so its reference is read before the click. The menu closes on a choice, so the
+        // focus goes to the one button the row shows.
+        DomNode edit = await ButtonOfAsync(page, name, "act-edit").ConfigureAwait(true);
 
-        await page.ClickAsync(pressed).ConfigureAwait(true);
+        await page.ClickAsync(await ButtonOfAsync(page, name, button).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(after.Select(static s => s.StageId), sent);
-        Assert.Equal(pressed.ReferenceId, Assert.Single(this._js.Focused));
+        Assert.Equal(edit.ReferenceId, Assert.Single(this._js.Focused));
         Assert.Equal(after.Select(static s => s.Name), (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("stage-name")).Take(3).Select(static n => n.Text.Trim()));
     }
 
     [Fact]
-    public async Task Move_AtTheEnds_IsMarkedOff_WithoutDroppingOutOfTheTabOrder()
+    public async Task Move_AtTheEnds_IsNotOffered()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, _) = await this.ShowAsync().ConfigureAwait(true);
 
-        DomNode up = await ButtonOfAsync(page, "Mới", "act-up").ConfigureAwait(true);
-        DomNode down = await ButtonOfAsync(page, "Báo giá", "act-down").ConfigureAwait(true);
+        Assert.DoesNotContain(await RowNodesAsync(page, "Mới").ConfigureAwait(true), static n => n.HasClass("act-up"));
+        Assert.DoesNotContain(await RowNodesAsync(page, "Báo giá").ConfigureAwait(true), static n => n.HasClass("act-down"));
+        Assert.Contains(await RowNodesAsync(page, "Mới").ConfigureAwait(true), static n => n.HasClass("act-down"));
+        Assert.Contains(await RowNodesAsync(page, "Báo giá").ConfigureAwait(true), static n => n.HasClass("act-up"));
+    }
 
-        Assert.Equal("true", up.Attribute("aria-disabled"));
-        Assert.Equal("true", down.Attribute("aria-disabled"));
-        Assert.False(up.Has("disabled") || down.Has("disabled"));
-        Assert.Equal("false", (await ButtonOfAsync(page, "Mới", "act-down").ConfigureAwait(true)).Attribute("aria-disabled"));
-        Assert.Equal("false", (await ButtonOfAsync(page, "Báo giá", "act-up").ConfigureAwait(true)).Attribute("aria-disabled"));
-        await page.ClickAsync(up).ConfigureAwait(true);
-        _ = await fake.Client.DidNotReceiveWithAnyArgs().ReorderDealStagesAsync(default!, default).ConfigureAwait(true);
-        Assert.Empty(this._js.Focused);
+    [Fact]
+    public async Task OnePipeline_OpensOnItsSteps_WithoutTabs()
+    {
+        (DomRenderer page, _) = await this.ShowAsync().ConfigureAwait(true);
+
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "pipeline-tabs").ConfigureAwait(true));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "pipelines-table").ConfigureAwait(true));
+        _ = await page.ByIdAsync("deal-stages-table").ConfigureAwait(true);
+        _ = await page.ByIdAsync("pipeline-head").ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ARowShowsOneButton_TheRestIsInItsMenu_AndTheArchiveIsClosed()
+    {
+        (DomRenderer page, _) = await this.ShowAsync().ConfigureAwait(true);
+
+        IReadOnlyList<DomNode> row = await RowNodesAsync(page, "Tư vấn").ConfigureAwait(true);
+
+        Assert.Equal(["act-edit"], row.Where(static n => n.Tag == "button" && n.HasClass("btn") && !n.HasClass("menu__trigger"))
+            .SelectMany(static n => n.Attribute("class")!.Split(' ')).Where(static c => c.StartsWith("act-", StringComparison.Ordinal)));
+        Assert.Equal(3, row.Count(static n => n.HasClass("menu__item")));
+        DomNode archived = await page.ByIdAsync("deal-stages-archived").ConfigureAwait(true);
+        Assert.Equal("details", archived.Tag);
+        Assert.False(archived.Has("open"));
     }
 
     [Fact]
@@ -326,7 +346,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
 
             IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
-            Assert.Equal("Có đơn và Không mua luôn có sẵn. Đang dùng 3/8 bước.", nodes.Single(static n => n.HasClass("muted")).Text.Trim());
+            Assert.Equal("Có đơn và Không mua luôn có sẵn. Đang dùng 3/8 bước.", nodes.First(static n => n.HasClass("muted")).Text.Trim());
             Assert.Equal("Lên: Tư vấn", (await ButtonOfAsync(page, "Tư vấn", "act-up").ConfigureAwait(true)).Attribute("aria-label"));
             Assert.Equal("Xuống: Tư vấn", (await ButtonOfAsync(page, "Tư vấn", "act-down").ConfigureAwait(true)).Attribute("aria-label"));
             await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
@@ -349,7 +369,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         Task click = page.ClickAsync(restore);
 
         Assert.True((await ButtonOfAsync(page, Old.Name, "act-restore").ConfigureAwait(true)).Has("disabled"));
-        Assert.Equal("true", (await ButtonOfAsync(page, "Tư vấn", "act-up").ConfigureAwait(true)).Attribute("aria-disabled"));
+        Assert.True((await ButtonOfAsync(page, "Tư vấn", "act-up").ConfigureAwait(true)).Has("disabled"));
         Assert.Equal(("deal-stages", true), this._js.Reports[^1]);
         pending.SetResult(OpStatus.Ok);
         await click.ConfigureAwait(true);
@@ -416,6 +436,11 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         => (await page.NodesAsync().ConfigureAwait(false))
             .Single(n => n.Tag == "tr" && n.All().Any(c => c.HasClass("stage-name") && c.Text.Trim().StartsWith(step, StringComparison.Ordinal)))
             .All().Single(n => n.HasClass(cssClass));
+
+    private static async Task<IReadOnlyList<DomNode>> RowNodesAsync(DomRenderer page, string step)
+        => [.. (await page.NodesAsync().ConfigureAwait(false))
+            .Single(n => n.Tag == "tr" && n.All().Any(c => c.HasClass("stage-name") && c.Text.Trim().StartsWith(step, StringComparison.Ordinal)))
+            .All()];
 
     private static async Task TypeAsync(DomRenderer page, string text)
         => await page.RaiseAsync(await page.ByIdAsync("stage-name").ConfigureAwait(false), "oninput", new ChangeEventArgs { Value = text }).ConfigureAwait(false);

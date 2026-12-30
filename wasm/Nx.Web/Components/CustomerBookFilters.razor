@@ -101,7 +101,7 @@
             {
                 <label @key="tag.TagId" class="check">
                     <input type="checkbox" data-id="@tag.TagId" checked="@Address.TagIds.Contains(tag.TagId)" disabled="@Full(Address.TagIds, tag.TagId, ListCustomerBook.MaxTagIds)" @onchange="e => Set(Address with { TagIds = Toggled(Address.TagIds, tag.TagId, e) })" />
-                    <span>@tag.Name</span>
+                    <CustomerTagBadge Tag="tag" />
                 </label>
             }
         </fieldset>

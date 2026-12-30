@@ -1,28 +1,53 @@
-@* One bar per day, drawn as inline SVG: a single series, so nothing depends on colour. The table under it holds the same days for
-   screen readers. Geometry is set with SVG attributes; the CSP allows no style attribute. *@
+@* One bar per day: a single series, so nothing depends on colour. Each day is a button: a tap or the keyboard says its
+   day and value in words below. One day is a number, not a chart. Geometry is set with SVG attributes; the CSP allows
+   no style attribute. *@
+@using System.Globalization
 
-<figure class="chart">
-    <p class="chart__scale" aria-hidden="true">@MaxText</p>
-    <svg class="chart__plot" viewBox="@ViewBox" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        @for (int i = 0; i < Points.Count; i++)
+@if (Points.Count == 1)
+{
+    <div class="chart chart--one">
+        <p class="figure">@Points[0].Text</p>
+        <p class="muted">@Caption · @Points[0].Day</p>
+    </div>
+}
+else
+{
+    <figure class="chart">
+        <p class="chart__scale" aria-hidden="true">@MaxText</p>
+        <div class="chart__plot">
+            <div class="chart__cols" role="group" aria-label="@Caption">
+                @for (int i = 0; i < Points.Count; i++)
+                {
+                    int index = i;
+                    CareChartPoint point = Points[i];
+                    int height = HeightOf(point.Value);
+                    <button @key="index" @ref="_bars[index]" type="button" class="chart__col" tabindex="@(index == Current ? "0" : "-1")"
+                            aria-pressed="@(index == _picked ? "true" : "false")" aria-label="@($"{point.Day}: {point.Text}")"
+                            @onclick="() => _picked = index" @onfocus="() => _picked = index" @onkeydown="e => MoveAsync(e, index)">
+                        <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <rect class="chart__bar" x="1.5" y="@(100 - height)" width="7" height="@height" />
+                        </svg>
+                    </button>
+                }
+            </div>
+        </div>
+        @if (Points.Count > 0)
         {
-            CareChartPoint point = Points[i];
-            int height = HeightOf(point.Value);
-            <rect class="chart__bar" x="@(i * 10 + 1)" y="@(100 - height)" width="8" height="@height">
-                <title>@point.Day: @point.Text</title>
-            </rect>
+            <p class="chart__days" aria-hidden="true"><span>@Points[0].Day</span><span>@Points[^1].Day</span></p>
         }
-    </svg>
-    @if (Points.Count > 0)
-    {
-        <p class="chart__days" aria-hidden="true"><span>@Points[0].Day</span><span>@Points[^1].Day</span></p>
-    }
-    <figcaption class="muted">@Caption</figcaption>
-</figure>
+        <p class="chart__readout" role="status">@(_picked is { } at && at < Points.Count ? $"{Points[at].Day}: {Points[at].Text}" : L["Stats_Chart_Pick"].Value)</p>
+        <figcaption class="muted">@Caption</figcaption>
+    </figure>
+}
 
 @code {
     /// <summary>One bar: its day, its value and the value in words.</summary>
     public sealed record CareChartPoint(string Day, long Value, string Text);
+
+    private readonly Dictionary<int, ElementReference> _bars = [];
+    private int? _picked;
+
+    [Inject] private IStringLocalizer<Strings> L { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public IReadOnlyList<CareChartPoint> Points { get; set; } = [];
@@ -34,7 +59,33 @@
 
     private string MaxText => Points.FirstOrDefault(p => p.Value == Max)?.Text ?? string.Empty;
 
-    private string ViewBox => "0 0 " + (Math.Max(1, Points.Count) * 10).ToString(System.Globalization.CultureInfo.InvariantCulture) + " 100";
+    // One stop for Tab: the day looked at last, else the last day. The arrows go from day to day.
+    private int Current => _picked is { } at && at < Points.Count ? at : Points.Count - 1;
+
+    protected override void OnParametersSet()
+    {
+        if (_picked >= Points.Count)
+        {
+            _picked = null;
+        }
+    }
+
+    private async Task MoveAsync(KeyboardEventArgs e, int index)
+    {
+        int target = e.Key switch
+        {
+            "ArrowLeft" => index - 1,
+            "ArrowRight" => index + 1,
+            "Home" => 0,
+            "End" => Points.Count - 1,
+            _ => index,
+        };
+        if (target != index && target >= 0 && target < Points.Count && _bars.TryGetValue(target, out ElementReference bar))
+        {
+            _picked = target;
+            await bar.FocusAsync();
+        }
+    }
 
     // A day with something is always visible, however small beside the largest.
     private int HeightOf(long value) => value <= 0 ? 0 : (int)Math.Max(2, value * 100 / Max);

@@ -65,9 +65,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
     [Fact]
     public async Task List_ShowsEveryPipeline_AndNamesItBesideTheStep()
     {
-        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
-
-        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
+        await this.SignInAsync(Reader, arrange: this.Two).ConfigureAwait(true);
+        DomRenderer page = await this.RenderAsync<Customers>().ConfigureAwait(true);
+        await this.OpenListAsync(page, "customers").ConfigureAwait(true);
 
         DomNode list = await page.ByIdAsync("crm-list").ConfigureAwait(true);
         Assert.Contains("Bán hàng · Mới", list.Text, StringComparison.Ordinal);
@@ -82,6 +82,14 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         Assert.EndsWith($"customers?step={this.SupportNew.StageId}", this.Navigation.Uri, StringComparison.Ordinal);
         _ = await this.Data.Customers.Received().ListCustomersAsync(
             Arg.Is<CustomerListQuery>(q => q.PipelineId == Guid.Empty && q.StageId == this.SupportNew.StageId), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    // The list behind the board of this visit, as its links open it.
+    private async Task OpenListAsync(DomRenderer page, string address)
+    {
+        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = true;
+        await page.Dispatcher.InvokeAsync(() => this.Navigation.Go(address)).ConfigureAwait(true);
+        _ = await page.ByIdAsync("crm-list").ConfigureAwait(true);
     }
 
     [Theory]
@@ -99,16 +107,25 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         await this.SignInAsync(Reader, "customers", this.Two).ConfigureAwait(true);
         this.Data.Customers.When(static c => c.ListCustomersAsync(Arg.Any<CustomerListQuery>(), Arg.Any<CustomerPageKey?>(), Arg.Any<CancellationToken>()))
             .Do(call => asked = call.ArgAt<CustomerListQuery>(0));
-        this.Navigation.Go(address switch
+        string target = address switch
         {
             "step" => $"customers?step={this.SupportNew.StageId}",
             "other" => $"customers?pipeline={PipelineId}&step={this.SupportNew.StageId}",
             "unknown" => $"customers?pipeline={Guid.CreateVersion7()}",
             _ => $"customers?pipeline={this._support.PipelineId}",
-        });
-        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = list;
-
-        _ = await this.RenderAsync<Customers>().ConfigureAwait(true);
+        };
+        if (list)
+        {
+            // The list is behind the board of this visit: open it there, then follow the address.
+            DomRenderer page = await this.RenderAsync<Customers>().ConfigureAwait(true);
+            asked = null;
+            await this.OpenListAsync(page, target).ConfigureAwait(true);
+        }
+        else
+        {
+            this.Navigation.Go(target);
+            _ = await this.RenderAsync<Customers>().ConfigureAwait(true);
+        }
 
         Assert.NotNull(asked);
         Assert.Equal(pipeline == "support" ? this._support.PipelineId : pipeline == "sales" ? PipelineId : Guid.Empty, asked.PipelineId);
@@ -461,13 +478,13 @@ public sealed class CrmPipelinesPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task TheChosenPipeline_SurvivesAReload_Back_AndATripThroughTheList()
+    public async Task TheChosenPipeline_SurvivesAReload_Back_AndATripThroughTheBook()
     {
         DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: this.Two).ConfigureAwait(true);
         await ChooseAsync(page, "crm-pipeline", this._support.PipelineId).ConfigureAwait(true);
         string chosen = this.Navigation.Uri;
 
-        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("crm-view-book").ConfigureAwait(true)).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("crm-view-board").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Equal(this._support.PipelineId.ToString(), (await page.ByIdAsync("crm-pipeline").ConfigureAwait(true)).Attribute("value"));
 
