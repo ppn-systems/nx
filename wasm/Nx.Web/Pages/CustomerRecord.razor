@@ -1,6 +1,7 @@
 @page "/customers/{ContactId:guid}"
 @inherits CrmPage
 @inject CrmViewState View
+@inject NavigationManager Nav
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -53,10 +54,12 @@
                             {
                                 @("—")
                             }
-                            @foreach (TagSnapshot tag in _screen.Tags)
-                            {
-                                <CustomerTagBadge @key="tag.TagId" Tag="tag" />
-                            }
+                            <span class="cluster">
+                                @foreach (TagSnapshot tag in _screen.Tags)
+                                {
+                                    <CustomerTagBadge @key="tag.TagId" Tag="tag" />
+                                }
+                            </span>
                         </dd>
                     </div>
                 </dl>
@@ -468,6 +471,12 @@
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
             _members.Dispose();
+
+            // Left for another page: the next visit of the customers page is not a way back.
+            if (!Nav.ToBaseRelativePath(Nav.Uri).StartsWith("customers", StringComparison.Ordinal))
+            {
+                View.ReturnsToList = false;
+            }
         }
 
         base.Dispose(disposing);

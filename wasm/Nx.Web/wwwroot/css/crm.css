@@ -88,8 +88,9 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
     .board__col:not(.board__col--shown) { display: none; }
 }
 
-/* The day chart: one button a day between two guide lines; the bar is at most 40px wide, the button 44px to be hit. */
-.chart__cols { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 2px; height: 100%; }
+/* The day chart: one button a day between two guide lines. The bar leaves a gap inside its button, so two days never
+   touch; the button is at most 44px wide. */
+.chart__cols { position: relative; display: flex; align-items: flex-end; justify-content: space-between; height: 100%; }
 .chart__cols::before, .chart__cols::after { content: ""; position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-subtle); }
 .chart__cols::before { top: 0; }
 .chart__cols::after { top: 50%; }
@@ -101,6 +102,9 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
 .more > summary::before { content: "\25B8"; color: var(--text-secondary); }
 .more[open] > summary::before { content: "\25BE"; }
 .more > :not(summary) { margin-top: var(--space-3); }
+
+/* The period buttons stand on the line of the fields, which carry a label above them. */
+.stats-bar > .segmented { align-self: flex-end; }
 
 /* The days as a table: ten short columns, so that it fits without scrolling inside on a laptop. */
 #stats-day-table th, #stats-day-table td { padding-inline: var(--space-2); }

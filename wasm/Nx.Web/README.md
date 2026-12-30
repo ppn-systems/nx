@@ -189,8 +189,9 @@ that limit is accepted.
 ## The CRM's pages
 
 The customers page shows the board or all customers ("Tất cả khách", the book). The customers with a task and no step
-stand in no column: their list is behind the board, under `#crm-without-step`. An old choice or address that names the
-list opens the book. On the board, with several pipelines, a chooser picks one and its id is in the address
+stand in no column: their list is behind the board, under `#crm-without-step`. That list is a detour, not a view:
+coming back from a customer opened out of it shows the list again, any other visit opens the board, or the book if that
+was the view last chosen. An address with `view=list` opens the book. On the board, with several pipelines, a chooser picks one and its id is in the address
 (`?pipeline=`), never its name; the list behind it also offers every pipeline, the board shows the default when the
 address names none. The tasks page never filters by pipeline. `deal-stages` opens on the steps of the one pipeline, with
 tabs when there are several; what may be changed follows what the server says (`CanChange`). A record shows the pipeline

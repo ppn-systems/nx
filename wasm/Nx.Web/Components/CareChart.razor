@@ -25,7 +25,7 @@ else
                             aria-pressed="@(index == _picked ? "true" : "false")" aria-label="@($"{point.Day}: {point.Text}")"
                             @onclick="() => _picked = index" @onfocus="() => _picked = index" @onkeydown="e => MoveAsync(e, index)">
                         <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                            <rect class="chart__bar" x="0" y="@(100 - height)" width="10" height="@height" />
+                            <rect class="chart__bar" x="1.5" y="@(100 - height)" width="7" height="@height" />
                         </svg>
                     </button>
                 }

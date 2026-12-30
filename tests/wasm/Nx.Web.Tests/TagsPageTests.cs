@@ -38,6 +38,17 @@ public sealed class TagsPageTests : CrmHarness
         Assert.Contains("Cũ", block.Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task TheEditor_NamesEveryColour()
+    {
+        DomRenderer page = await this.ShowTagsAsync([]).ConfigureAwait(true);
+
+        await page.ClickAsync(await page.ByIdAsync("tags-new").ConfigureAwait(true)).ConfigureAwait(true);
+
+        DomNode colors = Assert.Single(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("color-grid"));
+        Assert.All(TagColor.Palette, color => Assert.Contains("Tags_Color_" + color.Key, colors.Text, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(179, false)]
     [InlineData(180, true)]

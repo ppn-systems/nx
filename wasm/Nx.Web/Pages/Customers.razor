@@ -172,7 +172,7 @@ else
                 @foreach (CustomerSnapshot row in _screen.Customers)
                 {
                     <tr @key="row.ContactId">
-                        <td class="cell-name"><a href="@($"customers/{row.ContactId}")">@row.DisplayName</a></td>
+                        <td class="cell-name"><a href="@($"customers/{row.ContactId}")" @onclick="() => View.ReturnsToList = true">@row.DisplayName</a></td>
                         <td data-label="@L["Crm_Step"]"><span>@StepName(row.Deal)</span></td>
                         <td data-label="@L["Crm_NextTask"]">
                             <span>
@@ -253,10 +253,17 @@ else
         _screen = NewScreen();
         Nav.LocationChanged += OnLocationChanged;
 
-        // A list chosen on an earlier visit opens the book: the list is only behind the board of this visit.
-        if (View.ShowsList && !CustomerBookAddress.IsBook(Nav.Uri))
+        // The list behind the board is a detour: only coming back from a customer opened out of it shows it again. Any
+        // other visit opens the board, or the book if that was the view last chosen.
+        bool returns = View.ReturnsToList;
+        View.ReturnsToList = false;
+        if (View.ShowsList && !returns)
         {
             View.ShowsList = false;
+        }
+
+        if (!View.ShowsList && View.ShowsBook && Nav.ToBaseRelativePath(Nav.Uri) == "customers")
+        {
             Nav.NavigateTo(View.Book.ToAddress(), replace: true);
             return;
         }
