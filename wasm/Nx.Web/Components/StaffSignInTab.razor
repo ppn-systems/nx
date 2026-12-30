@@ -93,7 +93,7 @@
         @if (Session.Can(AdminPermissions.MemberRead))
         {
             <MemberAccountView @key="record.AccountMemberId" MemberId="record.AccountMemberId" Embedded="true"
-                               FocusDevices="@Nav.Uri.Contains("at=devices", StringComparison.Ordinal)" OnChanged="ReloadAsync" />
+                               FocusDevices="AsksForDevices" OnChanged="ReloadAsync" />
         }
     }
 }
@@ -104,6 +104,10 @@
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 
     [Inject] private TimeProvider Time { get; set; } = default!;
+
+    // The old address of the devices page stays as it is for an account without a record, which has no address to go on to.
+    private bool AsksForDevices => Nav.Uri.Contains("at=devices", StringComparison.Ordinal)
+        || Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].EndsWith("/sessions", StringComparison.Ordinal);
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 

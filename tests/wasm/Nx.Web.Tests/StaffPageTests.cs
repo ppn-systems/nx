@@ -214,6 +214,17 @@ public sealed class StaffPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task TheOldDevicesAddressOfAnAccountWithoutARecord_LeadsToTheDevices()
+    {
+        Guid without = Guid.CreateVersion7();
+        _ = await this.OpenAsync<Member>(
+            [.. EveryNode.ButStaffRecords, Read], "members/" + without + "/sessions", accounts: [Account(without, "Minh")],
+            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString(), [nameof(Member.TabKey)] = "sessions" }).ConfigureAwait(true);
+
+        Assert.NotEmpty(this.Js.Focused);
+    }
+
+    [Fact]
     public async Task AnAccountNobodyAnswersFor_IsShownAsAnAccount()
     {
         Guid unseen = Guid.CreateVersion7();
