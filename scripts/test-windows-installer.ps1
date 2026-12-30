@@ -578,10 +578,6 @@ function Invoke-AppUpdate {
     $update = Start-Process (Join-Path $Folder 'Nx-Install.exe') -PassThru -WorkingDirectory "$env:SystemRoot\System32" `
         -ArgumentList '--apply-staged', '--staged-zip', "`"$staged`"", '--wait-pid', $running.Id, '--version', $Version
     Assert-That ($update.WaitForExit(180000)) "the update to $Version that the app starts ends"
-    foreach ($i in 1..5) {
-        Write-Host "EVIDENCE update $i $(Get-Date -Format ss.fff): $(@(Get-ProcessesIn $Folder) -join '; ')"
-        Start-Sleep -Milliseconds 300
-    }
     Assert-That ($update.ExitCode -eq 0 -and (Get-Content (Join-Path $Folder 'version.txt')) -eq $Version) "and applies $Version"
     Assert-That (@(Get-Parked).Count -gt $parked) 'the running installer was moved to the Temp folder of Windows'
     Assert-That (@(Get-PendingRenames | Where-Object { $_ -like '*Nx.work*' }).Count -eq 0) 'no work folder waits for a restart'
@@ -695,15 +691,6 @@ try {
     $null = New-Item -Path 'HKCU:\Software\PPNSystems\gone-proof' -Force
     Assert-Fails { Assert-Gone 'an entry' -Keys 'HKCU:\Software\PPNSystems\gone-proof' } 'the registry entry .*gone-proof is still there' 'a registry entry that stays'
     Remove-Item 'HKCU:\Software\PPNSystems\gone-proof'
-
-    $probe = Join-Path $work 'probe'
-    $null = New-Item -ItemType Directory -Path $probe -Force
-    Copy-Item "$env:SystemRoot\System32\hostname.exe" (Join-Path $probe 'app.exe')
-    Start-Process explorer.exe -ArgumentList "`"$probe\app.exe`"" -WorkingDirectory $probe
-    foreach ($i in 1..30) {
-        Write-Host "EVIDENCE probe $i $(Get-Date -Format ss.fff): $(@(Get-ProcessesIn $probe) -join '; ')"
-        Start-Sleep -Milliseconds 300
-    }
 
     $null = Publish-Release '1.0.0'
     Wait-Until { (Test-NetConnection localhost -Port 8443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the release channel' 30
@@ -872,7 +859,6 @@ try {
     $paths = Invoke-UnzippedUpdate '1.0.2' '10-x86-unzipped-update' 60
     Assert-That (@($paths | Where-Object { $_ -eq $installer86 }).Count -eq 1) 'the installed installer is the one elevated'
     Assert-That ((Get-Content (Join-Path $installDir86 'version.txt')) -eq '1.0.2') 'and the update is applied'
-    Write-Host "EVIDENCE after the update:`n  $(@(Get-ProcessesIn $installDir86) -join "`n  ")"
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the x86 silent uninstall ends with 0, not $code"
