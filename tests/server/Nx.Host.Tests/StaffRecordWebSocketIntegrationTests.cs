@@ -488,7 +488,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             version++;
         }
 
-        StaffPersonal personal = new("Lê Văn An", MemberGender.Male, 19900203, "Việt Nam", "Huế", "0000001", "Lê Thị B", "Chị", "0000002");
+        StaffPersonal personal = new("Lê Văn An", MemberGender.Male, 19900203, "Việt Nam", "Huế", "0000001", "Lê Thị B", "Chị", "0000002", "an.rieng@sr.vn");
         await Saved(records.SavePersonalAsync(id, version, personal, ct)).ConfigureAwait(false);
         await Saved(records.SavePapersAsync(id, version, new StaffPapersEdit(StaffPaperKind.Passport, StaffSecretEdit.Set("P000123"), 20200304, "Đà Nẵng", 20300304), ct)).ConfigureAwait(false);
         StaffWork work = new("NV-7", "Kế toán", "Phòng A", 20210405, "Cử nhân", "Bậc 3", manager);

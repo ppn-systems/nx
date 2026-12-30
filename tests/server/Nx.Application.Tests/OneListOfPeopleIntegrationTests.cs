@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -451,7 +450,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         long members = await this.MembersAsync(organization).ConfigureAwait(true);
 
         // The role rises above the caller between the decision and the write.
-        (IStaffRecordStore store, ChangingStore proxy) = ChangingStore.Around(new PostgresStaffRecordStore(_runtime), () => this.ExecAsync(
+        (IStaffRecordStore store, ChangingStaffRecordStore proxy) = ChangingStaffRecordStore.Around(new PostgresStaffRecordStore(_runtime), () => this.ExecAsync(
             $"UPDATE organization_role SET priority = 250, revision = nextval('organization_role_revision_seq') WHERE id = '{role}'"));
         ProvisionMemberOutcome outcome = await this.Service(store).GiveSignInAsync(
             Caller(organization, "admin", HrRead, HrManage),
@@ -999,41 +998,43 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     }
 
     private sealed record Organization(OrganizationId Id, Guid Actor);
+}
 
-    // Runs a change just before the first write of an account, as another administrator would.
-    [SuppressMessage("Performance", "CA1812", Justification = "DispatchProxy.Create makes it.")]
-    private class ChangingStore : DispatchProxy
+/// <summary>A staff record store that runs a change just before its first write of an account, as another administrator would.</summary>
+public class ChangingStaffRecordStore : DispatchProxy
+{
+    private IStaffRecordStore _inner = null!;
+    private Func<Task> _change = null!;
+
+    /// <summary>How often the write was asked for.</summary>
+    public int Writes { get; private set; }
+
+    /// <summary>Wraps <paramref name="inner"/>.</summary>
+    public static (IStaffRecordStore Store, ChangingStaffRecordStore Proxy) Around(IStaffRecordStore inner, Func<Task> change)
     {
-        private IStaffRecordStore _inner = null!;
-        private Func<Task> _change = null!;
+        IStaffRecordStore store = Create<IStaffRecordStore, ChangingStaffRecordStore>();
+        ChangingStaffRecordStore proxy = (ChangingStaffRecordStore)(object)store;
+        proxy._inner = inner;
+        proxy._change = change;
+        return (store, proxy);
+    }
 
-        public int Writes { get; private set; }
+    /// <inheritdoc />
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        ArgumentNullException.ThrowIfNull(targetMethod);
+        return targetMethod.Name == nameof(IStaffRecordStore.GiveSignInAsync)
+            ? this.AfterChangeAsync(targetMethod, args)
+            : targetMethod.Invoke(_inner, args);
+    }
 
-        public static (IStaffRecordStore Store, ChangingStore Proxy) Around(IStaffRecordStore inner, Func<Task> change)
+    private async Task<OpStatus?> AfterChangeAsync(MethodInfo method, object?[]? args)
+    {
+        if (this.Writes++ == 0)
         {
-            IStaffRecordStore store = Create<IStaffRecordStore, ChangingStore>();
-            ChangingStore proxy = (ChangingStore)(object)store;
-            proxy._inner = inner;
-            proxy._change = change;
-            return (store, proxy);
+            await _change().ConfigureAwait(false);
         }
 
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-        {
-            ArgumentNullException.ThrowIfNull(targetMethod);
-            return targetMethod.Name == nameof(IStaffRecordStore.GiveSignInAsync)
-                ? this.AfterChangeAsync(targetMethod, args)
-                : targetMethod.Invoke(_inner, args);
-        }
-
-        private async Task<OpStatus?> AfterChangeAsync(MethodInfo method, object?[]? args)
-        {
-            if (this.Writes++ == 0)
-            {
-                await _change().ConfigureAwait(false);
-            }
-
-            return await ((Task<OpStatus?>)method.Invoke(_inner, args)!).ConfigureAwait(false);
-        }
+        return await ((Task<OpStatus?>)method.Invoke(_inner, args)!).ConfigureAwait(false);
     }
 }
