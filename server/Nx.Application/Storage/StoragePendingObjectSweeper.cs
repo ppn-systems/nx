@@ -146,7 +146,15 @@ public sealed class StoragePendingObjectSweeper
 
     private async Task SweepOrganizationAsync(OrganizationId organizationId, DateTimeOffset cutoff, CancellationToken ct)
     {
-        await this.SweepStaffUploadsAsync(organizationId, cutoff, ct).ConfigureAwait(false);
+        try
+        {
+            await this.SweepStaffUploadsAsync(organizationId, cutoff, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            // The general pass below does not depend on this one. The type only: a message can quote a row.
+            _logger.StoragePendingStaffSweepFailed(organizationId.Value, ex.GetType().Name);
+        }
 
         IReadOnlyList<PendingObjectRef> expired = await _store
             .ListExpiredPendingObjectsAsync(organizationId, cutoff, _batchSize, ct)

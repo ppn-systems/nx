@@ -56,10 +56,11 @@ public sealed class StaffFileService : IStaffFileService
             return StaffFileListOutcome.Refused(OpStatus.NotFound);
         }
 
-        // A name can say what a paper is about: who may only see records learns that a file is there, not what it is called.
+        // A name can say what a paper is about: who may only see records learns that a file is there, not what it is called
+        // or who added it.
         if (!MayManage(context) && !MayReveal(context))
         {
-            rows = [.. rows.Select(static row => row with { File = row.File with { Name = string.Empty } })];
+            rows = [.. rows.Select(static row => row with { File = row.File with { Name = string.Empty }, UploaderName = string.Empty })];
         }
 
         return new StaffFileListOutcome(OpStatus.Ok, _storeEncrypts, rows);

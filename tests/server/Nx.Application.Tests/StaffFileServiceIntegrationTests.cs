@@ -115,6 +115,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             // A name only with manage or reveal; an ID card has none for anybody.
             Assert.Equal(manage || reveal ? Sentinel : string.Empty, list.Files.Single(f => f.File.Id == file).File.Name);
             Assert.Equal(string.Empty, list.Files.Single(f => f.File.Id == card).File.Name);
+
+            // Who added it, by the same rule.
+            Assert.All(list.Files, f => Assert.Equal(manage || reveal ? "Actor" : string.Empty, f.UploaderName));
         }
 
         Assert.Equal(Expected(manage), (await service.RequestUploadAsync(caller, record, Pdf, 10).ConfigureAwait(true)).Status);
@@ -466,6 +469,13 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 2, StaffFileKind.Contract, "c", contract, default)).ConfigureAwait(true));
         Assert.False(await this.RemovableAsync(record).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", Guid.CreateVersion7(), default)).ConfigureAwait(true));
+
+        // Another record's row, and two rows at once.
+        Guid foreignContract = await this.ContractAsync(organization, await this.RecordAsync(organization).ConfigureAwait(true)).ConfigureAwait(true);
+        Guid entry = await this.EventAsync(organization, record).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", foreignContract, default)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", contract, entry)).ConfigureAwait(true));
+        Assert.Equal(contract, await this.ScalarAsync<Guid>($"SELECT contract_row_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.DeleteAsync(owner, file).ConfigureAwait(true));
         Assert.False(await this.RemovableAsync(record).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Cv, "c", default, default)).ConfigureAwait(true));

@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS staff_record_file (
 CREATE INDEX IF NOT EXISTS ix_staff_record_file_record
     ON staff_record_file (organization_id, record_id, created_at DESC, id DESC);
 
+-- For the two ON DELETE SET NULL keys: deleting a contract row or an event must not read the whole table.
+CREATE INDEX IF NOT EXISTS ix_staff_record_file_contract_row
+    ON staff_record_file (organization_id, record_id, contract_row_id) WHERE contract_row_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_staff_record_file_event_row
+    ON staff_record_file (organization_id, record_id, event_row_id) WHERE event_row_id IS NOT NULL;
+
 ALTER TABLE staff_record_file ENABLE ROW LEVEL SECURITY;
 ALTER TABLE staff_record_file FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS nx_staff_record_file_organization_isolation ON staff_record_file;

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Storage;
@@ -129,6 +130,35 @@ public sealed class StoragePendingObjectSweeperTests
     }
 
     [Fact]
+    public async Task Sweep_StaffPassFailing_StillRunsTheGeneralPass_AndLogsTheTypeOnly()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord old = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        ThrowingStore throwing = new(_store, OrganizationId.NewVersion7(), new InvalidOperationException("SENTINEL staff-records/key"));
+        LineLogger log = new();
+        StoragePendingObjectSweeper sweeper = new(throwing, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, log);
+
+        await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Null(await _store.GetObjectAsync(organization, old.Id).ConfigureAwait(true));
+        Assert.Contains(log.Lines, static line => line.Contains("unfiled staff uploads", StringComparison.Ordinal) && line.Contains(nameof(InvalidOperationException), StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Lines, static line => line.Contains("SENTINEL", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sweep_StaffPassCancelled_IsNotSwallowed()
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord old = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        ThrowingStore throwing = new(_store, OrganizationId.NewVersion7(), new OperationCanceledException());
+        StoragePendingObjectSweeper sweeper = new(throwing, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => sweeper.SweepAsync(CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.NotNull(await _store.GetObjectAsync(organization, old.Id).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Sweep_IsOrganizationScoped_OrganizationBRowNeverDeletedByOrganizationAList()
     {
         OrganizationId organizationA = OrganizationId.NewVersion7();
@@ -146,7 +176,7 @@ public sealed class StoragePendingObjectSweeperTests
         Assert.NotNull(await _store.GetObjectAsync(organizationB, b.Id).ConfigureAwait(true));
     }
 
-    private sealed class ThrowingStore(Nx.Abstractions.Storage.IStorageObjectStore inner, OrganizationId failing)
+    private sealed class ThrowingStore(Nx.Abstractions.Storage.IStorageObjectStore inner, OrganizationId failing, Exception? staffFailure = null)
         : Nx.Abstractions.Storage.IStorageObjectStore
     {
         public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
@@ -176,7 +206,9 @@ public sealed class StoragePendingObjectSweeperTests
             => inner.DeleteExpiredPendingObjectsAsync(organizationId, objectIds, createdBeforeUtc, ct);
 
         public Task QueueAbandonedStaffUploadsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
-            => inner.QueueAbandonedStaffUploadsAsync(organizationId, createdBeforeUtc, nowUtc, limit, ct);
+            => staffFailure is null
+                ? inner.QueueAbandonedStaffUploadsAsync(organizationId, createdBeforeUtc, nowUtc, limit, ct)
+                : throw staffFailure;
 
         public Task<IReadOnlyList<PendingObjectRef>> ListAbandonedStaffDeletionsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
             => inner.ListAbandonedStaffDeletionsAsync(organizationId, limit, ct);
@@ -236,5 +268,19 @@ public sealed class StoragePendingObjectSweeperTests
 
         public Task RecordObjectDeletionFailuresAsync(OrganizationId organizationId, IReadOnlyList<ObjectDeletionRetry> retries, CancellationToken ct = default)
             => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
+    }
+
+    private sealed class LineLogger : ILogger
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => this.Lines.Add(formatter(state, exception) + exception);
     }
 }

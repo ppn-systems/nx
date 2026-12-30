@@ -38,7 +38,7 @@ public sealed partial class StaffFileWire
     [SerializeOrder(5)]
     public long CreatedAtUnixMs { get; set; }
 
-    /// <summary>Who added it; empty after that member's erasure.</summary>
+    /// <summary>Who added it; empty after that member's erasure, and for a caller without manage or reveal.</summary>
     [SerializeOrder(6)]
     public string UploaderName { get; set; } = string.Empty;
 
