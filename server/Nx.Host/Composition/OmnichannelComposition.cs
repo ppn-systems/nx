@@ -130,16 +130,50 @@ internal static class OmnichannelComposition
         return null;
     }
 
+    private static readonly Action<ILogger, Exception?> s_serverCountryMalformed = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2240, "ServerCountryMalformed"),
+        "NX_SERVER_COUNTRY is set but is not two letters: the server's country is unknown and no proxy is advised.");
+
+    private static readonly Action<ILogger, Exception?> s_serverCountryMissing = LoggerMessage.Define(
+        LogLevel.Information,
+        new EventId(2242, "ServerCountryMissing"),
+        "NX_SERVER_COUNTRY is not set: the server's country is unknown and no proxy is advised.");
+
+    /// <summary>
+    /// Reads the two letters of the server's country, in upper case. Returns an empty text, which means unknown, when the
+    /// value is absent or malformed, and logs that once, without the value.
+    /// </summary>
+    internal static string ResolveServerCountry(string? raw, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        string value = raw?.Trim() ?? string.Empty;
+        if (value.Length == 0)
+        {
+            s_serverCountryMissing(logger, null);
+            return string.Empty;
+        }
+
+        if (value.Length == 2 && char.IsAsciiLetter(value[0]) && char.IsAsciiLetter(value[1]))
+        {
+            return value.ToUpperInvariant();
+        }
+
+        s_serverCountryMalformed(logger, null);
+        return string.Empty;
+    }
+
     /// <summary>Creates the egress proxy service.</summary>
     internal static EgressProxyService CreateEgressProxyService(
         OmnichannelStores stores,
         IMemberDirectoryReader memberDirectory,
         IProxyCredentialProtector? protector,
-        TimeProvider time)
+        TimeProvider time,
+        string serverCountry)
     {
         ArgumentNullException.ThrowIfNull(stores);
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
-        return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time);
+        return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time, serverCountry);
     }
 
     /// <summary>Creates the omnichannel service facade and its injected collaborator graph from the store ports they use.</summary>

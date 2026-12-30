@@ -84,6 +84,12 @@ internal sealed class HostOptions
     public string? ChannelProxyKey { get; init; }
 
     /// <summary>
+    /// <c>NX_SERVER_COUNTRY</c> as set: the country the server stands in, given by the deploy or the operator. The Host
+    /// never looks it up.
+    /// </summary>
+    public string? ServerCountry { get; init; }
+
+    /// <summary>
     /// Exact browser origins (<c>scheme://host[:port]</c>) allowed to open a WebSocket upgrade, read from
     /// <c>NX_WS_ALLOWED_ORIGINS</c>. Empty means the origin check is disabled.
     /// </summary>
@@ -161,6 +167,7 @@ internal sealed class HostOptions
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             ChannelProxyKey = ReadOptional("NX_CHANNEL_PROXY_KEY"),
             StaffRecordKey = ReadOptional("NX_STAFF_RECORD_KEY"),
+            ServerCountry = ReadOptional("NX_SERVER_COUNTRY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
             Retention = RetentionOptions.FromEnvironment(),

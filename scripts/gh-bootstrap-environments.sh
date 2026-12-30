@@ -34,6 +34,7 @@ CATALOG=(
   "secret|CLOUDFLARE_ACCOUNT_ID|reserved"
   "variable|DEPLOY_PATH|required"
   "variable|DEPLOY_SSH_KNOWN_HOSTS|required"
+  "variable|NX_SERVER_COUNTRY|optional"
   "variable|NX_SIDECAR_PUBLIC_URL|optional"
   "variable|NX_S3_ENDPOINT|optional"
   "variable|NX_S3_PUBLIC_ENDPOINT|optional"

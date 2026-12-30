@@ -245,7 +245,7 @@
 0x4082 Nx.Contracts.Omnichannel.Conversations.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
 0x4083 Nx.Contracts.Omnichannel.Conversations.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:State:ConversationHistoryLoadState | 2:CommandId:Guid | 3:Messages:ChannelMessageWire[]
 0x4090 Nx.Contracts.Omnichannel.Proxies.C2S.ListEgressProxies | 
-0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean
+0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean | 3:ServerCountry:String
 0x4092 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy | 0:ProxyId:Guid | 1:Name:String | 2:Kind:EgressProxyKind | 3:Host:String | 4:Port:Int32 | 5:UserName:String | 6:Password:String | 7:RemoveCredentials:Boolean
 0x4093 Nx.Contracts.Omnichannel.Proxies.S2C.UpsertEgressProxyReply | 0:Status:OpStatus
 0x4094 Nx.Contracts.Omnichannel.Proxies.C2S.DeleteEgressProxy | 0:ProxyId:Guid
