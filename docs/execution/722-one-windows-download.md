@@ -53,8 +53,11 @@ Suspected; print the values in the CI log and use what they show:
 4. **Floor and wording are fixed:** the build number stands once in the installer code and once in the MSI, and a test compares them. Another floor is the owner's decision.
 5. **The x64 installer knows both places:** the setup folder in either Program Files, and the product code in either registry view. The search order in the app is unchanged: the installer beside the app first.
 6. **Changing editions takes three steps, and the refusal of 721 names them:** uninstall the installed edition, which also removes the new MSI and its installer; open the downloaded MSI again; install. So the refusing installer ends after its message: were it still open, its file would be deleted at the next restart, after the MSI had put it back. Uninstalling stays complete; do not teach it to spare the MSI.
-7. **One MSI also when a version is built again:** after the upload `publish` deletes `<App>-<version>-windows-x64.msi` of that version from the release, leaves it out of `SHA256SUMS.txt`, and warns when the release's text still names it. It touches no other version.
-8. `<App>-<version>-Install.exe` stays: installed apps download it. **The 32-bit installer stays off the release as a file of its own** (decision on issue #948): .NET loads `kernel32.dll` from the installer's folder before our code runs, so it may only stand where administrators alone can write. This MSI is its one way to a computer, and the release text and the document say so.
+7. **One MSI also when a version is built again:** after the upload `publish` deletes `<App>-<version>-windows-x64.msi` and `<App>-<version>-Install.exe` of that version from the release, leaves them out of `SHA256SUMS.txt`, and warns when the release's text still names one. It touches no other version.
+8. **The MSI is the only Windows file a person downloads (owner, 2026-12-30).** No `-Install.exe`, of either edition, goes on a release, and the manifest has no `win-x64-install` or `win-x86-install`. For the 32-bit edition this is also a matter of safety (issue #948): .NET loads `kernel32.dll` from the installer's folder before our code runs, so it may only stand where administrators alone can write.
+   - Installed apps keep updating: `DesktopAppUpdateService`, also in v0.1.1, takes the installer beside the app (the zip brings it), then the one in the setup folder, and downloads one only when both are missing. That download goes away with its code (`TryDownloadSetupExecutableAsync`, the `installer: true` case of `SelectWindowsArtifact`); instead the member reads, in the app's language, that the setup file is missing and to install again from the MSI. If that needs a string outside the declared paths, open a `blocked` issue.
+   - The zips stay: installer and app download them. The release text says they are not for people.
+   - Silent installation for IT staff: `msiexec /i <file> /qn`, then the placed `<Brand>-Install.exe --install --silent`; the document shows both lines.
 
 Rejected: a starter program in another language (a second toolchain); a WiX bundle (its own entry, cache and uninstall beside ours); 32-bit for everybody (it would move every existing installation).
 
@@ -85,11 +88,11 @@ Rejected: a starter program in another language (a second toolchain); a WiX bund
 
 ## Definition of done
 
-- [ ] A release of a version holds exactly one `.msi` per brand; `scripts/release.test.sh` pins the manifest keys, with `win-msi` and without `win-x64-msi`, and has the case of an existing release that holds the old MSI: it and its digest are gone, and the warning appears.
+- [ ] A release of a version holds exactly one `.msi` per brand; `scripts/release.test.sh` pins the manifest keys, with `win-msi` and without `win-x64-msi`, `win-x64-install` and `win-x86-install`, and has the case of an existing release that holds the old MSI and `-Install.exe`: they and their digests are gone, and the warning appears. No release file ends in `.exe`.
 - [ ] `MachineInstallerTests`: with the product code only in the 32-bit view, `Uninstall` is not called for that product during an install. The test fails when only one view is read.
 - [ ] A test covers builds 9600, 10240, 10586, 14392 (refused) and 14393, 17763, 22631 (accepted); another shows that uninstall is not refused, and that a refused update starts the app again.
 - [ ] A test fails when the build number in `Package.wxs` differs from the one in the installer.
-- [ ] `DesktopAppUpdateServiceTests`: the setup in the other Program Files is found when none lies beside the app.
+- [ ] `DesktopAppUpdateServiceTests`: the setup in the other Program Files is found when none lies beside the app; with none anywhere the update fails with the new message and downloads no program.
 - [ ] `windows-installer` on the PR is green, its log shows every item of task 5, and the picture of the refusal is in the artifact. The PR body links the run.
 - [ ] Every Verification command ends with 0 warnings and 0 errors.
 
@@ -109,7 +112,7 @@ State this in the PR and the document:
 
 - The choice on a real 32-bit Windows and on Windows 10 on ARM rests on Microsoft's description of `VersionNT64`; the runner is 64-bit.
 - The refusal is shown on a new Windows with a changed number, not on Windows 7 or 8.1. Windows Installer 5.0 is part of Windows 7; older systems show words of their own.
-- Someone who starts `Install.exe` or the zip on Windows 7 or 8.1, or an x64 file on a 32-bit Windows, still sees an error of Windows, because no code of ours runs. The release text therefore names the MSI only.
+- Someone who starts an earlier `Install.exe` or the zip on Windows 7 or 8.1, or an x64 file on a 32-bit Windows, still sees an error of Windows, because no code of ours runs. The release text therefore names the MSI only.
 - Windows 10 on ARM is not promised: .NET does not list it.
 
 ## Out of scope
