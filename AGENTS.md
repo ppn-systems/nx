@@ -39,7 +39,7 @@ dotnet test <path/to/tests.csproj> -c Release --no-build --verbosity minimal
 
 - Integration tests (`Category=Integration`) need Docker and fail without it; they do not skip. Without Docker add `--filter "Category!=Integration"` and say so in the PR.
 - After any code change also run `tests/architecture/Nx.Architecture.Tests`. Most repository rules fail there, and its error messages name the remedy.
-- CI is green when the single check `CI gate` is green. A PR that touches only `docs/`, `.agents/` or `*.md` runs no build and no test, yet `NamingTests` scans every text file: the word Organization is never shortened, anywhere. Run that test yourself for such a PR.
+- CI is green when the single check `CI gate` is green. A PR that touches only `docs/` (no file that a project embeds), `.agents/` or `*.md` runs no build and no test, yet `NamingTests` scans every text file: the word Organization is never shortened, anywhere. Run that test yourself for such a PR.
 
 ## Before you report work as done
 
