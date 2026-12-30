@@ -1907,6 +1907,11 @@ async function catalogFlow(page, context, base) {
     await page.waitForSelector('#members-table');
 }
 
+// A step without a pipeline belongs to the organization's first one.
+const OF_FIRST_PIPELINE = `(s.pipeline_id IS NULL OR s.pipeline_id IN
+    (SELECT p.id FROM omni_deal_pipeline p WHERE p.organization_id = s.organization_id AND p.is_first))`;
+const SECOND_PIPELINE = 'Chăm sóc lại';
+
 // The steps of a deal (prompt 681): every organization starts with three.
 async function dealStagesFlow(page, context, pg, base) {
     const dir = process.env.NX_SMOKE_SHOTS;
@@ -2007,7 +2012,7 @@ async function dealStagesFlow(page, context, pg, base) {
         INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, opened_at, changed_at)
         SELECT c.organization_id, gen_random_uuid(), c.id, s.id, a.id, now(), now()
         FROM c
-        JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = 'Hẹn gặp'
+        JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = 'Hẹn gặp' AND ${OF_FIRST_PIPELINE}
         JOIN omni_channel_account a ON a.organization_id = c.organization_id AND a.external_account_uid = 'deal-smoke'`);
     await row('Hẹn gặp').locator('.act-archive').click();
     await page.click('#stage-archive-confirm');
@@ -2031,7 +2036,7 @@ async function dealStagesFlow(page, context, pg, base) {
 
 // The CRM on the web (prompt 701). The portal writes no customer, so they are written through the database.
 const CRM_PHONE = '0912345123';
-const CRM_SECRETS = ['Zyx', CRM_PHONE, 'zyx-note', 'zyx-need', '0900000001', '0900000777', 'zyx.hand@example.com'];
+const CRM_SECRETS = ['Zyx', CRM_PHONE, 'zyx-note', 'zyx-need', '0900000001', '0900000777', 'zyx.hand@example.com', 'Chăm sóc lại'];
 
 function seedCustomers(pg) {
     insertAccount(pg, 'Trang CRM', 'crm-smoke', 1);
@@ -2039,7 +2044,8 @@ function seedCustomers(pg) {
         WITH o AS (SELECT m.organization_id, m.id AS member_id, a.id AS account_id
                    FROM member m JOIN omni_channel_account a ON a.organization_id = m.organization_id AND a.external_account_uid = 'crm-smoke'
                    WHERE m.email_normalized = '${OWNER_EMAIL}'),
-             v(name, step, note, hours) AS (VALUES ('Zyx Lan', 'Mới', 'zyx-note gọi lại', -2), ('Zyx Minh', 'Tư vấn', '', 30), ('Zyx Nam', 'Báo giá', '', NULL::int)),
+             v(name, step, note, hours) AS (VALUES ('Zyx Lan', 'Mới', 'zyx-note gọi lại', -2), ('Zyx Minh', 'Tư vấn', '', 30), ('Zyx Nam', 'Báo giá', '', NULL::int),
+                                           ('Zyx Sang', 'Báo giá', '', 5), ('Zyx Tú', 'Báo giá', '', NULL::int)),
              c AS (INSERT INTO omni_contact (organization_id, id, display_name, phone)
                    SELECT o.organization_id, gen_random_uuid(), v.name, '${CRM_PHONE}' FROM o, v
                    RETURNING organization_id, id, display_name),
@@ -2049,7 +2055,7 @@ function seedCustomers(pg) {
              d AS (INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, need, amount, opened_at, changed_at)
                    SELECT c.organization_id, gen_random_uuid(), c.id, s.id, o.account_id, 'zyx-need', 1500000, now(), now()
                    FROM c JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
-                   JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = v.step AND NOT s.archived)
+                   JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = v.step AND NOT s.archived AND ${OF_FIRST_PIPELINE})
         INSERT INTO omni_follow_up (organization_id, id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at)
         SELECT c.organization_id, gen_random_uuid(), c.id, t.id, 2, v.note, now() + make_interval(hours => v.hours), o.member_id, o.member_id, now()
         FROM c JOIN t ON t.contact_id = c.id JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
@@ -2081,6 +2087,9 @@ function removeCustomers(pg) {
         DELETE FROM omni_conversation WHERE provider_thread_id LIKE 'crm-%';
         DELETE FROM omni_contact WHERE display_name LIKE 'Zyx %';
         DELETE FROM omni_channel_account WHERE external_account_uid = 'crm-smoke';
+        DELETE FROM omni_deal_pipeline_member;
+        DELETE FROM omni_deal_stage WHERE pipeline_id IN (SELECT id FROM omni_deal_pipeline WHERE NOT is_first);
+        DELETE FROM omni_deal_pipeline WHERE NOT is_first;
         DELETE FROM device_session WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
         DELETE FROM member_privacy_ack WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
         DELETE FROM local_data_key_share WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
@@ -2144,7 +2153,7 @@ function seedBook(pg) {
         SELECT c.organization_id, gen_random_uuid(), c.id, s.id, o.account_id, 1, now() - interval '40 days', now(), now() - make_interval(days => v.n::int)
         FROM c JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
         CROSS JOIN LATERAL generate_series(1, CASE WHEN v.n % 4 = 1 THEN 2 ELSE 1 END)
-        JOIN LATERAL (SELECT id FROM omni_deal_stage WHERE organization_id = c.organization_id AND NOT archived ORDER BY sort_order LIMIT 1) s ON true
+        JOIN LATERAL (SELECT s.id FROM omni_deal_stage s WHERE s.organization_id = c.organization_id AND NOT s.archived AND ${OF_FIRST_PIPELINE} ORDER BY s.sort_order LIMIT 1) s ON true
         WHERE v.n % 4 IN (1, 2)`);
 }
 
@@ -2371,9 +2380,163 @@ async function crmShots(browser, base, watch) {
             await page.goto(`${base}/tasks`);
             await page.waitForSelector('.task-list', { timeout: 60000 });
             await shoot('tasks');
+            await page.goto(`${base}/deal-stages`);
+            await page.waitForSelector('#pipelines-table tbody tr', { timeout: 60000 });
+            await shoot('pipelines');
+            await page.locator(`#pipelines-table tbody tr:has-text("${SECOND_PIPELINE}") .act-pipeline-edit`).click();
+            await page.check('#pipeline-members');
+            await page.click('#pipeline-member');
+            await page.locator('.person-results button').first().click();
+            await page.locator('#pipeline-chosen li').first().waitFor({ timeout: 15000 });
+            await shoot('pipeline-members');
+            await page.click('#pipeline-cancel');
+            await closed(page);
+            await page.goto(`${base}/customers`);
+            await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 60000 });
+            const advise = page.locator('.board-steps button:has-text("Tư vấn")');
+            if (await advise.isVisible()) { await advise.click(); }
+            const open = page.locator('#crm-board .crm-card:has(.crm-card__name:text-is("Zyx Lan"))');
+            await openRowMenu(open);
+            await open.locator('.act-won').click();
+            await page.waitForSelector('#close-amount');
+            await shoot('closing');
+            await page.click('#close-cancel');
+            await closed(page);
+            if (width === 360) {
+                await page.click('#crm-chip-Lost');
+                await shoot('board-closed');
+            }
             await context.close();
         }
     }
+}
+
+// Several pipelines (prompt 711): a second one is made, given out, made the default and given back, and deals move and
+// close from the board. The database says what the server holds.
+async function pipelineFlow(page, pg) {
+    const read = sql => psqlScalar(pg, 'nx_admin_smoke', sql);
+    const settled = async (sql, want) => {
+        for (let attempt = 0; attempt < 75 && read(sql) !== want; attempt++) { await sleep(200); }
+        return read(sql);
+    };
+    const second = `FROM omni_deal_pipeline WHERE name = '${SECOND_PIPELINE}'`;
+    const row = name => page.locator(`#pipelines-table tbody tr:has(td.pipeline-name a:text-is("${name}"))`);
+    const card = name => page.locator(`#crm-board .crm-card:has(.crm-card__name:text-is("${name}"))`);
+    const closing = outcome => page.locator(`#crm-board .board__col[data-outcome="${outcome}"]`);
+    const dealOf = (name, what) => `SELECT ${what} FROM omni_deal d JOIN omni_contact c
+        ON c.organization_id = d.organization_id AND c.id = d.contact_id WHERE c.display_name = '${name}'`;
+    const pipelineOf = name => dealOf(name, `(SELECT p.name FROM omni_deal_stage s JOIN omni_deal_pipeline p
+        ON p.organization_id = s.organization_id AND (s.pipeline_id = p.id OR (s.pipeline_id IS NULL AND p.is_first))
+        WHERE s.organization_id = d.organization_id AND s.id = d.stage_id)`);
+
+    await page.click('nav a[href="deal-stages"]');
+    await row('Bán hàng').waitFor({ timeout: 30000 });
+    await page.click('#pipelines-new');
+    await page.fill('#pipeline-name', SECOND_PIPELINE);
+    await page.click('#pipeline-save');
+    await closed(page);
+    await page.waitForSelector(`#stages-of:has-text("${SECOND_PIPELINE}")`, { timeout: 30000 });
+    check('a second pipeline is made and opened at once', page.url().includes('deal-stages?pipeline='), page.url());
+    await page.click('#deal-stages-new');
+    await page.fill('#stage-name', 'Gọi lại');
+    await page.click('#stage-save');
+    await closed(page);
+    await page.locator('#deal-stages-table td.stage-name:text-is("Gọi lại")').waitFor({ timeout: 15000 });
+    check('a step is added to the chosen pipeline, not the first', read(`SELECT p.name FROM omni_deal_stage s JOIN omni_deal_pipeline p
+        ON p.organization_id = s.organization_id AND p.id = s.pipeline_id WHERE s.name = 'Gọi lại'`) === SECOND_PIPELINE);
+
+    await row(SECOND_PIPELINE).locator('.act-pipeline-edit').click();
+    await page.check('#pipeline-members');
+    await page.click('#pipeline-member');
+    await page.locator('.person-results button').first().click();
+    await page.locator('#pipeline-chosen li').first().waitFor({ timeout: 15000 });
+    await page.click('#pipeline-save');
+    await closed(page);
+    const members = 'SELECT count(*) FROM omni_deal_pipeline_member';
+    check('a pipeline is given to one chosen member', await settled(members, '1') === '1'
+        && read(`SELECT for_everybody ${second}`) === 'f');
+    await row(SECOND_PIPELINE).locator('.act-pipeline-edit').click();
+    await page.check('#pipeline-everybody');
+    await page.click('#pipeline-save');
+    await closed(page);
+    check('and then to everybody', await settled(`SELECT for_everybody ${second}`, 't') === 't');
+
+    await row(SECOND_PIPELINE).locator('.act-pipeline-default').click();
+    check('it becomes the default', await settled(`SELECT is_default ${second}`, 't') === 't');
+    await row('Bán hàng').locator('.act-pipeline-default').click();
+    check('and gives the default back', await settled(`SELECT is_default ${second}`, 'f') === 'f'
+        && read("SELECT name FROM omni_deal_pipeline WHERE is_default") === 'Bán hàng');
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    check('at 360 px the pipelines page does not scroll sideways',
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.click('nav a[href="customers"]');
+    await card('Zyx Minh').waitFor({ timeout: 30000 });
+    await openRowMenu(card('Zyx Minh'));
+    await card('Zyx Minh').locator('.act-move-pipeline').click();
+    await page.click('#move-pipeline-confirm');
+    await closed(page);
+    await card('Zyx Minh').waitFor({ state: 'detached', timeout: 15000 });
+    check('a customer moves to the second pipeline by the card', await settled(pipelineOf('Zyx Minh'), SECOND_PIPELINE) === SECOND_PIPELINE);
+
+    // Its task is listed beside those of the first pipeline, and finished there.
+    await page.click('.strip a[href="tasks"]');
+    const task = page.locator('.task-row:has(.task-row__name:text-is("Zyx Minh"))');
+    await task.locator('.act-done').click({ timeout: 30000 });
+    await task.waitFor({ state: 'detached', timeout: 15000 });
+    check('the task of a customer of the second pipeline is finished on the tasks page', true);
+
+    // Wide enough for the five columns side by side: a drag does not scroll the board.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.click('nav a[href="customers"]');
+    await card('Zyx Sang').waitFor({ timeout: 30000 });
+    await card('Zyx Sang').dragTo(closing('Won'));
+    await page.waitForSelector('#close-amount', { timeout: 15000 });
+    await page.click('#close-cancel');
+    await closed(page);
+    await sleep(1000);
+    check('a drop on "Có đơn" that is cancelled writes nothing', read(dealOf('Zyx Sang', 'd.outcome')) === '0'
+        && (await card('Zyx Sang').count()) === 1);
+    await card('Zyx Sang').dragTo(closing('Won'));
+    await page.fill('#close-amount', '1700000');
+    await page.click('#close-confirm');
+    await closed(page);
+    await closing('Won').locator('.crm-card__name:text-is("Zyx Sang")').waitFor({ timeout: 15000 });
+    check('"Có đơn" keeps the outcome and the amount', read(dealOf('Zyx Sang', "d.outcome || ' ' || d.amount")) === '1 1700000');
+
+    await card('Zyx Tú').dragTo(closing('Lost'));
+    await page.waitForSelector('#close-reason-Price', { timeout: 15000 });
+    await page.click('#close-cancel');
+    await closed(page);
+    await sleep(1000);
+    check('a drop on "Không mua" that is cancelled writes nothing', read(dealOf('Zyx Tú', 'd.outcome')) === '0');
+    await card('Zyx Tú').dragTo(closing('Lost'));
+    await page.check('#close-reason-Price');
+    await page.click('#close-confirm');
+    await closed(page);
+    await closing('Lost').locator('.crm-card__name:text-is("Zyx Tú")').waitFor({ timeout: 15000 });
+    check('"Không mua" keeps the outcome and the reason', read(dealOf('Zyx Tú', "d.outcome || ' ' || d.lost_reason")) === '2 1');
+    await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+// After the pictures: the second pipeline is archived, and its open deal moves.
+async function archivePipelineFlow(page, pg) {
+    const read = sql => psqlScalar(pg, 'nx_admin_smoke', sql);
+    await page.click('nav a[href="deal-stages"]');
+    await page.locator(`#pipelines-table tbody tr:has(td.pipeline-name a:text-is("${SECOND_PIPELINE}")) .act-pipeline-archive`).click({ timeout: 30000 });
+    await page.click('#pipeline-archive-confirm');
+    await page.waitForSelector('#pipeline-move-to', { timeout: 15000 });
+    check('a pipeline with an open deal asks where to move it', read(`SELECT archived FROM omni_deal_pipeline WHERE name = '${SECOND_PIPELINE}'`) === 'f');
+    await page.selectOption('#pipeline-move-to', { label: 'Bán hàng' });
+    await page.selectOption('#pipeline-move-step', { label: 'Tư vấn' });
+    await page.click('#pipeline-archive-confirm');
+    await closed(page);
+    await page.locator(`#pipelines-archived-table tbody tr:has-text("${SECOND_PIPELINE}")`).waitFor({ timeout: 15000 });
+    check('it is archived and the deal stands on the chosen step', read(`SELECT s.name FROM omni_deal d
+        JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id
+        JOIN omni_contact c ON c.organization_id = d.organization_id AND c.id = d.contact_id WHERE c.display_name = 'Zyx Minh'`) === 'Tư vấn');
 }
 
 async function crmFlow(browser, page, pg, base, watch) {
@@ -2392,7 +2555,7 @@ async function crmFlow(browser, page, pg, base, watch) {
 
     await page.click('nav a[href="customers"]');
     await column('Mới').locator('.crm-card').waitFor({ timeout: 30000 });
-    check('the board has a column for each step in use', (await page.locator('#crm-board .board__col').count()) === 3);
+    check('the board has a column for each step in use and the two outcomes', (await page.locator('#crm-board .board__col').count()) === 5);
     check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
         && !(await page.locator('#crm-board').innerText()).includes(CRM_PHONE));
 
@@ -2443,6 +2606,8 @@ async function crmFlow(browser, page, pg, base, watch) {
     await taskRow.waitFor({ state: 'detached', timeout: 15000 });
     check('a task is finished from the list of tasks', openTasks('Zyx Lan') === '0');
 
+    await pipelineFlow(page, pg);
+
     await page.setViewportSize({ width: 360, height: 800 });
     await page.click('nav a[href="customers"]');
     await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
@@ -2486,13 +2651,16 @@ async function crmFlow(browser, page, pg, base, watch) {
     const offered = await reader.locator('.areas a, .strip a').evaluateAll(links => links.map(a => a.getAttribute('href')));
     check('a member who only reads conversations is offered the CRM pages only',
         offered.join() === ['customers', 'customers', 'tasks'].join(), offered.join());
-    check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move').count()) === 0);
+    check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move, #crm-board .act-won').count()) === 0);
+    check('a reader chooses a pipeline and sees both closing columns', (await reader.locator('#crm-pipeline').count()) === 1
+        && (await reader.locator('#crm-board .board__col--closed').count()) === 2);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });
     check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount), main select').count()) === 0);
     check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
     await context.close();
 
+    await archivePipelineFlow(page, pg);
     removeCustomers(pg);
     await page.click('nav a[href="members"]');
     await page.waitForSelector('#members-table');
