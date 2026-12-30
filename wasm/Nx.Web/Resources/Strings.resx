@@ -528,7 +528,6 @@
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Đã tạo tài khoản.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Trực nhận khách</value></data>
-  <data name="Availability_NowOnly" xml:space="preserve"><value>Đây là tình trạng ngay lúc này, không phải lịch trực theo giờ hay theo ngày.</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Cập nhật</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>người có thể nhận khách mới ngay bây giờ</value></data>
   <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} người trong số đó đang trực tuyến. Số liệu lúc {1}.</value></data>
@@ -648,14 +647,14 @@
   <data name="Routing_Title" xml:space="preserve"><value>Phân chia hội thoại</value></data>
   <data name="Routing_Back" xml:space="preserve"><value>Về danh sách kênh</value></data>
   <data name="Routing_Mode" xml:space="preserve"><value>Cách chia hội thoại mới</value></data>
-  <data name="Routing_Mode_Manual" xml:space="preserve"><value>Thủ công</value></data>
-  <data name="Routing_Mode_Manual_Help" xml:space="preserve"><value>Quản lý tự giao từng hội thoại.</value></data>
-  <data name="Routing_Mode_SelfClaim" xml:space="preserve"><value>Nhân viên tự nhận</value></data>
-  <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Hội thoại chờ trong hàng đợi, nhân viên trong danh sách tự nhận.</value></data>
-  <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Chia đều xoay vòng</value></data>
-  <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Lần lượt giao cho từng người trong danh sách, theo trọng số.</value></data>
-  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>Chia cho người đang ít việc nhất (ít hội thoại chưa trả lời)</value></data>
-  <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Giao cho người đang có ít hội thoại chưa trả lời nhất.</value></data>
+  <data name="Routing_Mode_Manual" xml:space="preserve"><value>Tự giao tay</value></data>
+  <data name="Routing_Mode_Manual_Help" xml:space="preserve"><value>Quản lý giao từng khách cho nhân viên.</value></data>
+  <data name="Routing_Mode_SelfClaim" xml:space="preserve"><value>Ai nhận trước thì giữ</value></data>
+  <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Khách mới chờ sẵn, nhân viên nào nhận trước thì phụ trách.</value></data>
+  <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Lần lượt từng người</value></data>
+  <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Mỗi khách mới giao cho người kế tiếp trong danh sách.</value></data>
+  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>Người đang ít việc nhất</value></data>
+  <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Giao cho người đang có ít khách chờ trả lời nhất.</value></data>
   <data name="Routing_OnlinePolicy" xml:space="preserve"><value>Nhân viên đang trực tuyến</value></data>
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Bỏ qua trạng thái trực tuyến</value></data>
   <data name="Routing_Online_OnlineOnly" xml:space="preserve"><value>Chỉ giao cho người đang trực tuyến</value></data>
@@ -667,7 +666,7 @@
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>Từ 0 đến 10000; 0 là không giới hạn.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Danh sách nhân viên nhận hội thoại</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Thành viên</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Trọng số (1–100)</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Nhận nhiều hơn (1–100)</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>Chưa có nhân viên nào trong danh sách.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Chuyển lên</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Chuyển xuống</value></data>
@@ -687,7 +686,7 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>Tài khoản kênh này không còn tồn tại.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>Số hội thoại chưa trả lời tối đa phải từ 0 đến 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>Danh sách có tối đa 200 nhân viên.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>Trọng số phải từ 1 đến 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>Số “Nhận nhiều hơn” phải từ 1 đến 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>Một thành viên chỉ xuất hiện một lần trong danh sách.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Đã lưu cấu hình chia hội thoại.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
@@ -695,8 +694,8 @@
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>Bạn đã quét bằng một tài khoản Zalo khác với tài khoản cần đăng nhập lại. Hãy dùng đúng tài khoản và thử lại.</value></data>
   <data name="Channels_Manager_None" xml:space="preserve"><value>Chưa có người quản lý</value></data>
   <data name="Channels_Manager_Unknown" xml:space="preserve"><value>Nhân viên không còn hoạt động</value></data>
-  <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Chỉ định</value></data>
-  <data name="Channels_Manager_Change" xml:space="preserve"><value>Đổi</value></data>
+  <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Chỉ định người quản lý</value></data>
+  <data name="Channels_Manager_Change" xml:space="preserve"><value>Đổi người quản lý</value></data>
   <data name="Channels_Manager_Title" xml:space="preserve"><value>Người quản lý — {0}</value></data>
   <data name="Channels_Manager_Help" xml:space="preserve"><value>Người này được phân lại hội thoại của tài khoản này cho nhân viên khác. Mọi người có quyền xem vẫn thấy toàn bộ hội thoại.</value></data>
   <data name="Channels_Manager_Search" xml:space="preserve"><value>Tìm nhân viên</value></data>
@@ -731,32 +730,32 @@
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Đã chỉ định người quản lý</value></data>
   <data name="Channels_AddFacebook" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
   <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
-  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>Cập nhật token “{0}”</value></data>
-  <data name="Channels_Fb_Help" xml:space="preserve"><value>Dán token truy cập Trang dài hạn lấy từ công cụ token của Meta. Token được lưu mã hóa trên máy chủ và không bao giờ hiển thị lại.</value></data>
+  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>Mã truy cập mới cho “{0}”</value></data>
+  <data name="Channels_Fb_Help" xml:space="preserve"><value>Lấy mã truy cập Trang dài hạn trong công cụ dành cho nhà phát triển của Meta. Mã được lưu mã hóa trên máy chủ và không bao giờ hiển thị lại.</value></data>
   <data name="Channels_Fb_PageId" xml:space="preserve"><value>ID Trang</value></data>
   <data name="Channels_Fb_PageId_Help" xml:space="preserve"><value>Chỉ gồm chữ số, ví dụ 123456789012345.</value></data>
   <data name="Channels_Fb_Name" xml:space="preserve"><value>Tên hiển thị</value></data>
-  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>Tên dùng trong Nx. Để trống khi cập nhật token để giữ tên hiện tại.</value></data>
-  <data name="Channels_Fb_Token" xml:space="preserve"><value>Token truy cập Trang</value></data>
-  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx chỉ kiểm tra định dạng; Facebook sẽ từ chối token sai khi gửi tin đầu tiên.</value></data>
+  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>Tên dùng trong Nx. Khi đổi mã, để trống để giữ tên hiện tại.</value></data>
+  <data name="Channels_Fb_Token" xml:space="preserve"><value>Mã truy cập Trang</value></data>
+  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx chỉ kiểm tra cách viết; Facebook sẽ từ chối mã sai khi gửi tin đầu tiên.</value></data>
   <data name="Channels_Fb_Submit" xml:space="preserve"><value>Lưu</value></data>
   <data name="Channels_Fb_Connected" xml:space="preserve"><value>Đã kết nối Trang Facebook.</value></data>
-  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Đã cập nhật token Trang.</value></data>
-  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Cập nhật token</value></data>
-  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Dán token Trang mới để nhận lại tin nhắn.</value></data>
-  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>Vì lý do bảo mật, hãy dán lại token rồi thử lại.</value></data>
-  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>Token đã lưu sẽ bị xóa; muốn kết nối lại cần token mới.</value></data>
+  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Đã cập nhật mã truy cập Trang.</value></data>
+  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Dán mã truy cập mới</value></data>
+  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Dán mã truy cập Trang mới để nhận lại tin nhắn.</value></data>
+  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>Vì lý do bảo mật, hãy dán lại mã rồi thử lại.</value></data>
+  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>Mã đã lưu sẽ bị xóa; muốn kết nối lại cần mã mới.</value></data>
   <data name="Channels_Fb_Err_PageId" xml:space="preserve"><value>ID Trang phải gồm 1–32 chữ số.</value></data>
   <data name="Channels_Fb_Err_Name" xml:space="preserve"><value>Tên hiển thị phải dài 1–100 ký tự và không chứa ký tự điều khiển.</value></data>
-  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>Token chỉ gồm chữ, số và các ký tự . _ ~ - (tối đa 512 ký tự).</value></data>
-  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>Token hoặc ID Trang không hợp lệ. Kiểm tra lại định dạng.</value></data>
+  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>Mã truy cập chỉ gồm chữ, số và các ký tự . _ ~ - (tối đa 512 ký tự).</value></data>
+  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>Mã truy cập hoặc ID Trang không đúng. Kiểm tra lại.</value></data>
   <data name="Channels_Fb_Err_Conflict" xml:space="preserve"><value>Trang này đã được kết nối ở nơi khác.</value></data>
-  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>Máy chủ chưa được cấu hình khóa mã hóa token nên chưa thể kết nối Trang. Liên hệ quản trị hệ thống.</value></data>
+  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>Máy chủ chưa được cài để lưu mã truy cập nên chưa kết nối được Trang. Hãy báo người quản trị máy chủ.</value></data>
   <data name="Channels_Fb_Err_NoPermission" xml:space="preserve"><value>Bạn không có quyền quản lý tài khoản kênh.</value></data>
   <data name="Channels_Fb_Err_NotFound" xml:space="preserve"><value>Không tìm thấy tài khoản kênh này.</value></data>
-  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook từ chối token. Dán token Trang mới.</value></data>
-  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>Chưa có token Trang. Dán token Trang mới.</value></data>
-  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>Không đọc được token Trang đã lưu. Dán token Trang mới.</value></data>
+  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook từ chối mã truy cập. Dán mã truy cập Trang mới.</value></data>
+  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>Chưa có mã truy cập Trang. Dán mã mới.</value></data>
+  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>Không đọc được mã truy cập Trang đã lưu. Dán mã mới.</value></data>
   <data name="Nav_Units" xml:space="preserve"><value>Nhóm nhân viên</value></data>
   <data name="Units_New" xml:space="preserve"><value>Thêm nhóm</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>Thêm nhóm</value></data>
@@ -996,25 +995,18 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Đã lưu thẻ; thẻ này đang được lưu trữ</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Đã lưu trữ thẻ</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Đã đưa thẻ vào dùng lại</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Câu trả lời soạn sẵn cho cả đội. Câu riêng của từng người không hiện ở đây.</value></data>
-  <data name="QuickReplies_Count" xml:space="preserve"><value>Có {0}/{1} câu dùng chung.</value></data>
+  <data name="QuickReplies_Intro" xml:space="preserve"><value>Câu trả lời soạn sẵn cho cả đội ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>Thêm câu trả lời</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Sửa câu trả lời</value></data>
-  <data name="QuickReplies_Search" xml:space="preserve"><value>Tìm theo lệnh tắt, tiêu đề hoặc nội dung</value></data>
+  <data name="QuickReplies_Search" xml:space="preserve"><value>Tìm theo gõ tắt, tiêu đề hoặc nội dung</value></data>
   <data name="QuickReplies_Empty" xml:space="preserve"><value>Chưa có câu trả lời dùng chung</value></data>
   <data name="QuickReplies_NoMatch" xml:space="preserve"><value>Không có câu nào khớp</value></data>
-  <data name="QuickReplies_Shortcut" xml:space="preserve"><value>Lệnh tắt</value></data>
+  <data name="QuickReplies_Shortcut" xml:space="preserve"><value>Gõ tắt</value></data>
   <data name="QuickReplies_Shortcut_Help" xml:space="preserve"><value>Từ 1 đến 32 ký tự: chữ không dấu, số, dấu _ hoặc -. Ví dụ: hocphi</value></data>
   <data name="QuickReplies_Name" xml:space="preserve"><value>Tiêu đề</value></data>
   <data name="QuickReplies_Name_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
   <data name="QuickReplies_Body" xml:space="preserve"><value>Nội dung</value></data>
-  <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
-  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>Có thể chèn các chỗ trống dưới đây; trong dấu {{ }} chỉ dùng được đúng các tên này. Hãy đọc lại nội dung trước khi gửi.</value></data>
   <data name="QuickReplies_Placeholders_Filled" xml:space="preserve"><value>Khi nhân viên chèn câu trả lời vào một cuộc trò chuyện, ứng dụng tự điền các chỗ trống. Chỗ nào chưa có tên để điền thì vẫn để nguyên, và tin trả lời khách còn chỗ trống sẽ không gửi được (ghi chú nội bộ thì không kiểm tra).</value></data>
-  <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>tên đầy đủ của khách</value></data>
-  <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>tên gọi của khách (chữ cuối trong họ tên)</value></data>
-  <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>tên nhân viên đang gửi</value></data>
-  <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>tên tài khoản kênh đang dùng để nhắn</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Xem trước</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} tệp đính kèm</value></data>
   <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>Câu này có {0} tệp đính kèm; khi bạn sửa ở đây, các tệp được giữ nguyên. Hiện chưa thêm được tệp ở đây hay trong ứng dụng, và ứng dụng không gửi kèm các tệp này.</value></data>
@@ -1027,17 +1019,17 @@
   <data name="QuickReplies_KeepAsNew" xml:space="preserve"><value>Lưu thành câu mới</value></data>
   <data name="QuickReplies_DeleteConfirm" xml:space="preserve"><value>Xóa câu “{0}”? Không lấy lại được.</value></data>
   <data name="QuickReplies_DeleteChanged" xml:space="preserve"><value>Người khác vừa sửa câu này. Hãy xem lại trước khi xóa.</value></data>
-  <data name="QuickReplies_Error_Shortcut" xml:space="preserve"><value>Lệnh tắt phải có 1 đến 32 ký tự: chữ không dấu, số, _ hoặc -.</value></data>
+  <data name="QuickReplies_Error_Shortcut" xml:space="preserve"><value>Gõ tắt phải có 1 đến 32 ký tự: chữ không dấu, số, _ hoặc -.</value></data>
   <data name="QuickReplies_Error_Title" xml:space="preserve"><value>Tiêu đề phải có từ 1 đến 80 ký tự.</value></data>
   <data name="QuickReplies_Error_Body" xml:space="preserve"><value>Hãy nhập nội dung, tối đa 4000 ký tự.</value></data>
-  <data name="QuickReplies_Error_Placeholder" xml:space="preserve"><value>Trong dấu {{ }} có tên không được hỗ trợ.</value></data>
-  <data name="QuickReplies_Error_Duplicate" xml:space="preserve"><value>Lệnh tắt này đã dùng cho một câu khác.</value></data>
+  <data name="QuickReplies_Error_Placeholder" xml:space="preserve"><value>Nội dung có một chỗ trống không dùng được. Hãy chèn bằng các nút bên dưới.</value></data>
+  <data name="QuickReplies_Error_Duplicate" xml:space="preserve"><value>Gõ tắt này đã dùng cho một câu khác.</value></data>
   <data name="QuickReplies_Error_Limit" xml:space="preserve"><value>Đã đủ 500 câu dùng chung. Hãy xóa bớt trước.</value></data>
-  <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận. Kiểm tra lệnh tắt, tiêu đề (tối đa 80), nội dung (tối đa 4000) và giới hạn 500 câu dùng chung.</value></data>
+  <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận. Kiểm tra gõ tắt, tiêu đề (tối đa 80), nội dung (tối đa 4000) và giới hạn 500 câu dùng chung.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Đã lưu câu trả lời</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Đã xóa câu trả lời</value></data>
   <data name="Nav_Rooms" xml:space="preserve"><value>Nhóm chat</value></data>
-  <data name="Rooms_Intro" xml:space="preserve"><value>Quản lý các nhóm của trường: trưởng nhóm, thành viên, đóng nhóm không còn dùng. Trang này không xem được tin nhắn và không có tin nhắn riêng.</value></data>
+  <data name="Rooms_Intro" xml:space="preserve"><value>Quản lý trưởng nhóm và thành viên; trang này không xem được tin nhắn.</value></data>
   <data name="Rooms_Back" xml:space="preserve"><value>Về danh sách</value></data>
   <data name="Rooms_Search" xml:space="preserve"><value>Tìm theo tên nhóm</value></data>
   <data name="Rooms_Find" xml:space="preserve"><value>Tìm</value></data>
@@ -1160,7 +1152,7 @@
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Không thực hiện được: tổ chức phải còn ít nhất một chủ sở hữu.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Vai trò vừa được người khác thay đổi</value></data>
   <data name="Nav_Proxies" xml:space="preserve"><value>Proxy</value></data>
-  <data name="Proxy_Intro" xml:space="preserve"><value>Proxy là máy trung gian bạn đã mua để tài khoản nhắn tin đi ra bằng địa chỉ khác. Không bắt buộc. Thêm proxy ở đây, rồi chọn nó cho từng tài khoản ở trang Tài khoản kênh.</value></data>
+  <data name="Proxy_Intro" xml:space="preserve"><value>Không bắt buộc: thêm proxy bạn đã mua, rồi chọn nó cho từng tài khoản kênh.</value></data>
   <data name="Proxy_New" xml:space="preserve"><value>Thêm proxy</value></data>
   <data name="Proxy_EditTitle" xml:space="preserve"><value>Sửa proxy</value></data>
   <data name="Proxy_Empty" xml:space="preserve"><value>Chưa có proxy nào</value></data>
@@ -1200,7 +1192,7 @@
   <data name="Proxy_Error_Port" xml:space="preserve"><value>Cổng là số từ 1 đến 65535.</value></data>
   <data name="Proxy_Error_Credentials" xml:space="preserve"><value>Cần cả tên đăng nhập và mật khẩu, mỗi ô tối đa 255 ký tự. Với HTTP, tên đăng nhập không được có dấu hai chấm.</value></data>
   <data name="Proxy_Error_Retype" xml:space="preserve"><value>Hãy nhập lại tên đăng nhập và mật khẩu, hoặc bỏ mật khẩu.</value></data>
-  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>Máy chủ chưa được cài khóa NX_CHANNEL_PROXY_KEY nên chưa lưu được mật khẩu proxy; hãy báo người quản trị máy chủ.</value></data>
+  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>Máy chủ chưa được cài để giữ mật khẩu proxy; hãy báo người quản trị máy chủ.</value></data>
   <data name="Proxy_Error_Limit" xml:space="preserve"><value>Đã đủ 100 proxy. Xóa proxy không dùng trước khi thêm.</value></data>
   <data name="Proxy_Error_Changed" xml:space="preserve"><value>Người khác vừa đổi proxy này nên chưa có gì được lưu. Các ô bên trên đã hiện giá trị mới; hãy xem lại rồi lưu.</value></data>
   <data name="Proxy_Error_Gone" xml:space="preserve"><value>Proxy này không còn nữa.</value></data>
@@ -1404,7 +1396,7 @@
   <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
   <data name="Nav_Announcements" xml:space="preserve"><value>Thông báo</value></data>
-  <data name="Announcements_Intro" xml:space="preserve"><value>Thông báo đến mọi thành viên trong tổ chức. Thông báo hiện ở đầu ứng dụng cho đến khi thành viên đóng lại hoặc hết hạn.</value></data>
+  <data name="Announcements_Intro" xml:space="preserve"><value>Thông báo hiện ở đầu ứng dụng cho đến khi thành viên đóng lại hoặc hết hạn.</value></data>
   <data name="Announcements_New" xml:space="preserve"><value>Thông báo mới</value></data>
   <data name="Announcements_EditTitle" xml:space="preserve"><value>Sửa thông báo</value></data>
   <data name="Announcements_PreviewTitle" xml:space="preserve"><value>Xem trước</value></data>
@@ -1420,7 +1412,7 @@
   <data name="Announcements_Field_StartNow" xml:space="preserve"><value>Hiện ngay khi gửi</value></data>
   <data name="Announcements_Field_Start" xml:space="preserve"><value>Bắt đầu lúc</value></data>
   <data name="Announcements_Field_End" xml:space="preserve"><value>Kết thúc lúc</value></data>
-  <data name="Announcements_End_Help" xml:space="preserve"><value>Bắt buộc, không quá {0} ngày sau khi bắt đầu.</value></data>
+  <data name="Announcements_End_Help" xml:space="preserve"><value>Không quá {0} ngày sau khi bắt đầu.</value></data>
   <data name="Announcements_Preview" xml:space="preserve"><value>Xem trước</value></data>
   <data name="Announcements_Back" xml:space="preserve"><value>Sửa lại</value></data>
   <data name="Announcements_Send" xml:space="preserve"><value>Gửi thông báo</value></data>
@@ -1917,4 +1909,42 @@
   <data name="NotFound_Title" xml:space="preserve"><value>Không có trang này</value></data>
   <data name="NotFound_ToOverview" xml:space="preserve"><value>Về trang Tổng quan</value></data>
   <data name="NotFound_ToStart" xml:space="preserve"><value>Về trang đầu</value></data>
+  <data name="Channels_Connect" xml:space="preserve"><value>Kết nối tài khoản</value></data>
+  <data name="Common_SaveFailed" xml:space="preserve"><value>Chưa lưu được. {0}</value></data>
+  <data name="Common_More" xml:space="preserve"><value>Tùy chỉnh thêm</value></data>
+  <data name="Channels_Fb_Step_Get" xml:space="preserve"><value>Lấy mã truy cập Trang</value></data>
+  <data name="Channels_Fb_Step_Page" xml:space="preserve"><value>Cho biết Trang nào</value></data>
+  <data name="Channels_Fb_Step_Code" xml:space="preserve"><value>Dán mã vào đây</value></data>
+  <data name="Routing_Visibility" xml:space="preserve"><value>Ai thấy các cuộc trò chuyện</value></data>
+  <data name="Routing_Visibility_All" xml:space="preserve"><value>Cả đội thấy tất cả</value></data>
+  <data name="Routing_Visibility_Unassigned" xml:space="preserve"><value>Của mình và chưa có ai nhận</value></data>
+  <data name="Routing_Visibility_Assigned" xml:space="preserve"><value>Chỉ của mình</value></data>
+  <data name="Routing_Visibility_Help" xml:space="preserve"><value>Người quản lý kênh luôn thấy tất cả.</value></data>
+  <data name="Settings_Section_Identity" xml:space="preserve"><value>Tên và logo</value></data>
+  <data name="Settings_Section_Chat" xml:space="preserve"><value>Tin nhắn nội bộ</value></data>
+  <data name="Settings_Section_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Settings_Part_Name" xml:space="preserve"><value>Tên tổ chức</value></data>
+  <data name="Settings_Unsaved" xml:space="preserve"><value>Chưa lưu: {0}</value></data>
+  <data name="Settings_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu</value></data>
+  <data name="Settings_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
+  <data name="Settings_Leave" xml:space="preserve"><value>Có thay đổi chưa lưu. Rời trang và bỏ thay đổi?</value></data>
+  <data name="QuickReplies_Insert_Label" xml:space="preserve"><value>Chèn vào câu trả lời</value></data>
+  <data name="QuickReplies_Insert_ContactName" xml:space="preserve"><value>Tên khách</value></data>
+  <data name="QuickReplies_Insert_ContactFirstName" xml:space="preserve"><value>Tên gọi của khách</value></data>
+  <data name="QuickReplies_Insert_AgentName" xml:space="preserve"><value>Tên nhân viên</value></data>
+  <data name="QuickReplies_Insert_AccountName" xml:space="preserve"><value>Tên tài khoản kênh</value></data>
+  <data name="QuickReplies_Example_ContactName" xml:space="preserve"><value>Nguyễn Thị Mai</value></data>
+  <data name="QuickReplies_Example_ContactFirstName" xml:space="preserve"><value>Mai</value></data>
+  <data name="QuickReplies_Example_AgentName" xml:space="preserve"><value>Trần Minh</value></data>
+  <data name="QuickReplies_Example_AccountName" xml:space="preserve"><value>Cửa hàng Hoa Sen</value></data>
+  <data name="Storage_Total" xml:space="preserve"><value>Đang chiếm {0}.</value></data>
+  <data name="Storage_Details" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Storage_Choose" xml:space="preserve"><value>Xem theo</value></data>
+  <data name="Storage_Limit_Set" xml:space="preserve"><value>Đặt giới hạn</value></data>
+  <data name="Announcements_Field_Duration" xml:space="preserve"><value>Hiện trong bao lâu</value></data>
+  <data name="Announcements_End_Day" xml:space="preserve"><value>1 ngày</value></data>
+  <data name="Announcements_End_ThreeDays" xml:space="preserve"><value>3 ngày</value></data>
+  <data name="Announcements_End_Week" xml:space="preserve"><value>1 tuần</value></data>
+  <data name="Announcements_End_Own" xml:space="preserve"><value>Chọn ngày</value></data>
+  <data name="Announcements_Ends" xml:space="preserve"><value>Sẽ kết thúc lúc {0}.</value></data>
 </root>

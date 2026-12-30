@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.RenderTree;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,6 +62,8 @@ public sealed class SettingsPageTests
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton(Substitute.For<IFileTransfer>());
         _ = services.AddSingleton(new StorageOptions());
+        _ = services.AddSingleton(Substitute.For<INavigationInterception>());
+        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         // The page's browser services are internal to the portal; the container can still build them.
         _ = services.AddSingleton(typeof(Settings).Assembly.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(typeof(Settings).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
@@ -78,6 +81,15 @@ public sealed class SettingsPageTests
         _ = await session.Settings.Received(1).SetChatReceiptsEnabledAsync(!serverValue, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         // The browser already flipped the box, so only a new element shows the server's value again.
         Assert.Equal(serverValue, Assert.Single(renderer.InsertedCheckboxes).Checked);
+    }
+
+    private sealed class FixedNavigation : NavigationManager
+    {
+        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/");
+
+        protected override void SetNavigationLockState(bool value)
+        {
+        }
     }
 
     private sealed record Checkbox(bool Checked, ulong ChangeHandlerId);

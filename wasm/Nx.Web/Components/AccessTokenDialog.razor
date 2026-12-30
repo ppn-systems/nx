@@ -16,7 +16,13 @@
             </div>
             <div class="dialog__body">
                 <div class="stack" aria-live="polite">
-                    <p>@L[texts.Help]</p>
+                    <ol class="steps">
+                    <li>
+                        <p class="steps__title">@L[texts.StepGet]</p>
+                        <p>@L[texts.Help]</p>
+                    </li>
+                    <li>
+                    <p class="steps__title">@L[texts.StepPage]</p>
                     @if (adding)
                     {
                         <div class="@("field" + (Flow.FieldInError == ConnectField.ExternalId ? " field--invalid" : string.Empty))">
@@ -38,6 +44,9 @@
                             <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
                         }
                     </div>
+                    </li>
+                    <li>
+                    <p class="steps__title">@L[texts.StepCode]</p>
                     <div class="@("field" + (Flow.FieldInError == ConnectField.Token ? " field--invalid" : string.Empty))">
                         <label class="field__label" for="access-token-value">@L[texts.Token]</label>
                         <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
@@ -47,6 +56,8 @@
                             <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
                         }
                     </div>
+                    </li>
+                    </ol>
                     @if (Flow.ErrorKey is not null)
                     {
                         <p class="error" role="alert">@L[Flow.ErrorKey]</p>

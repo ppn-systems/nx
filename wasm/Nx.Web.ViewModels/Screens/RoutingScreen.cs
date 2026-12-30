@@ -32,7 +32,7 @@ public sealed class RoutingAgentRow
 
 /// <summary>
 /// State of <c>/channels/{id}/routing</c>: edits the routing mode and the agent pool of one channel account.
-/// Fields the form does not show (visibility) go back to the server unchanged.
+/// A setting the chosen mode does not use keeps what was typed here and goes back to the server as it was loaded.
 /// </summary>
 public sealed class RoutingScreen : IDisposable
 {
@@ -117,6 +117,18 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets or sets the assignment mode.</summary>
     public RoutingMode Mode { get; set; } = RoutingMode.Manual;
 
+    /// <summary>Gets or sets who may see the conversations; every mode uses it.</summary>
+    public VisibilityMode Visibility { get; set; } = VisibilityMode.All;
+
+    /// <summary>Gets a value indicating whether the mode shares new conversations among the people on the list.</summary>
+    public bool SharesByItself => this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
+
+    /// <summary>Gets a value indicating whether the mode takes turns, so weights, order and the cycle matter.</summary>
+    public bool TakesTurns => this.Mode == RoutingMode.RoundRobin;
+
+    /// <summary>Gets a value indicating whether the first person to reply takes the conversation in this mode.</summary>
+    public bool OffersFirstReplier => this.Mode == RoutingMode.SelfClaim;
+
     /// <summary>Gets or sets the online policy.</summary>
     public OnlinePolicy OnlinePolicy { get; set; } = OnlinePolicy.IgnoreOnline;
 
@@ -138,21 +150,34 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets the editable pool, in order.</summary>
     public IList<RoutingAgentRow> Agents => _agents;
 
-    /// <summary>Gets a value indicating whether a field or the pool differs from what was loaded or saved.</summary>
+    /// <summary>Gets a value indicating whether saving now would change anything on the server.</summary>
     public bool IsChanged
-        => this.Loaded is { } loaded
-            && (this.Mode != loaded.Mode
-                || this.OnlinePolicy != loaded.OnlinePolicy
-                || this.ShuffleEachCycle != loaded.ShuffleEachCycle
-                || this.AutoAssignFirstReplier != loaded.AutoAssignFirstReplier
-                || this.KeepReturningCustomerAgent != loaded.KeepReturningCustomerAgent
-                || this.MaxUnrepliedPerAgent != loaded.MaxUnrepliedPerAgent
-                || this.ApplyNewWeightsNow
-                || !_agents.Select(static a => (a.MemberId, a.Weight))
-                    .SequenceEqual(loaded.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight))));
+    {
+        get
+        {
+            if (this.Loaded is not { } loaded)
+            {
+                return false;
+            }
+
+            RoutingSettingsSnapshot edited = this.Edited(loaded);
+            return edited.Mode != loaded.Mode
+                || edited.Visibility != loaded.Visibility
+                || edited.OnlinePolicy != loaded.OnlinePolicy
+                || edited.ShuffleEachCycle != loaded.ShuffleEachCycle
+                || edited.AutoAssignFirstReplier != loaded.AutoAssignFirstReplier
+                || edited.KeepReturningCustomerAgent != loaded.KeepReturningCustomerAgent
+                || edited.MaxUnrepliedPerAgent != loaded.MaxUnrepliedPerAgent
+                || this.AppliesWeightsNow
+                || !edited.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight))
+                    .SequenceEqual(loaded.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight)));
+        }
+    }
+
+    private bool AppliesWeightsNow => this.ApplyNewWeightsNow && this.TakesTurns;
 
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
-    public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
+    public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.SharesByItself;
 
     /// <summary>Gets a value indicating whether the server refused to say who can receive.</summary>
     public bool AvailabilityForbidden { get; private set; }
@@ -347,7 +372,8 @@ public sealed class RoutingScreen : IDisposable
             return false;
         }
 
-        string? invalid = this.Validate();
+        RoutingSettingsSnapshot edited = this.Edited(loaded);
+        string? invalid = Validate(edited);
         if (invalid is not null)
         {
             this.ErrorKey = invalid;
@@ -355,19 +381,8 @@ public sealed class RoutingScreen : IDisposable
             return false;
         }
 
-        RoutingSettingsSnapshot edited = loaded with
-        {
-            Mode = this.Mode,
-            OnlinePolicy = this.OnlinePolicy,
-            ShuffleEachCycle = this.ShuffleEachCycle,
-            AutoAssignFirstReplier = this.AutoAssignFirstReplier,
-            KeepReturningCustomerAgent = this.KeepReturningCustomerAgent,
-            MaxUnrepliedPerAgent = this.MaxUnrepliedPerAgent,
-            Agents = [.. _agents.Select(static (a, i) => new RoutingAgentSnapshot(a.MemberId, a.Weight, i))],
-        };
-
         bool ok = await _command.RunAsync(
-            () => omni.SetRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct),
+            () => omni.SetRoutingSettingsAsync(edited, this.AppliesWeightsNow, ct),
             k => this.ErrorKey = k,
             ct,
             static status => status == OpStatus.Invalid ? "Routing_Error_Invalid" : CommandError(status),
@@ -421,29 +436,59 @@ public sealed class RoutingScreen : IDisposable
     private static string CommandError(OpStatus status)
         => status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
 
-    private string? Validate()
+    // What saving would send: what the chosen mode shows, and the loaded value of everything it does not.
+    private RoutingSettingsSnapshot Edited(RoutingSettingsSnapshot loaded)
     {
-        if (this.MaxUnrepliedPerAgent is < 0 or > MaxUnrepliedLimit)
+        bool shares = this.SharesByItself;
+        return loaded with
+        {
+            Mode = this.Mode,
+            Visibility = this.Visibility,
+            OnlinePolicy = shares ? this.OnlinePolicy : loaded.OnlinePolicy,
+            ShuffleEachCycle = this.TakesTurns ? this.ShuffleEachCycle : loaded.ShuffleEachCycle,
+            AutoAssignFirstReplier = this.OffersFirstReplier ? this.AutoAssignFirstReplier : loaded.AutoAssignFirstReplier,
+            KeepReturningCustomerAgent = shares ? this.KeepReturningCustomerAgent : loaded.KeepReturningCustomerAgent,
+            MaxUnrepliedPerAgent = shares ? this.MaxUnrepliedPerAgent : loaded.MaxUnrepliedPerAgent,
+            Agents = shares ? this.EditedAgents(loaded) : loaded.Agents,
+        };
+    }
+
+    // Weights and order belong to taking turns. In the other sharing mode only who is on the list is shown: those who
+    // were there keep their weight and place, newcomers follow with the weight of a new row.
+    private RoutingAgentSnapshot[] EditedAgents(RoutingSettingsSnapshot loaded)
+    {
+        if (this.TakesTurns)
+        {
+            return [.. _agents.Select(static (a, i) => new RoutingAgentSnapshot(a.MemberId, a.Weight, i))];
+        }
+
+        Dictionary<Guid, RoutingAgentSnapshot> stored = loaded.Agents.ToDictionary(static a => a.MemberId);
+        return
+        [
+            .. _agents
+                .OrderBy(a => stored.TryGetValue(a.MemberId, out RoutingAgentSnapshot? old) ? old.SortOrder : int.MaxValue)
+                .Select((a, i) => new RoutingAgentSnapshot(a.MemberId, stored.TryGetValue(a.MemberId, out RoutingAgentSnapshot? old) ? old.Weight : 1, i)),
+        ];
+    }
+
+    private static string? Validate(RoutingSettingsSnapshot edited)
+    {
+        if (edited.MaxUnrepliedPerAgent is < 0 or > MaxUnrepliedLimit)
         {
             return "Routing_Error_MaxUnreplied";
         }
 
-        if (_agents.Count > MaxAgents)
+        if (edited.Agents.Count > MaxAgents)
         {
             return "Routing_Error_TooManyAgents";
         }
 
-        if (_agents.Any(static a => a.Weight is < 1 or > MaxWeight))
+        if (edited.Agents.Any(static a => a.Weight is < 1 or > MaxWeight))
         {
             return "Routing_Error_Weight";
         }
 
-        if (_agents.Select(static a => a.MemberId).Distinct().Count() != _agents.Count)
-        {
-            return "Routing_Error_Duplicate";
-        }
-
-        return null;
+        return edited.Agents.Select(static a => a.MemberId).Distinct().Count() != edited.Agents.Count ? "Routing_Error_Duplicate" : null;
     }
 
     private void Swap(int a, int b)
@@ -461,6 +506,7 @@ public sealed class RoutingScreen : IDisposable
     {
         this.Loaded = settings;
         this.Mode = settings.Mode;
+        this.Visibility = settings.Visibility;
         this.OnlinePolicy = settings.OnlinePolicy;
         this.ShuffleEachCycle = settings.ShuffleEachCycle;
         this.AutoAssignFirstReplier = settings.AutoAssignFirstReplier;

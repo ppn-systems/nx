@@ -83,6 +83,72 @@ public sealed class RoutingScreenTests
     }
 
     [Fact]
+    public async Task FirstReplier_CountsAsAChangeOnlyWhereItIsShown()
+    {
+        (RoutingScreen screen, _, _) = Create();
+        await screen.LoadAsync();
+        screen.AutoAssignFirstReplier = false;
+        Assert.False(screen.IsChanged);
+
+        screen.Mode = RoutingMode.SelfClaim;
+
+        Assert.True(screen.IsChanged);
+    }
+
+    [Theory]
+    [InlineData(RoutingMode.Manual)]
+    [InlineData(RoutingMode.SelfClaim)]
+    public async Task Save_SendsTheHiddenValuesAsTheyWereLoaded(RoutingMode mode)
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        await screen.LoadAsync();
+        screen.OnlinePolicy = OnlinePolicy.OnlineOnly;
+        screen.ShuffleEachCycle = true;
+        screen.KeepReturningCustomerAgent = true;
+        screen.MaxUnrepliedPerAgent = 77;
+        screen.ApplyNewWeightsNow = true;
+        screen.Agents[0].Weight = 9;
+        screen.Mode = mode;
+
+        Assert.True(await screen.SaveAsync());
+
+        RoutingSettingsSnapshot sent = LastSaved(omni);
+        Assert.Equal(mode, sent.Mode);
+        Assert.Equal(s_loaded.OnlinePolicy, sent.OnlinePolicy);
+        Assert.Equal(s_loaded.ShuffleEachCycle, sent.ShuffleEachCycle);
+        Assert.Equal(s_loaded.KeepReturningCustomerAgent, sent.KeepReturningCustomerAgent);
+        Assert.Equal(s_loaded.MaxUnrepliedPerAgent, sent.MaxUnrepliedPerAgent);
+        Assert.Equal(s_loaded.Agents, sent.Agents);
+        _ = await omni.Received().SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangingTheMode_KeepsWhatWasTypedForAnother()
+    {
+        (RoutingScreen screen, _, _) = Create();
+        await screen.LoadAsync();
+        screen.Agents[0].Weight = 9;
+
+        screen.Mode = RoutingMode.Manual;
+        screen.Mode = RoutingMode.RoundRobin;
+
+        Assert.Equal(9, screen.Agents[0].Weight);
+    }
+
+    [Fact]
+    public async Task Save_LoadBalanced_KeepsTheLoadedWeights()
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        await screen.LoadAsync();
+        screen.Agents[0].Weight = 9;
+        screen.Mode = RoutingMode.LoadBalanced;
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.Equal(s_loaded.Agents, LastSaved(omni).Agents);
+    }
+
+    [Fact]
     public async Task Save_WeightOutOfRange_DoesNotSend()
     {
         (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
@@ -344,7 +410,6 @@ public sealed class RoutingScreenTests
     [InlineData("mode")]
     [InlineData("online")]
     [InlineData("shuffle")]
-    [InlineData("firstReplier")]
     [InlineData("keepReturning")]
     [InlineData("maxUnreplied")]
     [InlineData("applyNow")]
@@ -373,10 +438,6 @@ public sealed class RoutingScreenTests
             case "shuffle":
                 screen.ShuffleEachCycle = true;
                 back = () => screen.ShuffleEachCycle = false;
-                break;
-            case "firstReplier":
-                screen.AutoAssignFirstReplier = false;
-                back = () => screen.AutoAssignFirstReplier = true;
                 break;
             case "keepReturning":
                 screen.KeepReturningCustomerAgent = true;
