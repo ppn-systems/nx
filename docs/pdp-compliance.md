@@ -93,6 +93,10 @@ It holds the contact's fields (birthday, e-mail address and gender included) and
 
 A deal or a follow-up of a customer with no conversation, such as one added by hand, is exported like the others, with no channel and an empty conversation, and erasure scrubs its note and need with the rest.
 
+## Pipelines of deals
+
+A member may keep pipelines of their own, and a shared one may list who uses it. The name is chosen by its maker. A member's export holds the names of the pipelines they own (`deal-pipelines.json`). Erasing a member removes them from every list of users and turns their own pipelines into shared ones for nobody but managers, so that no customer is lost. The name is kept, and may hold personal data its maker typed into it. No pipeline, step or customer name is put in a log, push or audit payload.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.
