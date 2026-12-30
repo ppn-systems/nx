@@ -6,7 +6,8 @@
 # walked by keyboard, with a picture of every step in light and dark. Then the x86 edition beside it: silently installed,
 # updated and removed, never both at once, its window once. The one MSI for both: its 32-bit side (shown by a copy whose
 # conditions read a property nobody sets), changing editions, and its refusal of a Windows that is too old. Last, the
-# installer and the MSI released with v0.1.1.
+# installer and the MSI released with v0.1.1. A finished install or update leaves the app's folder as the only thing of
+# the brand in Program Files: the MSI and its setup folder are gone, and a running installer is moved to Windows' Temp.
 #
 # It changes the machine it runs on: Program Files, the registry, the trusted root certificates. Run it on a throwaway
 # computer only, such as a CI runner, from an elevated prompt. Such a runner has no administrator prompt, so the prompt
@@ -368,6 +369,55 @@ function Publish-Release {
 
 function Get-InstalledVersion { return (Get-Content (Join-Path $installDir 'version.txt')) }
 
+# Whatever a member sees of the brand in either Program Files.
+function Get-BrandFolders {
+    param([string]$Name = 'Nx')
+    Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Force | Where-Object Name -like "$Name*" | ForEach-Object FullName
+}
+
+# After a finished install or update: the app's folder alone, no MSI, the app's own entry, and the app starts.
+function Test-OneFolder {
+    param([string]$Folder, [string]$EntryKey, [string]$When)
+    $left = @(Get-BrandFolders)
+    Assert-That ($left.Count -eq 1 -and $left[0] -eq $Folder) "${When}: of the brand, Program Files holds $Folder alone ($($left -join ', '))"
+    Assert-That (@(Get-MsiProducts).Count -eq 0) "${When}: no product of the UpgradeCode is left"
+    Assert-That (Test-Path "HKLM:\$EntryKey") "${When}: the app's entry is there"
+    $run = Start-Process (Join-Path $Folder 'Nx.exe') -PassThru -Wait -WindowStyle Hidden
+    Assert-That ($run.ExitCode -eq 0) "${When}: the app starts"
+}
+
+# What Windows is to move or delete at the next restart.
+function Get-PendingRenames {
+    (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PSObject.Properties |
+        Where-Object Name -like 'PendingFileRenameOperations*' | ForEach-Object { $_.Value }
+}
+
+# The installer images moved to Windows' Temp until the restart.
+function Get-Parked { Get-PendingRenames | Where-Object { $_ -like "*$env:SystemRoot\Temp\*\Nx-Install.exe" } }
+
+# The update as the app starts it: the installer beside the app, with its window, after the app has ended.
+function Invoke-AppUpdate {
+    param([string]$Folder, [string]$Package, [string]$Version)
+    $staged = Join-Path $work "app-staged-$Version.zip"
+    Copy-Item $Package $staged -Force
+    $running = Start-Process ping.exe -ArgumentList '-n', '3', '127.0.0.1' -PassThru -WindowStyle Hidden
+    $parked = @(Get-Parked).Count
+    $update = Start-Process (Join-Path $Folder 'Nx-Install.exe') -PassThru -WorkingDirectory "$env:SystemRoot\System32" `
+        -ArgumentList '--apply-staged', '--staged-zip', "`"$staged`"", '--wait-pid', $running.Id, '--version', $Version
+    Assert-That ($update.WaitForExit(180000)) "the update to $Version that the app starts ends"
+    Assert-That ($update.ExitCode -eq 0 -and (Get-Content (Join-Path $Folder 'version.txt')) -eq $Version) "and applies $Version"
+    Assert-That (@(Get-Parked).Count -gt $parked) 'the running installer was moved to the Temp folder of Windows'
+    Assert-That (@(Get-PendingRenames | Where-Object { $_ -like '*Nx.work*' }).Count -eq 0) 'no work folder waits for a restart'
+}
+
+# The work folder an earlier update left until a restart that has not come.
+function Add-LeftoverWork {
+    param([string]$ProgramFiles)
+    $leftover = Join-Path $ProgramFiles 'Nx.work\0123456789abcdef\old'
+    $null = New-Item -ItemType Directory -Path $leftover -Force
+    Set-Content -Path (Join-Path $leftover 'Nx-Install.exe') -Value 'left over'
+}
+
 # ---- Pictures and keys ------------------------------------------------------------------------------------------------
 
 Add-Type -AssemblyName System.Drawing
@@ -451,6 +501,7 @@ try {
     $null = Publish-Release '1.0.0'
     Wait-Until { (Test-NetConnection localhost -Port 8443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the release channel' 30
     Assert-That (@(Get-MsiProducts).Count -eq 0) 'no MSI of the brand is installed to begin with'
+    Assert-That (@(Get-BrandFolders).Count -eq 0) 'nothing of the brand is in Program Files to begin with'
 
     # ---- The MSI places the installer and keeps it through every upgrade ------------------------------------------------
 
@@ -503,9 +554,13 @@ try {
     Set-Content -Path (Join-Path $dataDir 'keep.txt') -Value 'data of the member'
 
     $placedBy = @(Get-MsiProducts)[0]
+    $code = Invoke-Setup $setupInstaller '--install', '--silent', '--version', '9.9.9'
+    Assert-That ($code -ne 0 -and -not (Test-Path $app)) 'an install of a version that is not offered fails'
+    Assert-That ((Test-Path $setupInstaller) -and (@(Get-MsiProducts) -join ',') -eq $placedBy) 'and keeps the setup folder and the MSI, to try again'
+
     $code = Invoke-Setup $setupInstaller '--install', '--silent'
     Assert-That ($code -eq 0) "the silent install ends with 0, not $code"
-    Assert-That ((@(Get-MsiProducts) -join ',') -eq $placedBy) 'the installer did not take the MSI that placed it for an earlier one'
+    Test-OneFolder $installDir $entry 'the MSI, then its installer'
     Assert-That ((Test-Path $app) -and (Test-Path $installer)) 'the app and its installer are in Program Files'
     Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the release of the channel is installed'
     $registered = Get-ItemProperty "HKLM:\$entry"
@@ -518,10 +573,15 @@ try {
     Assert-That (-not (Test-Path "HKCU:\$entry")) 'the per-user entry is gone'
     Assert-That (-not (Test-Path $userLink)) 'the per-user shortcut is gone'
     Assert-That ((Get-ItemPropertyValue $runKey 'PPNSystems.Nx') -eq "`"$app`" --tray") 'start with Windows points to the new place'
+    # The MSI opened again on a computer with the app: it places the installer, which opens on the installed app.
     Invoke-Msi '/i' $msi.after 'over-the-app'
-    Assert-That (@(Get-MsiProducts).Count -eq 1 -and @(Get-MsiProducts)[0] -ne $placedBy) 'a later MSI replaces it'
-    Assert-That ((Test-Path $app) -and (Test-Path $setupInstaller)) 'and the app stays'
-    Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx.work'))) 'no work folder is left'
+    Assert-That (@(Get-MsiProducts).Count -eq 1 -and @(Get-MsiProducts)[0] -ne $placedBy) 'the MSI again places its product'
+    Assert-That ((Test-Path $app) -and (Test-Path $setupInstaller)) 'and the installer beside the app that stays'
+    $again = Start-Process $setupInstaller -PassThru -WorkingDirectory $setupDir
+    $window = Wait-SetupWindow
+    Save-Picture $window '14-the-msi-again'
+    Stop-Process -Id $again.Id -Force
+    Wait-SetupClosed
 
     # ---- The other edition refuses --------------------------------------------------------------------------------------
 
@@ -539,12 +599,26 @@ try {
     $code = Invoke-Setup $installer '--apply-staged', '--silent', '--staged-zip', "`"$changed`"", '--version', '1.0.1'
     Assert-That ($code -ne 0) 'a changed staged archive is refused'
     Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the refused archive changed nothing'
+    Assert-That ((Test-Path $setupInstaller) -and @(Get-MsiProducts).Count -eq 1) 'and the failed run kept the setup folder and the MSI'
 
     $staged = Join-Path $work 'staged.zip'
     Copy-Item $published $staged -Force
     $code = Invoke-Setup $installer '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '1.0.1'
     Assert-That ($code -eq 0) "the staged update ends with 0, not $code"
     Assert-That ((Get-InstalledVersion) -eq '1.0.1') 'the staged update is applied'
+    Test-OneFolder $installDir $entry 'the next successful run'
+
+    $null = Publish-Release '1.0.2'
+    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.2.zip') '1.0.2'
+    Test-OneFolder $installDir $entry 'an update from the installed copy'
+
+    # A computer as earlier installers left it: the setup folder with its MSI, and a work folder.
+    Invoke-Msi '/i' $msi.after 'as-left-earlier'
+    Add-LeftoverWork $env:ProgramFiles
+    Assert-That (@(Get-BrandFolders).Count -eq 3) 'the app, the setup folder and a work folder'
+    $null = Publish-Release '1.0.3'
+    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.3.zip') '1.0.3'
+    Test-OneFolder $installDir $entry 'the next update of such a computer'
 
     # ---- Silent uninstall -----------------------------------------------------------------------------------------------
 
@@ -555,6 +629,7 @@ try {
     Assert-That (-not (Test-Path "HKLM:\$entry")) 'the entry of Installed apps is gone'
     Assert-That (-not (Test-Path $startMenuLink) -and -not (Test-Path $desktopLink)) 'the shortcuts are gone'
     Assert-That (@(Get-MsiProducts).Count -eq 0) 'the MSI product is gone'
+    Assert-That (@(Get-BrandFolders).Count -eq 0) "nothing of the brand is left in Program Files ($(@(Get-BrandFolders) -join ', '))"
     Assert-That (Test-Path (Join-Path $dataDir 'keep.txt')) 'the data stays'
     Assert-That ($null -eq (Get-Item $runKey).GetValue('PPNSystems.Nx')) 'start with Windows is removed'
 
@@ -627,22 +702,37 @@ try {
     Invoke-Msi '/i' $msi32 'as-32-bit'
     Assert-That ((Get-FileHash $setupInstaller).Hash -eq (Get-FileHash $built86).Hash) 'without VersionNT64 the MSI places the x86 installer'
     Test-AdministratorsOnly $setupInstaller
-    $setup86 = Start-Process $setupInstaller -PassThru
+    $code = Invoke-Setup $setupInstaller '--install', '--silent', '--version', '9.9.9'
+    Assert-That ($code -ne 0 -and (Test-Path $setupInstaller) -and @(Get-MsiProducts).Count -eq 1) 'a failed x86 install keeps the setup folder and the MSI'
+    # The window goes on after its file has left the setup folder: it shows the finish step and closes.
+    $setup86 = Start-Process $setupInstaller -PassThru -WorkingDirectory $setupDir
     $window = Wait-SetupWindow
     Assert-That (Test-Wow64 $setup86) 'it starts, a 32-bit process'
     Save-Picture $window '12-x86-window-from-the-msi'
-    Stop-Process -Id $setup86.Id -Force
+    Send-Key $window Enter
+    Send-Key $window Enter
+    Wait-Until { Test-Path "HKLM:\$entry86" } 'the x86 installation through the window' 180
+    Wait-Until { -not (Test-Path $setupDir) } 'the setup folder to go'
+    Start-Sleep -Seconds 3
+    Save-Picture $window '15-x86-finished-from-the-msi'
+    Send-Key $window Enter
     Wait-SetupClosed
+    Assert-That ($setup86.WaitForExit(30000) -and $setup86.ExitCode -eq 0) 'the x86 window ends with 0'
     Remove-ItemProperty -Path 'HKCU:\Software\PPNSystems\nx\Setup' -Name Language -ErrorAction SilentlyContinue
-    $placedBy = @(Get-MsiProducts)[0]
-    $code = Invoke-Setup $setupInstaller '--install', '--silent'
-    Assert-That ($code -eq 0 -and (Test-Path $app86) -and (Get-Machine $app86) -eq 0x14c) 'and installs the 32-bit edition'
-    Assert-That ((@(Get-MsiProducts) -join ',') -eq $placedBy) 'the MSI that placed it stays'
+    Assert-That ((Get-Machine $app86) -eq 0x14c) 'and installed the 32-bit edition'
+    Test-OneFolder $installDir86 $entry86 'the MSI, then its x86 installer'
+
+    Invoke-Msi '/i' $msi32 'as-32-bit-again'
+    Add-LeftoverWork ${env:ProgramFiles(x86)}
+    $null = Publish-Release '1.0.1'
+    Invoke-AppUpdate $installDir86 (Join-Path $channel 'Nx-1.0.1-x86.zip') '1.0.1'
+    Test-OneFolder $installDir86 $entry86 'an x86 update from the installed copy, over an earlier setup and work folder'
+    $null = Publish-Release '1.0.0'
 
     # ---- Changing editions ------------------------------------------------------------------------------------------------
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0 -and -not (Test-Path $setupDir)) 'uninstalling the edition removes the MSI and its installer'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0 -and @(Get-BrandFolders).Count -eq 0) 'uninstalling the edition leaves nothing of the brand in Program Files'
     $code = Invoke-Setup (Join-Path $download86 'Nx-Install.exe') '--install', '--silent'
     Assert-That ($code -eq 0) "the 32-bit edition is installed, ended with $code"
     Invoke-Msi '/i' $msi.first 'beside-32-bit'
@@ -654,11 +744,9 @@ try {
     Invoke-Msi '/i' $msi.first 'after-32-bit'
     $code = Invoke-Setup $setupInstaller '--install', '--silent'
     Assert-That ($code -eq 0 -and (Get-Machine $app) -eq 0x8664) 'the same MSI again, and its installer gives the x64 edition'
-    Assert-That (@(Get-MsiProducts).Count -eq 1) 'one product'
-    Assert-That ((Test-Path "HKLM:\$entry") -and -not (Test-Path "HKLM:\$entry86")) 'one entry'
-    $pending = @((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PSObject.Properties |
-            Where-Object Name -like 'PendingFileRenameOperations*' | ForEach-Object { $_.Value })
-    Assert-That (@($pending | Where-Object { $_ -like '*Nx Setup*' }).Count -eq 0) 'nothing of the setup folder is to be deleted at the next restart'
+    Test-OneFolder $installDir $entry 'the x64 edition'
+    Assert-That (-not (Test-Path "HKLM:\$entry86")) 'one entry'
+    Assert-That (@(Get-PendingRenames | Where-Object { $_ -like '*Nx Setup*' }).Count -eq 0) 'nothing of the setup folder is to be deleted at the next restart'
     $code = Invoke-Setup $installer '--uninstall', '--silent'
     Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0) 'and is uninstalled'
 
@@ -897,13 +985,13 @@ try {
     $staged = Publish-Sto '9.0.1'
     $code = Invoke-Setup (Join-Path $stoSetup 'STO-Install.exe') '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '9.0.1'
     Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.1') 'an update through the new setup folder works'
-    Assert-That ((@(Get-MsiProducts $stoCode) -join ',') -eq $products[0]) 'and keeps the new package'
+    Assert-That (@(Get-MsiProducts $stoCode).Count -eq 0 -and @(Get-BrandFolders 'STO').Count -eq 1) 'and leaves the app alone in Program Files'
 
     # The app takes the installer beside it, here the new one the update brought.
     $staged = Publish-Sto '9.0.2'
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--apply-staged', '--silent', '--staged-zip', "`"$staged`"", '--version', '9.0.2'
     Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.2') 'an update through the installed installer works'
-    Assert-That (@(Get-MsiProducts $stoCode).Count -eq 1) 'and there is still one product'
+    Assert-That (@(Get-MsiProducts $stoCode).Count -eq 0 -and @(Get-BrandFolders 'STO').Count -eq 1) 'and there is still only the app'
 
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
     Assert-That ($code -eq 0 -and -not (Test-Path $stoDir) -and -not (Test-Path $stoSetup) -and @(Get-MsiProducts $stoCode).Count -eq 0) 'uninstall removes app, folder and product'

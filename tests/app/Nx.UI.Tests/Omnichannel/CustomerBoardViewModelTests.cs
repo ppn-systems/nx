@@ -214,7 +214,7 @@ public sealed partial class CustomerListViewModelTests
     });
 
     // Before anything is loaded: an account shown from its cache has its number without waiting.
-    [Fact]
+    [SingleThreadFact]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace owns and disposes the session.")]
     public async Task TheNumberOnTheTab_IsThereAsSoonAsTheWorkspaceIs()
     {
@@ -222,7 +222,7 @@ public sealed partial class CustomerListViewModelTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]), withConnection: true);
         _ = session.CustomerCareClient.Returns(this._care);
 
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
         await using (vm.ConfigureAwait(true))
         {
             Assert.Equal("1", vm.CustomerDue.Text);

@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Install.Application;
 using Nx.Install.Domain;
+using Nx.Install.Infrastructure;
 using Nx.Install.Infrastructure.Releases;
 using Nx.Install.Infrastructure.Windows;
 using Nx.Install.Presentation;
@@ -36,6 +37,10 @@ internal static partial class Program
         // First: see SystemLibraries. Nothing of .NET may load a library before it.
         SystemLibraries.LoadFirst();
         _ = SetDefaultDllDirectories(LoadLibrarySearchSystem32);
+        BundledAssemblies.LoadAll();
+
+        // The MSI starts the window inside its setup folder, and a current directory keeps a folder from being removed.
+        Environment.CurrentDirectory = Environment.SystemDirectory;
         BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
         InstallLocations locations = InstallLocations.Current(brand);
         InstallCommand command = InstallCommand.Parse(args);
@@ -175,8 +180,6 @@ internal static partial class Program
         RestartManagerProcessController processes = new();
         UserCleanup cleanup = new(brand, locations, registry, new WindowsShellShortcutManager(), processes, new WindowsStartupRegistrar(), selfPath);
 
-        string? worker = ElevationTarget.Choose(!Environment.Is64BitProcess, command.FromTemp, selfPath!, locations, File.Exists);
-
         using SetupWindow window = new(brand);
         SetupActions actions = new(
             brand,
@@ -185,9 +188,10 @@ internal static partial class Program
             registry,
             processes,
             cleanup,
-            arguments => worker is null
-                ? throw new InstallFailedException(InstallFailure.NeedsMsi)
-                : WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
+            (arguments, afterSuccess) =>
+                ElevationTarget.Choose(!Environment.Is64BitProcess, command.FromTemp, selfPath!, locations, File.Exists, afterSuccess) is not { } worker
+                    ? throw new InstallFailedException(InstallFailure.NeedsMsi)
+                    : WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
             window.ChooseFromMenu);
         WizardModel model = new(
             brand,

@@ -20,13 +20,19 @@ COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/
 RUN dotnet restore server/Nx.Host/Nx.Host.csproj -r linux-x64
 
 # Sources (changes here do not invalidate the restore layer).
+# One folder for each project of the closure, so that a change elsewhere keeps the publish cached.
 COPY .editorconfig ./
 COPY contracts/ contracts/
-COPY server/ server/
-COPY satellites/ satellites/
+COPY server/Nx.Abstractions/ server/Nx.Abstractions/
+COPY server/Nx.Application/ server/Nx.Application/
+COPY server/Nx.Domain/ server/Nx.Domain/
+COPY server/Nx.Handlers/ server/Nx.Handlers/
+COPY server/Nx.Host/ server/Nx.Host/
+COPY server/Nx.Infrastructure/ server/Nx.Infrastructure/
 
+# Without analyzers: CI runs them once, on every project. The errors of the AOT compiler itself stay errors.
 RUN dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64 --no-restore \
-    -p:PublishAot=true -o /out
+    -p:PublishAot=true -p:RunAnalyzers=false -o /out
 RUN mkdir -p /identity
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled AS final

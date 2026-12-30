@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -492,6 +493,37 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    // Only Windows applies an update; elsewhere nothing is started.
+    [Fact]
+    public async Task Apply_StartsTheInstallerBesideTheApp_AndAsksTheAppToShutDown()
+    {
+        string app = Path.Combine(_staging, "app");
+        string setup = Path.Combine(app, ClientBrand.InstallerExecutableFileName);
+        _ = Directory.CreateDirectory(app);
+        await File.WriteAllTextAsync(setup, "x").ConfigureAwait(true);
+        List<ProcessStartInfo> started = [];
+        int shutdowns = 0;
+        DesktopAppUpdateService service = new(
+            requestShutdown: () => shutdowns++,
+            httpClient: _client,
+            installDirOverride: app,
+            processLauncher: start =>
+            {
+                started.Add(start);
+                return true;
+            },
+            stagingDirOverride: Path.Combine(_staging, "downloads"));
+        _channel.Publish("99.0.0");
+        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        bool applied = await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OperatingSystem.IsWindows(), applied);
+        Assert.Equal(applied ? 1 : 0, shutdowns);
+        Assert.Equal(applied ? [setup] : [], started.Select(static s => s.FileName));
     }
 
     [Fact]
