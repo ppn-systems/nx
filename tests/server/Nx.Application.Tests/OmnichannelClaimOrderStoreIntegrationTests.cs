@@ -79,7 +79,8 @@ public sealed class OmnichannelClaimOrderStoreIntegrationTests : IAsyncLifetime
         {
             Guid conversation = await this.ConversationAsync(s, $"thread-{i}").ConfigureAwait(true);
             jobs[s_shuffled[i]] = await this.ReplyAsync(s, conversation).ConfigureAwait(true);
-            await this.DueAsync(jobs[s_shuffled[i]], -100 + s_shuffled[i]).ConfigureAwait(true);
+            // Each due time counts from its own update: the gap between two ranks outlasts a slow setup.
+            await this.DueAsync(jobs[s_shuffled[i]], -1000 + (10 * s_shuffled[i])).ConfigureAwait(true);
         }
 
         Assert.Equal(jobs, await this.ClaimAsync(s).ConfigureAwait(true));

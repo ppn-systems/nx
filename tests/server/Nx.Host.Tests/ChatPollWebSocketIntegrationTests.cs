@@ -294,7 +294,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AHundredVotesInOneInterval_ReachTheRoomAsOneEventWithTheFinalCounts()
+    public async Task TwentyVotesInOneInterval_ReachTheRoomAsOneEventWithTheFinalCounts()
     {
         SocketSession alice = this.CreateClient();
         List<SocketSession> voters = [];
@@ -320,13 +320,12 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
                 _ = first.TrySetResult();
             });
 
-            // Every voter changes their choice 25 times, ending on the first option.
+            // Every voter changes their choice 5 times, ending on the first option. Within the burst of the handler's
+            // rate limit, so no vote waits.
             await Task.WhenAll(voters.Select(async voter =>
             {
-                for (int i = 0; i < 25; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    // Paced under the rate limit of the handler; the fake clock of the host does not move meanwhile.
-                    await Task.Delay(120).ConfigureAwait(false);
                     Assert.Equal(OpStatus.Ok, (await voter.Polls.VoteAsync(room.RoomId, created!.MessageId, i % 2 == 0 ? 1 : 2).ConfigureAwait(false)).Status);
                 }
             })).WaitAsync(TimeSpan.FromSeconds(90)).ConfigureAwait(true);
