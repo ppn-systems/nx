@@ -35,6 +35,7 @@ public sealed class OmnichannelDealHandlerTests
     [InlineData(OmnichannelOpCode.UpsertDealPipeline, Permissions.OmnichannelConversationRead)]
     [InlineData(OmnichannelOpCode.ArchiveDealPipeline, Permissions.OmnichannelConversationRead)]
     [InlineData(OmnichannelOpCode.SetDefaultDealPipeline, Permissions.OmnichannelConversationAssign)]
+    [InlineData(OmnichannelOpCode.ReorderDealPipelines, Permissions.OmnichannelConversationRead)]
     public void EachRequest_DeclaresItsPermission(ushort opcode, string permission)
     {
         MethodInfo handler = Assert.Single(

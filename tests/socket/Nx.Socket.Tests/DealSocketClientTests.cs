@@ -218,6 +218,9 @@ public sealed class DealSocketClientTests
         ArchiveDealPipeline archive = Assert.IsType<ArchiveDealPipeline>(channel.Sent);
         Assert.Equal((s_pipeline, true, s_stage), (archive.PipelineId, archive.Archived, archive.MoveToStageId));
 
+        _ = await client.ReorderDealPipelinesAsync([s_stage, s_pipeline]);
+        Assert.Equal([s_stage, s_pipeline], Assert.IsType<ReorderDealPipelines>(channel.Sent).PipelineIds);
+
         _ = await client.SetDefaultDealPipelineAsync(s_pipeline);
         Assert.Equal(s_pipeline, Assert.IsType<SetDefaultDealPipeline>(channel.Sent).PipelineId);
     }

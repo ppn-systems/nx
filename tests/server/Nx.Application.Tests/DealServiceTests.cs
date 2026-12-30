@@ -155,10 +155,15 @@ public sealed class DealServiceTests : IAsyncLifetime
         Assert.Equal((OpStatus.Ok, OpStatus.Ok), (mine.Status, theirs.Status));
         Assert.Equal(OpStatus.Forbidden, await _service.SetDefaultPipelineAsync(owner, theirs.PipelineId).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await _service.SetDefaultPipelineAsync(Manager, theirs.PipelineId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await _service.ReorderPipelinesAsync(reader, [mine.PipelineId]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await _service.ReorderPipelinesAsync(owner, []).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await _service.ReorderPipelinesAsync(owner, [mine.PipelineId, mine.PipelineId]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await _service.ReorderPipelinesAsync(owner, [theirs.PipelineId]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _service.ReorderPipelinesAsync(owner, [mine.PipelineId]).ConfigureAwait(true));
         DealPipelineRecord listed = (await _service.ListPipelinesAsync(reader, false).ConfigureAwait(true)).Pipelines.Single(p => p.Id == theirs.PipelineId);
         Assert.Equal((true, false), (listed.IsDefault, listed.CanChange));
         Assert.Contains((await _service.ListPipelinesAsync(owner, false).ConfigureAwait(true)).Pipelines, p => p.Name == "Riêng" && p.CanChange);
-        await _realtime.Received(3).PublishDealStagesChangedAsync(s_organization, Arg.Any<DealStageSet>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _realtime.Received(4).PublishDealStagesChangedAsync(s_organization, Arg.Any<DealStageSet>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]

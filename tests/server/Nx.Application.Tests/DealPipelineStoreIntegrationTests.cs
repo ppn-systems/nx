@@ -249,6 +249,40 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reordering_TakesEveryActivePipelineOfOneOwner_AndNothingElse()
+    {
+        await this.MigrateAsync().ConfigureAwait(true);
+        Tenant tenant = await this.SeedTenantAsync("order").ConfigureAwait(true);
+        Tenant other = await this.SeedTenantAsync("order-other").ConfigureAwait(true);
+        DealActor manager = Manager(tenant);
+        DealActor owner = Agent(tenant) with { MemberId = await this.SeedMemberAsync(tenant).ConfigureAwait(true) };
+        DealActor outsider = Agent(tenant) with { MemberId = await this.SeedMemberAsync(tenant).ConfigureAwait(true) };
+        Guid shared = await this.CreateAsync(tenant, manager, "Đại lý").ConfigureAwait(true);
+        Guid gone = await this.CreateAsync(tenant, manager, "Cũ").ConfigureAwait(true);
+        _ = await this.Pipelines.SetArchivedAsync(tenant.Id, manager, gone, true, Guid.Empty, s_now, Audit(tenant)).ConfigureAwait(true);
+        Guid one = await this.CreateAsync(tenant, owner, "Một", personal: true).ConfigureAwait(true);
+        Guid two = await this.CreateAsync(tenant, owner, "Hai", personal: true).ConfigureAwait(true);
+        Guid first = (await this.Stages.ListEveryAsync(tenant.Id, s_now).ConfigureAwait(true)).DefaultPipelineId;
+        Task<DealPipelineWriteStatus> ReorderAsync(OrganizationId organization, DealActor actor, params Guid[] ids)
+            => this.Pipelines.ReorderAsync(organization, actor, ids, s_now, Audit(tenant with { Id = organization }));
+
+        Assert.Equal(DealPipelineWriteStatus.Ok, await ReorderAsync(tenant.Id, manager, shared, first).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Ok, await ReorderAsync(tenant.Id, owner, two, one).ConfigureAwait(true));
+        List<Guid> listed = [.. (await this.Pipelines.ListAsync(tenant.Id, manager, false, s_now).ConfigureAwait(true)).Select(static p => p.Id)];
+        Assert.True(listed.IndexOf(shared) < listed.IndexOf(first));
+        Assert.True(listed.IndexOf(two) < listed.IndexOf(one));
+
+        // A part, an archived one, a mix of owners and another organization's are refused.
+        Assert.Equal(DealPipelineWriteStatus.Invalid, await ReorderAsync(tenant.Id, manager, first).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Invalid, await ReorderAsync(tenant.Id, manager, first, shared, gone).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Invalid, await ReorderAsync(tenant.Id, manager, first, shared, one).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Forbidden, await ReorderAsync(tenant.Id, owner, first, shared).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Forbidden, await ReorderAsync(tenant.Id, outsider, one, two).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Forbidden, await ReorderAsync(tenant.Id, manager, one, two).ConfigureAwait(true));
+        Assert.Equal(DealPipelineWriteStatus.Invalid, await ReorderAsync(other.Id, Manager(other), shared, first).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Archiving_MovesTheOpenDeals_AndAReopenedOneNeverReturnsToIt()
     {
         await this.MigrateAsync().ConfigureAwait(true);

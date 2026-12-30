@@ -35,6 +35,9 @@ public interface IDealSocketClient
     /// </summary>
     Task<OpStatus> ArchiveDealPipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default);
 
+    /// <summary>Puts every active shared pipeline, or every active one of the caller, in the given order.</summary>
+    Task<OpStatus> ReorderDealPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default);
+
     /// <summary>Makes a shared pipeline for everybody the one deals start in.</summary>
     Task<OpStatus> SetDefaultDealPipelineAsync(Guid pipelineId, CancellationToken ct = default);
 

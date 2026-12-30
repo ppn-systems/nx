@@ -490,6 +490,43 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
     }
 
     /// <inheritdoc />
+    Task<DealPipelineWriteStatus> IDealPipelineStore.ReorderAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        IReadOnlyList<Guid> pipelineIds,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            List<DealPipelineRecord> pipelines = this.PipelinesOf(organizationId);
+            if (pipelines.FirstOrDefault(p => p.Id == pipelineIds[0] && !p.Archived) is not { } first)
+            {
+                return Task.FromResult(DealPipelineWriteStatus.Invalid);
+            }
+
+            if (!actor.MayChange(first.OwnerMemberId) || (first.OwnerMemberId != Guid.Empty && first.OwnerMemberId != actor.MemberId))
+            {
+                return Task.FromResult(DealPipelineWriteStatus.Forbidden);
+            }
+
+            List<DealPipelineRecord> group = [.. pipelines.Where(p => p.OwnerMemberId == first.OwnerMemberId && !p.Archived)];
+            if (pipelineIds.Count != group.Count || !pipelineIds.ToHashSet().SetEquals(group.Select(static p => p.Id)))
+            {
+                return Task.FromResult(DealPipelineWriteStatus.Invalid);
+            }
+
+            _ = pipelines.RemoveAll(p => pipelineIds.Contains(p.Id));
+            pipelines.AddRange(pipelineIds.Select(id => group.Single(p => p.Id == id)));
+            this.Audits.Add(audit);
+            return Task.FromResult(DealPipelineWriteStatus.Ok);
+        }
+    }
+
+    /// <inheritdoc />
     public Task<DealPipelineWriteStatus> SetDefaultAsync(
         OrganizationId organizationId,
         Guid pipelineId,

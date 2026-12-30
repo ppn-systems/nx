@@ -77,6 +77,9 @@ public interface IDealService
         Guid moveToStageId,
         CancellationToken ct = default);
 
+    /// <summary>Puts the shared pipelines, or the caller's own, in a new order.</summary>
+    Task<OpStatus> ReorderPipelinesAsync(RequestContext context, IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default);
+
     /// <summary>Makes a shared pipeline for everybody the default one.</summary>
     Task<OpStatus> SetDefaultPipelineAsync(RequestContext context, Guid pipelineId, CancellationToken ct = default);
 

@@ -266,6 +266,34 @@ public sealed class DealService : IDealService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> ReorderPipelinesAsync(RequestContext context, IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (pipelineIds.Count is 0 or > DealRules.MaxActivePipelines || pipelineIds.Distinct().Count() != pipelineIds.Count)
+        {
+            return OpStatus.Invalid;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        OpStatus status = MapStatus(await _pipelines
+            .ReorderAsync(context.OrganizationId, Actor(context), pipelineIds, now, PipelineAudit(context, Guid.Empty, now), ct)
+            .ConfigureAwait(false));
+        if (status == OpStatus.Ok)
+        {
+            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> SetDefaultPipelineAsync(RequestContext context, Guid pipelineId, CancellationToken ct = default)
     {
         OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);

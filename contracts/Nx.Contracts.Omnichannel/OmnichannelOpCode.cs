@@ -365,6 +365,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request making a pipeline the default. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetDefaultDealPipeline = 0x4106;
 
+    /// <summary>Client request putting the shared pipelines, or the caller's own, in a new order. Replies with <c>MutationResult</c>.</summary>
+    public const ushort ReorderDealPipelines = 0x4107;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

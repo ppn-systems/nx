@@ -305,6 +305,65 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
     }
 
     /// <inheritdoc />
+    public async Task<DealPipelineWriteStatus> ReorderAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        IReadOnlyList<Guid> pipelineIds,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+        ArgumentNullException.ThrowIfNull(audit);
+
+        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            // The first pipeline named says whose are put in order.
+            if (pipelineIds.Count == 0
+                || await DealSessionQueries.ReadPipelineAsync(session, organizationId, pipelineIds[0], actor, ct).ConfigureAwait(false) is not { Archived: false } first)
+            {
+                return DealPipelineWriteStatus.Invalid;
+            }
+
+            // Somebody else's are no group of the caller's.
+            if (!actor.MayChange(first.OwnerMemberId) || (first.OwnerMemberId != Guid.Empty && first.OwnerMemberId != actor.MemberId))
+            {
+                return DealPipelineWriteStatus.Forbidden;
+            }
+
+            List<Guid> current = [];
+            using (NpgsqlCommand list = DealSessionQueries.Command(session, DealPipelineSql.ListActiveIds, organizationId.Value))
+            {
+                AddUuid(list, first.OwnerMemberId == Guid.Empty ? null : first.OwnerMemberId);
+                NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        current.Add(reader.GetGuid(0));
+                    }
+                }
+            }
+
+            if (pipelineIds.Count != current.Count || !pipelineIds.ToHashSet().SetEquals(current))
+            {
+                return DealPipelineWriteStatus.Invalid;
+            }
+
+            if (!pipelineIds.SequenceEqual(current))
+            {
+                using NpgsqlCommand order = DealSessionQueries.Command(session, DealPipelineSql.Reorder, organizationId.Value, pipelineIds.ToArray(), now);
+                _ = await order.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit, ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return DealPipelineWriteStatus.Ok;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<DealPipelineWriteStatus> SetDefaultAsync(
         OrganizationId organizationId,
         Guid pipelineId,

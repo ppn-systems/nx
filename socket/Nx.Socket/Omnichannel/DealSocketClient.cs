@@ -63,6 +63,13 @@ internal sealed class DealSocketClient : IDealSocketClient
             ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> ReorderDealPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+        return _channel.SendMutationAsync<ReorderDealPipelines>(req => PopulateReorderDealPipelines(req, pipelineIds), ct);
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetDefaultDealPipelineAsync(Guid pipelineId, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetDefaultDealPipeline>(req => PopulateSetDefaultDealPipeline(req, pipelineId), ct);
 
@@ -153,6 +160,9 @@ internal sealed class DealSocketClient : IDealSocketClient
         req.Archived = archived;
         req.MoveToStageId = moveToStageId;
     }
+
+    internal static void PopulateReorderDealPipelines(ReorderDealPipelines req, IReadOnlyList<Guid> pipelineIds)
+        => req.PipelineIds = [.. pipelineIds];
 
     internal static void PopulateSetDefaultDealPipeline(SetDefaultDealPipeline req, Guid pipelineId)
         => req.PipelineId = pipelineId;

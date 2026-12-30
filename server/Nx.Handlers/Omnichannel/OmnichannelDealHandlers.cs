@@ -341,6 +341,24 @@ public sealed class OmnichannelDealHandlers
             static (rc, state, ct) => state._service.SetDefaultPipelineAsync(rc, state.pipelineId, ct));
     }
 
+    /// <summary>Opcode <c>0x4107</c>. Puts the shared pipelines, or the caller's own, in a new order.</summary>
+    [PacketOpcode(OmnichannelOpCode.ReorderDealPipelines)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleReorderDealPipelinesAsync(IPacketContext<ReorderDealPipelines> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid[] pipelineIds = context.Packet.PipelineIds ?? [];
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, pipelineIds),
+            static (rc, state, ct) => state._service.ReorderPipelinesAsync(rc, state.pipelineIds, ct));
+    }
+
     private static DealPipelineDraft Read((Guid Id, string Name, bool Personal, bool Everybody, Guid[] Members) draft)
         => new(draft.Id, draft.Name, draft.Personal, draft.Everybody, draft.Members);
 

@@ -150,6 +150,22 @@ internal static class DealPipelineSql
         WHERE p.organization_id = $1 AND p.id = $2;
         """;
 
+    // $2 owner, NULL for the shared ones.
+    internal const string ListActiveIds = """
+        SELECT id
+        FROM omni_deal_pipeline
+        WHERE organization_id = $1 AND owner_member_id IS NOT DISTINCT FROM $2::uuid AND NOT archived
+        ORDER BY sort_order, id;
+        """;
+
+    // $2 ids in their new order, $3 now.
+    internal const string Reorder = """
+        UPDATE omni_deal_pipeline AS p
+        SET sort_order = (o.position - 1)::int, updated_at = $3
+        FROM unnest($2::uuid[]) WITH ORDINALITY AS o(id, position)
+        WHERE p.organization_id = $1 AND p.id = o.id;
+        """;
+
     // Erasure of a member ($2): their pipelines become shared ones nobody but managers may use, with the name kept.
     internal const string ReleaseOwned = """
         UPDATE omni_deal_pipeline

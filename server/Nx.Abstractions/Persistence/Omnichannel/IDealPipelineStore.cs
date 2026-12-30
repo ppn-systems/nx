@@ -56,6 +56,18 @@ public interface IDealPipelineStore
         AuditLogEntry audit,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Puts one owner's active pipelines in order: every shared one, or every one of the actor, once each. The first id
+    /// says which of the two.
+    /// </summary>
+    Task<DealPipelineWriteStatus> ReorderAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        IReadOnlyList<Guid> pipelineIds,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct = default);
+
     /// <summary>Makes a shared pipeline for everybody the default one.</summary>
     Task<DealPipelineWriteStatus> SetDefaultAsync(
         OrganizationId organizationId,
