@@ -65,6 +65,39 @@ public sealed class PersonPageScreenTests
     }
 
     [Fact]
+    public async Task AManagerWithoutARecord_GetsOneWhenTheWorkIsSaved_AndNotBefore()
+    {
+        Guid account = this.AddAccount("Minh", "minh@acme.test");
+        StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
+        screen.EditWork();
+        await screen.OpenManagersAsync().ConfigureAwait(true);
+
+        screen.PickManager(Assert.Single(screen.Managers.Rows, r => r.AccountMemberId == account));
+        _ = this._staff.Client.DidNotReceiveWithAnyArgs().EnsureRecordAsync(default, default, default);
+        await screen.SaveAsync().ConfigureAwait(true);
+
+        StaffRecordSnapshot manager = Assert.Single(this._staff.Records, r => r.AccountMemberId == account);
+        Assert.Equal(manager.RecordId, screen.Record!.Work.ManagerRecordId);
+    }
+
+    [Fact]
+    public async Task LeavingTheSignInForm_LeavesNoPassword()
+    {
+        StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
+        screen.OpenSignIn();
+        SignInForm cancelled = screen.SignIn!;
+        cancelled.Password = "secret password";
+        screen.Cancel();
+        screen.OpenSignIn();
+        SignInForm forgotten = screen.SignIn!;
+        forgotten.Password = "secret password";
+        screen.Forget();
+
+        Assert.Equal((string.Empty, string.Empty), (cancelled.Password, forgotten.Password));
+        Assert.Null(screen.SignIn);
+    }
+
+    [Fact]
     public async Task TheContactEmail_IsCorrected_AndEmptied()
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);

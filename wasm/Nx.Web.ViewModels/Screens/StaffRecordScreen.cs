@@ -423,6 +423,11 @@ public sealed class StaffRecordScreen
     {
         this.Personal = null;
         this.Work = null;
+        if (this.SignIn is { } signIn)
+        {
+            signIn.Password = string.Empty;
+        }
+
         this.SignIn = null;
         _manager = null;
         this.ActionErrorKey = null;
