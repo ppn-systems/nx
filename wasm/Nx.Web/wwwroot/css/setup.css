@@ -78,6 +78,8 @@ table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-pri
 @media (max-width: 899.98px) {
     .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
     html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
+    /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */
+    table.grid td.quick-text { padding-right: 52px; }
     table.grid tr.audit-detail { padding-top: 0; }
     table.grid tbody tr.audit-day { padding: 0; }
     table.grid tbody tr.audit-day th { display: block; }

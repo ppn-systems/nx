@@ -34,7 +34,7 @@
             @foreach (QuickReplySnapshot reply in _screen.Visible)
             {
                 <tr @key="reply.Id">
-                    <td data-label="@L["QuickReplies_Body"]"><div class="message-preview">@ListText(reply.Body)</div></td>
+                    <td class="quick-text" data-label="@L["QuickReplies_Body"]"><div class="message-preview">@ListText(reply.Body)</div></td>
                     <td class="cell-name">
                         @reply.Title
                         @if (reply.AttachmentObjectIds.Count > 0)

@@ -1108,7 +1108,7 @@ async function logoFlow(browser, site, settings, store, elsewhere, watch) {
     // A store that sends the upload elsewhere.
     store.redirect = { method: 'PUT', to: elsewhere.url };
     await page.setInputFiles('#settings-logo-file', file);
-    check('an upload redirected elsewhere is shown as failed', (await failure()) === failed);
+    check('an upload redirected elsewhere is shown as not saved', (await failure()) === `Chưa lưu được. ${failed}`);
     check('and no byte arrives there', elsewhere.requests === 0, String(elsewhere.requests));
     store.redirect = null;
 

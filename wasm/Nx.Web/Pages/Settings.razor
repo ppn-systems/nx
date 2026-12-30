@@ -58,14 +58,14 @@
                     }
                     @if (_logo.ErrorKey is not null && !_logo.IsConfirmingRemoval)
                     {
-                        <p id="settings-logo-error" class="error" role="alert">@L[_logo.ErrorKey]</p>
+                        <p id="settings-logo-error" class="error" role="alert">@(_logoNotSaved ? SaveFailed(_logo.ErrorKey) : L[_logo.ErrorKey].Value)</p>
                     }
                 }
             </div>
         </section>
     }
 
-    <section class="card" aria-labelledby="settings-chat-title">
+    <section class="card stack stack--sm" aria-labelledby="settings-chat-title">
         <h2 id="settings-chat-title">@L["Settings_Section_Chat"]</h2>
         @if (_screen.IsLoaded)
         {
@@ -171,6 +171,9 @@
     private OrganizationLogoScreen _logo = default!;
     private int _fileVersion;
     private bool _logoShown;
+
+    // A logo that could not be changed is a failed save; a picture that could not be read is not.
+    private bool _logoNotSaved;
     private int _renderVersion;
 
     // What is typed and not yet saved; null shows the organization's current name, whoever changed it last.
@@ -211,6 +214,7 @@
         if (!_logoShown || _logo.LogoId != Session.OrganizationLogoId)
         {
             _logoShown = true;
+            _logoNotSaved = false;
             await _logo.ShowAsync(Session.OrganizationLogoId);
             StateHasChanged();
         }
@@ -229,6 +233,7 @@
     private async Task ChangeLogoAsync()
     {
         bool saved = await _logo.ChangeAsync("settings-logo-file");
+        _logoNotSaved = !saved;
 
         // A new element, so that choosing the same file again is a change. Not before: the script reads the old one.
         _fileVersion++;
