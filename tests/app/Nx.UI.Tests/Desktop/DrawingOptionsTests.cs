@@ -26,8 +26,8 @@ public sealed class DrawingOptionsTests
     private const int Windows11 = 22000;
 
     [Theory]
-    [InlineData(Windows10, Drawing.Redirection)]
-    [InlineData(21999, Drawing.Redirection)]
+    [InlineData(Windows10, Drawing.Software)]
+    [InlineData(21999, Drawing.Software)]
     [InlineData(Windows11, Drawing.Default)]
     [InlineData(26100, Drawing.Default)]
     public void Create_WithoutArgument_ChoosesByTheBuild(int build, Drawing expected)
@@ -57,7 +57,7 @@ public sealed class DrawingOptionsTests
     [InlineData("--drawing=composition", "--drawing=software")]
     public void Create_WithAnythingElse_StartsAsUsual(params string[] args)
     {
-        AssertModes(Drawing.Redirection, DrawingOptions.Create(args, Windows10));
+        AssertModes(Drawing.Software, DrawingOptions.Create(args, Windows10));
         AssertModes(Drawing.Default, DrawingOptions.Create(args, Windows11));
     }
 
@@ -69,7 +69,8 @@ public sealed class DrawingOptionsTests
         => AssertModes(Drawing.Default, DrawingOptions.Create([argument], windowsBuild: null));
 
     [Theory]
-    [InlineData(Drawing.Redirection, Windows10)]
+    [InlineData(Drawing.Software, Windows10)]
+    [InlineData(Drawing.Redirection, Windows10, "--drawing=redirection")]
     [InlineData(Drawing.Default, Windows11)]
     [InlineData(Drawing.Default, Windows10, "--drawing=composition")]
     [InlineData(Drawing.Software, Windows11, "--drawing=software")]
