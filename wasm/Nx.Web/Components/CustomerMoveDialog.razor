@@ -1,0 +1,69 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Omnichannel
+
+<div class="backdrop">
+    <form class="dialog dialog--sm" role="dialog" aria-modal="true" aria-labelledby="move-pipeline-title" @onsubmit="() => OnConfirm.InvokeAsync()" @onsubmit:preventDefault autocomplete="off">
+        <div class="dialog__header"><h2 id="move-pipeline-title">@L["Crm_MovePipeline"] · @Draft.Name</h2></div>
+        <div class="dialog__body">
+            @if (Pipelines.Choice(Draft) is { } choice)
+            {
+                <div class="field">
+                    <label class="field__label" for="move-pipeline">@L["Crm_Pipeline"]</label>
+                    <select id="move-pipeline" value="@choice.Pipeline.PipelineId" @onchange="e => Choose(e, pipeline: true)">
+                        @foreach (DealPipelineSnapshot pipeline in Pipelines.Targets(Draft.Deal.StageId))
+                        {
+                            <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@CrmPipelineText.Name(L, pipeline, Pipelines, Names)</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="move-step">@L["Crm_Step"]</label>
+                    <select id="move-step" value="@choice.Stage.StageId" @onchange="e => Choose(e, pipeline: false)">
+                        @foreach (DealStageSnapshot stage in Pipelines.Steps(choice.Pipeline.PipelineId))
+                        {
+                            <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (ErrorKey is not null)
+            {
+                <p id="move-pipeline-error" class="error" role="alert">@L[ErrorKey]</p>
+            }
+        </div>
+        <div class="dialog__footer">
+            <button id="move-pipeline-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="() => OnCancel.InvokeAsync()">@L["Common_Cancel"]</button>
+            <button id="move-pipeline-confirm" type="submit" class="btn btn--primary" disabled="@(IsBusy || Pipelines.Choice(Draft) is null)" aria-busy="@(IsBusy ? "true" : "false")">@L["Crm_Confirm"]</button>
+        </div>
+    </form>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CrmMoveDraft Draft { get; set; } = default!;
+
+    [Parameter, EditorRequired] public CrmPipelines Pipelines { get; set; } = default!;
+
+    [Parameter, EditorRequired] public CrmNames Names { get; set; } = default!;
+
+    [Parameter] public string? ErrorKey { get; set; }
+
+    [Parameter] public bool IsBusy { get; set; }
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private void Choose(ChangeEventArgs args, bool pipeline)
+    {
+        Guid id = Guid.TryParse(args.Value as string, out Guid read) ? read : Guid.Empty;
+        if (pipeline)
+        {
+            Draft.PipelineId = id;
+            Draft.StageId = Guid.Empty;
+        }
+        else
+        {
+            Draft.StageId = id;
+        }
+    }
+}

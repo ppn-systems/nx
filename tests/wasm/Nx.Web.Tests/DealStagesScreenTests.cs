@@ -23,10 +23,15 @@ public sealed class DealStagesScreenTests
     private static async Task<(DealStagesScreen Screen, DealStagesFake Fake)> LoadAsync(params DealStageSnapshot[] stages)
     {
         DealStagesFake fake = new(stages.Length == 0 ? [New, Advise, Quote, Old] : stages);
-        DealStagesScreen screen = new(() => fake.Client, static _ => true);
+        DealStagesScreen screen = Screen(fake, () => fake.Client);
         await screen.LoadAsync().ConfigureAwait(true);
         return (screen, fake);
     }
+
+    private static DealStagesScreen Screen(DealStagesFake fake, Func<IDealSocketClient?> client, Func<string, bool>? can = null)
+        => new(
+            client, can ?? (static _ => true), static () => null, new CrmNames(static () => null, static _ => true),
+            static () => Guid.Empty, fake.Time);
 
     private static DealStageSnapshot[] Many(int count)
         => [.. Enumerable.Range(0, count).Select(i => New with { StageId = Guid.CreateVersion7(), Name = "b" + i, SortOrder = i })];
@@ -36,7 +41,7 @@ public sealed class DealStagesScreenTests
     {
         (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync(Quote, New, Old, Advise);
 
-        _ = await fake.Client.Received(1).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
         Assert.Equal([Quote, New, Advise], screen.Active);
         Assert.Equal([Old], screen.Archived);
     }
@@ -46,7 +51,7 @@ public sealed class DealStagesScreenTests
     [InlineData(AdminPermissions.ConversationAssign, true)]
     public void CanManage_FollowsTheAssignRight(string permission, bool expected)
     {
-        using DealStagesScreen screen = new(static () => null, new PermissionSet([permission]).Has);
+        using DealStagesScreen screen = Screen(new DealStagesFake(), static () => null, new PermissionSet([permission]).Has);
 
         Assert.Equal(expected, screen.CanManage);
     }
@@ -72,33 +77,33 @@ public sealed class DealStagesScreenTests
     {
         DealStagesFake fake = new();
         fake.Returns(status);
-        using DealStagesScreen screen = new(() => fake.Client, static _ => true);
+        using DealStagesScreen screen = Screen(fake, () => fake.Client);
 
         await screen.LoadAsync();
 
         Assert.Equal(key, screen.ListErrorKey);
         Assert.False(screen.IsLoaded);
-        fake.Push!([New]);
+        fake.Change([New]);
         Assert.True(screen.IsLoaded);
         Assert.Null(screen.ListErrorKey);
     }
 
     [Fact]
-    public async Task PushDuringALoad_WinsOverTheOlderReply_AndRaisesChanged()
+    public async Task ASignalDuringALoad_IsReadOnceMore_AndTheOlderReplyDoesNotWin()
     {
         (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
-        TaskCompletionSource<ListDealStagesOutcome> pending = new();
-        _ = fake.Client.ListDealStagesAsync(true, Arg.Any<CancellationToken>()).Returns(pending.Task);
+        TaskCompletionSource<ListDealPipelinesOutcome> pending = new();
+        _ = fake.Client.ListDealPipelinesAsync(true, Arg.Any<CancellationToken>()).Returns(pending.Task);
         int changed = 0;
         screen.Changed += () => changed++;
 
         Task load = screen.LoadAsync();
-        fake.Push!([New with { Name = "Mới hơn" }]);
-        pending.SetResult(new ListDealStagesOutcome(OpStatus.Ok, [New]));
+        fake.Change(New with { Name = "Mới hơn" });
+        pending.SetResult(new ListDealPipelinesOutcome(OpStatus.Ok, [Sales([New])]));
         await load.ConfigureAwait(true);
 
         Assert.Equal("Mới hơn", Assert.Single(screen.Active).Name);
-        Assert.Equal(1, changed);
+        Assert.True(changed > 0);
     }
 
     [Fact]
@@ -107,7 +112,8 @@ public sealed class DealStagesScreenTests
         DealStagesFake first = new(New);
         DealStagesFake second = new(New with { Name = "Sau khi nối lại" });
         DealStagesFake current = first;
-        DealStagesScreen screen = new(() => current.Client, static _ => true);
+        DealStagesScreen screen = Screen(first, () => current.Client);
+        second.Time = first.Time;
         await screen.LoadAsync();
         screen.OpenEdit(New);
         screen.Draft!.Name = "Của tôi";
@@ -116,7 +122,7 @@ public sealed class DealStagesScreenTests
         await screen.LoadAsync();
 
         first.Subscription.Received(1).Dispose();
-        _ = await second.Client.Received(1).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await second.Client.Received(1).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
         Assert.Equal("Của tôi", screen.Draft.Name);
         Assert.True(screen.ChangedElsewhere);
         screen.Dispose();
@@ -128,7 +134,7 @@ public sealed class DealStagesScreenTests
     {
         DealStagesFake fake = new(New, Advise, Old);
         IDealSocketClient? live = fake.Client;
-        using DealStagesScreen screen = new(() => live, static _ => true);
+        using DealStagesScreen screen = Screen(fake, () => live);
         await screen.LoadAsync();
         live = null;
         screen.OpenEdit(New);
@@ -149,7 +155,7 @@ public sealed class DealStagesScreenTests
         _ = await fake.Client.DidNotReceiveWithAnyArgs().UpsertDealStageAsync(default, default!, default, default);
         _ = await fake.Client.DidNotReceiveWithAnyArgs().ArchiveDealStageAsync(default, default, default, default);
         _ = await fake.Client.DidNotReceiveWithAnyArgs().ReorderDealStagesAsync(default!, default);
-        _ = await fake.Client.Received(1).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -177,8 +183,8 @@ public sealed class DealStagesScreenTests
 
         Assert.True(await screen.SaveAsync());
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Advise.StageId, "Gọi lại", 0xFF123456, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Advise.StageId, "Gọi lại", 0xFF123456, PipelineId, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(2).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
         Assert.Null(screen.Draft);
     }
 
@@ -210,7 +216,7 @@ public sealed class DealStagesScreenTests
 
         Assert.True(await screen.SaveAsync());
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, name, TagColor.Palette[0].Argb, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, name, TagColor.Palette[0].Argb, PipelineId, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -262,7 +268,7 @@ public sealed class DealStagesScreenTests
         screen.OpenEdit(Advise);
         screen.Draft!.Name = "Của tôi";
 
-        fake.Push!([New, Advise with { Name = "Của người khác" }]);
+        fake.Change([New, Advise with { Name = "Của người khác" }]);
 
         Assert.True(screen.ChangedElsewhere);
         Assert.Equal("DealStages_ChangedElsewhere", screen.ChangedElsewhereKey);
@@ -273,7 +279,7 @@ public sealed class DealStagesScreenTests
         screen.KeepMine();
         Assert.False(screen.ChangedElsewhere);
         Assert.Equal("Của tôi", screen.Draft.Name);
-        fake.Push!([New, Advise with { Name = "Lần nữa" }]);
+        fake.Change([New, Advise with { Name = "Lần nữa" }]);
         screen.TakeTheirs();
         Assert.Equal("Lần nữa", screen.Draft.Name);
         Assert.False(screen.ChangedElsewhere);
@@ -286,7 +292,7 @@ public sealed class DealStagesScreenTests
         screen.OpenEdit(Advise);
         screen.Draft!.Name = "Của tôi";
         DealStageSnapshot archived = Advise with { IsArchived = true };
-        fake.Push!([New, archived]);
+        fake.Change([New, archived]);
         screen.KeepMine();
         fake.Returns(OpStatus.Ok, New, archived with { Name = "Của tôi" });
 
@@ -308,7 +314,7 @@ public sealed class DealStagesScreenTests
         screen.RequestArchive(Advise);
         Assert.False(screen.PendingArchiveChanged);
 
-        fake.Push!([New, Advise with { ColorArgb = colour, IsArchived = archived }]);
+        fake.Change([New, Advise with { ColorArgb = colour, IsArchived = archived }]);
 
         Assert.True(screen.ChangedElsewhere);
         Assert.True(screen.PendingArchiveChanged);
@@ -321,7 +327,7 @@ public sealed class DealStagesScreenTests
         (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
         screen.OpenEdit(Advise);
 
-        fake.Push!([Advise with { SortOrder = 0 }, New with { SortOrder = 1 }]);
+        fake.Change([Advise with { SortOrder = 0 }, New with { SortOrder = 1 }]);
 
         Assert.False(screen.ChangedElsewhere);
     }
@@ -340,7 +346,7 @@ public sealed class DealStagesScreenTests
         Assert.True(await screen.MoveAsync(active[index], offset));
 
         Assert.Equal([.. order.Split(',').Select(i => active[int.Parse(i, System.Globalization.CultureInfo.InvariantCulture)].StageId)], sent);
-        _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(2).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -367,7 +373,7 @@ public sealed class DealStagesScreenTests
         Assert.False(await screen.MoveAsync(New, 1));
 
         Assert.Equal(key, screen.ListActionErrorKey);
-        _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(2).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -380,7 +386,7 @@ public sealed class DealStagesScreenTests
         screen.RequestArchive(Advise);
 
         Task<bool> move = screen.MoveAsync(New, 1);
-        fake.Push!([New with { Name = "Khác" }, Advise with { Name = "Khác nữa" }, Quote]);
+        fake.Change([New with { Name = "Khác" }, Advise with { Name = "Khác nữa" }, Quote]);
 
         Assert.True(screen.IsBusy);
         Assert.False(screen.ChangedElsewhere);
@@ -406,7 +412,7 @@ public sealed class DealStagesScreenTests
         Assert.True(await screen.ConfirmArchiveAsync());
 
         _ = await fake.Client.Received(1).ArchiveDealStageAsync(Advise.StageId, true, Guid.Empty, Arg.Any<CancellationToken>());
-        _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(2).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
         Assert.Null(screen.PendingArchive);
         Assert.False(screen.NeedsMoveTarget);
     }
@@ -442,7 +448,7 @@ public sealed class DealStagesScreenTests
         _ = await screen.ConfirmArchiveAsync();
         screen.MoveToStageId = Quote.StageId;
 
-        fake.Push!([New, Advise, Quote with { IsArchived = true }]);
+        fake.Change([New, Advise, Quote with { IsArchived = true }]);
 
         Assert.Equal(Guid.Empty, screen.MoveToStageId);
         Assert.False(await screen.ConfirmArchiveAsync());
@@ -503,7 +509,7 @@ public sealed class DealStagesScreenTests
         Assert.True(await screen.RestoreAsync(Old));
 
         _ = await fake.Client.Received(1).ArchiveDealStageAsync(Old.StageId, false, Guid.Empty, Arg.Any<CancellationToken>());
-        _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(2).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
     }
 
     [Theory]

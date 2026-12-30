@@ -11,9 +11,24 @@
             <label class="field__label" for="book-step">@L["Crm_Step"]</label>
             <select id="book-step" value="@Address.StageId" @onchange="e => Set(Address with { StageId = Id(e) })">
                 <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-                @foreach (DealStageSnapshot stage in Screen.Stages)
+                @if (Screen.Pipelines.Several)
                 {
-                    <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                    @foreach (DealPipelineSnapshot pipeline in Screen.Pipelines.Active)
+                    {
+                        <optgroup @key="pipeline.PipelineId" label="@CrmPipelineText.Name(L, pipeline, Screen.Pipelines, Screen.Names)">
+                            @foreach (DealStageSnapshot stage in Screen.Pipelines.Steps(pipeline.PipelineId))
+                            {
+                                <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                            }
+                        </optgroup>
+                    }
+                }
+                else if (Screen.Pipelines.Default is { } only)
+                {
+                    @foreach (DealStageSnapshot stage in Screen.Pipelines.Steps(only.PipelineId))
+                    {
+                        <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
+                    }
                 }
             </select>
         </div>

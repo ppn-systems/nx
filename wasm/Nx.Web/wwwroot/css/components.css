@@ -576,3 +576,7 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }
+/* The two closing columns, always last, and the head that says which days they cover. */
+.board__col--closed { border: 1px dashed var(--border-subtle); }
+.board__period { color: var(--text-secondary); font-size: var(--text-xs); }
+.crm-card--closed { cursor: default; }

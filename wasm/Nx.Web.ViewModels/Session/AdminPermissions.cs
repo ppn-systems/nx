@@ -49,6 +49,9 @@ public static class AdminPermissions
     /// <summary>Change the deals and tasks of customers.</summary>
     public const string ConversationHandle = "omnichannel.conversation.handle";
 
+    /// <summary>Make and change pipelines of one's own.</summary>
+    public const string PipelineOwn = "omnichannel.pipeline.own";
+
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
 

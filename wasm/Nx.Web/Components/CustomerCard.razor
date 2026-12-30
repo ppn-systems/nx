@@ -1,6 +1,7 @@
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
+@using Nx.Contracts.Omnichannel.Deals
 @using Nx.Socket.Omnichannel
 
 <li class="crm-card" draggable="@(CanMove ? "true" : "false")" data-contact="@Row.ContactId" @ondragstart="() => OnDrag.InvokeAsync(Row.ContactId)" @ondragend="() => OnDrag.InvokeAsync(Guid.Empty)">
@@ -15,6 +16,15 @@
                     if (stage.StageId != Row.Deal?.StageId)
                     {
                         <button @key="stage.StageId" type="button" class="menu__item act-move" data-stage="@stage.StageId" @onclick="() => OnMove.InvokeAsync(stage.StageId)">@string.Format(CultureInfo.CurrentCulture, L["Crm_MoveTo"].Value, stage.Name)</button>
+                    }
+                }
+                @if (Row.Deal is not null)
+                {
+                    <button type="button" class="menu__item act-won" @onclick="() => OnClose.InvokeAsync(DealOutcome.Won)">@L["Crm_Won"]</button>
+                    <button type="button" class="menu__item act-lost" @onclick="() => OnClose.InvokeAsync(DealOutcome.Lost)">@L["Crm_Lost"]</button>
+                    @if (CanMoveAway)
+                    {
+                        <button type="button" class="menu__item act-move-pipeline" @onclick="() => OnMoveAway.InvokeAsync()">@L["Crm_MovePipeline"]</button>
                     }
                 }
             </ActionMenu>
@@ -50,6 +60,12 @@
     [Parameter] public EventCallback<Guid> OnMove { get; set; }
 
     [Parameter] public EventCallback<Guid> OnDrag { get; set; }
+
+    [Parameter] public bool CanMoveAway { get; set; }
+
+    [Parameter] public EventCallback<DealOutcome> OnClose { get; set; }
+
+    [Parameter] public EventCallback OnMoveAway { get; set; }
 
     /// <summary>The link to the record, which takes the focus back after a move.</summary>
     public ElementReference Link { get; private set; }
