@@ -23,44 +23,61 @@
 
 @if (_screen is not null && _screen.CanView)
 {
+    @if (_screen.HasMore)
+    {
+        <p class="notice notice--warning" role="status" id="dsr-unchecked">@L["Dsr_OlderUnchecked"]</p>
+    }
     <div class="table-wrap">
         <table class="grid" id="dsr-table">
             <thead>
                 <tr>
                     <th>@L["Dsr_Col_Kind"]</th>
                     <th>@L["Dsr_Col_Subject"]</th>
-                    <th>@L["Dsr_Col_Requested"]</th>
                     <th>@L["Dsr_Col_Due"]</th>
                     <th>@L["Dsr_Col_Status"]</th>
-                    <th class="cell-num">@L["Dsr_Col_Size"]</th>
-                    <th>@L["Dsr_Col_Expires"]</th>
                     <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (DataSubjectRequestSnapshot item in _screen.Items)
+                @foreach (DataSubjectRequestSnapshot item in _screen.Shown)
                 {
-                    <tr>
+                    bool open = _screen.IsOpen(item.RequestId);
+                    <tr class="dsr-row" @key="item.RequestId">
                         <td class="cell-name">@L[DataRequestsScreen.KindKey(item.Kind)]</td>
                         <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : SubjectText(item))</td>
-                        <td class="cell-date" data-label="@L["Dsr_Col_Requested"]">@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="cell-date" data-label="@L["Dsr_Col_Due"]">
-                            @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
-                            @if (item.IsOverdue)
-                            {
-                                <span class="badge badge--danger dsr-overdue">@L["Dsr_Overdue"]</span>
-                            }
+                            <span>
+                                @if (item.IsOverdue)
+                                {
+                                    <span class="badge badge--danger dsr-overdue">@L["Dsr_Overdue"]</span>
+                                }
+                                @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
+                            </span>
                         </td>
                         <td data-label="@L["Dsr_Col_Status"]"><span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span></td>
-                        <td class="cell-num" data-label="@L["Dsr_Col_Size"]">@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</td>
-                        <td class="cell-date" data-label="@L["Dsr_Col_Expires"]">@TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="actions">
                             @if (_screen.CanDownload(item))
                             {
                                 <button type="button" class="btn btn--secondary btn--sm act-download" @onclick="() => DownloadAsync(item)">@L["Dsr_Download"]</button>
                             }
+                            <button type="button" class="btn btn--link btn--sm act-open" aria-expanded="@(open ? "true" : "false")" @onclick="() => _screen.Toggle(item.RequestId)">@L[open ? "Audit_Collapse" : "Audit_Expand"]</button>
                         </td>
                     </tr>
+                    @if (open)
+                    {
+                        <tr class="dsr-detail" @key="(item.RequestId, 1)">
+                            <td colspan="5">
+                                <dl class="audit-values">
+                                    <dt>@L["Dsr_Col_Requested"]</dt>
+                                    <dd>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</dd>
+                                    <dt>@L["Dsr_Col_Size"]</dt>
+                                    <dd>@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</dd>
+                                    <dt>@L["Dsr_Col_Expires"]</dt>
+                                    <dd>@(item.ExpiresAtUnixMs > 0 ? TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local) : "—")</dd>
+                                </dl>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>

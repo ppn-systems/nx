@@ -191,6 +191,9 @@ public sealed class DataRequestsScreen : IDisposable
 {
     private const int PageSize = 50;
 
+    /// <summary>The most pages an explicit load reads, so that overdue requests on older ones are listed first.</summary>
+    public const int LoadPages = 5;
+
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
     private readonly LoadSequence _loads = new();
@@ -201,6 +204,7 @@ public sealed class DataRequestsScreen : IDisposable
     private readonly TimeProvider _time;
     private readonly SubjectProfiles _profiles;
     private readonly CancellationTokenSource _life = new();
+    private readonly HashSet<Guid> _open = [];
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
@@ -241,6 +245,21 @@ public sealed class DataRequestsScreen : IDisposable
 
     /// <summary>Gets the loaded requests, newest first.</summary>
     public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
+
+    /// <summary>The loaded requests as the page lists them: the overdue ones first, each part newest first.</summary>
+    public IReadOnlyList<DataSubjectRequestSnapshot> Shown => [.. _items.OrderByDescending(static i => i.IsOverdue)];
+
+    /// <summary>Returns whether the row of the request is open.</summary>
+    public bool IsOpen(Guid requestId) => _open.Contains(requestId);
+
+    /// <summary>Opens or closes the row of the request.</summary>
+    public void Toggle(Guid requestId)
+    {
+        if (!_open.Remove(requestId))
+        {
+            _ = _open.Add(requestId);
+        }
+    }
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -299,7 +318,7 @@ public sealed class DataRequestsScreen : IDisposable
     }
 
     /// <summary>
-    /// Loads the newest page, always reloads the member names used to label subjects, and starts polling while a
+    /// Loads the newest pages, up to <see cref="LoadPages"/>, always reloads the member names used to label subjects, and starts polling while a
     /// request is queued or running. Subjects the member list does not name are asked for one by one, without being
     /// awaited; <see cref="Changed"/> follows each answer.
     /// </summary>
@@ -342,7 +361,17 @@ public sealed class DataRequestsScreen : IDisposable
                     return;
                 }
 
-                // Keep older pages already loaded; the newest page replaces rows with the same id.
+                bool full = page.Count >= PageSize;
+                if (alwaysRefreshNames)
+                {
+                    (page, full) = await this.ReadOlderAsync(client, page, ticket, ct).ConfigureAwait(false);
+                    if (!_loads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+                }
+
+                // Keep older pages already loaded; the pages just read replace rows with the same id.
                 HashSet<Guid> fresh = [.. page.Select(static i => i.RequestId)];
                 List<DataSubjectRequestSnapshot> older = [.. _items.Where(i => !fresh.Contains(i.RequestId) && (page.Count == 0 || i.RequestedAtUnixMs < page[^1].RequestedAtUnixMs))];
                 Dictionary<Guid, DataSubjectRequestStatus> previous = [];
@@ -352,7 +381,7 @@ public sealed class DataRequestsScreen : IDisposable
                 }
 
                 _items = [.. page, .. older];
-                this.HasMore = page.Count >= PageSize || (older.Count > 0 && this.HasMore);
+                this.HasMore = full || (older.Count > 0 && this.HasMore);
                 if (alwaysRefreshNames || HasChanged(previous, _items))
                 {
                     // Stays set until a names fetch succeeds, so a failed or cancelled fetch is retried by the next poll.
@@ -482,6 +511,30 @@ public sealed class DataRequestsScreen : IDisposable
         _poll?.Cancel();
         _poll?.Dispose();
         _poll = null;
+    }
+
+    // The server lists newest first only: an overdue request may be on any older page, so an explicit load reads on.
+    // A later page that fails ends the reading, and what was read is kept.
+    private async Task<(List<DataSubjectRequestSnapshot> Read, bool Full)> ReadOlderAsync(
+        IComplianceSocketClient client, IReadOnlyList<DataSubjectRequestSnapshot> newest, long ticket, CancellationToken ct)
+    {
+        List<DataSubjectRequestSnapshot> read = [.. newest];
+        HashSet<Guid> known = [.. newest.Select(static i => i.RequestId)];
+        bool full = newest.Count >= PageSize;
+        for (int page = 1; full && page < LoadPages && _loads.IsCurrent(ticket); page++)
+        {
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> older) = await client
+                .ListDataSubjectRequestsAsync(PageSize, read[^1].RequestId, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                break;
+            }
+
+            read.AddRange(older.Where(i => known.Add(i.RequestId)));
+            full = older.Count >= PageSize;
+        }
+
+        return (read, full);
     }
 
     /// <summary>Appends the next older page.</summary>

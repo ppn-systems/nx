@@ -1,0 +1,20 @@
+@inject IStringLocalizer<Strings> L
+
+@* The nodes behind the words, for whoever opens "Advanced". *@
+@if (Entries.Count > 0)
+{
+    <p class="field__label">@L["Roles_Codes"]</p>
+    <ul class="perm-list">
+        @foreach (var group in PermissionGroup.Arrange(Entries))
+        {
+            foreach (var node in group.Nodes)
+            {
+                <li @key="node">@PermissionText.Name(L, node) <span class="mono perm__node">@node</span></li>
+            }
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyCollection<string> Entries { get; set; } = default!;
+}

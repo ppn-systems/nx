@@ -1,0 +1,82 @@
+@inject IStringLocalizer<Strings> L
+
+@{
+    var draft = Screen.Draft!;
+    var changes = Screen.Changes();
+    bool wasManaging = draft.Original is { Priority: var before } && before >= PermissionCatalog.AdminPriority;
+}
+
+<p><strong>@draft.DisplayName</strong></p>
+<p>@(changes.AffectedMembers is { } affected ? Format("Roles_Review_Members", affected) : L["Roles_Review_MembersUnknown"].Value)</p>
+@if (Screen.AreCountsPartial)
+{
+    <p class="notice notice--warning">@L["Roles_CountsPartial"]</p>
+}
+<RoleWarnings Permissions="RoleCompiler.Effective(draft.Permissions, draft.Inherits, Screen.Roles).Keys" Priority="draft.Priority" />
+@if (changes.OldName is { } oldName)
+{
+    <p>@Format("Roles_Review_Name", oldName, draft.DisplayName.Trim())</p>
+}
+@if (draft.ManagesAccounts != wasManaging)
+{
+    <p id="role-review-manage">@(draft.ManagesAccounts ? L["Roles_Review_ManageOn"] : L["Roles_Review_ManageOff"])</p>
+}
+@if (changes.AddedParents.Count > 0)
+{
+    <p>@Format("Roles_Review_ParentsAdded", RoleText.List(L, changes.AddedParents, Screen.Roles))</p>
+}
+@if (changes.RemovedParents.Count > 0)
+{
+    <p>@Format("Roles_Review_ParentsRemoved", RoleText.List(L, changes.RemovedParents, Screen.Roles))</p>
+}
+@if (changes.Added.Count == 0 && changes.Removed.Count == 0)
+{
+    <p>@L["Roles_Review_None"]</p>
+}
+@if (changes.Added.Count > 0)
+{
+    <h2>@Format("Roles_Review_Added", changes.Added.Count)</h2>
+    <ul class="perm-list" id="role-review-gains">
+        @foreach (var node in changes.Added)
+        {
+            <li @key="node"><PermissionLabel Entry="@node" /></li>
+        }
+    </ul>
+}
+@if (changes.Removed.Count > 0)
+{
+    <h2>@Format("Roles_Review_Removed", changes.Removed.Count)</h2>
+    <ul class="perm-list" id="role-review-losses">
+        @foreach (var node in changes.Removed)
+        {
+            <li @key="node"><PermissionLabel Entry="@node" /></li>
+        }
+    </ul>
+}
+<details class="card perm-group">
+    <summary>@L["Roles_Advanced"]</summary>
+    <p>@L["Roles_Slug"]: <span class="mono">@draft.Slug</span></p>
+    <p>@L["Roles_Priority"]: @(changes.OldPriority is { } old ? $"{old} → {draft.Priority}" : draft.Priority.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
+    @if (changes.AddedEntries.Count > 0 || changes.RemovedEntries.Count > 0)
+    {
+        <div id="role-entries">
+            <h2>@L["Roles_Review_Entries"]</h2>
+            <p class="field__help">@L["Roles_Review_EntriesHelp"]</p>
+            @if (changes.AddedEntries.Count > 0)
+            {
+                <p>@Format("Roles_Review_EntriesAdded", string.Join(", ", changes.AddedEntries))</p>
+            }
+            @if (changes.RemovedEntries.Count > 0)
+            {
+                <p>@Format("Roles_Review_EntriesRemoved", string.Join(", ", changes.RemovedEntries))</p>
+            }
+        </div>
+    }
+    <PermissionNodes Entries="@([.. changes.Added, .. changes.Removed])" />
+</details>
+
+@code {
+    [Parameter, EditorRequired] public RolesScreen Screen { get; set; } = default!;
+
+    private string Format(string key, params object[] values) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[key].Value, values);
+}

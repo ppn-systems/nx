@@ -56,6 +56,36 @@ public sealed class AuditLogScreen
     /// <summary>Gets a value indicating whether the screen may be shown.</summary>
     public bool CanView => _can(AdminPermissions.AuditRead);
 
+    /// <summary>
+    /// Gets a value indicating whether the one search for a person looks for whom something was done to, not for who
+    /// did it. An address that names one side sets it.
+    /// </summary>
+    public bool PickTarget { get; private set; }
+
+    /// <summary>The shown filters with the person picked on the chosen side.</summary>
+    public AuditQuery WithPerson(Guid memberId)
+        => this.PickTarget ? this.Query with { TargetMemberId = memberId } : this.Query with { ActorMemberId = memberId };
+
+    /// <summary>
+    /// Chooses the side of the person and returns the filters of that choice: a person picked on the other side alone
+    /// moves over; with nobody, or with both sides picked, the filters stay as they are.
+    /// </summary>
+    public AuditQuery WithPersonSide(bool target)
+    {
+        this.PickTarget = target;
+        AuditQuery query = this.Query;
+        Guid actor = query.ActorMemberId;
+        Guid affected = query.TargetMemberId;
+        if (target && actor != Guid.Empty && affected == Guid.Empty)
+        {
+            return query with { ActorMemberId = Guid.Empty, TargetMemberId = actor };
+        }
+
+        return !target && affected != Guid.Empty && actor == Guid.Empty
+            ? query with { ActorMemberId = affected, TargetMemberId = Guid.Empty }
+            : query;
+    }
+
     /// <summary>Gets today in the browser's time zone.</summary>
     public DateOnly Today => this.DayOf(_time.GetUtcNow());
 
@@ -192,6 +222,11 @@ public sealed class AuditLogScreen
         AuditQuery query = this.Query;
         this.FromDate = query.From;
         this.ToDate = query.To;
+        if (query.ActorMemberId == Guid.Empty != (query.TargetMemberId == Guid.Empty))
+        {
+            this.PickTarget = query.TargetMemberId != Guid.Empty;
+        }
+
         this.IsRangeInvalid = false;
         this.ActorPicker.Search(string.Empty);
         this.TargetPicker.Search(string.Empty);

@@ -79,6 +79,41 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
+    public async Task OnePersonSearch_WithItsChosenSide_GivesTheQueryOfTheTwoSearchesBefore()
+    {
+        (AuditLogScreen screen, _) = Create([], false);
+        Guid person = Guid.CreateVersion7();
+        await screen.ShowAsync("audit");
+
+        Assert.False(screen.PickTarget);
+        Assert.Equal(screen.Query with { ActorMemberId = person }, screen.WithPerson(person));
+        Assert.Equal(screen.Query, screen.WithPersonSide(true));
+        Assert.Equal(screen.Query with { TargetMemberId = person }, screen.WithPerson(person));
+    }
+
+    [Fact]
+    public async Task ChangingTheSide_MovesThePersonPicked_ButNeverDropsOneOfTwo()
+    {
+        (AuditLogScreen screen, _) = Create([], false);
+        Guid first = Guid.CreateVersion7();
+        Guid second = Guid.CreateVersion7();
+
+        await screen.ShowAsync($"audit?target={first}");
+        Assert.True(screen.PickTarget);
+        AuditQuery moved = screen.WithPersonSide(false);
+        Assert.Equal((first, Guid.Empty), (moved.ActorMemberId, moved.TargetMemberId));
+
+        await screen.ShowAsync($"audit?actor={first}");
+        Assert.False(screen.PickTarget);
+        moved = screen.WithPersonSide(true);
+        Assert.Equal((Guid.Empty, first), (moved.ActorMemberId, moved.TargetMemberId));
+
+        await screen.ShowAsync($"audit?actor={first}&target={second}");
+        Assert.Equal(screen.Query, screen.WithPersonSide(true));
+        Assert.Equal(screen.Query, screen.WithPersonSide(false));
+    }
+
+    [Fact]
     public async Task DefaultFilter_IsLastSevenDays()
     {
         (AuditLogScreen screen, ISocketSession client) = Create([], false);
