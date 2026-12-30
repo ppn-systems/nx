@@ -1,0 +1,35 @@
+@implements IHandleEvent
+@inject NavigationManager Nav
+
+@* The dialogs that give an account, or nobody yet, a staff record. *@
+
+<StaffCreateDialog Flow="Create" OnSubmit="SubmitAsync" />
+<StaffRecordPickDialog Picker="Pick" OnLinked="Linked" OnStateChanged="OnStateChanged" />
+
+@code {
+    [Parameter, EditorRequired] public StaffCreateFlow Create { get; set; } = default!;
+
+    [Parameter, EditorRequired] public StaffRecordPicker Pick { get; set; } = default!;
+
+    /// <summary>The page's own render: it reports the unfinished work of the dialogs.</summary>
+    [Parameter, EditorRequired] public EventCallback OnStateChanged { get; set; }
+
+    async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+    {
+        Task handled = callback.InvokeAsync(arg);
+        await OnStateChanged.InvokeAsync();
+        await handled;
+        await OnStateChanged.InvokeAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (await Create.SubmitAsync() is { } created)
+        {
+            Nav.NavigateTo(StaffAddresses.Created(created));
+        }
+    }
+
+    private void Linked(Guid recordId) => Nav.NavigateTo(StaffAddresses.Record(recordId, StaffAddresses.SignInTab));
+}

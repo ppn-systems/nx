@@ -95,14 +95,14 @@
 @if (_screen.Members.IsShown)
 {
     <section id="overview-members" class="card">
-        <h2><a href="members">@L["Overview_Members"]</a></h2>
+        <h2><a href="@AccountChecks.Address(AccountCheck.All, Session.Can(AdminPermissions.StaffRecordRead))">@L["Overview_Members"]</a></h2>
         @if (_screen.Members.Data is { } members)
         {
             <dl class="figures">
                 <OverviewFigure Label="@L["Members_Status_Active"]" Value="@members.Active.Text" />
                 <OverviewFigure Label="@L["Members_Status_Invited"]" Value="@members.Invited.Text" />
                 <OverviewFigure Label="@L["Members_Status_Disabled"]" Value="@members.Disabled.Text" />
-                <OverviewFigure Label="@L["Overview_NotYetIn"]" Value="@members.NotYetIn.Text" Href="@AccountChecks.Address(AccountCheck.NotYetIn)" />
+                <OverviewFigure Label="@L["Overview_NotYetIn"]" Value="@members.NotYetIn.Text" Href="@AccountChecks.Address(AccountCheck.NotYetIn, Session.Can(AdminPermissions.StaffRecordRead))" />
                 <OverviewFigure Label="@L["Overview_ActiveSessions"]" Value="@members.ActiveSessions.Text" />
             </dl>
         }
