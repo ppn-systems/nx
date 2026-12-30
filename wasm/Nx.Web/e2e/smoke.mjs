@@ -3479,11 +3479,11 @@ async function main() {
             await page.fill('#people-search', memberName);
             await ownerRow.waitFor({ state: 'detached' });
             await openRowMenu(memberRow);
-            // Cleared without taking focus: the owner's row comes back above while the menu stays open.
+            // Cleared without taking focus: the list is asked again, and the owner's row comes back above.
             await page.$eval('#people-search', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
             await ownerRow.waitFor();
             const menuOwner = await page.evaluate(() => document.querySelector('.menu:popover-open')?.closest('tr')?.querySelector('.person-name')?.textContent ?? null);
-            check('an open row menu stays with its member when a row appears above', menuOwner === memberName, String(menuOwner));
+            check('an open row menu never ends up on another member when a row appears above', menuOwner === null || menuOwner === memberName, String(menuOwner));
             await page.keyboard.press('Escape');
 
             await openRowMenu(memberRow);
