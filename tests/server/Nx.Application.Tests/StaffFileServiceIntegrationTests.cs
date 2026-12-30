@@ -99,11 +99,11 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     public async Task EveryOperation_IsDecidedByTheNodes(string who, bool read, bool manage, bool reveal)
     {
         ArgumentNullException.ThrowIfNull(who);
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        Guid file = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
-        Guid card = await this.AddAsync(org, record, StaffFileKind.IdCardFront).ConfigureAwait(true);
-        RequestContext caller = this.Caller(org, who);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
+        Guid card = await this.AddAsync(organization, record, StaffFileKind.IdCardFront).ConfigureAwait(true);
+        RequestContext caller = this.Caller(organization, who);
         StaffFileService service = this.Service();
 
         static OpStatus Expected(bool allowed) => allowed ? OpStatus.Ok : OpStatus.Forbidden;
@@ -135,9 +135,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Upload_TakesTheListedTypesAndSizes_AndNothingElse()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         StaffFileService service = this.Service();
 
         foreach (string type in StaffFileLimits.ContentTypes)
@@ -158,7 +158,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             0L,
             await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name <> 'staff-record-file' OR object_key NOT LIKE '%/staff-records/%'").ConfigureAwait(true));
 
-        _usage.Limits[org.Id] = 5;
+        _usage.Limits[organization.Id] = 5;
         long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, (await this.Service().RequestUploadAsync(owner, record, Pdf, 10).ConfigureAwait(true)).Status);
         Assert.Equal(rows, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
@@ -167,13 +167,13 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Completion_ChecksNameLinkAndStoredObject()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         StaffFileService service = this.Service();
-        Guid contract = await this.ContractAsync(org, record).ConfigureAwait(true);
-        Guid foreignContract = await this.ContractAsync(org, await this.RecordAsync(org).ConfigureAwait(true)).ConfigureAwait(true);
-        Guid entry = await this.EventAsync(org, record).ConfigureAwait(true);
+        Guid contract = await this.ContractAsync(organization, record).ConfigureAwait(true);
+        Guid foreignContract = await this.ContractAsync(organization, await this.RecordAsync(organization).ConfigureAwait(true)).ConfigureAwait(true);
+        Guid entry = await this.EventAsync(organization, record).ConfigureAwait(true);
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
 
         Task<(OpStatus Status, Guid FileId)> Complete(StaffFileKind kind, string name, Guid contractRow = default, Guid eventRow = default)
@@ -197,7 +197,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         // Sent again: the same file, nothing written.
         Assert.Equal((OpStatus.Ok, file), await Complete(StaffFileKind.IdCardFront, Sentinel, contract).ConfigureAwait(true));
         Assert.Equal(1L, await this.AuditCountAsync(AuditAction.StaffFileAdded).ConfigureAwait(true));
-        RequestContext second = this.Caller(org, "hr:read,manage", org.Member);
+        RequestContext second = this.Caller(organization, "hr:read,manage", organization.Member);
         Assert.Equal(
             OpStatus.NotFound,
             (await service.CompleteUploadAsync(second, new StaffFileCompletion(record, upload, StaffFileKind.Degree, "a", default, default)).ConfigureAwait(true)).Status);
@@ -225,9 +225,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [InlineData(10L, "image/png")]
     public async Task Completion_StoredObjectThatDiffers_IsInvalidAndDeleted(long storedSize, string storedType)
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         _inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, storedSize, storedType);
 
@@ -244,9 +244,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [InlineData(true)]
     public async Task Completion_SilentStore_IsUnavailableInTime_AndCanBeSentAgain(bool silentAtDelete)
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileCompletion completion = new(record, upload, StaffFileKind.Cv, "a", default, default);
         if (silentAtDelete)
@@ -275,15 +275,15 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task HundredFirstFile_IsRefused_AlsoWhenTwoCompleteAtOnce()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         Guid first = await this.UploadAsync(owner, record).ConfigureAwait(true);
         Guid second = await this.UploadAsync(owner, record).ConfigureAwait(true);
         await this.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
-            SELECT '{org.Id.Value}', ('00000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, '{org.Actor}', 8, 'bulk/' || g, 'staff-record-file', '{Pdf}', 1, 2, now(), now()
+            SELECT '{organization.Id.Value}', ('00000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, '{organization.Actor}', 8, 'bulk/' || g, 'staff-record-file', '{Pdf}', 1, 2, now(), now()
             FROM generate_series(1, 99) g;
             INSERT INTO staff_record_file (organization_id, id, record_id, object_id, kind, name, uploader_id, created_at)
             SELECT organization_id, gen_random_uuid(), '{record}', id, 8, 'n', uploader_id, now() FROM storage_object WHERE object_key LIKE 'bulk/%';
@@ -301,17 +301,17 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task StoreThatDoesNotEncrypt_TakesNoUpload_AndDoesEverythingElse()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid file = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         Guid earlier = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileService off = this.Service(storeEncrypts: false);
         long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
         int asked = _links.Asked.Count;
 
         Assert.Equal(OpStatus.Unavailable, (await off.RequestUploadAsync(owner, record, Pdf, 1).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await off.RequestUploadAsync(this.Caller(org, "hr:read"), record, Pdf, 1).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await off.RequestUploadAsync(this.Caller(organization, "hr:read"), record, Pdf, 1).ConfigureAwait(true)).Status);
         Assert.Equal(rows, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
         Assert.Equal(asked, _links.Asked.Count);
 
@@ -328,10 +328,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task WithoutStorageOrStoreCheck_UploadAndLinksAreUnavailable_AndTheRestWorks()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid file = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileCompletion completion = new(record, upload, StaffFileKind.Cv, "a", default, default);
 
@@ -351,10 +351,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task OpeningAndDownloading_WriteOneRowEach_AndNoRowMeansNoLink()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid file = await this.AddAsync(org, record, StaffFileKind.HealthCertificate).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.HealthCertificate).ConfigureAwait(true);
         StaffFileService service = this.Service();
 
         StaffFileLinkOutcome opened = await service.OpenAsync(owner, file).ConfigureAwait(true);
@@ -387,17 +387,17 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GenericStorageRequests_NeverServeAStaffFile()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        Guid file = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         StorageObjectId committed = new(await this.ScalarAsync<Guid>($"SELECT object_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
-        StorageObjectId pending = new(await this.UploadAsync(this.Caller(org, "owner"), record).ConfigureAwait(true));
+        StorageObjectId pending = new(await this.UploadAsync(this.Caller(organization, "owner"), record).ConfigureAwait(true));
         StorageService storage = this.Storage();
         int asked = _links.Asked.Count;
         long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
         long audit = await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true);
 
-        foreach (RequestContext caller in new[] { this.Caller(org, "owner"), this.Caller(org, "member"), this.Caller(org, "member", org.Member) })
+        foreach (RequestContext caller in new[] { this.Caller(organization, "owner"), this.Caller(organization, "member"), this.Caller(organization, "member", organization.Member) })
         {
             RequestObjectUploadCommand command = new()
             {
@@ -424,8 +424,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AnotherOrganization_ReachesNothing()
     {
-        Org a = await this.SeedAsync().ConfigureAwait(true);
-        Org b = await this.SeedAsync().ConfigureAwait(true);
+        Organization a = await this.SeedAsync().ConfigureAwait(true);
+        Organization b = await this.SeedAsync().ConfigureAwait(true);
         Guid record = await this.RecordAsync(a).ConfigureAwait(true);
         Guid foreign = await this.RecordAsync(b).ConfigureAwait(true);
         Guid file = await this.AddAsync(a, record, StaffFileKind.Degree).ConfigureAwait(true);
@@ -446,11 +446,11 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Change_TakesTheVersionRead_AndLeavesTheRecordVersionAlone()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
         long version = await this.RecordVersionAsync(record).ConfigureAwait(true);
-        Guid file = await this.AddAsync(org, record, StaffFileKind.Cv).ConfigureAwait(true);
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
         StaffFileService service = this.Service();
 
         Assert.True(await this.RemovableAsync(record).ConfigureAwait(true));
@@ -461,7 +461,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal([OpStatus.Ok, OpStatus.Stale], answers.Order().ToArray());
         Assert.True(await this.RemovableAsync(record).ConfigureAwait(true));
 
-        Guid contract = await this.ContractAsync(org, record).ConfigureAwait(true);
+        Guid contract = await this.ContractAsync(organization, record).ConfigureAwait(true);
         await this.ExecAsync("UPDATE staff_record SET removable_as_mistake = true").ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 2, StaffFileKind.Contract, "c", contract, default)).ConfigureAwait(true));
         Assert.False(await this.RemovableAsync(record).ConfigureAwait(true));
@@ -473,35 +473,35 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(2L, await this.AuditCountAsync(AuditAction.StaffFileChanged).ConfigureAwait(true));
 
         // A decision ends it too, already when it is added.
-        Guid other = await this.RecordAsync(org).ConfigureAwait(true);
-        _ = await this.AddAsync(org, other, StaffFileKind.Decision).ConfigureAwait(true);
+        Guid other = await this.RecordAsync(organization).ConfigureAwait(true);
+        _ = await this.AddAsync(organization, other, StaffFileKind.Decision).ConfigureAwait(true);
         Assert.False(await this.RemovableAsync(other).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task DeletingRowsFilesAndRecords_FollowsTheLegalHold()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid contract = await this.ContractAsync(org, record).ConfigureAwait(true);
-        Guid annex = await this.ContractAsync(org, record, contract).ConfigureAwait(true);
-        Guid entry = await this.EventAsync(org, record).ConfigureAwait(true);
-        Guid onAnnex = await this.AddAsync(org, record, StaffFileKind.Other, contractRow: annex).ConfigureAwait(true);
-        Guid onEvent = await this.AddAsync(org, record, StaffFileKind.Other, eventRow: entry).ConfigureAwait(true);
-        _ = await this.AddAsync(org, record, StaffFileKind.Cv).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid contract = await this.ContractAsync(organization, record).ConfigureAwait(true);
+        Guid annex = await this.ContractAsync(organization, record, contract).ConfigureAwait(true);
+        Guid entry = await this.EventAsync(organization, record).ConfigureAwait(true);
+        Guid onAnnex = await this.AddAsync(organization, record, StaffFileKind.Other, contractRow: annex).ConfigureAwait(true);
+        Guid onEvent = await this.AddAsync(organization, record, StaffFileKind.Other, eventRow: entry).ConfigureAwait(true);
+        _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
 
         // The rows go; their files stay and are untied.
         await this.ExecAsync($"DELETE FROM staff_contract WHERE id = '{contract}'; DELETE FROM staff_event WHERE id = '{entry}'").ConfigureAwait(true);
         Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file WHERE contract_row_id IS NULL AND event_row_id IS NULL").ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{org.Id.Value}'").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         StaffFileService service = this.Service();
         Assert.Equal(OpStatus.Conflict, await service.DeleteAsync(owner, onAnnex).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(onAnnex, 1, StaffFileKind.Degree, "d", default, default)).ConfigureAwait(true));
         Assert.Equal(OpStatus.Conflict, await this.Records().DeleteAsync(owner, record, await this.RecordVersionAsync(record).ConfigureAwait(true)).ConfigureAwait(true));
         Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object o JOIN staff_record_file f ON f.object_id = o.id WHERE o.status = 2").ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{org.Id.Value}'").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.DeleteAsync(owner, onEvent).ConfigureAwait(true));
         await this.DeleteRecordAsync(owner, record).ConfigureAwait(true);
@@ -518,38 +518,38 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [InlineData(false)]
     public async Task Erasure_TakesTheCvsOnlyWhenALeavingDateIsSet(bool left)
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        _ = await this.AddAsync(org, record, StaffFileKind.Cv).ConfigureAwait(true);
-        _ = await this.AddAsync(org, record, StaffFileKind.Cv).ConfigureAwait(true);
-        _ = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET member_id = '{org.Member}', leaving_date = {(left ? "current_date" : "NULL")} WHERE id = '{record}'").ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
+        _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
+        _ = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}', leaving_date = {(left ? "current_date" : "NULL")} WHERE id = '{record}'").ConfigureAwait(true);
 
-        await this.EraseAsync(org, org.Member, record).ConfigureAwait(true);
-        await this.EraseAsync(org, org.Member, record).ConfigureAwait(true);
+        await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
+        await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE staff_record SET leaving_date = current_date WHERE id = '{record}'").ConfigureAwait(true);
-        await this.EraseAsync(org, org.Member, record).ConfigureAwait(true);
+        await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         // Erasing who uploaded takes nothing.
-        await this.EraseAsync(org, org.Actor, record).ConfigureAwait(true);
+        await this.EraseAsync(organization, organization.Actor, record).ConfigureAwait(true);
 
         long gone = left ? 2 : 0;
         Assert.Equal(3 - gone, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
         Assert.Equal(gone, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
-        Assert.Equal(gone, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = 94 AND actor_member_id = '{org.Actor}' AND target_member_id IS NULL AND target_id = '{record}'").ConfigureAwait(true));
-        StaffFileListOutcome list = await this.Service().ListAsync(this.Caller(org, "owner"), record).ConfigureAwait(true);
+        Assert.Equal(gone, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = 94 AND actor_member_id = '{organization.Actor}' AND target_member_id IS NULL AND target_id = '{record}'").ConfigureAwait(true));
+        StaffFileListOutcome list = await this.Service().ListAsync(this.Caller(organization, "owner"), record).ConfigureAwait(true);
         Assert.All(list.Files, static f => Assert.Equal(string.Empty, f.UploaderName));
     }
 
     [Fact]
     public async Task AbandonedUpload_GoesAfterTheHour_EvenUnderALegalHold_AndAFailedDeletionIsTriedAgain()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid filed = await this.AddAsync(org, record, StaffFileKind.Degree).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid filed = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Service().DeleteAsync(owner, filed).ConfigureAwait(true));
         Guid abandoned = await this.UploadAsync(owner, record).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{org.Id.Value}'").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         PostgresStorageObjectStore objects = new(_runtime);
         StoragePendingObjectSweeper sweeper = new(objects, _inspector, _time, TimeSpan.FromMinutes(1), StorageDomainPolicy.PendingUploadRetention, 100, _log);
         Task<long> Rows() => this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{abandoned}'");
@@ -574,14 +574,14 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task FileName_AppearsNowhereButItsOwnColumn_AndTheExportHoldsNothingOfTheFiles()
     {
-        Org org = await this.SeedAsync().ConfigureAwait(true);
-        Guid record = await this.RecordAsync(org).ConfigureAwait(true);
-        RequestContext owner = this.Caller(org, "owner");
-        Guid file = await this.AddAsync(org, record, StaffFileKind.HealthCertificate).ConfigureAwait(true);
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
+        RequestContext owner = this.Caller(organization, "owner");
+        Guid file = await this.AddAsync(organization, record, StaffFileKind.HealthCertificate).ConfigureAwait(true);
         StaffFileService service = this.Service();
         Assert.Equal(OpStatus.Ok, (await service.OpenAsync(owner, file).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 1, StaffFileKind.HealthCertificate, Sentinel + "2", default, default)).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE staff_record SET member_id = '{org.Member}' WHERE id = '{record}'").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}' WHERE id = '{record}'").ConfigureAwait(true);
 
         // A statement that fails with the name among its values gives away its SQLSTATE only.
         await this.ExecAsync("ALTER TABLE staff_record_file ADD CONSTRAINT refuse_name CHECK (name NOT LIKE '%FAIL%')").ConfigureAwait(true);
@@ -593,8 +593,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json::text LIKE '%SENTINEL%'").ConfigureAwait(true));
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name LIKE '%SENTINEL%' OR object_key LIKE '%SENTINEL%'").ConfigureAwait(true));
         PostgresDataSubjectExportReader export = new(_runtime);
-        Assert.Empty(await export.ListExportAttachmentsAsync(org.Id, new MemberId(org.Actor)).ConfigureAwait(true));
-        Assert.Empty(await export.ListExportAttachmentsAsync(org.Id, new MemberId(org.Member)).ConfigureAwait(true));
+        Assert.Empty(await export.ListExportAttachmentsAsync(organization.Id, new MemberId(organization.Actor)).ConfigureAwait(true));
+        Assert.Empty(await export.ListExportAttachmentsAsync(organization.Id, new MemberId(organization.Member)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -641,10 +641,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     private StaffRecordService Records()
         => new(new PostgresStaffRecordStore(_runtime), null, _time, _log.For<StaffRecordService>());
 
-    private async Task<Guid> RecordAsync(Org org)
+    private async Task<Guid> RecordAsync(Organization organization)
     {
         Guid record = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await this.Records().CreateAsync(this.Caller(org, "owner"), record, "Nguyễn Văn A").ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await this.Records().CreateAsync(this.Caller(organization, "owner"), record, "Nguyễn Văn A").ConfigureAwait(false));
         return record;
     }
 
@@ -659,9 +659,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         return upload.ObjectId.Value;
     }
 
-    private async Task<Guid> AddAsync(Org org, Guid record, StaffFileKind kind, Guid contractRow = default, Guid eventRow = default)
+    private async Task<Guid> AddAsync(Organization organization, Guid record, StaffFileKind kind, Guid contractRow = default, Guid eventRow = default)
     {
-        RequestContext owner = this.Caller(org, "owner");
+        RequestContext owner = this.Caller(organization, "owner");
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(false);
         (OpStatus status, Guid file) = await this.Service()
             .CompleteUploadAsync(owner, new StaffFileCompletion(record, upload, kind, Sentinel, contractRow, eventRow)).ConfigureAwait(false);
@@ -669,34 +669,34 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         return file;
     }
 
-    private async Task<Guid> ContractAsync(Org org, Guid record, Guid? parent = null)
+    private async Task<Guid> ContractAsync(Organization organization, Guid record, Guid? parent = null)
     {
         Guid row = Guid.CreateVersion7();
         string parentValue = parent is { } p ? $"'{p}'" : "NULL";
         await this.ExecAsync(
-            $"INSERT INTO staff_contract (organization_id, record_id, id, contract_type, contract_id, number, signing_date) VALUES ('{org.Id.Value}', '{record}', '{row}', 2, {parentValue}, 'C', current_date)").ConfigureAwait(false);
+            $"INSERT INTO staff_contract (organization_id, record_id, id, contract_type, contract_id, number, signing_date) VALUES ('{organization.Id.Value}', '{record}', '{row}', 2, {parentValue}, 'C', current_date)").ConfigureAwait(false);
         return row;
     }
 
-    private async Task<Guid> EventAsync(Org org, Guid record)
+    private async Task<Guid> EventAsync(Organization organization, Guid record)
     {
         Guid row = Guid.CreateVersion7();
         await this.ExecAsync(
-            $"INSERT INTO staff_event (organization_id, record_id, id, kind, event_date, text) VALUES ('{org.Id.Value}', '{record}', '{row}', 1, current_date, 't')").ConfigureAwait(false);
+            $"INSERT INTO staff_event (organization_id, record_id, id, kind, event_date, text) VALUES ('{organization.Id.Value}', '{record}', '{row}', 1, current_date, 't')").ConfigureAwait(false);
         return row;
     }
 
-    private async Task EraseAsync(Org org, Guid member, Guid record)
+    private async Task EraseAsync(Organization organization, Guid member, Guid record)
     {
         DataSubjectMemberScrub scrub = await new PostgresDataSubjectErasureStore(_runtime)
             .ScrubMemberAsync(
-                org.Id,
+                organization.Id,
                 new MemberId(member),
                 _time.GetUtcNow(),
                 1,
                 (recordId, fileId) => AuditLogEntry.Create(
-                    org.Id,
-                    new MemberId(org.Actor),
+                    organization.Id,
+                    new MemberId(organization.Actor),
                     AuditAction.StaffFileDeleted,
                     _time.GetUtcNow(),
                     detailJson: AuditDetail.StaffFile(fileId, StaffFileKind.Cv),
@@ -707,14 +707,14 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.NotEqual(Guid.Empty, record);
     }
 
-    private RequestContext Caller(Org org, string who, Guid? member = null)
+    private RequestContext Caller(Organization organization, string who, Guid? member = null)
     {
-        IReadOnlyList<OrganizationRoleDefinition> system = SystemRoleCatalog.CreateSystemRoles(org.Id, DateTimeOffset.UnixEpoch);
+        IReadOnlyList<OrganizationRoleDefinition> system = SystemRoleCatalog.CreateSystemRoles(organization.Id, DateTimeOffset.UnixEpoch);
         OrganizationRoleDefinition held = who.StartsWith("hr:", StringComparison.Ordinal)
             ? new OrganizationRoleDefinition
             {
                 Id = RoleId.NewVersion7(),
-                OrganizationId = org.Id,
+                OrganizationId = organization.Id,
                 Slug = "hr",
                 DisplayName = "HR",
                 Priority = 100,
@@ -725,8 +725,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             : system.Single(r => r.Slug.Equals(who, StringComparison.OrdinalIgnoreCase));
 
         return new RequestContext(
-            org.Id,
-            new MemberId(member ?? org.Actor),
+            organization.Id,
+            new MemberId(member ?? organization.Actor),
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
             OrganizationRole.Member,
@@ -737,15 +737,15 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             CancellationToken.None);
     }
 
-    private async Task<Org> SeedAsync()
+    private async Task<Organization> SeedAsync()
     {
         OrganizationId id = OrganizationId.NewVersion7();
-        Org org = new(id, Guid.CreateVersion7(), Guid.CreateVersion7());
+        Organization organization = new(id, Guid.CreateVersion7(), Guid.CreateVersion7());
         await this.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{org.Actor}', 'Actor', 1, 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{org.Member}', 'Member', 1, 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Actor}', 'Actor', 1, 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Member}', 'Member', 1, 1);
             """).ConfigureAwait(false);
         await _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
@@ -755,7 +755,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             Status = OrganizationStatus.Active,
             CreatedAt = _time.GetUtcNow(),
         }).ConfigureAwait(false);
-        foreach (Guid member in new[] { org.Actor, org.Member })
+        foreach (Guid member in new[] { organization.Actor, organization.Member })
         {
             await _identity.CreateProvisionedMemberAsync(
                 id,
@@ -774,7 +774,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
                 AuditLogEntry.Create(id, new MemberId(member), AuditAction.MemberProvisioned, _time.GetUtcNow())).ConfigureAwait(false);
         }
 
-        return org;
+        return organization;
     }
 
     private Task<long> RecordVersionAsync(Guid record)
@@ -798,7 +798,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         return (T)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
     }
 
-    private sealed record Org(OrganizationId Id, Guid Actor, Guid Member);
+    private sealed record Organization(OrganizationId Id, Guid Actor, Guid Member);
 
     private sealed class FakeLinks : IStorageLinkIssuer
     {

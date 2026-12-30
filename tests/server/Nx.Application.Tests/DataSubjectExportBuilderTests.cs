@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Identity.Audit;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.DataSubjects;
@@ -246,6 +247,37 @@ public sealed class DataSubjectExportBuilderTests
             Assert.DoesNotContain("tokenHash", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("token_hash", text, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public async Task Export_AuditRowsAboutStaffRecords_HoldNoRecordFileOrKind()
+    {
+        Fixture f = new();
+        Guid record = Guid.CreateVersion7();
+        Guid file = Guid.CreateVersion7();
+        f.Store.SeedSections(
+            f.Organization,
+            f.Member,
+            memberships: [],
+            attachments: [],
+            auditEvents:
+            [
+                .. new[] { AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDeleted, AuditAction.StaffValueRevealed }.Select(
+                    action => new DataSubjectExportAuditEvent(Guid.CreateVersion7(), (short)action, s_now.AddDays(-1), (short)AuditTargetKind.StaffRecord, record, f.Member.Value, null, $"{{\"fileId\":\"{file}\",\"fileKind\":7}}")),
+            ],
+            acks: [],
+            sessions: []);
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        foreach (string text in entries.Values)
+        {
+            Assert.DoesNotContain(record.ToString(), text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(file.ToString(), text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("fileKind", text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(entries.Values, static text => text.Contains(((int)AuditAction.StaffFileOpened).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     }
 
     [Fact]
