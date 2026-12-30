@@ -2,7 +2,7 @@
 
 > **Type:** feat
 > **Scope:** `installer`, release scripts, CI
-> **Depends on:** 721 (the 32-bit edition, its two script phases, the floor of build 14393)
+> **Depends on:** 721, merged as 9739554f (the 32-bit edition, its two script phases, the floor of build 14393). Follows: 723, which changes the same installer. In parallel: portal and app prompts that touch none of your paths but `tests/architecture/`.
 > **Declared paths:**
 > - `installer/`
 > - `app/Nx.Shell/Updates/`, `ui/Nx.UI.Core/Updates/`
@@ -31,6 +31,14 @@ Verified on `master` at dc4c975b and in the released files:
 - `release.sh publish` replaces only files of the same name on an existing release and leaves its text as it is.
 - No client reads the manifest key `win-x64-msi`.
 
+What 721 left you, read at 9739554f:
+
+- `pack-windows.ps1` runs once for each architecture. For x64 it writes `-Install.exe` and calls `build-windows-msi.ps1`; for x86 it writes `<OutDir>\for-msi\<Name>-<version>-windows-x86-setup.exe`. Nothing yet puts that file into a package.
+- `ElevationTarget.Choose` decides which installer gets administrator rights. A 32-bit one elevates only a file inside `InstallDirectory` or `SetupDirectory`, else ends with `InstallFailure.NeedsMsi`. The x64 copy in the temporary folder falls back to `SetupInstallerPath`, **one** place: with your MSI the file lies in the other Program Files.
+- `ReleaseDecision.SelectWindowsArtifact(…, installer: true)` already gives a 32-bit program nothing.
+- `release.sh` refuses a file `*-windows-x86-Install.exe` before any upload, and takes `*-Install.exe` of x64.
+- `EditionRule.Refuses` is the refusal of the other edition. `test-windows-installer.ps1` has `Test-AdministratorsOnly`, `Test-Refused` and `Invoke-UnzippedUpdate`; it takes the x64 `-Install.exe` from the release folder, which ends with this prompt.
+
 Documented (Microsoft, Windows Installer reference, read 2026-12-30): one package cannot be both 32-bit and 64-bit, and a 32-bit package installs on both. `VersionNT64` is set only on 64-bit Windows, and **for an x86 package it stays undefined on Windows 10 on ARM**, which cannot run x64 programs, and is set from build 21277, which can. So one condition chooses correctly on all of them, and an ARM machine upgraded to Windows 11 changes sides.
 
 Suspected; print the values in the CI log and use what they show:
@@ -51,7 +59,7 @@ Suspected; print the values in the CI log and use what they show:
    Repair and uninstall of an installed product are never refused.
 3. **The installer says the same**, in one language, its window's, before it opens a window or downloads. A silent install writes it to stderr and ends with the failure code. An update from the app shows it and then starts the installed app again, because the app has already closed itself (as in `WindowStartup.SecondAsync`). Uninstall always works.
 4. **Floor and wording are fixed:** the build number stands once in the installer code and once in the MSI, and a test compares them. Another floor is the owner's decision.
-5. **The x64 installer knows both places:** the setup folder in either Program Files, and the product code in either registry view. The search order in the app is unchanged: the installer beside the app first.
+5. **The x64 installer knows both places:** the setup folder in either Program Files, and the product code in either registry view. The search order in the app is unchanged: the installer beside the app first. `ElevationTarget` looks in both places too. For the 32-bit edition nothing widens: only its own two folders count as protected.
 6. **Changing editions takes three steps, and the refusal of 721 names them:** uninstall the installed edition, which also removes the new MSI and its installer; open the downloaded MSI again; install. So the refusing installer ends after its message: were it still open, its file would be deleted at the next restart, after the MSI had put it back. Uninstalling stays complete; do not teach it to spare the MSI.
 7. **One MSI also when a version is built again:** after the upload `publish` deletes `<App>-<version>-windows-x64.msi` and `<App>-<version>-Install.exe` of that version from the release, leaves them out of `SHA256SUMS.txt`, and warns when the release's text still names one. It touches no other version.
 8. **The MSI is the only Windows file a person downloads (owner, 2026-12-30).** No `-Install.exe`, of either edition, goes on a release, and the manifest has no `win-x64-install` or `win-x86-install`. For the 32-bit edition this is also a matter of safety (issue #948): .NET loads `kernel32.dll` from the installer's folder before our code runs, so it may only stand where administrators alone can write.
@@ -66,7 +74,7 @@ Rejected: a starter program in another language (a second toolchain); a WiX bund
 1. The MSI. Two components for the same target path need different fixed GUIDs, or Windows Installer takes them for one, derived from the brand like the UpgradeCode.
 2. The floor in `Nx.Install`, as a pure rule over a version, tested without Windows.
 3. Both setup places and registry views in installer and app, tested with the existing doubles.
-4. Release script, workflow, release text. *Pack* of 721 builds the MSI once, from the two signed installers; the MSI is signed after it. The text names **one** Windows file, the floor, and that 32-bit and 64-bit both use it.
+4. Release script, workflow, release text. The MSI is built once, after both architectures are packed, from the two signed installers; it is signed after that. `win-x64-install` leaves the table of `release.sh`, and a file ending in `-Install.exe` is refused before any upload, whatever its architecture. The text names **one** Windows file, the floor, and that 32-bit and 64-bit both use it.
 5. In `windows-installer` on the PR:
    - The MSI places the **x64** installer in `Program Files (x86)\Nx Setup`; that installer installs the app under `Program Files`, **and the MSI product is still there afterwards**; a later MSI replaces it; the silent uninstall removes folder, product and entry.
    - **From the released MSI:** `STO-0.1.1-windows-x64.msi` (the only brand of v0.1.1; pinned digest) and an app installed with it, then the new MSI built for `sto`: one product, the old setup folder and the old 64-bit registry value gone, the app and the member's data untouched, and an update still works.
@@ -76,7 +84,7 @@ Rejected: a starter program in another language (a second toolchain); a WiX bund
    - **Changing editions:** with the 32-bit edition installed, the new MSI places the x64 installer, which refuses and ends. After the uninstall of the 32-bit edition the same MSI again and its installer give the x64 edition, one product, and nothing scheduled for deletion at the next restart in the setup folder.
    - The setup folder the MSI makes, and every parent below Program Files, gives a non-administrator no right to create or change files; read the access rules with the check 721 added.
    - Both installers inside the MSI are byte-identical to the files handed to *pack*.
-6. `docs/deploy/packages.md` in Vietnamese, with a short table for support staff: what the user sees, what it means, what to do. It holds the refusal text, "Windows protected your PC" and Smart App Control (the files are not signed), the setup's network error, and an empty window (start the app with `--drawing=software`). It also says what to ask for: a photo of the error, the `winver` window, the line *System type*. In the section on the 32-bit edition it says what the owner accepted on issue #949: that installer, unlike the 64-bit one, loads libraries named in the environment, so a harmful program already running on the computer could use an approved administrator prompt.
+6. `docs/deploy/packages.md` in Vietnamese, with a short table for support staff: what the user sees, what it means, what to do. It holds the refusal text, "Windows protected your PC" and Smart App Control (the files are not signed), the setup's network error, and an empty window (start the app with `--drawing=software`). It also says what to ask for: a photo of the error, the `winver` window, the line *System type*. The section of 721 on the 32-bit edition, with the risk the owner accepted on issue #949, stays; correct only what your MSI makes untrue ("the MSI of 722", which file to send to whom).
 
 ## Constraints
 
