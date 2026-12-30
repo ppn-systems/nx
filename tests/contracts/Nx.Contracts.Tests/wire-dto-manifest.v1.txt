@@ -24,6 +24,7 @@ Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire | 0:RoleId:Guid | 1:S
 Nx.Contracts.Identity.Roles.RoleGrantWire | 0:Slug:String | 1:ExpiresAtUnixMs:Int64
 Nx.Contracts.Identity.Sessions.DeviceSessionWire | 0:DeviceSessionId:Guid | 1:DeviceName:String | 2:CreatedAtUnixMs:Int64 | 3:LastSeenAtUnixMs:Int64 | 4:IsCurrent:Boolean
 Nx.Contracts.Identity.Sessions.SessionPrincipalWire | 0:OrganizationId:Guid | 1:MemberId:Guid | 2:DeviceSessionId:Guid | 3:DisplayName:String | 4:EffectivePermissions:String[] | 5:IsOrganizationAdmin:Boolean | 6:OrganizationName:String | 7:OrganizationLogoObjectId:Guid
+Nx.Contracts.Identity.StaffRecords.PersonRowWire | 0:RecordId:Guid | 1:AccountMemberId:Guid | 2:Name:String | 3:AccountName:String | 4:AccountEmail:String | 5:ContactEmail:String | 6:EmployeeCode:String | 7:Position:String | 8:Department:String | 9:LeavingDate:Int32 | 10:ContractExpiry:Int32 | 11:Missing:StaffMissingFields
 Nx.Contracts.Identity.StaffRecords.StaffAccountRecordWire | 0:AccountMemberId:Guid | 1:RecordId:Guid
 Nx.Contracts.Identity.StaffRecords.StaffContractWire | 0:RowId:Guid | 1:ContractRowId:Guid | 2:Type:StaffContractType | 3:Number:String | 4:SigningDate:Int32 | 5:Expiry:Int32
 Nx.Contracts.Identity.StaffRecords.StaffEventWire | 0:RowId:Guid | 1:Kind:StaffEventKind | 2:Date:Int32 | 3:Text:String
@@ -32,7 +33,7 @@ Nx.Contracts.Identity.StaffRecords.StaffLeavingWire | 0:Date:Int32 | 1:Reason:St
 Nx.Contracts.Identity.StaffRecords.StaffPapersWire | 0:Kind:StaffPaperKind | 1:HasIdNumber:Boolean | 2:IssueDate:Int32 | 3:IssuePlace:String | 4:Expiry:Int32
 Nx.Contracts.Identity.StaffRecords.StaffPayInsuranceWire | 0:SocialInsurance:StaffSocialInsurance | 1:SocialInsuranceSince:Int32 | 2:HasTaxCode:Boolean | 3:Bank:String | 4:HasAccountNumber:Boolean
 Nx.Contracts.Identity.StaffRecords.StaffPayWire | 0:RowId:Guid | 1:EffectiveDate:Int32 | 2:HasSalary:Boolean | 3:PayGrade:String
-Nx.Contracts.Identity.StaffRecords.StaffPersonalWire | 0:Name:String | 1:Gender:MemberGender | 2:BirthDate:Int32 | 3:Nationality:String | 4:Residence:String | 5:Phone:String | 6:EmergencyName:String | 7:EmergencyRelation:String | 8:EmergencyPhone:String
+Nx.Contracts.Identity.StaffRecords.StaffPersonalWire | 0:Name:String | 1:Gender:MemberGender | 2:BirthDate:Int32 | 3:Nationality:String | 4:Residence:String | 5:Phone:String | 6:EmergencyName:String | 7:EmergencyRelation:String | 8:EmergencyPhone:String | 9:Email:String
 Nx.Contracts.Identity.StaffRecords.StaffRecordRowWire | 0:RecordId:Guid | 1:Name:String | 2:EmployeeCode:String | 3:Position:String | 4:Department:String | 5:StartDate:Int32 | 6:LeavingDate:Int32 | 7:IsLinked:Boolean | 8:ContractExpiry:Int32 | 9:Missing:StaffMissingFields
 Nx.Contracts.Identity.StaffRecords.StaffSalaryWire | 0:RowId:Guid | 1:Amount:Int64 | 2:Readable:Boolean
 Nx.Contracts.Identity.StaffRecords.StaffWorkWire | 0:EmployeeCode:String | 1:Position:String | 2:Department:String | 3:StartDate:Int32 | 4:Qualification:String | 5:SkillGrade:String | 6:ManagerRecordId:Guid | 7:ManagerName:String
@@ -100,6 +101,7 @@ enum Nx.Contracts.Identity.Roles.OrganizationCapabilities : UInt16 | None=0 | Om
 enum Nx.Contracts.Identity.Roles.OrganizationRole : Byte | Guest=1 | Member=2 | Admin=3 | Owner=4
 enum Nx.Contracts.Identity.Sessions.IdentityAuthFailure : Byte | None=0 | InvalidRequest=1 | NotProvisioned=2 | InvalidCredentials=3 | AccountDisabled=4 | OrganizationSuspended=5 | SessionExpired=6 | SessionRevoked=7 | RateLimited=8
 enum Nx.Contracts.Identity.Sessions.SessionRevokeReason : Byte | UserSignOut=1 | AdminRevoked=2 | AccountDisabled=3 | TokenReuseDetected=5 | MemberErased=7 | DeviceLimit=8
+enum Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter : Byte | All=0 | NoSignIn=1 | NotYetIn=2 | Locked=3 | Unseen30Days=4 | Unseen90Days=5 | RoleEnding=6 | Elevated=7
 enum Nx.Contracts.Identity.StaffRecords.StaffContractType : Byte | NotGiven=0 | Indefinite=1 | FixedTerm=2 | Probation=3 | Other=4
 enum Nx.Contracts.Identity.StaffRecords.StaffEmploymentFilter : Byte | All=0 | Working=1 | Left=2
 enum Nx.Contracts.Identity.StaffRecords.StaffEventKind : Byte | NotGiven=0 | Training=1 | Discipline=2 | Accident=3 | OccupationalDisease=4

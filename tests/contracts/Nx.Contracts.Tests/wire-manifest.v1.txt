@@ -74,8 +74,8 @@
 0x1081 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffRecordsReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:Records:StaffRecordRowWire[] | 3:HasMore:Boolean | 4:NextName:String | 5:NextRecordId:Guid
 0x1082 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRecord | 0:RecordId:Guid
 0x1083 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRecordReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:RecordId:Guid | 3:Version:Int64 | 4:AccountMemberId:Guid | 5:AccountName:String | 6:RemovableAsMistake:Boolean | 7:RetentionOver:Boolean | 8:Personal:StaffPersonalWire | 9:Papers:StaffPapersWire | 10:Work:StaffWorkWire | 11:PayInsurance:StaffPayInsuranceWire | 12:Leaving:StaffLeavingWire | 13:Contracts:StaffContractWire[] | 14:Pay:StaffPayWire[] | 15:Events:StaffEventWire[] | 16:Years:StaffYearWire[] | 17:Missing:StaffMissingFields
-0x1084 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord | 0:RecordId:Guid | 1:Name:String
-0x1086 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPersonal | 0:RecordId:Guid | 1:Version:Int64 | 2:Name:String | 3:Gender:MemberGender | 4:BirthDate:Int32 | 5:Nationality:String | 6:Residence:String | 7:Phone:String | 8:EmergencyName:String | 9:EmergencyRelation:String | 10:EmergencyPhone:String
+0x1084 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord | 0:RecordId:Guid | 1:Name:String | 2:Email:String
+0x1086 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPersonal | 0:RecordId:Guid | 1:Version:Int64 | 2:Name:String | 3:Gender:MemberGender | 4:BirthDate:Int32 | 5:Nationality:String | 6:Residence:String | 7:Phone:String | 8:EmergencyName:String | 9:EmergencyRelation:String | 10:EmergencyPhone:String | 11:Email:String
 0x1088 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPapers | 0:RecordId:Guid | 1:Version:Int64 | 2:Kind:StaffPaperKind | 3:IdNumberAction:StaffValueAction | 4:IdNumber:String | 5:IssueDate:Int32 | 6:IssuePlace:String | 7:Expiry:Int32
 0x108A Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffWork | 0:RecordId:Guid | 1:Version:Int64 | 2:EmployeeCode:String | 3:Position:String | 4:Department:String | 5:StartDate:Int32 | 6:Qualification:String | 7:SkillGrade:String | 8:ManagerRecordId:Guid
 0x108C Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPayInsurance | 0:RecordId:Guid | 1:Version:Int64 | 2:SocialInsurance:StaffSocialInsurance | 3:SocialInsuranceSince:Int32 | 4:TaxCodeAction:StaffValueAction | 5:TaxCode:String | 6:Bank:String | 7:AccountNumberAction:StaffValueAction | 8:AccountNumber:String
@@ -94,6 +94,14 @@
 0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
 0x10A4 Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount | 0:AccountMemberIds:Guid[]
 0x10A5 Nx.Contracts.Identity.StaffRecords.S2C.FindStaffRecordsByAccountReply | 0:Status:OpStatus | 1:Records:StaffAccountRecordWire[]
+0x10A6 Nx.Contracts.Identity.StaffRecords.C2S.ListPeople | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:SignIn:PeopleSignInFilter | 6:RecordId:Guid | 7:AccountMemberId:Guid | 8:AfterName:String | 9:AfterRecordId:Guid | 10:AfterAccountId:Guid
+0x10A7 Nx.Contracts.Identity.StaffRecords.S2C.ListPeopleReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:People:PersonRowWire[] | 3:Accounts:AdminMemberWire[] | 4:HasMore:Boolean | 5:NextName:String | 6:NextRecordId:Guid | 7:NextAccountId:Guid
+0x10A8 Nx.Contracts.Identity.StaffRecords.C2S.EnsureStaffRecord | 0:AccountMemberId:Guid | 1:RecordId:Guid
+0x10A9 Nx.Contracts.Identity.StaffRecords.S2C.EnsureStaffRecordReply | 0:Status:OpStatus | 1:RecordId:Guid
+0x10AA Nx.Contracts.Identity.StaffRecords.C2S.GiveSignIn | 0:RecordId:Guid | 1:Version:Int64 | 2:Email:String | 3:DisplayName:String | 4:Password:String | 5:MustChangePassword:Boolean | 6:RoleGrants:RoleGrantWire[]
+0x10AB Nx.Contracts.Identity.StaffRecords.S2C.GiveSignInReply | 0:Status:OpStatus | 1:MemberId:Guid | 2:MinPasswordLength:Int32
+0x10AC Nx.Contracts.Identity.StaffRecords.C2S.MergeStaffRecords | 0:FirstRecordId:Guid | 1:FirstVersion:Int64 | 2:SecondRecordId:Guid | 3:SecondVersion:Int64
+0x10AD Nx.Contracts.Identity.StaffRecords.S2C.MergeStaffRecordsReply | 0:Status:OpStatus | 1:RecordId:Guid
 0x10C0 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffFiles | 0:RecordId:Guid
 0x10C1 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffFilesReply | 0:Status:OpStatus | 1:StoreEncrypts:Boolean | 2:Files:StaffFileWire[]
 0x10C2 Nx.Contracts.Identity.StaffRecords.C2S.RequestStaffFileUpload | 0:RecordId:Guid | 1:ContentType:String | 2:SizeBytes:Int64
