@@ -66,6 +66,9 @@ public interface IDataSubjectExportReader
     /// <summary>Lists the member's personal quick replies; organization-wide ones are not the member's data.</summary>
     Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
+    /// <summary>Lists the member's own pipelines of deals; shared ones are not the member's data.</summary>
+    Task<IReadOnlyList<DataSubjectExportDealPipeline>> ListExportDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
     /// <summary>Lists the announcements the member wrote.</summary>
     Task<IReadOnlyList<DataSubjectExportAnnouncement>> ListExportAnnouncementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 

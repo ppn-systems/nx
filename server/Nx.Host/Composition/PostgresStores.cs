@@ -43,6 +43,8 @@ internal sealed record PostgresStores
     /// <summary>Gets the deal step store.</summary>
     public required PostgresDealStageStore DealStages { get; init; }
 
+    public required PostgresDealPipelineStore DealPipelines { get; init; }
+
     /// <summary>Gets the quick-reply store.</summary>
     public required PostgresQuickReplyStore QuickReplies { get; init; }
 
@@ -85,6 +87,7 @@ internal sealed record PostgresStores
             Tags = tags,
             Deals = new PostgresDealStore(dataSource),
             DealStages = new PostgresDealStageStore(dataSource),
+            DealPipelines = new PostgresDealPipelineStore(dataSource),
             QuickReplies = quickReplies,
             InboxQuery = inboxQuery,
             FollowUps = new PostgresFollowUpStore(dataSource),

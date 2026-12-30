@@ -173,6 +173,8 @@
   <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc và việc của họ.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời khách hàng</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời, thả cảm xúc ở hội thoại được giao cho mình (hoặc nhận hội thoại chưa ai nhận, nếu kênh cho phép) và thu hồi tin mình đã gửi. Gắn thẻ, sửa và gộp liên hệ khách không chỉ ở hội thoại được giao.</value></data>
+  <data name="Perm_Name_omnichannel_pipeline_own" xml:space="preserve"><value>Quy trình chăm sóc khách riêng</value></data>
+  <data name="Perm_Text_omnichannel_pipeline_own" xml:space="preserve"><value>Tạo quy trình chăm sóc khách của riêng mình và sửa các bước trong đó. Cần kèm quyền trả lời khách hàng.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Phân công hội thoại</value></data>
   <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Giao hoặc chuyển hội thoại. Thấy mọi hội thoại và tệp bất kể cài đặt hiển thị, trả lời được mọi hội thoại nếu có quyền trả lời, tạo và lưu trữ thẻ của tổ chức.</value></data>
   <data name="Perm_Name_omnichannel_note_write" xml:space="preserve"><value>Ghi chú nội bộ</value></data>
@@ -1318,6 +1320,8 @@
   <data name="Audit_Sentence_78" xml:space="preserve"><value>đã lưu danh sách khách thành tệp</value></data>
   <data name="Audit_Name_79" xml:space="preserve"><value>Nhập khách từ tệp</value></data>
   <data name="Audit_Sentence_79" xml:space="preserve"><value>đã nhập khách từ tệp</value></data>
+  <data name="Audit_Name_80" xml:space="preserve"><value>Thay đổi quy trình chăm sóc khách</value></data>
+  <data name="Audit_Sentence_80" xml:space="preserve"><value>đã thay đổi quy trình chăm sóc khách</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>

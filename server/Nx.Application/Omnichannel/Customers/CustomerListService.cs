@@ -10,6 +10,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
@@ -57,13 +58,13 @@ public sealed class CustomerListService : ICustomerListService
         }
 
         CustomerPage page = await _customers
-            .ListAsync(context.OrganizationId, scope, request.Filter, request.StageId, after, CustomerListRules.ClampLimit(request.Limit), ct)
+            .ListAsync(context.OrganizationId, scope, request.Filter, request.StageId, request.PipelineId, after, CustomerListRules.ClampLimit(request.Limit), ct)
             .ConfigureAwait(false);
         return new CustomerListResult(OpStatus.Ok, page);
     }
 
     /// <inheritdoc />
-    public async Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, CancellationToken ct = default)
+    public async Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, Guid pipelineId, CancellationToken ct = default)
     {
         OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
@@ -76,8 +77,57 @@ public sealed class CustomerListService : ICustomerListService
             return new CustomerTotalsResult(OpStatus.Invalid, null);
         }
 
-        CustomerTotals totals = await _customers.CountAsync(context.OrganizationId, scope, ct).ConfigureAwait(false);
+        CustomerTotals totals = await _customers.CountAsync(context.OrganizationId, scope, pipelineId, ct).ConfigureAwait(false);
         return new CustomerTotalsResult(OpStatus.Ok, totals);
+    }
+
+    /// <inheritdoc />
+    public async Task<CustomerListResult> ListClosedAsync(RequestContext context, ClosedDealListRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new CustomerListResult(gate, null);
+        }
+
+        ClosedDealCursor? after = null;
+        if (request.AfterDealId != Guid.Empty)
+        {
+            if (request.AfterClosedAtUnixMs < DateTimeOffset.MinValue.ToUnixTimeMilliseconds()
+                || request.AfterClosedAtUnixMs > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+            {
+                return new CustomerListResult(OpStatus.Invalid, null);
+            }
+
+            after = new ClosedDealCursor(DateTimeOffset.FromUnixTimeMilliseconds(request.AfterClosedAtUnixMs), request.AfterDealId);
+        }
+
+        if (request.Outcome is not (DealOutcome.Won or DealOutcome.Lost))
+        {
+            return new CustomerListResult(OpStatus.Invalid, null);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        CustomerScope scope = new(
+            context.MemberId.Value,
+            context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+            request.Mine,
+            now,
+            now);
+        CustomerPage page = await _customers
+            .ListClosedAsync(
+                context.OrganizationId,
+                scope,
+                request.Outcome,
+                request.PipelineId,
+                now - CustomerListRules.ClosedWindow,
+                after,
+                CustomerListRules.ClampLimit(request.Limit),
+                ct)
+            .ConfigureAwait(false);
+        return new CustomerListResult(OpStatus.Ok, page);
     }
 
     private static bool TryReadCursor(CustomerListRequest request, out CustomerCursor? cursor)

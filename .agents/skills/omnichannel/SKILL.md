@@ -71,6 +71,11 @@ The app helps an agent look after a customer until there is an order. It is not 
 
 - A customer has at most one open deal and at most one open follow-up. A later purchase is a new deal, so it is counted again.
 - A deal ends as won, with an amount, or lost, with a reason. Won and lost are outcomes, not steps; an organization names its own steps.
+- Steps belong to a pipeline (owner, 2026-12-30). A deal points at its step only, so its pipeline is read from the step; add no pipeline column to `omni_deal`.
+- A step stored without a pipeline belongs to the organization's first one, also when the previous release wrote it. Read steps through `DealSqlColumns.StageOfPipeline`, never by `pipeline_id` alone.
+- A shared pipeline is changed with `omnichannel.conversation.assign`; a member's own with `omnichannel.pipeline.own` and `omnichannel.conversation.handle`. Use of a pipeline decides only where a customer may be put, never who sees a customer.
+- The default pipeline is shared and for everybody, and cannot be archived or restricted. New deals start there.
+- An erased member's pipelines become shared ones for nobody but managers, with their names.
 - A follow-up only reminds the agent. Nothing is sent to a customer by a deal, a step or a follow-up.
 - The app never opens a deal for a group.
 - In the app, sales care is managed in the CRM section; beside a conversation the inbox shows it in one line.
