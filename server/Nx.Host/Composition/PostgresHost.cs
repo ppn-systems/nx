@@ -78,6 +78,7 @@ internal static class PostgresHost
             using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
             IProxyCredentialProtector? proxyProtector = OmnichannelComposition.CreateProxyCredentialProtector(options.ChannelProxyKey, logger);
             using IDisposable? proxyProtectorScope = proxyProtector as IDisposable;
+            string serverCountry = OmnichannelComposition.ResolveServerCountry(options.ServerCountry, logger);
             using System.Net.Http.HttpClient sidecarHttp = new();
             StorageServices storage = StorageComposition.Create(options, stores, sidecarHttp, logger);
             DataSubjectSettings dataSubjectSettings = options.DataSubjects.ToSettings();
@@ -137,7 +138,8 @@ internal static class PostgresHost
                     stores.Omnichannel,
                     stores.Members,
                     proxyProtector,
-                    TimeProvider.System),
+                    TimeProvider.System,
+                    serverCountry),
                 pushDeviceService: new PushDeviceService(stores.Push),
                 auditLogService: new AuditLogService(stores.Identity.Audit),
                 privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),

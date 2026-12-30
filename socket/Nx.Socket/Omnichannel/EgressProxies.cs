@@ -24,7 +24,8 @@ public sealed record EgressProxySnapshot(
 /// <param name="Status">Outcome of the call.</param>
 /// <param name="Proxies">The organization's proxies.</param>
 /// <param name="CanStoreCredentials">Whether the server can store a user name and password.</param>
-public sealed record ListEgressProxiesOutcome(OpStatus Status, IReadOnlyList<EgressProxySnapshot> Proxies, bool CanStoreCredentials);
+/// <param name="ServerCountry">Two letters of the country the server stands in, empty when unknown.</param>
+public sealed record ListEgressProxiesOutcome(OpStatus Status, IReadOnlyList<EgressProxySnapshot> Proxies, bool CanStoreCredentials, string ServerCountry = "");
 
 /// <summary>Client outcome of <c>UpsertEgressProxy</c>.</summary>
 public sealed record UpsertEgressProxyOutcome(OpStatus Status);

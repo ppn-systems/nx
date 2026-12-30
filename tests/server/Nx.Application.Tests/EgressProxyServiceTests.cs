@@ -81,6 +81,20 @@ public sealed class EgressProxyServiceTests : IDisposable
         _ = Assert.Single(list.Proxies);
     }
 
+    [Fact]
+    public async Task List_TellsTheServersCountry_OnlyToAMemberWhoMayManageAccounts()
+    {
+        _ = await this.CreateAsync(_protector).ConfigureAwait(true);
+        EgressProxyService service = new(_store, _store, _protector, new CallerAccessGuard(_identity, _store), _time, "US");
+
+        ListEgressProxiesResult allowed = await service.ListAsync(Admin()).ConfigureAwait(true);
+        ListEgressProxiesResult refused = await service.ListAsync(Context(s_organizationA, s_admin)).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, "US"), (allowed.Status, allowed.ServerCountry));
+        Assert.NotEqual(OpStatus.Ok, refused.Status);
+        Assert.Equal(string.Empty, refused.ServerCountry);
+    }
+
     [Theory]
     [InlineData("name")]
     [InlineData("kind")]
