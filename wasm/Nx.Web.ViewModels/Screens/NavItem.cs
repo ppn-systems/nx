@@ -21,7 +21,7 @@ public sealed record NavItem(string Href, string LabelKey)
     {
         ArgumentNullException.ThrowIfNull(can);
         return can(AdminPermissions.ConversationRead)
-            && AdminPermissions.AccessNodes.Any(node => node != AdminPermissions.ConversationRead && can(node));
+            && AdminPermissions.AccessNodes.Any(node => node is not (AdminPermissions.ConversationRead or AdminPermissions.StaffRecordRead) && can(node));
     }
 
     /// <summary>Returns the entries the signed-in member may see, in display order.</summary>
@@ -29,7 +29,7 @@ public sealed record NavItem(string Href, string LabelKey)
     {
         ArgumentNullException.ThrowIfNull(can);
         List<NavItem> items = [];
-        if (can(AdminPermissions.MemberRead))
+        if (can(AdminPermissions.MemberRead) || can(AdminPermissions.StaffRecordRead))
         {
             items.Add(new NavItem("members", "Nav_Members"));
         }

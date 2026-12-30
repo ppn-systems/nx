@@ -1713,6 +1713,105 @@
   <data name="Audit_Detail_value" xml:space="preserve"><value>Value opened</value></data>
   <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Leaving date</value></data>
   <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Retention term (months)</value></data>
+  <data name="Staff_Account" xml:space="preserve"><value>Account</value></data>
+  <data name="Staff_AccountSearch" xml:space="preserve"><value>Search accounts</value></data>
+  <data name="Staff_AccountSearchLimit" xml:space="preserve"><value>This search does not find locked accounts or accounts that never signed in.</value></data>
+  <data name="Staff_Account_NotVisible" xml:space="preserve"><value>You cannot see this account.</value></data>
+  <data name="Staff_Add" xml:space="preserve"><value>New record</value></data>
+  <data name="Staff_Back" xml:space="preserve"><value>Back to employees</value></data>
+  <data name="Staff_BirthDate" xml:space="preserve"><value>Date of birth</value></data>
+  <data name="Staff_Choose" xml:space="preserve"><value>Choose</value></data>
+  <data name="Staff_Code" xml:space="preserve"><value>Employee code</value></data>
+  <data name="Staff_ContractExpiry" xml:space="preserve"><value>Contract ends</value></data>
+  <data name="Staff_CreateNew" xml:space="preserve"><value>Create a new record</value></data>
+  <data name="Staff_Create_Anyway" xml:space="preserve"><value>Create a new record anyway</value></data>
+  <data name="Staff_Create_Matches" xml:space="preserve"><value>Records with this name exist. Check before creating another.</value></data>
+  <data name="Staff_Create_MoreMatches" xml:space="preserve"><value>There are more records with this name than shown.</value></data>
+  <data name="Staff_Create_Submit" xml:space="preserve"><value>Create record</value></data>
+  <data name="Staff_Create_Title" xml:space="preserve"><value>New employee record</value></data>
+  <data name="Staff_Department" xml:space="preserve"><value>Department</value></data>
+  <data name="Staff_EmergencyName" xml:space="preserve"><value>Emergency contact</value></data>
+  <data name="Staff_EmergencyPhone" xml:space="preserve"><value>Emergency contact phone</value></data>
+  <data name="Staff_EmergencyRelation" xml:space="preserve"><value>Relationship to the contact</value></data>
+  <data name="Staff_Empty" xml:space="preserve"><value>There are no employee records yet.</value></data>
+  <data name="Staff_Error_AccountTaken" xml:space="preserve"><value>This account already has a record.</value></data>
+  <data name="Staff_Error_CodeOrHold" xml:space="preserve"><value>Not saved: this code is taken, or a legal hold lets no stored field be emptied.</value></data>
+  <data name="Staff_Error_CodeTaken" xml:space="preserve"><value>This employee code is taken.</value></data>
+  <data name="Staff_Error_Hold" xml:space="preserve"><value>A legal hold lets no stored field be emptied.</value></data>
+  <data name="Staff_Error_HoldUnlink" xml:space="preserve"><value>A legal hold does not let the account be unlinked.</value></data>
+  <data name="Staff_Error_LinkGone" xml:space="preserve"><value>The record or the account is no longer there.</value></data>
+  <data name="Staff_Error_Name" xml:space="preserve"><value>Enter the name.</value></data>
+  <data name="Staff_Error_RecordTaken" xml:space="preserve"><value>This record is already linked to another account.</value></data>
+  <data name="Staff_Error_SaveGone" xml:space="preserve"><value>The record is no longer there, so nothing was saved.</value></data>
+  <data name="Staff_Error_Stale" xml:space="preserve"><value>Somebody else changed the record. Check the present value beside each field, then save again.</value></data>
+  <data name="Staff_FilterIncomplete" xml:space="preserve"><value>Not every record could be looked up yet, so this filtered list is incomplete.</value></data>
+  <data name="Staff_Filter_All" xml:space="preserve"><value>Everybody</value></data>
+  <data name="Staff_Filter_AnyContract" xml:space="preserve"><value>Any contract</value></data>
+  <data name="Staff_Filter_Contract" xml:space="preserve"><value>Contract end</value></data>
+  <data name="Staff_Filter_Contract30" xml:space="preserve"><value>Ended or ending within 30 days</value></data>
+  <data name="Staff_Filter_Contract60" xml:space="preserve"><value>Ended or ending within 60 days</value></data>
+  <data name="Staff_Filter_Left" xml:space="preserve"><value>Left</value></data>
+  <data name="Staff_Filter_Missing" xml:space="preserve"><value>Something missing</value></data>
+  <data name="Staff_Filter_NoRecord" xml:space="preserve"><value>Without a record</value></data>
+  <data name="Staff_Filter_Work" xml:space="preserve"><value>Employment</value></data>
+  <data name="Staff_Filter_Working" xml:space="preserve"><value>Works here</value></data>
+  <data name="Staff_Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="Staff_Gender_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="Staff_Gender_Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Staff_HasAccount" xml:space="preserve"><value>Already has an account</value></data>
+  <data name="Staff_HasRecord" xml:space="preserve"><value>Already has a record</value></data>
+  <data name="Staff_Leave" xml:space="preserve"><value>Unsaved changes will be lost. Leave this page?</value></data>
+  <data name="Staff_Link" xml:space="preserve"><value>Link</value></data>
+  <data name="Staff_LinkAccount" xml:space="preserve"><value>Link an account</value></data>
+  <data name="Staff_LinkAgain" xml:space="preserve"><value>Try linking again</value></data>
+  <data name="Staff_LinkExisting" xml:space="preserve"><value>Link to an existing record</value></data>
+  <data name="Staff_LinkRefused" xml:space="preserve"><value>The record was created, but the account could not be linked.</value></data>
+  <data name="Staff_LookupFailed" xml:space="preserve"><value>The records of some accounts could not be looked up.</value></data>
+  <data name="Staff_Manager" xml:space="preserve"><value>Direct manager</value></data>
+  <data name="Staff_Manager_Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Staff_Manager_Pick" xml:space="preserve"><value>Choose a manager</value></data>
+  <data name="Staff_Mark_Expired" xml:space="preserve"><value>expired</value></data>
+  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>expiring</value></data>
+  <data name="Staff_Mark_Left" xml:space="preserve"><value>left</value></data>
+  <data name="Staff_Mark_Missing" xml:space="preserve"><value>incomplete</value></data>
+  <data name="Staff_Mark_NoAccount" xml:space="preserve"><value>no account</value></data>
+  <data name="Staff_Marks" xml:space="preserve"><value>Attention</value></data>
+  <data name="Staff_MissingData" xml:space="preserve"><value>Still missing:</value></data>
+  <data name="Staff_Missing_Contract" xml:space="preserve"><value>Employment contract</value></data>
+  <data name="Staff_Missing_IdNumber" xml:space="preserve"><value>ID card or passport number</value></data>
+  <data name="Staff_Missing_Salary" xml:space="preserve"><value>Salary</value></data>
+  <data name="Staff_Missing_SocialInsurance" xml:space="preserve"><value>Social insurance</value></data>
+  <data name="Staff_Name" xml:space="preserve"><value>Full name</value></data>
+  <data name="Staff_Nationality" xml:space="preserve"><value>Nationality</value></data>
+  <data name="Staff_NoAccount" xml:space="preserve"><value>This record has no account.</value></data>
+  <data name="Staff_NoMatch" xml:space="preserve"><value>Nothing matches.</value></data>
+  <data name="Staff_NoRecord" xml:space="preserve"><value>No record</value></data>
+  <data name="Staff_NotEntered" xml:space="preserve"><value>Not entered</value></data>
+  <data name="Staff_NotFound" xml:space="preserve"><value>Record not found.</value></data>
+  <data name="Staff_NowAvailable" xml:space="preserve"><value>Employee records are available. Load the page again to open them.</value></data>
+  <data name="Staff_OpenRecord" xml:space="preserve"><value>Open record</value></data>
+  <data name="Staff_Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Staff_Position" xml:space="preserve"><value>Position</value></data>
+  <data name="Staff_Present" xml:space="preserve"><value>Now stored:</value></data>
+  <data name="Staff_Qualification" xml:space="preserve"><value>Qualification</value></data>
+  <data name="Staff_Record" xml:space="preserve"><value>Record</value></data>
+  <data name="Staff_ReloadPage" xml:space="preserve"><value>Load again</value></data>
+  <data name="Staff_Residence" xml:space="preserve"><value>Residence</value></data>
+  <data name="Staff_RoleNeedsOwner" xml:space="preserve"><value>Only an owner of the organization can save a role that opens employee records.</value></data>
+  <data name="Staff_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Staff_Search" xml:space="preserve"><value>Search by name or code</value></data>
+  <data name="Staff_SkillGrade" xml:space="preserve"><value>Skill grade</value></data>
+  <data name="Staff_StartDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="Staff_Tab_Accounts" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Staff_Tab_Employees" xml:space="preserve"><value>Employees</value></data>
+  <data name="Staff_Tab_Personal" xml:space="preserve"><value>Personal</value></data>
+  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Sign-in and devices</value></data>
+  <data name="Staff_Tab_Work" xml:space="preserve"><value>Work</value></data>
+  <data name="Staff_Unlink" xml:space="preserve"><value>Unlink</value></data>
+  <data name="Staff_Unlink_Body" xml:space="preserve"><value>Unlink the account from this record? The record and the account both stay.</value></data>
+  <data name="Staff_Views" xml:space="preserve"><value>Choose a list</value></data>
+  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>An employment record, if any, is not deleted with the account: the link is cut, and the phone number and emergency contact are removed once a leaving date is entered.</value></data>
+  <data name="Dsr_Export_Staff" xml:space="preserve"><value>An employment record, if any, is not in the file; the organization shows it on request.</value></data>
   <data name="Pipelines_New" xml:space="preserve"><value>New pipeline</value></data>
   <data name="Pipelines_Edit" xml:space="preserve"><value>Edit pipeline</value></data>
   <data name="Pipelines_Name" xml:space="preserve"><value>Pipeline name</value></data>

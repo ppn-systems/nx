@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject AdminSession Session
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+
+@if (Screen.Record is { } record)
+{
+    if (record.AccountMemberId == Guid.Empty)
+    {
+        (Guid refused, string? why) = StaffAddresses.Refused(Nav.ToBaseRelativePath(Nav.Uri));
+        @if (refused != Guid.Empty && Screen.CanManage)
+        {
+            <div id="staff-link-refused" class="notice notice--warning" role="alert">
+                <span>@L["Staff_LinkRefused"] @(why is null ? string.Empty : L[why].Value)</span>
+                <button id="staff-link-again" type="button" class="btn btn--secondary btn--sm" disabled="@_linking" aria-busy="@(_linking ? "true" : "false")" @onclick="() => LinkAgainAsync(refused)">@L["Staff_LinkAgain"]</button>
+            </div>
+            @if (_againErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_againErrorKey]</p>
+            }
+        }
+        <section class="card stack">
+            <p id="staff-no-account">@L["Staff_NoAccount"]</p>
+            @if (_picker!.CanLink)
+            {
+                <div class="cluster">
+                    <button id="staff-link-account" type="button" class="btn btn--secondary" @onclick="() => _picker.OpenAsync(record.RecordId)">@L["Staff_LinkAccount"]</button>
+                </div>
+            }
+        </section>
+        <StaffAccountPickDialog Picker="_picker" OnLinked="ReloadAsync" />
+    }
+    else
+    {
+        <section class="card stack">
+            <dl class="facts">
+                <StaffFact Id="staff-account-name" Label="@L["Staff_Account"]" Value="@record.AccountName" />
+            </dl>
+            @if (!Session.Can(AdminPermissions.MemberRead))
+            {
+                <p class="field__help">@L["Staff_Account_NotVisible"]</p>
+            }
+            @if (Screen.CanManage)
+            {
+                <div class="cluster">
+                    <button id="staff-unlink" type="button" class="btn btn--danger" @onclick="Screen.AskUnlink">@L["Staff_Unlink"]</button>
+                </div>
+            }
+        </section>
+        @if (Session.Can(AdminPermissions.MemberRead))
+        {
+            <MemberAccountView @key="record.AccountMemberId" MemberId="record.AccountMemberId" Embedded="true"
+                               FocusDevices="@Nav.Uri.Contains("at=devices", StringComparison.Ordinal)" OnChanged="ReloadAsync" />
+        }
+        @if (Screen.IsConfirmingUnlink)
+        {
+            <ConfirmDialog MessageId="staff-unlink-message" Message="@L["Staff_Unlink_Body"]" ErrorKey="@Screen.ActionErrorKey"
+                           ConfirmId="staff-unlink-confirm" ConfirmText="@L["Staff_Unlink"]" IsBusy="Screen.IsBusy"
+                           OnConfirm="UnlinkAsync" OnCancel="Screen.CancelUnlink" />
+        }
+    }
+}
+
+@code {
+    private StaffAccountPicker? _picker;
+    private bool _linking;
+    private string? _againErrorKey;
+
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    protected override void OnInitialized()
+        => _picker = new StaffAccountPicker(() => Session.Members, () => Session.StaffRecords, Session.Can, Time);
+
+    private Task ReloadAsync() => Screen.LoadAsync(Screen.RecordId);
+
+    private Task UnlinkAsync() => Screen.UnlinkAsync();
+
+    private async Task LinkAgainAsync(Guid accountId)
+    {
+        if (_linking || !Screen.CanManage)
+        {
+            return;
+        }
+
+        _linking = true;
+        _againErrorKey = await StaffLinking.LinkAsync(Session.StaffRecords, Screen.RecordId, accountId);
+        _linking = false;
+        if (_againErrorKey is null)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    public void Dispose() => _picker?.Dispose();
+}

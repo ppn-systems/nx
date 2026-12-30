@@ -136,6 +136,24 @@ public sealed partial class LegalPagesTests
     }
 
     [Fact]
+    public void LegalPages_SayWhatBecomesOfAnEmploymentRecord()
+    {
+        string privacy = PortalAssets.ReadWwwroot(PrivacyPath);
+        string deletion = PortalAssets.ReadWwwroot(DeletionPath);
+
+        Assert.Contains("whether or not the Organization has created an account", privacy, StringComparison.Ordinal);
+        Assert.DoesNotContain("available only to Staff whose accounts", privacy, StringComparison.Ordinal);
+        Assert.DoesNotContain("does not seek sensitive data.", privacy, StringComparison.Ordinal);
+        Assert.Contains("health data, which is sensitive personal data", privacy, StringComparison.Ordinal);
+        Assert.Contains("keeping the Organization&rsquo;s employment records", privacy, StringComparison.Ordinal);
+        Assert.Contains("not deleted with the account", deletion, StringComparison.Ordinal);
+        Assert.DoesNotContain("Staff member with an Nx account", deletion, StringComparison.Ordinal);
+        Assert.All(
+            (string[])[privacy, deletion],
+            static page => Assert.Contains("A deleted employment record is not among them", page, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RenderScript_ReplacesEveryToken_WithEscapedValues()
     {
         using TempSite site = TempSite.Create();

@@ -23,7 +23,7 @@
                 {
                     <fieldset>
                         <legend>@L["Provision_Roles"]</legend>
-                        @foreach (var role in Roles)
+                        @foreach (var role in Roles.Where(r => Screen?.Offers(r, []) != false))
                         {
                             <label class="check">
                                 <input type="checkbox" disabled="@(!Dialog.Draft.RoleSlugs.Contains(role.Slug) && !Dialog.Draft.CanAddRole)" checked="@Dialog.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Draft.RoleSlugs, role.Slug, e)" />
@@ -51,6 +51,9 @@
     [Parameter, EditorRequired] public IReadOnlyList<Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire> Roles { get; set; } = default!;
 
     [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Says which roles the caller is offered; without it all are.</summary>
+    [Parameter] public MembersScreen? Screen { get; set; }
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 

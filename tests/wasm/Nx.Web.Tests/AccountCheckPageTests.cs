@@ -58,7 +58,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     public async Task Members_AddressChoosesTheOption_AndFiltersTheRows()
     {
         this._navigation.Go("members?check=not-yet-in");
-        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -96,7 +96,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     public async Task Members_PickingAChoice_WritesTheAddress_AndGoingBackRestoresTheList()
     {
         this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -119,7 +119,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     public async Task Members_WithARunInProgress_AsksBeforeLeavingThePage_NotOnAChangeOfChoice()
     {
         this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -144,6 +144,44 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         {
             stayed = await this._navigation.AllowsAsync("members?check=not-yet-in").ConfigureAwait(true);
             left = await this._navigation.AllowsAsync("overview").ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        Assert.True(stayed);
+        Assert.False(left);
+        screen.Bulk.Abort();
+        _ = held.TrySetResult(OpStatus.Ok);
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Members_WithARunInProgress_AReaderIsAskedBeforeTheEmployeesToo()
+    {
+        this._navigation.Go("members?view=accounts");
+        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        using ServiceProvider provider = this.Services(admin);
+        SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        await renderer.Dispatcher.InvokeAsync(renderer.RenderAsync<Members>).ConfigureAwait(true);
+        MembersScreen screen = (MembersScreen)typeof(Members)
+            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer.Page)!;
+        TaskCompletionSource<OpStatus> held = new();
+        _ = this._session!.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+        Task run = Task.CompletedTask;
+        await renderer.Dispatcher.InvokeAsync(() =>
+        {
+            screen.Bulk.SetAllVisible(true);
+            screen.Bulk.Open(BulkAction.Lock);
+            run = screen.Bulk.ConfirmAsync();
+        }).ConfigureAwait(true);
+        Assert.True(screen.Bulk.Runner.IsRunning);
+
+        // The confirm of the browser answers no.
+        bool stayed = false;
+        bool left = false;
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            stayed = await this._navigation.AllowsAsync("members?check=not-yet-in").ConfigureAwait(true);
+            left = await this._navigation.AllowsAsync("members").ConfigureAwait(true);
         }).ConfigureAwait(true);
 
         Assert.True(stayed);
