@@ -132,23 +132,23 @@
   <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>See the member directory</value></data>
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>See the list of members of the organization.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Add members</value></data>
-  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Invite members</value></data>
   <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Edit member accounts</value></data>
-  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Resetting someone’s password can open a way into their account.</value></data>
   <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Lock member accounts</value></data>
-  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock or unlock another member's account. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock or unlock another member's account. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Manage classes, campuses and teams</value></data>
   <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Create, rename and delete units and assign their members.</value></data>
   <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>See roles</value></data>
   <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>See the roles and what each one allows.</value></data>
   <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Create and edit roles</value></data>
-  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, edit and delete custom roles. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, edit and delete custom roles. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Changing a role changes what other people may do, including which data they see.</value></data>
   <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Assign roles to members</value></data>
-  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Add or remove other members' roles. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Add or remove other members' roles. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Holders decide who may see and do what.</value></data>
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Sign out other people’s devices</value></data>
   <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Sign another person's device out. Only for members ranked below you whose permissions you all have.</value></data>
@@ -205,7 +205,7 @@
   <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, a customer, or a sender in a Zalo group, on request.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
-  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Cannot be undone.</value></data>
   <data name="Perm_Name_All" xml:space="preserve"><value>Every permission</value></data>
   <data name="Perm_Text_All" xml:space="preserve"><value>Covers every permission, later ones included, except those that must be granted by name.</value></data>
@@ -837,7 +837,7 @@
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
   <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold or last owner)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
-  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Not all older requests were looked through: an overdue one may not be listed at the top. Use “Load more” to see the rest.</value></data>
+  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Older requests are not loaded yet; there may be overdue ones among them.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Export data</value></data>
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Erase personal data</value></data>

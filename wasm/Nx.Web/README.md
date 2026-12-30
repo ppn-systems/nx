@@ -203,8 +203,8 @@ Code, rank, inherited roles and permission nodes are under "Nâng cao". Saving t
 people gain and lose.
 
 The data requests list shows kind, subject, due time and state, overdue ones first; a row opens to show when it was
-asked, its size and until when it can be downloaded. The server lists newest first only, so an explicit load reads through
-up to `DataRequestsScreen.OverduePages` older pages for overdue rows and says so when some stay unread.
+asked, its size and until when it can be downloaded. The server lists newest first only, so opening or reloading reads up to
+`DataRequestsScreen.LoadPages` pages before ordering; while older ones remain the page says so above the list.
 
 ## Adding a page
 

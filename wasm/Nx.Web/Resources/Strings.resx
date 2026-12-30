@@ -132,23 +132,23 @@
   <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>Xem danh bạ thành viên</value></data>
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>Xem danh sách thành viên trong tổ chức.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Thêm thành viên</value></data>
-  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Tạo tài khoản mới cho thành viên. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Tạo tài khoản mới cho thành viên. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Mời thành viên</value></data>
   <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Chưa được dùng: đánh dấu hay không cũng không thay đổi gì.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Sửa tài khoản thành viên</value></data>
-  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Sửa họ tên, email và đặt lại mật khẩu cho thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Sửa họ tên, email và đặt lại mật khẩu cho thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Đặt lại mật khẩu của người khác có thể mở đường đăng nhập vào tài khoản của họ.</value></data>
   <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Khóa tài khoản thành viên</value></data>
-  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Khóa hoặc mở khóa tài khoản của thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Khóa hoặc mở khóa tài khoản của thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Quản lý lớp, cơ sở, nhóm</value></data>
   <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Tạo, đổi tên, xóa nhóm và xếp thành viên vào nhóm.</value></data>
   <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>Xem vai trò</value></data>
   <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>Xem danh sách vai trò và quyền của từng vai trò.</value></data>
   <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Tạo và sửa vai trò</value></data>
-  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Tạo, sửa, xóa các vai trò tùy chỉnh. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Tạo, sửa, xóa các vai trò tùy chỉnh. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Thay đổi vai trò là thay đổi người khác được làm gì, kể cả xem dữ liệu.</value></data>
   <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Gán vai trò cho thành viên</value></data>
-  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Thêm hoặc bớt vai trò của thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Thêm hoặc bớt vai trò của thành viên khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Người có quyền này quyết định ai được xem và làm gì.</value></data>
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Đăng xuất thiết bị của người khác</value></data>
   <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Buộc đăng xuất thiết bị của người khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có.</value></data>
@@ -205,7 +205,7 @@
   <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Xuất dữ liệu cá nhân của một thành viên, một khách hàng, hoặc một người gửi trong nhóm Zalo, khi có yêu cầu.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Đưa dữ liệu cá nhân của người khác ra khỏi hệ thống.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
-  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Xóa vĩnh viễn dữ liệu cá nhân của một thành viên, liên hệ khách hoặc người gửi trong nhóm Zalo. Chỉ có tác dụng ở vai trò có độ ưu tiên từ 200 trở lên.</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Xóa vĩnh viễn dữ liệu cá nhân của một thành viên, liên hệ khách hoặc người gửi trong nhóm Zalo. Chỉ có tác dụng khi vai trò được quản lý tài khoản của người khác.</value></data>
   <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Không thể hoàn tác.</value></data>
   <data name="Perm_Name_All" xml:space="preserve"><value>Mọi quyền</value></data>
   <data name="Perm_Text_All" xml:space="preserve"><value>Gồm mọi quyền, kể cả quyền thêm sau này, trừ các quyền phải cấp riêng.</value></data>
@@ -837,7 +837,7 @@
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
   <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Bị chặn (tạm giữ pháp lý hoặc chủ sở hữu cuối cùng)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
-  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Chưa xem hết các yêu cầu cũ: có thể còn yêu cầu quá hạn chưa hiện ở đầu danh sách. Bấm “Tải thêm” để xem tiếp.</value></data>
+  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Còn yêu cầu cũ hơn chưa tải; có thể có yêu cầu quá hạn trong đó.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Tải xuống</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>
