@@ -2,12 +2,12 @@
 
 > **Type:** feat
 > **Scope:** `installer`, CI
-> **Depends on:** 722 (one MSI for both editions). Same files: never in parallel with 721 or 722.
+> **Depends on:** 722, merged as `d2e810e2`. In parallel: 726, which changes other parts of `ci.yml` and the same skill; whichever merges second merges `origin/master`.
 > **Declared paths:**
 > - `installer/`
 > - `app/Nx.Shell/Updates/`
 > - `scripts/test-windows-installer.ps1`, `scripts/*windows*`
-> - `.github/workflows/ci.yml` (job `windows-installer`)
+> - `.github/workflows/ci.yml` (only the time limits of the job `windows-installer`, and only when the longer check needs it)
 > - `tests/app/Nx.UI.Tests/Updates/`, `tests/architecture/Nx.Architecture.Tests/`
 > - `docs/deploy/packages.md`, `.agents/skills/deploy-and-ci/SKILL.md`
 
@@ -17,12 +17,15 @@ The owner sees three folders in Program Files of a computer with one app: `STO`,
 
 ## Findings
 
-Read on `master` at 2ac0370f; check them again after 722:
+Read on `master` at 2ac0370f, and against 722 at `d2e810e2`:
 
 - `STO` is the app, with `<Brand>-Install.exe` beside it (`InstallLocations.InstallerPath`). That copy does updates and the uninstall.
 - **`STO Setup`** is where the MSI places the installer. It stays for good: `MachineInstaller.EarlierMsiProducts` spares the product that placed it. Once the app is installed nothing needs it: `DesktopAppUpdateService.FindInstalledSetup` looks beside the app first.
 - **`STO.work`** should be gone after every run (`ClearWork`). In an update from the app the running program is the installer beside the app; the swap moves it to `work\old`, a running program cannot be deleted, and so the folder is only marked for deletion at the next restart. `StepOut` does the same in an uninstall. The folder in the owner's picture has the time of the app's folder, which fits; it was not examined.
 - `scripts/test-windows-installer.ps1` asserts `no work folder is left` after some runs, not after an update started from the installed copy.
+- Since 722 the MSI is a 32-bit package: on 64-bit Windows its folder is in `Program Files (x86)` (`InstallLocations.OtherSetupDirectory`), and an earlier 64-bit MSI left one in `Program Files`. `EarlierMsiProducts` spares the product code of either registry view; `FindInstalledSetup` and `ElevationTarget` look in both folders.
+- An installer of v0.1.1 reads one registry view only and may remove the new MSI (said in `docs/deploy/packages.md`). Once the carrier removes itself, that case ends with the first successful run.
+- Two notes of the review of 722 (PR #955) were left for this prompt: `scripts/pack-windows-msi.ps1` does not check the exit code of the build it calls, and no test covers a successful apply (setup started, app asked to shut down, `true`) since `AppUpdateViewModelTests` lost its Windows-only block.
 - `STO.backup`, `STO.backup.needed` and `STO.lock` exist only during a run, or after one that was interrupted.
 
 Suspected, for CI to show: `msiexec /x /qn` removes product and folder at once when the running installer was moved out before; with the file still there Windows Installer may close our own window or ask for a restart.
@@ -51,7 +54,8 @@ Rejected: placing the MSI's file inside the app's folder (the swap and Windows I
    - A computer in today's state, with `<Brand> Setup` and a leftover `<Brand>.work`: the next update leaves one folder.
    - The same MSI opened again on a computer with the app: it places the installer, the installer opens on the installed app, and the next successful run removes it again.
    - An install that fails keeps the setup folder. The uninstall leaves nothing of the brand in Program Files.
-5. `docs/deploy/packages.md` (Vietnamese): which folders a member sees and when; that the MSI removes itself after the installation, so software distribution must detect the app by its own entry and not by the MSI's product code.
+5. The two notes of 722: a failed MSI build makes `pack-windows-msi.ps1` fail by itself; a test that runs on Windows shows a successful apply with an installer beside the app.
+6. `docs/deploy/packages.md` (Vietnamese): which folders a member sees and when; that the MSI removes itself after the installation, so software distribution must detect the app by its own entry and not by the MSI's product code.
 
 ## Constraints
 
@@ -65,6 +69,7 @@ Rejected: placing the MSI's file inside the app's folder (the swap and Windows I
 - [ ] `MachineInstallerTests`: after a successful install and update every product of the UpgradeCode is uninstalled, after registration; after a failed or cancelled one none is; without an installer beside the app none is; an exception from that step leaves the result a success. Each fails when its rule is reverted.
 - [ ] A test shows that a running image is parked and the work folder is gone, and that a failing move falls back to deletion at the restart.
 - [ ] A test shows which file the window elevates before and after a success.
+- [ ] Both notes of 722 are done, and the apply test ran on Windows (`Client tests`), not skipped.
 - [ ] `windows-installer` on the PR is green and its log shows every item of task 4. The PR body links the run.
 - [ ] Every Verification command ends with 0 warnings and 0 errors.
 
