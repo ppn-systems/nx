@@ -42,7 +42,9 @@
         string relative = Nav.ToBaseRelativePath(Nav.Uri);
         NavArea? current = NavArea.Current(areas, relative);
         string path = relative.Split('?', '#')[0].TrimEnd('/');
-        <div class="@(areas.Length > 0 ? "shell shell--tabbed" : "shell")">
+        // A member with one area gets no rail and no bottom bar: the strip is the whole menu, also on a page of no area.
+        NavArea? shown = current ?? (areas.Length == 1 ? areas[0] : null);
+        <div class="@(areas.Length > 1 ? "shell shell--tabbed" : "shell")">
             @if (Session.IsOffline)
             {
                 <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
@@ -56,50 +58,47 @@
                 <div id="session-not-saved-banner" class="banner" role="status">@L["Layout_SessionNotSaved"]</div>
             }
             <header class="nav">
-                <div class="nav__bar">
-                    <a class="brand" href="@NavItem.For(Session.Can)[0].Href">
-                        <BrandMark />
-                        <span class="brand__text">
-                            <span id="organization-name" class="brand__name">@(Session.OrganizationName.Length > 0 ? Session.OrganizationName : L["App_Title"])</span>
-                            <span class="brand__host">@Session.Selection.DisplayHost</span>
-                        </span>
-                    </a>
-                    @if (areas.Length > 0)
-                    {
-                        <nav class="areas" aria-label="@L["Nav_Label"]">
-                            @foreach (NavArea area in areas)
-                            {
-                                <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(area.Key == current?.Key ? "true" : null)">
-                                    <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
-                                    <span>@L[area.LabelKey]</span>
-                                    @if (area.Key == "channels" && Channels.AttentionCount > 0)
-                                    {
-                                        <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
-                                    }
-                                </a>
-                            }
+                <a class="brand" href="@NavItem.For(Session.Can)[0].Href">
+                    <BrandMark />
+                    <span id="organization-name" class="brand__name">@(Session.OrganizationName.Length > 0 ? Session.OrganizationName : L["App_Title"])</span>
+                </a>
+                @if (areas.Length > 1)
+                {
+                    <nav class="areas" aria-label="@L["Nav_Label"]">
+                        @foreach (NavArea area in areas)
+                        {
+                            <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(area.Key == current?.Key ? "true" : null)">
+                                <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
+                                <span>@L[area.LabelKey]</span>
+                                @if (area.Key == "channels" && Channels.AttentionCount > 0)
+                                {
+                                    <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
+                                }
+                            </a>
+                        }
+                    </nav>
+                }
+                <div class="account">
+                    <button id="account-menu" type="button" class="account__trigger" popovertarget="account-popover" title="@L["Account_Menu"]">
+                        <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(Session.DisplayName)</span>
+                        <span id="signed-in-name" class="account__name">@Session.DisplayName</span>
+                    </button>
+                    <div id="account-popover" class="menu" popover>
+                        <p class="account__who">@Session.DisplayName</p>
+                        <nav aria-label="@L["Account_Menu"]">
+                            <a class="menu__item" href="sessions" aria-current="@(path == "sessions" ? "page" : null)">@L["Nav_MySessions"]</a>
                         </nav>
-                    }
-                    <div class="account">
-                        <button id="account-menu" type="button" class="account__trigger" popovertarget="account-popover" title="@L["Account_Menu"]">
-                            <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(Session.DisplayName)</span>
-                            <span id="signed-in-name" class="account__name">@Session.DisplayName</span>
-                        </button>
-                        <div id="account-popover" class="menu" popover>
-                            <p class="account__who">@Session.DisplayName</p>
-                            <nav aria-label="@L["Account_Menu"]">
-                                <a class="menu__item" href="sessions" aria-current="@(path == "sessions" ? "page" : null)">@L["Nav_MySessions"]</a>
-                            </nav>
-                            <LanguageSwitch />
-                            <ThemeChooser />
-                            <button id="sign-out" type="button" class="menu__item" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
-                        </div>
+                        <LanguageSwitch />
+                        <ThemeChooser />
+                        <LegalLinks ItemClass="menu__item" />
+                        <button id="sign-out" type="button" class="menu__item" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
                     </div>
                 </div>
-                @if (current is { Pages.Count: > 1 })
+                @* After the account in the markup; the style sheet places it in the bar. *@
+                @if (shown is { Pages.Count: > 1 })
                 {
-                    <nav class="strip" aria-label="@L[current.LabelKey]">
-                        @foreach (NavItem item in current.Pages)
+                    <nav class="strip" aria-label="@L[shown.LabelKey]">
+                        @foreach (NavItem item in shown.Pages)
                         {
                             <a href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">@L[item.LabelKey]</a>
                         }
@@ -116,7 +115,6 @@
                 }
                 @Body
             </main>
-            <LegalLinks />
             <ToastHost />
         </div>
         break;

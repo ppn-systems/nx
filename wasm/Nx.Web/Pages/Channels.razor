@@ -17,7 +17,7 @@
         <div class="page-header__actions">
             @foreach (ChannelPresentation platform in ChannelPresentationTable.All)
             {
-                <button id="@("channels-add-" + platform.Kind)" class="btn btn--primary" type="button" @onclick="() => OpenAdd(platform.Kind)">@L[platform.AddLabelKey]</button>
+                <button id="@("channels-add-" + platform.Kind)" class="@("btn btn--add" + (platform == ChannelPresentationTable.All[0] ? " btn--primary" : string.Empty))" type="button" @onclick="() => OpenAdd(platform.Kind)">@L[platform.AddLabelKey]</button>
             }
         </div>
     }

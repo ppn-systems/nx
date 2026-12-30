@@ -11,6 +11,7 @@
         "defaultServerHost": "api.sto.asia",
         "name": "STO",
         "shortName": "STO",
+        "slug": "sto",
         "themeColor": "#255d52",
         "tileColor": "#ffffff"
     }
@@ -69,9 +70,7 @@
         svgIcon.setAttribute('href', base + 'logo.svg');
         document.head.appendChild(svgIcon);
 
-        var lightTheme = document.querySelector('meta[name="theme-color"][media*="light"]');
-        if (lightTheme) { lightTheme.setAttribute('content', brand.themeColor); }
-
+        document.documentElement.setAttribute('data-brand', brand.slug);
         document.documentElement.style.setProperty('--brand-tile', brand.tileColor);
         document.documentElement.classList.add('is-branded');
     }

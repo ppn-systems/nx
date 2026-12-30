@@ -82,7 +82,7 @@
     // from bringing the button into view can arrive after the menu has opened, even before the menu is placed.
     function closeOnMove() {
         var menu = openMenu();
-        if (!menu || !menu.classList.contains('is-placed') || !window.matchMedia('(min-width: 700px)').matches) { return; }
+        if (!menu || !menu.classList.contains('is-placed') || !window.matchMedia('(min-width: 900px)').matches) { return; }
         var button = invoker(menu);
         var now = button ? button.getBoundingClientRect() : null;
         if (!now || Math.abs(now.top - placedAt.top) > 1 || Math.abs(now.left - placedAt.left) > 1) { menu.hidePopover(); }

@@ -20,6 +20,14 @@ else if (IsEmpty)
 {
     <div class="state state--empty" role="status">
         <p class="state__title">@EmptyText</p>
+        @if (Hint is not null)
+        {
+            <p class="state__hint">@Hint</p>
+        }
+        @if (ActionText is not null)
+        {
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="OnAction">@ActionText</button>
+        }
     </div>
 }
 
@@ -35,4 +43,12 @@ else if (IsEmpty)
     [Parameter] public bool IsEmpty { get; set; }
 
     [Parameter] public string? EmptyText { get; set; }
+
+    /// <summary>What to do about an empty list, under its title.</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>The words of the empty list's one button; none when null.</summary>
+    [Parameter] public string? ActionText { get; set; }
+
+    [Parameter] public EventCallback OnAction { get; set; }
 }

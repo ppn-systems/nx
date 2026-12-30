@@ -1916,4 +1916,11 @@
   <data name="Merge_Error_BothDetailsDelete" xml:space="preserve"><value>Both have details. Delete one of them first, then merge.</value></data>
   <data name="Merge_Error_Conflict" xml:space="preserve"><value>Not merged: there is a legal hold, or the entry that would go is somebody's direct manager.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Somebody changed one of the two. Choose again.</value></data>
+  <data name="Filter_Button" xml:space="preserve"><value>Filter</value></data>
+  <data name="Filter_Clear" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Filter_Remove" xml:space="preserve"><value>Remove filter {0}</value></data>
+  <data name="Filter_Empty_Hint" xml:space="preserve"><value>Try removing a filter.</value></data>
+  <data name="Tags_Empty_Hint" xml:space="preserve"><value>Tags group customers so they are easy to find.</value></data>
+  <data name="Unit_Characters" xml:space="preserve"><value>characters</value></data>
+  <data name="Unit_Days" xml:space="preserve"><value>days</value></data>
 </root>
