@@ -51,6 +51,10 @@ public sealed partial class NamingTests
         ("brands/", "w3.org"),
         ("installer/msi/Package.wxs", "wixtoolset.org"),
         ("tests/app/Nx.UI.Tests/Updates/InstallUseCaseTests.cs", "wixtoolset.org"),
+        // The public registry service the deploy asks for the server's country (a domain name, not an abbreviation).
+        ("deploy/resolve-server-country.sh", "rdap.org"),
+        ("tests/deploy/server-country.test.sh", "rdap.org"),
+        ("docs/deploy/secrets-and-variables.md", "rdap.org"),
         // Tests that must name the frozen migration file and its baseline policy names.
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "0007_org_unit_auto_groups"),
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "nx_{table}_org_isolation"),

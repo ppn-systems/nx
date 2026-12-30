@@ -171,6 +171,14 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return (false, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
         }
 
+        // The role as stored, not only as it would become: stripping a staff role is a change of who sees staff records.
+        if (existing is not null
+            && !RoleAuthorizationPolicy.IsStandingOwner(context.Permissions)
+            && RoleAuthorizationPolicy.IsStaffRole(RoleHierarchyCompiler.CompileCatalog(existingRoles)[existing.Slug]))
+        {
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default));
+        }
+
         // Safe against a creation at the same moment: the store refuses a write decided on a catalog that changed.
         if (existing is null && existingRoles.Count(static r => !r.IsSystem) >= RoleAuthorizationPolicy.MaxCustomRoles)
         {

@@ -160,6 +160,21 @@ public sealed class AdminSession : IAsyncDisposable
         this.RaiseChanged();
     }
 
+    /// <summary>Gets the storage object of the organization's logo; empty when it has none. Kept current like the name.</summary>
+    public Guid OrganizationLogoId { get; private set; }
+
+    /// <summary>Takes a new logo of the organization at once, before the server's push arrives.</summary>
+    public void ApplyOrganizationLogo(Guid logoId)
+    {
+        if (_session is null || logoId == this.OrganizationLogoId)
+        {
+            return;
+        }
+
+        this.OrganizationLogoId = logoId;
+        this.RaiseChanged();
+    }
+
     /// <summary>Gets the signed-in display name.</summary>
     public string DisplayName { get; private set; } = string.Empty;
 
@@ -539,6 +554,7 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         this.Adopt(session, outcome.MemberId, outcome.DeviceSessionId, outcome.DisplayName, organizationSlug, outcome.OrganizationName, permissions);
+        this.OrganizationLogoId = outcome.OrganizationLogoObjectId;
 
         if (outcome.MustChangePassword)
         {
@@ -802,6 +818,7 @@ public sealed class AdminSession : IAsyncDisposable
         }
 
         this.Adopt(session, auth.MemberId, auth.DeviceSessionId, auth.DisplayName, slug, auth.OrganizationName, permissions);
+        this.OrganizationLogoId = auth.OrganizationLogoObjectId;
         if (notice.NeedsAcknowledgement)
         {
             // The restored token is already stored (rotated by the restore itself); acknowledging only unlocks the UI.
@@ -838,7 +855,11 @@ public sealed class AdminSession : IAsyncDisposable
         this.NoAdminAccess = false;
         _subscriptions.Add(session.DeviceSessions.SubscribeSessionRevoked(this.OnSessionRevoked));
         _subscriptions.Add(session.Roles.SubscribeMemberPermissionsChanged(this.OnPermissionsChanged));
-        _subscriptions.Add(session.Settings.SubscribeOrganizationProfileChanged((name, _) => this.ApplyOrganizationName(name)));
+        _subscriptions.Add(session.Settings.SubscribeOrganizationProfileChanged((name, logoId) =>
+        {
+            this.ApplyOrganizationName(name);
+            this.ApplyOrganizationLogo(logoId);
+        }));
     }
 
     private void ReleaseSession()
@@ -924,6 +945,7 @@ public sealed class AdminSession : IAsyncDisposable
         this.Permissions = PermissionSet.Empty;
         this.DisplayName = string.Empty;
         this.OrganizationName = string.Empty;
+        this.OrganizationLogoId = Guid.Empty;
         this.MemberId = Guid.Empty;
         this.IsOffline = false;
         this.State = AdminState.SignedOut;

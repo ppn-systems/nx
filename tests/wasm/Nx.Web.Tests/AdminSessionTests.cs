@@ -328,6 +328,31 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OrganizationLogo_ComesWithTheSession_FollowsAPushWithTheSameName_AndGoesAtSignOut()
+    {
+        this._vault.Local = new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner");
+        Guid first = Guid.CreateVersion7();
+        Guid second = Guid.CreateVersion7();
+        Action<string, Guid>? push = null;
+        ISocketSession session = this.QueueRestore();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(AuthOk("nxs_rotated") with { OrganizationName = "Trường A", OrganizationLogoObjectId = first }));
+        _ = session.Settings.SubscribeOrganizationProfileChanged(Arg.Do<Action<string, Guid>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        Assert.Equal(first, admin.OrganizationLogoId);
+        int changes = 0;
+        admin.Changed += () => changes++;
+
+        push!("Trường A", second);
+
+        Assert.Equal(second, admin.OrganizationLogoId);
+        Assert.Equal(1, changes);
+        await admin.SignOutAsync();
+        Assert.Equal(Guid.Empty, admin.OrganizationLogoId);
+    }
+
+    [Fact]
     public async Task SessionRevokedPush_ClearsStore()
     {
         this._vault.Local = new VaultEntry("nxs_a", "acme", s_member.ToString(), "Owner");

@@ -42,6 +42,8 @@ jobs:
       ADMIN_WEBSOCKET_URL: ${{ vars.ADMIN_WEBSOCKET_URL }}
       ADMIN_SERVER_PUBLIC_KEY: ${{ vars.ADMIN_SERVER_PUBLIC_KEY }}
       ADMIN_ORGANIZATION_SLUG: ${{ vars.ADMIN_ORGANIZATION_SLUG }}
+      # The one storage address the portal may move the organization's logo to and from; optional.
+      ADMIN_STORAGE_ORIGIN: ${{ vars.ADMIN_STORAGE_ORIGIN }}
       # Static legal pages (/privacy/, /data-deletion/): optional, validated by render-legal-pages.sh.
       ADMIN_LEGAL_OPERATOR_NAME: ${{ vars.ADMIN_LEGAL_OPERATOR_NAME }}
       ADMIN_LEGAL_OPERATOR_ADDRESS: ${{ vars.ADMIN_LEGAL_OPERATOR_ADDRESS }}
@@ -63,7 +65,13 @@ jobs:
           [ -f global.json ] || git show "$GITHUB_SHA:global.json" > global.json
           sha="$(git rev-parse HEAD)"
           echo "COMMIT_SHA=$sha" >> "$GITHUB_ENV"
-          echo "BUILD_ID=${sha:0:12}" >> "$GITHUB_ENV"
+          # The browser serves the portal's shell, headers included, from its cache until the build id changes, so the same
+          # commit with another storage address needs another id. A hash of the raw value; it is checked in the next step.
+          build="${sha:0:12}"
+          if [ -n "${ADMIN_STORAGE_ORIGIN:-}" ]; then
+            build="$build-$(printf '%s' "$ADMIN_STORAGE_ORIGIN" | sha256sum | cut -c1-8)"
+          fi
+          echo "BUILD_ID=$build" >> "$GITHUB_ENV"
           if [ "$TARGET" = "production" ]; then
             git fetch --quiet origin "$DEFAULT_BRANCH"
             if ! git merge-base --is-ancestor "$sha" "origin/$DEFAULT_BRANCH"; then
@@ -94,6 +102,16 @@ jobs:
               echo "::error::Variable ADMIN_SERVER_PUBLIC_KEY must be exactly 64 hexadecimal characters"; fail=1
             fi
           fi
+          # ADMIN_STORAGE_ORIGIN is optional. The whole value must be one https origin as a browser writes it: it goes into the
+          # CSP, and the portal compares links with it letter for letter.
+          if [ -n "${ADMIN_STORAGE_ORIGIN:-}" ]; then
+            LC_ALL=C
+            label='[a-z0-9]([a-z0-9-]*[a-z0-9])?'
+            pattern="^https://$label(\.$label)*(:([1-9][0-9]{0,4}))?\$"
+            if ! [[ "$ADMIN_STORAGE_ORIGIN" =~ $pattern ]] || [ "${BASH_REMATCH[5]:-1}" = "443" ] || [ "${BASH_REMATCH[5]:-1}" -gt 65535 ]; then
+              echo "::error::Variable ADMIN_STORAGE_ORIGIN must be https://host or https://host:port in lower case ASCII, without :443, path, trailing slash, wildcard, userinfo or spaces"; fail=1
+            fi
+          fi
           exit "$fail"
 
       - name: Setup .NET 10
@@ -112,12 +130,17 @@ jobs:
             --arg url "$ADMIN_WEBSOCKET_URL" \
             --arg key "$ADMIN_SERVER_PUBLIC_KEY" \
             --arg organization "${ADMIN_ORGANIZATION_SLUG:-}" \
-            '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $organization}}' \
+            --arg storage "${ADMIN_STORAGE_ORIGIN:-}" \
+            '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $organization}, Storage: {Origin: $storage}}' \
             > out/wwwroot/appsettings.json
           # Production policy: connect-src 'self' wss: (the dev-only loopback source is removed).
           headers=out/wwwroot/_headers
           [ "$(grep -c ' ws://localhost:\*' "$headers")" = "1" ] || { echo "::error::_headers must contain exactly one ws://localhost:* source"; exit 1; }
           sed -i 's| ws://localhost:\*||' "$headers"
+          # One more source for the one storage address; the value was checked above.
+          if [ -n "${ADMIN_STORAGE_ORIGIN:-}" ]; then
+            sed -i "s|connect-src 'self' wss:;|connect-src 'self' wss: $ADMIN_STORAGE_ORIGIN;|" "$headers"
+          fi
           # Fill the static legal pages (privacy, data deletion) before the precompressed copies are removed.
           set +e
           bash wasm/Nx.Web/deploy/render-legal-pages.sh out/wwwroot 2> legal-render.log
@@ -168,12 +191,15 @@ jobs:
           jq -e '.Server.PublicKeyHex | (. == "" or test("^[0-9a-fA-F]{64}$"))' "$root/appsettings.json" > /dev/null || { echo "::error::appsettings.json has a bad PublicKeyHex"; fail=1; }
           headers="$root/_headers"
           connect="$(grep -oE 'connect-src [^;]*' "$headers" || true)"
-          if [ "$connect" != "connect-src 'self' wss:" ]; then
-            echo "::error::_headers connect-src is not exactly: connect-src 'self' wss:"; fail=1
+          expected="connect-src 'self' wss:${ADMIN_STORAGE_ORIGIN:+ $ADMIN_STORAGE_ORIGIN}"
+          if [ "$connect" != "$expected" ]; then
+            echo "::error::_headers connect-src is not exactly 'self' wss:, plus ADMIN_STORAGE_ORIGIN when that is set"; fail=1
           fi
-          if printf '%s' "$connect" | grep -qE 'ws:|localhost|\*|http:|https:'; then
-            echo "::error::_headers connect-src contains a dev, wildcard or non-wss source"; fail=1
+          # Nothing but connect-src differs from the tracked file of the deployed ref.
+          if ! cmp -s <(sed -E 's/connect-src [^;]*//' wasm/Nx.Web/wwwroot/_headers) <(sed -E 's/connect-src [^;]*//' "$headers"); then
+            echo "::error::_headers differs from wasm/Nx.Web/wwwroot/_headers outside connect-src"; fail=1
           fi
+          jq -e --arg storage "${ADMIN_STORAGE_ORIGIN:-}" '.Storage.Origin == $storage' "$root/appsettings.json" > /dev/null || { echo "::error::appsettings.json has a wrong Storage:Origin"; fail=1; }
           grep -q "'wasm-unsafe-eval'" "$headers" || { echo "::error::_headers lost 'wasm-unsafe-eval'"; fail=1; }
           grep -q "frame-ancestors 'none'" "$headers" || { echo "::error::_headers lost frame-ancestors 'none'"; fail=1; }
           grep -q "form-action 'self'" "$headers" || { echo "::error::_headers lost form-action 'self'"; fail=1; }

@@ -177,7 +177,7 @@ public sealed class AccountImport
             text,
             _screen.Members.Select(static m => m.Email),
             _screen.Roles,
-            slug => authority.CanActOn([slug]),
+            slug => authority.CanGive([slug]),
             out IReadOnlyList<AccountImportLine> lines,
             this.RoleName);
         if (error is not null)

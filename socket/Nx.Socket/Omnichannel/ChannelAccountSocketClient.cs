@@ -67,7 +67,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     public Task<ListEgressProxiesOutcome> ListEgressProxiesAsync(CancellationToken ct = default)
         => _channel.RequestPooledAsync<ListEgressProxies, ListEgressProxiesReply, ListEgressProxiesOutcome>(
             static _ => { },
-            static reply => new ListEgressProxiesOutcome(reply.Status, CopyEgressProxies(reply.Proxies), reply.CanStoreCredentials),
+            static reply => new ListEgressProxiesOutcome(reply.Status, CopyEgressProxies(reply.Proxies), reply.CanStoreCredentials, reply.ServerCountry),
             ct);
 
     /// <inheritdoc />

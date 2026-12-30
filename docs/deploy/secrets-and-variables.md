@@ -66,6 +66,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
+| `NX_STAFF_RECORD_KEY` | Secret | Optional (cần để nhập và xem số CCCD/hộ chiếu, mã số thuế, số tài khoản, lương trong hồ sơ nhân viên) | host | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác mọi khóa khác; mất hoặc đổi khóa thì các giá trị đã lưu không đọc được (xem `restore.md`) | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -105,7 +106,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
-| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
+| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host, object-storage (self-host) | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị. Self-host: kho SeaweedFS cũng chỉ trả lời CORS cho các origin này (cổng chuyển logo trực tiếp tới kho) | `https://admin.example.com` |
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
 | `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.250/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.250/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
@@ -116,6 +117,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
 | `NX_STORAGE_CEILING_GB` | Variable | Optional (mặc định tắt) | host | Trần dung lượng lưu trữ cho mỗi tổ chức, tính bằng GB nguyên (1 GB = 1024³ byte); bỏ trống hoặc `0` = không có trần. Quản trị tổ chức chỉ đặt được giới hạn thấp hơn hoặc bằng trần. Khi đầy, tệp mới do thành viên tải lên bị từ chối; tệp của khách, bản xuất dữ liệu, ảnh đại diện và tệp đã lưu không bị ảnh hưởng | `500` |
+| `NX_SERVER_COUNTRY` | Variable | Optional (mặc định deploy tự tra) | deploy.yml, host | Mã quốc gia 2 chữ cái (ISO 3166-1) nơi lưu lượng của server đi ra. Xem mục "Quốc gia của server" | `VN` |
 | `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -126,6 +128,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
+| `ADMIN_STORAGE_ORIGIN` | Variable | Optional (bỏ trống thì cổng không chuyển tệp) | deploy-admin.yml | Địa chỉ lưu trữ duy nhất mà cổng được gửi và nhận logo: origin của link đã ký, dạng `https://host[:port]` (xem `admin-portal.md`) | `https://files-staging.example.com` |
 | `ADMIN_LEGAL_OPERATOR_NAME` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | Tên pháp lý của bên vận hành, hiển thị trên /privacy/ và /data-deletion/ (1-200 ký tự) | `Công ty TNHH Ví dụ` |
 | `ADMIN_LEGAL_OPERATOR_ADDRESS` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | Địa chỉ liên hệ bưu chính của bên vận hành (1-300 ký tự) | `1 Đường A, Quận B, TP. C` |
 | `ADMIN_LEGAL_CONTACT_EMAIL` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | E-mail tiếp nhận yêu cầu về dữ liệu cá nhân (đúng định dạng e-mail); Meta yêu cầu có liên hệ | `privacy@example.com` |
@@ -167,6 +170,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
+| `NX_STAFF_RECORD_KEY` | Secret | Optional (cần để nhập và xem số CCCD/hộ chiếu, mã số thuế, số tài khoản, lương trong hồ sơ nhân viên) | host | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác mọi khóa khác; mất hoặc đổi khóa thì các giá trị đã lưu không đọc được (xem `restore.md`) | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -178,6 +182,15 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 > `NX_PAGE_TOKEN_KEY` được tạo một lần cho mỗi GitHub Environment (staging và production dùng khóa khác nhau) và phải được sao lưu cùng các secret khác; mất khóa thì token Page đã lưu không đọc được và phải kết nối lại từng Page.
 
+### Quốc gia của server
+
+Trang quản trị khuyên dùng proxy trước khi đăng nhập một tài khoản Zalo từ server đặt ngoài Việt Nam. Nó chỉ cảnh báo và hỏi xác nhận, không chặn. Server biết mình ở đâu qua `NX_SERVER_COUNTRY`; không tiến trình nào của Nx tự tra cứu.
+
+- Bỏ trống biến này thì `deploy.yml` tự tra: phân giải `DEPLOY_HOST` rồi hỏi dịch vụ đăng ký công khai `https://rdap.org` về địa chỉ công khai đó. **Mỗi lần deploy mà không đặt biến đều gửi địa chỉ của server tới dịch vụ này** (chỉ địa chỉ, không gửi tên máy hay dữ liệu nào khác).
+- Kết quả là nước đăng ký của địa chỉ, thường nhưng không phải luôn là nước đặt máy. Không tra được thì deploy vẫn chạy, có một cảnh báo, và trang quản trị không hiện gì.
+- Đặt biến bằng tay khi: server đi ra Internet qua một địa chỉ khác với `DEPLOY_HOST`; server được cài không qua workflow này (ghi vào file `.env` trên host); hoặc kết quả tra cứu sai. Đã đặt thì không tra cứu gì nữa.
+- Giá trị không phải hai chữ cái được coi là không biết.
+
 ### Proxy riêng cho từng tài khoản kênh
 
 Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện chỉ Zalo cá nhân) một proxy HTTP hoặc SOCKS5. Việc đăng nhập QR và bộ lắng nghe của tài khoản đó chỉ đi qua proxy; proxy hỏng, thiếu, không đọc được hoặc phân giải ra địa chỉ nội bộ thì tài khoản chuyển sang trạng thái `proxy_unavailable` và **không bao giờ kết nối thẳng**. Địa chỉ proxy phải là địa chỉ công khai: proxy trong mạng riêng chưa được hỗ trợ.
@@ -187,6 +200,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 
 - **Tải media (ảnh, video, tệp) vẫn đi thẳng từ server**, không qua proxy.
 - `NX_CHANNEL_PROXY_KEY` mã hóa user và mật khẩu proxy. Không có khóa, proxy không cần mật khẩu vẫn dùng được, còn việc lưu proxy có mật khẩu bị từ chối. Khóa thiếu hoặc sai định dạng chỉ ghi log, tiến trình vẫn khởi động.
+- `NX_STAFF_RECORD_KEY` mã hóa bốn giá trị được bảo vệ của hồ sơ nhân viên. Chỉ `host` giữ khóa này. Không có khóa, hồ sơ vẫn dùng được nhưng không nhập và không xem được bốn giá trị đó. Khóa sai định dạng hoặc trùng khóa khác chỉ ghi log, tiến trình vẫn khởi động.
 - Sao lưu khóa cùng các secret khác. Mất hoặc đổi khóa thì phải nhập lại mật khẩu của từng proxy.
 
 ### Variables
@@ -219,7 +233,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `CLOUDFLARED_VERSION` | Variable | Optional (mặc định `2025.11.1`) | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
-| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
+| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host, object-storage (self-host) | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị. Self-host: kho SeaweedFS cũng chỉ trả lời CORS cho các origin này (cổng chuyển logo trực tiếp tới kho) | `https://admin.example.com` |
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
 | `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.250/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.250/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
@@ -230,6 +244,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
 | `NX_STORAGE_CEILING_GB` | Variable | Optional (mặc định tắt) | host | Trần dung lượng lưu trữ cho mỗi tổ chức, tính bằng GB nguyên (1 GB = 1024³ byte); bỏ trống hoặc `0` = không có trần. Quản trị tổ chức chỉ đặt được giới hạn thấp hơn hoặc bằng trần. Khi đầy, tệp mới do thành viên tải lên bị từ chối; tệp của khách, bản xuất dữ liệu, ảnh đại diện và tệp đã lưu không bị ảnh hưởng | `500` |
+| `NX_SERVER_COUNTRY` | Variable | Optional (mặc định deploy tự tra) | deploy.yml, host | Mã quốc gia 2 chữ cái (ISO 3166-1) nơi lưu lượng của server đi ra. Xem mục "Quốc gia của server" | `VN` |
 | `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -240,6 +255,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `ADMIN_WEBSOCKET_URL` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel; để trống thì portal mở màn hình chọn server; nếu đặt, phải là `wss://` hợp lệ (được kiểm tra nghiêm ngặt khi build) | `wss://nx-staging.example.com/ws/` |
 | `ADMIN_SERVER_PUBLIC_KEY` | Variable | Optional (khuyến nghị cho production) | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (log khi khởi động); khác nhau theo environment; để trống thì trình duyệt yêu cầu xác nhận khóa của server; nếu đặt, phải là 64 ký tự hex (kiểm tra nghiêm ngặt khi build) | `0123456789abcdef…` (64 hex, ví dụ giả) |
 | `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
+| `ADMIN_STORAGE_ORIGIN` | Variable | Optional (bỏ trống thì cổng không chuyển tệp) | deploy-admin.yml | Địa chỉ lưu trữ duy nhất mà cổng được gửi và nhận logo: origin của link đã ký, dạng `https://host[:port]` (xem `admin-portal.md`) | `https://files-staging.example.com` |
 | `ADMIN_LEGAL_OPERATOR_NAME` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | Tên pháp lý của bên vận hành, hiển thị trên /privacy/ và /data-deletion/ (1-200 ký tự) | `Công ty TNHH Ví dụ` |
 | `ADMIN_LEGAL_OPERATOR_ADDRESS` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | Địa chỉ liên hệ bưu chính của bên vận hành (1-300 ký tự) | `1 Đường A, Quận B, TP. C` |
 | `ADMIN_LEGAL_CONTACT_EMAIL` | Variable | Optional (cảnh báo khi trống; cần cho Meta) | deploy-admin.yml | E-mail tiếp nhận yêu cầu về dữ liệu cá nhân (đúng định dạng e-mail); Meta yêu cầu có liên hệ | `privacy@example.com` |

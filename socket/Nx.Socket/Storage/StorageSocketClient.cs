@@ -69,6 +69,36 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             ct);
 
     /// <inheritdoc />
+    public Task<ObjectUploadLinkOutcome> RequestObjectUploadLinkAsync(
+        StorageObjectPurpose purpose,
+        string originalFileName,
+        string contentType,
+        long sizeBytes,
+        CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RequestObjectUploadLink, RequestObjectUploadLinkReply, ObjectUploadLinkOutcome>(
+            packet =>
+            {
+                packet.Purpose = purpose;
+                packet.OriginalFileName = originalFileName ?? string.Empty;
+                packet.ContentType = contentType ?? string.Empty;
+                packet.SizeBytes = sizeBytes;
+            },
+            static reply => new ObjectUploadLinkOutcome(
+                reply.Status,
+                reply.ObjectId,
+                reply.Url ?? string.Empty,
+                reply.ContentType ?? string.Empty,
+                reply.Headers.ToDictionary(static h => h.Name, static h => h.Value, StringComparer.Ordinal)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<ObjectDownloadLinkOutcome> RequestObjectDownloadLinkAsync(Guid objectId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RequestObjectDownloadLink, RequestObjectDownloadLinkReply, ObjectDownloadLinkOutcome>(
+            packet => packet.ObjectId = objectId,
+            static reply => new ObjectDownloadLinkOutcome(reply.Status, reply.Url ?? string.Empty),
+            ct);
+
+    /// <inheritdoc />
     public async Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default)
     {
         _channel.ThrowIfDisposed();
