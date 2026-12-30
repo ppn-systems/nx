@@ -301,6 +301,10 @@
 0x6008 Nx.Contracts.Storage.C2S.SetStorageLimit | 0:LimitBytes:Int64
 0x6009 Nx.Contracts.Storage.C2S.RequestStorageLevel | 
 0x600A Nx.Contracts.Storage.S2C.RequestStorageLevelReply | 0:Status:OpStatus | 1:LimitBytes:Int64 | 2:UsedBytes:Int64
+0x600C Nx.Contracts.Storage.C2S.RequestObjectUploadLink | 0:Purpose:StorageObjectPurpose | 1:OriginalFileName:String | 2:ContentType:String | 3:SizeBytes:Int64
+0x600D Nx.Contracts.Storage.S2C.RequestObjectUploadLinkReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:Url:String | 3:ContentType:String | 4:Headers:StorageLinkHeaderWire[]
+0x600E Nx.Contracts.Storage.C2S.RequestObjectDownloadLink | 0:ObjectId:Guid
+0x600F Nx.Contracts.Storage.S2C.RequestObjectDownloadLinkReply | 0:Status:OpStatus | 1:Url:String
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.Wire.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.Wire.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16

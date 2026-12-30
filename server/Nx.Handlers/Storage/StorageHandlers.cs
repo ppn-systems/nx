@@ -119,4 +119,45 @@ public sealed class StorageHandlers
             });
     }
 
+    /// <summary>Opcode <c>0x600C</c>. Issues a finished upload link to the object store.</summary>
+    [PacketOpcode(StorageOpCode.RequestObjectUploadLink)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleRequestObjectUploadLinkAsync(IPacketContext<RequestObjectUploadLink> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RequestObjectUploadCommand command = StorageWireMapper.ToUploadCommand(context.Packet);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectUploadLink, RequestObjectUploadLinkReply, (IStorageService Service, RequestObjectUploadCommand Command), RequestObjectUploadLinkOutcome>(
+            context,
+            this._registry,
+            (this._storageService, command),
+            static (rc, state, ct) => state.Service.RequestUploadLinkAsync(rc, state.Command, ct),
+            static (reply, res) => StorageWireMapper.Fill(reply, res),
+            static (reply, _) => StorageWireMapper.Refuse(reply, OpStatus.Unauthorized));
+    }
+
+    /// <summary>Opcode <c>0x600E</c>. Issues a finished download link to the object store.</summary>
+    [PacketOpcode(StorageOpCode.RequestObjectDownloadLink)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(60, 20)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleRequestObjectDownloadLinkAsync(IPacketContext<RequestObjectDownloadLink> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        StorageObjectId objectId = new(context.Packet.ObjectId);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<RequestObjectDownloadLink, RequestObjectDownloadLinkReply, (IStorageService Service, StorageObjectId ObjectId), RequestObjectDownloadLinkOutcome>(
+            context,
+            this._registry,
+            (this._storageService, objectId),
+            static (rc, state, ct) => state.Service.RequestDownloadLinkAsync(rc, state.ObjectId, ct),
+            static (reply, res) => StorageWireMapper.Fill(reply, res),
+            static (reply, _) => StorageWireMapper.Refuse(reply, OpStatus.Unauthorized));
+    }
 }

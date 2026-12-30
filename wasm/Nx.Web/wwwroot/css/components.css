@@ -37,6 +37,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack--sm { gap: var(--space-2); }
 .stack--lg { gap: var(--space-5); }
+.settings-logo { width: 96px; height: 96px; object-fit: contain; }
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .cluster--between { justify-content: space-between; }
 

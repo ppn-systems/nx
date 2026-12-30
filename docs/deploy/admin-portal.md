@@ -11,7 +11,7 @@ Triển khai **chỉ chạy tay**: workflow `.github/workflows/deploy-admin.yml`
 3. Tạo API token chỉ với quyền **Account · Cloudflare Pages · Edit** trên đúng account này.
 4. Trong GitHub, mỗi environment (`staging`, `production`) đặt:
    - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-   - Variables: `ADMIN_PAGES_PROJECT` (bắt buộc); `ADMIN_WEBSOCKET_URL`, `ADMIN_SERVER_PUBLIC_KEY`, `ADMIN_ORGANIZATION_SLUG` (đều tùy chọn).
+   - Variables: `ADMIN_PAGES_PROJECT` (bắt buộc); `ADMIN_WEBSOCKET_URL`, `ADMIN_SERVER_PUBLIC_KEY`, `ADMIN_ORGANIZATION_SLUG`, `ADMIN_STORAGE_ORIGIN` (đều tùy chọn).
 
    Chi tiết từng tên: `secrets-and-variables.md`. Workflow này không dùng secret nào của `deploy.yml` (không SSH, không tunnel token).
 
@@ -40,6 +40,52 @@ Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên 
 ## CRM trên cổng
 
 Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Các bước`. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. Cổng không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số". Máy chủ và giao thức không đổi, nên chỉ cần deploy lại cổng.
+
+## Chuyển tệp: logo của tổ chức
+
+Cổng gửi và nhận đúng một loại tệp, logo của tổ chức, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng và không gửi gì.
+
+### `ADMIN_STORAGE_ORIGIN`
+
+Giá trị là origin của link đã ký: `https://host[:port]`, chữ thường ASCII, không đường dẫn, không dấu `/` cuối, không wildcard, không `:443`. Giá trị sai làm deploy thất bại (lỗi nêu tên biến, không in giá trị). Đây không phải lúc nào cũng là `NX_S3_PUBLIC_ENDPOINT` (bỏ trống thì là `NX_S3_ENDPOINT`):
+
+| Kho | Link đã ký có origin |
+|:--|:--|
+| R2, `NX_S3_FORCE_PATH_STYLE=true` (mặc định) | host của account: `https://<account>.r2.cloudflarestorage.com` |
+| Bất kỳ kho nào, `NX_S3_FORCE_PATH_STYLE=false` | bucket là một phần của host: `https://<bucket>.<host của endpoint>` |
+| Self-host SeaweedFS | `https://files-<env>.<domain>` (**không phải** `files.<domain>`, đó là Sidecar) |
+
+Một origin bao gồm mọi bucket phía sau nó. Với host theo vùng dùng chung cho nhiều khách hàng, đặt `NX_S3_FORCE_PATH_STYLE=false` và dùng host có tên bucket.
+
+Workflow thêm origin này vào `connect-src` ngay sau `wss:` (không chỉ thị nào khác đổi) và ghi `Storage:Origin` vào `appsettings.json`. Build id khi đó là 12 ký tự đầu của commit SHA, một dấu `-` và 8 ký tự băm của origin, nên trình duyệt đang giữ shell cũ (với CSP cũ) cũng nhận bản mới khi chỉ đổi biến.
+
+### CORS của kho
+
+- **Self-host:** `object-storage` nhận `NX_WS_ALLOWED_ORIGINS` và chỉ trả lời CORS cho các origin đó. Biến trống thì SeaweedFS giữ mặc định (mọi origin); link vẫn phải có chữ ký.
+- **R2:** workflow không đặt CORS. Cloudflare → R2 → bucket → Settings → CORS Policy, dán (thay bằng đúng origin của cổng ở environment này):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://admin.example.com"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["content-type", "if-none-match"]
+  }
+]
+```
+
+### Thứ tự thực hiện, cho từng environment
+
+1. Self-host: kiểm tra `NX_WS_ALLOWED_ORIGINS` có đúng origin của cổng. R2: dán CORS policy ở trên lên bucket.
+2. Deploy `Nx.Host` của phiên bản này (self-host: lần deploy này khởi động lại kho với các origin đó).
+3. Xác định origin của link đã ký theo bảng trên và đặt `ADMIN_STORAGE_ORIGIN`.
+4. Chạy **Deploy admin portal**.
+5. Đổi logo trong cổng.
+
+### Giới hạn
+
+- Link là một thông tin xác thực, có hạn 5 phút. Cổng không ghi link vào log, địa chỉ trang hay bộ nhớ của trình duyệt, nhưng trình duyệt có thể tự ghi dòng lỗi về một request hỏng.
+- Máy chủ thương hiệu không có cổng riêng thì không chuyển tệp được: người dùng gõ địa chỉ máy chủ khác vào một cổng sẽ thấy link của máy chủ đó bị từ chối. Logo được đổi trong ứng dụng.
 
 ## Trang pháp lý (Privacy Policy và Data Deletion Instructions)
 
@@ -72,7 +118,7 @@ GitHub → Actions → **Deploy admin portal** → Run workflow:
 - `target`: `staging` hoặc `production` (production yêu cầu reviewer của environment và chỉ nhận commit nằm trên nhánh mặc định).
 - `ref`: để trống = nhánh đang chọn; có thể là nhánh, tag hoặc SHA.
 
-Workflow publish `wasm/Nx.Web` với `AdminBuildId` = 12 ký tự đầu của commit SHA, ghi `appsettings.json` từ các Variable, kiểm tra kết quả (URL phải là `wss://`, khóa 64 hex, `version.json` và `index.html` chứa build id, không có script inline, đủ `_headers`, `_redirects`, `service-worker.js`, `service-worker-assets.js`, không có `appsettings.Development.json`), rồi chỉ upload thư mục `out/wwwroot` bằng `wrangler pages deploy`. Tóm tắt job ghi target, ref, build id và URL deployment.
+Workflow publish `wasm/Nx.Web` với `AdminBuildId` = 12 ký tự đầu của commit SHA (thêm `-<băm của ADMIN_STORAGE_ORIGIN>` khi biến được đặt), ghi `appsettings.json` từ các Variable, kiểm tra kết quả (URL phải là `wss://`, khóa 64 hex, `version.json` và `index.html` chứa build id, không có script inline, đủ `_headers`, `_redirects`, `service-worker.js`, `service-worker-assets.js`, không có `appsettings.Development.json`), rồi chỉ upload thư mục `out/wwwroot` bằng `wrangler pages deploy`. Tóm tắt job ghi target, ref, build id và URL deployment.
 
 ## Rollback
 
@@ -88,6 +134,10 @@ Mỗi bản deploy có build id riêng trong `version.json`. Trình duyệt ki�
 - **Trang trắng sau deploy:** service worker cũ còn giữ bản cũ. Lần kiểm tra cập nhật kế tiếp sẽ hủy worker, xóa cache `nx-admin-*` và tải lại; có thể xóa dữ liệu site thủ công để nhanh hơn.
 - **“Cấu hình máy chủ không hợp lệ”:** `ADMIN_SERVER_PUBLIC_KEY` có giá trị nhưng không phải 64 hex, hoặc `ADMIN_WEBSOCKET_URL` có giá trị nhưng không phải `wss://` (để trống thì không lỗi). Sửa Variable rồi deploy lại.
 - **Không kết nối được:** hostname của `ADMIN_WEBSOCKET_URL` phải được tunnel chuyển tới `Nx.Host`; kiểm tra khóa đúng environment, và xem mục “Cho phép origin của cổng quản trị” ở trên.
+
+- **Console báo “blocked by CSP” (vi phạm `connect-src`):** `ADMIN_STORAGE_ORIGIN` không đúng origin của link, hoặc store chuyển hướng sang địa chỉ khác.
+- **Console báo “blocked by CORS policy”:** kho chưa cho phép origin của cổng: xem “CORS của kho” (self-host: `NX_WS_ALLOWED_ORIGINS` rồi deploy lại Host).
+- **Trang báo không chuyển được tệp của máy chủ này:** link có origin khác `ADMIN_STORAGE_ORIGIN` (sai giá trị, hoặc người dùng đang kết nối máy chủ khác).
 
 ## Kiểm tra sau lần deploy staging đầu tiên
 

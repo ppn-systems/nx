@@ -27,6 +27,45 @@ internal static class StorageWireMapper
             ImageHeight = packet.ImageHeight,
         };
 
+    public static RequestObjectUploadCommand ToUploadCommand(RequestObjectUploadLink packet)
+        => new()
+        {
+            Purpose = packet.Purpose,
+            OriginalFileName = packet.OriginalFileName,
+            ContentType = packet.ContentType,
+            SizeBytes = packet.SizeBytes,
+        };
+
+    public static void Fill(RequestObjectUploadLinkReply reply, RequestObjectUploadLinkOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.ObjectId = outcome.ObjectId.Value;
+        reply.Url = outcome.Link?.Url ?? string.Empty;
+        reply.ContentType = outcome.ContentType;
+        reply.Headers = [.. (outcome.Link?.Headers ?? new Dictionary<string, string>()).Select(static h => new StorageLinkHeaderWire { Name = h.Key, Value = h.Value })];
+    }
+
+    public static void Fill(RequestObjectDownloadLinkReply reply, RequestObjectDownloadLinkOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.Url = outcome.Link?.Url ?? string.Empty;
+    }
+
+    public static void Refuse(RequestObjectUploadLinkReply reply, OpStatus status)
+    {
+        reply.Status = status;
+        reply.ObjectId = Guid.Empty;
+        reply.Url = string.Empty;
+        reply.ContentType = string.Empty;
+        reply.Headers = [];
+    }
+
+    public static void Refuse(RequestObjectDownloadLinkReply reply, OpStatus status)
+    {
+        reply.Status = status;
+        reply.Url = string.Empty;
+    }
+
     // Every member of the pooled reply is assigned, so nothing of an earlier answer can remain.
     public static void Fill(RequestStorageUsageReply reply, StorageUsageOutcome outcome)
     {
