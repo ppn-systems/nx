@@ -417,7 +417,14 @@ public sealed partial class StaffRecordScreen
             this.Hide();
         }
 
-        if (this.SignIn is null ? !this.CanManage && (this.IsEditing || this.IsAsking) : !this.CanGiveSignIn)
+        if (this.SignIn is not null && !this.CanGiveSignIn)
+        {
+            // The form and its password go, and the tab says why.
+            this.Close();
+            this.ActionErrorKey = "Person_Error_NeedsAdmin";
+            this.Changed?.Invoke();
+        }
+        else if (this.SignIn is null && !this.CanManage && (this.IsEditing || this.IsAsking))
         {
             this.Cancel();
         }

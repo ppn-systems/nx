@@ -24,19 +24,7 @@ public sealed partial class StaffRecordScreen
     public static TimeSpan RevealDuration { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Gets the opened value, or null.</summary>
-    public StaffRevealed? Revealed
-    {
-        get
-        {
-            // Past its time it leaves the screen's memory too, whether or not the timer has run.
-            if (_revealed is { } shown && _time.GetElapsedTime(shown.AnsweredAt) >= RevealDuration)
-            {
-                _revealed = null;
-            }
-
-            return _revealed;
-        }
-    }
+    public StaffRevealed? Revealed => _revealed is { } shown && _time.GetElapsedTime(shown.AnsweredAt) < RevealDuration ? shown : null;
 
     /// <summary>Gets the value being asked for, or <see cref="StaffProtectedField.NotGiven"/>.</summary>
     public StaffProtectedField Revealing { get; private set; }
@@ -137,10 +125,9 @@ public sealed partial class StaffRecordScreen
     // By the time of the answer, so that a timer the browser holds back shortens nothing and lengthens nothing.
     private void Expire()
     {
-        if (_revealTimer is not null && this.Revealed is null)
+        if (_revealed is not null && this.Revealed is null)
         {
             this.Hide();
-            this.Changed?.Invoke();
         }
     }
 }

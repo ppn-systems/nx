@@ -197,6 +197,10 @@ public sealed class StaffDetailsPageTests : CrmHarness
         await page.ClickAsync(await page.ByIdAsync("staff-give-sign-in").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.True(await HasAsync(page, "si-submit").ConfigureAwait(true));
 
+        // The form stays while the rights stay.
+        await this.PushAsync(page, [.. all, Reveal]).ConfigureAwait(true);
+        Assert.True(await HasAsync(page, "si-submit").ConfigureAwait(true));
+
         if (lost == "rank")
         {
             await page.Dispatcher.InvokeAsync(() => rank!(false)).ConfigureAwait(true);
@@ -208,6 +212,8 @@ public sealed class StaffDetailsPageTests : CrmHarness
             await this.PushAsync(page, [.. all.Where(n => n != gone)]).ConfigureAwait(true);
         }
 
+        Assert.True(await HasAsync(page, "staff-sign-in-closed").ConfigureAwait(true));
+        Assert.False(await HasAsync(page, "si-password").ConfigureAwait(true));
         Assert.False(await HasAsync(page, "sign-in-form").ConfigureAwait(true));
         Assert.False(await HasAsync(page, "si-submit").ConfigureAwait(true));
         Assert.False(await HasAsync(page, "staff-give-sign-in").ConfigureAwait(true));

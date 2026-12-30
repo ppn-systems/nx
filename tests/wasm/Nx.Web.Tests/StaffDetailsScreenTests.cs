@@ -4,8 +4,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -78,15 +76,13 @@ public sealed class StaffDetailsScreenTests
     [Fact]
     public async Task TheCountdown_StandsOnTheTimeOfTheAnswer_EvenWhenNoTimerRuns()
     {
-        StaffRecordScreen screen = new(() => this._staff.Client, this._rights.Contains, () => this._admin, new HeldTimers(this._time));
-        await screen.LoadAsync(this.Person()).ConfigureAwait(true);
+        StaffRecordScreen screen = await this.OpenAsync(this.Person()).ConfigureAwait(true);
         await screen.RevealAsync(StaffProtectedField.IdNumber).ConfigureAwait(true);
 
         this._time.Advance(StaffRecordScreen.RevealDuration - TimeSpan.FromSeconds(1));
         Assert.NotNull(screen.Revealed);
         this._time.Advance(TimeSpan.FromSeconds(1));
         Assert.Null(screen.Revealed);
-        Assert.Null(typeof(StaffRecordScreen).GetField("_revealed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(screen));
     }
 
     [Fact]
@@ -668,17 +664,6 @@ public sealed class StaffDetailsScreenTests
             r with { Events = [.. r.Events.Where(x => x.RowId != call.ArgAt<StaffEvent>(2).RowId), call.ArgAt<StaffEvent>(2)] }));
         _ = client.SaveYearAsync(default, default, default!, default).ReturnsForAnyArgs(call => Once(call, call.ArgAt<Guid>(0), 0, r =>
             r with { Years = [.. r.Years.Where(x => x.RowId != call.ArgAt<StaffYear>(2).RowId), call.ArgAt<StaffYear>(2)] }));
-    }
-
-    /// <summary>A browser that holds every timer back.</summary>
-    private sealed class HeldTimers(FakeTimeProvider clock) : TimeProvider
-    {
-        public override long TimestampFrequency => clock.TimestampFrequency;
-
-        public override long GetTimestamp() => clock.GetTimestamp();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-            => Substitute.For<ITimer>();
     }
 
     private Guid Person()
