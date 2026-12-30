@@ -15,8 +15,10 @@ internal static class DrawingOptions
 
     /// <summary>
     /// Windows 10 shows the window through the redirection surface: with Avalonia's composition, the mouse lands
-    /// below the pointer in a maximized window that is excluded from screen capture. Exactly one known
-    /// <c>--drawing=</c> value replaces that choice; anything else is ignored, so that an argument never stops a start.
+    /// below the pointer in a maximized window that is excluded from screen capture. It also draws in software,
+    /// because the graphics path can stop drawing on old drivers without telling the app, which leaves the window
+    /// white. Exactly one known <c>--drawing=</c> value replaces that choice; anything else is ignored, so that an
+    /// argument never stops a start.
     /// </summary>
     /// <param name="args">The start arguments.</param>
     /// <param name="windowsBuild">The Windows build number, or null on another operating system.</param>
@@ -35,13 +37,15 @@ internal static class DrawingOptions
             return options;
         }
 
-        bool isSoftware = value.Equals("software", StringComparison.OrdinalIgnoreCase);
+        bool isRedirection = value.Equals("redirection", StringComparison.OrdinalIgnoreCase);
+        bool isSoftware = value.Equals("software", StringComparison.OrdinalIgnoreCase)
+            || (!isRedirection && windowsBuild < FirstWindows11Build);
         if (isSoftware)
         {
             options.RenderingMode = [Win32RenderingMode.Software];
         }
 
-        if (isSoftware || value.Equals("redirection", StringComparison.OrdinalIgnoreCase) || windowsBuild < FirstWindows11Build)
+        if (isSoftware || isRedirection)
         {
             options.CompositionMode = [Win32CompositionMode.RedirectionSurface];
         }
