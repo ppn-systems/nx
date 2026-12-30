@@ -148,6 +148,7 @@ public static class SystemRoleCatalog
                     Permissions.OrganizationMemberRead,
                     Permissions.OmnichannelConversationRead,
                     Permissions.OmnichannelConversationHandle,
+                    Permissions.OmnichannelPipelineOwn,
                     Permissions.OmnichannelNoteWrite,
                 ],
                 CreatedAt = createdAtUtc,

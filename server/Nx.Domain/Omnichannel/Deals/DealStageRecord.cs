@@ -5,7 +5,7 @@ using System;
 
 namespace Nx.Domain.Omnichannel.Deals;
 
-/// <summary>One step of the deals of an organization.</summary>
+/// <summary>One step of a pipeline of deals.</summary>
 public sealed record DealStageRecord
 {
     /// <summary>Gets the step id.</summary>
@@ -22,4 +22,7 @@ public sealed record DealStageRecord
 
     /// <summary>Gets a value indicating whether the step is archived.</summary>
     public bool Archived { get; init; }
+
+    /// <summary>Gets the pipeline the step belongs to.</summary>
+    public Guid PipelineId { get; init; }
 }

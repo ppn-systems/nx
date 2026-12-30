@@ -177,6 +177,20 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
     // ---- Contact erasure ----
 
     /// <inheritdoc />
+    public async Task ReleaseMemberDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            // A change of the pipelines is decided one at a time.
+            await DealSessionQueries.LockStagesAsync(db, organizationId, ct).ConfigureAwait(false);
+            _ = await ExecAsync(db, DealPipelineSql.ReleaseOwned, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DealPipelineSql.DeleteMemberships, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         for (int attempt = 0; attempt < MaxScrubAttempts; attempt++)

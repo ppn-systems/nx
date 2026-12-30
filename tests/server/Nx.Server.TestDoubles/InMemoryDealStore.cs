@@ -18,16 +18,18 @@ using Nx.Domain.Omnichannel.Inbox;
 namespace Nx.Server.TestDoubles;
 
 /// <summary>
-/// In-memory <see cref="IDealStore"/> and <see cref="IDealStageStore"/> for service tests. It keeps the rules a service
-/// relies on (one open deal per contact, versions, steps in order); locking, merge and erasure are the database's.
+/// In-memory <see cref="IDealStore"/>, <see cref="IDealStageStore"/> and <see cref="IDealPipelineStore"/> for service tests.
+/// It keeps the rules a service relies on (one open deal per contact, versions, steps in order, who may change or use a
+/// pipeline); limits of pipelines, locking, merge and erasure are the database's.
 /// </summary>
-public sealed class InMemoryDealStore : IDealStore, IDealStageStore
+public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipelineStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly InMemoryInboxQueryStore _inbox;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), DealRecord> _deals = [];
     private readonly Dictionary<OrganizationId, List<DealStageRecord>> _stages = [];
+    private readonly Dictionary<OrganizationId, List<DealPipelineRecord>> _pipelines = [];
 
     /// <summary>Initializes a new <see cref="InMemoryDealStore"/>.</summary>
     public InMemoryDealStore(InMemoryOmnichannelStore conversations, InMemoryInboxQueryStore inbox)
@@ -38,7 +40,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         _inbox = inbox;
     }
 
-    /// <summary>Gets the audit entries of the step changes, oldest first.</summary>
+    /// <summary>Gets the audit entries of the step and pipeline changes, oldest first.</summary>
     public List<AuditLogEntry> Audits { get; } = [];
 
     /// <inheritdoc />
@@ -70,7 +72,8 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         OrganizationId organizationId,
         Guid contactId,
         Guid conversationId,
-        MemberId by,
+        Guid pipelineId,
+        DealActor actor,
         DateTimeOffset now,
         CancellationToken ct = default)
     {
@@ -88,15 +91,27 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
                 return new DealWriteResult(DealWriteStatus.OpenDealExists, open);
             }
 
+            DealPipelineRecord? pipeline = this.PipelinesOf(organizationId)
+                .FirstOrDefault(p => !p.Archived && (pipelineId == Guid.Empty ? p.IsDefault : p.Id == pipelineId));
+            if (pipeline is null)
+            {
+                return new DealWriteResult(DealWriteStatus.NotFound, null);
+            }
+
+            if (pipelineId != Guid.Empty && !Usable(pipeline, actor))
+            {
+                return new DealWriteResult(DealWriteStatus.Forbidden, null);
+            }
+
             DealRecord deal = new()
             {
                 Id = Guid.CreateVersion7(),
                 ContactId = contactId,
-                StageId = this.StagesOf(organizationId).First(static s => !s.Archived).Id,
+                StageId = this.StagesOf(organizationId).Where(s => !s.Archived && s.PipelineId == pipeline.Id).OrderBy(static s => s.SortOrder).First().Id,
                 Need = string.Empty,
                 Outcome = DealOutcome.Open,
                 LostReason = DealLostReason.None,
-                OpenedBy = by.Value,
+                OpenedBy = actor.MemberId,
                 ChannelAccountId = conversation.ChannelAccountId,
                 OpenedAt = now,
                 ChangedAt = now,
@@ -124,16 +139,30 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         Guid dealId,
         long version,
         Guid stageId,
-        MemberId by,
+        DealActor actor,
         DateTimeOffset now,
         CancellationToken ct = default)
-        => this.Change(
+    {
+        lock (_gate)
+        {
+            List<DealStageRecord> stages = this.StagesOf(organizationId);
+            if (_deals.GetValueOrDefault((organizationId, dealId)) is { } deal
+                && stages.FirstOrDefault(s => s.Id == stageId) is { } target
+                && target.PipelineId != stages.First(s => s.Id == deal.StageId).PipelineId
+                && !Usable(this.PipelinesOf(organizationId).First(p => p.Id == target.PipelineId), actor))
+            {
+                return Task.FromResult(new DealWriteResult(DealWriteStatus.Forbidden, null));
+            }
+        }
+
+        return this.Change(
             organizationId,
             dealId,
             version,
             d => d.Outcome == DealOutcome.Open && this.StagesOf(organizationId).Any(s => s.Id == stageId && !s.Archived),
             d => d with { StageId = stageId },
             now);
+    }
 
     /// <inheritdoc />
     public Task<DealWriteResult> CloseAsync(
@@ -191,15 +220,29 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
     {
         lock (_gate)
         {
-            IReadOnlyList<DealStageRecord> listed = [.. this.StagesOf(organizationId).Where(s => includeArchived || !s.Archived).OrderBy(static s => s.SortOrder)];
+            Guid pipelineId = this.PipelinesOf(organizationId).First(static p => p.IsDefault).Id;
+            IReadOnlyList<DealStageRecord> listed =
+                [.. this.StagesOf(organizationId).Where(s => s.PipelineId == pipelineId && (includeArchived || !s.Archived)).OrderBy(static s => s.SortOrder)];
             return Task.FromResult(listed);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DealStageSet> ListEveryAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            Guid pipelineId = this.PipelinesOf(organizationId).First(static p => p.IsDefault).Id;
+            return Task.FromResult(new DealStageSet(pipelineId, [.. this.StagesOf(organizationId).OrderBy(static s => s.SortOrder)]));
         }
     }
 
     /// <inheritdoc />
     public Task<DealStageUpsertResult> UpsertAsync(
         OrganizationId organizationId,
+        DealActor actor,
         Guid stageId,
+        Guid pipelineId,
         string name,
         uint colorArgb,
         DateTimeOffset now,
@@ -210,25 +253,40 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         lock (_gate)
         {
             List<DealStageRecord> stages = this.StagesOf(organizationId);
-            if (stages.Any(s => !s.Archived && s.Id != stageId && InMemoryTagStore.Fold(s.Name) == InMemoryTagStore.Fold(name)))
+            int index = stages.FindIndex(s => s.Id == stageId);
+            if (stageId != Guid.Empty && index < 0)
+            {
+                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty));
+            }
+
+            Guid wanted = index >= 0 ? stages[index].PipelineId : pipelineId;
+            DealPipelineRecord? pipeline = this.PipelinesOf(organizationId)
+                .FirstOrDefault(p => !p.Archived && (wanted == Guid.Empty ? p.IsDefault : p.Id == wanted));
+            if (pipeline is null)
+            {
+                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty));
+            }
+
+            if (!actor.MayChange(pipeline.OwnerMemberId))
+            {
+                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty));
+            }
+
+            if (stages.Any(s => !s.Archived && s.PipelineId == pipeline.Id && s.Id != stageId && InMemoryTagStore.Fold(s.Name) == InMemoryTagStore.Fold(name)))
             {
                 return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NameConflict, Guid.Empty));
             }
 
-            int index = stages.FindIndex(s => s.Id == stageId);
-            if (stageId == Guid.Empty)
+            if (index < 0)
             {
-                if (stages.Count(static s => !s.Archived) >= DealRules.MaxActiveStages)
+                int active = stages.Count(s => !s.Archived && s.PipelineId == pipeline.Id);
+                if (active >= DealRules.MaxActiveStages)
                 {
                     return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.LimitReached, Guid.Empty));
                 }
 
                 stageId = Guid.CreateVersion7();
-                stages.Add(new DealStageRecord { Id = stageId, Name = name, ColorArgb = colorArgb, SortOrder = stages.Count });
-            }
-            else if (index < 0)
-            {
-                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty));
+                stages.Add(new DealStageRecord { Id = stageId, Name = name, ColorArgb = colorArgb, SortOrder = active, PipelineId = pipeline.Id });
             }
             else
             {
@@ -243,6 +301,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
     /// <inheritdoc />
     public Task<DealStageWriteStatus> SetArchivedAsync(
         OrganizationId organizationId,
+        DealActor actor,
         Guid stageId,
         bool archived,
         Guid moveToStageId,
@@ -260,7 +319,13 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
                 return Task.FromResult(DealStageWriteStatus.NotFound);
             }
 
-            if (archived && stages.Count(static s => !s.Archived) <= 1)
+            Guid pipelineId = stages[index].PipelineId;
+            if (!actor.MayChange(this.PipelinesOf(organizationId).First(p => p.Id == pipelineId).OwnerMemberId))
+            {
+                return Task.FromResult(DealStageWriteStatus.Forbidden);
+            }
+
+            if (archived && stages.Count(s => !s.Archived && s.PipelineId == pipelineId) <= 1)
             {
                 return Task.FromResult(DealStageWriteStatus.LastStage);
             }
@@ -274,6 +339,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
     /// <inheritdoc />
     public Task<DealStageWriteStatus> ReorderAsync(
         OrganizationId organizationId,
+        DealActor actor,
         IReadOnlyList<Guid> stageIds,
         DateTimeOffset now,
         AuditLogEntry audit,
@@ -283,7 +349,17 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         lock (_gate)
         {
             List<DealStageRecord> stages = this.StagesOf(organizationId);
-            if (!stages.Where(static s => !s.Archived).Select(static s => s.Id).ToHashSet().SetEquals(stageIds))
+            if (stages.FirstOrDefault(s => stageIds.Count > 0 && s.Id == stageIds[0]) is not { } first)
+            {
+                return Task.FromResult(DealStageWriteStatus.Invalid);
+            }
+
+            if (!actor.MayChange(this.PipelinesOf(organizationId).First(p => p.Id == first.PipelineId).OwnerMemberId))
+            {
+                return Task.FromResult(DealStageWriteStatus.Forbidden);
+            }
+
+            if (!stages.Where(s => !s.Archived && s.PipelineId == first.PipelineId).Select(static s => s.Id).ToHashSet().SetEquals(stageIds))
             {
                 return Task.FromResult(DealStageWriteStatus.Invalid);
             }
@@ -299,6 +375,178 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
         }
     }
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DealPipelineRecord>> ListAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        bool includeArchived,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<DealPipelineRecord> listed =
+            [
+                .. this.PipelinesOf(organizationId)
+                    .Where(p => (includeArchived || !p.Archived) && (Usable(p, actor) || actor.MayChange(p.OwnerMemberId)))
+                    .Select(p => p with
+                    {
+                        CanUse = !p.Archived && Usable(p, actor),
+                        CanChange = actor.MayChange(p.OwnerMemberId),
+                        Stages = [.. this.StagesOf(organizationId).Where(s => s.PipelineId == p.Id && (includeArchived || !s.Archived))],
+                    }),
+            ];
+            return Task.FromResult(listed);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DealPipelineUpsertResult> UpsertAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        DealPipelineDraft draft,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            List<DealPipelineRecord> pipelines = this.PipelinesOf(organizationId);
+            int index = pipelines.FindIndex(p => p.Id == draft.PipelineId);
+            if (draft.PipelineId != Guid.Empty && index < 0)
+            {
+                return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.NotFound, Guid.Empty));
+            }
+
+            Guid owner = index >= 0 ? pipelines[index].OwnerMemberId : draft.Personal ? actor.MemberId : Guid.Empty;
+            if (!actor.MayChange(owner))
+            {
+                return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.Forbidden, Guid.Empty));
+            }
+
+            bool forEverybody = owner == Guid.Empty && draft.ForEverybody;
+            DealPipelineRecord changed = new()
+            {
+                Id = index >= 0 ? draft.PipelineId : Guid.CreateVersion7(),
+                Name = draft.Name,
+                OwnerMemberId = owner,
+                ForEverybody = forEverybody,
+                MemberIds = owner == Guid.Empty && !forEverybody ? [.. draft.MemberIds] : [],
+                IsDefault = index >= 0 && pipelines[index].IsDefault,
+                SortOrder = index >= 0 ? pipelines[index].SortOrder : pipelines.Count,
+            };
+            if (index >= 0)
+            {
+                pipelines[index] = changed;
+            }
+            else
+            {
+                pipelines.Add(changed);
+                this.StagesOf(organizationId).AddRange(DefaultStages(changed.Id));
+            }
+
+            this.Audits.Add(audit with { TargetId = changed.Id });
+            return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.Ok, changed.Id));
+        }
+    }
+
+    /// <inheritdoc />
+    Task<DealPipelineWriteStatus> IDealPipelineStore.SetArchivedAsync(
+        OrganizationId organizationId,
+        DealActor actor,
+        Guid pipelineId,
+        bool archived,
+        Guid moveToStageId,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            List<DealPipelineRecord> pipelines = this.PipelinesOf(organizationId);
+            int index = pipelines.FindIndex(p => p.Id == pipelineId);
+            if (index < 0)
+            {
+                return Task.FromResult(DealPipelineWriteStatus.NotFound);
+            }
+
+            if (!actor.MayChange(pipelines[index].OwnerMemberId))
+            {
+                return Task.FromResult(DealPipelineWriteStatus.Forbidden);
+            }
+
+            if (archived && pipelines[index].IsDefault)
+            {
+                return Task.FromResult(DealPipelineWriteStatus.IsDefault);
+            }
+
+            pipelines[index] = pipelines[index] with { Archived = archived };
+            this.Audits.Add(audit with { TargetId = pipelineId });
+            return Task.FromResult(DealPipelineWriteStatus.Ok);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DealPipelineWriteStatus> SetDefaultAsync(
+        OrganizationId organizationId,
+        Guid pipelineId,
+        DateTimeOffset now,
+        AuditLogEntry audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            List<DealPipelineRecord> pipelines = this.PipelinesOf(organizationId);
+            if (pipelines.FirstOrDefault(p => p.Id == pipelineId) is not { } wanted)
+            {
+                return Task.FromResult(DealPipelineWriteStatus.NotFound);
+            }
+
+            if (wanted.Archived || !wanted.ForEverybody)
+            {
+                return Task.FromResult(DealPipelineWriteStatus.Invalid);
+            }
+
+            for (int i = 0; i < pipelines.Count; i++)
+            {
+                pipelines[i] = pipelines[i] with { IsDefault = pipelines[i].Id == pipelineId };
+            }
+
+            this.Audits.Add(audit with { TargetId = pipelineId });
+            return Task.FromResult(DealPipelineWriteStatus.Ok);
+        }
+    }
+
+    private static bool Usable(DealPipelineRecord pipeline, DealActor actor)
+        => actor.ManagesAll
+            || pipeline.OwnerMemberId == actor.MemberId
+            || (pipeline.OwnerMemberId == Guid.Empty && (pipeline.ForEverybody || pipeline.MemberIds.Contains(actor.MemberId)));
+
+    private static IEnumerable<DealStageRecord> DefaultStages(Guid pipelineId)
+        => DealRules.DefaultStages.Select((s, i) => new DealStageRecord
+        {
+            Id = Guid.CreateVersion7(),
+            Name = s.Name,
+            ColorArgb = s.ColorArgb,
+            SortOrder = i,
+            PipelineId = pipelineId,
+        });
+
+    private List<DealPipelineRecord> PipelinesOf(OrganizationId organizationId)
+    {
+        if (!_pipelines.TryGetValue(organizationId, out List<DealPipelineRecord>? pipelines))
+        {
+            pipelines = [new DealPipelineRecord { Id = Guid.CreateVersion7(), Name = DealRules.FirstPipelineName, ForEverybody = true, IsDefault = true }];
+            _pipelines[organizationId] = pipelines;
+        }
+
+        return pipelines;
+    }
+
     private IEnumerable<DealRecord> Of(OrganizationId organizationId, Guid contactId)
         => _deals.Where(p => p.Key.OrganizationId == organizationId && p.Value.ContactId == contactId).Select(static p => p.Value);
 
@@ -306,10 +554,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore
     {
         if (!_stages.TryGetValue(organizationId, out List<DealStageRecord>? stages))
         {
-            stages =
-            [
-                .. DealRules.DefaultStages.Select(static (s, i) => new DealStageRecord { Id = Guid.CreateVersion7(), Name = s.Name, ColorArgb = s.ColorArgb, SortOrder = i }),
-            ];
+            stages = [.. DefaultStages(this.PipelinesOf(organizationId)[0].Id)];
             _stages[organizationId] = stages;
         }
 

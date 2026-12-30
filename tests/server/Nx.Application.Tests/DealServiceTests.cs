@@ -54,7 +54,7 @@ public sealed class DealServiceTests : IAsyncLifetime
         _inbox = new InMemoryInboxQueryStore(_store);
         _routing = new InMemoryRoutingStore(_store, TimeProvider.System);
         _deals = new InMemoryDealStore(_store, _inbox);
-        _service = new DealService(_deals, _deals, _inbox, _identity, _realtime, TimeProvider.System, NullLogger<DealService>.Instance);
+        _service = new DealService(_deals, _deals, _deals, _inbox, _identity, _realtime, TimeProvider.System, NullLogger<DealService>.Instance);
     }
 
     private static RequestContext Agent => Ctx(s_owner, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
@@ -96,7 +96,7 @@ public sealed class DealServiceTests : IAsyncLifetime
         _realtime.ClearReceivedCalls();
 
         Assert.Equal(OpStatus.NotFound, (await _service.GetContactDealsAsync(Unassigned, _contact).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.NotFound, (await _service.OpenAsync(Unassigned, _contact, _conversation).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await _service.OpenAsync(Unassigned, _contact, _conversation, Guid.Empty).ConfigureAwait(true)).Status);
         DealMutationResult[] writes =
         [
             await _service.UpdateAsync(Unassigned, deal.Id, 1, "x", null).ConfigureAwait(true),
@@ -120,12 +120,12 @@ public sealed class DealServiceTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Forbidden, (await _service.ListStagesAsync(none, false).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.GetContactDealsAsync(none, _contact).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await _service.OpenAsync(reader, _contact, _conversation).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await _service.OpenAsync(reader, _contact, _conversation, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.UpdateAsync(reader, id, 1, "x", null).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.MoveAsync(reader, id, 1, id).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.CloseAsync(reader, id, 1, DealOutcome.Won, 1, DealLostReason.None).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.ReopenAsync(reader, id, 1).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await _service.UpsertStageAsync(Agent, Guid.Empty, "x", 1).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await _service.UpsertStageAsync(Agent, Guid.Empty, Guid.Empty, "x", 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await _service.SetStageArchivedAsync(Agent, id, true, Guid.Empty).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await _service.ReorderStagesAsync(Agent, [id]).ConfigureAwait(true));
     }
@@ -164,7 +164,7 @@ public sealed class DealServiceTests : IAsyncLifetime
         _realtime.ClearReceivedCalls();
 
         DealMutationResult stale = await _service.UpdateAsync(Agent, deal.Id, 9, "x", null).ConfigureAwait(true);
-        DealMutationResult twice = await _service.OpenAsync(Agent, _contact, _conversation).ConfigureAwait(true);
+        DealMutationResult twice = await _service.OpenAsync(Agent, _contact, _conversation, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal((OpStatus.Stale, deal.Id), (stale.Status, stale.Deal!.Id));
         Assert.Equal((OpStatus.Conflict, deal.Id), (twice.Status, twice.Deal!.Id));
@@ -196,13 +196,13 @@ public sealed class DealServiceTests : IAsyncLifetime
     {
         _ = _realtime.PublishDealsChangedAsync(default, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
 
-        Assert.Equal(OpStatus.Ok, (await _service.OpenAsync(Agent, _contact, _conversation).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await _service.OpenAsync(Agent, _contact, _conversation, Guid.Empty).ConfigureAwait(true)).Status);
     }
 
     [Fact]
     public async Task StageChanges_AreAudited_AndPublishedWithTheArchivedOnes()
     {
-        DealStageUpsertOutcome created = await _service.UpsertStageAsync(Manager, Guid.Empty, "  Học thử  ", 7).ConfigureAwait(true);
+        DealStageUpsertOutcome created = await _service.UpsertStageAsync(Manager, Guid.Empty, Guid.Empty, "  Học thử  ", 7).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, created.Status);
         Assert.Equal(OpStatus.Ok, await _service.SetStageArchivedAsync(Manager, created.StageId, true, Guid.Empty).ConfigureAwait(true));
         Guid[] order = [.. (await _service.ListStagesAsync(Manager, false).ConfigureAwait(true)).Stages.Select(static s => s.Id).Reverse()];
@@ -211,7 +211,7 @@ public sealed class DealServiceTests : IAsyncLifetime
         Assert.All(_deals.Audits, static a => Assert.Equal((AuditAction.DealStagesChanged, s_owner, AuditTargetKind.None), (a.Action, a.ActorMemberId!.Value, a.TargetKind)));
         Assert.Equal(3, _deals.Audits.Count);
         await _realtime.Received(3)
-            .PublishDealStagesChangedAsync(s_organization, Arg.Is<IReadOnlyList<DealStageRecord>>(s => s.Any(x => x.Name == "Học thử")), Arg.Any<CancellationToken>())
+            .PublishDealStagesChangedAsync(s_organization, Arg.Is<DealStageSet>(s => s.Stages.Any(x => x.Name == "Học thử")), Arg.Any<CancellationToken>())
             .ConfigureAwait(true);
     }
 
@@ -220,7 +220,7 @@ public sealed class DealServiceTests : IAsyncLifetime
     [InlineData("   ")]
     [InlineData("01234567890123456789012345678901234567890")]
     public async Task AStageName_OfTheWrongLength_IsRefused(string name)
-        => Assert.Equal(OpStatus.Invalid, (await _service.UpsertStageAsync(Manager, Guid.Empty, name, 1).ConfigureAwait(true)).Status);
+        => Assert.Equal(OpStatus.Invalid, (await _service.UpsertStageAsync(Manager, Guid.Empty, Guid.Empty, name, 1).ConfigureAwait(true)).Status);
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
@@ -247,7 +247,7 @@ public sealed class DealServiceTests : IAsyncLifetime
         };
 
     private async Task<DealRecord> OpenAsync()
-        => (await _service.OpenAsync(Agent, _contact, _conversation).ConfigureAwait(true)).Deal!;
+        => (await _service.OpenAsync(Agent, _contact, _conversation, Guid.Empty).ConfigureAwait(true)).Deal!;
 
     // One publish since the last check, and the calls are forgotten.
     private async Task AssertPublishedAsync(bool rows)

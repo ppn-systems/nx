@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Deals.S2C;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
@@ -20,9 +21,10 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// Handles deal packets (<c>0x40A0–0x40AD</c>). Reading needs <c>omnichannel.conversation.read</c>, writing a deal
-/// <c>omnichannel.conversation.handle</c>, changing the steps <c>omnichannel.conversation.assign</c>. The service re-checks
-/// the permission and the sight of the contact for every request.
+/// Handles deal packets (<c>0x40A0–0x40AD</c>) and pipeline packets (<c>0x4100–0x4107</c>). Reading needs
+/// <c>omnichannel.conversation.read</c>, writing a deal <c>omnichannel.conversation.handle</c>, making a pipeline the default
+/// <c>omnichannel.conversation.assign</c>. A change of steps or pipelines needs more than reading, which depends on whose
+/// pipeline it is: the service decides, and re-checks the permission and the sight of the contact for every request.
 /// </summary>
 [PacketHandler("Nx.OmnichannelDeals")]
 public sealed class OmnichannelDealHandlers
@@ -68,18 +70,19 @@ public sealed class OmnichannelDealHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationAssign)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleUpsertDealStageAsync(IPacketContext<UpsertDealStage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid stageId = context.Packet.StageId;
         string name = context.Packet.Name;
         uint colorArgb = context.Packet.ColorArgb;
+        Guid pipelineId = context.Packet.PipelineId;
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,
-            (_service, stageId, name, colorArgb),
-            static (rc, state, ct) => state._service.UpsertStageAsync(rc, state.stageId, state.name, state.colorArgb, ct),
+            (_service, stageId, pipelineId, name, colorArgb),
+            static (rc, state, ct) => state._service.UpsertStageAsync(rc, state.stageId, state.pipelineId, state.name, state.colorArgb, ct),
             static (UpsertDealStageReply reply, DealStageUpsertOutcome state) =>
             {
                 reply.Status = state.Status;
@@ -94,7 +97,7 @@ public sealed class OmnichannelDealHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(10_000)]
-    [RequirePermission(Permissions.OmnichannelConversationAssign)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleArchiveDealStageAsync(IPacketContext<ArchiveDealStage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -114,7 +117,7 @@ public sealed class OmnichannelDealHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationAssign)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleReorderDealStagesAsync(IPacketContext<ReorderDealStages> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -162,10 +165,11 @@ public sealed class OmnichannelDealHandlers
         ArgumentNullException.ThrowIfNull(context);
         Guid contactId = context.Packet.ContactId;
         Guid conversationId = context.Packet.ConversationId;
+        Guid pipelineId = context.Packet.PipelineId;
         return this.ReplyWithDealAsync(
             context,
-            (_service, contactId, conversationId),
-            static (rc, state, ct) => state._service.OpenAsync(rc, state.contactId, state.conversationId, ct));
+            (_service, contactId, conversationId, pipelineId),
+            static (rc, state, ct) => state._service.OpenAsync(rc, state.contactId, state.conversationId, state.pipelineId, ct));
     }
 
     /// <summary>Opcode <c>0x40AA</c>. Writes the need and the amount.</summary>
@@ -246,6 +250,99 @@ public sealed class OmnichannelDealHandlers
             (_service, dealId, version),
             static (rc, state, ct) => state._service.ReopenAsync(rc, state.dealId, state.version, ct));
     }
+
+    /// <summary>Opcode <c>0x4100</c>. Lists the pipelines.</summary>
+    [PacketOpcode(OmnichannelOpCode.ListDealPipelines)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleListDealPipelinesAsync(IPacketContext<ListDealPipelines> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        bool includeArchived = context.Packet.IncludeArchived;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, includeArchived),
+            static (rc, state, ct) => state._service.ListPipelinesAsync(rc, state.includeArchived, ct),
+            static (ListDealPipelinesReply reply, DealPipelineListResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.Pipelines = OmnichannelWireMapper.ToWire(state.Pipelines);
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x4102</c>. Creates or changes a pipeline.</summary>
+    [PacketOpcode(OmnichannelOpCode.UpsertDealPipeline)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleUpsertDealPipelineAsync(IPacketContext<UpsertDealPipeline> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        UpsertDealPipeline packet = context.Packet;
+        (Guid Id, string Name, bool Personal, bool Everybody, Guid[] Members) draft =
+            (packet.PipelineId, packet.Name, packet.Personal, packet.ForEverybody, packet.MemberIds ?? []);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, draft),
+            static (rc, state, ct) => state._service.UpsertPipelineAsync(rc, Read(state.draft), ct),
+            static (UpsertDealPipelineReply reply, DealPipelineUpsertOutcome state) =>
+            {
+                reply.Status = state.Status;
+                reply.PipelineId = state.PipelineId;
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x4104</c>. Archives or restores a pipeline.</summary>
+    [PacketOpcode(OmnichannelOpCode.ArchiveDealPipeline)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(10_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleArchiveDealPipelineAsync(IPacketContext<ArchiveDealPipeline> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid pipelineId = context.Packet.PipelineId;
+        bool archived = context.Packet.Archived;
+        Guid moveToStageId = context.Packet.MoveToStageId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, pipelineId, archived, moveToStageId),
+            static (rc, state, ct) => state._service.SetPipelineArchivedAsync(rc, state.pipelineId, state.archived, state.moveToStageId, ct),
+            static (ArchiveDealPipelineReply reply, OpStatus status) => reply.Status = status,
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
+    /// <summary>Opcode <c>0x4106</c>. Makes a pipeline the default one.</summary>
+    [PacketOpcode(OmnichannelOpCode.SetDefaultDealPipeline)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationAssign)]
+    public ValueTask HandleSetDefaultDealPipelineAsync(IPacketContext<SetDefaultDealPipeline> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid pipelineId = context.Packet.PipelineId;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, pipelineId),
+            static (rc, state, ct) => state._service.SetDefaultPipelineAsync(rc, state.pipelineId, ct));
+    }
+
+    private static DealPipelineDraft Read((Guid Id, string Name, bool Personal, bool Everybody, Guid[] Members) draft)
+        => new(draft.Id, draft.Name, draft.Personal, draft.Everybody, draft.Members);
 
     // The wire says "no amount" with a sentinel; any other negative number stays and is refused by the service.
     private static long? ToAmount(long wire) => wire == Nx.Contracts.Omnichannel.Deals.DealWire.NoAmount ? null : wire;

@@ -49,8 +49,8 @@ public sealed class CustomerListServiceTests
         Assert.Equal(OpStatus.Forbidden, (await _service.ListAsync(none, this.Request()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await _service.ListAsync(assignOnly, this.Request()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unauthorized, (await _service.ListAsync(disabled, this.Request()).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await _service.CountAsync(none, mine: false, this.InAnHour).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Unauthorized, (await _service.CountAsync(disabled, mine: false, this.InAnHour).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await _service.CountAsync(none, mine: false, this.InAnHour, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await _service.CountAsync(disabled, mine: false, this.InAnHour, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Empty(_store.Lists);
         Assert.Empty(_store.Counts);
     }
@@ -69,7 +69,7 @@ public sealed class CustomerListServiceTests
         OpStatus expected = accepted ? OpStatus.Ok : OpStatus.Invalid;
 
         Assert.Equal(expected, (await _service.ListAsync(reader, this.Request() with { EndOfDayAtUnixMs = this.NowMs + ahead }).ConfigureAwait(true)).Status);
-        Assert.Equal(expected, (await _service.CountAsync(reader, mine: false, this.NowMs + ahead).ConfigureAwait(true)).Status);
+        Assert.Equal(expected, (await _service.CountAsync(reader, mine: false, this.NowMs + ahead, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Equal(accepted ? (1, 1) : (0, 0), (_store.Lists.Count, _store.Counts.Count));
     }
 
@@ -103,7 +103,7 @@ public sealed class CustomerListServiceTests
         CustomerListResult page = await _service
             .ListAsync(agent, new CustomerListRequest(CustomerListFilter.Today, stage, true, end, after, true, 12_345, 20))
             .ConfigureAwait(true);
-        CustomerTotalsResult totals = await _service.CountAsync(assigner, mine: true, end).ConfigureAwait(true);
+        CustomerTotalsResult totals = await _service.CountAsync(assigner, mine: true, end, Guid.Empty).ConfigureAwait(true);
 
         Assert.Same(_store.Page, page.Page);
         Assert.Same(_store.Totals, totals.Totals);

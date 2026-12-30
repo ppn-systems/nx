@@ -11,6 +11,9 @@ public static class CustomerListRules
     /// <summary>Most rows of a page.</summary>
     public const int PageSize = 50;
 
+    /// <summary>How far back the closed deals of the list reach.</summary>
+    public static readonly TimeSpan ClosedWindow = TimeSpan.FromDays(30);
+
     /// <summary>How far ahead the end of a caller's day may lie: a day, and the hours a clock change can add.</summary>
     public static readonly TimeSpan MaxDayAhead = TimeSpan.FromHours(26);
 

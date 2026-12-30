@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
+using Nx.Contracts.Omnichannel.Deals.S2C;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Handlers.Internal;
@@ -21,14 +23,18 @@ public sealed class OmnichannelDealHandlerTests
     [Theory]
     [InlineData(OmnichannelOpCode.ListDealStages, Permissions.OmnichannelConversationRead)]
     [InlineData(OmnichannelOpCode.GetContactDeals, Permissions.OmnichannelConversationRead)]
-    [InlineData(OmnichannelOpCode.UpsertDealStage, Permissions.OmnichannelConversationAssign)]
-    [InlineData(OmnichannelOpCode.ArchiveDealStage, Permissions.OmnichannelConversationAssign)]
-    [InlineData(OmnichannelOpCode.ReorderDealStages, Permissions.OmnichannelConversationAssign)]
+    [InlineData(OmnichannelOpCode.UpsertDealStage, Permissions.OmnichannelConversationRead)]
+    [InlineData(OmnichannelOpCode.ArchiveDealStage, Permissions.OmnichannelConversationRead)]
+    [InlineData(OmnichannelOpCode.ReorderDealStages, Permissions.OmnichannelConversationRead)]
     [InlineData(OmnichannelOpCode.OpenDeal, Permissions.OmnichannelConversationHandle)]
     [InlineData(OmnichannelOpCode.UpdateDeal, Permissions.OmnichannelConversationHandle)]
     [InlineData(OmnichannelOpCode.MoveDealStage, Permissions.OmnichannelConversationHandle)]
     [InlineData(OmnichannelOpCode.CloseDeal, Permissions.OmnichannelConversationHandle)]
     [InlineData(OmnichannelOpCode.ReopenDeal, Permissions.OmnichannelConversationHandle)]
+    [InlineData(OmnichannelOpCode.ListDealPipelines, Permissions.OmnichannelConversationRead)]
+    [InlineData(OmnichannelOpCode.UpsertDealPipeline, Permissions.OmnichannelConversationRead)]
+    [InlineData(OmnichannelOpCode.ArchiveDealPipeline, Permissions.OmnichannelConversationRead)]
+    [InlineData(OmnichannelOpCode.SetDefaultDealPipeline, Permissions.OmnichannelConversationAssign)]
     public void EachRequest_DeclaresItsPermission(ushort opcode, string permission)
     {
         MethodInfo handler = Assert.Single(
@@ -68,5 +74,28 @@ public sealed class OmnichannelDealHandlerTests
             (wire.OpenedByMemberId, wire.ChannelAccountId, wire.OpenedAtUnixMs, wire.ChangedAtUnixMs, wire.ClosedAtUnixMs, wire.ClosedByMemberId, wire.Version));
         DealWire bare = OmnichannelWireMapper.ToWire(deal with { Amount = null, OpenedBy = null, ClosedAt = null, ClosedBy = null });
         Assert.Equal((DealWire.NoAmount, Guid.Empty, 0L, Guid.Empty), (bare.Amount, bare.OpenedByMemberId, bare.ClosedAtUnixMs, bare.ClosedByMemberId));
+    }
+
+    // Every bound of the list of pipelines at once, with names of the widest characters, fits the message a client accepts.
+    [Fact]
+    public void TheLargestListOfPipelines_FitsInOneReply()
+    {
+        const int ClientMaxMessageBytes = 10 * 1024 * 1024;
+        string name = new('ộ', DealRules.NameMaxLength);
+        DealPipelineRecord[] pipelines =
+        [
+            .. Enumerable.Range(0, DealRules.MaxActivePipelines + DealRules.MaxArchivedPipelinesListed).Select(_ => new DealPipelineRecord
+            {
+                Id = Guid.CreateVersion7(),
+                Name = name,
+                MemberIds = [.. Enumerable.Range(0, DealRules.MaxPipelineMembers).Select(static _ => Guid.CreateVersion7())],
+                Stages = [.. Enumerable.Range(0, DealRules.MaxStagesListedPerPipeline).Select(_ => new DealStageRecord { Id = Guid.CreateVersion7(), Name = name })],
+            }),
+        ];
+
+        using ListDealPipelinesReply reply = ListDealPipelinesReply.Create();
+        reply.Pipelines = OmnichannelWireMapper.ToWire(pipelines);
+
+        Assert.InRange(reply.Serialize().Length, 1, ClientMaxMessageBytes);
     }
 }

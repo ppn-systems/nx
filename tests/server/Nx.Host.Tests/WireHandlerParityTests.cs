@@ -157,6 +157,7 @@ public sealed class WireHandlerParityTests
         ["OmnichannelInboxFilterHandlers.HandleListAsync"] = "Typed Forbidden reply; InboxFilterService requires the conversation read node; the statement applies conversation visibility.",
         ["OmnichannelInboxFilterHandlers.HandleCountsAsync"] = "Typed Forbidden reply; InboxFilterService requires the conversation read node; the statement applies conversation visibility.",
         ["OmnichannelCustomerHandlers.HandleListAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
+        ["OmnichannelCustomerHandlers.HandleListClosedAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
         ["OmnichannelCustomerHandlers.HandleTotalsAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
         ["OmnichannelCustomerBookHandlers.HandleListAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation read node; the statement applies contact visibility.",
         ["OmnichannelCustomerBookHandlers.HandleCreateAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation handle node.",

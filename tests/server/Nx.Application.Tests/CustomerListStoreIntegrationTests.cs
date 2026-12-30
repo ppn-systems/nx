@@ -107,7 +107,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([overdue], await this.PageAllAsync(tenant, scope, CustomerListFilter.Overdue).ConfigureAwait(true));
         Assert.Equal([dueNow, dueAtEnd], await this.PageAllAsync(tenant, scope, CustomerListFilter.Today).ConfigureAwait(true));
         Assert.Equal([dealOnly], await this.PageAllAsync(tenant, scope, CustomerListFilter.WithoutFollowUp).ConfigureAwait(true));
-        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope).ConfigureAwait(true);
+        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope, Guid.Empty).ConfigureAwait(true);
         Assert.Equal((5, 1, 2, 1), (totals.All, totals.Overdue, totals.Today, totals.WithoutFollowUp));
     }
 
@@ -135,7 +135,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         Guid forTheirs = await this.SeedCustomerAsync(tenant, followUp: s_now.AddHours(1), followUpFor: agent, account: open).ConfigureAwait(true);
 
         CustomerScope asAgent = Agent(agent);
-        CustomerPage page = await _store!.ListAsync(tenant.Id, asAgent, CustomerListFilter.All, Guid.Empty, null, 50).ConfigureAwait(true);
+        CustomerPage page = await _store!.ListAsync(tenant.Id, asAgent, CustomerListFilter.All, Guid.Empty, Guid.Empty, null, 50).ConfigureAwait(true);
 
         Assert.Equal([several, forTheirs, forAll, unassigned], page.Customers.Select(static c => c.ContactId));
         CustomerRecord row = page.Customers[0];
@@ -146,7 +146,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
 
         // The assigner sees all of them, and the follow-up's own conversation although a newer one exists.
         CustomerScope asAssigner = Assigner(tenant.Member);
-        CustomerPage every = await _store.ListAsync(tenant.Id, asAssigner, CustomerListFilter.All, Guid.Empty, null, 50).ConfigureAwait(true);
+        CustomerPage every = await _store.ListAsync(tenant.Id, asAssigner, CustomerListFilter.All, Guid.Empty, Guid.Empty, null, 50).ConfigureAwait(true);
         Assert.Equal([several, others, unseen, forTheirs, forAll, unassigned], every.Customers.Select(static c => c.ContactId));
         Assert.Equal(hidden, every.Customers[0].ConversationId);
         await this.AssertTotalsMatchPagingAsync(tenant, asAssigner).ConfigureAwait(true);
@@ -156,7 +156,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         await this.ExecAsync($"INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, opened_at, changed_at) VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', '{several}', '{tenant.Stage}', '{tenant.Account}', now(), '{Sql(s_now.AddDays(-3))}')").ConfigureAwait(true);
         Guid group = await this.SeedConversationAsync(tenant, several, open, [], s_now.AddHours(2)).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE omni_conversation SET kind = 1 WHERE id = '{group}'").ConfigureAwait(true);
-        every = await _store.ListAsync(tenant.Id, asAssigner, CustomerListFilter.WithoutFollowUp, Guid.Empty, null, 50).ConfigureAwait(true);
+        every = await _store.ListAsync(tenant.Id, asAssigner, CustomerListFilter.WithoutFollowUp, Guid.Empty, Guid.Empty, null, 50).ConfigureAwait(true);
         Assert.Equal((several, newest), (every.Customers[0].ContactId, every.Customers[0].ConversationId));
 
         // Mine: the follow-up is for the caller, or a conversation of the contact is assigned to them.
@@ -196,7 +196,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([first1, first2], await this.PageAllAsync(tenant, scope, CustomerListFilter.All, tenant.Stage).ConfigureAwait(true));
         Assert.Equal([other], await this.PageAllAsync(tenant, scope, CustomerListFilter.Today, second).ConfigureAwait(true));
         Assert.Empty(await this.PageAllAsync(tenant, scope, CustomerListFilter.All, Guid.CreateVersion7()).ConfigureAwait(true));
-        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope).ConfigureAwait(true);
+        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope, Guid.Empty).ConfigureAwait(true);
         Assert.Equal(
             new[] { new CustomerStageTotal(tenant.Stage, 2, 100), new CustomerStageTotal(second, 1, 7_000_000_000) }.OrderBy(static s => s.StageId),
             totals.Stages.OrderBy(static s => s.StageId));
@@ -235,8 +235,8 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
             Assert.Equal(expected, await this.PageAllAsync(tenant, Assigner(tenant.Member), CustomerListFilter.All, size: size).ConfigureAwait(true));
         }
 
-        CustomerPage exact = await _store!.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, null, expected.Count).ConfigureAwait(true);
-        CustomerPage oneShort = await _store.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, null, expected.Count - 1).ConfigureAwait(true);
+        CustomerPage exact = await _store!.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, Guid.Empty, null, expected.Count).ConfigureAwait(true);
+        CustomerPage oneShort = await _store.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, Guid.Empty, null, expected.Count - 1).ConfigureAwait(true);
         Assert.Equal((false, expected.Count), (exact.HasMore, exact.Customers.Count));
         Assert.Equal((true, expected.Count - 1), (oneShort.HasMore, oneShort.Customers.Count));
     }
@@ -247,7 +247,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         Tenant tenant = await this.SeedTenantAsync("row").ConfigureAwait(true);
         Guid contact = await this.SeedCustomerAsync(tenant, followUp: s_now.AddHours(2), deal: s_now.AddDays(-1), amount: 250).ConfigureAwait(true);
 
-        CustomerRecord row = Assert.Single((await _store!.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, null, 10).ConfigureAwait(true)).Customers);
+        CustomerRecord row = Assert.Single((await _store!.ListAsync(tenant.Id, Assigner(tenant.Member), CustomerListFilter.All, Guid.Empty, Guid.Empty, null, 10).ConfigureAwait(true)).Customers);
 
         Assert.Equal((contact, "Khách"), (row.ContactId, row.DisplayName));
         Assert.Equal((contact, tenant.Stage, "cần", 250L, s_now.AddDays(-1)), (row.Deal!.ContactId, row.Deal.StageId, row.Deal.Need, row.Deal.Amount!.Value, row.Deal.ChangedAt));
@@ -267,13 +267,13 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         PostgresCustomerListStore unbound = new(_admin!);
         foreach (PostgresCustomerListStore store in new[] { unbound, _store! })
         {
-            CustomerPage page = await store.ListAsync(mine.Id, Assigner(mine.Member), CustomerListFilter.All, Guid.Empty, null, 50).ConfigureAwait(true);
-            CustomerTotals totals = await store.CountAsync(mine.Id, Assigner(mine.Member)).ConfigureAwait(true);
+            CustomerPage page = await store.ListAsync(mine.Id, Assigner(mine.Member), CustomerListFilter.All, Guid.Empty, Guid.Empty, null, 50).ConfigureAwait(true);
+            CustomerTotals totals = await store.CountAsync(mine.Id, Assigner(mine.Member), Guid.Empty).ConfigureAwait(true);
 
             Assert.Equal([ours], page.Customers.Select(static c => c.ContactId));
             Assert.Equal((1, 0, 1, 0), (totals.All, totals.Overdue, totals.Today, totals.WithoutFollowUp));
             Assert.Equal([new CustomerStageTotal(mine.Stage, 1, 1)], totals.Stages);
-            Assert.Empty((await store.ListAsync(mine.Id, Assigner(mine.Member), CustomerListFilter.All, theirs.Stage, null, 50).ConfigureAwait(true)).Customers);
+            Assert.Empty((await store.ListAsync(mine.Id, Assigner(mine.Member), CustomerListFilter.All, theirs.Stage, Guid.Empty, null, 50).ConfigureAwait(true)).Customers);
         }
 
         Assert.NotEqual(ours, foreign);
@@ -294,7 +294,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         CustomerCursor? after = null;
         for (int i = 0; i < 100; i++)
         {
-            CustomerPage page = await _store!.ListAsync(tenant.Id, scope, filter, stageId, after, size).ConfigureAwait(false);
+            CustomerPage page = await _store!.ListAsync(tenant.Id, scope, filter, stageId, Guid.Empty, after, size).ConfigureAwait(false);
             ids.AddRange(page.Customers.Select(static c => c.ContactId));
             if (!page.HasMore)
             {
@@ -312,7 +312,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
 
     private async Task AssertTotalsMatchPagingAsync(Tenant tenant, CustomerScope scope)
     {
-        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope).ConfigureAwait(false);
+        CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope, Guid.Empty).ConfigureAwait(false);
         int[] counted = [totals.All, totals.Overdue, totals.Today, totals.WithoutFollowUp];
         int[] paged = new int[4];
         foreach (CustomerListFilter filter in Enum.GetValues<CustomerListFilter>())
@@ -333,7 +333,7 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
 
     private async Task<int> CountDealsAsync(Tenant tenant, CustomerScope scope)
     {
-        CustomerPage page = await _store!.ListAsync(tenant.Id, scope, CustomerListFilter.All, Guid.Empty, null, 50).ConfigureAwait(false);
+        CustomerPage page = await _store!.ListAsync(tenant.Id, scope, CustomerListFilter.All, Guid.Empty, Guid.Empty, null, 50).ConfigureAwait(false);
         return page.Customers.Count(static c => c.Deal is not null);
     }
 
