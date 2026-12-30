@@ -13,16 +13,18 @@
                 <div class="dialog__header"><h2 id="pm-title">@L["Merge_Title"]</h2></div>
                 <div class="dialog__body">
                     <p id="pm-question">@L["Merge_Question"]</p>
-                    @foreach (MergeSide side in new[] { mine, theirs })
-                    {
-                        <dl class="facts pm-side">
-                            <StaffFact Label="@L["Staff_Name"]" Value="@side.Name" />
-                            <StaffFact Label="@L["Staff_Code"]" Value="@side.EmployeeCode" />
-                            <StaffFact Label="@L["Staff_Position"]" Value="@side.Position" />
-                            <StaffFact Label="@L["Members_Email"]" Value="@side.Email" />
-                            <StaffFact Label="@L["People_SignIn"]" Value="@(side.AccountId == Guid.Empty ? L["People_NoSignIn"].Value : L["Merge_SignsIn"].Value)" />
-                        </dl>
-                    }
+                    <div class="pm-sides">
+                        @foreach (MergeSide side in new[] { mine, theirs })
+                        {
+                            <dl class="facts pm-side">
+                                <StaffFact Label="@L["Staff_Name"]" Value="@side.Name" />
+                                <StaffFact Label="@L["Staff_Code"]" Value="@side.EmployeeCode" />
+                                <StaffFact Label="@L["Staff_Position"]" Value="@side.Position" />
+                                <StaffFact Label="@L["Members_Email"]" Value="@side.Email" />
+                                <StaffFact Label="@L["People_SignIn"]" Value="@(side.AccountId == Guid.Empty ? L["People_NoSignIn"].Value : L["Merge_SignsIn"].Value)" />
+                            </dl>
+                        }
+                    </div>
                     @if (Flow.RemovesRecord)
                     {
                         <p><strong>@L["Merge_Irreversible"]</strong></p>
