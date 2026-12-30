@@ -80,23 +80,32 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
     .board-steps { display: inline-flex; }
     .crm-bar__due { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
     .crm-bar__due button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
+    /* On a phone the search and "Lọc" share a line, and the bar stands close, so that the customers show sooner. */
+    .crm-bar { gap: var(--space-2); margin-bottom: var(--space-2); }
+    .crm-bar .field--search { flex: 1 1 calc(100% - 7rem); }
+    .page-header:has(+ .crm-bar) { margin-bottom: var(--space-3); }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }
 
-/* The day chart: one button a day, at most 40px wide, between two guide lines. */
+/* The day chart: one button a day between two guide lines; the bar is at most 40px wide, the button 44px to be hit. */
 .chart__cols { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 2px; height: 100%; }
 .chart__cols::before, .chart__cols::after { content: ""; position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-subtle); }
 .chart__cols::before { top: 0; }
 .chart__cols::after { top: 50%; }
-.chart__col { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 40px; height: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: pointer; }
-.chart__col svg { display: block; width: 100%; height: 100%; }
+.chart__col { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 44px; height: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: pointer; }
+.chart__col svg { display: block; width: 100%; max-width: 40px; height: 100%; margin-inline: auto; }
 .chart__col:hover, .chart__col[aria-pressed="true"] { background: var(--accent-soft); }
 .chart__readout { min-height: 1.5em; margin: var(--space-2) 0; font-weight: 600; }
 .more > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
 .more > summary::before { content: "\25B8"; color: var(--text-secondary); }
 .more[open] > summary::before { content: "\25BE"; }
 .more > :not(summary) { margin-top: var(--space-3); }
+
+/* The days as a table: ten short columns, so that it fits without scrolling inside on a laptop. */
+#stats-day-table th, #stats-day-table td { padding-inline: var(--space-2); }
+#stats-day-table tbody th { width: auto; min-width: 96px; }
+#stats-day-table td { min-width: 0; }
 
 /* The colours of a tag or a step, each with its name. */
 .color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--space-2); }

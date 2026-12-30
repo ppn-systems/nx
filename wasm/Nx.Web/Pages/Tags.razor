@@ -35,7 +35,7 @@
             @foreach (TagSnapshot tag in _screen.Active)
             {
                 <tr @key="tag.TagId">
-                    <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /></td>
+                    <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /><span class="visually-hidden">, @ColorName(tag)</span></td>
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
@@ -65,7 +65,7 @@
                     @foreach (TagSnapshot tag in _screen.Archived)
                     {
                         <tr @key="tag.TagId">
-                            <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /> <span class="badge badge--neutral">@L["Tags_ArchivedBadge"]</span></td>
+                            <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /><span class="visually-hidden">, @ColorName(tag)</span> <span class="badge badge--neutral">@L["Tags_ArchivedBadge"]</span></td>
                             <td class="actions">
                                 @if (_screen.CanManage)
                                 {
@@ -150,6 +150,8 @@
     protected override string BusyKey => "tags";
 
     protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy;
+
+    private string ColorName(TagSnapshot tag) => L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key];
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
