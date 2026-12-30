@@ -1263,6 +1263,11 @@
   <data name="Channels_Proxy_OpenPage" xml:space="preserve"><value>Mở trang Proxy để kiểm tra</value></data>
   <data name="Channels_Login_OwnProxy" xml:space="preserve"><value>Tài khoản này đăng nhập qua proxy: {0}.</value></data>
   <data name="Channels_Login_ProxyUnavailable" xml:space="preserve"><value>Không đăng nhập được vì proxy không dùng được. Hãy kiểm tra proxy rồi thử lại.</value></data>
+  <data name="Channels_Login_Abroad" xml:space="preserve"><value>Máy chủ đang ở nước ngoài ({1}). {0} có thể từ chối đăng nhập từ đây. Nên dùng proxy đặt tại Việt Nam.</value></data>
+  <data name="Channels_Login_Abroad_Ack" xml:space="preserve"><value>Tôi vẫn muốn tiếp tục không dùng proxy</value></data>
+  <data name="Channels_Login_Abroad_Assign" xml:space="preserve"><value>Để gán proxy, hãy đóng cửa sổ này rồi chọn “{0}” ở tài khoản.</value></data>
+  <data name="Channels_Login_Abroad_Proxies" xml:space="preserve"><value>Mở trang Proxy</value></data>
+  <data name="Channels_Login_Abroad_Refused" xml:space="preserve"><value>Máy chủ đang ở nước ngoài ({1}). Hãy thử lại qua một proxy đặt tại Việt Nam.</value></data>
   <data name="Settings_Name_Label" xml:space="preserve"><value>Tên tổ chức</value></data>
   <data name="Settings_Name_Hint" xml:space="preserve"><value>Tên này hiện cho mọi thành viên trong ứng dụng và ở đầu trang quản trị. Tối đa 120 ký tự.</value></data>
   <data name="Settings_Name_Required" xml:space="preserve"><value>Hãy nhập tên tổ chức.</value></data>

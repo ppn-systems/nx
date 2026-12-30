@@ -116,6 +116,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
 | `NX_STORAGE_CEILING_GB` | Variable | Optional (mặc định tắt) | host | Trần dung lượng lưu trữ cho mỗi tổ chức, tính bằng GB nguyên (1 GB = 1024³ byte); bỏ trống hoặc `0` = không có trần. Quản trị tổ chức chỉ đặt được giới hạn thấp hơn hoặc bằng trần. Khi đầy, tệp mới do thành viên tải lên bị từ chối; tệp của khách, bản xuất dữ liệu, ảnh đại diện và tệp đã lưu không bị ảnh hưởng | `500` |
+| `NX_SERVER_COUNTRY` | Variable | Optional (mặc định deploy tự tra) | deploy.yml, host | Mã quốc gia 2 chữ cái (ISO 3166-1) nơi lưu lượng của server đi ra. Xem mục "Quốc gia của server" | `VN` |
 | `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -178,6 +179,15 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 
 > `NX_PAGE_TOKEN_KEY` được tạo một lần cho mỗi GitHub Environment (staging và production dùng khóa khác nhau) và phải được sao lưu cùng các secret khác; mất khóa thì token Page đã lưu không đọc được và phải kết nối lại từng Page.
 
+### Quốc gia của server
+
+Trang quản trị khuyên dùng proxy trước khi đăng nhập một tài khoản Zalo từ server đặt ngoài Việt Nam. Nó chỉ cảnh báo và hỏi xác nhận, không chặn. Server biết mình ở đâu qua `NX_SERVER_COUNTRY`; không tiến trình nào của Nx tự tra cứu.
+
+- Bỏ trống biến này thì `deploy.yml` tự tra: phân giải `DEPLOY_HOST` rồi hỏi dịch vụ đăng ký công khai `https://rdap.org` về địa chỉ công khai đó. **Mỗi lần deploy mà không đặt biến đều gửi địa chỉ của server tới dịch vụ này** (chỉ địa chỉ, không gửi tên máy hay dữ liệu nào khác).
+- Kết quả là nước đăng ký của địa chỉ, thường nhưng không phải luôn là nước đặt máy. Không tra được thì deploy vẫn chạy, có một cảnh báo, và trang quản trị không hiện gì.
+- Đặt biến bằng tay khi: server đi ra Internet qua một địa chỉ khác với `DEPLOY_HOST`; server được cài không qua workflow này (ghi vào file `.env` trên host); hoặc kết quả tra cứu sai. Đã đặt thì không tra cứu gì nữa.
+- Giá trị không phải hai chữ cái được coi là không biết.
+
 ### Proxy riêng cho từng tài khoản kênh
 
 Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện chỉ Zalo cá nhân) một proxy HTTP hoặc SOCKS5. Việc đăng nhập QR và bộ lắng nghe của tài khoản đó chỉ đi qua proxy; proxy hỏng, thiếu, không đọc được hoặc phân giải ra địa chỉ nội bộ thì tài khoản chuyển sang trạng thái `proxy_unavailable` và **không bao giờ kết nối thẳng**. Địa chỉ proxy phải là địa chỉ công khai: proxy trong mạng riêng chưa được hỗ trợ.
@@ -230,6 +240,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` | Variable | Optional (mặc định `100`) | host | Hệ số bucket tổng hợp mềm theo địa chỉ client: giới hạn mỗi opcode/policy nhân hệ số này chặn cả một địa chỉ (chỉ làm chậm, không khóa); khoảng 0-10000, 0 tắt. `MaxTrackedEndpoints` được suy ra từ `NX_MAX_CONNECTIONS` (x 256, từ 100000 đến 4000000) và không có khóa cấu hình | `100` |
 | `NX_RESUME_MAX_CONCURRENT` | Variable | Optional (mặc định tự suy ra) | host | Số tác vụ AuthenticateSession (khôi phục phiên) chạy đồng thời tối đa trên mỗi node; bỏ trống = tự suy ra từ `NX_MAX_CONNECTIONS`, `Maximum Pool Size` của Npgsql và số CPU; khoảng 1-256 (trần tự suy ra là 64) | |
 | `NX_STORAGE_CEILING_GB` | Variable | Optional (mặc định tắt) | host | Trần dung lượng lưu trữ cho mỗi tổ chức, tính bằng GB nguyên (1 GB = 1024³ byte); bỏ trống hoặc `0` = không có trần. Quản trị tổ chức chỉ đặt được giới hạn thấp hơn hoặc bằng trần. Khi đầy, tệp mới do thành viên tải lên bị từ chối; tệp của khách, bản xuất dữ liệu, ảnh đại diện và tệp đã lưu không bị ảnh hưởng | `500` |
+| `NX_SERVER_COUNTRY` | Variable | Optional (mặc định deploy tự tra) | deploy.yml, host | Mã quốc gia 2 chữ cái (ISO 3166-1) nơi lưu lượng của server đi ra. Xem mục "Quốc gia của server" | `VN` |
 | `FCM_PROJECT_ID` | Variable | Optional (push FCM) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Optional (push APNs) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |

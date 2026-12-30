@@ -1263,6 +1263,11 @@
   <data name="Channels_Proxy_OpenPage" xml:space="preserve"><value>Open the Proxies page to check it</value></data>
   <data name="Channels_Login_OwnProxy" xml:space="preserve"><value>This account signs in through the proxy: {0}.</value></data>
   <data name="Channels_Login_ProxyUnavailable" xml:space="preserve"><value>Sign-in failed because the proxy cannot be used. Check the proxy and try again.</value></data>
+  <data name="Channels_Login_Abroad" xml:space="preserve"><value>The server is abroad ({1}). {0} may refuse to sign in from here. A proxy located in Vietnam is advised.</value></data>
+  <data name="Channels_Login_Abroad_Ack" xml:space="preserve"><value>I still want to continue without a proxy</value></data>
+  <data name="Channels_Login_Abroad_Assign" xml:space="preserve"><value>To assign a proxy, close this window and choose “{0}” on the account.</value></data>
+  <data name="Channels_Login_Abroad_Proxies" xml:space="preserve"><value>Open the Proxy page</value></data>
+  <data name="Channels_Login_Abroad_Refused" xml:space="preserve"><value>The server is abroad ({1}). Try again through a proxy located in Vietnam.</value></data>
   <data name="Settings_Name_Label" xml:space="preserve"><value>Organization name</value></data>
   <data name="Settings_Name_Hint" xml:space="preserve"><value>Every member sees this name in the app and at the top of this portal. Up to 120 characters.</value></data>
   <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>
