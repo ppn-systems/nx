@@ -11,7 +11,8 @@ namespace Nx.Web.ViewModels.Screens;
 /// The filters of the customers page as they stand in its address, so that Back and a reload keep them. Ids and words
 /// only: nothing of a customer is ever in an address.
 /// </summary>
-public sealed record CrmQuery(CustomerListFilter Filter = CustomerListFilter.All, Guid StageId = default, bool Mine = false)
+public sealed record CrmQuery(
+    CustomerListFilter Filter = CustomerListFilter.All, Guid StageId = default, bool Mine = false, Guid PipelineId = default)
 {
     private static readonly (CustomerListFilter Filter, string Word)[] s_words =
     [
@@ -40,6 +41,10 @@ public sealed record CrmQuery(CustomerListFilter Filter = CustomerListFilter.All
                 int word = Array.FindIndex(s_words, w => w.Word == value);
                 query = query with { Filter = word < 0 ? CustomerListFilter.All : s_words[word].Filter };
             }
+            else if (parts[0] == "pipeline" && Guid.TryParse(value, out Guid pipeline))
+            {
+                query = query with { PipelineId = pipeline };
+            }
             else if (parts[0] == "step" && Guid.TryParse(value, out Guid stage))
             {
                 query = query with { StageId = stage };
@@ -61,6 +66,11 @@ public sealed record CrmQuery(CustomerListFilter Filter = CustomerListFilter.All
         if (word >= 0)
         {
             pairs.Add("filter=" + s_words[word].Word);
+        }
+
+        if (this.PipelineId != Guid.Empty)
+        {
+            pairs.Add("pipeline=" + this.PipelineId.ToString("D"));
         }
 
         if (this.StageId != Guid.Empty)

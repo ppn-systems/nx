@@ -18,6 +18,9 @@ namespace Nx.Shell.Updates;
 /// <summary>Desktop update download and staged installer launcher.</summary>
 public sealed class DesktopAppUpdateService : ManifestUpdateService
 {
+    private static readonly Architecture s_architecture =
+        ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture);
+
     private readonly Action? _requestShutdown;
     private readonly string _installDir;
     private readonly string _stagingDir;
@@ -57,7 +60,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
 
     /// <inheritdoc />
     protected override ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest) =>
-        ReleaseDecision.SelectWindowsArtifact(manifest, RuntimeInformation.OSArchitecture, installer: false);
+        ReleaseDecision.SelectWindowsArtifact(manifest, s_architecture, installer: false);
 
     /// <inheritdoc />
     protected override AppUpdateSnapshot Adopt(
@@ -233,7 +236,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         CancellationToken cancellationToken)
     {
         if (manifest is null
-            || ReleaseDecision.SelectWindowsArtifact(manifest, RuntimeInformation.OSArchitecture, installer: true) is not { } setupArtifact)
+            || ReleaseDecision.SelectWindowsArtifact(manifest, s_architecture, installer: true) is not { } setupArtifact)
         {
             return false;
         }

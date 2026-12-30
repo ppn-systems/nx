@@ -59,6 +59,7 @@ internal static class Startup
         Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
         Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
         IStaffRecordService? staffRecordService = null,
+        IStaffFileService? staffFileService = null,
         ICustomerListService? customerListService = null,
         IInboxFilterService? inboxFilterService = null,
         ICustomerBookService? customerBookService = null)
@@ -146,6 +147,7 @@ internal static class Startup
             MemberAdmin = memberAdminService,
             PrivacyNotices = privacyNoticeService,
             StaffRecords = staffRecordService,
+            StaffFiles = staffFileService,
             LocalDataKeyShares = localDataKeyShareService,
             DataSubjects = dataSubjectService,
             OrganizationUnits = organizationUnitService,

@@ -12,6 +12,12 @@ public interface IUninstallRegistry
     /// <summary>Whether the machine entry exists.</summary>
     bool HasMachineEntry(string brandSlug);
 
+    /// <summary>
+    /// Whether the machine entry exists in the other registry view: the 32-bit one for a 64-bit program, the 64-bit
+    /// one for a 32-bit program. A 32-bit Windows has one view, so there it is <see cref="HasMachineEntry"/> again.
+    /// </summary>
+    bool HasOtherViewEntry(string brandSlug);
+
     /// <summary>Whether the current user has an entry, which only an earlier per-user installation wrote.</summary>
     bool HasUserEntry(string brandSlug);
 

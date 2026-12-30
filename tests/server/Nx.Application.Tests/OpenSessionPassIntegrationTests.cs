@@ -214,7 +214,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
                             now,
                             AuditLogEntry.Create(first.OrganizationId, first.MemberId, AuditAction.PasswordChanged, now, targetMemberId: first.MemberId)),
                         _ => AsOptional(new PostgresDataSubjectErasureStore(inDeviceOrder).ScrubMemberAsync(
-                            first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased)),
+                            first.OrganizationId, first.MemberId, now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)),
                     };
                     await this.WaitForLockWaiterAsync(2).ConfigureAwait(true);
                     await transaction.CommitAsync().ConfigureAwait(true);

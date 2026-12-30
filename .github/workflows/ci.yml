@@ -80,7 +80,7 @@ jobs:
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
           satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.(sh|hcl)$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
 
-          installer_re='^(installer/|scripts/(test-windows-installer|build-windows-msi)\.ps1$|app/Nx\.Shell/Updates/|ui/Nx\.UI\.Core/(Updates|Branding)/|brands/|Directory\.[^/]*\.(props|targets)$)'
+          installer_re='^(installer/|scripts/[^/]*windows[^/]*$|\.github/workflows/packages\.yml$|app/Nx\.Desktop/|app/Nx\.Shell/(Updates|Platform)/|ui/Nx\.UI\.Core/(Updates|Branding|Platform)/|brands/|global\.json$|Directory\.[^/]*\.(props|targets)$)'
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
@@ -432,7 +432,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.installer == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -448,9 +448,35 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
-      - name: Install, update and uninstall
+      # packages.yml runs the same two scripts around its signing; here they also start the app on its sample data.
+      - name: Publish, check and pack both editions
+        id: publish
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          foreach ($arch in 'x64', 'x86') {
+            ./scripts/publish-windows.ps1 -Arch $arch -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps" -Pictures "$env:RUNNER_TEMP/installer-check/pictures"
+            ./scripts/pack-windows.ps1 -Arch $arch -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps"
+          }
+          ./scripts/test-windows-packages.ps1 -Version 1.0.0 -OutDir "$env:RUNNER_TEMP/apps"
+
+      # The later checks run although an earlier one failed, so that one run shows everything that fails.
+      - name: What the installers load
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./scripts/test-windows-loading.ps1 -OutDir "$env:RUNNER_TEMP/apps" -WorkDir "$env:RUNNER_TEMP/loading"
+
+      - name: Tests in a 32-bit test host
+        if: ${{ !cancelled() }}
         shell: pwsh
         timeout-minutes: 20
+        run: ./scripts/test-windows-x86.ps1 -WorkDir "$env:RUNNER_TEMP/x86-tests"
+
+      - name: Install, update and uninstall
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        timeout-minutes: 25
         run: ./scripts/test-windows-installer.ps1 -WorkDir "$env:RUNNER_TEMP/installer-check"
 
       - uses: actions/upload-artifact@v7

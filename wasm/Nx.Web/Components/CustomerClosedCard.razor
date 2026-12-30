@@ -1,0 +1,23 @@
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel.Deals
+@using Nx.Socket.Omnichannel
+
+@* A closed deal: no amount, and it cannot be dragged. Reopening is on the record. *@
+<li class="crm-card crm-card--closed" data-contact="@Row.ContactId" data-deal="@Row.Deal?.DealId">
+    <div class="crm-card__head">
+        <a class="crm-card__name" href="@($"customers/{Row.ContactId}")" draggable="false">@Row.DisplayName</a>
+    </div>
+    @if (Row.Deal is { } deal)
+    {
+        <p class="crm-card__line muted">@CrmText.Date(deal.ClosedAtUnixMs, Time)</p>
+        @if (deal.Outcome == DealOutcome.Lost)
+        {
+            <p class="crm-card__line">@L[CrmText.ReasonKey(deal.LostReason)]</p>
+        }
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public CustomerSnapshot Row { get; set; } = default!;
+}

@@ -215,6 +215,24 @@ public sealed partial class DeploymentConfigParityTests
         AssertNone(read.Where(m => !uploaded.Contains(m)), "files the host reads that 'Upload stack files' does not upload");
     }
 
+    [Fact]
+    public void StorageEncryptionStatement_IsForwardedToHostAlone_AndDefaultsToEmpty()
+    {
+        const string Name = "NX_STORAGE_ENCRYPTED_AT_REST";
+        string compose = Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
+        int start = compose.IndexOf("\n  host:\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, "compose has a host service");
+        string line = $"      {Name}: ${{{Name}:-}}\n";
+        int forwarded = compose.IndexOf(line, StringComparison.Ordinal);
+        Assert.True(forwarded > start, "Host gets the statement, empty unless the operator writes it");
+        Assert.DoesNotMatch(@"\n  [a-z][a-z0-9-]*:\n", compose[(start + 1)..forwarded].Replace("\n  host:\n", "\n", StringComparison.Ordinal));
+        Assert.Equal(forwarded, compose.LastIndexOf(line, StringComparison.Ordinal));
+        Assert.Equal(2, compose.Split(Name).Length - 1);
+
+        string[] envExample = Read("deploy/.env.example").Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
+        Assert.Contains(Name + "=", envExample);
+    }
+
     [Theory]
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]

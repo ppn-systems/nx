@@ -73,6 +73,8 @@ internal sealed record HostServices
     /// <summary>Gets the staff record service.</summary>
     public IStaffRecordService? StaffRecords { get; init; }
 
+    public IStaffFileService? StaffFiles { get; init; }
+
     /// <summary>Gets the privacy notice service.</summary>
     public IPrivacyNoticeService? PrivacyNotices { get; init; }
 

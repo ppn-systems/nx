@@ -98,6 +98,7 @@ internal static class StorageSql
         SELECT id, object_key
         FROM storage_object
         WHERE organization_id = $1::uuid AND status = {StorageObjectStatusPending} AND created_at < $2::timestamptz
+          AND purpose <> {StorageObjectPurposeStaffRecordFile}
         ORDER BY created_at
         LIMIT $3::integer;
         """;
@@ -105,7 +106,31 @@ internal static class StorageSql
     internal const string DeleteExpiredPendingObjects = $"""
         DELETE FROM storage_object
         WHERE organization_id = $1::uuid AND id = ANY($2::uuid[]) AND status = {StorageObjectStatusPending} AND created_at < $3::timestamptz
+          AND purpose <> {StorageObjectPurposeStaffRecordFile}
         RETURNING id;
+        """;
+
+    // $2 cutoff, $3 now, $4 limit. An abandoned staff upload keeps its row until the store confirms the deletion.
+    internal const string QueueAbandonedStaffUploads = $"""
+        UPDATE storage_object
+        SET status = {StorageObjectStatusPendingDelete}, purge_requested_at = $3::timestamptz, purge_attempts = 0,
+            purge_next_attempt_at = $3::timestamptz
+        WHERE organization_id = $1::uuid AND status = {StorageObjectStatusPending}
+          AND id IN (SELECT id FROM storage_object
+                     WHERE organization_id = $1::uuid AND status = {StorageObjectStatusPending}
+                       AND purpose = {StorageObjectPurposeStaffRecordFile} AND created_at < $2::timestamptz
+                     ORDER BY created_at
+                     LIMIT $4::integer);
+        """;
+
+    // $2 limit. Recognised by the purpose and no commit: no legal hold and no due time holds them back.
+    internal const string ListAbandonedStaffDeletions = $"""
+        SELECT id, object_key
+        FROM storage_object
+        WHERE organization_id = $1::uuid AND status = {StorageObjectStatusPendingDelete}
+          AND purpose = {StorageObjectPurposeStaffRecordFile} AND committed_at IS NULL
+        ORDER BY purge_next_attempt_at, id
+        LIMIT $2::integer;
         """;
 
     internal const string ListOrganizationIds = """
