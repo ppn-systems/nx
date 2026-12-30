@@ -429,7 +429,54 @@ public static string[] Of(string[] files)
     }
     finally { RmEndSession(session); }
 }
+
+[DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int what, IntPtr[] information, int size, out int needed);
+[DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out IntPtr read);
+
+static byte[] Read(IntPtr process, long address, int size)
+{
+    var buffer = new byte[size];
+    System.IntPtr read;
+    if (!ReadProcessMemory(process, (IntPtr)address, buffer, size, out read)) throw new System.InvalidOperationException("ReadProcessMemory failed");
+    return buffer;
+}
+
+// The current directory of a process, which keeps a folder from being removed and which the Restart Manager does not
+// tell: read from the process's own memory, of a 32-bit process from its 32-bit side.
+public static string CurrentDirectory(IntPtr process)
+{
+    var information = new IntPtr[6];
+    int needed;
+    bool wow64 = NtQueryInformationProcess(process, 26, information, IntPtr.Size, out needed) == 0 && information[0] != IntPtr.Zero;
+    long parameters;
+    if (wow64)
+    {
+        parameters = System.BitConverter.ToUInt32(Read(process, information[0].ToInt64() + 0x10, 4), 0);
+    }
+    else
+    {
+        if (NtQueryInformationProcess(process, 0, information, 6 * IntPtr.Size, out needed) != 0) throw new System.InvalidOperationException("NtQueryInformationProcess failed");
+        parameters = System.BitConverter.ToInt64(Read(process, information[1].ToInt64() + 0x20, 8), 0);
+    }
+
+    var name = Read(process, parameters + (wow64 ? 0x24 : 0x38), wow64 ? 8 : 16);
+    long text = wow64 ? System.BitConverter.ToUInt32(name, 4) : System.BitConverter.ToInt64(name, 8);
+    return System.Text.Encoding.Unicode.GetString(Read(process, text, System.BitConverter.ToUInt16(name, 0)));
+}
 '@
+
+# The processes whose current directory is the folder or one below it.
+function Get-ProcessesIn {
+    param([string]$Folder)
+    foreach ($process in Get-Process) {
+        # A process of Windows that may not be looked into holds no folder of an app.
+        try { $current = [Setup.Holders]::CurrentDirectory($process.Handle).TrimEnd('\') } catch { continue }
+        if ($current -eq $Folder -or $current.StartsWith("$Folder\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $command = (Get-CimInstance Win32_Process -Filter "ProcessId = $($process.Id)" -ErrorAction SilentlyContinue).CommandLine
+            "process $($process.Id) ($($process.ProcessName)) has $current as its current directory: $command"
+        }
+    }
+}
 
 # The paths Windows is to delete at the next restart: in its list, those with no new name.
 function Get-PendingDeletions {
@@ -449,11 +496,12 @@ function Get-PendingDeletions {
 function Complete-Restart {
     param([string[]]$Paths)
     foreach ($path in $Paths) {
-        for ($try = 0; (Test-Path -LiteralPath $path) -and $try -lt 30; $try++) {
+        for ($try = 0; (Test-Path -LiteralPath $path) -and $try -lt 5; $try++) {
             Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
             if (Test-Path -LiteralPath $path) { Start-Sleep -Seconds 1 }
         }
     }
+    $Paths = @($Paths | Where-Object { -not (Test-Path -LiteralPath $_) })
     $sessions = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
     foreach ($name in 'PendingFileRenameOperations', 'PendingFileRenameOperations2') {
         $value = (Get-Item $sessions).GetValue($name)
@@ -499,6 +547,7 @@ function Assert-Gone {
             if ($files.Count -gt 0) { $holders += @([Setup.Holders]::Of([string[]]$files)) }
             $holders += @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$path\", [System.StringComparison]::OrdinalIgnoreCase) } |
                     ForEach-Object { "process $($_.Id) runs $($_.Path)" })
+            $holders += @(Get-ProcessesIn $path)
             Write-Host "  held by: $(if ($holders.Count -gt 0) { $holders -join ', ' } else { 'no process that Windows names' })"
         } catch {
             Write-Host "  who holds it is not known: $_"
@@ -798,6 +847,7 @@ try {
     $paths = Invoke-UnzippedUpdate '1.0.2' '10-x86-unzipped-update' 60
     Assert-That (@($paths | Where-Object { $_ -eq $installer86 }).Count -eq 1) 'the installed installer is the one elevated'
     Assert-That ((Get-Content (Join-Path $installDir86 'version.txt')) -eq '1.0.2') 'and the update is applied'
+    Write-Host "EVIDENCE after the update:`n  $(@(Get-ProcessesIn $installDir86) -join "`n  ")"
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the x86 silent uninstall ends with 0, not $code"
