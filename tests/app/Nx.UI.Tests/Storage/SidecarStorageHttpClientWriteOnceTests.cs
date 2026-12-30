@@ -355,7 +355,9 @@ public sealed class SidecarStorageHttpClientWriteOnceTests
                     await this.ServeAsync(connection.GetStream()).ConfigureAwait(false);
                 }
             }
-            catch (Exception ex) when (_stop.IsCancellationRequested && ex is OperationCanceledException or SocketException or ObjectDisposedException)
+            // A stop can also come between two accepts: the next one then finds the listener not listening.
+            catch (Exception ex) when (_stop.IsCancellationRequested
+                && (ex is OperationCanceledException or SocketException or ObjectDisposedException or InvalidOperationException))
             {
             }
         }
