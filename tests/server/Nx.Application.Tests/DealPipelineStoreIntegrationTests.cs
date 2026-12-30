@@ -320,6 +320,97 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(DealPipelineWriteStatus.NameConflict, await this.Pipelines.SetArchivedAsync(tenant.Id, manager, second, false, Guid.Empty, s_now, Audit(tenant)).ConfigureAwait(true));
     }
 
+    // Archiving moves deals, so who does not assign conversations needs to see every customer it would move.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArchivingWhatHoldsACustomer_NeedsTheSightOfThem(bool wholePipeline)
+    {
+        await this.MigrateAsync().ConfigureAwait(true);
+        Tenant tenant = await this.SeedTenantAsync("sight").ConfigureAwait(true);
+        DealActor manager = Manager(tenant);
+        DealActor owner = Agent(tenant) with { MemberId = await this.SeedMemberAsync(tenant).ConfigureAwait(true) };
+        DealActor colleague = Agent(tenant) with { MemberId = await this.SeedMemberAsync(tenant).ConfigureAwait(true) };
+        Guid account = await this.SeedAccountAsync(tenant).ConfigureAwait(true);
+        await this.ExecAsync($"INSERT INTO omni_routing_settings (organization_id, channel_account_id, visibility) VALUES ('{tenant.Id.Value}', '{account}', 3)").ConfigureAwait(true);
+        Guid own = await this.CreateAsync(tenant, owner, "Riêng", personal: true).ConfigureAwait(true);
+        DealPipelineRecord pipeline = (await this.Pipelines.ListAsync(tenant.Id, owner, false, s_now).ConfigureAwait(true)).Single(p => p.Id == own);
+        Guid step = pipeline.Stages[0].Id;
+        Guid inside = pipeline.Stages[1].Id;
+        Guid outside = (await this.Stages.ListAsync(tenant.Id, false, s_now).ConfigureAwait(true))[0].Id;
+        Guid target = wholePipeline ? outside : inside;
+
+        async Task<bool> ArchiveAsync(DealActor who, Guid moveTo, bool expectForbidden, bool expectTargetRequired = false)
+        {
+            if (wholePipeline)
+            {
+                DealPipelineWriteStatus status = await this.Pipelines.SetArchivedAsync(tenant.Id, who, own, true, moveTo, s_now, Audit(tenant)).ConfigureAwait(false);
+                Assert.Equal(expectForbidden ? DealPipelineWriteStatus.Forbidden : expectTargetRequired ? DealPipelineWriteStatus.MoveTargetRequired : DealPipelineWriteStatus.Ok, status);
+                return status == DealPipelineWriteStatus.Ok;
+            }
+
+            DealStageWriteStatus written = await this.Stages.SetArchivedAsync(tenant.Id, who, step, true, moveTo, s_now, Audit(tenant)).ConfigureAwait(false);
+            Assert.Equal(expectForbidden ? DealStageWriteStatus.Forbidden : expectTargetRequired ? DealStageWriteStatus.MoveTargetRequired : DealStageWriteStatus.Ok, written);
+            return written == DealStageWriteStatus.Ok;
+        }
+
+        async Task<(Guid Contact, DealRecord Deal)> CustomerAsync(Guid assignee)
+        {
+            Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(false);
+            await this.ExecAsync($"INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_message_at, assignee_member_ids) VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', '{account}', '{contact}', '{contact:N}', 1, now(), ARRAY['{assignee}']::uuid[])").ConfigureAwait(false);
+            DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, own, owner, s_now).ConfigureAwait(false)).Deal!;
+            return (contact, deal);
+        }
+
+        // One they see, and one a manager has since handed to a colleague.
+        (_, DealRecord seen) = await CustomerAsync(owner.MemberId).ConfigureAwait(true);
+        (Guid contact, DealRecord handed) = await CustomerAsync(colleague.MemberId).ConfigureAwait(true);
+
+        Assert.False(await ArchiveAsync(owner, Guid.Empty, expectForbidden: true).ConfigureAwait(true));
+        Assert.False(await ArchiveAsync(owner, target, expectForbidden: true).ConfigureAwait(true));
+        foreach (DealRecord deal in (DealRecord[])[seen, handed])
+        {
+            DealRecord now = (await this.Deals.GetAsync(tenant.Id, deal.Id).ConfigureAwait(true))!;
+            Assert.Equal((step, 1L), (now.StageId, now.Version));
+        }
+
+        Assert.Contains((await this.Pipelines.ListAsync(tenant.Id, owner, false, s_now).ConfigureAwait(true)).Single(p => p.Id == own).Stages, s => s.Id == step && !s.Archived);
+
+        // Handed back, they see every one of them.
+        await this.ExecAsync($"UPDATE omni_conversation SET assignee_member_ids = ARRAY['{owner.MemberId}']::uuid[] WHERE contact_id = '{contact}'").ConfigureAwait(true);
+        Assert.False(await ArchiveAsync(owner, Guid.Empty, expectForbidden: false, expectTargetRequired: true).ConfigureAwait(true));
+        Assert.True(await ArchiveAsync(owner, target, expectForbidden: false).ConfigureAwait(true));
+        Assert.Equal(target, (await this.Deals.GetAsync(tenant.Id, handed.Id).ConfigureAwait(true))!.StageId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AManager_ArchivesWhatHoldsCustomersOfOthers(bool wholePipeline)
+    {
+        await this.MigrateAsync().ConfigureAwait(true);
+        Tenant tenant = await this.SeedTenantAsync("sight-manager").ConfigureAwait(true);
+        DealActor owner = Agent(tenant) with { MemberId = await this.SeedMemberAsync(tenant).ConfigureAwait(true) };
+        Guid own = await this.CreateAsync(tenant, owner, "Riêng", personal: true).ConfigureAwait(true);
+        DealPipelineRecord pipeline = (await this.Pipelines.ListAsync(tenant.Id, owner, false, s_now).ConfigureAwait(true)).Single(p => p.Id == own);
+        Guid outside = (await this.Stages.ListAsync(tenant.Id, false, s_now).ConfigureAwait(true))[0].Id;
+
+        // No conversation and added by nobody: an agent does not see them.
+        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, await this.SeedContactAsync(tenant).ConfigureAwait(true), Guid.Empty, own, owner, s_now).ConfigureAwait(true)).Deal!;
+
+        if (wholePipeline)
+        {
+            Assert.Equal(DealPipelineWriteStatus.Ok, await this.Pipelines.SetArchivedAsync(tenant.Id, Manager(tenant), own, true, outside, s_now, Audit(tenant)).ConfigureAwait(true));
+        }
+        else
+        {
+            outside = pipeline.Stages[1].Id;
+            Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.SetArchivedAsync(tenant.Id, Manager(tenant), deal.StageId, true, outside, s_now, Audit(tenant)).ConfigureAwait(true));
+        }
+
+        Assert.Equal(outside, (await this.Deals.GetAsync(tenant.Id, deal.Id).ConfigureAwait(true))!.StageId);
+    }
+
     [Fact]
     public async Task ArchivingAgainstOpensMovesAndInboundMessages_LeavesNoOpenDealBehind_AndLosesNoMessage()
     {

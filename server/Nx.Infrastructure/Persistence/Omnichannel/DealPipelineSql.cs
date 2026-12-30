@@ -166,7 +166,21 @@ internal static class DealPipelineSql
         WHERE p.organization_id = $1 AND p.id = o.id;
         """;
 
+    // $2 member, $3 pipeline. As DealSql.HasUnseenOpenDealsOfStage, over the steps of the pipeline.
+    internal const string HasUnseenOpenDeals = $"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM omni_deal_pipeline AS p
+            JOIN omni_deal_stage AS s ON s.organization_id = $1 AND {DealSqlColumns.StageOfPipeline}
+            JOIN omni_deal AS d ON d.organization_id = $1 AND d.stage_id = s.id AND d.outcome = {DealOutcomeOpen}
+            JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = d.contact_id
+            WHERE p.organization_id = $1 AND p.id = $3
+              AND NOT COALESCE({ContactVisibilitySqlColumns.VisibleContact}, false));
+        """;
+
     // Erasure of a member ($2): their pipelines become shared ones nobody but managers may use, with the name kept.
+    // The name scope stays too: the erasure must neither fail nor rename, so one of these may have the name of a shared
+    // pipeline. Renaming or restoring it moves it to the shared names, which are then checked.
     internal const string ReleaseOwned = """
         UPDATE omni_deal_pipeline
         SET owner_member_id = NULL, for_everybody = false, updated_at = $3

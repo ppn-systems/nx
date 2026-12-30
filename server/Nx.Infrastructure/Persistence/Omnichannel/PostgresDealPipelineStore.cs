@@ -421,6 +421,16 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             return DealPipelineWriteStatus.Ok;
         }
 
+        // As for a single move: nobody moves a customer they do not see, and no deal stays behind in an archived pipeline.
+        if (!actor.ManagesAll)
+        {
+            using NpgsqlCommand unseen = DealSessionQueries.Command(session, DealPipelineSql.HasUnseenOpenDeals, organizationId.Value, actor.MemberId, pipelineId);
+            if (await unseen.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+            {
+                return DealPipelineWriteStatus.Forbidden;
+            }
+        }
+
         if (moveToStageId == Guid.Empty)
         {
             return DealPipelineWriteStatus.MoveTargetRequired;

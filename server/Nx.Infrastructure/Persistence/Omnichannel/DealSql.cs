@@ -142,6 +142,17 @@ internal static class DealSql
         WHERE organization_id = $1 AND stage_id = $2 AND outcome = {DealOutcomeOpen};
         """;
 
+    // $2 member, $3 step. Whether an open deal there is of a customer the member does not see. The rule is NULL rather than
+    // false for a contact with conversations they see none of.
+    internal const string HasUnseenOpenDealsOfStage = $"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM omni_deal AS d
+            JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = d.contact_id
+            WHERE d.organization_id = $1 AND d.stage_id = $3 AND d.outcome = {DealOutcomeOpen}
+              AND NOT COALESCE({ContactVisibilitySqlColumns.VisibleContact}, false));
+        """;
+
     // $2 step row ids, $3 deal ids (parallel), $4 step, $5 member, $6 now.
     internal const string InsertSteps = """
         INSERT INTO omni_deal_step (organization_id, id, deal_id, stage_id, member_id, changed_at)

@@ -214,7 +214,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
                         return DealStageWriteStatus.LastStage;
                     }
 
-                    DealStageWriteStatus moved = await MoveOpenDealsAsync(session, organizationId, current, moveToStageId, now, audit, ct).ConfigureAwait(false);
+                    DealStageWriteStatus moved = await MoveOpenDealsAsync(session, organizationId, actor, current, moveToStageId, now, audit, ct).ConfigureAwait(false);
                     if (moved != DealStageWriteStatus.Ok)
                     {
                         return moved;
@@ -300,6 +300,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
     private static async Task<DealStageWriteStatus> MoveOpenDealsAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
+        DealActor actor,
         LockedStage from,
         Guid moveToStageId,
         DateTimeOffset now,
@@ -312,6 +313,16 @@ public sealed class PostgresDealStageStore : IDealStageStore
             if (await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is 0L)
             {
                 return DealStageWriteStatus.Ok;
+            }
+        }
+
+        // As for a single move: nobody moves a customer they do not see, and no deal stays behind on an archived step.
+        if (!actor.ManagesAll)
+        {
+            using NpgsqlCommand unseen = DealSessionQueries.Command(session, DealSql.HasUnseenOpenDealsOfStage, organizationId.Value, actor.MemberId, stageId);
+            if (await unseen.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+            {
+                return DealStageWriteStatus.Forbidden;
             }
         }
 
