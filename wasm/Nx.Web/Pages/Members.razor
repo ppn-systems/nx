@@ -20,18 +20,17 @@
             <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
         </div>
     }
+    @if (!ShowsAccounts && ManagesRecords)
+    {
+        <div class="page-header__actions">
+            <button id="staff-add" class="btn btn--primary" type="button" @onclick="() => _create.Open()">@L["Staff_Add"]</button>
+        </div>
+    }
 </div>
-
-@if (!ShowsAccounts && ManagesRecords)
-{
-    <div class="cluster">
-        <button id="staff-add" class="btn btn--primary" type="button" @onclick="() => _create.Open()">@L["Staff_Add"]</button>
-    </div>
-}
 
 @if (ReadsRecords && Session.Can(AdminPermissions.MemberRead))
 {
-    <div id="members-views" class="segmented" role="group" aria-label="@L["Staff_Views"]">
+    <div id="members-views" class="segmented segmented--page" role="group" aria-label="@L["Staff_Views"]">
         <button id="members-view-staff" type="button" aria-pressed="@(ShowsAccounts ? "false" : "true")" @onclick='() => Nav.NavigateTo("members")'>@L["Staff_Tab_Employees"]</button>
         <button id="members-view-accounts" type="button" aria-pressed="@(ShowsAccounts ? "true" : "false")" @onclick="() => Nav.NavigateTo(AccountChecks.Address(AccountCheck.All, true))">@L["Staff_Tab_Accounts"]</button>
     </div>

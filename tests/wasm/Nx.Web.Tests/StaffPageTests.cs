@@ -69,6 +69,15 @@ public sealed class StaffPageTests : CrmHarness
         }
     }
 
+    [Fact]
+    public void ReadingRecordsBesideConversations_OpensNoScreenOfTheInbox()
+    {
+        NavItem[] items = NavItem.For(static node => node is AdminPermissions.ConversationRead or Read);
+
+        Assert.Contains(items, static i => i.Href == "members");
+        Assert.DoesNotContain(items, static i => i.Href is "tags" or "quick-replies" or "availability");
+    }
+
     [Theory]
     [InlineData("members?view=accounts")]
     [InlineData("members?check=not-yet-in")]
