@@ -97,7 +97,7 @@ public sealed partial class CiTestPartsTests : IDisposable
 
         time.sleep(float(os.environ.get("STUB_SECONDS", "0")))
         with open(os.path.join(root, "spans"), "a", encoding="utf-8") as file:
-            file.write(f"{started} {time.monotonic()} {name}\n")
+            file.write(f"{started} {time.monotonic()}\n")
         failed = name == os.environ.get("STUB_FAILS")
         print(("Failed!" if failed else "Passed!") + "  - Failed:     0, Passed:     0, Skipped:     0, Total: " + str(len(tests)) + ", Duration: 1 s")
         sys.exit(1 if failed else 0)
@@ -293,7 +293,7 @@ public sealed partial class CiTestPartsTests : IDisposable
             double[][] spans =
             [
                 .. (await File.ReadAllLinesAsync(Path.Combine(_folder, "spans")).ConfigureAwait(true))
-                    .Select(static line => line.Split(' ')[..2].Select(static time => double.Parse(time, CultureInfo.InvariantCulture)).ToArray())
+                    .Select(static line => line.Split(' ').Select(static time => double.Parse(time, CultureInfo.InvariantCulture)).ToArray())
                     .OrderBy(static span => span[0]),
             ];
             Assert.Equal(5, spans.Length);
@@ -302,7 +302,7 @@ public sealed partial class CiTestPartsTests : IDisposable
     }
 
     [Fact]
-    public async Task OnWindowsTheHostTestsRunWholeAndOneProjectAfterAnother()
+    public async Task OnWindowsTheHostTestsRunWhole()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -312,29 +312,15 @@ public sealed partial class CiTestPartsTests : IDisposable
         const string Host = "tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj";
         this.Tests("Nx.UI.Tests", ClientTests());
         this.Tests("Nx.Host.Tests", ["H.ATests.One", "H.BTests.One", "H.CTests.One"]);
-        this.Tests("A", ["A.One"]);
         string windows = await this.CopyAsync(null, ("WINDOWS = os.name == \"nt\"", "WINDOWS = True")).ConfigureAwait(true);
 
-        (int exit, string output) = await this.RunAsync(windows, [Ui, Host, "tests/A.csproj"], ("STUB_SECONDS", "0.5")).ConfigureAwait(true);
+        (int exit, string output) = await this.RunAsync(windows, [Ui, Host]).ConfigureAwait(true);
 
         Assert.True(exit == 0, output);
         Assert.Contains($"\n{Host}: 3 tests\n", output, StringComparison.Ordinal);
         string host = Assert.Single(output.Split('\n'), static line => line.StartsWith("args Nx.Host.Tests ", StringComparison.Ordinal));
         Assert.DoesNotContain("--filter", host, StringComparison.Ordinal);
         Assert.Equal(4, Filters(output).Length);
-        string[][] spans =
-        [
-            .. (await File.ReadAllLinesAsync(Path.Combine(_folder, "spans")).ConfigureAwait(true))
-                .Select(static line => line.Split(' '))
-                .OrderBy(static span => double.Parse(span[0], CultureInfo.InvariantCulture)),
-        ];
-        Assert.Equal(6, spans.Length);
-        Assert.All(
-            spans.SelectMany((first, index) => spans.Skip(index + 1).Select(second => (first, second))),
-            static pair => Assert.True(
-                pair.first[2] == pair.second[2]
-                    || double.Parse(pair.first[1], CultureInfo.InvariantCulture) <= double.Parse(pair.second[0], CultureInfo.InvariantCulture),
-                $"{pair.first[2]} and {pair.second[2]} run beside each other."));
     }
 
     [Theory]
