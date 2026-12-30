@@ -5,6 +5,8 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!-- The published Host is Native AOT and always optimised; unoptimised first-tier code made a password hash take seconds (#966). -->
         <TieredCompilation>false</TieredCompilation>
+        <!-- Tests hold pool threads while they wait; with one for each core, work queued meanwhile waits for seconds (#966). -->
+        <ThreadPoolMinThreads>32</ThreadPoolMinThreads>
     </PropertyGroup>
 
     <ItemGroup>
