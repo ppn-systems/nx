@@ -47,6 +47,8 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
 
     public bool UserEntry { get; set; }
 
+    public bool OtherViewEntry { get; set; }
+
     public Action? WhenStopping { get; set; }
 
     /// <summary>Publishes a release whose archive holds the app and an installer of that version.</summary>
@@ -143,6 +145,8 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
     public bool HasMachineEntry(string brandSlug) => this.MachineEntry;
 
     public bool HasUserEntry(string brandSlug) => this.UserEntry;
+
+    public bool HasOtherViewEntry(string brandSlug) => this.OtherViewEntry;
 
     public void Register(
         string brandSlug,

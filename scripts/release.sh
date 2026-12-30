@@ -169,7 +169,7 @@ app_files() {
   assets="$(jq -r '.assets[].name' <<<"$state")"
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
     app_name="$(app_name_of "$brand")"
-    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -android.apk; do
+    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -windows-x86.zip -android.apk; do
       name="${app_name}-${VERSION}${ext}"
       if [ -f "$target/$name" ] || ! grep -qxF -- "$name" <<<"$assets"; then
         continue
@@ -212,6 +212,7 @@ publish_manifests() {
 win-x64|-windows-x64.zip
 win-x64-install|-Install.exe
 win-x64-msi|-windows-x64.msi
+win-x86|-windows-x86.zip
 android-apk|-android.apk
 TARGETS
     if [ "${#artifact_args[@]}" -gt 0 ]; then
@@ -250,6 +251,13 @@ publish() {
 
   shopt -s nullglob
   local files=("$FILES_DIR"/*.apk "$FILES_DIR"/*.zip "$FILES_DIR"/*-Install.exe "$FILES_DIR"/*.msi)
+  # The 32-bit installer reaches a computer through the MSI only: by itself it would run a kernel32.dll laid beside it
+  # (issue #948).
+  local file
+  for file in "${files[@]}"; do
+    [[ "$file" != *-windows-x86-Install.exe ]] ||
+      die "Nothing is put on the release: $(basename "$file") is never released by itself"
+  done
   if [ "${#files[@]}" -eq 0 ]; then
     if [ "$WINDOWS" != true ] && [ "$ANDROID_BUILT" != true ]; then
       echo "::warning::No app to release: the Android app has no signing key"
