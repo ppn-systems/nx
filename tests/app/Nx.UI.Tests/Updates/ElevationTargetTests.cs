@@ -61,6 +61,18 @@ public sealed class ElevationTargetTests
         Assert.Equal(s_locations.SetupInstallerPath, Choose(false, true, s_downloaded, false, false));
     }
 
+    [Fact]
+    public void Choose_KnowsBothSetupFoldersOfASixtyFourBitInstaller()
+    {
+        InstallLocations two = new(
+            BrandInstallProfile.FromCurrentBrand(), "program-files", "local-app-data", "program-files-x86");
+
+        // The MSI is a 32-bit package: its installer is in the other Program Files.
+        Assert.Equal(two.OtherSetupInstallerPath, ElevationTarget.Choose(false, true, s_downloaded, two, path => path == two.OtherSetupInstallerPath));
+        Assert.Equal(two.SetupInstallerPath, ElevationTarget.Choose(false, true, s_downloaded, two, path => path == two.SetupInstallerPath));
+        Assert.Equal(two.InstallerPath, ElevationTarget.Choose(false, true, s_downloaded, two, static _ => true));
+    }
+
     private static string? Choose(bool is32Bit, bool fromTemp, string self, bool installed, bool setup) =>
         ElevationTarget.Choose(is32Bit, fromTemp, self, s_locations, path =>
             string.Equals(path, s_locations.InstallerPath, StringComparison.Ordinal) ? installed

@@ -107,6 +107,7 @@ digest_of() { sha256sum "$1" | cut -d' ' -f1; }
 # Writes SHA256SUMS.txt over every app file the release will hold: those uploaded now and those that stay. The update
 # manifests are left out: they are written after it.
 # $1: the release as `gh release view` gave it, or empty. $2: the file to write. Then the files to upload.
+# The files of the release that are about to be removed (RETIRED, one a line) are left out.
 checksums() {
   local state="$1" target="$2" file name hash
   shift 2
@@ -128,7 +129,8 @@ checksums() {
       fi
     done <<<"$assets"
     while IFS= read -r name; do
-      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [[ "$name" == *-latest.json ]] || [ -n "${lines[$name]:-}" ]; then
+      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [[ "$name" == *-latest.json ]] || [ -n "${lines[$name]:-}" ] ||
+        grep -qxF -- "$name" <<<"$RETIRED"; then
         continue
       fi
       if [ -n "${listed[$name]:-}" ]; then
@@ -169,7 +171,7 @@ app_files() {
   assets="$(jq -r '.assets[].name' <<<"$state")"
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
     app_name="$(app_name_of "$brand")"
-    for ext in -windows-x64.zip -Install.exe -windows-x64.msi -windows-x86.zip -android.apk; do
+    for ext in -windows-x64.zip -windows.msi -windows-x86.zip -android.apk; do
       name="${app_name}-${VERSION}${ext}"
       if [ -f "$target/$name" ] || ! grep -qxF -- "$name" <<<"$assets"; then
         continue
@@ -178,6 +180,22 @@ app_files() {
       expected="$(awk -v name="$name" '$2 == name { print $1 }' "$sums")"
       [ "$(digest_of "$target/$name")" = "$expected" ] ||
         die "$name on release $TAG does not match SHA256SUMS.txt: no update manifest is published"
+    done
+  done
+}
+
+# The names of the release's earlier Windows downloads of this version, for each brand whose one MSI is among the files
+# of this run: that MSI takes their place. Another version is never touched. $1: the release as `gh release view` gave
+# it. Then the files of this run.
+retired_files() {
+  local state="$1" file name suffix
+  shift
+  [ -n "$state" ] || return 0
+  for file in "$@"; do
+    [[ "$file" == *-windows.msi ]] || continue
+    name="$(basename "$file" -windows.msi)"
+    for suffix in -windows-x64.msi -Install.exe; do
+      jq -r '.assets[].name' <<<"$state" | grep -xF -- "${name}${suffix}" || true
     done
   done
 }
@@ -210,8 +228,7 @@ publish_manifests() {
       artifact_args+=(--artifact "${key}=${file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")")
     done <<'TARGETS'
 win-x64|-windows-x64.zip
-win-x64-install|-Install.exe
-win-x64-msi|-windows-x64.msi
+win-msi|-windows.msi
 win-x86|-windows-x86.zip
 android-apk|-android.apk
 TARGETS
@@ -250,13 +267,11 @@ publish() {
     die "Nothing is put on the release: every selected app must have been built, and this failed: ${failed[*]}"
 
   shopt -s nullglob
-  local files=("$FILES_DIR"/*.apk "$FILES_DIR"/*.zip "$FILES_DIR"/*-Install.exe "$FILES_DIR"/*.msi)
-  # The 32-bit installer reaches a computer through the MSI only: by itself it would run a kernel32.dll laid beside it
-  # (issue #948).
+  local files=("$FILES_DIR"/*.apk "$FILES_DIR"/*.zip "$FILES_DIR"/*.msi)
+  # An installer reaches a computer through the MSI only: by itself it would run a library laid beside it (issue #948).
   local file
-  for file in "${files[@]}"; do
-    [[ "$file" != *-windows-x86-Install.exe ]] ||
-      die "Nothing is put on the release: $(basename "$file") is never released by itself"
+  for file in "$FILES_DIR"/*.exe; do
+    die "Nothing is put on the release: $(basename "$file") is never released by itself"
   done
   if [ "${#files[@]}" -eq 0 ]; then
     if [ "$WINDOWS" != true ] && [ "$ANDROID_BUILT" != true ]; then
@@ -273,12 +288,13 @@ publish() {
 
   # "release not found" is the only failure that means there is none: on any other, creating one would be a guess.
   local state=""
-  if ! state="$(gh release view "$TAG" --json isDraft,isPrerelease,assets 2> "$work/view.err")"; then
+  if ! state="$(gh release view "$TAG" --json isDraft,isPrerelease,assets,body 2> "$work/view.err")"; then
     grep -q "release not found" "$work/view.err" || die "Cannot read release $TAG: $(cat "$work/view.err")"
     state=""
   fi
 
   local sums="$work/SHA256SUMS.txt"
+  RETIRED="$(retired_files "$state" "${files[@]}")"
   checksums "$state" "$sums" "${files[@]}"
 
   local flags=(--prerelease=false --latest)
@@ -300,6 +316,16 @@ publish() {
     elif [ "$(jq -r .isPrerelease <<<"$state")" != "$PRERELEASE" ]; then
       gh release edit "$TAG" "${flags[@]}"
     fi
+  fi
+
+  # After the upload, so that there is never a moment without a Windows download.
+  local name
+  while IFS= read -r name; do
+    [ -z "$name" ] || gh release delete-asset "$TAG" "$name" --yes
+  done <<<"$RETIRED"
+  if [ -n "$state" ] && [[ " ${files[*]} " == *-windows.msi\ * ]] &&
+    jq -r '.body // ""' <<<"$state" | grep -q -e '-windows-x64\.msi' -e '-Install\.exe'; then
+    echo "::warning::The text of release $TAG still names a Windows file it no longer offers: name the file that ends in -windows.msi only"
   fi
 
   {

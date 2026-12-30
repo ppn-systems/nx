@@ -12,8 +12,11 @@ namespace Nx.Install.Domain;
 /// </summary>
 public sealed class InstallLocations
 {
-    /// <summary>Initializes the folders of <paramref name="brand"/> under the two given roots.</summary>
-    public InstallLocations(BrandInstallProfile brand, string programFiles, string localAppData)
+    /// <summary>
+    /// Initializes the folders of <paramref name="brand"/> under the given roots. <paramref name="otherProgramFiles"/>
+    /// is the second Program Files of a 64-bit installer, where the MSI places it; a 32-bit one has none.
+    /// </summary>
+    public InstallLocations(BrandInstallProfile brand, string programFiles, string localAppData, string? otherProgramFiles = null)
     {
         ArgumentNullException.ThrowIfNull(brand);
         ArgumentException.ThrowIfNullOrWhiteSpace(programFiles);
@@ -30,6 +33,11 @@ public sealed class InstallLocations
         this.ApplicationPath = Path.Combine(this.InstallDirectory, brand.ExecutableFileName);
         this.InstallerPath = Path.Combine(this.InstallDirectory, brand.InstallerExecutableFileName);
         this.SetupInstallerPath = Path.Combine(this.SetupDirectory, brand.InstallerExecutableFileName);
+        if (!string.IsNullOrWhiteSpace(otherProgramFiles))
+        {
+            this.OtherSetupDirectory = Path.Combine(otherProgramFiles, brand.AssemblyName + " Setup");
+            this.OtherSetupInstallerPath = Path.Combine(this.OtherSetupDirectory, brand.InstallerExecutableFileName);
+        }
     }
 
     /// <summary>The app's folder.</summary>
@@ -37,6 +45,9 @@ public sealed class InstallLocations
 
     /// <summary>The folder of the installer the MSI places. The swap of the app's folder never touches it.</summary>
     public string SetupDirectory { get; }
+
+    /// <summary>The setup folder in the other Program Files, or <see langword="null"/> for a 32-bit installer.</summary>
+    public string? OtherSetupDirectory { get; }
 
     /// <summary>Downloads, extraction and the earlier files while they are replaced. Only administrators write there.</summary>
     public string WorkDirectory { get; }
@@ -62,14 +73,24 @@ public sealed class InstallLocations
     /// <summary>The installer beside the installed app.</summary>
     public string InstallerPath { get; }
 
-    /// <summary>The installer the MSI places.</summary>
+    /// <summary>The installer in <see cref="SetupDirectory"/>.</summary>
     public string SetupInstallerPath { get; }
+
+    /// <summary>The installer in <see cref="OtherSetupDirectory"/>.</summary>
+    public string? OtherSetupInstallerPath { get; }
 
     /// <summary>The folders of this computer, from the known folders of Windows and never from environment variables.</summary>
     public static InstallLocations Current(BrandInstallProfile brand) => new(
         brand,
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.Is64BitProcess ? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) : null);
+
+    /// <summary>Whether <paramref name="path"/> is in the install folder or a setup folder, which only administrators write.</summary>
+    public bool Holds(string? path) =>
+        IsInside(path, this.InstallDirectory)
+        || IsInside(path, this.SetupDirectory)
+        || (this.OtherSetupDirectory is { } other && IsInside(path, other));
 
     /// <summary>Returns <see langword="true"/> when <paramref name="path"/> lies inside <paramref name="directory"/>.</summary>
     public static bool IsInside(string? path, string directory)
