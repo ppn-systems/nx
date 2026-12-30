@@ -246,6 +246,51 @@ public sealed class InstallerRulesTests
         Assert.Contains(machine.Calls, static c => c.StartsWith("launch ", StringComparison.Ordinal) && c.Contains("-terms.txt", StringComparison.Ordinal));
     }
 
+    // The window's own file may be gone after a success, so from then on it asks for the installer beside the app.
+    [Fact]
+    public async Task Window_AsksForTheInstallerBesideTheAppOnlyAfterASuccess()
+    {
+        using InstallerMachine machine = new();
+        List<bool> asked = [];
+        bool fail = true;
+        SetupActions actions = new(
+            machine.Brand,
+            machine.Locations,
+            new CachingReleaseCatalog(machine),
+            machine,
+            machine,
+            new UserCleanup(machine.Brand, machine.Locations, machine, machine, machine, machine, selfPath: null),
+            (arguments, afterSuccess) =>
+            {
+                asked.Add(afterSuccess);
+                InstallCommand served = InstallCommand.Parse(arguments.Split(' '));
+                served = served with { PipeName = served.PipeName!.Trim('"') };
+                return new ServedWorker(Task.Run(() => WorkerChannel.ServeAsync(
+                    served,
+                    (_, _, _) => fail ? throw new InstallFailedException(InstallFailure.Network) : Task.CompletedTask,
+                    static () => false)));
+            },
+            static (_, _, _) => -1);
+        InstallCommand install = new(InstallOperation.Install);
+        Task Run() => actions.RunAsync(install, deleteData: false, new Progress<InstallProgress>(), CancellationToken.None);
+
+        _ = await Assert.ThrowsAsync<InstallFailedException>(Run).ConfigureAwait(true);
+        fail = false;
+        await Run().ConfigureAwait(true);
+        await Run().ConfigureAwait(true);
+
+        Assert.Equal([false, false, true], asked);
+    }
+
+    private sealed class ServedWorker(Task<int> exit) : IWorkerProcess
+    {
+        public Task<int> WaitForExitAsync() => exit;
+
+        public void Dispose()
+        {
+        }
+    }
+
     [Fact]
     public void Restore_MakesTheFolderWhatItWas_AndKeepsTheCopy()
     {

@@ -174,6 +174,9 @@ if (-not ($extList -match 'WixToolset\.UI\.wixext')) {
 }
 
 $wxsPath = Join-Path $repoRoot "installer\msi\Package.wxs"
+# An MSI of an earlier run at this path must not stand in for this one.
+if (Test-Path $OutputMsi) { Remove-Item $OutputMsi -Force }
+
 try {
     wix build $wxsPath -arch x86 `
         -ext WixToolset.UI.wixext `
@@ -193,6 +196,7 @@ try {
         -d DialogBitmapPath="$dialogBitmapPath" `
         -d BannerBitmapPath="$bannerBitmapPath" `
         -o $OutputMsi
+    if ($LASTEXITCODE -ne 0) { throw "wix build ended with $LASTEXITCODE" }
 } finally {
     Remove-Item $licenseRtfPath, $dialogBitmapPath, $bannerBitmapPath -Force -ErrorAction SilentlyContinue
 }
