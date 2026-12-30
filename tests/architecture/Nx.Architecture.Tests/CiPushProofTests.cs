@@ -374,6 +374,24 @@ public sealed class CiPushProofTests : IDisposable
         AssertRuns(flags, log, second is null ? [first] : [first, second]);
     }
 
+    /// <summary>A pull request that also changes code of one side ran the tests of that side only.</summary>
+    [Theory]
+    [InlineData(".github/workflows/deploy.yml")]
+    [InlineData(".github/workflows/deploy-admin.yml")]
+    public async Task AProvenCommitThatChangesADeployWorkflowRunsTheDeployTests(string workflow)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        _ = this.Proves(await this.AfterGreenRunAsync("ui/A.cs", workflow).ConfigureAwait(true), 7);
+
+        (Dictionary<string, string> flags, string log) = await this.PushAsync().ConfigureAwait(true);
+
+        AssertRuns(flags, log, "server");
+    }
+
     /// <summary>A file of docs/ that a project embeds is code, whose pull request has to prove it.</summary>
     [Fact]
     public async Task AnEmbeddedFileOfTheDocumentationNeedsAProof()
@@ -417,17 +435,22 @@ public sealed class CiPushProofTests : IDisposable
 
     private static string Json(object value) => JsonSerializer.Serialize(value);
 
-    /// <summary>A repository with a green push run at its first commit, and one commit after it that changes a file.</summary>
-    private async Task<string> AfterGreenRunAsync(string path)
+    /// <summary>A repository with a green push run at its first commit, and one commit after it that changes files.</summary>
+    private async Task<string> AfterGreenRunAsync(params string[] paths)
     {
         _ = await this.ShellAsync($"git init -q -b master . && {Git} commit -q --allow-empty -m base").ConfigureAwait(true);
         _masterRuns.Add(Run(1, await this.HeadAsync("HEAD").ConfigureAwait(true), "push", "success"));
-        return await this.CommitAsync(path).ConfigureAwait(true);
+        return await this.CommitAsync(paths).ConfigureAwait(true);
     }
 
-    private async Task<string> CommitAsync(string path)
+    private async Task<string> CommitAsync(params string[] paths)
     {
-        _ = await this.ShellAsync($"mkdir -p \"$(dirname '{path}')\" && echo x >> '{path}' && git add -- '{path}' && {Git} commit -q -m change").ConfigureAwait(true);
+        foreach (string path in paths)
+        {
+            _ = await this.ShellAsync($"mkdir -p \"$(dirname '{path}')\" && echo x >> '{path}' && git add -- '{path}'").ConfigureAwait(true);
+        }
+
+        _ = await this.ShellAsync($"{Git} commit -q -m change").ConfigureAwait(true);
         return await this.HeadAsync("HEAD").ConfigureAwait(true);
     }
 

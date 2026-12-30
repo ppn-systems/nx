@@ -129,7 +129,7 @@ jobs:
                 *) all "no proof: run everything" ;;
               esac
               server=false
-              # The deploy script tests read the deploy workflows, which no pull request tests.
+              # The deploy script tests read the deploy workflows, which no rule of a pull request's flags covers.
               case "$proof" in *$'\ndeploy_workflows=true') server=true ;; esac
               files=$(cat "$changed")
               [ -n "$files" ] || all "no changed files since the base: run everything"

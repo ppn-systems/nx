@@ -4,7 +4,6 @@
 """Says whether a push to master has to run the tests, or whether its pull requests already did.
 
 Usage: python3 -I scripts/ci-proof.py --ignore <regex> --linked <regex> --changed <file>
-       python3 -I scripts/ci-proof.py --ignore <regex> --linked <regex> --commits <sha> ...
 
 The base of a push is the head of the newest finished, not cancelled run of ci.yml on master (push, schedule or by
 hand). That run has to be green, and every commit after it documentation (only files that run no test) or proven: the
@@ -12,9 +11,9 @@ tree of the commit is the tree of a merged pull request's head, which held the c
 green. GitHub's records of the pull request and of the run are asked, never anything a run wrote itself.
 
 Prints "mode=all", "mode=documentation" or "mode=proven" (what the pushed commit is) and "deploy_workflows=true" or
-"false" (a documentation commit changed a deploy workflow) on stdout, writes the files changed since the base to
+"false" (a commit since the base changed a deploy workflow) on stdout, writes the files changed since the base to
 --changed, and says for every commit after the base what proves it on stderr. Whatever cannot be read gives
-"mode=all". With --commits it only says that for the given commits, on stdout.
+"mode=all".
 
 The environment gives GITHUB_REPOSITORY and, for gh, GH_TOKEN. No title, branch name or other text of a pull request
 is printed, and none reaches a shell.
@@ -183,7 +182,8 @@ def push(github, ignore, linked, changed):
         kinds[sha] = kind
         of_commit = changed_by(sha)
         files += of_commit
-        deploy = deploy or (kind == "documentation" and any(f in DEPLOY_WORKFLOWS for f in of_commit))
+        # Also of a proven commit: a pull request runs the tests of the sides it changes, and a workflow is neither.
+        deploy = deploy or any(f in DEPLOY_WORKFLOWS for f in of_commit)
 
     if "unproven" in kinds.values():
         raise Unproven("a commit after the base is not proven")
@@ -199,17 +199,9 @@ def main():
     arguments = argparse.ArgumentParser()
     arguments.add_argument("--ignore", required=True)
     arguments.add_argument("--linked", required=True)
-    target = arguments.add_mutually_exclusive_group(required=True)
-    target.add_argument("--changed")
-    target.add_argument("--commits", nargs="+")
+    arguments.add_argument("--changed", required=True)
     options = arguments.parse_args()
     ignore, linked = re.compile(options.ignore), re.compile(options.linked)
-
-    if options.commits:
-        github = GitHub(os.environ["GITHUB_REPOSITORY"], 0)
-        for sha in options.commits:
-            print(judge(github, git("rev-parse", sha).strip(), ignore, linked)[1], flush=True)
-        return
 
     try:
         github = GitHub(os.environ["GITHUB_REPOSITORY"], int(os.environ.get("NX_PROOF_WAIT_SECONDS", "60")))
