@@ -814,29 +814,34 @@ try {
     Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.3.zip') '1.0.3'
     Test-OneFolder $installDir $entry 'the next update of such a computer'
 
-    # The installer opens the app through the shell, from a launcher that stands in the Windows directory. The app itself
-    # still starts in its own folder. Here the app is one that stays: cmd.exe.
-    $null = Publish-Release '1.0.4' -App 'cmd.exe'
-    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.4.zip') '1.0.4'
-    Wait-Until { @(Get-Process Nx -ErrorAction SilentlyContinue | Where-Object Path -EQ $app).Count -gt 0 } 'the app the update opens' 30
-    $opened = @(Get-Process Nx | Where-Object Path -EQ $app)
-    $current = @($opened | ForEach-Object { [Setup.Holders]::CurrentDirectory($_.Handle).TrimEnd('\') })
-    $opened | Stop-Process -Force
-    $opened | Wait-Process
-    Assert-That (@($current | Where-Object { $_ -ne $installDir }).Count -eq 0) "the app the update opens starts in its own folder ($($current -join ', '))"
-    # The same from a launcher that stands in either folder: what the launcher's directory was before gives the app nothing else.
-    $probe = Join-Path $work 'probe'
-    $null = New-Item -ItemType Directory -Path $probe -Force
-    Copy-Item "$env:SystemRoot\System32\cmd.exe" (Join-Path $probe 'probe-app.exe') -Force
-    foreach ($from in $probe, $env:SystemRoot) {
-        Start-Process explorer.exe -ArgumentList "`"$probe\probe-app.exe`"" -WorkingDirectory $from
-        Wait-Until { @(Get-Process probe-app -ErrorAction SilentlyContinue).Count -gt 0 } 'the program the shell opens' 30
-        $opened = @(Get-Process probe-app)
+    # The installer opens the app through the shell, from a launcher that stands in the Windows directory; before, it
+    # stood in the app's folder. First what each of the two gives the program it opens, here cmd.exe, which stays.
+    function Get-CurrentDirectoryOf {
+        param([string]$Name, [string]$Path)
+        Wait-Until { @(Get-Process $Name -ErrorAction SilentlyContinue | Where-Object Path -EQ $Path).Count -gt 0 } "$Path to run" 30
+        $opened = @(Get-Process $Name | Where-Object Path -EQ $Path)
         $current = @($opened | ForEach-Object { [Setup.Holders]::CurrentDirectory($_.Handle).TrimEnd('\') })
         $opened | Stop-Process -Force
         $opened | Wait-Process
-        Assert-That (@($current | Where-Object { $_ -ne $probe }).Count -eq 0) "opened by a launcher in $from, a program starts in its own folder ($($current -join ', '))"
+        return ($current | Sort-Object -Unique) -join ', '
     }
+    $probe = Join-Path $work 'probe'
+    $null = New-Item -ItemType Directory -Path $probe -Force
+    $probeApp = Join-Path $probe 'probe-app.exe'
+    Copy-Item "$env:SystemRoot\System32\cmd.exe" $probeApp -Force
+    $given = foreach ($from in $probe, $env:SystemRoot) {
+        Start-Process explorer.exe -ArgumentList "`"$probeApp`"" -WorkingDirectory $from
+        $current = Get-CurrentDirectoryOf 'probe-app' $probeApp
+        Write-Host "opened by a launcher in ${from}, a program has $current as its current directory"
+        $current
+    }
+    Assert-That ($given[0] -eq $given[1]) "where the launcher stands does not change what the program gets ($($given -join ' and '))"
+
+    # Then the installed app, opened by the installer after an update.
+    $null = Publish-Release '1.0.4' -App 'cmd.exe'
+    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.4.zip') '1.0.4'
+    $current = Get-CurrentDirectoryOf 'Nx' $app
+    Assert-That ($current -eq $given[0]) "the app the update opens has the same current directory as before: $current"
 
     # ---- Silent uninstall -----------------------------------------------------------------------------------------------
 
