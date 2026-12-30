@@ -100,7 +100,14 @@
                     <nav class="strip" aria-label="@L[shown.LabelKey]">
                         @foreach (NavItem item in shown.Pages)
                         {
-                            <a href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">@L[item.LabelKey]</a>
+                            <a href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">
+                                @L[item.LabelKey]
+                                @* Without a rail the count of accounts that need a sign-in sits on their page. *@
+                                @if (areas.Length == 1 && item.Href == "channels" && Channels.AttentionCount > 0)
+                                {
+                                    <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
+                                }
+                            </a>
                         }
                     </nav>
                 }
