@@ -20,6 +20,20 @@ internal static partial class DataSubjectSql
         """;
 
     // $3 now. permission_epoch only moves on the first scrub so a re-run changes nothing.
+    // The staff record stays with the employer and loses its link ($2 member, $3 now). Once the leaving date is set, the
+    // phone and the emergency contact go too.
+    internal const string UnlinkStaffRecord = """
+        UPDATE staff_record
+        SET member_id = NULL,
+            phone = CASE WHEN leaving_date IS NULL THEN phone ELSE '' END,
+            emergency_name = CASE WHEN leaving_date IS NULL THEN emergency_name ELSE '' END,
+            emergency_relation = CASE WHEN leaving_date IS NULL THEN emergency_relation ELSE '' END,
+            emergency_phone = CASE WHEN leaving_date IS NULL THEN emergency_phone ELSE '' END,
+            version = version + 1,
+            updated_at = $3
+        WHERE organization_id = $1 AND member_id = $2;
+        """;
+
     internal const string ScrubMember = $"""
         UPDATE member
         SET display_name = '',

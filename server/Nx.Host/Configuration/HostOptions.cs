@@ -77,6 +77,9 @@ internal sealed class HostOptions
     /// <summary>Base64 of the 32-byte master key protecting stored Facebook Page tokens (<c>NX_PAGE_TOKEN_KEY</c>); never logged.</summary>
     public string? PageTokenKey { get; init; }
 
+    /// <summary>Base64 of the 32-byte master key protecting the values of staff records (<c>NX_STAFF_RECORD_KEY</c>); never logged.</summary>
+    public string? StaffRecordKey { get; init; }
+
     /// <summary>Base64 of the 32-byte master key protecting egress proxy credentials (<c>NX_CHANNEL_PROXY_KEY</c>); never logged.</summary>
     public string? ChannelProxyKey { get; init; }
 
@@ -163,6 +166,7 @@ internal sealed class HostOptions
             StorageCeilingBytes = ParseStorageCeiling(ReadOptional(StorageCeilingVariable)),
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             ChannelProxyKey = ReadOptional("NX_CHANNEL_PROXY_KEY"),
+            StaffRecordKey = ReadOptional("NX_STAFF_RECORD_KEY"),
             ServerCountry = ReadOptional("NX_SERVER_COUNTRY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),

@@ -66,6 +66,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
+| `NX_STAFF_RECORD_KEY` | Secret | Optional (cần để nhập và xem số CCCD/hộ chiếu, mã số thuế, số tài khoản, lương trong hồ sơ nhân viên) | host | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác mọi khóa khác; mất hoặc đổi khóa thì các giá trị đã lưu không đọc được (xem `restore.md`) | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -169,6 +170,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
 | `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
+| `NX_STAFF_RECORD_KEY` | Secret | Optional (cần để nhập và xem số CCCD/hộ chiếu, mã số thuế, số tài khoản, lương trong hồ sơ nhân viên) | host | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác mọi khóa khác; mất hoặc đổi khóa thì các giá trị đã lưu không đọc được (xem `restore.md`) | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -198,6 +200,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 
 - **Tải media (ảnh, video, tệp) vẫn đi thẳng từ server**, không qua proxy.
 - `NX_CHANNEL_PROXY_KEY` mã hóa user và mật khẩu proxy. Không có khóa, proxy không cần mật khẩu vẫn dùng được, còn việc lưu proxy có mật khẩu bị từ chối. Khóa thiếu hoặc sai định dạng chỉ ghi log, tiến trình vẫn khởi động.
+- `NX_STAFF_RECORD_KEY` mã hóa bốn giá trị được bảo vệ của hồ sơ nhân viên. Chỉ `host` giữ khóa này. Không có khóa, hồ sơ vẫn dùng được nhưng không nhập và không xem được bốn giá trị đó. Khóa sai định dạng hoặc trùng khóa khác chỉ ghi log, tiến trình vẫn khởi động.
 - Sao lưu khóa cùng các secret khác. Mất hoặc đổi khóa thì phải nhập lại mật khẩu của từng proxy.
 
 ### Variables
