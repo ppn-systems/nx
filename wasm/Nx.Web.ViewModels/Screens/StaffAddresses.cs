@@ -14,6 +14,15 @@ public static class StaffAddresses
     /// <summary>The tab of the work section.</summary>
     public const string WorkTab = "work";
 
+    /// <summary>The tab of contracts and annexes.</summary>
+    public const string ContractsTab = "contracts";
+
+    /// <summary>The tab of pay and insurance.</summary>
+    public const string PayTab = "pay";
+
+    /// <summary>The tab of training, discipline, accidents, the figures of each year and leaving.</summary>
+    public const string HistoryTab = "history";
+
     /// <summary>The tab of the account and its devices.</summary>
     public const string SignInTab = "sign-in";
 

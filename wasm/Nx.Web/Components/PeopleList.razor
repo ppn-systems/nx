@@ -51,6 +51,10 @@
         </select>
     </div>
     <label class="check">
+        <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
+        <span>@L["Staff_Filter_RetentionOver"]</span>
+    </label>
+    <label class="check">
         <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
         <span>@L["Staff_Filter_Missing"]</span>
     </label>
@@ -62,6 +66,8 @@
         </label>
     }
 </div>
+
+<StaffRetentionLine Retention="Retention" Can="Session.Can" />
 
 @if (!Admin)
 {
@@ -199,6 +205,8 @@
 @code {
     [Parameter, EditorRequired] public PeopleListScreen People { get; set; } = default!;
 
+    [Parameter, EditorRequired] public StaffRetention Retention { get; set; } = default!;
+
     /// <summary>The accounts, for the actions of a row; loaded only for who administers them.</summary>
     [Parameter, EditorRequired] public MembersScreen Accounts { get; set; } = default!;
 
@@ -228,7 +236,9 @@
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChanged;
+        Task term = Retention.LoadAsync();
         await People.ShowAsync(StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)));
+        await term;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -246,7 +256,8 @@
     {
         if (Enum.TryParse(e.Value?.ToString(), out StaffEmploymentFilter work))
         {
-            Choose(People.Filter with { Employment = work });
+            // Whoever works here has no term that is over.
+            Choose(People.Filter with { Employment = work, RetentionOver = work != StaffEmploymentFilter.Working && People.Filter.RetentionOver });
         }
     }
 
@@ -265,6 +276,14 @@
             Choose(People.Filter with { SignIn = signIn });
         }
     }
+
+    // Somebody whose term is over has left, so choosing it also shows who has left.
+    private void ChooseRetention(bool over)
+        => Choose(People.Filter with
+        {
+            RetentionOver = over,
+            Employment = over && People.Filter.Employment == StaffEmploymentFilter.Working ? StaffEmploymentFilter.All : People.Filter.Employment,
+        });
 
     // The address holds the filters: choosing one navigates, and the location change applies it.
     private void Choose(StaffListFilter filter) => Nav.NavigateTo("members" + filter.ToQueryString());

@@ -229,6 +229,7 @@ public sealed class PeopleListScreen
             this.Filter.Employment,
             this.Filter.MissingOnly,
             this.Filter.ExpiringDays,
+            this.Filter.RetentionOver && this.Filter.Employment != StaffEmploymentFilter.Working,
             SignIn: this.SignIn,
             After: after);
 

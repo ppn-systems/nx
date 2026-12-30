@@ -10,10 +10,10 @@ namespace Nx.Web.Components;
 /// <summary>Names the data the server says is missing from a record, and the tab that holds each, where one does.</summary>
 public static class StaffMissing
 {
-    /// <summary>One missing item; <paramref name="Tab"/> is null while no tab holds it.</summary>
-    public readonly record struct Item(string LabelKey, string? Tab);
+    /// <summary>One missing item and the tab that holds it.</summary>
+    public readonly record struct Item(string LabelKey, string Tab);
 
-    private static readonly (StaffMissingFields Field, string LabelKey, string? Tab)[] s_fields =
+    private static readonly (StaffMissingFields Field, string LabelKey, string Tab)[] s_fields =
     [
         (StaffMissingFields.Gender, "Staff_Gender", StaffAddresses.PersonalTab),
         (StaffMissingFields.BirthDate, "Staff_BirthDate", StaffAddresses.PersonalTab),
@@ -22,17 +22,17 @@ public static class StaffMissing
         (StaffMissingFields.Qualification, "Staff_Qualification", StaffAddresses.WorkTab),
         (StaffMissingFields.Position, "Staff_Position", StaffAddresses.WorkTab),
         (StaffMissingFields.StartDate, "Staff_StartDate", StaffAddresses.WorkTab),
-        (StaffMissingFields.IdNumber, "Staff_Missing_IdNumber", null),
-        (StaffMissingFields.Contract, "Staff_Missing_Contract", null),
-        (StaffMissingFields.SocialInsurance, "Staff_Missing_SocialInsurance", null),
-        (StaffMissingFields.Salary, "Staff_Missing_Salary", null),
+        (StaffMissingFields.IdNumber, "Staff_Missing_IdNumber", StaffAddresses.PersonalTab),
+        (StaffMissingFields.Contract, "Staff_Missing_Contract", StaffAddresses.ContractsTab),
+        (StaffMissingFields.SocialInsurance, "Staff_Missing_SocialInsurance", StaffAddresses.PayTab),
+        (StaffMissingFields.Salary, "Staff_Missing_Salary", StaffAddresses.PayTab),
     ];
 
     /// <summary>Returns the items of <paramref name="missing"/>.</summary>
     public static List<Item> Items(StaffMissingFields missing)
     {
         List<Item> items = [];
-        foreach ((StaffMissingFields field, string labelKey, string? tab) in s_fields)
+        foreach ((StaffMissingFields field, string labelKey, string tab) in s_fields)
         {
             if ((missing & field) != 0)
             {

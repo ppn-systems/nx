@@ -1,6 +1,7 @@
 @inherits ReconnectingPage
 @inject NavigationManager Nav
 @inject IJSRuntime Js
+@inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using Microsoft.JSInterop
@@ -69,14 +70,7 @@
                     <span>@L["Staff_MissingData"]</span>
                     @foreach (StaffMissing.Item item in StaffMissing.Items(record.Missing))
                     {
-                        @if (item.Tab is null)
-                        {
-                            <span>@L[item.LabelKey]</span>
-                        }
-                        else
-                        {
-                            <a href="@TabAddress(item.Tab)">@L[item.LabelKey]</a>
-                        }
+                        <a href="@TabAddress(item.Tab)">@L[item.LabelKey]</a>
                     }
                 </div>
             }
@@ -89,6 +83,10 @@
             </div>
 
             <DynamicComponent @key="Current.Id" Type="Current.Component" Parameters="TabParameters" />
+            @if (Current.Key == StaffAddresses.PersonalTab)
+            {
+                <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
+            }
 
             @if (_screen.IsConfirmingUnlink)
             {
@@ -114,6 +112,8 @@
     private PersonMerge? _merge;
     private (Guid Record, Guid Account) _shown;
     private bool _gone;
+    private string? _tab;
+    private DotNetObjectReference<PersonPage>? _visibility;
 
     private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
 
@@ -135,7 +135,22 @@
 
     protected override string BusyKey => "staff-record";
 
-    protected override bool HasUnfinishedWork => _screen?.IsEditing == true || _screen?.IsBusy == true || _merge?.IsOpen == true;
+    protected override bool HasUnfinishedWork => _screen?.IsEditing == true || _screen?.IsAsking == true || _screen?.IsBusy == true || _merge?.IsOpen == true;
+
+    /// <summary>Called by the browser when its tab is hidden: an opened value goes.</summary>
+    [JSInvokable]
+    public void OnHidden() => _screen?.Hide();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _visibility = DotNetObjectReference.Create(this);
+            await Js.InvokeVoidAsync("nxVisibility.subscribe", _visibility);
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
 
     private string TabAddress(string tab) => AccountId != Guid.Empty
         ? StaffAddresses.Account(AccountId, tab, ListQuery)
@@ -152,6 +167,13 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        // Another tab of the page: an opened value goes.
+        if (_tab != TabKey)
+        {
+            _tab = TabKey;
+            _screen!.Hide();
+        }
+
         if (_shown == (RecordId, AccountId))
         {
             return;
@@ -219,8 +241,14 @@
     }
 
     // Without the right nothing stays in memory, and nothing is asked for.
-    private void OnAccessChanged() => _ = InvokeAsync(() =>
+    private void OnAccessChanged() => _ = InvokeAsync(async () =>
     {
+        // Without a connection an opened value goes at once.
+        if (Session.IsOffline)
+        {
+            _screen?.Hide();
+        }
+
         if (!Reads)
         {
             _screen?.Forget();
@@ -233,7 +261,18 @@
         }
 
         StateHasChanged();
+        if (_screen is not null)
+        {
+            await _screen.LoadRetentionAsync();
+        }
     });
+
+    private void BackToList()
+    {
+        _gone = true;
+        Toasts.Show("Toast_PersonDetailsDeleted");
+        Nav.NavigateTo("members" + ListQuery, replace: true);
+    }
 
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
@@ -265,6 +304,13 @@
             _gone = true;
             Session.Changed -= OnAccessChanged;
             _merge?.Close();
+            if (_visibility is not null)
+            {
+                _ = Js.InvokeVoidAsync("nxVisibility.unsubscribe").AsTask();
+                _visibility.Dispose();
+                _visibility = null;
+            }
+
             if (_screen is not null)
             {
                 _screen.Changed -= OnScreenChanged;

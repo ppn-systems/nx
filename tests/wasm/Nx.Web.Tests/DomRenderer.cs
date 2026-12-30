@@ -48,6 +48,7 @@ internal sealed class DomRenderer : Renderer
 {
     private Exception? _failure;
     private int _root;
+    private IComponent? _page;
 
     public DomRenderer(IServiceProvider services, IJSRuntime js)
         : base(services, NullLoggerFactory.Instance)
@@ -59,7 +60,8 @@ internal sealed class DomRenderer : Renderer
         where TPage : IComponent
         => this.Dispatcher.InvokeAsync(async () =>
         {
-            this._root = this.AssignRootComponentId(this.InstantiateComponent(typeof(TPage)));
+            this._page = this.InstantiateComponent(typeof(TPage));
+            this._root = this.AssignRootComponentId(this._page);
             await this.RenderRootComponentAsync(
                 this._root, parameters is null ? ParameterView.Empty : ParameterView.FromDictionary(parameters)).ConfigureAwait(true);
             this.ThrowIfFailed();
@@ -97,7 +99,7 @@ internal sealed class DomRenderer : Renderer
     /// <summary>The first component of a type on the page, to hand it what only a browser's script would.</summary>
     public async Task<TComponent?> ComponentAsync<TComponent>()
         where TComponent : class, IComponent
-        => await this.Dispatcher.InvokeAsync(() => this.Component<TComponent>(this._root)).ConfigureAwait(false);
+        => await this.Dispatcher.InvokeAsync(() => this._page as TComponent ?? this.Component<TComponent>(this._root)).ConfigureAwait(false);
 
     public Task ClickAsync(DomNode node) => this.RaiseAsync(node, "onclick", new MouseEventArgs());
 

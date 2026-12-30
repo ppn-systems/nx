@@ -1,0 +1,84 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@if (Screen.Record is { } record)
+{
+    <section class="card stack">
+        <h2>@L["Staff_Contracts"]</h2>
+        <div class="table-wrap">
+            <table class="grid" id="staff-contracts">
+                <thead>
+                    <tr>
+                        <th>@L["Staff_Contract"]</th>
+                        <th>@L["Staff_ContractNumber"]</th>
+                        <th>@L["Staff_SigningDate"]</th>
+                        <th>@L["Staff_ContractExpiry"]</th>
+                        @if (Screen.CanManage)
+                        {
+                            <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (StaffContract row in Ordered(record))
+                    {
+                        bool annex = row.ContractRowId != Guid.Empty;
+                        <tr @key="row.RowId">
+                            <td class="cell-name">@(annex ? L["Staff_Annex"].Value : TypeName(row.Type))</td>
+                            <td data-label="@L["Staff_ContractNumber"]">@row.Number</td>
+                            <td class="cell-date" data-label="@L["Staff_SigningDate"]">@StaffDates.Show(row.SigningDate)</td>
+                            <td class="cell-date" data-label="@L["Staff_ContractExpiry"]">@StaffDates.Show(row.Expiry)</td>
+                            @if (Screen.CanManage)
+                            {
+                                <td class="actions">
+                                    <ActionMenu Id="@("contract-menu-" + row.RowId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, StaffDates.Show(row.SigningDate))">
+                                        <button type="button" class="menu__item act-row-edit" @onclick="() => Screen.EditContract(row.RowId)">@L["Common_Edit"]</button>
+                                        @if (!annex)
+                                        {
+                                            <button type="button" class="menu__item act-annex-add" disabled="@Full(record)" @onclick="() => Screen.AddAnnex(row.RowId)">@L["Staff_Annex_Add"]</button>
+                                        }
+                                        <button type="button" class="menu__item menu__item--danger act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Contract, row.RowId)">@L["Common_Delete"]</button>
+                                    </ActionMenu>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ListState IsEmpty="record.Contracts.Count == 0" EmptyText="@L["Staff_Contracts_Empty"]" />
+        </div>
+        @if (Screen.CanManage)
+        {
+            @if (Full(record))
+            {
+                <p class="field__help">@L["Staff_Limit_Contracts"]</p>
+            }
+            <div class="cluster">
+                <button id="staff-contract-add" type="button" class="btn btn--secondary" disabled="@Full(record)" @onclick="() => Screen.EditContract()">@L["Staff_Contract_Add"]</button>
+            </div>
+        }
+    </section>
+    <StaffRowDialog Screen="Screen" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private static bool Full(StaffRecordSnapshot record) => record.Contracts.Count >= StaffLimits.MaxContracts;
+
+    // By the date of signing, the newest contract first, each followed by its annexes.
+    private static IEnumerable<StaffContract> Ordered(StaffRecordSnapshot record)
+        => record.Contracts.Where(static r => r.ContractRowId == Guid.Empty)
+            .OrderByDescending(static r => r.SigningDate)
+            .SelectMany(c => record.Contracts.Where(a => a.ContractRowId == c.RowId).OrderBy(static a => a.SigningDate).Prepend(c));
+
+    private string TypeName(StaffContractType type) => type switch
+    {
+        StaffContractType.Indefinite => L["Staff_ContractType_Indefinite"].Value,
+        StaffContractType.FixedTerm => L["Staff_ContractType_FixedTerm"].Value,
+        StaffContractType.Probation => L["Staff_ContractType_Probation"].Value,
+        StaffContractType.Other => L["Staff_ContractType_Other"].Value,
+        _ => L["Staff_NotEntered"].Value,
+    };
+}

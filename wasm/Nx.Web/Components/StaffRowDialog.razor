@@ -1,0 +1,181 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@* The dialog that adds or corrects a row, and the question before one is deleted. *@
+
+@if (Screen.Row is { } row && Screen.Record is { } record)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="sr-title" autocomplete="off" @onsubmit="() => Screen.SaveRowAsync()" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="sr-title">@L[Title(row)]</h2></div>
+            <div class="dialog__body">
+                @if (row is StaffContractForm contract)
+                {
+                    @if (!contract.IsAnnex)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="sr-type">@L["Staff_ContractType"]</label>
+                            <select id="sr-type" value="@contract.Type" @onchange="e => contract.Type = Parse<StaffContractType>(e)">
+                                <option value="">@L["Staff_ChooseOne"]</option>
+                                <option value="@StaffContractType.Indefinite">@L["Staff_ContractType_Indefinite"]</option>
+                                <option value="@StaffContractType.FixedTerm">@L["Staff_ContractType_FixedTerm"]</option>
+                                <option value="@StaffContractType.Probation">@L["Staff_ContractType_Probation"]</option>
+                                <option value="@StaffContractType.Other">@L["Staff_ContractType_Other"]</option>
+                            </select>
+                            <StaffPresent Present="@(contract.Present is { Type: var type } ? ContractType(type) : null)" Typed="@(contract.Type is { } typed ? ContractType(typed) : string.Empty)" />
+                        </div>
+                    }
+                    <div class="field">
+                        <label class="field__label" for="sr-number">@L["Staff_ContractNumber"]</label>
+                        <input id="sr-number" type="text" maxlength="@StaffLimits.MaxCode" value="@contract.Number" @oninput="e => contract.Number = Text(e)" />
+                        <StaffPresent Present="@contract.Present?.Number" Typed="@contract.Number" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="sr-signed">@L["Staff_SigningDate"]</label>
+                        <input id="sr-signed" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.SigningDate)" @onchange="e => contract.SigningDate = Date(e)" />
+                        <StaffPresent Present="@(contract.Present is null ? null : StaffDates.Show(contract.Present.SigningDate))" Typed="@StaffDates.Show(contract.SigningDate)" />
+                    </div>
+                    @if (!contract.IsAnnex)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="sr-expiry">@L["Staff_ContractExpiry"]</label>
+                            <input id="sr-expiry" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.Expiry)" @onchange="e => contract.Expiry = Date(e)" />
+                            <StaffPresent Present="@(contract.Present is null ? null : StaffDates.Show(contract.Present.Expiry))" Typed="@StaffDates.Show(contract.Expiry)" />
+                        </div>
+                    }
+                }
+                else if (row is StaffPayForm pay)
+                {
+                    <div class="field">
+                        <label class="field__label" for="sr-effective">@L["Staff_EffectiveDate"]</label>
+                        <input id="sr-effective" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(pay.EffectiveDate)" @onchange="e => pay.EffectiveDate = Date(e)" />
+                        <StaffPresent Present="@(pay.Present is null ? null : StaffDates.Show(pay.Present.EffectiveDate))" Typed="@StaffDates.Show(pay.EffectiveDate)" />
+                    </div>
+                    @if (record.Protection == StaffProtectionState.Available)
+                    {
+                        <StaffSecretInput Id="sr-salary" Label="@L["Staff_Salary"]" Secret="pay.Salary" MaxLength="24" InputMode="numeric" />
+                    }
+                    else
+                    {
+                        <StaffProtectionNote State="record.Protection" />
+                    }
+                    <div class="field">
+                        <label class="field__label" for="sr-grade">@L["Staff_PayGrade"]</label>
+                        <input id="sr-grade" type="text" maxlength="@StaffLimits.MaxText" value="@pay.PayGrade" @oninput="e => pay.PayGrade = Text(e)" />
+                        <StaffPresent Present="@pay.Present?.PayGrade" Typed="@pay.PayGrade" />
+                    </div>
+                }
+                else if (row is StaffEventForm happened)
+                {
+                    <div class="field">
+                        <label class="field__label" for="sr-kind">@L["Staff_EventKind"]</label>
+                        <select id="sr-kind" value="@happened.Kind" @onchange="e => happened.Kind = Parse<StaffEventKind>(e)">
+                            <option value="">@L["Staff_ChooseOne"]</option>
+                            <option value="@StaffEventKind.Training">@L["Staff_EventKind_Training"]</option>
+                            <option value="@StaffEventKind.Discipline">@L["Staff_EventKind_Discipline"]</option>
+                            <option value="@StaffEventKind.Accident">@L["Staff_EventKind_Accident"]</option>
+                            <option value="@StaffEventKind.OccupationalDisease">@L["Staff_EventKind_OccupationalDisease"]</option>
+                        </select>
+                        <StaffPresent Present="@(happened.Present is { Kind: var kind } ? EventKind(kind) : null)" Typed="@(happened.Kind is { } chosen ? EventKind(chosen) : string.Empty)" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="sr-date">@L["Staff_EventDate"]</label>
+                        <input id="sr-date" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(happened.Date)" @onchange="e => happened.Date = Date(e)" />
+                        <StaffPresent Present="@(happened.Present is null ? null : StaffDates.Show(happened.Present.Date))" Typed="@StaffDates.Show(happened.Date)" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="sr-text">@L["Staff_EventText"]</label>
+                        <textarea id="sr-text" rows="4" maxlength="@StaffLimits.MaxLongText" value="@happened.Text" @oninput="e => happened.Text = Text(e)"></textarea>
+                        <StaffPresent Present="@happened.Present?.Text" Typed="@happened.Text" />
+                    </div>
+                }
+                else if (row is StaffYearForm year)
+                {
+                    <div class="field">
+                        <label class="field__label" for="sr-year">@L["Staff_Year"]</label>
+                        <input id="sr-year" type="text" inputmode="numeric" maxlength="4" value="@year.Year" @oninput="e => year.Year = Text(e)" />
+                        <StaffPresent Present="@year.Present?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)" Typed="@year.Year" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="sr-days">@L["Staff_DaysOff"]</label>
+                        <input id="sr-days" type="text" inputmode="decimal" maxlength="8" value="@year.DaysOff" @oninput="e => year.DaysOff = Text(e)" />
+                        <StaffPresent Present="@(year.Present is null ? null : StaffFigures.ShowTenths(year.Present.DaysOffTenths))" Typed="@year.DaysOff" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="sr-hours">@L["Staff_Overtime"]</label>
+                        <input id="sr-hours" type="text" inputmode="decimal" maxlength="8" value="@year.Overtime" @oninput="e => year.Overtime = Text(e)" />
+                        <StaffPresent Present="@(year.Present is null ? null : StaffFigures.ShowTenths(year.Present.OvertimeTenths))" Typed="@year.Overtime" />
+                    </div>
+                }
+                @if (Screen.ActionErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+                <button id="sr-save" type="submit" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" disabled="@(Screen.IsBusy || row.IsGone)" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+@if (Screen.RowDeletion is { } deletion && Screen.Record is { } shown)
+{
+    <ConfirmDialog MessageId="sr-delete-message" Message="@Question(deletion, shown)" ErrorKey="@Screen.ActionErrorKey"
+                   ConfirmId="sr-delete-confirm" ConfirmText="@L["Common_Delete"]" IsBusy="Screen.IsBusy"
+                   OnConfirm="() => Screen.DeleteRowAsync()" OnCancel="Screen.Cancel" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private static int Date(ChangeEventArgs e) => StaffDates.FromInput(e.Value?.ToString());
+
+    // "Chọn…" is no choice, never the zero value.
+    private static T? Parse<T>(ChangeEventArgs e)
+        where T : struct, Enum
+        => Enum.TryParse(e.Value?.ToString(), out T value) ? value : null;
+
+    private static string Title(StaffRowForm row) => row switch
+    {
+        StaffContractForm { IsAnnex: true } => "Staff_Annex",
+        StaffContractForm => "Staff_Contract",
+        StaffPayForm => "Staff_PayRow",
+        StaffEventForm => "Staff_Event",
+        _ => "Staff_YearRow",
+    };
+
+    private string ContractType(StaffContractType type) => type switch
+    {
+        StaffContractType.Indefinite => L["Staff_ContractType_Indefinite"].Value,
+        StaffContractType.FixedTerm => L["Staff_ContractType_FixedTerm"].Value,
+        StaffContractType.Probation => L["Staff_ContractType_Probation"].Value,
+        StaffContractType.Other => L["Staff_ContractType_Other"].Value,
+        _ => string.Empty,
+    };
+
+    private string EventKind(StaffEventKind kind) => kind switch
+    {
+        StaffEventKind.Training => L["Staff_EventKind_Training"].Value,
+        StaffEventKind.Discipline => L["Staff_EventKind_Discipline"].Value,
+        StaffEventKind.Accident => L["Staff_EventKind_Accident"].Value,
+        StaffEventKind.OccupationalDisease => L["Staff_EventKind_OccupationalDisease"].Value,
+        _ => string.Empty,
+    };
+
+    // Deleting a contract takes its annexes, and the question names them.
+    private string Question(StaffRowDeletion deletion, StaffRecordSnapshot record)
+    {
+        IReadOnlyList<StaffContract> annexes = deletion.Annexes(record);
+        if (annexes.Count == 0)
+        {
+            return L["Staff_DeleteRow_Question"].Value;
+        }
+
+        string names = string.Join(", ", annexes.Select(a => a.Number.Length > 0 ? a.Number : StaffDates.Show(a.SigningDate)));
+        return string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_DeleteContract_Question"].Value, names);
+    }
+}

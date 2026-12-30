@@ -1,0 +1,193 @@
+@inject IStringLocalizer<Strings> L
+@inject NavigationManager Nav
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@if (Screen.Record is { } record)
+{
+    <section class="card stack">
+        <h2>@L["Staff_Events"]</h2>
+        <div class="table-wrap">
+            <table class="grid" id="staff-events">
+                <thead>
+                    <tr>
+                        <th>@L["Staff_EventDate"]</th>
+                        <th>@L["Staff_EventKind"]</th>
+                        <th>@L["Staff_EventText"]</th>
+                        @if (Screen.CanManage)
+                        {
+                            <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (StaffEvent row in record.Events.OrderByDescending(static r => r.Date))
+                    {
+                        <tr @key="row.RowId">
+                            <td class="cell-name">@StaffDates.Show(row.Date)</td>
+                            <td data-label="@L["Staff_EventKind"]">@KindName(row.Kind)</td>
+                            <td class="message-preview" data-label="@L["Staff_EventText"]">@row.Text</td>
+                            @if (Screen.CanManage)
+                            {
+                                <td class="actions">
+                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditEvent(row.RowId)">@L["Common_Edit"]</button>
+                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Event, row.RowId)">@L["Common_Delete"]</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ListState IsEmpty="record.Events.Count == 0" EmptyText="@L["Staff_Events_Empty"]" />
+        </div>
+        @if (Screen.CanManage)
+        {
+            bool full = record.Events.Count >= StaffLimits.MaxEvents;
+            @if (full)
+            {
+                <p class="field__help">@L["Staff_Limit_Events"]</p>
+            }
+            <div class="cluster">
+                <button id="staff-event-add" type="button" class="btn btn--secondary" disabled="@full" @onclick="() => Screen.EditEvent()">@L["Staff_Event_Add"]</button>
+            </div>
+        }
+    </section>
+
+    <section class="card stack">
+        <h2>@L["Staff_Years"]</h2>
+        <div class="table-wrap">
+            <table class="grid" id="staff-years">
+                <thead>
+                    <tr>
+                        <th>@L["Staff_Year"]</th>
+                        <th class="cell-num">@L["Staff_DaysOff"]</th>
+                        <th class="cell-num">@L["Staff_Overtime"]</th>
+                        @if (Screen.CanManage)
+                        {
+                            <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (StaffYear row in record.Years.OrderByDescending(static r => r.Year))
+                    {
+                        <tr @key="row.RowId">
+                            <td class="cell-name">@row.Year</td>
+                            <td class="cell-num" data-label="@L["Staff_DaysOff"]">@StaffFigures.ShowTenths(row.DaysOffTenths)</td>
+                            <td class="cell-num" data-label="@L["Staff_Overtime"]">@StaffFigures.ShowTenths(row.OvertimeTenths)</td>
+                            @if (Screen.CanManage)
+                            {
+                                <td class="actions">
+                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditYear(row.RowId)">@L["Common_Edit"]</button>
+                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Year, row.RowId)">@L["Common_Delete"]</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ListState IsEmpty="record.Years.Count == 0" EmptyText="@L["Staff_Years_Empty"]" />
+        </div>
+        @if (Screen.CanManage)
+        {
+            bool full = record.Years.Count >= StaffLimits.MaxYears;
+            @if (full)
+            {
+                <p class="field__help">@L["Staff_Limit_Years"]</p>
+            }
+            <div class="cluster">
+                <button id="staff-year-add" type="button" class="btn btn--secondary" disabled="@full" @onclick="() => Screen.EditYear()">@L["Staff_Year_Add"]</button>
+            </div>
+        }
+    </section>
+
+    @if (Screen.Leaving is { } form)
+    {
+        <form id="staff-leaving-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["Staff_Leaving"]</h2>
+            <div class="field">
+                <label class="field__label" for="sl-date">@L["Staff_LeavingDate"]</label>
+                <input id="sl-date" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Date)" @onchange="e => Set(d => d with { Date = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Date))" Typed="@StaffDates.Show(form.Draft.Date)" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="sl-reason">@L["Staff_LeavingReason"]</label>
+                <textarea id="sl-reason" rows="3" maxlength="@StaffLimits.MaxLongText" value="@form.Draft.Reason" @oninput="e => Set(d => d with { Reason = e.Value?.ToString() ?? string.Empty })"></textarea>
+                <StaffPresent Present="@form.Present?.Reason" Typed="@form.Draft.Reason" />
+            </div>
+            @if (record.Leaving.Date != 0)
+            {
+                <p class="field__help">@L["Staff_Leaving_Back"]</p>
+            }
+            @if (record.AccountMemberId == Guid.Empty)
+            {
+                <p id="staff-contacts-stay" class="field__help">@L["Staff_Leaving_ContactsStay"]</p>
+            }
+            else if (Screen.AccountLocked != true)
+            {
+                <p id="staff-account-open" class="field__help">
+                    @L[Screen.AccountLocked == false ? "Staff_Leaving_AccountOpen" : "Staff_Leaving_AccountMaybe"]
+                    <a href="@SignInAddress">@L["Staff_Leaving_ToSignIn"]</a>
+                </p>
+            }
+            <StaffFormButtons Screen="Screen" />
+        </form>
+    }
+    else
+    {
+        <section id="staff-leaving" class="card stack">
+            <h2>@L["Staff_Leaving"]</h2>
+            <dl class="facts">
+                <StaffFact Id="staff-leaving-date" Label="@L["Staff_LeavingDate"]" Value="@StaffDates.Show(record.Leaving.Date)" />
+                <StaffFact Label="@L["Staff_LeavingReason"]" Value="@record.Leaving.Reason" />
+            </dl>
+            @if (Screen.CanManage)
+            {
+                <div class="cluster">
+                    <button id="staff-leaving-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditLeaving">@L[record.Leaving.Date == 0 ? "Staff_Leaving_Record" : "Staff_Leaving_Correct"]</button>
+                </div>
+            }
+        </section>
+    }
+
+    @if (Screen.OffersEmptyContacts && Screen.CanManage)
+    {
+        <div id="staff-empty-contacts" class="notice notice--info" role="status">
+            <span>@L["Staff_Leaving_EmptyAsk"]</span>
+            <button type="button" class="btn btn--secondary btn--sm act-empty-contacts" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")" @onclick="() => Screen.EmptyContactsAsync()">@L["Staff_Leaving_Empty"]</button>
+            <button type="button" class="btn btn--link btn--sm act-keep-contacts" disabled="@Screen.IsBusy" @onclick="Screen.KeepContacts">@L["Staff_Leaving_Keep"]</button>
+            @if (Screen.ActionErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+            }
+        </div>
+    }
+    <StaffRowDialog Screen="Screen" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private string SignInAddress => StaffAddresses.Person(
+        Screen.Record!.RecordId, Screen.Record.AccountMemberId, StaffAddresses.SignInTab,
+        StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString());
+
+    private string KindName(StaffEventKind kind) => kind switch
+    {
+        StaffEventKind.Training => L["Staff_EventKind_Training"].Value,
+        StaffEventKind.Discipline => L["Staff_EventKind_Discipline"].Value,
+        StaffEventKind.Accident => L["Staff_EventKind_Accident"].Value,
+        StaffEventKind.OccupationalDisease => L["Staff_EventKind_OccupationalDisease"].Value,
+        _ => L["Staff_NotEntered"].Value,
+    };
+
+    private void Set(Func<StaffLeaving, StaffLeaving> change)
+    {
+        if (Screen.Leaving is { } form)
+        {
+            form.Draft = change(form.Draft);
+        }
+    }
+
+    private Task SaveAsync() => Screen.SaveAsync();
+}
