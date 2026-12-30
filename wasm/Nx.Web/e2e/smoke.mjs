@@ -1326,7 +1326,7 @@ async function staffRecords(browser, base, watch, pg) {
     await page.click('#members-add');
     await page.fill('#pa-name', 'Trần Thị Thử Trùng');
     await page.click('#pa-submit');
-    await page.waitForSelector('#person-menu, #staff-tabs', { timeout: 30000 });
+    await page.waitForSelector('#staff-tabs', { timeout: 30000 });
     await openAccounts(page);
     const before = await rows().count();
     await rowOf('Trần Thị Thử').locator('td.person-name a').click();
