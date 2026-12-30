@@ -39,7 +39,8 @@ public sealed record UpsertEgressProxyCommand(
 /// <param name="Status">Operation status.</param>
 /// <param name="Proxies">The organization's proxies.</param>
 /// <param name="CanStoreCredentials">Whether the server holds the key that protects credentials.</param>
-public readonly record struct ListEgressProxiesResult(OpStatus Status, IReadOnlyList<EgressProxyUsage> Proxies, bool CanStoreCredentials);
+/// <param name="ServerCountry">Two letters of the country the server stands in, empty when unknown.</param>
+public readonly record struct ListEgressProxiesResult(OpStatus Status, IReadOnlyList<EgressProxyUsage> Proxies, bool CanStoreCredentials, string ServerCountry);
 
 /// <summary>Administration of egress proxies. Every operation needs channel account management.</summary>
 public interface IEgressProxyService

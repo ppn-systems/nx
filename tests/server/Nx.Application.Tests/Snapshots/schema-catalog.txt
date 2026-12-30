@@ -355,6 +355,22 @@ column | omni_deal.organization_id uuid notnull=true gen= ident= default= collat
 column | omni_deal.outcome smallint notnull=true gen= ident= default=0 collation=-
 column | omni_deal.stage_id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal.version bigint notnull=true gen= ident= default=1 collation=-
+column | omni_deal_pipeline.archived boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.for_everybody boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.is_default boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.is_first boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.name text notnull=true gen= ident= default= collation="default"
+column | omni_deal_pipeline.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(name)) collation="default"
+column | omni_deal_pipeline.name_scope uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.owner_member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_deal_pipeline.sort_order integer notnull=true gen= ident= default=0 collation=-
+column | omni_deal_pipeline.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.pipeline_id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal_stage.archived boolean notnull=true gen= ident= default=false collation=-
 column | omni_deal_stage.color_argb bigint notnull=true gen= ident= default=0 collation=-
 column | omni_deal_stage.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
@@ -362,6 +378,7 @@ column | omni_deal_stage.id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal_stage.name text notnull=true gen= ident= default= collation="default"
 column | omni_deal_stage.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(name)) collation="default"
 column | omni_deal_stage.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_stage.pipeline_id uuid notnull=false gen= ident= default= collation=-
 column | omni_deal_stage.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_deal_stage.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | omni_deal_step.changed_at timestamp with time zone notnull=true gen= ident= default= collation=-
@@ -644,6 +661,73 @@ column | room_member.room_id uuid notnull=true gen= ident= default= collation=-
 column | schema_migrations.applied_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | schema_migrations.checksum bytea notnull=true gen= ident= default= collation=-
 column | schema_migrations.version text notnull=true gen= ident= default= collation="default"
+column | staff_contract.contract_id uuid notnull=false gen= ident= default= collation=-
+column | staff_contract.contract_type smallint notnull=true gen= ident= default=0 collation=-
+column | staff_contract.expiry date notnull=false gen= ident= default= collation=-
+column | staff_contract.id uuid notnull=true gen= ident= default= collation=-
+column | staff_contract.number text notnull=true gen= ident= default=''::text collation="default"
+column | staff_contract.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_contract.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_contract.signing_date date notnull=true gen= ident= default= collation=-
+column | staff_event.event_date date notnull=true gen= ident= default= collation=-
+column | staff_event.id uuid notnull=true gen= ident= default= collation=-
+column | staff_event.kind smallint notnull=true gen= ident= default= collation=-
+column | staff_event.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_event.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_event.text text notnull=true gen= ident= default= collation="default"
+column | staff_key_check.check_value bytea notnull=true gen= ident= default= collation=-
+column | staff_key_check.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_pay.effective_date date notnull=true gen= ident= default= collation=-
+column | staff_pay.id uuid notnull=true gen= ident= default= collation=-
+column | staff_pay.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_pay.pay_grade text notnull=true gen= ident= default=''::text collation="default"
+column | staff_pay.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_pay.salary bytea notnull=false gen= ident= default= collation=-
+column | staff_record.account_number bytea notnull=false gen= ident= default= collation=-
+column | staff_record.bank text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.birth_date date notnull=false gen= ident= default= collation=-
+column | staff_record.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | staff_record.department text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.emergency_name text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.emergency_phone text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.emergency_relation text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.employee_code text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.gender smallint notnull=true gen= ident= default=0 collation=-
+column | staff_record.id uuid notnull=true gen= ident= default= collation=-
+column | staff_record.id_number bytea notnull=false gen= ident= default= collation=-
+column | staff_record.issue_date date notnull=false gen= ident= default= collation=-
+column | staff_record.issue_place text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.leaving_date date notnull=false gen= ident= default= collation=-
+column | staff_record.leaving_reason text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.manager_record_id uuid notnull=false gen= ident= default= collation=-
+column | staff_record.member_id uuid notnull=false gen= ident= default= collation=-
+column | staff_record.name text notnull=true gen= ident= default= collation="default"
+column | staff_record.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(name)) collation="default"
+column | staff_record.nationality text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record.paper_expiry date notnull=false gen= ident= default= collation=-
+column | staff_record.paper_kind smallint notnull=true gen= ident= default=0 collation=-
+column | staff_record.phone text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.position text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.qualification text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.removable_as_mistake boolean notnull=true gen= ident= default=true collation=-
+column | staff_record.residence text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.search_folded text notnull=false gen=s ident= default=lower(nx_unaccent(((((((name || chr(10)) || employee_code) || chr(10)) || "position") || chr(10)) || department))) collation="default"
+column | staff_record.skill_grade text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.social_insurance smallint notnull=true gen= ident= default=0 collation=-
+column | staff_record.social_insurance_since date notnull=false gen= ident= default= collation=-
+column | staff_record.start_date date notnull=false gen= ident= default= collation=-
+column | staff_record.tax_code bytea notnull=false gen= ident= default= collation=-
+column | staff_record.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | staff_record.version bigint notnull=true gen= ident= default=1 collation=-
+column | staff_retention.months integer notnull=true gen= ident= default= collation=-
+column | staff_retention.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_year.days_off_tenths integer notnull=true gen= ident= default=0 collation=-
+column | staff_year.id uuid notnull=true gen= ident= default= collation=-
+column | staff_year.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_year.overtime_tenths integer notnull=true gen= ident= default=0 collation=-
+column | staff_year.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_year.year smallint notnull=true gen= ident= default= collation=-
 column | storage_object.committed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | storage_object.content_type text notnull=true gen= ident= default= collation="default"
 column | storage_object.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -785,6 +869,15 @@ constraint | omni_deal omni_deal_organization_id_contact_id_fkey FOREIGN KEY (or
 constraint | omni_deal omni_deal_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_deal omni_deal_organization_id_stage_id_fkey FOREIGN KEY (organization_id, stage_id) REFERENCES omni_deal_stage(organization_id, id) deferrable=false validated=true
 constraint | omni_deal omni_deal_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline ck_omni_deal_pipeline_default CHECK (((NOT is_default) OR ((owner_member_id IS NULL) AND for_everybody AND (NOT archived)))) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_organization_id_owner_member_id_fkey FOREIGN KEY (organization_id, owner_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_pipeline_id_fkey FOREIGN KEY (organization_id, pipeline_id) REFERENCES omni_deal_pipeline(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_pkey PRIMARY KEY (organization_id, pipeline_id, member_id) deferrable=false validated=true
+constraint | omni_deal_stage fk_omni_deal_stage_pipeline FOREIGN KEY (organization_id, pipeline_id) REFERENCES omni_deal_pipeline(organization_id, id) deferrable=false validated=true
 constraint | omni_deal_stage omni_deal_stage_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_deal_stage omni_deal_stage_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_deal_step omni_deal_step_organization_id_deal_id_fkey FOREIGN KEY (organization_id, deal_id) REFERENCES omni_deal(organization_id, id) deferrable=false validated=true
@@ -884,6 +977,25 @@ constraint | room_member room_member_organization_id_member_id_fkey FOREIGN KEY 
 constraint | room_member room_member_organization_id_room_id_fkey FOREIGN KEY (organization_id, room_id) REFERENCES room(organization_id, id) deferrable=false validated=true
 constraint | room_member room_member_pkey PRIMARY KEY (organization_id, room_id, member_id) deferrable=false validated=true
 constraint | schema_migrations schema_migrations_pkey PRIMARY KEY (version) deferrable=false validated=true
+constraint | staff_contract staff_contract_organization_id_record_id_contract_id_fkey FOREIGN KEY (organization_id, record_id, contract_id) REFERENCES staff_contract(organization_id, record_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_contract staff_contract_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_contract staff_contract_pkey PRIMARY KEY (organization_id, record_id, id) deferrable=false validated=true
+constraint | staff_event staff_event_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_event staff_event_pkey PRIMARY KEY (organization_id, record_id, id) deferrable=false validated=true
+constraint | staff_key_check staff_key_check_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | staff_key_check staff_key_check_pkey PRIMARY KEY (organization_id) deferrable=false validated=true
+constraint | staff_pay staff_pay_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_pay staff_pay_pkey PRIMARY KEY (organization_id, record_id, id) deferrable=false validated=true
+constraint | staff_record staff_record_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | staff_record staff_record_organization_id_manager_record_id_fkey FOREIGN KEY (organization_id, manager_record_id) REFERENCES staff_record(organization_id, id) deferrable=false validated=true
+constraint | staff_record staff_record_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | staff_record staff_record_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | staff_retention staff_retention_months_check CHECK ((months > 0)) deferrable=false validated=true
+constraint | staff_retention staff_retention_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | staff_retention staff_retention_pkey PRIMARY KEY (organization_id) deferrable=false validated=true
+constraint | staff_year staff_year_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_year staff_year_organization_id_record_id_year_key UNIQUE (organization_id, record_id, year) deferrable=false validated=true
+constraint | staff_year staff_year_pkey PRIMARY KEY (organization_id, record_id, id) deferrable=false validated=true
 constraint | storage_object ck_storage_object_uploader_required CHECK (((uploader_id IS NOT NULL) OR (purpose = 5))) deferrable=false validated=true
 constraint | storage_object storage_object_organization_id_uploader_id_fkey FOREIGN KEY (organization_id, uploader_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | storage_object storage_object_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -1387,6 +1499,30 @@ grant-table | omni_deal nx_app DELETE grantable=false
 grant-table | omni_deal nx_app INSERT grantable=false
 grant-table | omni_deal nx_app SELECT grantable=false
 grant-table | omni_deal nx_app UPDATE grantable=false
+grant-table | omni_deal_pipeline <owner> DELETE grantable=false
+grant-table | omni_deal_pipeline <owner> INSERT grantable=false
+grant-table | omni_deal_pipeline <owner> MAINTAIN grantable=false
+grant-table | omni_deal_pipeline <owner> REFERENCES grantable=false
+grant-table | omni_deal_pipeline <owner> SELECT grantable=false
+grant-table | omni_deal_pipeline <owner> TRIGGER grantable=false
+grant-table | omni_deal_pipeline <owner> TRUNCATE grantable=false
+grant-table | omni_deal_pipeline <owner> UPDATE grantable=false
+grant-table | omni_deal_pipeline nx_app DELETE grantable=false
+grant-table | omni_deal_pipeline nx_app INSERT grantable=false
+grant-table | omni_deal_pipeline nx_app SELECT grantable=false
+grant-table | omni_deal_pipeline nx_app UPDATE grantable=false
+grant-table | omni_deal_pipeline_member <owner> DELETE grantable=false
+grant-table | omni_deal_pipeline_member <owner> INSERT grantable=false
+grant-table | omni_deal_pipeline_member <owner> MAINTAIN grantable=false
+grant-table | omni_deal_pipeline_member <owner> REFERENCES grantable=false
+grant-table | omni_deal_pipeline_member <owner> SELECT grantable=false
+grant-table | omni_deal_pipeline_member <owner> TRIGGER grantable=false
+grant-table | omni_deal_pipeline_member <owner> TRUNCATE grantable=false
+grant-table | omni_deal_pipeline_member <owner> UPDATE grantable=false
+grant-table | omni_deal_pipeline_member nx_app DELETE grantable=false
+grant-table | omni_deal_pipeline_member nx_app INSERT grantable=false
+grant-table | omni_deal_pipeline_member nx_app SELECT grantable=false
+grant-table | omni_deal_pipeline_member nx_app UPDATE grantable=false
 grant-table | omni_deal_stage <owner> DELETE grantable=false
 grant-table | omni_deal_stage <owner> INSERT grantable=false
 grant-table | omni_deal_stage <owner> MAINTAIN grantable=false
@@ -1688,6 +1824,90 @@ grant-table | room_member nx_app DELETE grantable=false
 grant-table | room_member nx_app INSERT grantable=false
 grant-table | room_member nx_app SELECT grantable=false
 grant-table | room_member nx_app UPDATE grantable=false
+grant-table | staff_contract <owner> DELETE grantable=false
+grant-table | staff_contract <owner> INSERT grantable=false
+grant-table | staff_contract <owner> MAINTAIN grantable=false
+grant-table | staff_contract <owner> REFERENCES grantable=false
+grant-table | staff_contract <owner> SELECT grantable=false
+grant-table | staff_contract <owner> TRIGGER grantable=false
+grant-table | staff_contract <owner> TRUNCATE grantable=false
+grant-table | staff_contract <owner> UPDATE grantable=false
+grant-table | staff_contract nx_app DELETE grantable=false
+grant-table | staff_contract nx_app INSERT grantable=false
+grant-table | staff_contract nx_app SELECT grantable=false
+grant-table | staff_contract nx_app UPDATE grantable=false
+grant-table | staff_event <owner> DELETE grantable=false
+grant-table | staff_event <owner> INSERT grantable=false
+grant-table | staff_event <owner> MAINTAIN grantable=false
+grant-table | staff_event <owner> REFERENCES grantable=false
+grant-table | staff_event <owner> SELECT grantable=false
+grant-table | staff_event <owner> TRIGGER grantable=false
+grant-table | staff_event <owner> TRUNCATE grantable=false
+grant-table | staff_event <owner> UPDATE grantable=false
+grant-table | staff_event nx_app DELETE grantable=false
+grant-table | staff_event nx_app INSERT grantable=false
+grant-table | staff_event nx_app SELECT grantable=false
+grant-table | staff_event nx_app UPDATE grantable=false
+grant-table | staff_key_check <owner> DELETE grantable=false
+grant-table | staff_key_check <owner> INSERT grantable=false
+grant-table | staff_key_check <owner> MAINTAIN grantable=false
+grant-table | staff_key_check <owner> REFERENCES grantable=false
+grant-table | staff_key_check <owner> SELECT grantable=false
+grant-table | staff_key_check <owner> TRIGGER grantable=false
+grant-table | staff_key_check <owner> TRUNCATE grantable=false
+grant-table | staff_key_check <owner> UPDATE grantable=false
+grant-table | staff_key_check nx_app DELETE grantable=false
+grant-table | staff_key_check nx_app INSERT grantable=false
+grant-table | staff_key_check nx_app SELECT grantable=false
+grant-table | staff_key_check nx_app UPDATE grantable=false
+grant-table | staff_pay <owner> DELETE grantable=false
+grant-table | staff_pay <owner> INSERT grantable=false
+grant-table | staff_pay <owner> MAINTAIN grantable=false
+grant-table | staff_pay <owner> REFERENCES grantable=false
+grant-table | staff_pay <owner> SELECT grantable=false
+grant-table | staff_pay <owner> TRIGGER grantable=false
+grant-table | staff_pay <owner> TRUNCATE grantable=false
+grant-table | staff_pay <owner> UPDATE grantable=false
+grant-table | staff_pay nx_app DELETE grantable=false
+grant-table | staff_pay nx_app INSERT grantable=false
+grant-table | staff_pay nx_app SELECT grantable=false
+grant-table | staff_pay nx_app UPDATE grantable=false
+grant-table | staff_record <owner> DELETE grantable=false
+grant-table | staff_record <owner> INSERT grantable=false
+grant-table | staff_record <owner> MAINTAIN grantable=false
+grant-table | staff_record <owner> REFERENCES grantable=false
+grant-table | staff_record <owner> SELECT grantable=false
+grant-table | staff_record <owner> TRIGGER grantable=false
+grant-table | staff_record <owner> TRUNCATE grantable=false
+grant-table | staff_record <owner> UPDATE grantable=false
+grant-table | staff_record nx_app DELETE grantable=false
+grant-table | staff_record nx_app INSERT grantable=false
+grant-table | staff_record nx_app SELECT grantable=false
+grant-table | staff_record nx_app UPDATE grantable=false
+grant-table | staff_retention <owner> DELETE grantable=false
+grant-table | staff_retention <owner> INSERT grantable=false
+grant-table | staff_retention <owner> MAINTAIN grantable=false
+grant-table | staff_retention <owner> REFERENCES grantable=false
+grant-table | staff_retention <owner> SELECT grantable=false
+grant-table | staff_retention <owner> TRIGGER grantable=false
+grant-table | staff_retention <owner> TRUNCATE grantable=false
+grant-table | staff_retention <owner> UPDATE grantable=false
+grant-table | staff_retention nx_app DELETE grantable=false
+grant-table | staff_retention nx_app INSERT grantable=false
+grant-table | staff_retention nx_app SELECT grantable=false
+grant-table | staff_retention nx_app UPDATE grantable=false
+grant-table | staff_year <owner> DELETE grantable=false
+grant-table | staff_year <owner> INSERT grantable=false
+grant-table | staff_year <owner> MAINTAIN grantable=false
+grant-table | staff_year <owner> REFERENCES grantable=false
+grant-table | staff_year <owner> SELECT grantable=false
+grant-table | staff_year <owner> TRIGGER grantable=false
+grant-table | staff_year <owner> TRUNCATE grantable=false
+grant-table | staff_year <owner> UPDATE grantable=false
+grant-table | staff_year nx_app DELETE grantable=false
+grant-table | staff_year nx_app INSERT grantable=false
+grant-table | staff_year nx_app SELECT grantable=false
+grant-table | staff_year nx_app UPDATE grantable=false
 grant-table | storage_object <owner> DELETE grantable=false
 grant-table | storage_object <owner> INSERT grantable=false
 grant-table | storage_object <owner> MAINTAIN grantable=false
@@ -1757,7 +1977,9 @@ index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_convers
 index | CREATE INDEX ix_omni_conversation_tag_tag ON public.omni_conversation_tag USING btree (organization_id, tag_id)
 index | CREATE INDEX ix_omni_conversation_waiting ON public.omni_conversation USING btree (organization_id, channel_account_id, waiting_since) WHERE (waiting_since IS NOT NULL)
 index | CREATE INDEX ix_omni_conversation_waiting_keyset ON public.omni_conversation USING btree (organization_id, waiting_since, id) WHERE (waiting_since IS NOT NULL)
+index | CREATE INDEX ix_omni_deal_closed ON public.omni_deal USING btree (organization_id, outcome, date_trunc('milliseconds'::text, closed_at, 'UTC'::text) DESC, id DESC) WHERE (outcome <> 0)
 index | CREATE INDEX ix_omni_deal_contact ON public.omni_deal USING btree (organization_id, contact_id, closed_at DESC)
+index | CREATE INDEX ix_omni_deal_pipeline_member_member ON public.omni_deal_pipeline_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_omni_deal_stage_open ON public.omni_deal USING btree (organization_id, stage_id) WHERE (outcome = 0)
 index | CREATE INDEX ix_omni_follow_up_contact ON public.omni_follow_up USING btree (organization_id, contact_id, done_at DESC, id DESC)
 index | CREATE INDEX ix_omni_follow_up_due ON public.omni_follow_up USING btree (organization_id, due_at, id) WHERE ((done_at IS NULL) AND (cancelled_at IS NULL) AND (fired_at IS NULL))
@@ -1779,6 +2001,8 @@ index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitatio
 index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree (organization_id, member_id) INCLUDE (room_id)
 index | CREATE INDEX ix_room_organization_channel_name ON public.room USING btree (organization_id, lower(nx_unaccent(COALESCE(name, ''::text))), id) WHERE ((kind <> 1) AND (archived_at IS NULL))
 index | CREATE INDEX ix_room_organization_kind ON public.room USING btree (organization_id, kind) WHERE (archived_at IS NULL)
+index | CREATE INDEX ix_staff_record_manager ON public.staff_record USING btree (organization_id, manager_record_id) WHERE (manager_record_id IS NOT NULL)
+index | CREATE INDEX ix_staff_record_name ON public.staff_record USING btree (organization_id, name_folded, id)
 index | CREATE INDEX ix_storage_object_chat_attachment ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 4))
 index | CREATE INDEX ix_storage_object_omni_media ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 5))
 index | CREATE INDEX ix_storage_object_organization_object_key ON public.storage_object USING btree (organization_id, object_key)
@@ -1824,6 +2048,8 @@ index | CREATE UNIQUE INDEX omni_conversation_marker_push_pkey ON public.omni_co
 index | CREATE UNIQUE INDEX omni_conversation_pkey ON public.omni_conversation USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_conversation_read_pkey ON public.omni_conversation_read USING btree (organization_id, conversation_id, member_id)
 index | CREATE UNIQUE INDEX omni_conversation_tag_pkey ON public.omni_conversation_tag USING btree (organization_id, conversation_id, tag_id)
+index | CREATE UNIQUE INDEX omni_deal_pipeline_member_pkey ON public.omni_deal_pipeline_member USING btree (organization_id, pipeline_id, member_id)
+index | CREATE UNIQUE INDEX omni_deal_pipeline_pkey ON public.omni_deal_pipeline USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_pkey ON public.omni_deal USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_stage_pkey ON public.omni_deal_stage USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_step_pkey ON public.omni_deal_step USING btree (organization_id, id)
@@ -1854,6 +2080,14 @@ index | CREATE UNIQUE INDEX room_invitation_pkey ON public.room_invitation USING
 index | CREATE UNIQUE INDEX room_member_pkey ON public.room_member USING btree (organization_id, room_id, member_id)
 index | CREATE UNIQUE INDEX room_pkey ON public.room USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations USING btree (version)
+index | CREATE UNIQUE INDEX staff_contract_pkey ON public.staff_contract USING btree (organization_id, record_id, id)
+index | CREATE UNIQUE INDEX staff_event_pkey ON public.staff_event USING btree (organization_id, record_id, id)
+index | CREATE UNIQUE INDEX staff_key_check_pkey ON public.staff_key_check USING btree (organization_id)
+index | CREATE UNIQUE INDEX staff_pay_pkey ON public.staff_pay USING btree (organization_id, record_id, id)
+index | CREATE UNIQUE INDEX staff_record_pkey ON public.staff_record USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX staff_retention_pkey ON public.staff_retention USING btree (organization_id)
+index | CREATE UNIQUE INDEX staff_year_organization_id_record_id_year_key ON public.staff_year USING btree (organization_id, record_id, year)
+index | CREATE UNIQUE INDEX staff_year_pkey ON public.staff_year USING btree (organization_id, record_id, id)
 index | CREATE UNIQUE INDEX storage_object_pkey ON public.storage_object USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_conversation_label_name ON public.conversation_label USING btree (organization_id, member_id, lower(name))
 index | CREATE UNIQUE INDEX ux_device_session_member_device ON public.device_session USING btree (organization_id, member_id, device_id) WHERE (revoked_at IS NULL)
@@ -1865,7 +2099,10 @@ index | CREATE UNIQUE INDEX ux_omni_channel_account_external ON public.omni_chan
 index | CREATE UNIQUE INDEX ux_omni_channel_identity_provider ON public.omni_channel_identity USING btree (organization_id, channel_account_id, provider_user_id)
 index | CREATE UNIQUE INDEX ux_omni_conversation_thread ON public.omni_conversation USING btree (organization_id, channel_account_id, provider_thread_id)
 index | CREATE UNIQUE INDEX ux_omni_deal_open ON public.omni_deal USING btree (organization_id, contact_id) WHERE (outcome = 0)
-index | CREATE UNIQUE INDEX ux_omni_deal_stage_name_active ON public.omni_deal_stage USING btree (organization_id, name_folded) WHERE (NOT archived)
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_default ON public.omni_deal_pipeline USING btree (organization_id) WHERE is_default
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_first ON public.omni_deal_pipeline USING btree (organization_id) WHERE is_first
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_name_active ON public.omni_deal_pipeline USING btree (organization_id, name_scope, name_folded) WHERE (NOT archived)
+index | CREATE UNIQUE INDEX ux_omni_deal_stage_pipeline_name_active ON public.omni_deal_stage USING btree (organization_id, COALESCE(pipeline_id, '00000000-0000-0000-0000-000000000000'::uuid), name_folded) WHERE (NOT archived)
 index | CREATE UNIQUE INDEX ux_omni_follow_up_open ON public.omni_follow_up USING btree (organization_id, contact_id) WHERE ((done_at IS NULL) AND (cancelled_at IS NULL))
 index | CREATE UNIQUE INDEX ux_omni_inbound_event_key ON public.omni_inbound_event USING btree (organization_id, channel_account_id, provider_event_key)
 index | CREATE UNIQUE INDEX ux_omni_message_client ON public.omni_message USING btree (organization_id, conversation_id, client_message_id) WHERE (client_message_id IS NOT NULL)
@@ -1880,6 +2117,8 @@ index | CREATE UNIQUE INDEX ux_organization_unit_name ON public.organization_uni
 index | CREATE UNIQUE INDEX ux_push_device_token ON public.push_device USING btree (organization_id, provider, token)
 index | CREATE UNIQUE INDEX ux_room_dm ON public.room USING btree (organization_id, dm_low, dm_high) WHERE (kind = 1)
 index | CREATE UNIQUE INDEX ux_room_invitation_pending ON public.room_invitation USING btree (organization_id, room_id, invitee_id) WHERE (status = 1)
+index | CREATE UNIQUE INDEX ux_staff_record_employee_code ON public.staff_record USING btree (organization_id, lower(employee_code)) WHERE (employee_code <> ''::text)
+index | CREATE UNIQUE INDEX ux_staff_record_member ON public.staff_record USING btree (organization_id, member_id) WHERE (member_id IS NOT NULL)
 policy | announcement nx_announcement_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | announcement_receipt nx_announcement_receipt_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | audit_log nx_audit_log_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
@@ -1914,6 +2153,8 @@ policy | omni_conversation_marker_push nx_omni_conversation_marker_push_organiza
 policy | omni_conversation_read nx_omni_conversation_read_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_tag nx_omni_conversation_tag_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal nx_omni_deal_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_deal_pipeline nx_omni_deal_pipeline_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_deal_pipeline_member nx_omni_deal_pipeline_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal_stage nx_omni_deal_stage_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal_step nx_omni_deal_step_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_egress_proxy nx_omni_egress_proxy_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1938,6 +2179,13 @@ policy | room nx_room_organization_isolation permissive=PERMISSIVE roles={public
 policy | room_board_item nx_room_board_item_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | room_invitation nx_room_invitation_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | room_member nx_room_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_contract nx_staff_contract_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_event nx_staff_event_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_key_check nx_staff_key_check_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_pay nx_staff_pay_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_record nx_staff_record_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_retention nx_staff_retention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_year nx_staff_year_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | storage_object nx_storage_object_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 role | nx_app login=false super=false createdb=false createrole=false bypassrls=false inherit=true repl=false connlimit=-1
 table | announcement kind=r rls=true force=true opts= owner=<owner>
@@ -1976,6 +2224,8 @@ table | omni_conversation_marker_push kind=r rls=true force=true opts= owner=<ow
 table | omni_conversation_read kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_tag kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal kind=r rls=true force=true opts= owner=<owner>
+table | omni_deal_pipeline kind=r rls=true force=true opts= owner=<owner>
+table | omni_deal_pipeline_member kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal_stage kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal_step kind=r rls=true force=true opts= owner=<owner>
 table | omni_egress_proxy kind=r rls=true force=true opts= owner=<owner>
@@ -2003,6 +2253,13 @@ table | room_board_item kind=r rls=true force=true opts= owner=<owner>
 table | room_invitation kind=r rls=true force=true opts= owner=<owner>
 table | room_member kind=r rls=true force=true opts=fillfactor=80 owner=<owner>
 table | schema_migrations kind=r rls=false force=false opts= owner=<owner>
+table | staff_contract kind=r rls=true force=true opts= owner=<owner>
+table | staff_event kind=r rls=true force=true opts= owner=<owner>
+table | staff_key_check kind=r rls=true force=true opts= owner=<owner>
+table | staff_pay kind=r rls=true force=true opts= owner=<owner>
+table | staff_record kind=r rls=true force=true opts= owner=<owner>
+table | staff_retention kind=r rls=true force=true opts= owner=<owner>
+table | staff_year kind=r rls=true force=true opts= owner=<owner>
 table | storage_object kind=r rls=true force=true opts= owner=<owner>
 trigger | CREATE CONSTRAINT TRIGGER trg_omni_message_change_insert AFTER INSERT ON public.omni_message DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION nx_omni_stamp_message_change() enabled=O
 trigger | CREATE CONSTRAINT TRIGGER trg_omni_message_change_update AFTER UPDATE ON public.omni_message DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((to_jsonb(old.*) - ARRAY['provider_message_id'::text, 'provider_cli_message_id'::text]) IS DISTINCT FROM (to_jsonb(new.*) - ARRAY['provider_message_id'::text, 'provider_cli_message_id'::text]))) EXECUTE FUNCTION nx_omni_stamp_message_change() enabled=O

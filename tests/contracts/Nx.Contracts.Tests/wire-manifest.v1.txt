@@ -70,6 +70,30 @@
 0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64 | 6:SeenUpdatedAtUnixMs:Int64
 0x106A Nx.Contracts.Identity.Announcements.C2S.EndAnnouncement | 0:AnnouncementId:Guid
 0x106C Nx.Contracts.Identity.Announcements.C2S.WithdrawAnnouncement | 0:AnnouncementId:Guid
+0x1080 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffRecords | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:AfterName:String | 6:AfterRecordId:Guid
+0x1081 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffRecordsReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:Records:StaffRecordRowWire[] | 3:HasMore:Boolean | 4:NextName:String | 5:NextRecordId:Guid
+0x1082 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRecord | 0:RecordId:Guid
+0x1083 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRecordReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:RecordId:Guid | 3:Version:Int64 | 4:AccountMemberId:Guid | 5:AccountName:String | 6:RemovableAsMistake:Boolean | 7:RetentionOver:Boolean | 8:Personal:StaffPersonalWire | 9:Papers:StaffPapersWire | 10:Work:StaffWorkWire | 11:PayInsurance:StaffPayInsuranceWire | 12:Leaving:StaffLeavingWire | 13:Contracts:StaffContractWire[] | 14:Pay:StaffPayWire[] | 15:Events:StaffEventWire[] | 16:Years:StaffYearWire[] | 17:Missing:StaffMissingFields
+0x1084 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord | 0:RecordId:Guid | 1:Name:String
+0x1086 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPersonal | 0:RecordId:Guid | 1:Version:Int64 | 2:Name:String | 3:Gender:MemberGender | 4:BirthDate:Int32 | 5:Nationality:String | 6:Residence:String | 7:Phone:String | 8:EmergencyName:String | 9:EmergencyRelation:String | 10:EmergencyPhone:String
+0x1088 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPapers | 0:RecordId:Guid | 1:Version:Int64 | 2:Kind:StaffPaperKind | 3:IdNumberAction:StaffValueAction | 4:IdNumber:String | 5:IssueDate:Int32 | 6:IssuePlace:String | 7:Expiry:Int32
+0x108A Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffWork | 0:RecordId:Guid | 1:Version:Int64 | 2:EmployeeCode:String | 3:Position:String | 4:Department:String | 5:StartDate:Int32 | 6:Qualification:String | 7:SkillGrade:String | 8:ManagerRecordId:Guid
+0x108C Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPayInsurance | 0:RecordId:Guid | 1:Version:Int64 | 2:SocialInsurance:StaffSocialInsurance | 3:SocialInsuranceSince:Int32 | 4:TaxCodeAction:StaffValueAction | 5:TaxCode:String | 6:Bank:String | 7:AccountNumberAction:StaffValueAction | 8:AccountNumber:String
+0x108E Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffLeaving | 0:RecordId:Guid | 1:Version:Int64 | 2:Date:Int32 | 3:Reason:String
+0x1090 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRecordAccount | 0:RecordId:Guid | 1:Version:Int64 | 2:MemberId:Guid
+0x1092 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffContract | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:ContractRowId:Guid | 4:Type:StaffContractType | 5:Number:String | 6:SigningDate:Int32 | 7:Expiry:Int32
+0x1094 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPay | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:EffectiveDate:Int32 | 4:SalaryAction:StaffValueAction | 5:Salary:Int64 | 6:PayGrade:String
+0x1096 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffEventEntry | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:Kind:StaffEventKind | 4:Date:Int32 | 5:Text:String
+0x1098 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffYear | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:Year:Int32 | 4:DaysOffTenths:Int32 | 5:OvertimeTenths:Int32
+0x109A Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffRow | 0:RecordId:Guid | 1:Version:Int64 | 2:Kind:StaffRowKind | 3:RowId:Guid
+0x109C Nx.Contracts.Identity.StaffRecords.C2S.RevealStaffValue | 0:RecordId:Guid | 1:Field:StaffProtectedField
+0x109D Nx.Contracts.Identity.StaffRecords.S2C.RevealStaffValueReply | 0:Status:OpStatus | 1:Value:String | 2:Salaries:StaffSalaryWire[]
+0x109E Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffRecord | 0:RecordId:Guid | 1:Version:Int64
+0x10A0 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRetention | 
+0x10A1 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRetentionReply | 0:Status:OpStatus | 1:Months:Int32
+0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
+0x10A4 Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount | 0:AccountMemberIds:Guid[]
+0x10A5 Nx.Contracts.Identity.StaffRecords.S2C.FindStaffRecordsByAccountReply | 0:Status:OpStatus | 1:Records:StaffAccountRecordWire[]
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid
@@ -223,7 +247,7 @@
 0x4082 Nx.Contracts.Omnichannel.Conversations.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
 0x4083 Nx.Contracts.Omnichannel.Conversations.S2C.LoadOlderConversationHistoryReply | 0:Status:OpStatus | 1:State:ConversationHistoryLoadState | 2:CommandId:Guid | 3:Messages:ChannelMessageWire[]
 0x4090 Nx.Contracts.Omnichannel.Proxies.C2S.ListEgressProxies | 
-0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean
+0x4091 Nx.Contracts.Omnichannel.Proxies.S2C.ListEgressProxiesReply | 0:Status:OpStatus | 1:Proxies:EgressProxyWire[] | 2:CanStoreCredentials:Boolean | 3:ServerCountry:String
 0x4092 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy | 0:ProxyId:Guid | 1:Name:String | 2:Kind:EgressProxyKind | 3:Host:String | 4:Port:Int32 | 5:UserName:String | 6:Password:String | 7:RemoveCredentials:Boolean
 0x4093 Nx.Contracts.Omnichannel.Proxies.S2C.UpsertEgressProxyReply | 0:Status:OpStatus
 0x4094 Nx.Contracts.Omnichannel.Proxies.C2S.DeleteEgressProxy | 0:ProxyId:Guid
@@ -231,13 +255,13 @@
 0x4098 Nx.Contracts.Omnichannel.Proxies.C2S.CheckEgressProxy | 0:ProxyId:Guid
 0x40A0 Nx.Contracts.Omnichannel.Deals.C2S.ListDealStages | 0:IncludeArchived:Boolean
 0x40A1 Nx.Contracts.Omnichannel.Deals.S2C.ListDealStagesReply | 0:Status:OpStatus | 1:Stages:DealStageWire[]
-0x40A2 Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage | 0:StageId:Guid | 1:Name:String | 2:ColorArgb:UInt32
+0x40A2 Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage | 0:StageId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:PipelineId:Guid
 0x40A3 Nx.Contracts.Omnichannel.Deals.S2C.UpsertDealStageReply | 0:Status:OpStatus | 1:StageId:Guid
 0x40A4 Nx.Contracts.Omnichannel.Deals.C2S.ArchiveDealStage | 0:StageId:Guid | 1:Archived:Boolean | 2:MoveToStageId:Guid
 0x40A5 Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealStages | 0:StageIds:Guid[]
 0x40A6 Nx.Contracts.Omnichannel.Deals.C2S.GetContactDeals | 0:ContactId:Guid
 0x40A7 Nx.Contracts.Omnichannel.Deals.S2C.GetContactDealsReply | 0:Status:OpStatus | 1:Deals:DealWire[]
-0x40A8 Nx.Contracts.Omnichannel.Deals.C2S.OpenDeal | 0:ContactId:Guid | 1:ConversationId:Guid
+0x40A8 Nx.Contracts.Omnichannel.Deals.C2S.OpenDeal | 0:ContactId:Guid | 1:ConversationId:Guid | 2:PipelineId:Guid
 0x40A9 Nx.Contracts.Omnichannel.Deals.S2C.DealWriteReply | 0:Status:OpStatus | 1:Deals:DealWire[]
 0x40AA Nx.Contracts.Omnichannel.Deals.C2S.UpdateDeal | 0:DealId:Guid | 1:Version:Int64 | 2:Need:String | 3:Amount:Int64
 0x40AB Nx.Contracts.Omnichannel.Deals.C2S.MoveDealStage | 0:DealId:Guid | 1:Version:Int64 | 2:StageId:Guid
@@ -253,10 +277,12 @@
 0x40B8 Nx.Contracts.Omnichannel.FollowUps.C2S.SetContactFollowUp | 0:ContactId:Guid | 1:Kind:FollowUpKind | 2:Note:String | 3:DueAtUnixMs:Int64 | 4:MemberId:Guid
 0x40C0 Nx.Contracts.Omnichannel.Reports.C2S.GetCareReport | 0:FromUnixMs:Int64 | 1:ToUnixMs:Int64 | 2:UtcOffsetMinutes:Int32 | 3:ChannelAccountId:Guid
 0x40C1 Nx.Contracts.Omnichannel.Reports.S2C.GetCareReportReply | 0:Status:OpStatus | 1:OpenNow:Int32 | 2:UnassignedNow:Int32 | 3:WaitingNow:Int32 | 4:LongestWaitSinceAtUnixMs:Int64 | 5:Totals:CareFiguresWire | 6:Days:CareDayWire[] | 7:Members:CareMemberWire[] | 8:MembersTruncated:Boolean
-0x40D0 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomers | 0:Filter:CustomerListFilter | 1:StageId:Guid | 2:Mine:Boolean | 3:EndOfDayAtUnixMs:Int64 | 4:AfterContactId:Guid | 5:AfterHasFollowUp:Boolean | 6:AfterAtUnixMs:Int64 | 7:Limit:Int32
+0x40D0 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomers | 0:Filter:CustomerListFilter | 1:StageId:Guid | 2:Mine:Boolean | 3:EndOfDayAtUnixMs:Int64 | 4:AfterContactId:Guid | 5:AfterHasFollowUp:Boolean | 6:AfterAtUnixMs:Int64 | 7:Limit:Int32 | 8:PipelineId:Guid
 0x40D1 Nx.Contracts.Omnichannel.Customers.S2C.ListCustomersReply | 0:Status:OpStatus | 1:Customers:CustomerWire[] | 2:HasMore:Boolean
-0x40D2 Nx.Contracts.Omnichannel.Customers.C2S.GetCustomerTotals | 0:Mine:Boolean | 1:EndOfDayAtUnixMs:Int64
-0x40D3 Nx.Contracts.Omnichannel.Customers.S2C.GetCustomerTotalsReply | 0:Status:OpStatus | 1:All:Int32 | 2:Overdue:Int32 | 3:Today:Int32 | 4:WithoutFollowUp:Int32 | 5:Stages:CustomerStageTotalWire[]
+0x40D2 Nx.Contracts.Omnichannel.Customers.C2S.GetCustomerTotals | 0:Mine:Boolean | 1:EndOfDayAtUnixMs:Int64 | 2:PipelineId:Guid
+0x40D3 Nx.Contracts.Omnichannel.Customers.S2C.GetCustomerTotalsReply | 0:Status:OpStatus | 1:All:Int32 | 2:Overdue:Int32 | 3:Today:Int32 | 4:WithoutFollowUp:Int32 | 5:Stages:CustomerStageTotalWire[] | 6:WithoutDeal:Int32 | 7:Won:Int32 | 8:Lost:Int32
+0x40D4 Nx.Contracts.Omnichannel.Customers.C2S.ListClosedDeals | 0:Outcome:DealOutcome | 1:PipelineId:Guid | 2:Mine:Boolean | 3:AfterDealId:Guid | 4:AfterClosedAtUnixMs:Int64 | 5:Limit:Int32
+0x40D5 Nx.Contracts.Omnichannel.Customers.S2C.ListClosedDealsReply | 0:Status:OpStatus | 1:Customers:CustomerWire[] | 2:HasMore:Boolean
 0x40E0 Nx.Contracts.Omnichannel.Conversations.C2S.ListInboxConversations | 0:NotAnswered:Boolean | 1:Unread:Boolean | 2:Phone:InboxPhoneFilter | 3:AssigneeMemberId:Guid | 4:Unassigned:Boolean | 5:TagIds:Guid[] | 6:ChannelAccountIds:Guid[] | 7:LastMessageFromUnixMs:Int64 | 8:LastMessageToUnixMs:Int64 | 9:StageId:Guid | 10:AfterConversationId:Guid | 11:AfterPosition:Int64 | 12:Limit:Int32
 0x40E1 Nx.Contracts.Omnichannel.Conversations.S2C.ListInboxConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[] | 2:NextConversationId:Guid | 3:NextPosition:Int64
 0x40E2 Nx.Contracts.Omnichannel.Conversations.C2S.GetInboxCounts | 0:ChannelAccountIds:Guid[]
@@ -275,6 +301,14 @@
 0x40FB Nx.Contracts.Omnichannel.Customers.S2C.ImportCustomersReply | 0:Status:OpStatus | 1:Outcomes:CustomerImportOutcome[]
 0x40FC Nx.Contracts.Omnichannel.Customers.C2S.ExportCustomers | 0:ExportId:Guid | 1:Text:String | 2:StageId:Guid | 3:TagIds:Guid[] | 4:AssigneeMemberId:Guid | 5:Unassigned:Boolean | 6:Phone:InboxPhoneFilter | 7:ChannelAccountIds:Guid[] | 8:Bought:CustomerBoughtFilter | 9:AddedFromUnixMs:Int64 | 10:AddedToUnixMs:Int64 | 11:Order:CustomerBookOrder | 12:Ascending:Boolean
 0x40FD Nx.Contracts.Omnichannel.Customers.S2C.ExportCustomersReply | 0:Status:OpStatus | 1:ExportId:Guid | 2:Customers:CustomerExportRowWire[] | 3:HasMore:Boolean | 4:Total:Int32 | 5:TooMany:Boolean
+0x4100 Nx.Contracts.Omnichannel.Deals.C2S.ListDealPipelines | 0:IncludeArchived:Boolean
+0x4101 Nx.Contracts.Omnichannel.Deals.S2C.ListDealPipelinesReply | 0:Status:OpStatus | 1:Pipelines:DealPipelineWire[]
+0x4102 Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealPipeline | 0:PipelineId:Guid | 1:Name:String | 2:Personal:Boolean | 3:ForEverybody:Boolean | 4:MemberIds:Guid[]
+0x4103 Nx.Contracts.Omnichannel.Deals.S2C.UpsertDealPipelineReply | 0:Status:OpStatus | 1:PipelineId:Guid
+0x4104 Nx.Contracts.Omnichannel.Deals.C2S.ArchiveDealPipeline | 0:PipelineId:Guid | 1:Archived:Boolean | 2:MoveToStageId:Guid
+0x4105 Nx.Contracts.Omnichannel.Deals.S2C.ArchiveDealPipelineReply | 0:Status:OpStatus
+0x4106 Nx.Contracts.Omnichannel.Deals.C2S.SetDefaultDealPipeline | 0:PipelineId:Guid
+0x4107 Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealPipelines | 0:PipelineIds:Guid[]
 0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:Failure:QrLoginFailure
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
@@ -288,7 +322,7 @@
 0x480A Nx.Contracts.Omnichannel.Conversations.S2C.ConversationHistoryFetchFinishedEvent | 0:CommandId:Guid | 1:Outcome:ConversationHistoryFetchOutcome
 0x480B Nx.Contracts.Omnichannel.Conversations.S2C.ConversationRemovedEvent | 0:ConversationId:Guid
 0x4810 Nx.Contracts.Omnichannel.Deals.S2C.DealChangedEvent | 0:Deal:DealWire
-0x4811 Nx.Contracts.Omnichannel.Deals.S2C.DealStagesChangedEvent | 0:Stages:DealStageWire[]
+0x4811 Nx.Contracts.Omnichannel.Deals.S2C.DealStagesChangedEvent | 0:Stages:DealStageWire[] | 1:DefaultPipelineId:Guid | 2:StagesOmitted:Boolean
 0x4818 Nx.Contracts.Omnichannel.FollowUps.S2C.FollowUpChangedEvent | 0:ContactId:Guid | 1:Open:FollowUpWire
 0x4819 Nx.Contracts.Omnichannel.FollowUps.S2C.FollowUpDueEvent | 0:FollowUp:FollowUpWire
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
@@ -301,6 +335,10 @@
 0x6008 Nx.Contracts.Storage.C2S.SetStorageLimit | 0:LimitBytes:Int64
 0x6009 Nx.Contracts.Storage.C2S.RequestStorageLevel | 
 0x600A Nx.Contracts.Storage.S2C.RequestStorageLevelReply | 0:Status:OpStatus | 1:LimitBytes:Int64 | 2:UsedBytes:Int64
+0x600C Nx.Contracts.Storage.C2S.RequestObjectUploadLink | 0:Purpose:StorageObjectPurpose | 1:OriginalFileName:String | 2:ContentType:String | 3:SizeBytes:Int64
+0x600D Nx.Contracts.Storage.S2C.RequestObjectUploadLinkReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:Url:String | 3:ContentType:String | 4:Headers:StorageLinkHeaderWire[]
+0x600E Nx.Contracts.Storage.C2S.RequestObjectDownloadLink | 0:ObjectId:Guid
+0x600F Nx.Contracts.Storage.S2C.RequestObjectDownloadLinkReply | 0:Status:OpStatus | 1:Url:String
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.Wire.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.Wire.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16

@@ -187,6 +187,7 @@ public sealed class DeletedRoomAccessTests
             "IRoomOverseeService.ListOverseeRoomsAsync", // the id is a paging cursor, and oversee keeps deleted rooms
             "IRoomOverseeService.ReadOverseeRoomHistoryAsync", // oversee still reads a deleted room
             "IConversationLabelService.UpsertLabelAsync", // drops the room from the list; see its own test
+            "IStorageService.RequestUploadLinkAsync", // the command can name a room, but only the organization's logo gets a link
         ];
 
         IEnumerable<string> found = typeof(IRoomSyncService).Assembly.GetTypes()

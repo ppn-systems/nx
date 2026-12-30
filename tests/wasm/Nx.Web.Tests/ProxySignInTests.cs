@@ -219,14 +219,12 @@ public sealed class ProxySignInTests : IAsyncDisposable
         _ = await this._client.Received(1).CancelQrLoginAsync(late, Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SignInAgain_DoesNotWaitForTheList(bool ownProxy)
+    [Fact]
+    public async Task SignInAgainThroughItsOwnProxy_DoesNotWaitForTheList()
     {
         this.ProxiesAnswer(new TaskCompletionSource<ListEgressProxiesOutcome>().Task);
         Guid account = Guid.CreateVersion7();
-        this.Flow.Open(ChannelKind.ZaloPersonal, account, "Shop", ownProxy ? s_office : Guid.Empty);
+        this.Flow.Open(ChannelKind.ZaloPersonal, account, "Shop", s_office);
         this.Flow.Acknowledged = true;
 
         Assert.True(this.Flow.CanStart);
@@ -256,7 +254,12 @@ public sealed class ProxySignInTests : IAsyncDisposable
     public async Task ANewConnection_ReadsNoProxiesWhenNoDialogOffersThem()
     {
         await this._screen.SyncAsync();
-        this.Flow.Open(ChannelKind.ZaloPersonal, Guid.CreateVersion7(), "Shop");
+        await this.Flow.ReadProxiesAsync();
+        _ = await this._client.DidNotReceive().ListEgressProxiesAsync(Arg.Any<CancellationToken>());
+
+        // An account with its own proxy needs neither a choice nor the server's country.
+        this.Flow.Open(ChannelKind.ZaloPersonal, Guid.CreateVersion7(), "Shop", s_office);
+        this._client.ClearReceivedCalls();
         await this.Flow.ReadProxiesAsync();
         _ = await this._client.DidNotReceive().ListEgressProxiesAsync(Arg.Any<CancellationToken>());
 

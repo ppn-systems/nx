@@ -100,8 +100,8 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Tenant other = await this.SeedTenantAsync("deal-other").ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(mine).ConfigureAwait(true);
 
-        DealWriteResult elsewhere = await this.Deals.OpenAsync(other.Id, contact, Guid.Empty, new MemberId(other.Member), s_now).ConfigureAwait(true);
-        DealWriteResult opened = await this.Deals.OpenAsync(mine.Id, contact, Guid.Empty, new MemberId(mine.Member), s_now).ConfigureAwait(true);
+        DealWriteResult elsewhere = await this.Deals.OpenAsync(other.Id, contact, Guid.Empty, Guid.Empty, Manager(other.Member), s_now).ConfigureAwait(true);
+        DealWriteResult opened = await this.Deals.OpenAsync(mine.Id, contact, Guid.Empty, Guid.Empty, Manager(mine.Member), s_now).ConfigureAwait(true);
 
         Assert.Equal(DealWriteStatus.NotFound, elsewhere.Status);
         Assert.Equal((DealWriteStatus.Ok, Guid.Empty), (opened.Status, opened.Deal!.ChannelAccountId));
@@ -121,8 +121,8 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Guid talk = await this.SeedConversationAsync(tenant, group, tenant.Account, s_now).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE omni_conversation SET kind = 1 WHERE id = '{talk}'").ConfigureAwait(true);
 
-        DealWriteResult opened = await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true);
-        DealWriteResult refused = await this.Deals.OpenAsync(tenant.Id, group, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true);
+        DealWriteResult opened = await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true);
+        DealWriteResult refused = await this.Deals.OpenAsync(tenant.Id, group, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true);
 
         Assert.Equal(second, opened.Deal!.ChannelAccountId);
         Assert.Equal(DealWriteStatus.NotFound, refused.Status);
@@ -233,7 +233,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     {
         Tenant tenant = await this.SeedTenantAsync("window").ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
-        _ = await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true);
+        _ = await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true);
         string sql = await MigrationAsync().ConfigureAwait(true);
         Task migration;
         NpgsqlConnection writer = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
@@ -257,7 +257,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Guid byHand = await this.SeedContactAsync(tenant).ConfigureAwait(true);
         Guid talking = await this.SeedContactAsync(tenant).ConfigureAwait(true);
         Guid conversation = await this.SeedConversationAsync(tenant, talking, tenant.Account, s_now.AddDays(-1)).ConfigureAwait(true);
-        _ = await this.Deals.OpenAsync(tenant.Id, byHand, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true);
+        _ = await this.Deals.OpenAsync(tenant.Id, byHand, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true);
         _ = await this.SetAsync(tenant, byHand, tenant.Member).ConfigureAwait(true);
         (Guid survivor, Guid source) = handAddedSurvives ? (byHand, talking) : (talking, byHand);
 
@@ -274,7 +274,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     {
         Tenant tenant = await this.SeedTenantAsync("reopen").ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
-        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
+        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
         DealRecord lost = (await this.Deals.CloseAsync(tenant.Id, deal.Id, deal.Version, Nx.Contracts.Omnichannel.Deals.DealOutcome.Lost, null, Nx.Contracts.Omnichannel.Deals.DealLostReason.Price, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
         _ = await this.SeedConversationAsync(tenant, contact, tenant.Account, s_now).ConfigureAwait(true);
 
@@ -307,7 +307,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     {
         Tenant tenant = await this.SeedTenantAsync("subject").ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
-        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
+        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
         _ = await this.Deals.UpdateAsync(tenant.Id, deal.Id, deal.Version, "cần lớp tối", 5_000, s_now).ConfigureAwait(true);
         _ = await this.SetAsync(tenant, contact, tenant.Member).ConfigureAwait(true);
         PostgresDataSubjectExportReader reader = new(_runtime!);
@@ -329,11 +329,11 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     {
         Tenant tenant = await this.SeedTenantAsync("figures").ConfigureAwait(true);
         Guid contact = await this.SeedContactAsync(tenant).ConfigureAwait(true);
-        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
+        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, contact, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
         _ = await this.Deals.UpdateAsync(tenant.Id, deal.Id, deal.Version, string.Empty, 5_000, s_now).ConfigureAwait(true);
 
         CustomerTotals totals = await new PostgresCustomerListStore(_runtime!)
-            .CountAsync(tenant.Id, new CustomerScope(tenant.Member, SeesEveryContact: true, Mine: false, s_now, s_now.AddHours(12)))
+            .CountAsync(tenant.Id, new CustomerScope(tenant.Member, SeesEveryContact: true, Mine: false, s_now, s_now.AddHours(12)), Guid.Empty)
             .ConfigureAwait(true);
 
         CustomerStageTotal stage = Assert.Single(totals.Stages, static s => s.OpenDeals > 0);
@@ -346,7 +346,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Tenant tenant = await this.SeedTenantAsync("filled").ConfigureAwait(true);
         Guid talking = await this.SeedContactAsync(tenant).ConfigureAwait(true);
         Guid conversation = await this.SeedConversationAsync(tenant, talking, tenant.Account, s_now).ConfigureAwait(true);
-        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, talking, conversation, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
+        DealRecord deal = (await this.Deals.OpenAsync(tenant.Id, talking, conversation, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true)).Deal!;
         FollowUpWrite task = await this.FollowUps.SetAsync(tenant.Id, conversation, Draft(tenant.Member), new MemberId(tenant.Member), s_now).ConfigureAwait(true);
         // As before the migration.
         await this.ExecAsync(
@@ -366,7 +366,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         Assert.Equal(deal.Id, Assert.Single(await this.Deals.ListForContactAsync(tenant.Id, talking).ConfigureAwait(true)).Id);
         Assert.Equal(conversation, (await this.FollowUps.GetAsync(tenant.Id, task.Open!.Id).ConfigureAwait(true))!.ConversationId);
         Guid byHand = await this.SeedContactAsync(tenant).ConfigureAwait(true);
-        Assert.Equal(DealWriteStatus.Ok, (await this.Deals.OpenAsync(tenant.Id, byHand, Guid.Empty, new MemberId(tenant.Member), s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.Ok, (await this.Deals.OpenAsync(tenant.Id, byHand, Guid.Empty, Guid.Empty, Manager(tenant.Member), s_now).ConfigureAwait(true)).Status);
         FollowUpWrite without = await this.SetAsync(tenant, byHand, tenant.Member).ConfigureAwait(true);
         _ = await this.FollowUps.FireAsync(tenant.Id, without.Open!.Id, s_now.AddDays(2)).ConfigureAwait(true);
         Assert.Equal(1L, await this.ScalarAsync($"SELECT count(*) FROM notification_outbox WHERE contact_id = '{byHand}'").ConfigureAwait(true));
@@ -473,4 +473,6 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     }
 
     private sealed record Tenant(OrganizationId Id, Guid Member, Guid Account);
+
+    private static DealActor Manager(Guid memberId) => new(memberId, ManagesAll: true, OwnsPipelines: true);
 }

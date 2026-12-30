@@ -34,6 +34,12 @@ public sealed class ProxyDirectory
     /// <summary>Gets the proxies of the last successful read.</summary>
     public IReadOnlyList<EgressProxySnapshot> Items { get; private set; } = [];
 
+    /// <summary>Gets the two letters of the server's country as of the last successful read, empty when unknown.</summary>
+    public string ServerCountry { get; private set; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether a read is running.</summary>
+    public bool IsReading => _list.IsLoading;
+
     /// <summary>Gets a value indicating whether a read succeeded.</summary>
     public bool IsLoaded => _list.IsLoaded;
 
@@ -79,7 +85,11 @@ public sealed class ProxyDirectory
                 return client.ListEgressProxiesAsync(CancellationToken.None);
             },
             static outcome => outcome.Status,
-            outcome => this.Items = outcome.Proxies,
+            outcome =>
+            {
+                this.Items = outcome.Proxies;
+                this.ServerCountry = outcome.ServerCountry;
+            },
             CancellationToken.None).ConfigureAwait(false);
         this.Changed?.Invoke();
     }
@@ -90,6 +100,7 @@ public sealed class ProxyDirectory
         _list.Reset();
         _asked.Clear();
         this.Items = [];
+        this.ServerCountry = string.Empty;
         this.Changed?.Invoke();
     }
 }

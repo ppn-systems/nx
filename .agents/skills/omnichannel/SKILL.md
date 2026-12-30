@@ -71,6 +71,11 @@ The app helps an agent look after a customer until there is an order. It is not 
 
 - A customer has at most one open deal and at most one open follow-up. A later purchase is a new deal, so it is counted again.
 - A deal ends as won, with an amount, or lost, with a reason. Won and lost are outcomes, not steps; an organization names its own steps.
+- Steps belong to a pipeline (owner, 2026-12-30). A deal points at its step only, so its pipeline is read from the step; add no pipeline column to `omni_deal`.
+- A step stored without a pipeline belongs to the organization's first one, also when the previous release wrote it. Read steps through `DealSqlColumns.StageOfPipeline`, never by `pipeline_id` alone.
+- A shared pipeline is changed with `omnichannel.conversation.assign`; a member's own with `omnichannel.pipeline.own` and `omnichannel.conversation.handle`. Use of a pipeline decides only where a customer may be put, never who sees a customer.
+- The default pipeline is shared and for everybody, and cannot be archived or restricted. New deals start there.
+- An erased member's pipelines become shared ones for nobody but managers, with their names.
 - A follow-up only reminds the agent. Nothing is sent to a customer by a deal, a step or a follow-up.
 - The app never opens a deal for a group.
 - In the app, sales care is managed in the CRM section; beside a conversation the inbox shows it in one line.
@@ -95,6 +100,8 @@ An organization admin (`omnichannel.channel_account.manage`) may assign one fixe
 - A refused CONNECT (`HttpRequestError.ProxyTunnelError`) is a proxy failure whatever its status. One failed DNS re-lookup keeps the last checked address; a second in a row, or an internal address, ends the listener.
 - A send is retried only when the tunnel never opened (`ProxyTunnelError`, `ConnectionError` through a proxy); the account then shows `proxy_unavailable`. Once a tunnel had opened, never retry.
 - A new account with a proxy is created together with its assignment (`TryCreateProxiedChannelAccountAsync`), so no row is ever left that would connect directly.
+- A server abroad (owner decision 2026-12-30): the portal advises a proxy before a sign-in and asks for a confirmation; it warns and never blocks, and the server refuses nothing for it.
+- The server's country (`NX_SERVER_COUNTRY`) comes from the deploy or the operator; no running process looks it up.
 - Public addresses only. Media downloads stay direct through `GuardedMediaDownloader`, which never learns a proxy.
 - No proxy host, port, user name or password in a log, exception text, audit row or notification. Credentials are write-only.
 

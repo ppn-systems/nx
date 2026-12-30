@@ -29,6 +29,9 @@ public sealed record ChannelCapabilities
     /// <param name="egressProxy">Whether the connector of the platform can send its traffic through a proxy of the account.</param>
     /// <param name="quotes">Whether a reply can quote a message of the conversation.</param>
     /// <param name="quoteNeedsCliMessageId">Whether a quote names the message by its client message id as well as its message id.</param>
+    /// <param name="homeCountry">
+    /// Two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
@@ -48,9 +51,11 @@ public sealed record ChannelCapabilities
         TimeSpan? replyWindow = null,
         bool egressProxy = false,
         bool quotes = false,
-        bool quoteNeedsCliMessageId = false)
+        bool quoteNeedsCliMessageId = false,
+        string homeCountry = "")
     {
         ArgumentNullException.ThrowIfNull(attachments);
+        ArgumentNullException.ThrowIfNull(homeCountry);
         if (maxTextChars is int cap && cap <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(maxTextChars), maxTextChars, "The text cap must be positive when set.");
@@ -92,6 +97,7 @@ public sealed record ChannelCapabilities
         this.EgressProxy = egressProxy;
         this.Quotes = quotes;
         this.QuoteNeedsCliMessageId = quoteNeedsCliMessageId;
+        this.HomeCountry = homeCountry;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -146,6 +152,11 @@ public sealed record ChannelCapabilities
 
     /// <summary>Gets a value indicating whether only a message with the provider's client message id too can be quoted.</summary>
     public bool QuoteNeedsCliMessageId { get; }
+
+    /// <summary>
+    /// Gets the two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
+    /// </summary>
+    public string HomeCountry { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

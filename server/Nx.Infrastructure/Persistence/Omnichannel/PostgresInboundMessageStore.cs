@@ -306,8 +306,14 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         try
         {
             await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+            Guid stageId = await DealSessionQueries.LockFirstStageAsync(session, organizationId, Guid.Empty, ct).ConfigureAwait(false);
+            if (stageId == Guid.Empty)
+            {
+                return (null, "no active step");
+            }
+
             DealRecord? deal = await DealSessionQueries
-                .InsertDealAsync(session, organizationId, contactId, channelAccountId, by: null, now, ct)
+                .InsertDealAsync(session, organizationId, contactId, stageId, channelAccountId, by: null, now, ct)
                 .ConfigureAwait(false);
             return (deal, null);
         }

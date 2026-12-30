@@ -24,9 +24,11 @@ using Nx.Domain.Omnichannel.Inbox;
 namespace Nx.Application.Omnichannel.Deals;
 
 /// <summary>
-/// Deals and their steps. Reading needs <c>omnichannel.conversation.read</c>, writing a deal
-/// <c>omnichannel.conversation.handle</c>, changing the steps <c>omnichannel.conversation.assign</c>. A deal is only reached by
-/// a caller who sees its contact. Logs carry ids only: never a need, an amount or a name.
+/// Deals, their steps and pipelines. Reading needs <c>omnichannel.conversation.read</c>, writing a deal
+/// <c>omnichannel.conversation.handle</c>. Shared pipelines, and those of somebody else, are changed with
+/// <c>omnichannel.conversation.assign</c>; a member's own with <c>omnichannel.pipeline.own</c> and
+/// <c>omnichannel.conversation.handle</c>. A deal is only reached by a caller who sees its contact. Logs carry ids only: never
+/// a need, an amount or a name.
 /// </summary>
 public sealed class DealService : IDealService
 {
@@ -37,6 +39,7 @@ public sealed class DealService : IDealService
 
     private readonly IDealStore _deals;
     private readonly IDealStageStore _stages;
+    private readonly IDealPipelineStore _pipelines;
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IDealRealtimeNotifier _realtime;
@@ -47,6 +50,7 @@ public sealed class DealService : IDealService
     public DealService(
         IDealStore deals,
         IDealStageStore stages,
+        IDealPipelineStore pipelines,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IDealRealtimeNotifier realtime,
@@ -55,6 +59,7 @@ public sealed class DealService : IDealService
     {
         ArgumentNullException.ThrowIfNull(deals);
         ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -63,6 +68,7 @@ public sealed class DealService : IDealService
 
         _deals = deals;
         _stages = stages;
+        _pipelines = pipelines;
         _inbox = inbox;
         _members = members;
         _realtime = realtime;
@@ -89,11 +95,12 @@ public sealed class DealService : IDealService
     public async Task<DealStageUpsertOutcome> UpsertStageAsync(
         RequestContext context,
         Guid stageId,
+        Guid pipelineId,
         string name,
         uint colorArgb,
         CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealStageUpsertOutcome(gate, Guid.Empty);
@@ -107,7 +114,7 @@ public sealed class DealService : IDealService
 
         DateTimeOffset now = _time.GetUtcNow();
         DealStageUpsertResult result = await _stages
-            .UpsertAsync(context.OrganizationId, stageId, trimmed, colorArgb, now, Audit(context, stageId, now), ct)
+            .UpsertAsync(context.OrganizationId, Actor(context), stageId, pipelineId, trimmed, colorArgb, now, Audit(context, stageId, now), ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
         if (status == OpStatus.Ok)
@@ -126,7 +133,7 @@ public sealed class DealService : IDealService
         Guid moveToStageId,
         CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -139,7 +146,7 @@ public sealed class DealService : IDealService
 
         DateTimeOffset now = _time.GetUtcNow();
         OpStatus status = MapStatus(await _stages
-            .SetArchivedAsync(context.OrganizationId, stageId, archived, moveToStageId, now, Audit(context, stageId, now), ct)
+            .SetArchivedAsync(context.OrganizationId, Actor(context), stageId, archived, moveToStageId, now, Audit(context, stageId, now), ct)
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
@@ -154,7 +161,7 @@ public sealed class DealService : IDealService
     {
         ArgumentNullException.ThrowIfNull(stageIds);
 
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -167,7 +174,142 @@ public sealed class DealService : IDealService
 
         DateTimeOffset now = _time.GetUtcNow();
         OpStatus status = MapStatus(await _stages
-            .ReorderAsync(context.OrganizationId, stageIds, now, Audit(context, Guid.Empty, now), ct)
+            .ReorderAsync(context.OrganizationId, Actor(context), stageIds, now, Audit(context, Guid.Empty, now), ct)
+            .ConfigureAwait(false));
+        if (status == OpStatus.Ok)
+        {
+            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    /// <inheritdoc />
+    public async Task<DealPipelineListResult> ListPipelinesAsync(RequestContext context, bool includeArchived, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new DealPipelineListResult(gate, []);
+        }
+
+        IReadOnlyList<DealPipelineRecord> pipelines = await _pipelines
+            .ListAsync(context.OrganizationId, Actor(context), includeArchived, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        return new DealPipelineListResult(OpStatus.Ok, pipelines);
+    }
+
+    /// <inheritdoc />
+    public async Task<DealPipelineUpsertOutcome> UpsertPipelineAsync(
+        RequestContext context,
+        DealPipelineDraft draft,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new DealPipelineUpsertOutcome(gate, Guid.Empty);
+        }
+
+        string name = (draft.Name ?? string.Empty).Trim();
+        if (!DealRules.IsValidName(name)
+            || draft.MemberIds.Count > DealRules.MaxPipelineMembers
+            || draft.MemberIds.Contains(Guid.Empty))
+        {
+            return new DealPipelineUpsertOutcome(OpStatus.Invalid, Guid.Empty);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        DealPipelineUpsertResult result = await _pipelines
+            .UpsertAsync(context.OrganizationId, Actor(context), draft with { Name = name }, now, PipelineAudit(context, draft.PipelineId, now), ct)
+            .ConfigureAwait(false);
+        OpStatus status = MapStatus(result.Status);
+        if (status == OpStatus.Ok)
+        {
+            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        }
+
+        return new DealPipelineUpsertOutcome(status, status == OpStatus.Ok ? result.PipelineId : Guid.Empty);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetPipelineArchivedAsync(
+        RequestContext context,
+        Guid pipelineId,
+        bool archived,
+        Guid moveToStageId,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (pipelineId == Guid.Empty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        OpStatus status = MapStatus(await _pipelines
+            .SetArchivedAsync(context.OrganizationId, Actor(context), pipelineId, archived, moveToStageId, now, PipelineAudit(context, pipelineId, now), ct)
+            .ConfigureAwait(false));
+        if (status == OpStatus.Ok)
+        {
+            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> ReorderPipelinesAsync(RequestContext context, IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineIds);
+
+        OpStatus gate = await this.GateChangeAsync(context, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (pipelineIds.Count is 0 or > DealRules.MaxActivePipelines || pipelineIds.Distinct().Count() != pipelineIds.Count)
+        {
+            return OpStatus.Invalid;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        OpStatus status = MapStatus(await _pipelines
+            .ReorderAsync(context.OrganizationId, Actor(context), pipelineIds, now, PipelineAudit(context, Guid.Empty, now), ct)
+            .ConfigureAwait(false));
+        if (status == OpStatus.Ok)
+        {
+            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetDefaultPipelineAsync(RequestContext context, Guid pipelineId, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (pipelineId == Guid.Empty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        OpStatus status = MapStatus(await _pipelines
+            .SetDefaultAsync(context.OrganizationId, pipelineId, now, PipelineAudit(context, pipelineId, now), ct)
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
@@ -202,7 +344,12 @@ public sealed class DealService : IDealService
     }
 
     /// <inheritdoc />
-    public async Task<DealMutationResult> OpenAsync(RequestContext context, Guid contactId, Guid conversationId, CancellationToken ct = default)
+    public async Task<DealMutationResult> OpenAsync(
+        RequestContext context,
+        Guid contactId,
+        Guid conversationId,
+        Guid pipelineId,
+        CancellationToken ct = default)
     {
         OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
@@ -221,7 +368,7 @@ public sealed class DealService : IDealService
         }
 
         DealWriteResult result = await _deals
-            .OpenAsync(context.OrganizationId, contactId, conversationId, context.MemberId, _time.GetUtcNow(), ct)
+            .OpenAsync(context.OrganizationId, contactId, conversationId, pipelineId, Actor(context), _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         return await this.CompleteAsync(context.OrganizationId, result, conversationsChanged: true, ct).ConfigureAwait(false);
     }
@@ -252,7 +399,7 @@ public sealed class DealService : IDealService
             dealId,
             stageId != Guid.Empty,
             conversationsChanged: true,
-            (organizationId, now) => _deals.MoveAsync(organizationId, dealId, version, stageId, context.MemberId, now, ct),
+            (organizationId, now) => _deals.MoveAsync(organizationId, dealId, version, stageId, Actor(context), now, ct),
             ct);
 
     /// <inheritdoc />
@@ -295,6 +442,7 @@ public sealed class DealService : IDealService
     {
         DealStageWriteStatus.Ok => OpStatus.Ok,
         DealStageWriteStatus.NotFound => OpStatus.NotFound,
+        DealStageWriteStatus.Forbidden => OpStatus.Forbidden,
         DealStageWriteStatus.NameConflict or DealStageWriteStatus.MoveTargetRequired => OpStatus.Conflict,
         DealStageWriteStatus.LimitReached or DealStageWriteStatus.LastStage or DealStageWriteStatus.Invalid => OpStatus.Invalid,
         _ => OpStatus.Invalid,
@@ -307,8 +455,35 @@ public sealed class DealService : IDealService
         DealWriteStatus.Stale => OpStatus.Stale,
         DealWriteStatus.OpenDealExists => OpStatus.Conflict,
         DealWriteStatus.Refused => OpStatus.Invalid,
+        DealWriteStatus.Forbidden => OpStatus.Forbidden,
         _ => OpStatus.Invalid,
     };
+
+    private static OpStatus MapStatus(DealPipelineWriteStatus status) => status switch
+    {
+        DealPipelineWriteStatus.Ok => OpStatus.Ok,
+        DealPipelineWriteStatus.NotFound => OpStatus.NotFound,
+        DealPipelineWriteStatus.Forbidden => OpStatus.Forbidden,
+        DealPipelineWriteStatus.NameConflict or DealPipelineWriteStatus.MoveTargetRequired => OpStatus.Conflict,
+        DealPipelineWriteStatus.LimitReached or DealPipelineWriteStatus.IsDefault or DealPipelineWriteStatus.Invalid => OpStatus.Invalid,
+        _ => OpStatus.Invalid,
+    };
+
+    // What the caller may do with pipelines.
+    private static DealActor Actor(RequestContext context) => new(
+        context.MemberId.Value,
+        context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+        context.Permissions.HasPermission(Permissions.OmnichannelPipelineOwn)
+            && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle));
+
+    private static AuditLogEntry PipelineAudit(RequestContext context, Guid pipelineId, DateTimeOffset now)
+        => AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditAction.DealPipelinesChanged,
+            now,
+            targetKind: AuditTargetKind.None,
+            targetId: pipelineId);
 
     private static AuditLogEntry Audit(RequestContext context, Guid stageId, DateTimeOffset now)
         => AuditLogEntry.Create(
@@ -321,6 +496,19 @@ public sealed class DealService : IDealService
 
     private Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
         => ConversationAccess.GateAsync(_members, context, permission, ct);
+
+    // A change of steps or pipelines: a reader who may change shared ones or their own. The store says which this one is.
+    private async Task<OpStatus> GateChangeAsync(RequestContext context, CancellationToken ct)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        DealActor actor = Actor(context);
+        return actor.ManagesAll || actor.OwnsPipelines ? OpStatus.Ok : OpStatus.Forbidden;
+    }
 
     // A contact the caller cannot see answers like one that does not exist.
     private async Task<ContactProfile?> SeenContactAsync(RequestContext context, Guid contactId, CancellationToken ct)
@@ -385,7 +573,7 @@ public sealed class DealService : IDealService
     {
         try
         {
-            IReadOnlyList<DealStageRecord> stages = await _stages.ListAsync(organizationId, true, _time.GetUtcNow(), ct).ConfigureAwait(false);
+            DealStageSet stages = await _stages.ListEveryAsync(organizationId, _time.GetUtcNow(), ct).ConfigureAwait(false);
             await _realtime.PublishDealStagesChangedAsync(organizationId, stages, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

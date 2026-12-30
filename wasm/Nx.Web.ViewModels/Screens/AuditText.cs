@@ -13,6 +13,11 @@ public static class AuditText
     /// <summary>The audit actions offered in the filter dropdown.</summary>
     public static readonly AuditAction[] KnownActions =
     [
+        AuditAction.StaffRecordCreated,
+        AuditAction.StaffRecordChanged,
+        AuditAction.StaffValueRevealed,
+        AuditAction.StaffRecordDeleted,
+        AuditAction.StaffRetentionChanged,
         AuditAction.SessionRevoked,
         AuditAction.TokenReuseDetected,
         AuditAction.PasswordSignInSucceeded,
@@ -86,6 +91,7 @@ public static class AuditText
         AuditAction.DealStagesChanged,
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
+        AuditAction.DealPipelinesChanged,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -121,7 +127,9 @@ public static class AuditText
         AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
         AuditAction.RoomHistoryClearedForEveryone, AuditAction.DealStagesChanged,
-        AuditAction.CustomerListExported, AuditAction.CustomersImported,
+        AuditAction.CustomerListExported, AuditAction.CustomersImported, AuditAction.DealPipelinesChanged,
+        AuditAction.StaffRecordCreated, AuditAction.StaffRecordChanged, AuditAction.StaffValueRevealed,
+        AuditAction.StaffRecordDeleted, AuditAction.StaffRetentionChanged,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

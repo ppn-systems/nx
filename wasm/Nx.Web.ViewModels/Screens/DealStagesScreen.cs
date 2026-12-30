@@ -220,7 +220,7 @@ public sealed class DealStagesScreen : IDisposable
         }
 
         if (!await _command.RunAsync(
-            async () => (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, ct).ConfigureAwait(false)).Status,
+            async () => (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, ct: ct).ConfigureAwait(false)).Status,
             k => this.EditorErrorKey = k,
             ct,
             static status => Explain(status, "DealStages_Error_Duplicate", "DealStages_Error_Invalid")).ConfigureAwait(false))
