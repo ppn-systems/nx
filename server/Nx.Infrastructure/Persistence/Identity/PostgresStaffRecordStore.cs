@@ -275,7 +275,8 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 await db.CommitAsync(ct).ConfigureAwait(false);
                 return OpStatus.Ok;
             },
-            ct);
+            ct,
+            deferred: true);
     }
 
     /// <inheritdoc />
@@ -999,11 +1000,18 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
         return rows;
     }
 
-    private async Task<T> InSessionAsync<T>(OrganizationId organizationId, Func<OrganizationDbSession, Task<T>> work, CancellationToken ct)
+    // deferred: the work sends the first command itself, together with the tenant pin.
+    private async Task<T> InSessionAsync<T>(
+        OrganizationId organizationId,
+        Func<OrganizationDbSession, Task<T>> work,
+        CancellationToken ct,
+        bool deferred = false)
     {
         try
         {
-            OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+            OrganizationDbSession db = deferred
+                ? await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false)
+                : await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
             await using (db.ConfigureAwait(false))
             {
                 return await work(db).ConfigureAwait(false);
