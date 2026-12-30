@@ -33,11 +33,23 @@ internal static partial class Program
             return WorkerChannel.Failed;
         }
 
+        // First: see SystemLibraries. Nothing of .NET may load a library before it.
+        SystemLibraries.LoadFirst();
         _ = SetDefaultDllDirectories(LoadLibrarySearchSystem32);
         BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
         InstallLocations locations = InstallLocations.Current(brand);
         InstallCommand command = InstallCommand.Parse(args);
         string? selfPath = Environment.ProcessPath;
+
+        WindowsUninstallRegistry entries = new();
+        if (EditionRule.Refuses(
+            command.Operation,
+            Environment.Is64BitOperatingSystem,
+            entries.HasMachineEntry(brand.Slug),
+            entries.HasOtherViewEntry(brand.Slug)))
+        {
+            return RefuseEdition(brand, command);
+        }
 
         switch (StartupRoute.Decide(command, locations, selfPath, WindowsElevationService.IsProcessElevated()))
         {
@@ -64,6 +76,22 @@ internal static partial class Program
             default:
                 return ShowFailure(brand, () => OperatingSystem.IsWindows() ? RunWindow(brand, locations, command, selfPath) : WorkerChannel.Failed);
         }
+    }
+
+    // Never two editions of a brand on one computer: a message in the window's place, or on stderr for a silent run.
+    private static int RefuseEdition(BrandInstallProfile brand, InstallCommand command)
+    {
+        if (command.Silent)
+        {
+            Console.Error.WriteLine(new SetupStrings(vietnamese: false, brand.DisplayName).OtherEdition);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            SetupStrings strings = new(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName);
+            _ = Win32.MessageBoxW(0, strings.OtherEdition, brand.DisplayName, Win32.MbIconError);
+        }
+
+        return WorkerChannel.Failed;
     }
 
     [SupportedOSPlatform("windows")]
@@ -115,10 +143,7 @@ internal static partial class Program
         RestartManagerProcessController processes = new();
         UserCleanup cleanup = new(brand, locations, registry, new WindowsShellShortcutManager(), processes, new WindowsStartupRegistrar(), selfPath);
 
-        // The copy in the temporary folder is in a place anyone can write, so it elevates an installed one.
-        string worker = !command.FromTemp
-            ? selfPath!
-            : File.Exists(locations.InstallerPath) ? locations.InstallerPath : locations.SetupInstallerPath;
+        string? worker = ElevationTarget.Choose(!Environment.Is64BitProcess, command.FromTemp, selfPath!, locations, File.Exists);
 
         using SetupWindow window = new(brand);
         SetupActions actions = new(
@@ -128,7 +153,9 @@ internal static partial class Program
             registry,
             processes,
             cleanup,
-            arguments => WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
+            arguments => worker is null
+                ? throw new InstallFailedException(InstallFailure.NeedsMsi)
+                : WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
             window.ChooseFromMenu);
         WizardModel model = new(
             brand,

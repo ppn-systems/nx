@@ -78,6 +78,42 @@ public sealed class ReleaseDecisionTests
         Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.Arm64, installer));
     }
 
+    [Fact]
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramTheX86Build()
+    {
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-x86", "win-arm64", "win-x64-install", "win-x86-install");
+
+        Assert.Same(manifest.Artifacts["win-x86"], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: false));
+    }
+
+    [Fact]
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNoInstallerToDownload()
+    {
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x86", "win-x64-install", "win-x86-install");
+
+        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNothingElse(bool installer)
+    {
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-arm64", "win-x64-install", "win-arm64-install");
+
+        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer));
+    }
+
+    [Theory]
+    [InlineData(Architecture.X86, Architecture.X86, Architecture.X86)]
+    [InlineData(Architecture.X86, Architecture.X64, Architecture.X86)]
+    [InlineData(Architecture.X86, Architecture.Arm64, Architecture.X86)]
+    [InlineData(Architecture.X64, Architecture.X64, Architecture.X64)]
+    [InlineData(Architecture.X64, Architecture.Arm64, Architecture.Arm64)]
+    [InlineData(Architecture.Arm64, Architecture.Arm64, Architecture.Arm64)]
+    public void EditionArchitecture_KeepsAThirtyTwoBitProgramOnItsEdition(Architecture process, Architecture system, Architecture expected) =>
+        Assert.Equal(expected, ReleaseDecision.EditionArchitecture(process, system));
+
     private static ReleaseChannelManifest Manifest(string version, string minimum, params string[] keys)
     {
         ReleaseChannelManifest manifest = new()

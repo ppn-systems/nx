@@ -3,9 +3,11 @@
 @inject CrmViewState View
 @inject NavigationManager Nav
 @inject TimeProvider Time
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Contracts.Omnichannel.Customers
+@using Nx.Contracts.Omnichannel.Deals
 @using Nx.Socket.Omnichannel
 
 <div class="page-header">
@@ -30,21 +32,51 @@ else
     <span class="segmented segmented--wrap" role="group" aria-label="@L["Crm_Filter"]">
         @foreach ((CustomerListFilter filter, string key, int? number) in Filters)
         {
-            <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(_screen.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
+            <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
         }
     </span>
+    @if (_screen.Pipelines.Several)
+    {
+        <div class="field">
+            <select id="crm-pipeline" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
+                @if (View.ShowsList)
+                {
+                    <option value="@Guid.Empty">@L["Crm_AllPipelines"]</option>
+                }
+                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+                {
+                    <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@NameOf(pipeline)</option>
+                }
+            </select>
+        </div>
+    }
     @* The chips above the board choose the step on a phone, so the board needs no select there unless a step filters it. *@
     <div class="@(!View.ShowsList && _screen.Query.StageId == Guid.Empty ? "field crm-filters__step--board" : "field")">
         <select id="crm-step" aria-label="@L["Crm_Step"]" value="@_screen.Query.StageId" @onchange="ChooseStep">
             <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-            @foreach (DealStageSnapshot stage in _screen.Stages)
+            @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.Several)
             {
-                <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+                {
+                    <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
+                        @foreach (DealStageSnapshot stage in _screen.Pipelines.Steps(pipeline.PipelineId))
+                        {
+                            <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+                        }
+                    </optgroup>
+                }
+            }
+            else
+            {
+                @foreach (DealStageSnapshot stage in _screen.Stages)
+                {
+                    <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
+                }
             }
         </select>
     </div>
     <label class="check">
-        <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(_screen.Query with { Mine = e.Value is true })" />
+        <input id="crm-mine" type="checkbox" checked="@_screen.Query.Mine" @onchange="e => Ask(View.Query with { Mine = e.Value is true })" />
         <span>@L["Crm_Mine"]</span>
     </label>
 </div>
@@ -60,7 +92,11 @@ else
     <div class="board-steps segmented segmented--wrap" role="group" aria-label="@L["Crm_Step"]">
         @foreach (DealStageSnapshot stage in Columns)
         {
-            <button @key="stage.StageId" type="button" aria-pressed="@(stage.StageId == shown ? "true" : "false")" @onclick="() => View.ShownStageId = stage.StageId">@stage.Name @_screen.Count(stage.StageId)</button>
+            <button @key="stage.StageId" type="button" aria-pressed="@(stage.StageId == shown ? "true" : "false")" @onclick="() => ShowColumn(stage.StageId, DealOutcome.Open)">@stage.Name @_screen.Count(stage.StageId)</button>
+        }
+        @foreach (DealOutcome outcome in Outcomes)
+        {
+            <button @key="outcome" type="button" id="@("crm-chip-" + outcome)" aria-pressed="@(View.ShownOutcome == outcome ? "true" : "false")" @onclick="() => ShowColumn(Guid.Empty, outcome)">@L[OutcomeKey(outcome)] @_screen.ClosedCount(outcome)</button>
         }
     </div>
     <div id="crm-board" class="board">
@@ -76,17 +112,40 @@ else
                 <ul class="board__cards">
                     @foreach (CustomerSnapshot row in _screen.Column(stage.StageId))
                     {
-                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Stages" Names="_screen.Names"
-                                      CanMove="_screen.CanHandle" OnDrag="id => _dragged = id" OnMove="target => MoveAsync(row.ContactId, target)" />
+                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Pipelines.Steps(_screen.ShownPipelineId)" Names="_screen.Names"
+                                      CanMove="_screen.CanHandle" CanMoveAway="_screen.Pipelines.Targets(stage.StageId).Count > 0"
+                                      OnDrag="id => _dragged = id" OnMove="target => MoveAsync(row.ContactId, target)"
+                                      OnClose="outcome => _screen.AskClose(row.ContactId, outcome)" OnMoveAway="() => _screen.AskMoveAway(row.ContactId)" />
                     }
                 </ul>
             </section>
         }
+        @foreach (DealOutcome outcome in Outcomes)
+        {
+            <section @key="outcome" class="@("board__col board__col--closed" + (View.ShownOutcome == outcome ? " board__col--shown" : string.Empty))" data-outcome="@outcome"
+                     aria-labelledby="@($"column-{outcome}")" @ondragover:preventDefault @ondrop:preventDefault @ondrop="() => DropClosed(outcome)">
+                <h2 id="@($"column-{outcome}")" class="board__title">
+                    <span class="board__name">@L[OutcomeKey(outcome)]</span>
+                    <span class="board__period">@L["Crm_Last30Days"]</span>
+                    <span class="board__count">@_screen.ClosedCount(outcome)</span>
+                </h2>
+                <ul class="board__cards">
+                    @foreach (CustomerSnapshot row in _screen.ClosedOf(outcome))
+                    {
+                        <CustomerClosedCard @key="row.Deal!.DealId" Row="row" />
+                    }
+                </ul>
+                @if (_screen.HasMoreClosed(outcome))
+                {
+                    <button type="button" class="btn btn--secondary btn--sm act-more-closed" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreClosedAsync(outcome)">@L["Crm_More"]</button>
+                }
+            </section>
+        }
     </div>
-    @if (_screen.WithoutStage > 0 && _screen.Query.StageId == Guid.Empty)
+    @if (_screen.WithoutStage > 0 && _screen.Query.StageId == Guid.Empty && _screen.Query.PipelineId == Guid.Empty)
     {
         <p class="muted">
-            <button id="crm-without-step" type="button" class="btn btn--link" @onclick="() => View.ShowsList = true">@string.Format(CultureInfo.CurrentCulture, L["Crm_WithoutStep"].Value, _screen.WithoutStage)</button>
+            <button id="crm-without-step" type="button" class="btn btn--link" @onclick="ShowList">@string.Format(CultureInfo.CurrentCulture, L["Crm_WithoutStep"].Value, _screen.WithoutStage)</button>
         </p>
     }
 }
@@ -129,12 +188,28 @@ else
     </div>
 }
 
+@if (_screen.IsLoaded && _screen.HasElsewhere)
+{
+    <p class="muted">
+        <button id="crm-elsewhere" type="button" class="btn btn--link" @onclick="ShowEvery">@(_screen.Elsewhere is { } others ? $"{others.ToString(CultureInfo.InvariantCulture)} {L["Crm_Elsewhere"]}" : L["Crm_ElsewhereSome"].Value)</button>
+    </p>
+}
+
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
            IsEmpty="_screen.IsLoaded && _screen.Customers.Count == 0" EmptyText="@L["Crm_Empty"]" />
 
 @if (_screen.HasMore)
 {
     <p><button id="crm-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+}
+
+@if (_screen.Closing is { } closing && _screen.CanHandle)
+{
+    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
+}
+@if (_screen.Moving is { } moving && _screen.CanHandle)
+{
+    <CustomerMoveDialog Draft="moving" Pipelines="_screen.Pipelines" Names="_screen.Names" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="MovePipelineAsync" OnCancel="_screen.CancelDialog" />
 }
 }
 
@@ -144,6 +219,12 @@ else
     private Guid _dragged;
     private Guid _focus;
     private bool _isBook;
+
+    private static readonly DealOutcome[] Outcomes = [DealOutcome.Won, DealOutcome.Lost];
+
+    protected override string BusyKey => "customers";
+
+    protected override bool HasUnfinishedWork => _screen.HasDialog || _screen.IsBusy;
 
     // The table reads and forgets on its own.
     protected override Task ReloadAsync() => _isBook ? Task.CompletedTask : _screen.ReloadAsync();
@@ -185,7 +266,8 @@ else
         => _screen.Stages.Where(s => _screen.Query.StageId == Guid.Empty || s.StageId == _screen.Query.StageId);
 
     private Guid ShownStage
-        => Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId : Columns.FirstOrDefault()?.StageId ?? Guid.Empty;
+        => View.ShownOutcome != DealOutcome.Open ? Guid.Empty
+            : Columns.Any(s => s.StageId == View.ShownStageId) ? View.ShownStageId : Columns.FirstOrDefault()?.StageId ?? Guid.Empty;
 
     // The sum of a step is shown here and nowhere else.
     private string StepOption(DealStageSnapshot stage)
@@ -194,13 +276,23 @@ else
             : stage.Name;
 
     private string StepName(DealSnapshot? deal)
-        => deal is null ? "—" : _screen.Stages.FirstOrDefault(s => s.StageId == deal.StageId)?.Name ?? "—";
+        => deal is null ? "—" : CrmPipelineText.Step(L, deal.StageId, _screen.Pipelines, _screen.Names) ?? "—";
+
+    private string NameOf(DealPipelineSnapshot pipeline) => CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
+
+    private static string OutcomeKey(DealOutcome outcome) => outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost";
+
+    private void ShowColumn(Guid stageId, DealOutcome outcome)
+    {
+        View.ShownStageId = stageId == Guid.Empty ? View.ShownStageId : stageId;
+        View.ShownOutcome = outcome;
+    }
 
     private CustomerListScreen NewScreen()
     {
         CustomerListScreen screen = new(
             () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
-            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+            new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
         screen.Changed += OnScreenChanged;
         return screen;
     }
@@ -221,16 +313,40 @@ else
         }
 
         View.Query = CrmQuery.Parse(Nav.Uri);
-        return _screen.LoadAsync(View.Query);
+        return LoadViewAsync();
     }
 
-    private void Show(bool list)
+    private async Task LoadViewAsync()
     {
+        CrmSurface surface = View.ShowsList ? CrmSurface.List : CrmSurface.Board;
+        await _screen.LoadAsync(View.Query, surface);
+        if (surface == CrmSurface.Board && _screen.IsLoaded)
+        {
+            View.BoardPipelineId = _screen.ShownPipelineId;
+        }
+    }
+
+    private Task Show(bool list)
+    {
+        bool changed = View.ShowsList != list;
         View.ShowsList = list;
         if (_isBook)
         {
             Nav.NavigateTo(View.Query.ToAddress());
+            return Task.CompletedTask;
         }
+
+        // The board and the list read one address in two ways.
+        return changed ? LoadViewAsync() : Task.CompletedTask;
+    }
+
+    private Task ShowList() => Show(true);
+
+    // The list under every pipeline, with the same filter and the same "mine".
+    private void ShowEvery()
+    {
+        View.ShowsList = true;
+        Nav.NavigateTo(new CrmQuery(_screen.Query.Filter, Mine: _screen.Query.Mine).ToAddress());
     }
 
     private void ShowBook()
@@ -244,7 +360,40 @@ else
     private void Ask(CrmQuery query) => Nav.NavigateTo(query.ToAddress());
 
     private void ChooseStep(ChangeEventArgs args)
-        => Ask(_screen.Query with { StageId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty });
+        => Ask(View.Query with { StageId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty });
+
+    // Another pipeline drops the step filter.
+    private void ChoosePipeline(ChangeEventArgs args)
+        => Ask(View.Query with { PipelineId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty, StageId = Guid.Empty });
+
+    private void DropClosed(DealOutcome outcome)
+    {
+        Guid dragged = _dragged;
+        _dragged = Guid.Empty;
+        if (dragged != Guid.Empty)
+        {
+            _screen.AskClose(dragged, outcome);
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        DealOutcome? outcome = _screen.Closing?.Outcome;
+        if (await _screen.ConfirmCloseAsync())
+        {
+            Toasts.Show(outcome == DealOutcome.Won ? "Toast_DealWon" : "Toast_DealLost");
+        }
+    }
+
+    private async Task MovePipelineAsync()
+    {
+        if (await _screen.ConfirmMoveAsync())
+        {
+            // No card that arrives later takes the focus.
+            _focus = Guid.Empty;
+            Toasts.Show("Toast_DealMoved");
+        }
+    }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {

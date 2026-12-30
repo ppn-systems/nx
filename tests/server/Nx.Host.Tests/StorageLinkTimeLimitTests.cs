@@ -12,6 +12,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
+using Nx.Handlers.Identity;
 using Nx.Handlers.Storage;
 using Nx.Infrastructure.Storage;
 using Xunit;
@@ -22,11 +23,15 @@ namespace Nx.Host.Tests;
 public sealed class StorageLinkTimeLimitTests
 {
     [Theory]
-    [InlineData(nameof(StorageHandlers.HandleRequestObjectUploadLinkAsync))]
-    [InlineData(nameof(StorageHandlers.HandleRequestObjectDownloadLinkAsync))]
-    public async Task SilentSidecar_GivesNoLink_ASecondBeforeTheHandlerEnds(string handler)
+    [InlineData(typeof(StorageHandlers), nameof(StorageHandlers.HandleRequestObjectUploadLinkAsync))]
+    [InlineData(typeof(StorageHandlers), nameof(StorageHandlers.HandleRequestObjectDownloadLinkAsync))]
+    [InlineData(typeof(StaffFileHandlers), nameof(StaffFileHandlers.HandleRequestStaffFileUploadAsync))]
+    [InlineData(typeof(StaffFileHandlers), nameof(StaffFileHandlers.HandleOpenStaffFileAsync))]
+    [InlineData(typeof(StaffFileHandlers), nameof(StaffFileHandlers.HandleDownloadStaffFileAsync))]
+    public async Task SilentSidecar_GivesNoLink_ASecondBeforeTheHandlerEnds(Type handlers, string handler)
     {
-        int handlerLimit = typeof(StorageHandlers).GetMethod(handler)!.GetCustomAttribute<PacketTimeoutAttribute>()!.TimeoutMilliseconds;
+        ArgumentNullException.ThrowIfNull(handlers);
+        int handlerLimit = handlers.GetMethod(handler)!.GetCustomAttribute<PacketTimeoutAttribute>()!.TimeoutMilliseconds;
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 30, 8, 0, 0, TimeSpan.Zero));
         using SilentSidecar sidecar = new();
         using HttpClient http = new(sidecar);

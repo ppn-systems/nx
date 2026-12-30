@@ -63,6 +63,10 @@ internal sealed class SetupStrings(bool vietnamese, string product)
 
     internal string CannotOpen(string detail) => this.Pick("Không mở được cửa sổ cài đặt: ", "The setup window cannot open: ") + detail;
 
+    internal string OtherEdition => this.Pick(
+        $"Máy đã cài {product} bản khác. Gỡ bản đó rồi mở lại tệp cài đặt vừa tải.",
+        $"Another edition of {product} is installed. Uninstall it, then open the setup file again.");
+
     internal string Refused => this.Pick("Bạn đã từ chối quyền quản trị.", "Administrator permission was refused.");
 
     internal string InstallingTitle => this.Pick($"Đang cài đặt {product}", $"Installing {product}");
@@ -131,6 +135,7 @@ internal sealed class SetupStrings(bool vietnamese, string product)
         InstallFailure.ElevationRefused => this.Refused,
         InstallFailure.AlreadyRunning => this.Pick("Một lượt cài đặt hoặc gỡ khác đang chạy. Đợi xong rồi thử lại.", "Another installation or removal is running. Wait for it, then try again."),
         InstallFailure.NotRestored => this.Pick("Không khôi phục được bản cũ. Bản sao lưu ở: ", "The earlier version could not be restored. Its copy is at: ") + failure.Message,
+        InstallFailure.NeedsMsi => this.Pick($"Hãy cài {product} từ tệp MSI rồi thử lại.", $"Install {product} from its MSI file, then try again."),
         InstallFailure.Unexpected or _ => this.Pick("Không hoàn tất được: ", "It did not finish: ") + failure.Message,
     };
 

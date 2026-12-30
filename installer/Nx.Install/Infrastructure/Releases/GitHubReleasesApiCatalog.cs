@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
@@ -127,10 +128,13 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
         using HttpResponseMessage response = answer;
         _ = response.EnsureSuccessStatusCode();
         string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseAvailableReleases(json, brand.AssemblyName, RuntimeInformation.OSArchitecture);
+        return ParseAvailableReleases(
+            json,
+            brand.AssemblyName,
+            ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture));
     }
 
-    private static List<ReleasePackage> ParseAvailableReleases(
+    internal static List<ReleasePackage> ParseAvailableReleases(
         string json,
         string assemblyName,
         Architecture architecture)
@@ -138,7 +142,8 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
         GitHubReleaseItem[] releases = JsonSerializer.Deserialize(json, GitHubReleaseJsonContext.Default.GitHubReleaseItemArray)
             ?? [];
 
-        string primarySuffix = architecture == Architecture.Arm64 ? "-windows-arm64.zip" : "-windows-x64.zip";
+        // The archive of the target win-x64 is <App>-<version>-windows-x64.zip.
+        string[] suffixes = [.. ReleaseDecision.WindowsTargets(architecture).Select(static t => $"-windows-{t["win-".Length..]}.zip")];
         List<ReleasePackage> stable = [];
         List<ReleasePackage> prereleases = [];
 
@@ -149,12 +154,9 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
                 continue;
             }
 
-            GitHubReleaseAsset? asset = FindAsset(release.Assets, assemblyName, primarySuffix);
-            if (asset is null && architecture == Architecture.Arm64)
-            {
-                asset = FindAsset(release.Assets, assemblyName, "-windows-x64.zip");
-            }
-
+            GitHubReleaseAsset? asset = suffixes
+                .Select(suffix => FindAsset(release.Assets, assemblyName, suffix))
+                .FirstOrDefault(static found => found is not null);
             if (asset is null)
             {
                 continue;

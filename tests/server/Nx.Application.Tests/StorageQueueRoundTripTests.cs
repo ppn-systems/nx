@@ -225,6 +225,12 @@ public sealed class StorageQueueRoundTripTests
             return await inner.DeleteExpiredPendingObjectsAsync(organizationId, objectIds, createdBeforeUtc, ct).ConfigureAwait(false);
         }
 
+        public Task QueueAbandonedStaffUploadsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+            => inner.QueueAbandonedStaffUploadsAsync(organizationId, createdBeforeUtc, nowUtc, limit, ct);
+
+        public Task<IReadOnlyList<PendingObjectRef>> ListAbandonedStaffDeletionsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+            => inner.ListAbandonedStaffDeletionsAsync(organizationId, limit, ct);
+
         public Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
             => inner.ListObjectsPendingDeletionAsync(organizationId, nowUtc, limit, ct);
 

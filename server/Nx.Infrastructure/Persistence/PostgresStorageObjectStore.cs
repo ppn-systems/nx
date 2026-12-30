@@ -279,6 +279,63 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
+    public async Task QueueAbandonedStaffUploadsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset createdBeforeUtc,
+        DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.QueueAbandonedStaffUploads);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(createdBeforeUtc.ToUniversalTime());
+            _ = first.Parameters.AddWithValue(nowUtc.ToUniversalTime());
+            _ = first.Parameters.AddWithValue(limit);
+
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PendingObjectRef>> ListAbandonedStaffDeletionsAsync(
+        OrganizationId organizationId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.ListAbandonedStaffDeletions);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(limit);
+
+            List<PendingObjectRef> items = [];
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    items.Add(new PendingObjectRef(new StorageObjectId(reader.GetGuid(0)), reader.GetString(1)));
+                }
+            }
+
+            return items;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(
         OrganizationId organizationId,
         DateTimeOffset nowUtc,

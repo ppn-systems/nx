@@ -137,6 +137,6 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
         await this.ArrangeBookAsync(Lead).ConfigureAwait(true);
         CustomerBookClients clients = new(
             this.Book, this.Session.Deals, this.Session.Tags, this.Session.ChannelAccounts, this.Session.ChannelContacts, this.Session.Conversations);
-        return new CustomerBookScreen(() => clients, new CrmNames(() => this.Session.Members, this.Admin.Can), this.Admin.Can, this.Time);
+        return new CustomerBookScreen(() => clients, new CrmNames(() => this.Session.Members, this.Admin.Can), new CrmPipelines(static () => Me), this.Admin.Can, this.Time);
     }
 }

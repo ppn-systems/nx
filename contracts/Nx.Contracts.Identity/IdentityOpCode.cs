@@ -258,6 +258,42 @@ public static class IdentityOpCode
     /// <summary>Reply with the accounts that have a record.</summary>
     public const ushort FindStaffRecordsByAccountReply = 0x10A5;
 
+    /// <summary>Request listing the files of a staff record.</summary>
+    public const ushort ListStaffFiles = 0x10C0;
+
+    /// <summary>Server reply carrying the files.</summary>
+    public const ushort ListStaffFilesReply = 0x10C1;
+
+    /// <summary>Request for an upload link for a file of a staff record.</summary>
+    public const ushort RequestStaffFileUpload = 0x10C2;
+
+    /// <summary>Server reply carrying the upload link.</summary>
+    public const ushort RequestStaffFileUploadReply = 0x10C3;
+
+    /// <summary>Request turning an uploaded object into a file.</summary>
+    public const ushort CompleteStaffFileUpload = 0x10C4;
+
+    /// <summary>Server reply naming the file.</summary>
+    public const ushort CompleteStaffFileUploadReply = 0x10C5;
+
+    /// <summary>Request for a link to look at a file.</summary>
+    public const ushort OpenStaffFile = 0x10C6;
+
+    /// <summary>Server reply carrying that link.</summary>
+    public const ushort OpenStaffFileReply = 0x10C7;
+
+    /// <summary>Request for a link to save a file.</summary>
+    public const ushort DownloadStaffFile = 0x10C8;
+
+    /// <summary>Server reply carrying that link.</summary>
+    public const ushort DownloadStaffFileReply = 0x10C9;
+
+    /// <summary>Request changing the name, kind and link of a file.</summary>
+    public const ushort ChangeStaffFile = 0x10CA;
+
+    /// <summary>Request deleting a file.</summary>
+    public const ushort DeleteStaffFile = 0x10CC;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;
 

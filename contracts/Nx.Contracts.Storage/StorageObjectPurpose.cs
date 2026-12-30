@@ -28,4 +28,7 @@ public enum StorageObjectPurpose : byte
 
     /// <summary>Logo of the organization; uploaded by a member who may change organization settings.</summary>
     OrganizationLogo = 7,
+
+    /// <summary>A paper of a staff record; reached only through the audited staff-file requests.</summary>
+    StaffRecordFile = 8,
 }

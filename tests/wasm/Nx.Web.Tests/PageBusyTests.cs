@@ -55,6 +55,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(CustomerBookView)] = static (page, _) => Field<CustomerAddScreen>(page, "_add").Open(),
         [typeof(CustomerDetailsCard)] = static (page, _) => Occupy(Field<CustomerDetailsScreen>(page, "_screen")),
         [typeof(Availability)] = static (page, _) => Occupy(Field<AvailabilityScreen>(page, "_screen")),
+        [typeof(Customers)] = static (page, _) => Occupy(Field<CustomerListScreen>(page, "_screen")),
         [typeof(CustomerRecord)] = static (page, _) => Occupy(Field<CustomerRecordScreen>(page, "_screen")),
         [typeof(ChannelRouting)] = static (page, _) => Field<RoutingScreen>(page, "_screen").Mode = RoutingMode.RoundRobin,
         [typeof(Channels)] = static (_, fixture) => fixture.Accounts.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty),
@@ -139,6 +140,22 @@ public sealed class PageBusyTests : IAsyncLifetime
 
         Assert.Equal((key, false), fixture.Js.Reports[^1]);
         fixture.Renderer.ThrowIfFailed();
+    }
+
+    [Fact]
+    public async Task APipelineBeingWritten_HoldsBackAnUpdate()
+    {
+        Fixture fixture = await this.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = fixture.ConfigureAwait(true);
+        object component = await fixture.Renderer.ShowAsync(typeof(DealStages), ParameterView.Empty).ConfigureAwait(true);
+
+        await fixture.Renderer.Dispatcher.InvokeAsync(() =>
+        {
+            Field<DealStagesScreen>(component, "_screen").OpenCreatePipeline();
+            Render(component);
+        }).ConfigureAwait(true);
+
+        Assert.Equal((KeyOf(typeof(DealStages))!, true), fixture.Js.Reports[^1]);
     }
 
     [Fact]

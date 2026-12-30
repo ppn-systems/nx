@@ -1490,8 +1490,8 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Steps</value></data>
-  <data name="DealStages_Title" xml:space="preserve"><value>Sales steps</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Pipelines</value></data>
+  <data name="DealStages_Title" xml:space="preserve"><value>Pipelines</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Ordered and Not bought are always there.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>{0} of {1} steps in use.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>New step</value></data>
@@ -1687,13 +1687,13 @@
   <data name="Toast_CustomerAdded" xml:space="preserve"><value>Customer added</value></data>
   <data name="Toast_CustomerSaved" xml:space="preserve"><value>Customer details saved</value></data>
   <data name="Perm_Name_staff_record_read" xml:space="preserve"><value>See staff records</value></data>
-  <data name="Perm_Text_staff_record_read" xml:space="preserve"><value>See staff records, except ID numbers, tax codes, account numbers and salaries.</value></data>
+  <data name="Perm_Text_staff_record_read" xml:space="preserve"><value>View staff records, except ID numbers, tax codes, account numbers and salaries. Of the files in a record only that they exist, their kind, size and date.</value></data>
   <data name="Perm_Risk_staff_record_read" xml:space="preserve"><value>Only an owner can grant this. Records hold personal and health data; grant it only to an account whose holder has set their own password.</value></data>
   <data name="Perm_Name_staff_record_manage" xml:space="preserve"><value>Edit staff records</value></data>
-  <data name="Perm_Text_staff_record_manage" xml:space="preserve"><value>Create, edit and delete staff records. Works only together with seeing records.</value></data>
+  <data name="Perm_Text_staff_record_manage" xml:space="preserve"><value>Create, change and delete staff records; add, change and delete the files in them, and see their names. Works only together with viewing records.</value></data>
   <data name="Perm_Risk_staff_record_manage" xml:space="preserve"><value>Only an owner can grant this. They can change anyone’s record; grant it only to an account whose holder has set their own password.</value></data>
   <data name="Perm_Name_staff_record_reveal" xml:space="preserve"><value>Open protected values</value></data>
-  <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>See ID or passport numbers, tax codes, account numbers and salaries, each opening written to the audit log. Works only together with seeing records.</value></data>
+  <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>See ID card or passport numbers, tax codes, account numbers and salaries, and open and download every file in a record; each time is written to the audit log. Works only together with viewing records.</value></data>
   <data name="Perm_Risk_staff_record_reveal" xml:space="preserve"><value>Only an owner can grant this. They can read salaries and ID numbers; grant it only to an account whose holder has set their own password.</value></data>
   <data name="Audit_Name_82" xml:space="preserve"><value>Staff record created</value></data>
   <data name="Audit_Sentence_82" xml:space="preserve"><value>created a staff record</value></data>
@@ -1812,4 +1812,92 @@
   <data name="Staff_Views" xml:space="preserve"><value>Choose a list</value></data>
   <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>An employment record, if any, is not deleted with the account: the link is cut, and the phone number and emergency contact are removed when the person has left.</value></data>
   <data name="Dsr_Export_Staff" xml:space="preserve"><value>An employment record, if any, is not in the file; the organization shows it on request.</value></data>
+  <data name="Pipelines_New" xml:space="preserve"><value>New pipeline</value></data>
+  <data name="Pipelines_Edit" xml:space="preserve"><value>Edit pipeline</value></data>
+  <data name="Pipelines_Name" xml:space="preserve"><value>Pipeline name</value></data>
+  <data name="Pipelines_Who" xml:space="preserve"><value>Who uses it</value></data>
+  <data name="Pipelines_Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Pipelines_MakeDefault" xml:space="preserve"><value>Make default</value></data>
+  <data name="Pipelines_DefaultStays" xml:space="preserve"><value>The default pipeline is always for everybody and cannot be archived.</value></data>
+  <data name="Pipelines_Archived" xml:space="preserve"><value>Archived pipelines</value></data>
+  <data name="Pipelines_StagesOf" xml:space="preserve"><value>Steps of</value></data>
+  <data name="Pipelines_Everybody" xml:space="preserve"><value>Everybody</value></data>
+  <data name="Pipelines_Chosen" xml:space="preserve"><value>Chosen people</value></data>
+  <data name="Pipelines_SomePeople" xml:space="preserve"><value>Some people</value></data>
+  <data name="Pipelines_OnlyManagersShort" xml:space="preserve"><value>Managers only</value></data>
+  <data name="Pipelines_OnlyManagers" xml:space="preserve"><value>Nobody chosen: only managers can use it.</value></data>
+  <data name="Pipelines_CustomersStay" xml:space="preserve"><value>Customers already in the pipeline stay there.</value></data>
+  <data name="Pipelines_People" xml:space="preserve"><value>people</value></data>
+  <data name="Pipelines_AddMember" xml:space="preserve"><value>Add a person</value></data>
+  <data name="Pipelines_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Pipelines_UnreadName" xml:space="preserve"><value>Name not read yet</value></data>
+  <data name="Pipelines_Kind" xml:space="preserve"><value>Kind of pipeline</value></data>
+  <data name="Pipelines_Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Pipelines_OwnKind" xml:space="preserve"><value>Only mine</value></data>
+  <data name="Pipelines_KindFixed" xml:space="preserve"><value>This cannot be changed later.</value></data>
+  <data name="Pipelines_ChangedElsewhere" xml:space="preserve"><value>Somebody else just changed this pipeline. What you entered is still here.</value></data>
+  <data name="Pipelines_ArchiveConfirm" xml:space="preserve"><value>Archive the pipeline “{0}”?</value></data>
+  <data name="Pipelines_ArchiveChanged" xml:space="preserve"><value>Somebody else just changed this pipeline. Close and look again before archiving.</value></data>
+  <data name="Pipelines_MoveNote" xml:space="preserve"><value>Customers are still in this pipeline. Choose the pipeline and step to move them to.</value></data>
+  <data name="Pipelines_MoveChoose" xml:space="preserve"><value>Choose a pipeline</value></data>
+  <data name="Pipelines_Error_Name" xml:space="preserve"><value>A pipeline name has 1 to 40 characters.</value></data>
+  <data name="Pipelines_Error_Duplicate" xml:space="preserve"><value>A pipeline in use already has this name. Choose another.</value></data>
+  <data name="Pipelines_Error_Limit" xml:space="preserve"><value>There are already 50 pipelines in use. Archive one first.</value></data>
+  <data name="Pipelines_Error_OwnLimit" xml:space="preserve"><value>One person can have at most 5 pipelines of their own in use.</value></data>
+  <data name="Pipelines_Error_Members" xml:space="preserve"><value>At most 200 people can be chosen.</value></data>
+  <data name="Pipelines_Error_Default" xml:space="preserve"><value>The default pipeline must be for everybody.</value></data>
+  <data name="Pipelines_Error_Default_Choose" xml:space="preserve"><value>Only a shared pipeline for everybody can be the default. Look again.</value></data>
+  <data name="Pipelines_Error_DefaultArchive" xml:space="preserve"><value>The default pipeline cannot be archived.</value></data>
+  <data name="Pipelines_Error_Invalid" xml:space="preserve"><value>The server refused: somebody is no longer in the organization. Look again.</value></data>
+  <data name="Pipelines_Error_Gone" xml:space="preserve"><value>This pipeline no longer exists.</value></data>
+  <data name="Pipelines_Error_Order" xml:space="preserve"><value>The pipelines just changed. Look again, then reorder.</value></data>
+  <data name="Pipelines_Error_RestoreDuplicate" xml:space="preserve"><value>Cannot restore: a pipeline in use has the same name.</value></data>
+  <data name="Pipelines_Error_Target" xml:space="preserve"><value>Choose the pipeline and step to move to.</value></data>
+  <data name="Pipelines_Error_TargetGone" xml:space="preserve"><value>The destination just changed. Choose again.</value></data>
+  <data name="Pipelines_Error_Archive" xml:space="preserve"><value>The server refused. Look again and retry.</value></data>
+  <data name="Pipeline_AMember" xml:space="preserve"><value>a member's</value></data>
+  <data name="Pipeline_Mine" xml:space="preserve"><value>mine</value></data>
+  <data name="Pipeline_Archived" xml:space="preserve"><value>archived</value></data>
+  <data name="Crm_Pipeline" xml:space="preserve"><value>Pipeline</value></data>
+  <data name="Crm_AllPipelines" xml:space="preserve"><value>All pipelines</value></data>
+  <data name="Crm_Last30Days" xml:space="preserve"><value>30 days</value></data>
+  <data name="Crm_MovePipeline" xml:space="preserve"><value>Move to another pipeline</value></data>
+  <data name="Crm_Elsewhere" xml:space="preserve"><value>other customers are in other pipelines or in none</value></data>
+  <data name="Crm_ElsewhereSome" xml:space="preserve"><value>Customers may be in other pipelines or in none</value></data>
+  <data name="Crm_Error_Target" xml:space="preserve"><value>The destination was archived or is no longer yours to use. Choose again.</value></data>
+  <data name="Crm_Error_Reason" xml:space="preserve"><value>Choose a reason</value></data>
+  <data name="Toast_DealMoved" xml:space="preserve"><value>Moved to the other pipeline</value></data>
+  <data name="Toast_PipelineSaved" xml:space="preserve"><value>Pipeline saved</value></data>
+  <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>
+  <data name="Toast_PipelineArchived" xml:space="preserve"><value>Pipeline archived</value></data>
+  <data name="Toast_PipelineRestored" xml:space="preserve"><value>Pipeline restored</value></data>
+  <data name="Audit_Name_90" xml:space="preserve"><value>Staff file added</value></data>
+  <data name="Audit_Sentence_90" xml:space="preserve"><value>added a file to a staff record</value></data>
+  <data name="Audit_Name_91" xml:space="preserve"><value>Staff file opened</value></data>
+  <data name="Audit_Sentence_91" xml:space="preserve"><value>opened a file of a staff record</value></data>
+  <data name="Audit_Name_92" xml:space="preserve"><value>Staff file downloaded</value></data>
+  <data name="Audit_Sentence_92" xml:space="preserve"><value>downloaded a file of a staff record</value></data>
+  <data name="Audit_Name_93" xml:space="preserve"><value>Staff file changed</value></data>
+  <data name="Audit_Sentence_93" xml:space="preserve"><value>changed the details of a file of a staff record</value></data>
+  <data name="Audit_Name_94" xml:space="preserve"><value>Staff file deleted</value></data>
+  <data name="Audit_Sentence_94" xml:space="preserve"><value>deleted a file of a staff record</value></data>
+  <data name="Audit_Detail_fileId" xml:space="preserve"><value>File ID</value></data>
+  <data name="Audit_Detail_fileKind" xml:space="preserve"><value>File kind</value></data>
+  <data name="Audit_Detail_filesContract" xml:space="preserve"><value>Files deleted with it: contract</value></data>
+  <data name="Audit_FileKind_1" xml:space="preserve"><value>Contract</value></data>
+  <data name="Audit_Detail_filesIdCardFront" xml:space="preserve"><value>Files deleted with it: ID card, front</value></data>
+  <data name="Audit_FileKind_2" xml:space="preserve"><value>ID card, front</value></data>
+  <data name="Audit_Detail_filesIdCardBack" xml:space="preserve"><value>Files deleted with it: ID card, back</value></data>
+  <data name="Audit_FileKind_3" xml:space="preserve"><value>ID card, back</value></data>
+  <data name="Audit_Detail_filesDegree" xml:space="preserve"><value>Files deleted with it: degree</value></data>
+  <data name="Audit_FileKind_4" xml:space="preserve"><value>Degree</value></data>
+  <data name="Audit_Detail_filesCv" xml:space="preserve"><value>Files deleted with it: CV</value></data>
+  <data name="Audit_FileKind_5" xml:space="preserve"><value>CV</value></data>
+  <data name="Audit_Detail_filesDecision" xml:space="preserve"><value>Files deleted with it: decision</value></data>
+  <data name="Audit_FileKind_6" xml:space="preserve"><value>Decision</value></data>
+  <data name="Audit_Detail_filesHealthCertificate" xml:space="preserve"><value>Files deleted with it: health certificate</value></data>
+  <data name="Audit_FileKind_7" xml:space="preserve"><value>Health certificate</value></data>
+  <data name="Audit_Detail_filesOther" xml:space="preserve"><value>Files deleted with it: other</value></data>
+  <data name="Audit_FileKind_8" xml:space="preserve"><value>Other</value></data>
+  <data name="Storage_Purpose_StaffRecordFile" xml:space="preserve"><value>Staff records</value></data>
 </root>

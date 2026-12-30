@@ -43,6 +43,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     private readonly List<ChannelAccountsScreen> _channels = [];
     private readonly RecordingJs _js = new();
     private object? _toasts;
+    private FakeTimeProvider _clock = new();
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -115,7 +116,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         await page.RaiseAsync(await page.ByIdAsync("stage-color-teal").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "on" }).ConfigureAwait(true);
         await SubmitAsync(page).ConfigureAwait(true);
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, "Chốt lịch", 0xFF00BFA5, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, "Chốt lịch", 0xFF00BFA5, PipelineId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-title").ConfigureAwait(true));
         Assert.Equal(["Toast_DealStageSaved"], this.Toasts);
     }
@@ -147,7 +148,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
         await TypeAsync(page, "Của tôi").ConfigureAwait(true);
 
-        await page.Dispatcher.InvokeAsync(() => fake.Push!([New, Advise with { Name = "Của người khác" }])).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => fake.Change(New, Advise with { Name = "Của người khác" })).ConfigureAwait(true);
 
         Assert.Equal("Của tôi", (await page.ByIdAsync("stage-name").ConfigureAwait(true)).Attribute("value"));
         Assert.Contains("DealStages_ChangedElsewhere", (await page.ByIdAsync("stage-changed").ConfigureAwait(true)).Text, StringComparison.Ordinal);
@@ -158,7 +159,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         Assert.False((await page.ByIdAsync("stage-save").ConfigureAwait(true)).Has("disabled"));
         Assert.Equal("Của tôi", (await page.ByIdAsync("stage-name").ConfigureAwait(true)).Attribute("value"));
 
-        await page.Dispatcher.InvokeAsync(() => fake.Push!([New, Advise with { Name = "Lần nữa" }])).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => fake.Change(New, Advise with { Name = "Lần nữa" })).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("stage-take-theirs").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Equal("Lần nữa", (await page.ByIdAsync("stage-name").ConfigureAwait(true)).Attribute("value"));
     }
@@ -169,7 +170,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
         DealStageSnapshot archived = Advise with { IsArchived = true };
-        await page.Dispatcher.InvokeAsync(() => fake.Push!([New, archived])).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => fake.Change(New, archived)).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("stage-keep-mine").ConfigureAwait(true)).ConfigureAwait(true);
         fake.Returns(OpStatus.Ok, New, archived);
 
@@ -278,7 +279,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         await page.ClickAsync((await page.FindAsync(static n => n.Has("data-dialog-cancel")).ConfigureAwait(true))!).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-archive-text").ConfigureAwait(true));
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
-        await page.Dispatcher.InvokeAsync(() => fake.Push!([New, Advise with { Name = "Khác" }])).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => fake.Change(New, Advise with { Name = "Khác" })).ConfigureAwait(true);
         Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("error") && n.Text.Contains("DealStages_ArchiveChanged", StringComparison.Ordinal));
     }
 
@@ -450,6 +451,13 @@ public sealed class DealStagesPageTests : IAsyncLifetime
             fake.Returns(status);
         }
 
+        // The server offers a change only to who may make it.
+        if (permissions is not null && !permissions.Contains(AdminPermissions.ConversationAssign))
+        {
+            fake.ReturnsPipelines(OpStatus.Ok, Sales(stages ?? [New, Advise, Quote, Old]) with { CanChange = false });
+        }
+
+        this._clock = fake.Time;
         this._factory.Enqueue(session);
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
         ServiceProvider provider = this.Services(admin, new RecordingNavigation(), translated);
@@ -481,7 +489,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         _ = services.AddLogging();
         _ = services.AddLocalization(options => options.ResourcesPath = translated ? "Resources" : string.Empty);
         _ = services.AddSingleton(admin);
-        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        _ = services.AddSingleton<TimeProvider>(this._clock);
         _ = services.AddSingleton<IJSRuntime>(this._js);
         _ = services.AddSingleton(navigation);
         ChannelAccountsScreen channels = new(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider());
