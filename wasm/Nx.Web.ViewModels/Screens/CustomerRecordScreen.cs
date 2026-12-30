@@ -228,7 +228,7 @@ public sealed class CustomerRecordScreen : IDisposable
         Guid conversation = _conversationId;
         return this.Deal is not null || conversation == Guid.Empty
             ? Task.FromResult(false)
-            : this.WriteDealAsync(client => client.OpenDealAsync(contact, conversation, ct), ct);
+            : this.WriteDealAsync(client => client.OpenDealAsync(contact, conversation, ct: ct), ct);
     }
 
     /// <summary>Moves the open deal to another step.</summary>

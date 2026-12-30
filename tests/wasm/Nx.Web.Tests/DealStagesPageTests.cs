@@ -115,7 +115,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         await page.RaiseAsync(await page.ByIdAsync("stage-color-teal").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "on" }).ConfigureAwait(true);
         await SubmitAsync(page).ConfigureAwait(true);
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, "Chốt lịch", 0xFF00BFA5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, "Chốt lịch", 0xFF00BFA5, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-title").ConfigureAwait(true));
         Assert.Equal(["Toast_DealStageSaved"], this.Toasts);
     }

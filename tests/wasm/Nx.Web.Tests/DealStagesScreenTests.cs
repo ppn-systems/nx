@@ -177,7 +177,7 @@ public sealed class DealStagesScreenTests
 
         Assert.True(await screen.SaveAsync());
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Advise.StageId, "Gọi lại", 0xFF123456, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Advise.StageId, "Gọi lại", 0xFF123456, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _ = await fake.Client.Received(2).ListDealStagesAsync(true, Arg.Any<CancellationToken>());
         Assert.Null(screen.Draft);
     }
@@ -210,7 +210,7 @@ public sealed class DealStagesScreenTests
 
         Assert.True(await screen.SaveAsync());
 
-        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, name, TagColor.Palette[0].Argb, Arg.Any<CancellationToken>());
+        _ = await fake.Client.Received(1).UpsertDealStageAsync(Guid.Empty, name, TagColor.Palette[0].Argb, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]

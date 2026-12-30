@@ -35,6 +35,12 @@ public interface IDataSubjectErasureStore
     Task<int> DeleteMemberQuickRepliesBatchAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default);
 
     /// <summary>
+    /// Phase 2: the member's own pipelines of deals become shared ones nobody but managers may use, with their names kept, so
+    /// that no customer is lost; the member leaves every other pipeline.
+    /// </summary>
+    Task ReleaseMemberDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>
     /// Phase 2: removes up to <paramref name="limit"/> organization unit assignments of the member; returns the number removed.
     /// Room memberships and messages are never touched (history and sequence accounting stay intact).
     /// </summary>

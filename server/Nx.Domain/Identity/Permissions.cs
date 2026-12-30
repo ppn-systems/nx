@@ -107,6 +107,9 @@ public static class Permissions
     /// <summary>Assign or reassign omnichannel conversations across agents.</summary>
     public const string OmnichannelConversationAssign = "omnichannel.conversation.assign";
 
+    /// <summary>Make pipelines of one's own and change their steps; used together with <see cref="OmnichannelConversationHandle"/>.</summary>
+    public const string OmnichannelPipelineOwn = "omnichannel.pipeline.own";
+
     /// <summary>Write internal agent notes on omnichannel conversations.</summary>
     public const string OmnichannelNoteWrite = "omnichannel.note.write";
 
@@ -175,6 +178,7 @@ public static class Permissions
             OmnichannelConversationRead,
             OmnichannelConversationHandle,
             OmnichannelConversationAssign,
+            OmnichannelPipelineOwn,
             OmnichannelNoteWrite,
             OmnichannelQuickReplyManage,
             OmnichannelChannelAccountManage,
