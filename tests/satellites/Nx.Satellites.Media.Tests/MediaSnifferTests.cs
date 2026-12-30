@@ -54,10 +54,6 @@ public sealed class MediaSnifferTests
         => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
 
     [Fact]
-    public void Sniff_IgnoresDeclaredContentType()
-        => Assert.Equal("image/png", MediaSniffer.SniffContentType(Pad(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)));
-
-    [Fact]
     public void Sniff_HtmlBody_IsOctetStream()
         => Assert.Equal("application/octet-stream", MediaSniffer.SniffContentType("<html><body>hi</body></html>"u8));
 

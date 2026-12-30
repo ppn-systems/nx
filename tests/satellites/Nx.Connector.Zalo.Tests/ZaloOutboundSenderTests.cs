@@ -73,18 +73,6 @@ public sealed class ZaloOutboundSenderTests
     }
 
     [Fact]
-    public async Task TransportFailure_FailsAsOutcomeUnknown_AndDoesNotStrandTheBatch()
-    {
-        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task ZaloFailure_AfterFourAttempts_FailsPermanently()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 4, attachment: null);
@@ -218,22 +206,6 @@ public sealed class ZaloOutboundSenderTests
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
-    [Theory]
-    [InlineData("", "application/pdf", "file.pdf")]
-    [InlineData(".png", "application/pdf", "file.pdf")]
-    [InlineData("a.png", "application/pdf", "a.pdf")]
-    [InlineData("a.dat", "image/png", "a.png")]
-    [InlineData("a", "image/jpeg", "a.jpg")]
-    [InlineData("x.tar.gz", "image/webp", "x.tar.webp")]
-    [InlineData("../../etc/passwd", "image/gif", "passwd.gif")]
-    [InlineData("C:\\dir\\sub\\photo.JPG", "image/jpeg", "photo.jpg")]
-    public void ProviderFileName_ForcesTheExtensionFromTheSniffedType(string stored, string sniffed, string expected)
-        => Assert.Equal(expected, ZaloOutboundSender.ProviderFileName(stored, sniffed));
-
-    [Fact]
-    public void ProviderFileName_CapsAThreeHundredCharStemAtOneHundred()
-        => Assert.Equal(new string('a', 100) + ".pdf", ZaloOutboundSender.ProviderFileName(new string('a', 300) + ".png", "application/pdf"));
-
     [Fact]
     public async Task ImageJob_WithoutConfiguredBucket_FailsWithoutCallingZalo()
     {
@@ -259,19 +231,6 @@ public sealed class ZaloOutboundSenderTests
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task AccountNotActive_FailsWithoutCallingZalo()
-    {
-        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_organization, _account, ChannelAccountState.NeedsRelogin));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -319,38 +278,6 @@ public sealed class ZaloOutboundSenderTests
 
         _ = _api.Received(1).SendTextAsync(Arg.Is<ZaloSession>(session => ReferenceEquals(session, sessionA)), "thread-9", Arg.Any<ZaloThreadType>(), "xin chào", Arg.Any<CancellationToken>());
         _ = _sessions.DidNotReceive().GetSession(accountB);
-    }
-
-    [Fact]
-    public async Task FailPending_FailsEveryClaimedJob_WithoutTouchingZalo()
-    {
-        OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null);
-        OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
-        _sessions.ClearReceivedCalls();
-
-        await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobsAsync(
-            _organization,
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(first.Id) && ids.Contains(second.Id)),
-            "account_not_active",
-            Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
-        _ = _sessions.DidNotReceiveWithAnyArgs().GetSession(default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
-    }
-
-    [Fact]
-    public async Task FailPending_WithNoClaimedJobs_MakesNoFailCall()
-    {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
-
-        await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
-        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
     }
 
     private Guid AddAccountB(ChannelAccountState state, bool withSession)

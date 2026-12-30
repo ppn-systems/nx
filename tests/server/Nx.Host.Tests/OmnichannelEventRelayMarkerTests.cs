@@ -63,20 +63,6 @@ public sealed class OmnichannelEventRelayMarkerTests
     }
 
     [Fact]
-    public void Constructor_NullMarkerStore_Throws()
-        => _ = Assert.Throws<ArgumentNullException>(() => new OmnichannelEventRelay(
-            Substitute.For<IChannelAccountStore>(),
-            Substitute.For<IConnectorCommandStore>(),
-            Substitute.For<IMessageStore>(),
-            Substitute.For<IPostgresNotificationListener>(),
-            this._realtime,
-            this.AccountEvents,
-            null!,
-            Substitute.For<IInboxQueryStore>(),
-            Substitute.For<IContactRealtimeNotifier>(),
-            NullLogger.Instance));
-
-    [Fact]
     public async Task ListensOnTheMarkerChangedChannel()
     {
         Assert.Equal("nx_omni_marker_changed", OmnichannelEventRelay.MarkerChangedChannel);

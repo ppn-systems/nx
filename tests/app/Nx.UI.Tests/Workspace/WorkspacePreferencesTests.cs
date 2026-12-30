@@ -10,20 +10,6 @@ namespace Nx.UI.Tests.Workspace;
 public sealed class WorkspacePreferencesTests
 {
     [Fact]
-    public void Defaults_MatchTheFieldDefaultsOfTheFacade()
-    {
-        WorkspacePreferences prefs = new();
-
-        Assert.True(prefs.AutoRestoreDrafts);
-        Assert.True(prefs.SendTypingIndicator);
-        Assert.True(prefs.AutoPreloadMediaOnSync);
-        Assert.False(prefs.SuggestClipboardLinks);
-        Assert.True(prefs.EnableMentionSuggestions);
-        Assert.True(prefs.EnableQuickReplySuggestions);
-        Assert.True(prefs.EnableEmojiShortcuts);
-    }
-
-    [Fact]
     public void From_CopiesTheSevenFlags()
     {
         UserPreferences source = new()

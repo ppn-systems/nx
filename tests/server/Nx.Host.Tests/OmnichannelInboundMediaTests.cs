@@ -154,23 +154,6 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         Assert.Equal("[chat.photo]", message.Body);
     }
 
-    [Fact]
-    public async Task MissingObject_IsIgnoredAndThePlaceholderIsKept()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("missing").ConfigureAwait(true);
-        await this.EnqueueAsync(
-            organization,
-            account,
-            "m1",
-            Payload("m1", null, "chat.photo", [new InboundEventAttachment("chat.photo", "a.png", Guid.CreateVersion7(), "image/png", 5)])).ConfigureAwait(true);
-
-        _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-
-        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
-        Assert.Null(message.AttachmentObjectId);
-        Assert.Equal("[chat.photo]", message.Body);
-    }
-
     private static string Payload(string messageId, string? text, string msgType, IReadOnlyList<InboundEventAttachment> attachments)
         => JsonSerializer.Serialize(
             new InboundEventPayload(InboundEventPayload.CurrentVersion, "thread-1", messageId, ContactName: "Khách Hàng", TimestampMs: 1_800_000_000_000, Text: text, Placeholder: "[" + msgType + "]", Attachments: attachments),

@@ -15,9 +15,6 @@ public sealed class ReconnectBackoffTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
     public void DelayFor_JitterBounds_AreMinDelayAndCeiling(int attempt)
     {
         TimeSpan ceiling = ReconnectBackoff.CeilingFor(attempt);

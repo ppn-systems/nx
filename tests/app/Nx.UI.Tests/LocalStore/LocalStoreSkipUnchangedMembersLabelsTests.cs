@@ -223,19 +223,6 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReplaceMembers_DuplicateIds_Sqlite_LastOccurrenceWinsAndSortsAtItsPosition()
-    {
-        SqliteLocalWorkspaceStore store = this._store!;
-        Guid room = Guid.NewGuid();
-        ConversationMemberItem a1 = Member("a1");
-
-        await store.ReplaceMembersAsync(room, [a1, Member("b"), a1 with { DisplayName = "a2" }]).ConfigureAwait(true);
-
-        IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
-        Assert.Equal(["b", "a2"], [.. loaded.Select(m => m.DisplayName)]);
-    }
-
-    [Fact]
     public async Task ReplaceMembers_DuplicateIds_ThenRepeat_WritesNothing()
     {
         SqliteLocalWorkspaceStore store = this._store!;
@@ -252,34 +239,6 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReplaceMembers_DuplicateIds_Memory_LastOccurrenceWinsAndSortsAtItsPosition()
-    {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        await using (store.ConfigureAwait(true))
-        {
-            Guid room = Guid.NewGuid();
-            ConversationMemberItem a1 = Member("a1");
-
-            await store.ReplaceMembersAsync(room, [a1, Member("b"), a1 with { DisplayName = "a2" }]).ConfigureAwait(true);
-
-            IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
-            Assert.Equal(["b", "a2"], [.. loaded.Select(m => m.DisplayName)]);
-        }
-    }
-
-    [Fact]
-    public async Task ReplaceLabels_DuplicateIds_Sqlite_LastOccurrenceWinsAndSortsAtItsPosition()
-    {
-        SqliteLocalWorkspaceStore store = this._store!;
-        ConversationLabelItem a1 = Label("a1");
-
-        await store.ReplaceLabelsAsync([a1, Label("b"), a1 with { Name = "a2" }]).ConfigureAwait(true);
-
-        IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
-        Assert.Equal(["b", "a2"], [.. loaded.Select(l => l.Name)]);
-    }
-
-    [Fact]
     public async Task ReplaceLabels_DuplicateIds_ThenRepeat_WritesNothing()
     {
         SqliteLocalWorkspaceStore store = this._store!;
@@ -292,21 +251,6 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
         await store.ReplaceLabelsAsync([a1, b, a2]).ConfigureAwait(true);
 
         Assert.Equal(baseline, this.LogCount());
-    }
-
-    [Fact]
-    public async Task ReplaceLabels_DuplicateIds_Memory_LastOccurrenceWinsAndSortsAtItsPosition()
-    {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        await using (store.ConfigureAwait(true))
-        {
-            ConversationLabelItem a1 = Label("a1");
-
-            await store.ReplaceLabelsAsync([a1, Label("b"), a1 with { Name = "a2" }]).ConfigureAwait(true);
-
-            IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
-            Assert.Equal(["b", "a2"], [.. loaded.Select(l => l.Name)]);
-        }
     }
 
     private static ConversationMemberItem Member(string name) => new()

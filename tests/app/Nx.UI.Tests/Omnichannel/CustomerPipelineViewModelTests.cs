@@ -342,6 +342,8 @@ public sealed partial class CustomerListViewModelTests
 
         await vm.Customers.Closing.LoseCommand.ExecuteAsync(notNow).ConfigureAwait(true);
 
+        Assert.True(vm.Customers.Closing.IsOpen);
+        Assert.Empty(vm.Customers.Notice);
         Assert.True(vm.Customers.Closing.IsReminding);
         Assert.True(vm.Customers.Closing.TaskForm.IsOpen);
         Assert.Contains("lose 1 NotNow", this._care.Calls);

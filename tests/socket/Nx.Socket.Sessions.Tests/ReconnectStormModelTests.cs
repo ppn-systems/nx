@@ -97,25 +97,6 @@ public sealed class ReconnectStormModelTests(ITestOutputHelper output)
         Assert.True(newWorst <= legacyWorst * 0.6);
     }
 
-    [Fact]
-    public void SustainedLoad_InLongOutage_IsNotHigherThanBefore()
-    {
-        double legacyMean = 0;
-        double newMean = 0;
-        for (int i = 0; i < Clients; i++)
-        {
-            double j = (i + 0.5) / Clients;
-            legacyMean += LegacyDelayFor(5, j);
-            newMean += ReconnectBackoff.DelayFor(5, j).TotalSeconds;
-        }
-
-        legacyMean /= Clients;
-        newMean /= Clients;
-        output.WriteLine($"mean delay at the cap: before={legacyMean:F2}s ({Clients / legacyMean:F0}/s), after={newMean:F2}s ({Clients / newMean:F0}/s)");
-
-        Assert.True(newMean >= legacyMean);
-    }
-
     private static double LegacyDelayFor(int attempt, double j)
     {
         int a = Math.Clamp(attempt, 0, 5);

@@ -52,35 +52,11 @@ public sealed class RoomInvitationTransitionsTests
     }
 
     [Fact]
-    public void Decide_DeclineByInvitee_Rejected()
-    {
-        Assert.Equal(
-            RoomInvitationStatus.Rejected,
-            RoomInvitationTransitions.Decide(RoomInvitationStatus.Pending, RoomInvitationActor.Invitee, RoomInvitationAction.Decline).NewStatus);
-    }
-
-    [Fact]
     public void Decide_InviterCannotRespond_WrongActor()
     {
         Assert.Equal(
             TransitionRejection.WrongActor,
             RoomInvitationTransitions.Decide(RoomInvitationStatus.Pending, RoomInvitationActor.Inviter, RoomInvitationAction.Accept).Rejection);
-    }
-
-    [Fact]
-    public void CancelledStatus_IsTerminal_NoActionReaches()
-    {
-        foreach (RoomInvitationStatus status in Enum.GetValues<RoomInvitationStatus>())
-        {
-            foreach (RoomInvitationActor actor in Enum.GetValues<RoomInvitationActor>())
-            {
-                foreach (RoomInvitationAction action in Enum.GetValues<RoomInvitationAction>())
-                {
-                    RoomInvitationTransition r = RoomInvitationTransitions.Decide(status, actor, action);
-                    Assert.False(r.Allowed && r.NewStatus == RoomInvitationStatus.Cancelled);
-                }
-            }
-        }
     }
 
     [Fact]

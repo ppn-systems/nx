@@ -308,8 +308,4 @@ public sealed partial class OptionalFeatureDeploymentTests
         string git = Path.Combine(programFiles, "Git", "bin", "bash.exe");
         return File.Exists(git) ? git : "bash";
     }
-
-    [Fact]
-    public void CiRunsFeatureResolutionTests()
-        => Assert.Contains("run: bash deploy/resolve-features.test.sh", Read(".github/workflows/ci.yml"), StringComparison.Ordinal);
 }

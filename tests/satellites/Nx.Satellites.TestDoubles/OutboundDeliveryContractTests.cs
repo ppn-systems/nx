@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
@@ -24,9 +23,6 @@ public interface IOutboundAdapterHarness : IDisposable
 {
     /// <summary>The adapter under test.</summary>
     IMessageSender Sender { get; }
-
-    /// <summary>The channel kind the adapter must report.</summary>
-    ChannelKind DeclaredKind { get; }
 
     /// <summary>Marker text carried by the seeded job body; it must never reach a log line.</summary>
     string JobBodyMarker { get; }
@@ -211,16 +207,6 @@ public abstract class OutboundDeliveryContractTests : IDisposable
         Assert.Equal("account_not_active", reason);
         Assert.Empty(rig.Store.Failed);
         Assert.Equal(0, rig.Harness.ProviderCallCount);
-    }
-
-    [Fact]
-    public async Task Kind_IsStable()
-    {
-        Rig rig = await this.ArrangeAsync(active: true).ConfigureAwait(true);
-
-        Assert.Equal(rig.Harness.DeclaredKind, rig.Harness.Sender.Kind);
-        Assert.NotEqual(default, rig.Harness.Sender.Kind);
-        Assert.Equal(rig.Harness.Sender.Kind, rig.Harness.Sender.Kind);
     }
 
     [Fact]

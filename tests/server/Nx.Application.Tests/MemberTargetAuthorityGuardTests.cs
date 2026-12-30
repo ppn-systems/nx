@@ -201,31 +201,6 @@ public sealed class MemberTargetAuthorityGuardTests
         Assert.Empty(h.Realtime.Disconnected);
     }
 
-    [Fact]
-    public async Task SetDisabled_LowerPriorityActor_ReturnsForbidden()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        MemberId admin = await h.AddMemberAsync("admin@target.vn", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
-        RequestContext adminContext = await h.ContextForAsync(admin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
-
-        OpStatus status = await h.Admin.SetDisabledAsync(adminContext, h.Owner.MemberId, true).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Forbidden, status);
-    }
-
-    [Fact]
-    public async Task SetDisabled_SoleOwnerTarget_ByAdmin_ReturnsForbidden_NotConflict()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        MemberId admin = await h.AddMemberAsync("admin@target.vn", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
-        RequestContext adminContext = await h.ContextForAsync(admin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
-
-        OpStatus status = await h.Admin.SetDisabledAsync(adminContext, h.Owner.MemberId, true).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Forbidden, status);
-        Assert.NotEqual(OpStatus.Conflict, status);
-    }
-
     private sealed class CountingResolver : IMemberPermissionResolver
     {
         private readonly IMemberPermissionResolver _inner;

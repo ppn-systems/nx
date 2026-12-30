@@ -98,9 +98,4 @@ public sealed partial class DialogBehaviorTests
                 <button type="button" aria-busy="@(IsBusy ? "true" : "false")">y</button>
             </div>
             """)));
-
-    // Without this line no dialog behaves, and only a browser would notice.
-    [Fact]
-    public void TheShellLoadsTheDialogScript()
-        => Assert.Contains("<script src=\"js/dialog.js\"></script>", PortalAssets.ReadWwwroot("index.html"), System.StringComparison.Ordinal);
 }

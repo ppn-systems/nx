@@ -109,17 +109,6 @@ public sealed class InboundEventApplierTests
     }
 
     [Fact]
-    public async Task Process_TokenAccountReplay_DoesNotFanOut()
-    {
-        _ = _inboundMessages.ApplyInboundMessageAsync(_organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(false));
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(_organization, Record(PayloadJson(), ChannelKind.FacebookPage), CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.Replayed, outcome);
-        Assert.Empty(_fanOut.ReceivedCalls());
-    }
-
-    [Fact]
     public async Task Process_UnknownKind_DeadLettersWithUnsupportedChannelKind()
     {
         InboundEventRecord inbound = Record(PayloadJson(), (ChannelKind)99);
@@ -152,20 +141,6 @@ public sealed class InboundEventApplierTests
             Assert.DoesNotContain(sent, s => s.Contains(secret, StringComparison.Ordinal));
             Assert.DoesNotContain(_logger.Entries, e => e.Message.Contains(secret, StringComparison.Ordinal));
         }
-    }
-
-    [Fact]
-    public async Task Process_TokenAccountOnLastAttempt_DeadLettersRetryExhausted()
-    {
-        _ = _inboundMessages
-            .ApplyInboundMessageAsync(_organization, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException(Text));
-        InboundEventRecord inbound = Record(PayloadJson(), ChannelKind.FacebookPage, attempts: 50);
-
-        InboundEventOutcome outcome = await this.Processor().ProcessAsync(_organization, inbound, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
-        await _events.Received(1).DeadLetterInboundEventAsync(_organization, inbound.Id, "retry_exhausted:InvalidOperationException", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

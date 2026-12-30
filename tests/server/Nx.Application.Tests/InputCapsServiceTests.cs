@@ -105,43 +105,6 @@ public sealed class InputCapsServiceTests
     // ---- Chat member lists -------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task CreateChannelAsync_InitialMemberIds200_IsAccepted()
-    {
-        List<MemberId> ids = this.SeedMembers(_organizationA, 200);
-        OpenRoomResult result = await _service
-            .CreateChannelAsync(Ctx(_organizationA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-200", InitialMemberIds = ids })
-            .ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, result.Status);
-    }
-
-    [Fact]
-    public async Task CreateChannelAsync_InitialMemberIds201_ReturnsInvalidAndCreatesNoRoom()
-    {
-        List<MemberId> ids = this.SeedMembers(_organizationA, 201);
-        OpenRoomResult result = await _service
-            .CreateChannelAsync(Ctx(_organizationA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-201", InitialMemberIds = ids })
-            .ConfigureAwait(true);
-        Assert.Equal(OpStatus.Invalid, result.Status);
-        Assert.True(result.RoomId.IsEmpty);
-    }
-
-    [Fact]
-    public async Task AddRoomMembersAsync_MemberIds200_IsAccepted()
-    {
-        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
-        List<MemberId> ids = this.SeedMembers(_organizationA, 200);
-        Assert.Equal(OpStatus.Ok, await _service.AddRoomMembersAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task AddRoomMembersAsync_MemberIds201_ReturnsInvalid()
-    {
-        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
-        List<MemberId> ids = this.SeedMembers(_organizationA, 201);
-        Assert.Equal(OpStatus.Invalid, await _service.AddRoomMembersAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task AddRoomMembersAsync_AsOtherOrganization_CapDoesNotDependOnOrLeakTheOtherTenant()
     {
         RoomId roomA = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);

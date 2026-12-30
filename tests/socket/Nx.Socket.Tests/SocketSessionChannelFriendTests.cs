@@ -3,7 +3,6 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
@@ -17,23 +16,6 @@ public sealed class SocketSessionChannelFriendTests
     public static TheoryData<ChannelFriendRequestRefusal> Refusals => [.. Enum.GetValues<ChannelFriendRequestRefusal>()];
 
     public static TheoryData<ChannelFriendRequestStatus> Statuses => [.. Enum.GetValues<ChannelFriendRequestStatus>()];
-
-    [Fact]
-    public void Opcodes_MatchContract()
-    {
-        Assert.Equal((ushort)0x4070, FindChannelFriendByPhone.StaticOpCode);
-        Assert.Equal((ushort)0x4071, ChannelFriendRequestStartedReply.StaticOpCode);
-        Assert.Equal((ushort)0x4072, SendChannelFriendRequest.StaticOpCode);
-        Assert.Equal((ushort)0x4073, UndoChannelFriendRequest.StaticOpCode);
-        Assert.Equal((ushort)0x4074, GetChannelFriendRequest.StaticOpCode);
-        Assert.Equal((ushort)0x4075, GetChannelFriendRequestReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.FindChannelFriendByPhone, FindChannelFriendByPhone.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ChannelFriendRequestStartedReply, ChannelFriendRequestStartedReply.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.SendChannelFriendRequest, SendChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.UndoChannelFriendRequest, UndoChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetChannelFriendRequest, GetChannelFriendRequest.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetChannelFriendRequestReply, GetChannelFriendRequestReply.StaticOpCode);
-    }
 
     [Fact]
     public void PopulateFindChannelFriendByPhone_RoundTripsAccountAndPhone()

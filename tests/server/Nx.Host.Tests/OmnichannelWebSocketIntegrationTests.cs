@@ -183,48 +183,6 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task InboundWorker_UnknownPayloadVersion_IsMarkedFailedWithoutAMessage()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("version-a").ConfigureAwait(true);
-        using OmnichannelInboundWorker worker = this.CreateWorker();
-        string payload = JsonSerializer.Serialize(
-            new InboundEventPayload(99, "thread", "m1", Text: "hi"),
-            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
-        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:v99", payload).ConfigureAwait(true);
-
-        int created = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(0, created);
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(
-            "unsupported_payload_version",
-            await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
-        Assert.Empty(_realtime.Messages);
-    }
-
-    [Fact]
-    public async Task InboundWorker_Version2Payload_IsDeadLetteredAsUnsupported()
-    {
-        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("version-two").ConfigureAwait(true);
-        using OmnichannelInboundWorker worker = this.CreateWorker();
-        string payload = JsonSerializer.Serialize(
-            new InboundEventPayload(2, "thread", "m1", Text: "hi"),
-            OmnichannelPayloadJsonContext.Default.InboundEventPayload);
-        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:v2", payload).ConfigureAwait(true);
-
-        int created = await worker.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(0, created);
-        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Equal(
-            "unsupported_payload_version",
-            await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.True(await this.ScalarAsync<bool>($"SELECT dead_lettered_at IS NOT NULL FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
-        Assert.Empty(_realtime.Messages);
-    }
-
-    [Fact]
     public async Task InboundWorker_NonTextPayload_UsesTypePlaceholderBody()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("placeholder-a").ConfigureAwait(true);

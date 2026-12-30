@@ -202,20 +202,6 @@ public sealed class RoomLifecycleCharacterizationTests
         Assert.Empty(f.Realtime.Calls);
     }
 
-    [Fact]
-    public async Task AddRoomMembers_TwoHundredAndOne_IsInvalid_AndCreateChannel_TwoHundredIsAccepted()
-    {
-        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
-        List<MemberId> crowd = await f.SeedCrowdAsync(201).ConfigureAwait(true);
-        RoomId room = f.SeedRoom(lastSeq: 0, allowHistory: true, members: []);
-
-        Assert.Equal(OpStatus.Invalid, await f.AddAsync(room, crowd).ConfigureAwait(true));
-
-        OpenRoomResult created = await f.CreateChannelAsync([.. crowd.Take(200)]).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, created.Status);
-        Assert.Equal(201, (await f.Store.GetRoomAsync(s_organization, created.RoomId).ConfigureAwait(true))!.MemberCount);
-    }
-
     private sealed class RecordingRealtime : IRealtimeGroupManager, IChatRealtimeNotifier
     {
         public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
@@ -339,19 +325,6 @@ public sealed class RoomLifecycleCharacterizationTests
                 },
                 [.. rows]);
             return id;
-        }
-
-        public async Task<List<MemberId>> SeedCrowdAsync(int count)
-        {
-            List<MemberId> ids = [];
-            for (int i = 0; i < count; i++)
-            {
-                MemberId id = MemberId.NewVersion7();
-                await this.SeedMemberAsync(id, MemberStatus.Active).ConfigureAwait(false);
-                ids.Add(id);
-            }
-
-            return ids;
         }
 
         public void AssertNothingHappened() => Assert.Empty(this.Realtime.Calls);

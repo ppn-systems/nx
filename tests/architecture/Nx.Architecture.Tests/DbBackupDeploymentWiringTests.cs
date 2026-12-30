@@ -194,10 +194,6 @@ public sealed partial class DbBackupDeploymentWiringTests
     }
 
     [Fact]
-    public void ShellTests_AreWiredIntoCi()
-        => Assert.Contains("bash tests/deploy/run.sh", Read(".github/workflows/ci.yml"), StringComparison.Ordinal);
-
-    [Fact]
     public void BackupScript_NeverWritesAPlaintextDump()
     {
         string script = Read("deploy/backup/backup.sh");

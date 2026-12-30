@@ -66,7 +66,4 @@ internal sealed class ZaloOutboundSender
     /// </summary>
     public Task FailPendingAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
         => _loop.FailPendingAsync(organizationId, channelAccountId, ct);
-
-    /// <summary>The file name sent to Zalo; see <see cref="ZaloMessageSender.ProviderFileName"/>.</summary>
-    internal static string ProviderFileName(string storedName, string sniffedContentType) => ZaloMessageSender.ProviderFileName(storedName, sniffedContentType);
 }

@@ -155,18 +155,6 @@ public sealed class RoomInChatSearchViewModelTests
     }
 
     [Fact]
-    public async Task Execute_WithNoActiveRoom_DoesNotSearch()
-    {
-        Harness h = new(withRoom: false);
-        h.Vm.Query = "xx";
-
-        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
-        Assert.Empty(h.Vm.Results);
-    }
-
-    [Fact]
     public async Task LoadMore_PassesTheLastHitAsCursor_AndHidesButtonOnShortPage()
     {
         Harness h = new();

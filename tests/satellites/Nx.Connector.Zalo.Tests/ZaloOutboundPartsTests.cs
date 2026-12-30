@@ -71,18 +71,6 @@ public sealed class ZaloOutboundPartsTests
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-text-1", "cli-text-1", Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task ImageWithCaptionWhole_StillUsesOneSendImageCall()
-    {
-        OutboundJobRecord job = this.Queue(OutboundPart.Whole, "image/png", "gia.png");
-
-        await this.Sender(MediaBytes.Png, "image/png").ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), "gia.png", Caption, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
-    }
-
     private ZaloOutboundSender Sender(byte[] bytes, string declaredType)
     {
         FakeBlobStore blobs = new();

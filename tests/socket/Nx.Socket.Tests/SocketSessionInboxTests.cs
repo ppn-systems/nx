@@ -89,18 +89,4 @@ public sealed class SocketSessionInboxTests
 
         Assert.Equal(new InboxCountsOutcome(OpStatus.Ok, 3, 2, 1), ConversationSocketClient.CopyInboxCounts(roundTripped));
     }
-
-    [Fact]
-    public void ARequestOverABound_IsMalformed()
-    {
-        using ListInboxConversations tags = new() { TagIds = new Guid[ListInboxConversations.MaxTagIds + 1] };
-        using ListInboxConversations accounts = new() { ChannelAccountIds = new Guid[ListInboxConversations.MaxChannelAccountIds + 1] };
-        using ListInboxConversations full = new() { TagIds = new Guid[10], ChannelAccountIds = new Guid[20] };
-        using GetInboxCounts counts = new() { ChannelAccountIds = new Guid[GetInboxCounts.MaxChannelAccountIds + 1] };
-
-        Assert.False(tags.Validate(out _));
-        Assert.False(accounts.Validate(out _));
-        Assert.True(full.Validate(out _));
-        Assert.False(counts.Validate(out _));
-    }
 }

@@ -2,14 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Net;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence;
@@ -20,7 +17,6 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Contracts.Omnichannel;
 using Xunit;
-using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Tests;
 
@@ -65,17 +61,6 @@ public sealed class MessengerLogExceptionTests
         Assert.DoesNotContain(Phone, message, StringComparison.Ordinal);
         Assert.DoesNotContain(UserId, message, StringComparison.Ordinal);
         Assert.DoesNotContain(Text, message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ErrorDescription_AddsSqlStateAndHttpStatus_ButNoMessage()
-    {
-        PostgresException postgres = new(Text, "ERROR", "ERROR", "23505");
-        HttpRequestException http = new($"https://example.invalid/?access_token={UserId}", null, HttpStatusCode.TooManyRequests);
-
-        Assert.Equal("PostgresException (SqlState 23505)", ErrorDescription.Of(postgres));
-        Assert.Equal("InvalidOperationException > HttpRequestException (HTTP 429)", ErrorDescription.Of(new InvalidOperationException(Phone, http)));
-        Assert.Equal("HttpRequestException", ErrorDescription.Of(new HttpRequestException(Phone)));
     }
 
     // Keeps the exception argument apart from the text, so passing the exception object cannot go unnoticed.

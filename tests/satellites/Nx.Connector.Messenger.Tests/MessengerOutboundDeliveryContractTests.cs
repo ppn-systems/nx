@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -68,8 +67,6 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
             _handler.Dispose();
             _protector.Dispose();
         }
-
-        public ChannelKind DeclaredKind => ChannelKind.FacebookPage;
 
         public string JobBodyMarker => Marker;
 
