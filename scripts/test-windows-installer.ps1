@@ -337,14 +337,14 @@ $hostsBefore = $null
 # The stand-in app: a small program that ends at once, a file that says its version, and the installer. The channel
 # offers it for both editions, each built for its processor; returns the x64 archive.
 function Publish-Release {
-    param([string]$Version, [switch]$X64Only)
+    param([string]$Version, [switch]$X64Only, [string]$App = 'hostname.exe')
     $editions = @(@{ Key = 'win-x64'; Name = "Nx-$Version.zip"; System = 'System32'; Installer = $built })
     if (-not $X64Only) { $editions += @{ Key = 'win-x86'; Name = "Nx-$Version-x86.zip"; System = 'SysWOW64'; Installer = $built86 } }
     $artifacts = @{}
     foreach ($edition in $editions) {
         $content = Join-Path $work "release-$($edition.Key)-$Version"
         $null = New-Item -ItemType Directory -Path $content -Force
-        Copy-Item (Join-Path $env:SystemRoot "$($edition.System)\hostname.exe") (Join-Path $content 'Nx.exe') -Force
+        Copy-Item (Join-Path $env:SystemRoot "$($edition.System)\$App") (Join-Path $content 'Nx.exe') -Force
         Copy-Item $edition.Installer (Join-Path $content 'Nx-Install.exe') -Force
         Set-Content -Path (Join-Path $content 'version.txt') -Value $Version
         $padding = [byte[]]::new(3MB)
@@ -390,6 +390,189 @@ function Test-OneFolder {
 function Get-PendingRenames {
     (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PSObject.Properties |
         Where-Object Name -like 'PendingFileRenameOperations*' | ForEach-Object { $_.Value }
+}
+
+Add-Type -Namespace Setup -Name Holders -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct UNIQUE { public int Id; public System.Runtime.InteropServices.ComTypes.FILETIME Started; }
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct INFO
+{
+    public UNIQUE Process;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Name;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service;
+    public int Type;
+    public uint Status;
+    public uint Session;
+    [MarshalAs(UnmanagedType.Bool)] public bool Restartable;
+}
+[DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint session, int flags, System.Text.StringBuilder key);
+[DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint session, uint files, string[] names, uint processes, IntPtr process, uint services, string[] service);
+[DllImport("rstrtmgr.dll")] static extern int RmGetList(uint session, out uint needed, ref uint count, [In, Out] INFO[] info, ref uint reasons);
+[DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint session);
+
+// The processes that hold one of the files open, as the Restart Manager of Windows tells them.
+public static string[] Of(string[] files)
+{
+    uint session;
+    int result = RmStartSession(out session, 0, new System.Text.StringBuilder(64));
+    if (result != 0) throw new System.InvalidOperationException("RmStartSession failed with " + result);
+    try
+    {
+        result = RmRegisterResources(session, (uint)files.Length, files, 0, IntPtr.Zero, 0, null);
+        if (result != 0) throw new System.InvalidOperationException("RmRegisterResources failed with " + result);
+        uint needed, count = 64, reasons = 0;
+        var info = new INFO[64];
+        result = RmGetList(session, out needed, ref count, info, ref reasons);
+        if (result != 0) throw new System.InvalidOperationException("RmGetList failed with " + result);
+        var holders = new string[count];
+        for (int i = 0; i < count; i++) holders[i] = "process " + info[i].Process.Id + " (" + info[i].Name + ")";
+        return holders;
+    }
+    finally { RmEndSession(session); }
+}
+
+[DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int what, IntPtr[] information, int size, out int needed);
+[DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out IntPtr read);
+
+static byte[] Read(IntPtr process, long address, int size)
+{
+    var buffer = new byte[size];
+    System.IntPtr read;
+    if (!ReadProcessMemory(process, (IntPtr)address, buffer, size, out read)) throw new System.InvalidOperationException("ReadProcessMemory failed");
+    return buffer;
+}
+
+// The current directory of a process, which keeps a folder from being removed and which the Restart Manager does not
+// tell: read from the process's own memory, of a 32-bit process from its 32-bit side.
+public static string CurrentDirectory(IntPtr process)
+{
+    var information = new IntPtr[6];
+    int needed;
+    bool wow64 = NtQueryInformationProcess(process, 26, information, IntPtr.Size, out needed) == 0 && information[0] != IntPtr.Zero;
+    long parameters;
+    if (wow64)
+    {
+        parameters = System.BitConverter.ToUInt32(Read(process, information[0].ToInt64() + 0x10, 4), 0);
+    }
+    else
+    {
+        if (NtQueryInformationProcess(process, 0, information, 6 * IntPtr.Size, out needed) != 0) throw new System.InvalidOperationException("NtQueryInformationProcess failed");
+        parameters = System.BitConverter.ToInt64(Read(process, information[1].ToInt64() + 0x20, 8), 0);
+    }
+
+    var name = Read(process, parameters + (wow64 ? 0x24 : 0x38), wow64 ? 8 : 16);
+    long text = wow64 ? System.BitConverter.ToUInt32(name, 4) : System.BitConverter.ToInt64(name, 8);
+    return System.Text.Encoding.Unicode.GetString(Read(process, text, System.BitConverter.ToUInt16(name, 0)));
+}
+'@
+
+# The processes whose current directory is the folder or one below it.
+function Get-ProcessesIn {
+    param([string]$Folder)
+    $unread = @()
+    foreach ($process in Get-Process) {
+        # Some processes of Windows may not be looked into; they are counted, so that naming nobody says how far it saw.
+        try { $current = [Setup.Holders]::CurrentDirectory($process.Handle).TrimEnd('\') } catch {
+            $unread += $process.ProcessName
+            continue
+        }
+        if ($current -eq $Folder -or $current.StartsWith("$Folder\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $command = (Get-CimInstance Win32_Process -Filter "ProcessId = $($process.Id)" -ErrorAction SilentlyContinue).CommandLine
+            "process $($process.Id) ($($process.ProcessName)) has $current as its current directory: $command"
+        }
+    }
+    if ($unread.Count -gt 0) {
+        Write-Host "  current directory not read of $($unread.Count): $(($unread | Sort-Object -Unique) -join ', ')"
+    }
+}
+
+# The paths Windows is to delete at the next restart: in its list, those with no new name.
+function Get-PendingDeletions {
+    $all = @(Get-PendingRenames)
+    $paths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        if ($all[$i] -match '\\\?\?\\(.+)$') {
+            $path = $Matches[1].TrimEnd('\')
+            if ($i + 1 -ge $all.Count -or $all[$i + 1] -eq '') { $null = $paths.Add($path) }
+        }
+    }
+    return , $paths
+}
+
+# What the restart would do to these paths, so that the checks that follow see what a restarted computer would. Their
+# entries leave the list too: a later leftover of the same name must be listed by its own uninstall.
+function Complete-Restart {
+    param([string[]]$Paths)
+    foreach ($path in $Paths) {
+        for ($try = 0; (Test-Path -LiteralPath $path) -and $try -lt 5; $try++) {
+            Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $path) { Start-Sleep -Seconds 1 }
+        }
+        if (Test-Path -LiteralPath $path) {
+            Write-Host "::warning::$path could not be removed as the restart would; it stays listed, and later steps run beside it"
+        }
+    }
+    $Paths = @($Paths | Where-Object { -not (Test-Path -LiteralPath $_) })
+    $sessions = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+    foreach ($name in 'PendingFileRenameOperations', 'PendingFileRenameOperations2') {
+        $value = (Get-Item $sessions).GetValue($name)
+        if ($null -eq $value) { continue }
+        $kept = [System.Collections.Generic.List[string]]::new()
+        for ($i = 0; $i -lt $value.Count; $i += 2) {
+            $to = if ($i + 1 -lt $value.Count) { $value[$i + 1] } else { '' }
+            $done = $to -eq '' -and @($Paths | Where-Object {
+                    $value[$i] -like "*\??\$([WildcardPattern]::Escape($_))" -or $value[$i] -like "*\??\$([WildcardPattern]::Escape($_))\*"
+                }).Count -gt 0
+            if (-not $done) {
+                $kept.Add($value[$i])
+                $kept.Add($to)
+            }
+        }
+        Set-ItemProperty -Path $sessions -Name $name -Value $kept.ToArray() -Type MultiString
+    }
+}
+
+# What an uninstall must have removed. A registry entry must be gone in any case. A file or folder may be left only when
+# all that is left of it is listed for deletion at the next restart, which is what the installer does with what is in use:
+# that is a warning. -Restart runs before the restart is carried out, to let go of what a proof holds.
+function Assert-Gone {
+    param([string]$What, [AllowEmptyCollection()][string[]]$Paths = @(), [string[]]$Keys = @(), [scriptblock]$Restart = $null)
+    $faults = @()
+    $waiting = @()
+    foreach ($key in $Keys) {
+        if (Test-Path $key) { $faults += "the registry entry $key is still there" }
+    }
+    foreach ($path in $Paths) {
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $left = @(Get-Item -LiteralPath $path -Force)
+        if ($left[0].PSIsContainer) { $left += @(Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue) }
+        $pending = Get-PendingDeletions
+        $unlisted = @($left | Where-Object { -not $pending.Contains($_.FullName) })
+        Write-Host "left of ${path}:"
+        foreach ($item in $left) {
+            Write-Host "  $($item.FullName): $(if ($pending.Contains($item.FullName)) { 'listed' } else { 'NOT listed' }) for deletion at the restart"
+        }
+        try {
+            $files = @($left | Where-Object { -not $_.PSIsContainer } | ForEach-Object FullName)
+            $holders = @()
+            if ($files.Count -gt 0) { $holders += @([Setup.Holders]::Of([string[]]$files)) }
+            $holders += @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$path\", [System.StringComparison]::OrdinalIgnoreCase) } |
+                    ForEach-Object { "process $($_.Id) runs $($_.Path)" })
+            $holders += @(Get-ProcessesIn $path)
+            Write-Host "  held by: $(if ($holders.Count -gt 0) { $holders -join ', ' } else { 'no process that Windows names' })"
+        } catch {
+            Write-Host "  who holds it is not known: $_"
+        }
+        if ($unlisted.Count -gt 0) {
+            $faults += "$path is still there, and not listed for deletion at the restart: $(($unlisted | ForEach-Object FullName) -join ', ')"
+        } else {
+            Write-Host "::warning::${What}: $path is still there, all of it listed for deletion at the restart"
+            $waiting += $path
+        }
+    }
+    if ($faults.Count -gt 0) { throw "FAILED: ${What}: $($faults -join '; ')" }
+    if ($Restart) { & $Restart }
+    if ($waiting.Count -gt 0) { Complete-Restart $waiting }
+    Write-Host "ok: $What"
 }
 
 # The installer images moved to Windows' Temp until the restart.
@@ -498,6 +681,27 @@ function Wait-SetupClosed {
 }
 
 try {
+    # The uninstall check's proof of itself: what stays without being listed fails, and so does an entry that stays.
+    $stays = Join-Path $work 'stays'
+    $null = New-Item -ItemType Directory -Path $stays -Force
+    Set-Content -Path (Join-Path $stays 'file.txt') -Value 'stays'
+    # A process of either bitness that only has its current directory there is named too.
+    $inside = @(foreach ($system in 'System32', 'SysWOW64') {
+            Start-Process (Join-Path $env:SystemRoot "$system\ping.exe") -ArgumentList '-n', '60', '127.0.0.1' `
+                -WorkingDirectory $stays -WindowStyle Hidden -PassThru
+        })
+    Start-Sleep -Seconds 1
+    $named = @(Get-ProcessesIn $stays) -join "`n"
+    $inside | Stop-Process -Force
+    $inside | Wait-Process
+    foreach ($process in $inside) {
+        Assert-That ($named -match "process $($process.Id) \(PING\) has ") "a process whose current directory is the folder is named: $named"
+    }
+    Assert-Fails { Assert-Gone 'a folder nobody listed' -Paths $stays } 'stays is still there, and not listed for deletion' 'a folder left without being listed'
+    $null = New-Item -Path 'HKCU:\Software\PPNSystems\gone-proof' -Force
+    Assert-Fails { Assert-Gone 'an entry' -Keys 'HKCU:\Software\PPNSystems\gone-proof' } 'the registry entry .*gone-proof is still there' 'a registry entry that stays'
+    Remove-Item 'HKCU:\Software\PPNSystems\gone-proof'
+
     $null = Publish-Release '1.0.0'
     Wait-Until { (Test-NetConnection localhost -Port 8443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the release channel' 30
     Assert-That (@(Get-MsiProducts).Count -eq 0) 'no MSI of the brand is installed to begin with'
@@ -620,16 +824,45 @@ try {
     Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.3.zip') '1.0.3'
     Test-OneFolder $installDir $entry 'the next update of such a computer'
 
+    # The installer opens the app through the shell, from a launcher that stands in the Windows directory; before, it
+    # stood in the app's folder. First what each of the two gives the program it opens, here cmd.exe, which stays.
+    function Get-CurrentDirectoryOf {
+        param([string]$Name, [string]$Path)
+        Wait-Until { @(Get-Process $Name -ErrorAction SilentlyContinue | Where-Object Path -EQ $Path).Count -gt 0 } "$Path to run" 30
+        $opened = @(Get-Process $Name | Where-Object Path -EQ $Path)
+        $current = @($opened | ForEach-Object { [Setup.Holders]::CurrentDirectory($_.Handle).TrimEnd('\') })
+        $opened | Stop-Process -Force
+        $opened | Wait-Process
+        return ($current | Sort-Object -Unique) -join ', '
+    }
+    $probe = Join-Path $work 'probe'
+    $null = New-Item -ItemType Directory -Path $probe -Force
+    $probeApp = Join-Path $probe 'probe-app.exe'
+    Copy-Item "$env:SystemRoot\System32\cmd.exe" $probeApp -Force
+    $given = foreach ($from in $probe, $env:SystemRoot) {
+        Start-Process explorer.exe -ArgumentList "`"$probeApp`"" -WorkingDirectory $from
+        $current = Get-CurrentDirectoryOf 'probe-app' $probeApp
+        Write-Host "opened by a launcher in ${from}, a program has $current as its current directory"
+        $current
+    }
+    Assert-That ($given[0] -eq $given[1]) "where the launcher stands does not change what the program gets ($($given -join ' and '))"
+
+    # Then the installed app, opened by the installer after an update.
+    $null = Publish-Release '1.0.4' -App 'cmd.exe'
+    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.4.zip') '1.0.4'
+    $current = Get-CurrentDirectoryOf 'Nx' $app
+    Assert-That ($current -eq $given[0]) "the app the update opens has the same current directory as before: $current"
+
     # ---- Silent uninstall -----------------------------------------------------------------------------------------------
 
     $code = Invoke-Setup $installer '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the silent uninstall ends with 0, not $code"
-    Assert-That (-not (Test-Path $installDir)) 'the install folder is gone'
-    Assert-That (-not (Test-Path $setupDir)) 'the folder of the MSI installer is gone'
-    Assert-That (-not (Test-Path "HKLM:\$entry")) 'the entry of Installed apps is gone'
-    Assert-That (-not (Test-Path $startMenuLink) -and -not (Test-Path $desktopLink)) 'the shortcuts are gone'
+    Assert-Gone 'the install folder is gone' -Paths $installDir
+    Assert-Gone 'the folder of the MSI installer is gone' -Paths $setupDir
+    Assert-Gone 'the entry of Installed apps is gone' -Keys "HKLM:\$entry"
+    Assert-Gone 'the shortcuts are gone' -Paths $startMenuLink, $desktopLink
     Assert-That (@(Get-MsiProducts).Count -eq 0) 'the MSI product is gone'
-    Assert-That (@(Get-BrandFolders).Count -eq 0) "nothing of the brand is left in Program Files ($(@(Get-BrandFolders) -join ', '))"
+    Assert-Gone 'nothing of the brand is left in Program Files' -Paths @(Get-BrandFolders)
     Assert-That (Test-Path (Join-Path $dataDir 'keep.txt')) 'the data stays'
     Assert-That ($null -eq (Get-Item $runKey).GetValue('PPNSystems.Nx')) 'start with Windows is removed'
 
@@ -668,11 +901,28 @@ try {
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the x86 silent uninstall ends with 0, not $code"
-    Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86")) 'the x86 edition is gone'
+    Assert-Gone 'the x86 edition is gone' -Paths $installDir86 -Keys "HKLM:\$entry86"
+
+    # The same check's proof with the installer itself: a file of the app held open through an uninstall is listed for
+    # the restart, so it passes, with a warning that names who holds it.
+    $code = Invoke-Setup (Join-Path $download86 'Nx-Install.exe') '--install', '--silent'
+    Assert-That ($code -eq 0) "the x86 edition is installed again, ended with $code"
+    $held = [System.IO.File]::Open((Join-Path $installDir86 'padding.bin'), 'Open', 'Read', 'Read')
+    try {
+        $code = Invoke-Setup $installer86 '--uninstall', '--silent'
+        Assert-That ($code -eq 0) "the uninstall with a file held open ends with 0, not $code"
+        $said = Assert-Gone 'the x86 edition with a file held open' -Paths $installDir86 -Keys "HKLM:\$entry86" `
+            -Restart { $held.Close() } 6>&1 | Out-String
+    } finally {
+        $held.Close()
+    }
+    Write-Host ($said -replace '(?m)^', '  proof: ')
+    Assert-That ($said -match '::warning::.*all of it listed for deletion at the restart') 'a held file is listed for the restart and passes with a warning'
+    Assert-That ($said -match "process $PID ") 'and the check names the process that holds it'
 
     # With nothing installed it elevates nothing and says why (the picture).
     $null = Invoke-UnzippedUpdate '1.0.2' '11-x86-unzipped-nothing-installed' 15
-    Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86")) 'and nothing is installed'
+    Assert-Gone 'and nothing is installed' -Paths $installDir86 -Keys "HKLM:\$entry86"
 
     # ---- The x86 window, once -------------------------------------------------------------------------------------------
 
@@ -693,12 +943,13 @@ try {
     Assert-That ($process.WaitForExit(180000)) 'the run without an x86 package ends'
     Assert-That ($process.ExitCode -ne 0) 'without win-x86 in the channel the x86 installer fails'
     Assert-That ((Get-Content $errors -Raw) -match 'No release for Windows') 'and says that there is no package'
-    Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86") -and -not (Test-Path $installDir)) 'and installs nothing'
+    Assert-Gone 'and installs nothing' -Paths $installDir86, $installDir -Keys "HKLM:\$entry86"
 
     # ---- The 32-bit side of the MSI -------------------------------------------------------------------------------------
 
     $null = Publish-Release '1.0.0'
-    Assert-That (@(Get-MsiProducts).Count -eq 0 -and -not (Test-Path $setupDir)) 'no MSI and no setup folder are left'
+    Assert-That (@(Get-MsiProducts).Count -eq 0) 'no MSI is left'
+    Assert-Gone 'no setup folder is left' -Paths $setupDir
     Invoke-Msi '/i' $msi32 'as-32-bit'
     Assert-That ((Get-FileHash $setupInstaller).Hash -eq (Get-FileHash $built86).Hash) 'without VersionNT64 the MSI places the x86 installer'
     Test-AdministratorsOnly $setupInstaller
@@ -732,7 +983,8 @@ try {
     # ---- Changing editions ------------------------------------------------------------------------------------------------
 
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0 -and @(Get-BrandFolders).Count -eq 0) 'uninstalling the edition leaves nothing of the brand in Program Files'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts).Count -eq 0) 'uninstalling the edition ends with 0 and leaves no MSI'
+    Assert-Gone 'uninstalling the edition leaves nothing of the brand in Program Files' -Paths @(Get-BrandFolders)
     $code = Invoke-Setup (Join-Path $download86 'Nx-Install.exe') '--install', '--silent'
     Assert-That ($code -eq 0) "the 32-bit edition is installed, ended with $code"
     Invoke-Msi '/i' $msi.first 'beside-32-bit'
@@ -740,7 +992,8 @@ try {
     Test-Refused $setupInstaller 'x64-from-the-msi' $installDir
     Assert-That (@(Get-Process Nx-Install -ErrorAction SilentlyContinue).Count -eq 0) 'the refusing installer has ended'
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and -not (Test-Path $installDir86) -and -not (Test-Path $setupDir)) 'the 32-bit edition is uninstalled'
+    Assert-That ($code -eq 0) "the uninstall of the 32-bit edition ends with 0, not $code"
+    Assert-Gone 'the 32-bit edition is uninstalled' -Paths $installDir86, $setupDir -Keys "HKLM:\$entry86"
     Invoke-Msi '/i' $msi.first 'after-32-bit'
     $code = Invoke-Setup $setupInstaller '--install', '--silent'
     Assert-That ($code -eq 0 -and (Get-Machine $app) -eq 0x8664) 'the same MSI again, and its installer gives the x64 edition'
@@ -783,7 +1036,8 @@ try {
         Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value '9600'
         Invoke-Msi '/fa' $msi.first 'repair-9600'
         Invoke-Msi '/x' @(Get-MsiProducts)[0] 'uninstall-9600'
-        Assert-That (-not (Test-Path $setupDir) -and @(Get-MsiProducts).Count -eq 0) 'what is installed is repaired and removed on such a Windows'
+        Assert-That (@(Get-MsiProducts).Count -eq 0) 'what is installed is repaired and removed on such a Windows'
+        Assert-Gone 'and its setup folder is gone' -Paths $setupDir
     } finally {
         Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value $realBuild
     }
@@ -891,12 +1145,13 @@ try {
     # Cancel has the focus; the next one uninstalls.
     Send-Key $window Tab
     Send-Key $window Enter
-    Wait-Until { -not (Test-Path $installDir) } 'the uninstallation through the window' 180
+    # The entry goes last, after the folders.
+    Wait-Until { -not (Test-Path "HKLM:\$entry") } 'the uninstallation through the window' 180
     Start-Sleep -Seconds 3
     Save-Step $window '08-removed'
     Send-Key $window Enter
     Wait-SetupClosed
-    Assert-That (-not (Test-Path "HKLM:\$entry")) 'the window removed the entry'
+    Assert-Gone 'the window removed the app and its entry' -Paths $installDir -Keys "HKLM:\$entry"
     Assert-That (Test-Path (Join-Path $dataDir 'keep.txt')) 'the window kept the data'
 
     # ---- The released installer of v0.1.1 keeps updating ----------------------------------------------------------------
@@ -932,7 +1187,8 @@ try {
     Assert-That ($code -eq 0) "the installer of v0.1.1 ends with 0, not $code"
     Assert-That ((Get-Content (Join-Path $stoDir 'version.txt')) -eq 'win-x64') 'it installs the x64 zip of the manifest with the new keys'
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and -not (Test-Path $stoDir)) 'and removes it again'
+    Assert-That ($code -eq 0) "and removes it again, ended with $code"
+    Assert-Gone 'the app of v0.1.1 is gone' -Paths $stoDir
 
     # ---- From the released MSI of v0.1.1 --------------------------------------------------------------------------------
 
@@ -994,7 +1250,8 @@ try {
     Assert-That (@(Get-MsiProducts $stoCode).Count -eq 0 -and @(Get-BrandFolders 'STO').Count -eq 1) 'and there is still only the app'
 
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and -not (Test-Path $stoDir) -and -not (Test-Path $stoSetup) -and @(Get-MsiProducts $stoCode).Count -eq 0) 'uninstall removes app, folder and product'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts $stoCode).Count -eq 0) 'uninstall ends with 0 and removes the product'
+    Assert-Gone 'uninstall removes app and folder' -Paths $stoDir, $stoSetup
 
     # An installer of v0.1.1 beside an app reads the 64-bit view only: it takes the new package for an earlier one and
     # removes it. Logged, not asserted as wanted: the released program cannot be changed, and app and update are whole.
@@ -1009,7 +1266,8 @@ try {
     Assert-That ($code -eq 0 -and (Get-Content (Join-Path $stoDir 'version.txt')) -eq '9.0.3') 'an update through the installer of v0.1.1 works'
     Write-Host "NOTE: MSI products of sto after an update by the installer of v0.1.1: $(@(Get-MsiProducts $stoCode).Count)"
     $code = Invoke-Setup (Join-Path $stoDir 'STO-Install.exe') '--uninstall', '--silent'
-    Assert-That ($code -eq 0 -and -not (Test-Path $stoDir) -and @(Get-MsiProducts $stoCode).Count -eq 0) 'and uninstalls'
+    Assert-That ($code -eq 0 -and @(Get-MsiProducts $stoCode).Count -eq 0) 'and uninstalls'
+    Assert-Gone 'and its folder is gone' -Paths $stoDir
 
     Write-Host 'The Windows installer passed.'
 } finally {

@@ -98,26 +98,6 @@ Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx')) -and -not (Test
 
 # ---- Libraries beside the x86 installer -------------------------------------------------------------------------------
 
-Add-Type -Namespace Nx -Name Modules -MemberDefinition @'
-[DllImport("psapi.dll", SetLastError = true)]
-public static extern bool EnumProcessModulesEx(IntPtr process, [Out] IntPtr[] modules, int size, out int needed, uint filter);
-[DllImport("psapi.dll", CharSet = CharSet.Unicode)]
-public static extern uint GetModuleFileNameExW(IntPtr process, IntPtr module, System.Text.StringBuilder name, uint size);
-'@
-
-# Every library of a process, the 32-bit ones of a 32-bit process too.
-function Get-Modules {
-    param([System.Diagnostics.Process]$Process)
-    $modules = [IntPtr[]]::new(1024)
-    $needed = 0
-    Assert-That ([Nx.Modules]::EnumProcessModulesEx($Process.Handle, $modules, 1024 * [IntPtr]::Size, [ref]$needed, 3)) 'the modules are listed'
-    foreach ($module in $modules[0..([int]($needed / [IntPtr]::Size) - 1)]) {
-        $name = [System.Text.StringBuilder]::new(1024)
-        $null = [Nx.Modules]::GetModuleFileNameExW($Process.Handle, $module, $name, 1024)
-        $name.ToString()
-    }
-}
-
 # The system's own libraries under the installer's folder: a program that looks beside itself first finds these.
 $beside = Join-Path $work 'beside'
 $null = New-Item -ItemType Directory -Path $beside -Force

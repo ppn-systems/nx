@@ -3,11 +3,13 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Exceptions;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
@@ -46,7 +48,8 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
     private Uri _wsUri = new("ws://127.0.0.1:57300/ws/");
     private string _serverPublicKeyHex = string.Empty;
     private int _pingCount;
-    private readonly CapturingLogger _logger = new();
+    // Debug: the lines that say why a connection was closed (issue 243).
+    private readonly CapturingLogger _logger = new(LogLevel.Debug);
 
     public async Task InitializeAsync()
     {
@@ -481,6 +484,22 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
 
         await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
     }
+
+    [Fact]
+    public async Task TheServerLogSaysWhyAConnectionWasClosed()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+        }
+
+        await UntilAsync(() => hub.Count == 0 && _logger.Entries.Any(IsDisconnectLine)).ConfigureAwait(true);
+    }
+
+    private static bool IsDisconnectLine(string entry)
+        => entry.Contains("[Debug]", StringComparison.Ordinal) && entry.Contains("WebSocketConnection:Disconnect", StringComparison.Ordinal);
 
     private static async Task PingAsync(SocketSession session)
     {

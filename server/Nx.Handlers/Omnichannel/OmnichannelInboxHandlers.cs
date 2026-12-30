@@ -117,7 +117,7 @@ public sealed class OmnichannelInboxHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid targetContactId = context.Packet.TargetContactId;
-        Guid[] sourceContactIds = [.. context.Packet.SourceContactIds ?? []];
+        Guid[] sourceContactIds = OmnichannelWireMapper.CopyIds(context.Packet.SourceContactIds);
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
