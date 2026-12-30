@@ -247,4 +247,19 @@ public enum AuditAction : byte
 
     /// <summary>The retention term of staff records was set, changed or removed.</summary>
     StaffRetentionChanged = 86,
+
+    /// <summary>A file was added to a staff record (the row names the file and its kind, never its name).</summary>
+    StaffFileAdded = 90,
+
+    /// <summary>A link to look at a file of a staff record was given.</summary>
+    StaffFileOpened = 91,
+
+    /// <summary>A link to save a file of a staff record was given.</summary>
+    StaffFileDownloaded = 92,
+
+    /// <summary>A file of a staff record was changed (the row names fields and kinds).</summary>
+    StaffFileChanged = 93,
+
+    /// <summary>A file of a staff record was deleted.</summary>
+    StaffFileDeleted = 94,
 }

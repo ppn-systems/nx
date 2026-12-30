@@ -94,6 +94,18 @@
 0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
 0x10A4 Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount | 0:AccountMemberIds:Guid[]
 0x10A5 Nx.Contracts.Identity.StaffRecords.S2C.FindStaffRecordsByAccountReply | 0:Status:OpStatus | 1:Records:StaffAccountRecordWire[]
+0x10C0 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffFiles | 0:RecordId:Guid
+0x10C1 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffFilesReply | 0:Status:OpStatus | 1:StoreEncrypts:Boolean | 2:Files:StaffFileWire[]
+0x10C2 Nx.Contracts.Identity.StaffRecords.C2S.RequestStaffFileUpload | 0:RecordId:Guid | 1:ContentType:String | 2:SizeBytes:Int64
+0x10C3 Nx.Contracts.Identity.StaffRecords.S2C.RequestStaffFileUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:Url:String | 3:ContentType:String | 4:Headers:StorageLinkHeaderWire[]
+0x10C4 Nx.Contracts.Identity.StaffRecords.C2S.CompleteStaffFileUpload | 0:RecordId:Guid | 1:ObjectId:Guid | 2:Kind:StaffFileKind | 3:Name:String | 4:ContractRowId:Guid | 5:EventRowId:Guid
+0x10C5 Nx.Contracts.Identity.StaffRecords.S2C.CompleteStaffFileUploadReply | 0:Status:OpStatus | 1:FileId:Guid
+0x10C6 Nx.Contracts.Identity.StaffRecords.C2S.OpenStaffFile | 0:FileId:Guid
+0x10C7 Nx.Contracts.Identity.StaffRecords.S2C.OpenStaffFileReply | 0:Status:OpStatus | 1:Url:String
+0x10C8 Nx.Contracts.Identity.StaffRecords.C2S.DownloadStaffFile | 0:FileId:Guid
+0x10C9 Nx.Contracts.Identity.StaffRecords.S2C.DownloadStaffFileReply | 0:Status:OpStatus | 1:Url:String
+0x10CA Nx.Contracts.Identity.StaffRecords.C2S.ChangeStaffFile | 0:FileId:Guid | 1:Version:Int64 | 2:Kind:StaffFileKind | 3:Name:String | 4:ContractRowId:Guid | 5:EventRowId:Guid
+0x10CC Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffFile | 0:FileId:Guid
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid
