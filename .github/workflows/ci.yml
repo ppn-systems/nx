@@ -3,10 +3,16 @@ name: CI
 # Every PR gets a `CI gate` result: `changes` classifies the diff, heavy jobs are `needs`-gated on its outputs and
 # `gate` (always runs) fails on any failed/cancelled job or any job skipped while its flag was true.
 # Require `CI gate` (not individual jobs) in branch protection; it is the single always-present result.
+#
+# A pull request runs what it can break, a push to master does not repeat what its pull requests proved
+# (scripts/ci-proof.py), and a run once a day covers the rest, the server tests on Windows among them.
 on:
   push:
     branches: [master]
   pull_request:
+  schedule:
+    # 02:41 in Vietnam.
+    - cron: "41 19 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -28,8 +34,16 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Read only: what a push asks GitHub about its pull requests and their runs.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      client: ${{ steps.detect.outputs.client }}
+      server: ${{ steps.detect.outputs.server }}
+      windows_all: ${{ steps.detect.outputs.windows_all }}
       mobile: ${{ steps.detect.outputs.mobile }}
       mobile_heads: ${{ steps.detect.outputs.mobile_heads }}
       android_apk: ${{ steps.detect.outputs.android_apk }}
@@ -39,7 +53,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          # A push looks back for the last run on master; a pull request needs only its merge.
+          fetch-depth: ${{ github.event_name == 'push' && 50 || 2 }}
           persist-credentials: false
 
       - name: Classify changed files
@@ -47,28 +62,30 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # The server tests on Windows run once a day and by hand, never for a pull request or a push.
+          windows_all=false
+          case "$EVENT_NAME" in schedule | workflow_dispatch) windows_all=true ;; esac
+          code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true
+
           # android_apk: the emulator job publishes the whole app, so the head is not compiled a second time.
           emit() {
             local heads=() mobile=false list
-            if [ "$2" = true ] && [ "$5" != true ]; then heads+=('{"name":"android","os":"ubuntu-latest"}'); fi
-            # The iOS leg stays off until macOS runners are available: only on manual dispatch, so push/PR runs never queue.
+            if [ "$android" = true ] && [ "$apk" != true ]; then heads+=('{"name":"android","os":"ubuntu-latest"}'); fi
+            # The iOS leg stays off until macOS runners are available: only on manual dispatch, so no other run queues.
             if [ "$EVENT_NAME" = workflow_dispatch ]; then heads+=('{"name":"ios","os":"macos-26"}'); fi
             if [ "${#heads[@]}" -gt 0 ]; then mobile=true; fi
             list=$(IFS=,; echo "[${heads[*]}]")
-            { echo "code=$1"; echo "android=$2"; echo "smoke=$3"; echo "satellite_smoke=$4"; echo "android_apk=$5"; echo "mobile=$mobile"; echo "mobile_heads=$list"; echo "installer=$6"; } >> "$GITHUB_OUTPUT"
-            echo "CHANGES: code=$1 android=$2 smoke=$3 satellite_smoke=$4 android_apk=$5 mobile=$mobile installer=$6"
+            { echo "code=$code"; echo "client=$client"; echo "server=$server"; echo "windows_all=$windows_all"; echo "android=$android"; echo "smoke=$smoke"; echo "satellite_smoke=$satellite"; echo "android_apk=$apk"; echo "mobile=$mobile"; echo "mobile_heads=$list"; echo "installer=$installer"; } >> "$GITHUB_OUTPUT"
+            echo "CHANGES: code=$code client=$client server=$server windows_all=$windows_all android=$android smoke=$smoke satellite_smoke=$satellite android_apk=$apk mobile=$mobile installer=$installer"
           }
-          all() { echo "$1"; emit true true true true true true; exit 0; }
-
-          [ "$EVENT_NAME" = "pull_request" ] || all "event $EVENT_NAME: run everything"
-          git rev-parse --verify -q 'HEAD^2' >/dev/null || all "no merge parent: run everything"
-          files=$(git -c core.quotePath=false diff --name-only 'HEAD^1' HEAD) || all "git diff failed: run everything"
-          [ -n "$files" ] || all "empty diff: run everything"
-          echo "Changed files:"; echo "$files"
+          all() { echo "$1"; code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true; emit; exit 0; }
 
           ignore='^(docs/|\.agents/|\.github/ISSUE_TEMPLATE/|LICENSE$|\.gitignore$|\.github/(labels|release-drafter|dependabot)\.yml$|\.github/(pull_request_template\.md|CODEOWNERS)$|\.github/workflows/(deploy|deploy-admin|release-drafter|repo-label-sync|cleanup-pr-caches)\.yml$)|\.md$'
+          # Files of docs/ that a project embeds: code of the client, although ignore drops docs/.
+          linked='^docs/assets/(facebook\.png|zalo\.png|logo\.png|logo\.ico)$'
           tail='\.github/actions/|\.github/workflows/ci\.yml$|Directory\.(Build|Packages)\.(props|targets)$|nuget\.config$|global\.json$|\.editorconfig$|[^/]*\.slnx?$'
           and_re="^(app/|brands/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           # The emulator check publishes the whole app, so only for what can break the publish or the start of it: the head,
@@ -82,48 +99,88 @@ jobs:
 
           installer_re='^(installer/|scripts/[^/]*windows[^/]*$|\.github/workflows/packages\.yml$|app/Nx\.Desktop/|app/Nx\.Shell/(Updates|Platform)/|ui/Nx\.UI\.Core/(Updates|Branding|Platform)/|brands/|global\.json$|Directory\.[^/]*\.(props|targets)$)'
 
+          # The tests a file can break, for the jobs of the client and of the server; the first rule that matches wins.
+          # Any other file, contracts/, server/Nx.Domain/, socket/Nx.Socket/, scripts/ and .github/ among them, runs both.
+          both_re='\.(csproj|props|targets|sln|slnx)$|(^|/)\.editorconfig$|^server/Nx\.Domain/'
+          client_re='^(app|ui|installer|brands|socket/Nx\.Socket\.Sessions|tests/(app|socket))/'
+          # Of the portal, the server's job tests only what the deploy script tests read.
+          server_re='^(server|satellites|deploy|tests/(server|satellites|deploy))/|^wasm/Nx\.Web/deploy/|^wasm/Nx\.Web/wwwroot/([^/]+|(.*/)?index\.html)$'
+          neither_re='^(wasm|tests/wasm|tests/architecture)/'
+
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
+          # What the image builds publish.
+          images() {
+            smoke=false; satellite=false
+            if matches "$smoke_re"; then smoke=true; fi
+            if matches "$smoke_lib_re"; then smoke=true; satellite=true; fi
+            if matches "$satellite_re"; then satellite=true; fi
+          }
 
-          code=false; android=false; smoke=false; satellite=false; apk=false; installer=false
-          if matches -v "$ignore"; then code=true; fi
+          case "$EVENT_NAME" in
+            pull_request) ;;
+            push)
+              changed=$(mktemp)
+              proof=$(python3 -I scripts/ci-proof.py --ignore "$ignore" --linked "$linked" --changed "$changed") || all "the proof failed: run everything"
+              case "$proof" in
+                $'mode=proven\n'*) code=false ;;
+                # Documentation has no pull request run that tested it: the tests that read every text file run.
+                $'mode=documentation\n'*) code=true ;;
+                *) all "no proof: run everything" ;;
+              esac
+              server=false
+              # The deploy script tests read the deploy workflows, which no pull request tests.
+              case "$proof" in *$'\ndeploy_workflows=true') server=true ;; esac
+              files=$(cat "$changed")
+              [ -n "$files" ] || all "no changed files since the base: run everything"
+              client=false; android=false; apk=false; installer=false
+              # Only a push writes the image caches, also for a push that GitHub dropped from the queue.
+              images
+              emit
+              exit 0
+              ;;
+            *) all "event $EVENT_NAME: run everything" ;;
+          esac
+
+          git rev-parse --verify -q 'HEAD^2' >/dev/null || all "no merge parent: run everything"
+          files=$(git -c core.quotePath=false diff --no-renames --name-only 'HEAD^1' HEAD) || all "git diff failed: run everything"
+          [ -n "$files" ] || all "empty diff: run everything"
+          echo "Changed files:"; echo "$files"
+
+          code=false; client=false; server=false; android=false; apk=false; installer=false
+          while IFS= read -r file; do
+            if [[ $file =~ $linked ]]; then code=true; client=true; continue; fi
+            if [[ $file =~ $ignore ]]; then continue; fi
+            code=true
+            if [[ $file =~ $both_re ]]; then client=true; server=true
+            elif [[ $file =~ $client_re ]]; then client=true
+            elif [[ $file =~ $server_re ]]; then server=true
+            elif [[ $file =~ $neither_re ]]; then :
+            else client=true; server=true
+            fi
+          done <<<"$files"
           if matches "$and_re"; then android=true; fi
           if matches "$apk_re"; then apk=true; fi
-          if matches "$smoke_re"; then smoke=true; fi
-          if matches "$smoke_lib_re"; then smoke=true; satellite=true; fi
-          if matches "$satellite_re"; then satellite=true; fi
           if matches "$installer_re"; then installer=true; fi
-          emit "$code" "$android" "$smoke" "$satellite" "$apk" "$installer"
+          images
+          emit
 
   # Every test project is in exactly one of these shards and in exactly one Windows job; CiTestShardTests fails otherwise.
+  # A job has one change flag, so the shards are three jobs: light, the server's and the client's.
   test:
     name: Test (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The analyzers run once per run, in the shard light; the other shards only compile. Empty, as in light, leaves them on.
-    env:
-      RunAnalyzers: ${{ matrix.analyzers }}
+    # The analyzers run once per run, in the shard light; the other test jobs only compile.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - shard: server
-            images: postgres:17-alpine
-            projects: tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
-            analyzers: "false"
-          - shard: satellites
-            images: postgres:17-alpine chrislusf/seaweedfs:4.58
-            projects: tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj tests/satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj
-            analyzers: "false"
           - shard: light
             projects: tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj
             build: tests/Nx.Tests.slnx scripts/check-windows-imports.cs
-          # On its own: these take longer than every other test of a shard together. It runs in parts.
-          - shard: ui
-            projects: tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj
-            analyzers: "false"
 
     steps:
       - uses: actions/checkout@v7
@@ -137,6 +194,52 @@ jobs:
         if: matrix.shard == 'light'
         shell: bash
         run: bash tests/deploy/aot-guard.test.sh
+
+      # light builds every project but the mobile heads, and the one program no project holds, so that each file is
+      # analyzed there. CiAnalyzerRunTests keeps it so.
+      - name: Build
+        shell: bash
+        env:
+          PROJECTS: ${{ matrix.build || matrix.projects }}
+        run: |
+          set -euo pipefail
+          for p in $PROJECTS; do
+            dotnet build "$p" -c Release
+          done
+
+      # The projects of the shard run at once, at most one for each core. Each must report its tests.
+      - name: Run tests
+        shell: bash
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: python3 -I scripts/test-in-parts.py $PROJECTS
+
+  test-server:
+    name: Test (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Compiles only: the analyzers run once per run, in the test shard light.
+    env:
+      RunAnalyzers: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: server
+            images: postgres:17-alpine
+            projects: tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
+          - shard: satellites
+            images: postgres:17-alpine chrislusf/seaweedfs:4.58
+            projects: tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj tests/satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
 
       - name: Deploy script tests
         if: matrix.shard == 'satellites'
@@ -171,12 +274,10 @@ jobs:
         timeout-minutes: 2
         run: bash tests/deploy/run.sh
 
-      # light builds every project but the mobile heads, and the one program no project holds, so that each file is
-      # analyzed there. CiAnalyzerRunTests keeps it so.
       - name: Build
         shell: bash
         env:
-          PROJECTS: ${{ matrix.build || matrix.projects }}
+          PROJECTS: ${{ matrix.projects }}
         run: |
           set -euo pipefail
           for p in $PROJECTS; do
@@ -200,11 +301,52 @@ jobs:
           PROJECTS: ${{ matrix.projects }}
         run: python3 -I scripts/test-in-parts.py $PROJECTS
 
+  # On its own: these take longer than every other test of a shard together. It runs in parts.
+  test-ui:
+    name: Test (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Compiles only: the analyzers run once per run, in the test shard light.
+    env:
+      RunAnalyzers: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: ui
+            projects: tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Build
+        shell: bash
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: |
+          set -euo pipefail
+          for p in $PROJECTS; do
+            dotnet build "$p" -c Release
+          done
+
+      # The projects of the shard run at once, at most one for each core. Each must report its tests.
+      - name: Run tests
+        shell: bash
+        env:
+          PROJECTS: ${{ matrix.projects }}
+        run: python3 -I scripts/test-in-parts.py $PROJECTS
+
   # The client's tests, which take longest, apart from the rest.
   windows-client:
     name: Client tests (windows-latest)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.client == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     # Compiles only: the analyzers run once per run, in the test shard light.
@@ -223,6 +365,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
+          dotnet build tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Release
           dotnet build tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release
           dotnet build tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj -c Release
           dotnet build tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release
@@ -232,14 +375,16 @@ jobs:
         env:
           PROJECTS: >-
             tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj
+            tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj
             tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj
             tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj
         run: python -I scripts/test-in-parts.py $PROJECTS
 
   windows:
     name: Build & Test (windows-latest)
+    # Once a day and by hand only.
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.windows_all == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     # Compiles only: the analyzers run once per run, in the test shard light.
@@ -261,14 +406,13 @@ jobs:
           dotnet restore tests/Nx.Tests.slnx
           dotnet build tests/Nx.Tests.slnx -c Release --no-restore
 
-      - name: Run unit, architecture, contract, and portal tests
+      - name: Run unit, architecture, and portal tests
         shell: bash
         env:
           PROJECTS: >-
             tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj
             tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj
             tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj
-            tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj
             tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj
             tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
             tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj
@@ -513,7 +657,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, test, windows, windows-client, mobile-heads, host-smoke, satellite-smoke, windows-installer, android-emulator]
+    needs: [changes, test, test-server, test-ui, windows, windows-client, mobile-heads, host-smoke, satellite-smoke, windows-installer, android-emulator]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -521,6 +665,9 @@ jobs:
         shell: bash
         env:
           CODE: ${{ needs.changes.outputs.code }}
+          CLIENT: ${{ needs.changes.outputs.client }}
+          SERVER: ${{ needs.changes.outputs.server }}
+          WINDOWS_ALL: ${{ needs.changes.outputs.windows_all }}
           MOBILE: ${{ needs.changes.outputs.mobile }}
           ANDROID_APK: ${{ needs.changes.outputs.android_apk }}
           SMOKE: ${{ needs.changes.outputs.smoke }}
@@ -528,6 +675,8 @@ jobs:
           INSTALLER: ${{ needs.changes.outputs.installer }}
           R_CHANGES: ${{ needs.changes.result }}
           R_TEST: ${{ needs.test.result }}
+          R_TEST_SERVER: ${{ needs.test-server.result }}
+          R_TEST_UI: ${{ needs.test-ui.result }}
           R_WINDOWS: ${{ needs.windows.result }}
           R_WINDOWS_CLIENT: ${{ needs.windows-client.result }}
           R_MOBILE: ${{ needs.mobile-heads.result }}
@@ -537,11 +686,11 @@ jobs:
           R_INSTALLER: ${{ needs.windows-installer.result }}
         run: |
           set -uo pipefail
-          echo "CI gate: code=$CODE mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK installer=$INSTALLER"
+          echo "CI gate: code=$CODE client=$CLIENT server=$SERVER windows_all=$WINDOWS_ALL mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK installer=$INSTALLER"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
           # An empty flag (a misspelled output) would read as "not wanted", and its job would be skipped without a word.
-          for flag in CODE MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE INSTALLER; do
+          for flag in CODE CLIENT SERVER WINDOWS_ALL MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE INSTALLER; do
             case "${!flag}" in
               true | false) ;;
               *) echo "::error::Detect changes: $flag is '${!flag}', not true or false"; fail=1 ;;
@@ -551,9 +700,11 @@ jobs:
             if [ "$2" = "true" ]; then want=success; else want=skipped; fi
             if [ "$3" != "$want" ]; then echo "::error::$1: result '$3', expected '$want' (flag=$2)"; fail=1; fi
           }
-          check "Test shards" "$CODE" "$R_TEST"
-          check "Build & Test (windows-latest)" "$CODE" "$R_WINDOWS"
-          check "Client tests (windows-latest)" "$CODE" "$R_WINDOWS_CLIENT"
+          check "Test (light)" "$CODE" "$R_TEST"
+          check "Test (server, satellites)" "$SERVER" "$R_TEST_SERVER"
+          check "Test (ui)" "$CLIENT" "$R_TEST_UI"
+          check "Build & Test (windows-latest)" "$WINDOWS_ALL" "$R_WINDOWS"
+          check "Client tests (windows-latest)" "$CLIENT" "$R_WINDOWS_CLIENT"
           check "Mobile head" "$MOBILE" "$R_MOBILE"
           check "Host smoke test" "$SMOKE" "$R_SMOKE"
           check "Satellite smoke test" "$SATELLITE_SMOKE" "$R_SATELLITE_SMOKE"
@@ -561,3 +712,51 @@ jobs:
           check "Windows installer" "$INSTALLER" "$R_INSTALLER"
           [ "$fail" -eq 0 ] || exit 1
           echo "CI gate OK"
+
+  # A red daily run is seen by no one unless it says so: one issue, open while the daily run is red. The only job that
+  # may write, and it checks nothing out, so its script stands here. It stays outside the gate, which it follows.
+  daily-report:
+    name: Daily report
+    needs: [gate]
+    # always(): a red gate would skip it.
+    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, comment on or close the issue of the daily run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          GATE: ${{ needs.gate.result }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # A red run started by hand is the business of who started it.
+          if [ "$GATE" != success ] && [ "$EVENT_NAME" != schedule ]; then exit 0; fi
+
+          # Only the issues this job opened: anyone may put the label on another one.
+          found=$(gh api "repos/$REPOSITORY/issues?state=open&labels=ci-daily&per_page=100")
+          issues=$(jq -r '.[] | select(.user.login == "github-actions[bot]" and .pull_request == null) | .number' <<<"$found")
+          comment() { gh api "repos/$REPOSITORY/issues/$1/comments" -f body="$2" >/dev/null; }
+
+          if [ "$GATE" = success ]; then
+            for issue in $issues; do
+              comment "$issue" "Green again at $SHA: $RUN_URL"
+              gh api -X PATCH "repos/$REPOSITORY/issues/$issue" -f state=closed >/dev/null
+            done
+            exit 0
+          fi
+
+          body="The daily CI run is not green at $SHA: $RUN_URL"
+          if [ -n "$issues" ]; then
+            comment "$(head -n 1 <<<"$issues")" "$body"
+            exit 0
+          fi
+          # The label comes with .github/labels.yml; this is for a report before that sync. It fails when the label exists.
+          gh api "repos/$REPOSITORY/labels" -f name=ci-daily -f color=b60205 >/dev/null 2>&1 || true
+          gh api "repos/$REPOSITORY/issues" -f title="CI: the daily run is not green" -f "labels[]=ci-daily" -f body="$body" >/dev/null

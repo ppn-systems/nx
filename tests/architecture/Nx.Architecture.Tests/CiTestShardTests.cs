@@ -19,6 +19,8 @@ namespace Nx.Architecture.Tests;
 public sealed partial class CiTestShardTests
 {
     private const string WithoutIntegration = "--without-integration";
+    // The one job the gate does not wait for: it follows the gate, to report on it.
+    private const string Report = "daily-report";
 
     [Fact]
     public void EveryTestProjectIsInExactlyOneLinuxShard()
@@ -27,7 +29,7 @@ public sealed partial class CiTestShardTests
         List<Shard> shards = Shards(workflow);
 
         // An entry the pattern does not read would leave its projects unchecked.
-        Assert.Equal(ShardStart().Count(Job(workflow, "test")), shards.Count);
+        Assert.Equal(ShardStart().Count(workflow), shards.Count);
         Assert.Empty(Misplaced(TestProjects(), shards.SelectMany(static s => s.Projects)));
     }
 
@@ -46,7 +48,7 @@ public sealed partial class CiTestShardTests
 
         // The script adds the one filter CiTestPartsTests reads; no step writes a filter of its own, and Linux asks for none.
         Assert.DoesNotContain("--filter", workflow, StringComparison.Ordinal);
-        Assert.DoesNotContain(WithoutIntegration, Job(workflow, "test"), StringComparison.Ordinal);
+        Assert.All(ShardJobs(workflow), key => Assert.DoesNotContain(WithoutIntegration, Job(workflow, key), StringComparison.Ordinal));
         List<string> unfiltered = [.. WindowsRuns(workflow).Where(static run => !run.Filtered).SelectMany(static run => run.Projects)];
         Assert.DoesNotContain(unfiltered, HasIntegrationTests);
     }
@@ -82,30 +84,36 @@ public sealed partial class CiTestShardTests
             Assert.DoesNotContain("\n        if:", run, StringComparison.Ordinal);
         }
 
-        string build = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("dotnet build \"$p\"", StringComparison.Ordinal));
-        Assert.Contains("set -euo pipefail\n          for p in $PROJECTS; do\n", build, StringComparison.Ordinal);
-        // A shard builds what it tests: its test projects, or the list it names instead, which holds them.
-        Assert.Contains("PROJECTS: ${{ matrix.build || matrix.projects }}\n", build, StringComparison.Ordinal);
+        foreach (string key in ShardJobs(workflow))
+        {
+            string job = Job(workflow, key);
+            string build = Assert.Single(Steps(job), static s => s.Contains("dotnet build \"$p\"", StringComparison.Ordinal));
+            Assert.Contains("set -euo pipefail\n          for p in $PROJECTS; do\n", build, StringComparison.Ordinal);
+            // A shard builds what it tests: its test projects, or the list it names instead, which holds them.
+            Assert.Matches(@"PROJECTS: \$\{\{ (matrix\.build \|\| )?matrix\.projects \}\}\n", build);
+            Assert.Equal(job.Contains("\n            build: ", StringComparison.Ordinal), build.Contains("matrix.build", StringComparison.Ordinal));
+            Assert.DoesNotContain("\n        if:", build, StringComparison.Ordinal);
+
+            string test = Assert.Single(Steps(job), static s => s.Contains("test-in-parts.py", StringComparison.Ordinal));
+            Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", test, StringComparison.Ordinal);
+            Assert.Contains("\n        run: python3 -I scripts/test-in-parts.py $PROJECTS\n", test, StringComparison.Ordinal);
+            Assert.DoesNotContain("\n        if:", test, StringComparison.Ordinal);
+        }
+
         Assert.All(Shards(workflow), static shard => Assert.True(
             shard.Build.Count == 0 || shard.Build.Contains("tests/Nx.Tests.slnx") || shard.Projects.All(shard.Build.Contains),
             $"Shard '{shard.Name}' does not build every project it tests."));
-        Assert.DoesNotContain("\n        if:", build, StringComparison.Ordinal);
-
-        string test = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("test-in-parts.py", StringComparison.Ordinal));
-        Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", test, StringComparison.Ordinal);
-        Assert.Contains("\n        run: python3 -I scripts/test-in-parts.py $PROJECTS\n", test, StringComparison.Ordinal);
-        Assert.DoesNotContain("\n        if:", test, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ThePublishThatMustFailStillRuns()
     {
-        string step = Assert.Single(
-            Steps(Job(Workflow(), "test")),
-            static s => s.Contains("run: bash tests/deploy/aot-guard.test.sh\n", StringComparison.Ordinal));
+        const string run = "run: bash tests/deploy/aot-guard.test.sh\n";
+        string job = JobWith(Workflow(), run);
+        string step = Assert.Single(Steps(job), static s => s.Contains(run, StringComparison.Ordinal));
         string shard = ShardCondition().Match(step).Groups["shard"].Value;
 
-        _ = Assert.Single(Shards(Workflow()), s => s.Name == shard);
+        _ = Assert.Single(ShardsIn(job), s => s.Name == shard);
     }
 
     [Fact]
@@ -126,13 +134,14 @@ public sealed partial class CiTestShardTests
     public void EachDeployTestRunsInOneShardThatExists(string command)
     {
         string workflow = Workflow();
-        List<string> steps = [.. Steps(Job(workflow, "test"))];
+        string job = JobWith(workflow, $"run: {command}\n");
+        List<string> steps = [.. Steps(job)];
         string step = Assert.Single(steps, s => s.Contains($"run: {command}\n", StringComparison.Ordinal));
 
         _ = Assert.Single(Regex.Matches(workflow, Regex.Escape(command), RegexOptions.None, TimeSpan.FromSeconds(1)));
         Match condition = ShardCondition().Match(step);
         Assert.True(condition.Success, $"'{command}' must run in one named shard.");
-        Shard shard = Assert.Single(Shards(workflow), s => s.Name == condition.Groups["shard"].Value);
+        Shard shard = Assert.Single(ShardsIn(job), s => s.Name == condition.Groups["shard"].Value);
 
         // The identity volume test builds on the postgres image, so the shard pulls it, with retries, before.
         string pull = Assert.Single(steps, static s => s.Contains("name: Pull the images of the deploy tests\n", StringComparison.Ordinal));
@@ -145,12 +154,18 @@ public sealed partial class CiTestShardTests
     [Fact]
     public void AShardWithImagesPullsThemBeforeItsTests()
     {
-        string step = Assert.Single(
-            Steps(Job(Workflow(), "test")),
-            static s => s.Contains("name: Pull the images of the tests\n", StringComparison.Ordinal));
+        string workflow = Workflow();
+        List<string> withImages = [.. ShardJobs(workflow).Where(key => ShardsIn(Job(workflow, key)).Any(static s => s.Images.Length > 0))];
 
-        Assert.Contains("\n        if: matrix.images != ''\n", step, StringComparison.Ordinal);
-        Assert.Contains("run: bash tests/deploy/pull-images.sh --reaper $IMAGES\n", step, StringComparison.Ordinal);
+        Assert.NotEmpty(withImages);
+        foreach (string key in withImages)
+        {
+            string step = Assert.Single(
+                Steps(Job(workflow, key)),
+                static s => s.Contains("name: Pull the images of the tests\n", StringComparison.Ordinal));
+            Assert.Contains("\n        if: matrix.images != ''\n", step, StringComparison.Ordinal);
+            Assert.Contains("run: bash tests/deploy/pull-images.sh --reaper $IMAGES\n", step, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>Runs the gate's own script, with the results and flags a run of the workflow would give it.</summary>
@@ -165,18 +180,22 @@ public sealed partial class CiTestShardTests
 
         string workflow = Workflow();
         string gate = Job(workflow, "gate");
-        string[] jobs = [.. JobKeys(workflow).Where(static key => key is not ("changes" or "gate"))];
+        string[] jobs = [.. JobKeys(workflow).Where(static key => key is not ("changes" or "gate" or Report))];
         Dictionary<string, string> flags = jobs.ToDictionary(
             static key => key,
             key => JobCondition().Match(Job(workflow, key)).Groups["flag"].Value,
             StringComparer.Ordinal);
 
         Assert.Contains("\n    if: always()\n", gate, StringComparison.Ordinal);
+        // Every job but the report, which follows the gate.
         Assert.Equal(
-            JobKeys(workflow).Where(static key => key != "gate").Order(StringComparer.Ordinal),
+            JobKeys(workflow).Where(static key => key is not ("gate" or Report)).Order(StringComparer.Ordinal),
             Needs().Match(gate).Groups["needs"].Value.Split(", ").Order(StringComparer.Ordinal));
+        Assert.Contains("\n    needs: [gate]\n", Job(workflow, Report), StringComparison.Ordinal);
         Assert.All(flags.Values, static flag => Assert.NotEmpty(flag));
-        Assert.All(["windows", "windows-client"], key => Assert.Equal("code", flags[key]));
+        Assert.Equal(
+            ("code", "server", "client", "windows_all", "client"),
+            (flags["test"], flags["test-server"], flags["test-ui"], flags["windows"], flags["windows-client"]));
 
         Dictionary<string, string> succeeded = jobs.Append("changes").ToDictionary(static key => key, static _ => "success", StringComparer.Ordinal);
         HashSet<string> everything = new(flags.Values, StringComparer.Ordinal);
@@ -214,6 +233,20 @@ public sealed partial class CiTestShardTests
                 Assert.True(RunGate(gate, everything, one) == 1, $"CI gate passed with {job}: {result}.");
             }
         }
+    }
+
+    [Fact]
+    public void OnlyTheReportMayWriteAndItChecksNothingOut()
+    {
+        string workflow = Workflow();
+        string report = Job(workflow, Report);
+
+        Assert.Contains("\n    permissions:\n      issues: write\n    steps:\n", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("uses:", report, StringComparison.Ordinal);
+        // Not the workflow's own permissions either, and no job's but the report's.
+        Assert.DoesNotContain("write-all", workflow, StringComparison.Ordinal);
+        Assert.Equal(["issues: write"], Regex.Matches(workflow, @"^ +[a-z-]+: write$", RegexOptions.Multiline, TimeSpan.FromSeconds(1))
+            .Select(static m => m.Value.Trim()));
     }
 
     [Fact]
@@ -290,8 +323,18 @@ public sealed partial class CiTestShardTests
                 (IReadOnlyList<string>)match.Groups["projects"].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
                 match.Groups["filter"].Success));
 
+    private static IEnumerable<string> ShardJobs(string workflow)
+        => JobKeys(workflow).Where(key => ShardStart().IsMatch(Job(workflow, key)));
+
+    /// <summary>The one job with this text.</summary>
+    private static string JobWith(string workflow, string text)
+        => Assert.Single(JobKeys(workflow).Select(key => Job(workflow, key)), job => job.Contains(text, StringComparison.Ordinal));
+
     private static List<Shard> Shards(string workflow)
-        => [.. ShardEntry().Matches(Job(workflow, "test")).Select(static m => new Shard(
+        => [.. ShardJobs(workflow).SelectMany(key => ShardsIn(Job(workflow, key)))];
+
+    private static List<Shard> ShardsIn(string job)
+        => [.. ShardEntry().Matches(job).Select(static m => new Shard(
             m.Groups["name"].Value,
             m.Groups["images"].Value,
             m.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries),
