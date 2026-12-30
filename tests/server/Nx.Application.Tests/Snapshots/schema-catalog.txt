@@ -355,6 +355,22 @@ column | omni_deal.organization_id uuid notnull=true gen= ident= default= collat
 column | omni_deal.outcome smallint notnull=true gen= ident= default=0 collation=-
 column | omni_deal.stage_id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal.version bigint notnull=true gen= ident= default=1 collation=-
+column | omni_deal_pipeline.archived boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.for_everybody boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.is_default boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.is_first boolean notnull=true gen= ident= default=false collation=-
+column | omni_deal_pipeline.name text notnull=true gen= ident= default= collation="default"
+column | omni_deal_pipeline.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(name)) collation="default"
+column | omni_deal_pipeline.name_scope uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline.owner_member_id uuid notnull=false gen= ident= default= collation=-
+column | omni_deal_pipeline.sort_order integer notnull=true gen= ident= default=0 collation=-
+column | omni_deal_pipeline.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_pipeline_member.pipeline_id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal_stage.archived boolean notnull=true gen= ident= default=false collation=-
 column | omni_deal_stage.color_argb bigint notnull=true gen= ident= default=0 collation=-
 column | omni_deal_stage.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
@@ -362,6 +378,7 @@ column | omni_deal_stage.id uuid notnull=true gen= ident= default= collation=-
 column | omni_deal_stage.name text notnull=true gen= ident= default= collation="default"
 column | omni_deal_stage.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(name)) collation="default"
 column | omni_deal_stage.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_deal_stage.pipeline_id uuid notnull=false gen= ident= default= collation=-
 column | omni_deal_stage.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_deal_stage.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | omni_deal_step.changed_at timestamp with time zone notnull=true gen= ident= default= collation=-
@@ -863,6 +880,15 @@ constraint | omni_deal omni_deal_organization_id_contact_id_fkey FOREIGN KEY (or
 constraint | omni_deal omni_deal_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_deal omni_deal_organization_id_stage_id_fkey FOREIGN KEY (organization_id, stage_id) REFERENCES omni_deal_stage(organization_id, id) deferrable=false validated=true
 constraint | omni_deal omni_deal_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline ck_omni_deal_pipeline_default CHECK (((NOT is_default) OR ((owner_member_id IS NULL) AND for_everybody AND (NOT archived)))) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_organization_id_owner_member_id_fkey FOREIGN KEY (organization_id, owner_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline omni_deal_pipeline_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_organization_id_pipeline_id_fkey FOREIGN KEY (organization_id, pipeline_id) REFERENCES omni_deal_pipeline(organization_id, id) deferrable=false validated=true
+constraint | omni_deal_pipeline_member omni_deal_pipeline_member_pkey PRIMARY KEY (organization_id, pipeline_id, member_id) deferrable=false validated=true
+constraint | omni_deal_stage fk_omni_deal_stage_pipeline FOREIGN KEY (organization_id, pipeline_id) REFERENCES omni_deal_pipeline(organization_id, id) deferrable=false validated=true
 constraint | omni_deal_stage omni_deal_stage_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_deal_stage omni_deal_stage_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_deal_step omni_deal_step_organization_id_deal_id_fkey FOREIGN KEY (organization_id, deal_id) REFERENCES omni_deal(organization_id, id) deferrable=false validated=true
@@ -1491,6 +1517,30 @@ grant-table | omni_deal nx_app DELETE grantable=false
 grant-table | omni_deal nx_app INSERT grantable=false
 grant-table | omni_deal nx_app SELECT grantable=false
 grant-table | omni_deal nx_app UPDATE grantable=false
+grant-table | omni_deal_pipeline <owner> DELETE grantable=false
+grant-table | omni_deal_pipeline <owner> INSERT grantable=false
+grant-table | omni_deal_pipeline <owner> MAINTAIN grantable=false
+grant-table | omni_deal_pipeline <owner> REFERENCES grantable=false
+grant-table | omni_deal_pipeline <owner> SELECT grantable=false
+grant-table | omni_deal_pipeline <owner> TRIGGER grantable=false
+grant-table | omni_deal_pipeline <owner> TRUNCATE grantable=false
+grant-table | omni_deal_pipeline <owner> UPDATE grantable=false
+grant-table | omni_deal_pipeline nx_app DELETE grantable=false
+grant-table | omni_deal_pipeline nx_app INSERT grantable=false
+grant-table | omni_deal_pipeline nx_app SELECT grantable=false
+grant-table | omni_deal_pipeline nx_app UPDATE grantable=false
+grant-table | omni_deal_pipeline_member <owner> DELETE grantable=false
+grant-table | omni_deal_pipeline_member <owner> INSERT grantable=false
+grant-table | omni_deal_pipeline_member <owner> MAINTAIN grantable=false
+grant-table | omni_deal_pipeline_member <owner> REFERENCES grantable=false
+grant-table | omni_deal_pipeline_member <owner> SELECT grantable=false
+grant-table | omni_deal_pipeline_member <owner> TRIGGER grantable=false
+grant-table | omni_deal_pipeline_member <owner> TRUNCATE grantable=false
+grant-table | omni_deal_pipeline_member <owner> UPDATE grantable=false
+grant-table | omni_deal_pipeline_member nx_app DELETE grantable=false
+grant-table | omni_deal_pipeline_member nx_app INSERT grantable=false
+grant-table | omni_deal_pipeline_member nx_app SELECT grantable=false
+grant-table | omni_deal_pipeline_member nx_app UPDATE grantable=false
 grant-table | omni_deal_stage <owner> DELETE grantable=false
 grant-table | omni_deal_stage <owner> INSERT grantable=false
 grant-table | omni_deal_stage <owner> MAINTAIN grantable=false
@@ -1957,7 +2007,9 @@ index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_convers
 index | CREATE INDEX ix_omni_conversation_tag_tag ON public.omni_conversation_tag USING btree (organization_id, tag_id)
 index | CREATE INDEX ix_omni_conversation_waiting ON public.omni_conversation USING btree (organization_id, channel_account_id, waiting_since) WHERE (waiting_since IS NOT NULL)
 index | CREATE INDEX ix_omni_conversation_waiting_keyset ON public.omni_conversation USING btree (organization_id, waiting_since, id) WHERE (waiting_since IS NOT NULL)
+index | CREATE INDEX ix_omni_deal_closed ON public.omni_deal USING btree (organization_id, outcome, date_trunc('milliseconds'::text, closed_at, 'UTC'::text) DESC, id DESC) WHERE (outcome <> 0)
 index | CREATE INDEX ix_omni_deal_contact ON public.omni_deal USING btree (organization_id, contact_id, closed_at DESC)
+index | CREATE INDEX ix_omni_deal_pipeline_member_member ON public.omni_deal_pipeline_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_omni_deal_stage_open ON public.omni_deal USING btree (organization_id, stage_id) WHERE (outcome = 0)
 index | CREATE INDEX ix_omni_follow_up_contact ON public.omni_follow_up USING btree (organization_id, contact_id, done_at DESC, id DESC)
 index | CREATE INDEX ix_omni_follow_up_due ON public.omni_follow_up USING btree (organization_id, due_at, id) WHERE ((done_at IS NULL) AND (cancelled_at IS NULL) AND (fired_at IS NULL))
@@ -2027,6 +2079,8 @@ index | CREATE UNIQUE INDEX omni_conversation_marker_push_pkey ON public.omni_co
 index | CREATE UNIQUE INDEX omni_conversation_pkey ON public.omni_conversation USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_conversation_read_pkey ON public.omni_conversation_read USING btree (organization_id, conversation_id, member_id)
 index | CREATE UNIQUE INDEX omni_conversation_tag_pkey ON public.omni_conversation_tag USING btree (organization_id, conversation_id, tag_id)
+index | CREATE UNIQUE INDEX omni_deal_pipeline_member_pkey ON public.omni_deal_pipeline_member USING btree (organization_id, pipeline_id, member_id)
+index | CREATE UNIQUE INDEX omni_deal_pipeline_pkey ON public.omni_deal_pipeline USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_pkey ON public.omni_deal USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_stage_pkey ON public.omni_deal_stage USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_deal_step_pkey ON public.omni_deal_step USING btree (organization_id, id)
@@ -2078,7 +2132,10 @@ index | CREATE UNIQUE INDEX ux_omni_channel_account_external ON public.omni_chan
 index | CREATE UNIQUE INDEX ux_omni_channel_identity_provider ON public.omni_channel_identity USING btree (organization_id, channel_account_id, provider_user_id)
 index | CREATE UNIQUE INDEX ux_omni_conversation_thread ON public.omni_conversation USING btree (organization_id, channel_account_id, provider_thread_id)
 index | CREATE UNIQUE INDEX ux_omni_deal_open ON public.omni_deal USING btree (organization_id, contact_id) WHERE (outcome = 0)
-index | CREATE UNIQUE INDEX ux_omni_deal_stage_name_active ON public.omni_deal_stage USING btree (organization_id, name_folded) WHERE (NOT archived)
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_default ON public.omni_deal_pipeline USING btree (organization_id) WHERE is_default
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_first ON public.omni_deal_pipeline USING btree (organization_id) WHERE is_first
+index | CREATE UNIQUE INDEX ux_omni_deal_pipeline_name_active ON public.omni_deal_pipeline USING btree (organization_id, name_scope, name_folded) WHERE (NOT archived)
+index | CREATE UNIQUE INDEX ux_omni_deal_stage_pipeline_name_active ON public.omni_deal_stage USING btree (organization_id, COALESCE(pipeline_id, '00000000-0000-0000-0000-000000000000'::uuid), name_folded) WHERE (NOT archived)
 index | CREATE UNIQUE INDEX ux_omni_follow_up_open ON public.omni_follow_up USING btree (organization_id, contact_id) WHERE ((done_at IS NULL) AND (cancelled_at IS NULL))
 index | CREATE UNIQUE INDEX ux_omni_inbound_event_key ON public.omni_inbound_event USING btree (organization_id, channel_account_id, provider_event_key)
 index | CREATE UNIQUE INDEX ux_omni_message_client ON public.omni_message USING btree (organization_id, conversation_id, client_message_id) WHERE (client_message_id IS NOT NULL)
@@ -2129,6 +2186,8 @@ policy | omni_conversation_marker_push nx_omni_conversation_marker_push_organiza
 policy | omni_conversation_read nx_omni_conversation_read_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_conversation_tag nx_omni_conversation_tag_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal nx_omni_deal_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_deal_pipeline nx_omni_deal_pipeline_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_deal_pipeline_member nx_omni_deal_pipeline_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal_stage nx_omni_deal_stage_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_deal_step nx_omni_deal_step_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_egress_proxy nx_omni_egress_proxy_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -2199,6 +2258,8 @@ table | omni_conversation_marker_push kind=r rls=true force=true opts= owner=<ow
 table | omni_conversation_read kind=r rls=true force=true opts= owner=<owner>
 table | omni_conversation_tag kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal kind=r rls=true force=true opts= owner=<owner>
+table | omni_deal_pipeline kind=r rls=true force=true opts= owner=<owner>
+table | omni_deal_pipeline_member kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal_stage kind=r rls=true force=true opts= owner=<owner>
 table | omni_deal_step kind=r rls=true force=true opts= owner=<owner>
 table | omni_egress_proxy kind=r rls=true force=true opts= owner=<owner>

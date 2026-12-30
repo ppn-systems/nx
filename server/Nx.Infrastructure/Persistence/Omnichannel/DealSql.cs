@@ -64,22 +64,17 @@ internal static class DealSql
         WHERE organization_id = $1 AND id = $2 AND contact_id = $3 AND kind = {ChannelConversationKindDirect};
         """;
 
-    // The step a new or reopened deal stands on. The share lock makes an archive of it wait, and a step that was archived
-    // while this waited is passed over.
-    internal const string LockFirstStage = """
-        SELECT id
-        FROM omni_deal_stage
-        WHERE organization_id = $1 AND NOT archived
-        ORDER BY sort_order, id
+    // The step a new or reopened deal stands on: the first one of the pipeline $2, or of the default one. The share locks make
+    // an archive of either wait; a statement that waited for one may find nothing, and is run again.
+    internal const string LockFirstStage = $"""
+        SELECT s.id
+        FROM omni_deal_pipeline AS p
+        JOIN omni_deal_stage AS s ON s.organization_id = $1 AND {DealSqlColumns.StageOfPipeline}
+        WHERE p.organization_id = $1 AND NOT p.archived AND NOT s.archived
+          AND CASE WHEN $2::uuid IS NULL THEN p.is_default ELSE p.id = $2::uuid END
+        ORDER BY s.sort_order, s.id
         LIMIT 1
-        FOR SHARE;
-        """;
-
-    internal const string LockStage = """
-        SELECT archived
-        FROM omni_deal_stage
-        WHERE organization_id = $1 AND id = $2
-        FOR SHARE;
+        FOR SHARE OF s, p;
         """;
 
     // $2 id, $3 contact, $4 step, $5 account, $6 member (NULL = the system), $7 now. Inserts nothing while the contact has
@@ -145,6 +140,17 @@ internal static class DealSql
         SELECT count(*)
         FROM omni_deal
         WHERE organization_id = $1 AND stage_id = $2 AND outcome = {DealOutcomeOpen};
+        """;
+
+    // $2 member, $3 step. Whether an open deal there is of a customer the member does not see. The rule is NULL rather than
+    // false for a contact with conversations they see none of.
+    internal const string HasUnseenOpenDealsOfStage = $"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM omni_deal AS d
+            JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = d.contact_id
+            WHERE d.organization_id = $1 AND d.stage_id = $3 AND d.outcome = {DealOutcomeOpen}
+              AND NOT COALESCE({ContactVisibilitySqlColumns.VisibleContact}, false));
         """;
 
     // $2 step row ids, $3 deal ids (parallel), $4 step, $5 member, $6 now.

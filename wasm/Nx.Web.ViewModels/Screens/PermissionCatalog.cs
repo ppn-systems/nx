@@ -62,6 +62,7 @@ public static class PermissionCatalog
         new("chat.mention.all", "messages"),
         new("omnichannel.conversation.read", "omnichannel", Sensitive: true),
         new("omnichannel.conversation.handle", "omnichannel"),
+        new("omnichannel.pipeline.own", "omnichannel"),
         new("omnichannel.conversation.assign", "omnichannel", Sensitive: true),
         new("omnichannel.note.write", "omnichannel"),
         new("omnichannel.quick_reply.manage", "omnichannel"),

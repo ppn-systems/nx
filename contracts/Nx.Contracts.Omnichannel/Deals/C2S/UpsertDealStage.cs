@@ -36,6 +36,10 @@ public sealed partial class UpsertDealStage : PacketBase<UpsertDealStage>, IPack
     [SerializeOrder(2)]
     public uint ColorArgb { get; set; }
 
+    /// <summary>Pipeline a new step joins; <see cref="Guid.Empty"/> = the default one. A step never changes its pipeline.</summary>
+    [SerializeOrder(3)]
+    public Guid PipelineId { get; set; }
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {

@@ -173,6 +173,8 @@
   <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>See the Zalo and Messenger customer inbox. Opens the admin portal to see customers in care, their deals and tasks.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Reply to customers</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Reply and react in conversations assigned to you (or take an unassigned one, if the channel allows it) and recall messages you sent. Tag, and edit and merge customer contacts, not only in assigned conversations.</value></data>
+  <data name="Perm_Name_omnichannel_pipeline_own" xml:space="preserve"><value>Own customer pipelines</value></data>
+  <data name="Perm_Text_omnichannel_pipeline_own" xml:space="preserve"><value>Make pipelines of customers of one's own and change their steps. Needs the permission to reply to customers as well.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Assign conversations</value></data>
   <data name="Perm_Text_omnichannel_conversation_assign" xml:space="preserve"><value>Assign or transfer conversations. See every conversation and its files whatever the visibility setting, reply in any of them with the reply permission, and create and archive the organization's tags.</value></data>
   <data name="Perm_Name_omnichannel_note_write" xml:space="preserve"><value>Write internal notes</value></data>
@@ -1318,6 +1320,8 @@
   <data name="Audit_Sentence_78" xml:space="preserve"><value>saved the customer list as a file</value></data>
   <data name="Audit_Name_79" xml:space="preserve"><value>Customers imported</value></data>
   <data name="Audit_Sentence_79" xml:space="preserve"><value>imported customers from a file</value></data>
+  <data name="Audit_Name_80" xml:space="preserve"><value>Pipelines changed</value></data>
+  <data name="Audit_Sentence_80" xml:space="preserve"><value>changed the pipelines of customers</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Reason</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Over the device limit</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Shortest password</value></data>

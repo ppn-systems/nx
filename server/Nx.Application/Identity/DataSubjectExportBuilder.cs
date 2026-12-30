@@ -192,6 +192,9 @@ public sealed class DataSubjectExportBuilder
             IReadOnlyList<DataSubjectExportQuickReply> quickReplies = await _reader.ListExportQuickRepliesAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "quick-replies.json", w => WriteQuickReplies(w, quickReplies), ct).ConfigureAwait(false);
 
+            IReadOnlyList<DataSubjectExportDealPipeline> pipelines = await _reader.ListExportDealPipelinesAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "deal-pipelines.json", w => WriteDealPipelines(w, pipelines), ct).ConfigureAwait(false);
+
             IReadOnlyList<DataSubjectExportAnsweredWait> waits = await _reader.ListExportAnsweredWaitsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "answered-waits.json", w => WriteAnsweredWaits(w, waits), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
@@ -255,6 +258,7 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "privacyAcknowledgements", acks.Count, null);
                     WriteSection(w, "sessions", sessions.Count, null);
                     WriteSection(w, "quickReplies", quickReplies.Count, null);
+                    WriteSection(w, "dealPipelines", pipelines.Count, null);
                     WriteSection(w, "answeredWaits", waits.Count, null);
                     WriteSection(w, "replyCounts", replyCounts.Count, null);
                     WriteSection(w, "announcements", announcements.Count, null);
@@ -629,6 +633,24 @@ public sealed class DataSubjectExportBuilder
             w.WriteEndArray();
             w.WriteBoolean("sendImmediately", r.SendImmediately);
             w.WriteNumber("sortOrder", r.SortOrder);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            EndRow(w);
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteDealPipelines(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportDealPipeline> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportDealPipeline r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("pipelineId", r.Id);
+            w.WriteString("name", r.Name);
+            w.WriteBoolean("archived", r.Archived);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
             EndRow(w);

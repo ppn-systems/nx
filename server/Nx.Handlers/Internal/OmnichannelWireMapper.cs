@@ -470,6 +470,29 @@ internal static class OmnichannelWireMapper
                 ColorArgb = stage.ColorArgb,
                 SortOrder = stage.SortOrder,
                 IsArchived = stage.Archived,
+                PipelineId = stage.PipelineId,
+            }),
+        ];
+    }
+
+    public static DealPipelineWire[] ToWire(IReadOnlyList<DealPipelineRecord> pipelines)
+    {
+        ArgumentNullException.ThrowIfNull(pipelines);
+        return
+        [
+            .. pipelines.Select(static pipeline => new DealPipelineWire
+            {
+                PipelineId = pipeline.Id,
+                Name = pipeline.Name,
+                SortOrder = pipeline.SortOrder,
+                IsArchived = pipeline.Archived,
+                OwnerMemberId = pipeline.OwnerMemberId,
+                ForEverybody = pipeline.ForEverybody,
+                MemberIds = [.. pipeline.MemberIds],
+                IsDefault = pipeline.IsDefault,
+                CanUse = pipeline.CanUse,
+                CanChange = pipeline.CanChange,
+                Stages = ToWire(pipeline.Stages),
             }),
         ];
     }

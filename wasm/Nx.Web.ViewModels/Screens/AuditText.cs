@@ -96,6 +96,7 @@ public static class AuditText
         AuditAction.DealStagesChanged,
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
+        AuditAction.DealPipelinesChanged,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -131,7 +132,7 @@ public static class AuditText
         AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
         AuditAction.RoomHistoryClearedForEveryone, AuditAction.DealStagesChanged,
-        AuditAction.CustomerListExported, AuditAction.CustomersImported,
+        AuditAction.CustomerListExported, AuditAction.CustomersImported, AuditAction.DealPipelinesChanged,
         AuditAction.StaffRecordCreated, AuditAction.StaffRecordChanged, AuditAction.StaffValueRevealed,
         AuditAction.StaffRecordDeleted, AuditAction.StaffRetentionChanged,
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,

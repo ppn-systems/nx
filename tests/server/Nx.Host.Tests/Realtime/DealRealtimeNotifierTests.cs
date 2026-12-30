@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -115,11 +116,35 @@ public sealed class DealRealtimeNotifierTests
 
         await this.Create().Deals.PublishDealStagesChangedAsync(
             organization,
-            [new DealStageRecord { Id = Guid.CreateVersion7(), Name = "Mới", SortOrder = 1 }],
+            new DealStageSet(Guid.CreateVersion7(), [new DealStageRecord { Id = Guid.CreateVersion7(), Name = "Mới", SortOrder = 1 }]),
             CancellationToken.None);
 
         Assert.Equal([DealStagesChangedEvent.StaticOpCode], reader.OpCodes);
         Assert.Empty(foreign.Received);
+    }
+
+    [Theory]
+    [InlineData(DealRules.MaxEventStages, false)]
+    [InlineData(DealRules.MaxEventStages + 1, true)]
+    public async Task ChangedSteps_TooManyForOneEvent_AreOnlyAnnounced(int count, bool omitted)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        TestConnection reader = await this.ReaderAsync(organization, RealtimeIds.NewMember());
+        Guid pipeline = Guid.CreateVersion7();
+        DealStageRecord[] stages =
+        [
+            .. Enumerable.Range(0, count).Select(i => new DealStageRecord { Id = Guid.CreateVersion7(), Name = new string('ộ', DealRules.NameMaxLength), SortOrder = i, PipelineId = pipeline }),
+        ];
+
+        await this.Create().Deals.PublishDealStagesChangedAsync(organization, new DealStageSet(pipeline, stages), CancellationToken.None);
+
+        // A large packet is compressed on its way out, so only the small one is read back.
+        SentPacket sent = Assert.Single(reader.Received);
+        if (omitted)
+        {
+            using DealStagesChangedEvent received = DealStagesChangedEvent.Deserialize(sent.Bytes);
+            Assert.Equal((pipeline, true, 0), (received.DefaultPipelineId, received.StagesOmitted, received.Stages.Length));
+        }
     }
 
     private static DealRecord Deal()

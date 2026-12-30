@@ -188,7 +188,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         await page.ClickAsync(await page.ByIdAsync("record-start").ConfigureAwait(true)).ConfigureAwait(true);
 
-        _ = await this.Data.Deals.Received(1).OpenDealAsync(this.Data.An.ContactId, this.Data.An.FollowUp!.ConversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this.Data.Deals.Received(1).OpenDealAsync(this.Data.An.ContactId, this.Data.An.FollowUp!.ConversationId, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

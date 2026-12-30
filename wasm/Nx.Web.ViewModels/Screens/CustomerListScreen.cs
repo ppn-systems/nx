@@ -163,7 +163,7 @@ public sealed class CustomerListScreen : IDisposable
             {
                 long endOfDay = CrmText.EndOfDayUnixMs(_time);
                 ListDealStagesOutcome stages = await deals.ListDealStagesAsync(false, ct).ConfigureAwait(false);
-                CustomerTotalsOutcome totals = await customers.GetCustomerTotalsAsync(query.Mine, endOfDay, ct).ConfigureAwait(false);
+                CustomerTotalsOutcome totals = await customers.GetCustomerTotalsAsync(query.Mine, endOfDay, ct: ct).ConfigureAwait(false);
                 List<CustomerSnapshot> rows = [];
                 HashSet<Guid> ids = [];
                 CustomerPageKey? after = null;

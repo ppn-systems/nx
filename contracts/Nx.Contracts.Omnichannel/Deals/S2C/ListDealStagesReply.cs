@@ -23,7 +23,7 @@ public sealed partial class ListDealStagesReply : PacketBase<ListDealStagesReply
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Steps in display order.</summary>
+    /// <summary>Steps of the default pipeline in display order.</summary>
     [SerializeOrder(1)]
     public DealStageWire[] Stages { get; set; } = [];
 }
