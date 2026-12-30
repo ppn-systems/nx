@@ -139,3 +139,53 @@ public sealed record CustomerDetailsOutcome(OpStatus Status, CustomerDetailsSnap
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }
+
+/// <summary>One line of a file to add.</summary>
+/// <param name="Id">Made for this line and kept when it is sent again; it becomes the id of the contact.</param>
+/// <param name="Customer">The customer.</param>
+public sealed record CustomerImportDraft(Guid Id, NewCustomerDraft Customer);
+
+/// <summary>Client outcome of <c>ImportCustomers</c>.</summary>
+/// <param name="Status">Operation outcome.</param>
+/// <param name="Lines">What happened to each line, in the order sent.</param>
+public sealed record CustomerImportResponse(OpStatus Status, IReadOnlyList<CustomerImportOutcome> Lines);
+
+/// <summary>Immutable copy of one customer of an export. Personal data: never logged or stored.</summary>
+/// <param name="ContactId">Contact identifier.</param>
+/// <param name="DisplayName">Name.</param>
+/// <param name="PhoneNumber">Full phone number, or empty.</param>
+/// <param name="ChannelKinds">Channels.</param>
+/// <param name="StageId">Step of the open deal; empty without one.</param>
+/// <param name="TagIds">Tags.</param>
+/// <param name="AssigneeMemberIds">Members in charge.</param>
+/// <param name="TimesBought">How many deals were won.</param>
+/// <param name="LastPurchaseAtUnixMs">When the last was won; 0 = never.</param>
+/// <param name="LastMessageAtUnixMs">When the newest message was sent; 0 = never.</param>
+/// <param name="AddedAtUnixMs">When the customer was added.</param>
+public sealed record CustomerExportEntry(
+    Guid ContactId,
+    string DisplayName,
+    string PhoneNumber,
+    IReadOnlyList<ChannelKind> ChannelKinds,
+    Guid StageId,
+    IReadOnlyList<Guid> TagIds,
+    IReadOnlyList<Guid> AssigneeMemberIds,
+    int TimesBought,
+    long LastPurchaseAtUnixMs,
+    long LastMessageAtUnixMs,
+    long AddedAtUnixMs);
+
+/// <summary>Client outcome of <c>ExportCustomers</c>.</summary>
+/// <param name="Status">Operation outcome; <c>NotFound</c> = the export is gone, start again.</param>
+/// <param name="ExportId">What to ask the next page with.</param>
+/// <param name="Customers">The page, in order.</param>
+/// <param name="HasMore">Whether more follow.</param>
+/// <param name="Total">With the first page, how many the export holds.</param>
+/// <param name="TooMany">More match than one export holds; nothing was read.</param>
+public sealed record CustomerExportPage(
+    OpStatus Status,
+    Guid ExportId,
+    IReadOnlyList<CustomerExportEntry> Customers,
+    bool HasMore,
+    int Total,
+    bool TooMany);

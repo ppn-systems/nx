@@ -226,4 +226,10 @@ public enum AuditAction : byte
 
     /// <summary>A step of the sales plan was created, changed, archived, restored or moved in the order.</summary>
     DealStagesChanged = 77,
+
+    /// <summary>The customer list was saved as a file, full phone numbers included (the row carries counts and filter kinds only).</summary>
+    CustomerListExported = 78,
+
+    /// <summary>Customers were added from a file (the row carries the number added only).</summary>
+    CustomersImported = 79,
 }

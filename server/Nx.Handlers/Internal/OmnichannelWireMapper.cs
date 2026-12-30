@@ -321,6 +321,41 @@ internal static class OmnichannelWireMapper
         ];
     }
 
+    public static CustomerImportLine[] ToImportLines(CustomerImportLineWire[] lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return
+        [
+            .. lines.Select(static line => new CustomerImportLine(
+                line.Id,
+                line.DisplayName,
+                line.PhoneNumber,
+                ToDetailsInput(line.BirthDay, line.BirthMonth, line.BirthYear, line.Email, line.Gender))),
+        ];
+    }
+
+    public static CustomerExportRowWire[] ToWire(IReadOnlyList<CustomerExportRow> customers)
+    {
+        ArgumentNullException.ThrowIfNull(customers);
+        return
+        [
+            .. customers.Select(static customer => new CustomerExportRowWire
+            {
+                ContactId = customer.Row.ContactId,
+                DisplayName = customer.Row.DisplayName,
+                PhoneNumber = customer.PhoneNumber,
+                ChannelKinds = [.. customer.Row.ChannelKinds],
+                StageId = customer.Row.StageId,
+                TagIds = [.. customer.Row.TagIds],
+                AssigneeMemberIds = [.. customer.Row.AssigneeMemberIds],
+                TimesBought = customer.Row.TimesBought,
+                LastPurchaseAtUnixMs = customer.Row.LastPurchaseAt?.ToUnixTimeMilliseconds() ?? 0,
+                LastMessageAtUnixMs = customer.Row.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,
+                AddedAtUnixMs = customer.Row.AddedAt.ToUnixTimeMilliseconds(),
+            }),
+        ];
+    }
+
     public static CustomerDetailsWire ToWire(CustomerDetails? details)
         => details is null
             ? new CustomerDetailsWire()
@@ -357,6 +392,28 @@ internal static class OmnichannelWireMapper
             packet.AfterPosition,
             packet.Limit,
             packet.AfterName);
+    }
+
+    // An export keeps its own place, so no cursor and no page size are read.
+    public static CustomerBookRequest ToRequest(ExportCustomers packet)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        return new(
+            packet.Text,
+            packet.StageId,
+            packet.TagIds,
+            packet.AssigneeMemberId,
+            packet.Unassigned,
+            packet.Phone,
+            packet.ChannelAccountIds,
+            packet.Bought,
+            packet.AddedFromUnixMs,
+            packet.AddedToUnixMs,
+            packet.Order,
+            packet.Ascending,
+            Guid.Empty,
+            0,
+            0);
     }
 
     public static CustomerStageTotalWire[] ToWire(IReadOnlyList<CustomerStageTotal> stages)

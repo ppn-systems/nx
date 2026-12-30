@@ -79,6 +79,12 @@ The server keeps, beside a contact's name and phone, what a member records about
 - **Logs and audit:** no name, phone number, e-mail address, birthday or search text is written to a log or an audit payload.
 - **Erasure and export:** erasing a contact empties birthday, e-mail address and gender. The export of one customer holds them.
 
+## Import and export of the customer list
+
+- **Import** (`omnichannel.conversation.assign`): a CSV file of name, phone, birthday, e-mail and gender is read in the browser and never sent as a file. The lines the member confirms become customers added by hand, by the rules of adding one; existing customers are not changed. One audit entry per packet holds the number added.
+- **Export** (`compliance.export` with `omnichannel.conversation.assign`): the customers of the search and filters set, at most 10,000, saved by the browser as a CSV file with **full phone numbers**, name, channels, step, tags, person in charge, times bought, last purchase, last message and date added; no amount. The confirmation says the file holds personal data. Before the first number leaves the server an audit entry records who, when, how many and which kinds of filter, never a name, a number or the search text. The server keeps no copy. The saved file is in the member's hands and outside Nx's access control, erasure and retention.
+- Neither file, nor a line or a row of one, is written to browser storage or a log; leaving the page, locking, signing out or losing the right drops it and stops the work.
+
 ## Export of one customer's data
 
 A member with `compliance.export` asks for it from the customer's details in the app and, like a member export, downloads it on the portal's data-requests page (the requester only). It is refused for an erased contact and allowed under a legal hold. A contact merged into another is exported as that one, with everything merged into it.

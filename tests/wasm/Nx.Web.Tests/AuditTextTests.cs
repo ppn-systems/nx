@@ -84,6 +84,17 @@ public sealed class AuditTextTests
         Assert.Equal("Availability_State_Locked", AuditText.ValueKey(AuditAction.AgentAvailabilityChanged, state.Key, state.Values[0]));
     }
 
+    [Fact]
+    public void TheFiltersOfASavedCustomerList_AreWrittenInWords()
+    {
+        AuditDetailItem filters = Assert.Single(AuditDetail.Parse(
+            "{\"filters\":[\"text\",\"stage\",\"tags\",\"assignee\",\"unassigned\",\"phone\",\"channelAccounts\",\"bought\",\"added\"]}"));
+
+        Assert.True(filters.IsKnown);
+        Dictionary<string, string> texts = Texts("Resources/Strings.resx");
+        Assert.All(filters.Values, value => Assert.Contains(AuditText.ValueKey(AuditAction.CustomerListExported, filters.Key, value)!, texts.Keys));
+    }
+
     private static Dictionary<string, string> Texts(string file)
         => XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
             .ToDictionary(static d => d.Attribute("name")!.Value, static d => d.Element("value")!.Value, StringComparer.Ordinal);

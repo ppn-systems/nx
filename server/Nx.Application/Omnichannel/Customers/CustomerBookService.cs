@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Tags;
@@ -25,21 +26,29 @@ namespace Nx.Application.Omnichannel.Customers;
 /// <see cref="ConversationAccess.CanSeeContactAsync"/> for one customer. Names, phone numbers, e-mails, birthdays and
 /// search texts are never logged.
 /// </summary>
-public sealed class CustomerBookService : ICustomerBookService
+public sealed partial class CustomerBookService : ICustomerBookService
 {
     private readonly ICustomerBookStore _book;
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly TimeProvider _time;
+    private readonly IIdentityAuditWriter _audit;
 
     /// <summary>Initializes a new <see cref="CustomerBookService"/>.</summary>
-    public CustomerBookService(ICustomerBookStore book, IInboxQueryStore inbox, IMemberDirectoryReader members, TimeProvider time)
+    public CustomerBookService(
+        ICustomerBookStore book,
+        IInboxQueryStore inbox,
+        IMemberDirectoryReader members,
+        IIdentityAuditWriter audit,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(book);
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(time);
 
+        _audit = audit;
         _book = book;
         _inbox = inbox;
         _members = members;
@@ -70,7 +79,7 @@ public sealed class CustomerBookService : ICustomerBookService
             .ListAsync(context.OrganizationId, scope, query, after, CustomerBookRules.ClampLimit(request.Limit), ct)
             .ConfigureAwait(false);
         CustomerBookCount? count = after is null
-            ? await _book.CountAsync(context.OrganizationId, scope, query, ct).ConfigureAwait(false)
+            ? await _book.CountAsync(context.OrganizationId, scope, query, CustomerBookRules.CountCap, ct).ConfigureAwait(false)
             : null;
         return new CustomerBookResult(OpStatus.Ok, page, count);
     }
@@ -159,23 +168,11 @@ public sealed class CustomerBookService : ICustomerBookService
             return new CustomerCreateResult(gate, Guid.Empty);
         }
 
-        string name = (displayName ?? string.Empty).Trim();
-        string rawPhone = (phone ?? string.Empty).Trim();
-        if (name.Length == 0
-            || name.Length > InboxService.MaxDisplayNameLength
-            || rawPhone.Length > IdentityValidationPolicy.MaxPhoneNumberLength
-            || !TryReadDetails(input, 0, out CustomerDetails? details))
+        if (this.ReadNewCustomer(Guid.CreateVersion7(), context, displayName, phone, input) is not { } customer)
         {
             return new CustomerCreateResult(OpStatus.Invalid, Guid.Empty);
         }
 
-        string normalized = string.Empty;
-        if (rawPhone.Length > 0 && !VietnamesePhoneDetector.TryNormalize(rawPhone, out normalized))
-        {
-            return new CustomerCreateResult(OpStatus.Invalid, Guid.Empty);
-        }
-
-        NewCustomer customer = new(Guid.CreateVersion7(), name, normalized, details, context.MemberId.Value, _time.GetUtcNow());
         IReadOnlyList<Guid> holders = await _book.CreateAsync(context.OrganizationId, customer, ct).ConfigureAwait(false);
         if (holders.Count == 0)
         {
@@ -192,6 +189,25 @@ public sealed class CustomerBookService : ICustomerBookService
         }
 
         return new CustomerCreateResult(OpStatus.Conflict, Guid.Empty);
+    }
+
+    // The rules of a customer added by hand, for one added alone or from a file. Null = the input breaks one.
+    private NewCustomer? ReadNewCustomer(Guid id, RequestContext context, string displayName, string phone, CustomerDetailsInput input)
+    {
+        string name = (displayName ?? string.Empty).Trim();
+        string rawPhone = (phone ?? string.Empty).Trim();
+        if (name.Length == 0
+            || name.Length > InboxService.MaxDisplayNameLength
+            || rawPhone.Length > IdentityValidationPolicy.MaxPhoneNumberLength
+            || !TryReadDetails(input, 0, out CustomerDetails? details))
+        {
+            return null;
+        }
+
+        string normalized = string.Empty;
+        return rawPhone.Length > 0 && !VietnamesePhoneDetector.TryNormalize(rawPhone, out normalized)
+            ? null
+            : new NewCustomer(id, name, normalized, details, context.MemberId.Value, _time.GetUtcNow());
     }
 
     private static bool TryReadDetails(

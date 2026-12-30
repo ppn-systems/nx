@@ -162,6 +162,8 @@ public sealed class WireHandlerParityTests
         ["OmnichannelCustomerBookHandlers.HandleCreateAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation handle node.",
         ["OmnichannelCustomerBookHandlers.HandleGetDetailsAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation read node and contact visibility.",
         ["OmnichannelCustomerBookHandlers.HandleSetDetailsAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation handle node and contact visibility.",
+        ["OmnichannelCustomerBookHandlers.HandleImportAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation assign node.",
+        ["OmnichannelCustomerBookHandlers.HandleExportAsync"] = "Typed Forbidden reply; CustomerBookService requires the compliance export and conversation assign nodes.",
         ["OmnichannelFriendRequestHandlers.HandleFindChannelFriendByPhoneAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleSendChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleUndoChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",

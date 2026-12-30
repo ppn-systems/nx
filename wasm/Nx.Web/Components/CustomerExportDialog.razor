@@ -1,0 +1,31 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+
+<div class="backdrop">
+    <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="book-export-title" aria-describedby="book-export-warning">
+        <div class="dialog__header"><h2 id="book-export-title">@L["Book_Export_Title"]</h2></div>
+        <div class="dialog__body">
+            <p id="book-export-warning">@L["Book_Export_Warning"]</p>
+            @if (Export.Phase == CustomerExportPhase.Running)
+            {
+                <p id="book-export-running" role="status">@(Export.Total == 0 ? L["Book_Export_Starting"].Value : string.Format(CultureInfo.CurrentCulture, L["Book_Export_Running"].Value, Export.Total))</p>
+            }
+            @if (Export.ErrorKey is not null)
+            {
+                <p id="book-export-error" class="error" role="alert">@L[Export.ErrorKey]</p>
+            }
+        </div>
+        <div class="dialog__footer">
+            <button id="book-export-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
+            <button id="book-export-confirm" type="button" class="btn btn--primary" disabled="@(Export.Phase == CustomerExportPhase.Running)" aria-busy="@(Export.Phase == CustomerExportPhase.Running ? "true" : "false")" @onclick="OnConfirm">@L["Book_Export_Confirm"]</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CustomerExport Export { get; set; } = default!;
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

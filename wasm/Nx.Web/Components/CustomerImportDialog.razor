@@ -1,0 +1,155 @@
+@inject IStringLocalizer<Strings> L
+@inject FileSaver Files
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+
+<div class="backdrop">
+    <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="book-import-title">
+        <div class="dialog__header"><h2 id="book-import-title">@L["Book_Import_Title"]</h2></div>
+        <div class="dialog__body">
+            @switch (Import.Phase)
+            {
+                case ImportPhase.Running:
+                    <p id="book-import-running" role="status">@Format("Book_Import_Running", Import.AddedCount)</p>
+                    break;
+                case ImportPhase.Result:
+                    <p id="book-import-result" role="status">@Format("Book_Import_Result", Import.AddedCount, Import.SkippedCount)</p>
+                    @if (Import.ErrorKey is not null)
+                    {
+                        <p id="book-import-error" class="error" role="alert">@L[Import.ErrorKey]</p>
+                    }
+                    @if (Import.SkippedCount > 0)
+                    {
+                        <button id="book-import-skipped" type="button" class="btn btn--secondary btn--sm" @onclick="SaveSkippedAsync">@L["Book_Import_SaveSkipped"]</button>
+                    }
+                    break;
+                default:
+                    <p>@Format("Book_Import_Help", CustomerFile.MaxLines)</p>
+                    <div class="cluster file-row">
+                        <label class="btn btn--secondary btn--sm file-pick">
+                            @L["Import_File"]
+                            <InputFile id="book-import-file" class="visually-hidden" accept=".csv,text/csv" aria-describedby="book-import-filename" OnChange="ReadAsync" />
+                        </label>
+                        <span id="book-import-filename" class="file-row__name">@_fileName</span>
+                        <button id="book-import-sample" type="button" class="btn btn--link btn--sm file-row__sample" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
+                    </div>
+                    @if (Import.ErrorKey is not null)
+                    {
+                        <p id="book-import-error" class="error" role="alert">@Format(Import.ErrorKey, CustomerFile.MaxLines)</p>
+                    }
+                    @if (Import.Phase == ImportPhase.Preview)
+                    {
+                        <p id="book-import-summary" role="status">@Format("Book_Import_Preview", Import.ValidCount, Import.Lines.Count - Import.ValidCount)</p>
+                        @if (Import.ValidCount < Import.Lines.Count)
+                        {
+                            <div class="table-wrap">
+                                <table class="grid" id="book-import-problems">
+                                    <thead>
+                                        <tr><th>@L["Import_Line"]</th><th>@L["Book_Name"]</th><th>@L["Crm_Phone"]</th><th>@L["Book_Import_Reason"]</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (CustomerFileLine line in Import.Lines.Where(static l => l.Problem is not null))
+                                        {
+                                            <tr @key="line.Line">
+                                                <td class="cell-num" data-label="@L["Import_Line"]">@line.Line</td>
+                                                <td class="cell-name">@line.Cells[0]</td>
+                                                <td class="cell-date" data-label="@L["Crm_Phone"]">@line.Cells[1]</td>
+                                                <td data-label="@L["Book_Import_Reason"]">@Reason(line)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                    break;
+            }
+        </div>
+        <div class="dialog__footer">
+            @if (Import.Phase == ImportPhase.Result)
+            {
+                <button id="book-import-close" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnClose">@L["Common_Close"]</button>
+                @if (Import.CanRetry)
+                {
+                    <button id="book-import-retry" type="button" class="btn btn--primary" @onclick="OnRetry">@L["Book_Import_Retry"]</button>
+                }
+            }
+            else if (Import.Phase != ImportPhase.Running)
+            {
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnClose">@L["Common_Cancel"]</button>
+                @if (Import.Phase == ImportPhase.Preview)
+                {
+                    <button id="book-import-confirm" type="button" class="btn btn--primary" disabled="@(_reading > 0 || Import.ValidCount == 0)" aria-busy="@(_reading > 0 ? "true" : "false")" @onclick="OnConfirm">@Format("Book_Import_Confirm", Import.ValidCount)</button>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _reading;
+    private string _fileName = string.Empty;
+
+    [Parameter, EditorRequired] public CustomerImport Import { get; set; } = default!;
+
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string Format(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
+
+    private string Reason(CustomerFileLine line)
+        => line.Problem is { } problem
+            ? string.Format(CultureInfo.CurrentCulture, L[problem.Key].Value, problem.Argument)
+            : L[line.State == CustomerFileLineState.NumberInUse ? "Book_Import_NumberInUse"
+                : line.State == CustomerFileLineState.Invalid ? "Book_Import_Invalid"
+                : "Book_Import_NotSent"].Value;
+
+    private async Task ReadAsync(InputFileChangeEventArgs e)
+    {
+        _reading++;
+        _fileName = e.File.Name;
+        try
+        {
+            if (e.File.Size > CustomerFile.MaxBytes)
+            {
+                Import.Reject("Book_Import_TooBig");
+                return;
+            }
+
+            // Read here, in the browser; the file is never sent.
+            await Import.LoadFileAsync(async ct =>
+            {
+                using System.IO.MemoryStream buffer = new();
+                await using System.IO.Stream stream = e.File.OpenReadStream(CustomerFile.MaxBytes, ct);
+                await stream.CopyToAsync(buffer, ct);
+                return buffer.ToArray();
+            });
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or Microsoft.JSInterop.JSException)
+        {
+            Import.Reject("Import_File_Unreadable");
+        }
+        finally
+        {
+            _reading--;
+        }
+    }
+
+    private Task SaveSampleAsync()
+        => SaveAsync(
+            "customers-sample.csv",
+            [
+                Header(),
+                [L["Book_Import_SampleName"], "0900 000 001", "05/03/1990", "an.nguyen@example.com", L["Crm_Gender_Female"]],
+            ]);
+
+    private Task SaveSkippedAsync()
+        => SaveAsync("customers-skipped.csv", Import.SkippedRows([.. Header(), L["Book_Import_Reason"]], Reason));
+
+    private string[] Header() => [L["Book_Name"], L["Crm_Phone"], L["Crm_Birthday"], L["Crm_Email"], L["Crm_Gender"]];
+
+    private Task SaveAsync(string name, IReadOnlyList<IReadOnlyList<string>> rows) => Files.SaveCsvAsync(name, rows);
+}

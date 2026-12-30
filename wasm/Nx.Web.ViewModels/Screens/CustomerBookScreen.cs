@@ -134,6 +134,9 @@ public sealed class CustomerBookScreen : IDisposable
     /// <summary>Returns the name of a step, or null.</summary>
     public string? StageName(Guid stageId) => _stages.FirstOrDefault(s => s.StageId == stageId)?.Name;
 
+    /// <summary>Returns the name of a tag, or null.</summary>
+    public string? TagName(Guid tagId) => _tags.FirstOrDefault(t => t.TagId == tagId)?.Name;
+
     /// <summary>Returns the names of the tags of a row.</summary>
     public IReadOnlyList<TagSnapshot> TagsOf(CustomerBookEntry row)
     {

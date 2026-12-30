@@ -23,7 +23,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-public sealed class CustomerBookServiceTests
+public sealed partial class CustomerBookServiceTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));
     private static readonly MemberId s_member = new(Guid.Parse("01930000-0000-7000-8000-00000000d101"));
@@ -37,7 +37,7 @@ public sealed class CustomerBookServiceTests
     private readonly InMemoryInboxQueryStore _inbox = new(new InMemoryOmnichannelStore());
     private readonly CustomerBookService _service;
 
-    public CustomerBookServiceTests() => _service = new CustomerBookService(_store, _inbox, _identity, _time);
+    public CustomerBookServiceTests() => _service = new CustomerBookService(_store, _inbox, _identity, _identity, _time);
 
     [Fact]
     public async Task ReadingNeedsTheReadNode_ChangingTheHandleNode_AndAnActiveCaller()

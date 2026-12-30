@@ -162,6 +162,7 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton(channels);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
+        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.FileSaver", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.PortalBrand", throwOnError: true)!);
         return services.BuildServiceProvider();
     }

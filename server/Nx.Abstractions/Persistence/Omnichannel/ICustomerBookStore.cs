@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
@@ -25,11 +27,12 @@ public interface ICustomerBookStore
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Counts the customers that match, up to <see cref="CustomerBookRules.CountCap"/>.</summary>
+    /// <summary>Counts the customers that match, up to <paramref name="cap"/>.</summary>
     Task<CustomerBookCount> CountAsync(
         OrganizationId organizationId,
         CustomerBookScope scope,
         CustomerBookQuery query,
+        int cap,
         CancellationToken ct = default);
 
     /// <summary>Reads the details of a contact that is not erased; <see langword="null"/> when there is none.</summary>
@@ -49,4 +52,23 @@ public interface ICustomerBookStore
     /// </summary>
     /// <returns>Empty when the customer was added.</returns>
     Task<IReadOnlyList<Guid>> CreateAsync(OrganizationId organizationId, NewCustomer customer, CancellationToken ct = default);
+
+    /// <summary>
+    /// Adds the customers of an imported file in one transaction, each by the rules of <see cref="CreateAsync"/>. A customer
+    /// whose id the same member already added is not written again and answers <c>Added</c>, so a line sent twice is one
+    /// customer; an id another contact has answers <c>Invalid</c>. When any is written, <paramref name="audit"/> gives the
+    /// entry for that number, written in the same transaction.
+    /// </summary>
+    /// <returns>One outcome per customer, in the order given.</returns>
+    Task<IReadOnlyList<CustomerImportOutcome>> ImportAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<NewCustomer> customers,
+        Func<int, AuditLogEntry> audit,
+        CancellationToken ct = default);
+
+    /// <summary>The full phone numbers of those of <paramref name="contactIds"/> that have one, for an export.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ReadPhonesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> contactIds,
+        CancellationToken ct = default);
 }

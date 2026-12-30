@@ -31,7 +31,7 @@ namespace Nx.Application.Tests;
 /// details, and what merge, erasure and export do with them. The store runs as <c>nx_runtime</c>.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
+public sealed partial class CustomerBookStoreIntegrationTests : IAsyncLifetime
 {
     private const int All = 1;
     private const int AssignedAndUnassigned = 2;
@@ -116,7 +116,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
             CustomerBookScope scope = Assigner(tenant);
             CustomerBookPage page = await _store!.ListAsync(tenant.Id, scope, query, null, 50).ConfigureAwait(false);
             Assert.Equal(expected.Order(), page.Customers.Select(static c => c.ContactId).Order());
-            Assert.Equal(new CustomerBookCount(expected.Length, false), await _store.CountAsync(tenant.Id, scope, query).ConfigureAwait(false));
+            Assert.Equal(new CustomerBookCount(expected.Length, false), await _store.CountAsync(tenant.Id, scope, query, CustomerBookRules.CountCap).ConfigureAwait(false));
         }
 
         await ExpectAsync(new CustomerBookQuery(), an, binh, chi).ConfigureAwait(true);
@@ -282,7 +282,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
             Assert.Equal([kept], await this.PageAllAsync(tenant, Assigner(tenant), new CustomerBookQuery { Order = order }, 1).ConfigureAwait(true));
         }
 
-        Assert.Equal(1, (await _store!.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery()).ConfigureAwait(true)).Total);
+        Assert.Equal(1, (await _store!.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true)).Total);
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
             Assert.Equal(seen.Order(), (await this.PageAllAsync(tenant, asAgent, new CustomerBookQuery { Order = order }, 2).ConfigureAwait(true)).Order());
         }
 
-        Assert.Equal(seen.Length, (await _store!.CountAsync(tenant.Id, asAgent, new CustomerBookQuery()).ConfigureAwait(true)).Total);
+        Assert.Equal(seen.Length, (await _store!.CountAsync(tenant.Id, asAgent, new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true)).Total);
         CustomerBookRow row = (await _store.ListAsync(tenant.Id, asAgent, new CustomerBookQuery(), null, 50).ConfigureAwait(true)).Customers.Single(c => c.ContactId == inOpen);
         Assert.Equal([ChannelKind.FacebookPage], row.ChannelKinds);
         Assert.Equal([colleague], row.AssigneeMemberIds);
@@ -340,7 +340,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
         // Who is in charge is asked of the conversations they see: the colleague's hidden ones are not among them.
         Assert.Equal([inOpen], await this.PageAllAsync(tenant, asAgent, new CustomerBookQuery { AssigneeMemberId = colleague }, 50).ConfigureAwait(true));
 
-        Assert.Equal(10, (await _store.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery()).ConfigureAwait(true)).Total);
+        Assert.Equal(10, (await _store.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true)).Total);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
                 Assert.Equal(0, page.Customers[0].TimesBought);
             }
 
-            Assert.Equal(1, (await store.CountAsync(mine.Id, Assigner(mine), new CustomerBookQuery()).ConfigureAwait(true)).Total);
+            Assert.Equal(1, (await store.CountAsync(mine.Id, Assigner(mine), new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true)).Total);
             Assert.Null(await store.GetDetailsAsync(mine.Id, foreign).ConfigureAwait(true));
             CustomerDetails changed = new(0, 1, 2, 2000, "a@b.vn", MemberGender.Female);
             Assert.Equal(CustomerDetailsWriteStatus.NotFound, (await store.SetDetailsAsync(mine.Id, foreign, changed, s_now).ConfigureAwait(true)).Status);
@@ -554,9 +554,9 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
         Tenant tenant = await this.SeedTenantAsync("cap").ConfigureAwait(true);
         await this.ExecAsync($"INSERT INTO omni_contact (organization_id, id, display_name) SELECT '{tenant.Id.Value}', gen_random_uuid(), 'K' FROM generate_series(1, {CustomerBookRules.CountCap})").ConfigureAwait(true);
 
-        CustomerBookCount exact = await _store!.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery()).ConfigureAwait(true);
+        CustomerBookCount exact = await _store!.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true);
         _ = await this.SeedContactAsync(tenant, "K", null, s_now).ConfigureAwait(true);
-        CustomerBookCount more = await _store.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery()).ConfigureAwait(true);
+        CustomerBookCount more = await _store.CountAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery(), CustomerBookRules.CountCap).ConfigureAwait(true);
 
         Assert.Equal((new CustomerBookCount(1_000, false), new CustomerBookCount(1_000, true)), (exact, more));
     }

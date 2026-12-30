@@ -66,6 +66,19 @@ internal static class CustomerDetailsSql
             email, gender, created_by_member_id, created_at, updated_at)
         VALUES ($1, $2, $3, $3, $4::text,
                 CASE WHEN $4::text IS NULL THEN {ContactPhoneSourceNone} ELSE {ContactPhoneSourceAgent} END,
-                $5, $6, $7, $8, $9, $10, $11, $11);
+                $5, $6, $7, $8, $9, $10, $11, $11)
+        ON CONFLICT (organization_id, id) DO NOTHING;
+        """;
+
+    // Who added the contact with this id, if there is one: an imported line brings its own id.
+    internal const string GetCreator = """
+        SELECT created_by_member_id FROM omni_contact WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // The full numbers of an export, $2 its page. The one list that carries them (D17); it is audited.
+    internal const string ListPhones = """
+        SELECT ct.id, ct.phone
+        FROM omni_contact AS ct
+        WHERE ct.organization_id = $1 AND ct.id = ANY($2) AND ct.erased_at IS NULL AND ct.phone IS NOT NULL;
         """;
 }

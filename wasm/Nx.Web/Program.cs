@@ -78,6 +78,7 @@ internal static class Program
         _ = builder.Services.AddSingleton<CrmViewState>();
         _ = builder.Services.AddSingleton(static sp => new UpdateBridge(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<AdminSession>()));
         _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
+        _ = builder.Services.AddScoped(static sp => new FileSaver(sp.GetRequiredService<IJSRuntime>()));
 
         WebAssemblyHost host = builder.Build();
 
