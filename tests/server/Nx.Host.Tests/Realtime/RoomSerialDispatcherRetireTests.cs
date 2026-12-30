@@ -104,3 +104,51 @@ public sealed class RoomSerialDispatcherRetireTests
         Assert.True(Volatile.Read(ref removed));
     }
 }
+
+// TEMPORARY (#966): says, when a queued work item waits long for a pool thread, what the pool and the process look like.
+internal static class PoolProbe
+{
+#pragma warning disable CA2255
+    [System.Runtime.CompilerServices.ModuleInitializer]
+#pragma warning restore CA2255
+    internal static void Start() => new Thread(Watch) { IsBackground = true }.Start();
+
+    private static void Watch()
+    {
+        string? report = Environment.GetEnvironmentVariable("NX_TEST_REPORT_FILE");
+        if (string.IsNullOrEmpty(report))
+        {
+            return;
+        }
+
+        System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess();
+        double worst = 0;
+        int lines = 0;
+        while (true)
+        {
+            ManualResetEventSlim ran = new();
+            long queued = System.Diagnostics.Stopwatch.GetTimestamp();
+            TimeSpan cpu = process.TotalProcessorTime;
+            _ = ThreadPool.UnsafeQueueUserWorkItem(static state => ((ManualResetEventSlim)state!).Set(), ran);
+            string? slow = null;
+            if (!ran.Wait(1000))
+            {
+                slow = $"threads={ThreadPool.ThreadCount} pending={ThreadPool.PendingWorkItemCount}";
+                ran.Wait();
+            }
+
+            double waited = System.Diagnostics.Stopwatch.GetElapsedTime(queued).TotalSeconds;
+            long sleeping = System.Diagnostics.Stopwatch.GetTimestamp();
+            Thread.Sleep(100);
+            double slept = System.Diagnostics.Stopwatch.GetElapsedTime(sleeping).TotalSeconds;
+            if (slow is not null && (waited > worst || lines < 15))
+            {
+                worst = Math.Max(worst, waited);
+                lines++;
+                process.Refresh();
+                double cores = (process.TotalProcessorTime - cpu).TotalSeconds / waited;
+                System.IO.File.AppendAllText(report, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[nx-pool] waited {waited:F1} s for a pool thread; after 1 s: {slow}; processors={Environment.ProcessorCount}; this process used {cores:F1} cores meanwhile; a 100 ms sleep took {slept * 1000:F0} ms\n"));
+            }
+        }
+    }
+}
