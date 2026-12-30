@@ -11,6 +11,28 @@
   "storageProduct": "Chat",
   "themeColor": "#255d52",
   "tileColor": "#ffffff",
+  "portalColors": {
+    "light": {
+      "accent": "#255d52",
+      "accentHover": "#1c493f",
+      "accentContrast": "#ffffff",
+      "accentSoft": "#e3f0ec",
+      "link": "#225549",
+      "heroBg": "#1f4f45",
+      "heroMuted": "#c5ddd7",
+      "heroActive": "#347265"
+    },
+    "dark": {
+      "accent": "#74c2b0",
+      "accentHover": "#97d6c7",
+      "accentContrast": "#0b1613",
+      "accentSoft": "#18332d",
+      "link": "#97d6c7",
+      "heroBg": "#122b26",
+      "heroMuted": "#aecbc4",
+      "heroActive": "#24564b"
+    }
+  },
   "defaultServerHost": "api.sto.asia",
   "defaultOrganizationSlug": "",
   "releaseBaseUrl": "https://github.com/ppn-systems/nx/releases/latest/download",

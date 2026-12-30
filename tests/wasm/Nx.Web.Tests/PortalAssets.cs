@@ -16,6 +16,8 @@ internal static class PortalAssets
 {
     private static readonly string s_root = FindRoot();
 
+    public static string RepositoryPath(string relative) => Path.Combine(s_root, relative);
+
     public static string ReadWwwroot(string relative) => File.ReadAllText(WwwrootPath(relative));
 
     public static string ReadSource(string relative) => File.ReadAllText(Path.Combine(s_root, "wasm", "Nx.Web", relative));

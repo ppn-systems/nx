@@ -25,10 +25,10 @@
     }
     else
     {
+        <a class="back-link staff-back" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
         <div class="page-header">
             <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
             <div class="page-header__actions">
-                <a class="btn btn--secondary staff-back" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
                 @if (_screen.CanManage && _screen.Record is { } shown)
                 {
                     <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
@@ -81,7 +81,7 @@
                 </div>
             }
 
-            <div id="staff-tabs" class="segmented segmented--page segmented--wrap" role="group" aria-label="@L["Staff_Record"]">
+            <div id="staff-tabs" class="tabs" role="group" aria-label="@L["Staff_Record"]">
                 @foreach (StaffRecordTabs.Tab tab in StaffRecordTabs.All)
                 {
                     <button id="@("staff-tab-" + tab.Id)" type="button" aria-pressed="@(tab == Current ? "true" : "false")" @onclick="() => Nav.NavigateTo(TabAddress(tab.Key))">@L[tab.LabelKey]</button>

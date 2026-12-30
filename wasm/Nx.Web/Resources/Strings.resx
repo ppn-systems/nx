@@ -1916,4 +1916,11 @@
   <data name="Merge_Error_BothDetailsDelete" xml:space="preserve"><value>Cả hai đều đã có thông tin. Xóa một mục trước rồi mới gộp.</value></data>
   <data name="Merge_Error_Conflict" xml:space="preserve"><value>Không gộp được: đang có lệnh tạm giữ pháp lý, hoặc người sẽ mất đi đang là quản lý trực tiếp của ai đó.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Một trong hai người vừa được người khác sửa. Chọn lại.</value></data>
+  <data name="Filter_Button" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Filter_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
+  <data name="Filter_Remove" xml:space="preserve"><value>Bỏ lọc {0}</value></data>
+  <data name="Filter_Empty_Hint" xml:space="preserve"><value>Thử bỏ bớt bộ lọc.</value></data>
+  <data name="Tags_Empty_Hint" xml:space="preserve"><value>Thẻ giúp chia khách hàng thành nhóm để dễ tìm.</value></data>
+  <data name="Unit_Characters" xml:space="preserve"><value>ký tự</value></data>
+  <data name="Unit_Days" xml:space="preserve"><value>ngày</value></data>
 </root>

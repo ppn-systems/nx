@@ -45,7 +45,7 @@
                             <div class="table-wrap">
                                 <table class="grid" id="book-import-problems">
                                     <thead>
-                                        <tr><th>@L["Import_Line"]</th><th>@L["Book_Name"]</th><th>@L["Crm_Phone"]</th><th>@L["Book_Import_Reason"]</th></tr>
+                                        <tr><th class="cell-num">@L["Import_Line"]</th><th>@L["Book_Name"]</th><th>@L["Crm_Phone"]</th><th>@L["Book_Import_Reason"]</th></tr>
                                     </thead>
                                     <tbody>
                                         @foreach (CustomerFileLine line in Import.Lines.Where(static l => l.Problem is not null))

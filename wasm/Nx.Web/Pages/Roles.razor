@@ -8,12 +8,12 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="roles-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
+            <button id="roles-new" class="btn btn--primary btn--add" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
         </div>
     }
 </div>
 
-<div class="segmented segmented--page" role="group" aria-label="@L["Roles_ViewMode"]">
+<div class="tabs" role="group" aria-label="@L["Roles_ViewMode"]">
     <button id="roles-tab-list" type="button" aria-pressed="@(_screen.IsComparing ? "false" : "true")" @onclick="() => _screen.IsComparing = false">@L["Roles_Tab_List"]</button>
     <button id="roles-tab-compare" type="button" aria-pressed="@(_screen.IsComparing ? "true" : "false")" @onclick="() => _screen.IsComparing = true">@L["Roles_Tab_Compare"]</button>
 </div>
@@ -44,12 +44,12 @@ else
         <table class="grid" id="roles-table">
             <thead>
                 <tr>
-                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th>
+                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th class="cell-num">@L["Roles_Priority"]</th>
                     @if (_screen.HasMemberCounts)
                     {
-                        <th>@L["Roles_Members"]</th>
+                        <th class="cell-num">@L["Roles_Members"]</th>
                     }
-                    <th>@L["Roles_PermissionCount"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                    <th class="cell-num">@L["Roles_PermissionCount"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -59,7 +59,7 @@ else
                         <td class="role-name cell-name">@RoleText.Name(L, role) @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
                             @if (_screen.LockedReasonKey(role) is { } locked)
                             {
-                                <span class="perm__text">@L[locked]</span>
+                                <span class="cell-sub">@L[locked]</span>
                             }
                         </td>
                         <td class="role-slug cell-mono" data-label="@L["Roles_Slug"]">@role.Slug</td>

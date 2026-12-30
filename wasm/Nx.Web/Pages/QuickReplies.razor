@@ -10,7 +10,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="quick-replies-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["QuickReplies_New"]</button>
+            <button id="quick-replies-new" class="btn btn--primary btn--add" type="button" @onclick="_screen.OpenCreate">@L["QuickReplies_New"]</button>
         </div>
     }
 </div>
@@ -27,7 +27,7 @@
 <div class="table-wrap">
     <table class="grid" id="quick-replies-table">
         <thead>
-            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th class="cell-num">@L["QuickReplies_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (QuickReplySnapshot reply in _screen.Visible)

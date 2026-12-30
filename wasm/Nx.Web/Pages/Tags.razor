@@ -10,7 +10,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="tags-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Tags_New"]</button>
+            <button id="tags-new" class="btn btn--primary btn--add" type="button" @onclick="_screen.OpenCreate">@L["Tags_New"]</button>
         </div>
     }
 </div>
@@ -22,7 +22,7 @@
     <p id="tags-restore-error" class="error" role="alert">@L[_screen.RestoreErrorKey]</p>
 }
 
-<div class="table-wrap">
+<div class="table-wrap table-wrap--fit">
     <table class="grid" id="tags-table">
         <thead>
             <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
@@ -50,7 +50,8 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["Tags_Empty"]" />
+               IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["Tags_Empty"]"
+               Hint="@(_screen.CanManage ? L["Tags_Empty_Hint"].Value : null)" />
 </div>
 
 @if (_screen.Archived.Count > 0)
