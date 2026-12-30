@@ -7,10 +7,14 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
@@ -277,6 +281,101 @@ public sealed class CustomerListStoreIntegrationTests : IAsyncLifetime
         }
 
         Assert.NotEqual(ours, foreign);
+    }
+
+    [Fact]
+    public async Task PerPipelineAndClosed_TheTotalsEqualWhatPagingFinds_ForAManagerAndAnAgent()
+    {
+        Tenant tenant = await this.SeedTenantAsync("pipelines").ConfigureAwait(true);
+        Tenant other = await this.SeedTenantAsync("pipelines-other").ConfigureAwait(true);
+        Guid agent = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        PostgresDealPipelineStore pipelines = new(_runtime!);
+        DealActor manager = new(tenant.Member, ManagesAll: true, OwnsPipelines: true);
+        Guid second = (await pipelines.UpsertAsync(
+            tenant.Id,
+            manager,
+            new DealPipelineDraft(Guid.Empty, "Đại lý", Personal: false, ForEverybody: true, []),
+            s_now,
+            AuditLogEntry.Create(tenant.Id, new MemberId(tenant.Member), AuditAction.DealPipelinesChanged, s_now)).ConfigureAwait(true)).PipelineId;
+        IReadOnlyList<DealPipelineRecord> listed = await pipelines.ListAsync(tenant.Id, manager, false, s_now).ConfigureAwait(true);
+        Guid first = listed.Single(static p => p.IsDefault).Id;
+        Tenant elsewhere = tenant with { Stage = listed.Single(p => p.Id == second).Stages[0].Id };
+
+        List<Guid> wonInFirst = [];
+        List<Guid> lostInSecond = [];
+        for (int i = 0; i < 4; i++)
+        {
+            // Every other customer is the agent's.
+            Guid[] assignees = i % 2 == 0 ? [agent] : [tenant.Member];
+            _ = await this.SeedCustomerAsync(tenant, deal: s_now.AddDays(-i), amount: 1, assignees: assignees).ConfigureAwait(true);
+            _ = await this.SeedCustomerAsync(elsewhere, deal: s_now.AddDays(-i), followUp: s_now, amount: 10, assignees: assignees).ConfigureAwait(true);
+            wonInFirst.Add(await this.SeedCustomerAsync(tenant, deal: s_now, assignees: assignees).ConfigureAwait(true));
+            lostInSecond.Add(await this.SeedCustomerAsync(elsewhere, deal: s_now, assignees: assignees).ConfigureAwait(true));
+            await this.CloseAsync(wonInFirst[i], outcome: 1, s_now.AddHours(-i)).ConfigureAwait(true);
+            await this.CloseAsync(lostInSecond[i], outcome: 2, s_now.AddHours(-i)).ConfigureAwait(true);
+        }
+
+        _ = await this.SeedCustomerAsync(tenant, followUp: s_now, assignees: [agent]).ConfigureAwait(true);
+
+        // Closed too long ago, closed by a merge, and another organization's: never listed or counted.
+        Guid old = await this.SeedCustomerAsync(tenant, deal: s_now).ConfigureAwait(true);
+        await this.CloseAsync(old, outcome: 1, s_now - CustomerListRules.ClosedWindow - TimeSpan.FromMinutes(1)).ConfigureAwait(true);
+        Guid merged = await this.SeedCustomerAsync(tenant, deal: s_now).ConfigureAwait(true);
+        await this.CloseAsync(merged, outcome: 2, s_now).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_deal SET lost_reason = {(int)DealLostReason.Merged} WHERE contact_id = '{merged}'").ConfigureAwait(true);
+        Guid foreign = await this.SeedCustomerAsync(other, deal: s_now).ConfigureAwait(true);
+        await this.CloseAsync(foreign, outcome: 1, s_now).ConfigureAwait(true);
+
+        foreach ((CustomerScope scope, int open, int closed) in new[] { (Assigner(tenant.Member), 4, 4), (Agent(agent), 2, 2) })
+        {
+            foreach (Guid pipeline in new[] { Guid.Empty, first, second })
+            {
+                CustomerTotals totals = await _store!.CountAsync(tenant.Id, scope, pipeline).ConfigureAwait(true);
+                CustomerPage cared = await _store.ListAsync(tenant.Id, scope, CustomerListFilter.All, Guid.Empty, pipeline, null, 50).ConfigureAwait(true);
+                Assert.Equal(cared.Customers.Count, totals.All);
+                Assert.Equal(1, totals.WithoutDeal);
+                Assert.Equal(cared.Customers.Count(static c => c.Deal is not null), totals.Stages.Sum(static s => s.OpenDeals));
+                Assert.Equal((pipeline == Guid.Empty ? 2 * open : open) + (pipeline == Guid.Empty ? 1 : 0), totals.All);
+
+                List<Guid> won = await this.PageClosedAsync(tenant, scope, DealOutcome.Won, pipeline).ConfigureAwait(true);
+                List<Guid> lost = await this.PageClosedAsync(tenant, scope, DealOutcome.Lost, pipeline).ConfigureAwait(true);
+                Assert.Equal((totals.Won, totals.Lost), (won.Count, lost.Count));
+                Assert.Equal((pipeline == second ? 0 : closed, pipeline == first ? 0 : closed), (won.Count, lost.Count));
+                Assert.Equal(won, wonInFirst.Where(won.Contains));
+            }
+        }
+
+        // As the superuser each statement filters by itself, also for another organization's pipeline.
+        PostgresCustomerListStore unbound = new(_admin!);
+        Assert.Empty((await unbound.ListAsync(other.Id, Assigner(other.Member), CustomerListFilter.All, Guid.Empty, second, null, 50).ConfigureAwait(true)).Customers);
+        CustomerTotals theirs = await unbound.CountAsync(other.Id, Assigner(other.Member), second).ConfigureAwait(true);
+        Assert.Equal((0, 0, 0), (theirs.All, theirs.Won, theirs.Lost));
+        Assert.Empty((await unbound.ListClosedAsync(other.Id, Assigner(other.Member), DealOutcome.Won, second, s_now - CustomerListRules.ClosedWindow, null, 50).ConfigureAwait(true)).Customers);
+    }
+
+    private Task CloseAsync(Guid contact, int outcome, DateTimeOffset at)
+        => this.ExecAsync($"UPDATE omni_deal SET outcome = {outcome}, closed_at = '{Sql(at)}' WHERE contact_id = '{contact}'");
+
+    private async Task<List<Guid>> PageClosedAsync(Tenant tenant, CustomerScope scope, DealOutcome outcome, Guid pipelineId)
+    {
+        List<Guid> ids = [];
+        ClosedDealCursor? after = null;
+        for (int i = 0; i < 100; i++)
+        {
+            CustomerPage page = await _store!
+                .ListClosedAsync(tenant.Id, scope, outcome, pipelineId, s_now - CustomerListRules.ClosedWindow, after, 1)
+                .ConfigureAwait(false);
+            ids.AddRange(page.Customers.Select(static c => c.ContactId));
+            if (!page.HasMore)
+            {
+                return ids;
+            }
+
+            DealRecord last = page.Customers[^1].Deal!;
+            after = new ClosedDealCursor(Milliseconds(last.ClosedAt!.Value), last.Id);
+        }
+
+        throw new InvalidOperationException("The paging does not end.");
     }
 
     private static CustomerScope Assigner(Guid member) => new(member, SeesEveryContact: true, Mine: false, s_now, s_endOfDay);

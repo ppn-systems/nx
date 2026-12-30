@@ -130,6 +130,57 @@ public sealed class DealServiceTests : IAsyncLifetime
         Assert.Equal(OpStatus.Forbidden, await _service.ReorderStagesAsync(Agent, [id]).ConfigureAwait(true));
     }
 
+    // A member's own pipeline needs the node for it together with the reply node; the others need the assign node.
+    [Fact]
+    public async Task Pipelines_AreChangedWithTheRightNodes_AndPublishedAfterwards()
+    {
+        RequestContext owner = Ctx(s_owner, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelPipelineOwn);
+        RequestContext nodeAlone = Ctx(s_owner, Permissions.OmnichannelConversationRead, Permissions.OmnichannelPipelineOwn);
+        RequestContext reader = Ctx(s_owner, Permissions.OmnichannelConversationRead);
+        DealPipelineDraft own = new(Guid.Empty, "  Riêng  ", Personal: true, ForEverybody: false, []);
+        DealPipelineDraft shared = new(Guid.Empty, "Chung", Personal: false, ForEverybody: true, []);
+
+        foreach (RequestContext refused in new[] { reader, nodeAlone, Agent })
+        {
+            Assert.Equal(OpStatus.Forbidden, (await _service.UpsertPipelineAsync(refused, own).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Forbidden, await _service.SetPipelineArchivedAsync(refused, Guid.CreateVersion7(), true, Guid.Empty).ConfigureAwait(true));
+        }
+
+        Assert.Equal(OpStatus.Forbidden, (await _service.UpsertPipelineAsync(owner, shared).ConfigureAwait(true)).Status);
+        Assert.Empty(_realtime.ReceivedCalls());
+
+        DealPipelineUpsertOutcome mine = await _service.UpsertPipelineAsync(owner, own).ConfigureAwait(true);
+        DealPipelineUpsertOutcome theirs = await _service.UpsertPipelineAsync(Manager, shared).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, OpStatus.Ok), (mine.Status, theirs.Status));
+        Assert.Equal(OpStatus.Forbidden, await _service.SetDefaultPipelineAsync(owner, theirs.PipelineId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _service.SetDefaultPipelineAsync(Manager, theirs.PipelineId).ConfigureAwait(true));
+        DealPipelineRecord listed = (await _service.ListPipelinesAsync(reader, false).ConfigureAwait(true)).Pipelines.Single(p => p.Id == theirs.PipelineId);
+        Assert.Equal((true, false), (listed.IsDefault, listed.CanChange));
+        Assert.Contains((await _service.ListPipelinesAsync(owner, false).ConfigureAwait(true)).Pipelines, p => p.Name == "Riêng" && p.CanChange);
+        await _realtime.Received(3).PublishDealStagesChangedAsync(s_organization, Arg.Any<DealStageSet>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("0123456789012345678901234567890123456789x")]
+    public async Task APipelineName_OutsideOneToFortyCharacters_IsRefused(string name)
+        => Assert.Equal(
+            OpStatus.Invalid,
+            (await _service.UpsertPipelineAsync(Manager, new DealPipelineDraft(Guid.Empty, name, false, true, [])).ConfigureAwait(true)).Status);
+
+    [Fact]
+    public async Task APipeline_WithTooManyMembersOrAnEmptyOne_IsRefused()
+    {
+        foreach (Guid[] members in new[] { [Guid.Empty], Enumerable.Range(0, DealRules.MaxPipelineMembers + 1).Select(static _ => Guid.CreateVersion7()).ToArray() })
+        {
+            Assert.Equal(
+                OpStatus.Invalid,
+                (await _service.UpsertPipelineAsync(Manager, new DealPipelineDraft(Guid.Empty, "x", false, false, members)).ConfigureAwait(true)).Status);
+        }
+    }
+
     [Theory]
     [InlineData(DealOutcome.Won, null, DealLostReason.None)]
     [InlineData(DealOutcome.Won, -5L, DealLostReason.None)]

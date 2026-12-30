@@ -18,7 +18,7 @@ internal static class DealSqlColumns
 
     // Member "p" may use the pipeline: they assign conversations ($4), it is theirs ($3), or it is shared with them.
     internal const string PipelineUsable = """
-        ($4::boolean OR p.owner_member_id = $3::uuid OR (p.owner_member_id IS NULL AND (p.for_everybody OR EXISTS (
+        ($4::boolean OR COALESCE(p.owner_member_id = $3::uuid, false) OR (p.owner_member_id IS NULL AND (p.for_everybody OR EXISTS (
             SELECT 1 FROM omni_deal_pipeline_member AS pm
             WHERE pm.organization_id = $1 AND pm.pipeline_id = p.id AND pm.member_id = $3::uuid))))
         """;
