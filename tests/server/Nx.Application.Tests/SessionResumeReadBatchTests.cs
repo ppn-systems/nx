@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Identity;
-using Nx.Application.Identity;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;

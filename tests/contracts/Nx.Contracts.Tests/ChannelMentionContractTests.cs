@@ -37,15 +37,4 @@ public sealed class ChannelMentionContractTests
         Assert.False(packet.Validate(out string? reason));
         Assert.False(string.IsNullOrEmpty(reason));
     }
-
-    private static ChannelMentionWire[] Build(int count)
-    {
-        ChannelMentionWire[] items = new ChannelMentionWire[count];
-        for (int i = 0; i < count; i++)
-        {
-            items[i] = new ChannelMentionWire { ProviderUserId = "u" + i, Offset = i * 3, Length = 2 };
-        }
-
-        return items;
-    }
 }

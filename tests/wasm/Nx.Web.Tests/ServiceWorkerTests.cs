@@ -42,7 +42,4 @@ public sealed partial class ServiceWorkerTests
 
     [GeneratedRegex(@"const NEVER_CACHE = (/.*/);")]
     private static partial Regex NeverCachePattern();
-
-    [GeneratedRegex(@"const REVISION = (\d+);")]
-    private static partial Regex RevisionPattern();
 }

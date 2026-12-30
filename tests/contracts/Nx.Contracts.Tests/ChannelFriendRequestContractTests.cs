@@ -4,7 +4,6 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Xunit;

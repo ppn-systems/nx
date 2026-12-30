@@ -2,10 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
-using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 

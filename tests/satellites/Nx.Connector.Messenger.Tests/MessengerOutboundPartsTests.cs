@@ -28,8 +28,6 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     private const string Caption = "bảng giá tháng 12";
 
     private static readonly byte[] s_png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
-    private static readonly byte[] s_pdf = "%PDF-1.7\n%%EOF"u8.ToArray();
-
     private readonly OrganizationId _organizationId = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();

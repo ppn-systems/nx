@@ -2,14 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Net;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence;
@@ -20,7 +17,6 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Contracts.Omnichannel;
 using Xunit;
-using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Tests;
 

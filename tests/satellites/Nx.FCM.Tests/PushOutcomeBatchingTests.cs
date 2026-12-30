@@ -117,17 +117,6 @@ public sealed class PushOutcomeBatchingTests
         Assert.Equal(["DueAt", "FailureCode", "InvalidatedDeviceIds", "OutboxId", "State"], names);
     }
 
-    private static IReadOnlyList<PushJob> NoDeviceJobs(int count)
-    {
-        List<PushJob> jobs = new(count);
-        for (int i = 0; i < count; i++)
-        {
-            jobs.Add(new PushJob { Entry = Samples.Entry() with { Id = Guid.NewGuid() }, Devices = [] });
-        }
-
-        return jobs;
-    }
-
     private static PushWorker NewWorker(FakePushStore store, IPushSender sender, TimeSpan? timeout = null)
     {
         PushDispatcher dispatcher = new(

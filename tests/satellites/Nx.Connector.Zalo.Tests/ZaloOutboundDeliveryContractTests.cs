@@ -12,7 +12,6 @@ using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Outbound;

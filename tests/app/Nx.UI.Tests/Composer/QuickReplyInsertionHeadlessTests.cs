@@ -2,15 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -184,6 +180,12 @@ public sealed class QuickReplyInsertionHeadlessTests
             return Task.CompletedTask;
         });
 
+    private static QuickReplyEntryViewModel Show(ConversationViewHost host, QuickReplyTemplate? reply = null)
+    {
+        host.Workspace.MessageComposer.QuickReplyLibrary.Rebuild([reply ?? s_reply]);
+        return Assert.Single(host.Workspace.MessageComposer.QuickReplyLibrary.QuickReplyEntries);
+    }
+
     private static TextBox Type(ConversationViewHost host, string text, int start, int end)
     {
         TextBox input = host.Find<TextBox>("ComposerInput");
@@ -219,41 +221,5 @@ public sealed class QuickReplyInsertionHeadlessTests
         await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await ws.SelectRoomAsync(ws.ConversationList.Conversations.First(static c => c.ChannelBadgeText == "M").RoomId).ConfigureAwait(true);
         await ConversationViewHost.RunAsync(ws, body, width).ConfigureAwait(true);
-    }
-
-    // Writes the frame for the pull request's pictures when a folder is named; a normal run writes nothing.
-    private static void Save(Window window, bool dark, string name)
-    {
-        string? folder = Environment.GetEnvironmentVariable("NX_TEST_PICTURES");
-        if (string.IsNullOrEmpty(folder))
-        {
-            return;
-        }
-
-        if (window.Resources.MergedDictionaries.Count == 0)
-        {
-            foreach (string dictionary in (string[])["ThemeResources", "Icons"])
-            {
-                Uri source = new($"avares://Nx.UI.Components/Themes/{dictionary}.axaml");
-                window.Resources.MergedDictionaries.Add(new ResourceInclude(source) { Source = source });
-            }
-
-            // The app merges these before any view is built; build this one again so it is drawn as there.
-            window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-            object? content = window.Content;
-            window.Content = null;
-            Dispatcher.UIThread.RunJobs();
-            window.Content = content;
-        }
-
-        window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-        for (int i = 0; i < 8; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-
-        using WriteableBitmap? frame = window.CaptureRenderedFrame();
-        frame?.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
     }
 }

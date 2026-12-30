@@ -123,17 +123,6 @@ public sealed class SidecarStoredObjectInspectorTests
         return response;
     }
 
-    private StoragePresignTicket NewTicket(string method) => new()
-    {
-        Method = method,
-        OrganizationId = s_organization,
-        ObjectId = s_object,
-        ObjectKey = "organization/key",
-        ContentType = "application/octet-stream",
-        SizeBytes = 0,
-        ExpiresAtUnixMs = this._time.GetUtcNow().AddMinutes(1).ToUnixTimeMilliseconds(),
-    };
-
     private sealed class RecordingHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         public Dictionary<Uri, string> Bodies { get; } = [];

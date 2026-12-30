@@ -12,12 +12,10 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Media;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using Xunit;
-using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -25,8 +23,6 @@ namespace Nx.Connector.Zalo.Tests;
 public sealed class ZaloMediaSnifferSelectionTests
 {
     private const string AvatarUrl = "https://photo.zadn.vn/a/avatar";
-    private const string VideoUrl = "https://video.zadn.vn/v/clip";
-
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));

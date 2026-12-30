@@ -3,17 +3,8 @@
 
 using System;
 using System.Text.Json;
-using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
-using NSubstitute;
-using Nx.Contracts.Omnichannel;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -35,17 +26,4 @@ public sealed class OmnichannelSupportStatusRemovedTests
         Assert.Equal("Khách cũ", room.Title);
         Assert.Equal("0901234567", room.CustomerHandle);
     }
-
-    private static ConversationRoomItem NewRoom(string title, TimeProvider time)
-        => new()
-        {
-            RoomId = Guid.NewGuid(),
-            Section = WorkspaceSection.Omnichannel,
-            Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ChannelKind.ZaloPersonal,
-            Title = title,
-            LastSeq = 1,
-            UnreadCount = 1,
-            LastActivityAtUtc = time.GetUtcNow(),
-        };
 }

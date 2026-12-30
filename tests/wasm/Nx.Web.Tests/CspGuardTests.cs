@@ -127,8 +127,6 @@ public sealed partial class CspGuardTests
         }
     }
 
-    private static readonly string[] s_allowedConnectSources = ["'self'", "ws://localhost:*", "wss:"];
-
     [GeneratedRegex(@"connect-src ([^;\r\n]*)")]
     private static partial Regex ConnectSrcDirective();
 
