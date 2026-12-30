@@ -154,9 +154,9 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Members_WithARunInProgress_AReaderIsAskedBeforeTheEmployeesToo()
+    public async Task Members_WithARunInProgress_AReaderChangesTheFilterFreely_AndIsAskedOnLeaving()
     {
-        this._navigation.Go("members?view=accounts");
+        this._navigation.Go("members");
         AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
@@ -181,7 +181,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
             stayed = await this._navigation.AllowsAsync("members?check=not-yet-in").ConfigureAwait(true);
-            left = await this._navigation.AllowsAsync("members").ConfigureAwait(true);
+            left = await this._navigation.AllowsAsync("overview").ConfigureAwait(true);
         }).ConfigureAwait(true);
 
         Assert.True(stayed);
@@ -258,6 +258,11 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
             new(Guid.CreateVersion7(), "Newcomer", "newcomer@acme.test", MemberStatus.Invited, true, [RoleGrantWire.Permanent("member")], 0, 1, 0),
         ];
         _ = session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+
+        // The list of people, for a caller who reads staff records: the same two accounts.
+        PeoplePage people = new(
+            default, [.. members.Select(static m => new PersonRow(Guid.Empty, m.MemberId, m.DisplayName, m.DisplayName, m.Email, "", "", "", "", 0, 0, default, m))], null);
+        _ = session.StaffRecords.ListPeopleAsync(default!, default).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, (PeoplePage?)people)));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, new[] { new OrganizationRoleDefinitionWire { Slug = "member", Priority = 100 } })));
         this._factory.Enqueue(session);

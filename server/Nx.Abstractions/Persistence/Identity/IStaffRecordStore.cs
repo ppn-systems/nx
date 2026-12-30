@@ -18,14 +18,8 @@ namespace Nx.Abstractions.Persistence.Identity;
 /// </summary>
 public interface IStaffRecordStore
 {
-    /// <summary>Lists one page by name.</summary>
-    Task<StaffListPage> ListAsync(OrganizationId organizationId, StaffListFilter filter, CancellationToken ct = default);
-
     /// <summary>Reads one record with its rows and, as of <paramref name="today"/>, the required fields it lacks.</summary>
     Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, DateOnly today, CancellationToken ct = default);
-
-    /// <summary>Returns the accounts among <paramref name="accountMemberIds"/> that have a record.</summary>
-    Task<IReadOnlyList<StaffAccountLink>> FindByAccountsAsync(OrganizationId organizationId, Guid[] accountMemberIds, CancellationToken ct = default);
 
     /// <summary>Lists one page of people, records and the accounts without one, by name.</summary>
     Task<PeoplePage> ListPeopleAsync(OrganizationId organizationId, PeopleFilter filter, CancellationToken ct = default);

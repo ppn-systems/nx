@@ -186,11 +186,7 @@ public static class IdentityOpCode
     /// <summary>Request withdrawing an announcement (replies with <c>MutationResult</c>).</summary>
     public const ushort WithdrawAnnouncement = 0x106C;
 
-    /// <summary>Request listing staff records.</summary>
-    public const ushort ListStaffRecords = 0x1080;
-
-    /// <summary>Server reply carrying one page of staff records.</summary>
-    public const ushort ListStaffRecordsReply = 0x1081;
+    // 0x1080 / 0x1081: retired (the list of staff records, replaced by ListPeople); not reused.
 
     /// <summary>Request reading one staff record.</summary>
     public const ushort GetStaffRecord = 0x1082;
@@ -252,11 +248,7 @@ public static class IdentityOpCode
     /// <summary>Request setting the retention term (replies with <c>MutationResult</c>).</summary>
     public const ushort SetStaffRetention = 0x10A2;
 
-    /// <summary>Request naming the records of accounts.</summary>
-    public const ushort FindStaffRecordsByAccount = 0x10A4;
-
-    /// <summary>Reply with the accounts that have a record.</summary>
-    public const ushort FindStaffRecordsByAccountReply = 0x10A5;
+    // 0x10A4 / 0x10A5: retired (the records of accounts, which ListPeople names); not reused.
 
     /// <summary>Request listing the people of the organization.</summary>
     public const ushort ListPeople = 0x10A6;

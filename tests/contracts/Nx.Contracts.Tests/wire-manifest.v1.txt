@@ -70,8 +70,6 @@
 0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64 | 6:SeenUpdatedAtUnixMs:Int64
 0x106A Nx.Contracts.Identity.Announcements.C2S.EndAnnouncement | 0:AnnouncementId:Guid
 0x106C Nx.Contracts.Identity.Announcements.C2S.WithdrawAnnouncement | 0:AnnouncementId:Guid
-0x1080 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffRecords | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:AfterName:String | 6:AfterRecordId:Guid
-0x1081 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffRecordsReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:Records:StaffRecordRowWire[] | 3:HasMore:Boolean | 4:NextName:String | 5:NextRecordId:Guid
 0x1082 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRecord | 0:RecordId:Guid
 0x1083 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRecordReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:RecordId:Guid | 3:Version:Int64 | 4:AccountMemberId:Guid | 5:AccountName:String | 6:RemovableAsMistake:Boolean | 7:RetentionOver:Boolean | 8:Personal:StaffPersonalWire | 9:Papers:StaffPapersWire | 10:Work:StaffWorkWire | 11:PayInsurance:StaffPayInsuranceWire | 12:Leaving:StaffLeavingWire | 13:Contracts:StaffContractWire[] | 14:Pay:StaffPayWire[] | 15:Events:StaffEventWire[] | 16:Years:StaffYearWire[] | 17:Missing:StaffMissingFields
 0x1084 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord | 0:RecordId:Guid | 1:Name:String | 2:Email:String
@@ -92,8 +90,6 @@
 0x10A0 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRetention | 
 0x10A1 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRetentionReply | 0:Status:OpStatus | 1:Months:Int32
 0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
-0x10A4 Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount | 0:AccountMemberIds:Guid[]
-0x10A5 Nx.Contracts.Identity.StaffRecords.S2C.FindStaffRecordsByAccountReply | 0:Status:OpStatus | 1:Records:StaffAccountRecordWire[]
 0x10A6 Nx.Contracts.Identity.StaffRecords.C2S.ListPeople | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:SignIn:PeopleSignInFilter | 6:RecordId:Guid | 7:AccountMemberId:Guid | 8:AfterName:String | 9:AfterRecordId:Guid | 10:AfterAccountId:Guid
 0x10A7 Nx.Contracts.Identity.StaffRecords.S2C.ListPeopleReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:People:PersonRowWire[] | 3:Accounts:AdminMemberWire[] | 4:HasMore:Boolean | 5:NextName:String | 6:NextRecordId:Guid | 7:NextAccountId:Guid
 0x10A8 Nx.Contracts.Identity.StaffRecords.C2S.EnsureStaffRecord | 0:AccountMemberId:Guid | 1:RecordId:Guid

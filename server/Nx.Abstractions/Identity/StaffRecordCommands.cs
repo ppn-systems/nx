@@ -91,31 +91,6 @@ public sealed record SaveStaffYearCommand(Guid RowId, int Year, int DaysOffTenth
 /// <summary>Deletes one row.</summary>
 public sealed record DeleteStaffRowCommand(StaffRowKind Kind, Guid RowId) : StaffWriteCommand;
 
-/// <summary>Which records to list.</summary>
-public sealed record StaffListQuery(
-    string Search,
-    StaffEmploymentFilter Employment,
-    bool MissingOnly,
-    int ContractExpiringDays,
-    bool RetentionOverOnly,
-    string AfterName,
-    Guid AfterRecordId)
-{
-    /// <summary>Never prints the search text.</summary>
-    public override string ToString() => $"{nameof(StaffListQuery)} {this.Employment}";
-}
-
-/// <summary>A page of the list.</summary>
-public sealed record StaffListOutcome(
-    OpStatus Status,
-    StaffProtectionState Protection,
-    IReadOnlyList<StaffListRow> Rows,
-    bool HasMore)
-{
-    /// <summary>A refusal.</summary>
-    public static StaffListOutcome Refused(OpStatus status) => new(status, StaffProtectionState.Unknown, [], false);
-}
-
 /// <summary>One record; <see cref="Aggregate"/> is null unless <see cref="Status"/> is <see cref="OpStatus.Ok"/>.</summary>
 public sealed record StaffRecordOutcome(
     OpStatus Status,

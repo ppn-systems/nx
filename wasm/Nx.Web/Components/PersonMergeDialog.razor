@@ -1,0 +1,66 @@
+@inject NavigationManager Nav
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+@* Makes one person of two entries. *@
+
+@if (Flow.IsOpen)
+{
+    @if (Flow.Current is { } mine && Flow.Other is { } theirs)
+    {
+        <div class="backdrop">
+            <div class="dialog dialog--md" role="alertdialog" aria-modal="true" aria-labelledby="pm-title">
+                <div class="dialog__header"><h2 id="pm-title">@L["Merge_Title"]</h2></div>
+                <div class="dialog__body">
+                    <p id="pm-question">@L["Merge_Question"]</p>
+                    <div class="pm-sides">
+                        @foreach (MergeSide side in new[] { mine, theirs })
+                        {
+                            <dl class="facts pm-side">
+                                <StaffFact Label="@L["Staff_Name"]" Value="@side.Name" />
+                                <StaffFact Label="@L["Staff_Code"]" Value="@side.EmployeeCode" />
+                                <StaffFact Label="@L["Staff_Position"]" Value="@side.Position" />
+                                <StaffFact Label="@L["Members_Email"]" Value="@side.Email" />
+                                <StaffFact Label="@L["People_SignIn"]" Value="@(side.AccountId == Guid.Empty ? L["People_NoSignIn"].Value : L["Merge_SignsIn"].Value)" />
+                            </dl>
+                        }
+                    </div>
+                    @if (Flow.RemovesRecord)
+                    {
+                        <p><strong>@L["Merge_Irreversible"]</strong></p>
+                    }
+                    @if (Flow.ErrorKey is not null)
+                    {
+                        <p class="error" role="alert">@L[Flow.ErrorKey]</p>
+                    }
+                </div>
+                <div class="dialog__footer">
+                    <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.Close">@L["Common_Cancel"]</button>
+                    <button id="pm-back" type="button" class="btn btn--secondary" disabled="@Flow.IsBusy" @onclick="Flow.Back">@L["Merge_Back"]</button>
+                    <button id="pm-confirm" type="button" class="@("btn btn--danger btn--solid" + (Flow.IsBusy ? " is-loading" : string.Empty))" disabled="@Flow.IsBusy" aria-busy="@(Flow.IsBusy ? "true" : "false")" @onclick="ConfirmAsync">@L["Merge_Confirm"]</button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <PersonPickDialog List="Flow.List" Title="@L["Merge_Title"]" Exclude="@Flow.IsCurrent" Blocked="@Blocked" IsBusy="Flow.IsBusy" ErrorKey="@Flow.ErrorKey"
+                          OnPick="row => Flow.ChooseAsync(row)" OnCancel="Flow.Close" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public PersonMerge Flow { get; set; } = default!;
+
+    private string? Blocked(PersonRow row) => Flow.HasSecondAccount(row) ? "Merge_Error_TwoAccounts" : null;
+
+    private async Task ConfirmAsync()
+    {
+        Guid kept = await Flow.ConfirmAsync();
+        if (kept != Guid.Empty)
+        {
+            // The filters travel with the person, so that the way back keeps them.
+            Nav.NavigateTo(StaffAddresses.Record(kept, query: StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString()), replace: true);
+        }
+    }
+}

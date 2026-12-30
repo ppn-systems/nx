@@ -12,6 +12,10 @@
                     <li>@L["Dsr_Erase_Effect_2"]</li>
                     <li>@L["Dsr_Erase_Effect_3"]</li>
                     <li>@L["Dsr_Erase_Effect_Staff"]</li>
+                    @if (StaysListed)
+                    {
+                        <li id="er-stays">@L["Dsr_Erase_Effect_Stays"]</li>
+                    }
                 </ul>
                 <div class="field">
                     <label class="field__label" for="er-confirm">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Dsr_Erase_TypeEmail"].Value, Dialog.Draft.Expected)</label>
@@ -34,6 +38,9 @@
     [Parameter, EditorRequired] public MemberEraseDialog Dialog { get; set; } = default!;
 
     [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Whether the caller sees the person stay in the list, as somebody who does not sign in.</summary>
+    [Parameter] public bool StaysListed { get; set; }
 
     [Parameter] public EventCallback OnSubmit { get; set; }
 }

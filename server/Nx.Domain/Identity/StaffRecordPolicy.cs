@@ -59,9 +59,6 @@ public static class StaffRecordPolicy
     /// <summary>Widest "expires within" filter.</summary>
     public const int MaxExpiringDays = 36_500;
 
-    /// <summary>Most accounts one record lookup names.</summary>
-    public const int MaxAccountLookup = 100;
-
     /// <summary>Reads a date sent as <c>yyyymmdd</c>; <c>0</c> is none. False when it is not a real date.</summary>
     public static bool TryReadDate(int value, out DateOnly? date)
     {

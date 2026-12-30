@@ -757,6 +757,10 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
 
                 _output.WriteLine($"== {name}\n{plan}");
                 Assert.Contains("Execution Time", plan.ToString(), StringComparison.Ordinal);
+                if (name == "first page")
+                {
+                    Assert.Contains("ix_staff_record_name", plan.ToString(), StringComparison.Ordinal);
+                }
             }
         }
     }

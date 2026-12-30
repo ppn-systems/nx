@@ -2,10 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Nx.Abstractions.Identity;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
@@ -16,32 +14,6 @@ namespace Nx.Handlers.Internal;
 /// <summary>Fills the staff record replies. Every field is set on every path; replies come from a pool.</summary>
 internal static class StaffRecordWireMapper
 {
-    public static void Fill(ListStaffRecordsReply reply, StaffListOutcome outcome)
-    {
-        reply.Status = outcome.Status;
-        reply.Protection = outcome.Protection;
-        reply.Records =
-        [
-            .. outcome.Rows.Select(static row => new StaffRecordRowWire
-            {
-                RecordId = row.RecordId,
-                Name = row.Name,
-                EmployeeCode = row.EmployeeCode,
-                Position = row.Position,
-                Department = row.Department,
-                StartDate = StaffRecordPolicy.ToWireDate(row.StartDate),
-                LeavingDate = StaffRecordPolicy.ToWireDate(row.LeavingDate),
-                IsLinked = row.IsLinked,
-                ContractExpiry = StaffRecordPolicy.ToWireDate(row.ContractExpiry),
-                Missing = row.Missing,
-            }),
-        ];
-        reply.HasMore = outcome.HasMore;
-        StaffListRow? last = outcome.HasMore && outcome.Rows.Count > 0 ? outcome.Rows[^1] : null;
-        reply.NextName = last?.SortName ?? string.Empty;
-        reply.NextRecordId = last?.RecordId ?? Guid.Empty;
-    }
-
     public static void Fill(ListPeopleReply reply, PeopleOutcome outcome)
     {
         reply.Status = outcome.Status;
@@ -76,15 +48,6 @@ internal static class StaffRecordWireMapper
 
     public static PeopleQuery ToQuery(ListPeople p)
         => new(p.Search, p.Employment, p.MissingOnly, p.ContractExpiringDays, p.RetentionOverOnly, p.SignIn, p.RecordId, p.AccountMemberId, p.AfterName, p.AfterRecordId, p.AfterAccountId);
-
-    public static void Fill(FindStaffRecordsByAccountReply reply, OpStatus status, IReadOnlyList<StaffAccountLink> links)
-    {
-        reply.Status = status;
-        reply.Records =
-        [
-            .. links.Select(static link => new StaffAccountRecordWire { AccountMemberId = link.AccountMemberId, RecordId = link.RecordId }),
-        ];
-    }
 
     public static void Fill(GetStaffRecordReply reply, StaffRecordOutcome outcome)
     {
@@ -235,7 +198,4 @@ internal static class StaffRecordWireMapper
 
     public static DeleteStaffRowCommand ToCommand(DeleteStaffRow p)
         => new(p.Kind, p.RowId);
-
-    public static StaffListQuery ToQuery(ListStaffRecords p)
-        => new(p.Search, p.Employment, p.MissingOnly, p.ContractExpiringDays, p.RetentionOverOnly, p.AfterName, p.AfterRecordId);
 }

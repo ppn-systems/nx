@@ -378,6 +378,13 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .badge--warning { background: var(--warning-soft); color: var(--warning); }
 .badge--danger { background: var(--danger-soft); color: var(--danger); }
 .badge--info { background: var(--info-soft); color: var(--info); }
+/* The sign-in of a person: a badge that may be a whole sentence, and when they were last seen below it. */
+.person-sign-in .badge { white-space: normal; }
+.person-sign-in .field__help { display: block; }
+
+/* The two entries of a merge, side by side; on a phone one under the other. */
+.pm-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-3); }
+.pm-side { grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
 
 /* Dialog: centred panel; a bottom sheet on a phone. */
 .backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 6rem) var(--space-4) var(--space-4); overflow: auto; background: var(--scrim); }
