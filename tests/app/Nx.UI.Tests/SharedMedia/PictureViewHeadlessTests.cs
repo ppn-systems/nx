@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -178,6 +179,8 @@ public sealed class PictureViewHeadlessTests
                 Image image = view.FindControl<Image>("ViewerImage")!;
                 int Decodes(int i) => decoded.Count(d => ReferenceEquals(d, pictures[i]));
                 int Width() => image.Source is Bitmap bitmap ? bitmap.PixelSize.Width : 0;
+                // The decoder is counted as it starts. The picture is ready when the view holds its answer.
+                bool Ready(int i) => DecodedOf(view).ContainsKey(pictures[i]);
 
                 viewer.Open("phòng", photos, photos[0].MessageId);
                 await WaitAsync(() => Decodes(0) == 1 && Decodes(1) == 1).ConfigureAwait(true);
@@ -186,7 +189,7 @@ public sealed class PictureViewHeadlessTests
                 viewer.SelectPhotoById(photos[3].MessageId);
                 await WaitAsync(() => Width() == 40).ConfigureAwait(true);
                 release.Set();
-                await WaitAsync(() => Decodes(2) == 1 && Decodes(4) == 1).ConfigureAwait(true);
+                await WaitAsync(() => Decodes(2) == 1 && Decodes(4) == 1 && Ready(4)).ConfigureAwait(true);
                 Assert.Equal(40, Width());
 
                 // A neighbour is ready when it is asked for.
@@ -495,6 +498,10 @@ public sealed class PictureViewHeadlessTests
                 window.Close();
             }
         });
+
+    // The view shows no sign of a neighbour being ready but what it holds, and it holds that privately.
+    private static Dictionary<byte[], Bitmap?> DecodedOf(PhotoViewerView view)
+        => Assert.IsType<Dictionary<byte[], Bitmap?>>(typeof(PhotoViewerView).GetField("_decoded", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(view));
 
     private static PhotoViewerViewModel Viewer()
         => new(
