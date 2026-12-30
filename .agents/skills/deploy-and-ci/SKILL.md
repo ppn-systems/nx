@@ -31,6 +31,8 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - Each Linux shard pulls its container images with retries before its tests (`tests/deploy/pull-images.sh`), because Testcontainers tries a pull once. A test that starts a new image adds it to the shard's `images` in `ci.yml`; `CiTestImageParityTests` compares the two. The reaper's tag is read from the built Testcontainers package.
 - A shard fails when a project of it ends with an error or reports no test.
 - A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs the one `Satellite smoke test` job: `tests/deploy/satellite-smoke.hcl` builds the Host image and every satellite image at the same time, and `bash tests/deploy/satellite-smoke.sh` requires each service to start on a database migrated by `migrate-init`, stay up and stop with exit code 0, also behind an init process.
+- **The analyzers run once per run, in the `light` shard**, which builds `tests/Nx.Tests.slnx` and `scripts/check-windows-imports.cs` (the one program in no project) before it runs its own tests. The other shards, both Windows test jobs, `Windows installer` and the Host build of the emulator's sign-in step only compile (`RunAnalyzers: "false"` in `ci.yml`): the output is the same bytes and most of the time was analysis. So a code-style, trimming or reflection error shows in `Test (light)` and not in the shard that owns the code. The Android and iOS heads, `packages.yml` and `deploy-admin.yml` keep their analyzers.
+- `RunAnalyzers=false` also silences the trimming and AOT analyzers. The AOT compiler still fails a publish on what the program can reach, so the image builds are a second check of D6, and `light` is the only complete one. `CiAnalyzerRunTests` fails when a project or a `.cs` file is outside that build, or when something turns its analyzers off.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
 
 ## The .NET SDK
@@ -43,13 +45,13 @@ A test project:
 
 1. a Linux shard's `projects` list in `ci.yml`;
 2. one Windows job's `PROJECTS` list in `ci.yml`; a project with integration tests goes to the job that passes `--without-integration`;
-3. `tests/Nx.Tests.slnx`.
+3. `tests/Nx.Tests.slnx`: besides the Windows build, it is what `light` analyzes, so a project outside it is checked by nothing.
 
 A production project, in addition:
 
-4. `Nx.sln` and the `.slnx` of its folder;
+4. `Nx.sln`, the `.slnx` of its folder and `tests/Nx.Tests.slnx` (every project but the mobile heads);
 5. a project reference in `tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj` and a row in the allowed-references tables of `LayerDependencyTests`;
-6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the list in `tests/deploy/satellite-smoke.sh` and the matrix in `tests/deploy/satellite-smoke.hcl`, and the image build in `.github/workflows/images.yml`.
+6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the project files of the full project-reference closure before restore, the analyzer configuration before restore (compiler warnings take their severity from `.editorconfig`), and before publish one folder for each project of the closure and none outside it, `contracts/` whole (`DockerBuildContextStructureTests`); the publish passes `-p:RunAnalyzers=false`, a compose service behind its own profile, the list in `tests/deploy/satellite-smoke.sh` and the matrix in `tests/deploy/satellite-smoke.hcl`, and the image build in `.github/workflows/images.yml`.
 
 Workflow files are owned by the maintainer (`.github/CODEOWNERS`). A prompt that needs one of these edits declares the path.
 

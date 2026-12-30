@@ -32,6 +32,17 @@ dotnet build app/Nx.Desktop/Nx.Desktop.csproj
 dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj
 ```
 
+### Line endings
+
+`.gitattributes` checks every text file out with LF, also on Windows; only `Nx.sln` is CRLF. A checkout made before that file keeps its CRLF files until they are written again. Commit or stash your work first, because the second command discards it:
+
+```bash
+git rm -r --cached -q .
+git reset --hard
+```
+
+Any database that a Host built from a CRLF checkout has migrated holds other checksums, and a Host built from LF refuses it with "checksum mismatch": a development, staging or self-host database alike. The published images are built from LF and are not affected. Create a development database again (`docker compose -f deploy/docker-compose.dev.yml down -v`, then `up -d`). Nx has no tool that rewrites stored checksums, and `down -v` deletes the data: for a database whose data has to be kept, ask the maintainers before you change anything in it.
+
 ### Local dependencies (development only)
 
 ```bash
