@@ -18,7 +18,7 @@
   <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Sign-in lockouts in the last 24 hours: {0}</value></data>
   <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Channel accounts that are down or have no connection service: {0}</value></data>
   <data name="Overview_Channels" xml:space="preserve"><value>Channel accounts</value></data>
-  <data name="Overview_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Overview_Members" xml:space="preserve"><value>Employees</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed</value></data>
   <data name="Overview_ActiveSessions" xml:space="preserve"><value>Signed-in devices</value></data>
   <data name="Overview_OpenRequests" xml:space="preserve"><value>Open</value></data>
@@ -30,7 +30,7 @@
   <data name="Overview_OlderRequests" xml:space="preserve"><value>Older requests were not checked. See</value></data>
   <data name="Overview_OlderEntries" xml:space="preserve"><value>Only the newest log entries were read. See the full log in</value></data>
   <data name="Overview_Nothing" xml:space="preserve"><value>There is nothing to show here for your role.</value></data>
-  <data name="Nav_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Nav_Members" xml:space="preserve"><value>Employees</value></data>
   <data name="Nav_Roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="Layout_Offline" xml:space="preserve"><value>Connection lost</value></data>
@@ -88,14 +88,14 @@
   <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Common_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Members_Title" xml:space="preserve"><value>Members</value></data>
+  <data name="Members_Title" xml:space="preserve"><value>Employees</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Search by name or email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Name</value></data>
   <data name="Members_Email" xml:space="preserve"><value>Email</value></data>
-  <data name="Members_Add" xml:space="preserve"><value>Add member</value></data>
+  <data name="Members_Add" xml:space="preserve"><value>Add employee</value></data>
   <data name="Members_Roles" xml:space="preserve"><value>Roles</value></data>
-  <data name="Members_Empty" xml:space="preserve"><value>There are no members.</value></data>
-  <data name="Provision_Title" xml:space="preserve"><value>Add member</value></data>
+  <data name="Members_Empty" xml:space="preserve"><value>There are no employees.</value></data>
+  <data name="Provision_Title" xml:space="preserve"><value>Add employee</value></data>
   <data name="Provision_Name" xml:space="preserve"><value>Display name</value></data>
   <data name="Provision_Email" xml:space="preserve"><value>Email</value></data>
   <data name="Provision_Password" xml:space="preserve"><value>Initial password</value></data>
@@ -300,13 +300,13 @@
   <data name="Members_Unlock" xml:space="preserve"><value>Unlock</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Reset password</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Devices</value></data>
-  <data name="Member_Title" xml:space="preserve"><value>Member</value></data>
-  <data name="Member_Back" xml:space="preserve"><value>Back to the member list</value></data>
-  <data name="Member_NotFound" xml:space="preserve"><value>This member was not found.</value></data>
+  <data name="Member_Title" xml:space="preserve"><value>Employee</value></data>
+  <data name="Member_Back" xml:space="preserve"><value>Back to the employee list</value></data>
+  <data name="Member_NotFound" xml:space="preserve"><value>This person was not found.</value></data>
   <data name="Member_NotFoundHelp" xml:space="preserve"><value>The address may be wrong, the account may not belong to your organization, or you may not be allowed to see it.</value></data>
-  <data name="Member_Erased" xml:space="preserve"><value>This member's personal data was erased.</value></data>
+  <data name="Member_Erased" xml:space="preserve"><value>This person's personal data was erased.</value></data>
   <data name="Member_ErasedHelp" xml:space="preserve"><value>The account is locked and has no name, email or signed-in device any more. This cannot be undone.</value></data>
-  <data name="Member_Limited" xml:space="preserve"><value>You can only see the name and email. Status, roles and sign-in history need more member administration rights.</value></data>
+  <data name="Member_Limited" xml:space="preserve"><value>You can only see the name and email. Status, roles and sign-in history need more account administration rights.</value></data>
   <data name="Member_NoRoles" xml:space="preserve"><value>No role yet</value></data>
   <data name="Member_Created" xml:space="preserve"><value>Account created</value></data>
   <data name="Member_FirstPassword" xml:space="preserve"><value>Issued password</value></data>
@@ -320,14 +320,14 @@
   <data name="Member_EndAll_Failed" xml:space="preserve"><value>These devices were not signed out. You can try again.</value></data>
   <data name="Member_Activity" xml:space="preserve"><value>Recent activity</value></data>
   <data name="Member_Activity_All" xml:space="preserve"><value>Open the audit log</value></data>
-  <data name="Member_Activity_Empty" xml:space="preserve"><value>Nothing has been done by or to this member yet.</value></data>
+  <data name="Member_Activity_Empty" xml:space="preserve"><value>Nothing has been done by or to this person yet.</value></data>
   <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Lock account</value></data>
-  <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Lock the account of {0}? All of this member's devices will be signed out.</value></data>
+  <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Lock the account of {0}? All of this person's devices will be signed out.</value></data>
   <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Unlock account</value></data>
-  <data name="MemberAdmin_UnlockBody" xml:space="preserve"><value>Unlock the account of {0}? The member can sign in again.</value></data>
-  <data name="MemberAdmin_EditTitle" xml:space="preserve"><value>Edit member</value></data>
+  <data name="MemberAdmin_UnlockBody" xml:space="preserve"><value>Unlock the account of {0}? The person can sign in again.</value></data>
+  <data name="MemberAdmin_EditTitle" xml:space="preserve"><value>Edit account</value></data>
   <data name="MemberAdmin_ResetTitle" xml:space="preserve"><value>Reset password for {0}</value></data>
-  <data name="MemberAdmin_ResetBody" xml:space="preserve"><value>The member must change the password at the next sign-in and all devices will be signed out.</value></data>
+  <data name="MemberAdmin_ResetBody" xml:space="preserve"><value>The person must change the password at the next sign-in and all devices will be signed out.</value></data>
   <data name="MemberAdmin_NewPassword" xml:space="preserve"><value>New password</value></data>
   <data name="MemberAdmin_RepeatPassword" xml:space="preserve"><value>Repeat new password</value></data>
   <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>The last owner of the organization cannot be locked.</value></data>
@@ -538,7 +538,7 @@
   <data name="Nav_Label" xml:space="preserve"><value>Main navigation</value></data>
   <data name="State_Loading" xml:space="preserve"><value>Loading data</value></data>
   <data name="State_Retry" xml:space="preserve"><value>Try again</value></data>
-  <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Member account created.</value></data>
+  <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Account created.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
   <data name="Availability_Title" xml:space="preserve"><value>Who can receive customers</value></data>
@@ -840,19 +840,19 @@
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Erase personal data</value></data>
   <data name="Dsr_Export_Title" xml:space="preserve"><value>Export personal data</value></data>
   <data name="Dsr_Export_Body" xml:space="preserve"><value>Create an export of the personal data of {0}. It is generated in the background and downloaded from the Personal data requests page.</value></data>
-  <data name="Dsr_Export_Includes_1" xml:space="preserve"><value>Profile, roles, room memberships and device sessions.</value></data>
-  <data name="Dsr_Export_Includes_2" xml:space="preserve"><value>Every message the member sent (including recalled ones) and attachment details, without file contents.</value></data>
+  <data name="Dsr_Export_Includes_1" xml:space="preserve"><value>Profile, roles, joined rooms and device sessions.</value></data>
+  <data name="Dsr_Export_Includes_2" xml:space="preserve"><value>Every message the person sent (including recalled ones) and attachment details, without file contents.</value></data>
   <data name="Dsr_Export_Includes_3" xml:space="preserve"><value>Related audit events and privacy-notice acknowledgements.</value></data>
   <data name="Dsr_Export_Expiry" xml:space="preserve"><value>The file is kept for a limited time after it is ready (7 days by default), then deleted; a new request is needed afterwards.</value></data>
   <data name="Dsr_Export_Confirm" xml:space="preserve"><value>Create export</value></data>
   <data name="Dsr_Erase_Title" xml:space="preserve"><value>Erase personal data</value></data>
   <data name="Dsr_Erase_Irreversible" xml:space="preserve"><value>This cannot be undone.</value></data>
-  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>The member's personal details (name, e-mail, photos, phone, password) are removed and the account is permanently disabled.</value></data>
+  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>The person's details (name, e-mail, photos, phone, password) are removed and the account is permanently disabled.</value></data>
   <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Messages the member sent stay as they are and show as "Deleted user".</value></data>
   <data name="Dsr_Erase_Effect_3" xml:space="preserve"><value>All sessions and devices are signed out immediately.</value></data>
   <data name="Dsr_Erase_TypeEmail" xml:space="preserve"><value>Type "{0}" exactly to confirm</value></data>
   <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Erase permanently</value></data>
-  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Cannot erase: the organization is under legal hold, or this member cannot be erased (last owner, already erased).</value></data>
+  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Cannot erase: the organization is under legal hold, or this account cannot be erased (last owner, already erased).</value></data>
   <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>The export is no longer available. Create a new request.</value></data>
   <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request recorded. Follow it on the Personal data requests page.</value></data>
   <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request recorded. Follow it on the Personal data requests page.</value></data>
@@ -1158,10 +1158,10 @@
   <data name="Sessions_Revoke_Current" xml:space="preserve"><value>This is the device you are using. Sign out now?</value></data>
   <data name="Toast_SessionRevoked" xml:space="preserve"><value>Device signed out.</value></data>
   <data name="Toast_SessionsEnded" xml:space="preserve"><value>Signed out of every device.</value></data>
-  <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Member roles saved.</value></data>
+  <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Roles saved.</value></data>
   <data name="Toast_MemberLocked" xml:space="preserve"><value>Account locked.</value></data>
   <data name="Toast_MemberUnlocked" xml:space="preserve"><value>Account unlocked.</value></data>
-  <data name="Toast_MemberSaved" xml:space="preserve"><value>Member details saved.</value></data>
+  <data name="Toast_MemberSaved" xml:space="preserve"><value>Account details saved.</value></data>
   <data name="Toast_PasswordReset" xml:space="preserve"><value>Password reset.</value></data>
   <data name="Toast_RoleSaved" xml:space="preserve"><value>Role saved.</value></data>
   <data name="Toast_UnitSaved" xml:space="preserve"><value>Unit saved.</value></data>
@@ -1173,7 +1173,7 @@
   <data name="Members_Check_Unseen90" xml:space="preserve"><value>Not seen for over 90 days</value></data>
   <data name="Members_Check_RoleEnding" xml:space="preserve"><value>A role ends within 7 days</value></data>
   <data name="Members_Check_Elevated" xml:space="preserve"><value>Holds an administrator role</value></data>
-  <data name="Members_NoMatch" xml:space="preserve"><value>No member matches.</value></data>
+  <data name="Members_NoMatch" xml:space="preserve"><value>No employee matches.</value></data>
   <data name="Availability_NoAgents" xml:space="preserve"><value>There are no customer service agents yet.</value></data>
   <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>This unit has no members yet.</value></data>
@@ -1695,16 +1695,16 @@
   <data name="Perm_Name_staff_record_reveal" xml:space="preserve"><value>Open protected values</value></data>
   <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>See ID card or passport numbers, tax codes, account numbers and salaries, and open and download every file in a record; each time is written to the audit log. Works only together with viewing records.</value></data>
   <data name="Perm_Risk_staff_record_reveal" xml:space="preserve"><value>Only an owner can grant this. They can read salaries and ID numbers; grant it only to an account whose holder has set their own password.</value></data>
-  <data name="Audit_Name_82" xml:space="preserve"><value>Staff record created</value></data>
-  <data name="Audit_Sentence_82" xml:space="preserve"><value>created a staff record</value></data>
-  <data name="Audit_Name_83" xml:space="preserve"><value>Staff record changed</value></data>
-  <data name="Audit_Sentence_83" xml:space="preserve"><value>changed a staff record</value></data>
+  <data name="Audit_Name_82" xml:space="preserve"><value>Employee details added</value></data>
+  <data name="Audit_Sentence_82" xml:space="preserve"><value>added an employee's details</value></data>
+  <data name="Audit_Name_83" xml:space="preserve"><value>Employee details changed</value></data>
+  <data name="Audit_Sentence_83" xml:space="preserve"><value>changed an employee's details</value></data>
   <data name="Audit_Name_84" xml:space="preserve"><value>Protected value opened</value></data>
-  <data name="Audit_Sentence_84" xml:space="preserve"><value>opened a protected value of a staff record</value></data>
-  <data name="Audit_Name_85" xml:space="preserve"><value>Staff record deleted</value></data>
-  <data name="Audit_Sentence_85" xml:space="preserve"><value>deleted a staff record</value></data>
-  <data name="Audit_Name_86" xml:space="preserve"><value>Record retention term changed</value></data>
-  <data name="Audit_Sentence_86" xml:space="preserve"><value>changed how long staff records are kept</value></data>
+  <data name="Audit_Sentence_84" xml:space="preserve"><value>opened a protected value of an employee</value></data>
+  <data name="Audit_Name_85" xml:space="preserve"><value>Employee details deleted</value></data>
+  <data name="Audit_Sentence_85" xml:space="preserve"><value>deleted an employee's details</value></data>
+  <data name="Audit_Name_86" xml:space="preserve"><value>Retention of employee details changed</value></data>
+  <data name="Audit_Sentence_86" xml:space="preserve"><value>changed how long employee details are kept</value></data>
   <data name="Roles_Blocked_OwnerOnly" xml:space="preserve"><value>Only an owner can grant or change this.</value></data>
   <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>This role holds staff record permissions, so only an owner can grant or change it.</value></data>
   <data name="Bulk_Skip_OwnerOnly" xml:space="preserve"><value>Only an owner can grant or change the roles of this account</value></data>
@@ -1713,38 +1713,23 @@
   <data name="Audit_Detail_value" xml:space="preserve"><value>Value opened</value></data>
   <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Leaving date</value></data>
   <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Retention term (months)</value></data>
-  <data name="Staff_Account" xml:space="preserve"><value>Account</value></data>
-  <data name="Staff_AccountSearch" xml:space="preserve"><value>Search accounts</value></data>
-  <data name="Staff_AccountSearchLimit" xml:space="preserve"><value>This search does not find locked accounts or accounts that never signed in.</value></data>
   <data name="Staff_Account_NotVisible" xml:space="preserve"><value>You cannot see this account.</value></data>
-  <data name="Staff_Add" xml:space="preserve"><value>New record</value></data>
   <data name="Staff_Back" xml:space="preserve"><value>Back to employees</value></data>
   <data name="Staff_BirthDate" xml:space="preserve"><value>Date of birth</value></data>
   <data name="Staff_Choose" xml:space="preserve"><value>Choose</value></data>
   <data name="Staff_Code" xml:space="preserve"><value>Employee code</value></data>
-  <data name="Staff_ContractExpiry" xml:space="preserve"><value>Contract ends</value></data>
-  <data name="Staff_CreateNew" xml:space="preserve"><value>Create a new record</value></data>
-  <data name="Staff_Create_Anyway" xml:space="preserve"><value>Create a new record anyway</value></data>
-  <data name="Staff_Create_Matches" xml:space="preserve"><value>Records with this name exist. Check before creating another.</value></data>
-  <data name="Staff_Create_MoreMatches" xml:space="preserve"><value>There are more records with this name than shown.</value></data>
-  <data name="Staff_Create_Submit" xml:space="preserve"><value>Create record</value></data>
-  <data name="Staff_Create_Title" xml:space="preserve"><value>New employee record</value></data>
   <data name="Staff_Department" xml:space="preserve"><value>Department</value></data>
   <data name="Staff_EmergencyName" xml:space="preserve"><value>Emergency contact</value></data>
   <data name="Staff_EmergencyPhone" xml:space="preserve"><value>Emergency contact phone</value></data>
   <data name="Staff_EmergencyRelation" xml:space="preserve"><value>Relationship to the contact</value></data>
-  <data name="Staff_Empty" xml:space="preserve"><value>There are no employee records yet.</value></data>
-  <data name="Staff_Error_AccountTaken" xml:space="preserve"><value>This account already has a record.</value></data>
+  <data name="Staff_Empty" xml:space="preserve"><value>There are no employees yet.</value></data>
   <data name="Staff_Error_CodeOrHold" xml:space="preserve"><value>Not saved: this code is taken, or a legal hold lets no stored field be emptied.</value></data>
   <data name="Staff_Error_CodeTaken" xml:space="preserve"><value>This employee code is taken.</value></data>
   <data name="Staff_Error_Hold" xml:space="preserve"><value>A legal hold lets no stored field be emptied.</value></data>
-  <data name="Staff_Error_HoldUnlink" xml:space="preserve"><value>A legal hold does not let the account be unlinked.</value></data>
-  <data name="Staff_Error_LinkGone" xml:space="preserve"><value>The record or the account is no longer there.</value></data>
+  <data name="Staff_Error_HoldUnlink" xml:space="preserve"><value>A legal hold does not let the account be taken off.</value></data>
   <data name="Staff_Error_Name" xml:space="preserve"><value>Enter the name.</value></data>
-  <data name="Staff_Error_RecordTaken" xml:space="preserve"><value>This record is already linked to another account.</value></data>
-  <data name="Staff_Error_SaveGone" xml:space="preserve"><value>The record is no longer there, so nothing was saved.</value></data>
-  <data name="Staff_Error_Stale" xml:space="preserve"><value>Somebody else changed the record. Check the present value beside each field, then save again.</value></data>
-  <data name="Staff_FilterIncomplete" xml:space="preserve"><value>Not every record could be looked up yet, so this filtered list is incomplete.</value></data>
+  <data name="Staff_Error_SaveGone" xml:space="preserve"><value>This person is no longer in the list, so nothing was saved.</value></data>
+  <data name="Staff_Error_Stale" xml:space="preserve"><value>Somebody else changed these details. Check the present value beside each field, then save again.</value></data>
   <data name="Staff_Filter_All" xml:space="preserve"><value>Everybody</value></data>
   <data name="Staff_Filter_AnyContract" xml:space="preserve"><value>Any contract</value></data>
   <data name="Staff_Filter_Contract" xml:space="preserve"><value>Contract end</value></data>
@@ -1752,21 +1737,13 @@
   <data name="Staff_Filter_Contract60" xml:space="preserve"><value>Ended or ending within 60 days</value></data>
   <data name="Staff_Filter_Left" xml:space="preserve"><value>Left</value></data>
   <data name="Staff_Filter_Missing" xml:space="preserve"><value>Something missing</value></data>
-  <data name="Staff_Filter_NoRecord" xml:space="preserve"><value>Without a record</value></data>
   <data name="Staff_Filter_Work" xml:space="preserve"><value>Employment</value></data>
   <data name="Staff_Filter_Working" xml:space="preserve"><value>Works here</value></data>
   <data name="Staff_Gender" xml:space="preserve"><value>Gender</value></data>
   <data name="Staff_Gender_Female" xml:space="preserve"><value>Female</value></data>
   <data name="Staff_Gender_Male" xml:space="preserve"><value>Male</value></data>
-  <data name="Staff_HasAccount" xml:space="preserve"><value>Already has an account</value></data>
-  <data name="Staff_HasRecord" xml:space="preserve"><value>Already has a record</value></data>
   <data name="Staff_Leave" xml:space="preserve"><value>Unsaved changes will be lost. Leave this page?</value></data>
-  <data name="Staff_Link" xml:space="preserve"><value>Link</value></data>
-  <data name="Staff_LinkAccount" xml:space="preserve"><value>Link an account</value></data>
-  <data name="Staff_LinkAgain" xml:space="preserve"><value>Try linking again</value></data>
-  <data name="Staff_LinkExisting" xml:space="preserve"><value>Link to an existing record</value></data>
-  <data name="Staff_LinkRefused" xml:space="preserve"><value>The record was created, but the account could not be linked.</value></data>
-  <data name="Staff_LookupFailed" xml:space="preserve"><value>The records of some accounts could not be looked up.</value></data>
+  <data name="Staff_LookupFailed" xml:space="preserve"><value>This person's employee details could not be looked up.</value></data>
   <data name="Staff_Manager" xml:space="preserve"><value>Direct manager</value></data>
   <data name="Staff_Manager_Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="Staff_Manager_Pick" xml:space="preserve"><value>Choose a manager</value></data>
@@ -1774,7 +1751,6 @@
   <data name="Staff_Mark_Expiring" xml:space="preserve"><value>expiring</value></data>
   <data name="Staff_Mark_Left" xml:space="preserve"><value>left</value></data>
   <data name="Staff_Mark_Missing" xml:space="preserve"><value>incomplete</value></data>
-  <data name="Staff_Mark_NoAccount" xml:space="preserve"><value>no account</value></data>
   <data name="Staff_Marks" xml:space="preserve"><value>Attention</value></data>
   <data name="Staff_MissingData" xml:space="preserve"><value>Still missing:</value></data>
   <data name="Staff_Missing_Contract" xml:space="preserve"><value>Employment contract</value></data>
@@ -1783,35 +1759,29 @@
   <data name="Staff_Missing_SocialInsurance" xml:space="preserve"><value>Social insurance</value></data>
   <data name="Staff_Name" xml:space="preserve"><value>Full name</value></data>
   <data name="Staff_Nationality" xml:space="preserve"><value>Nationality</value></data>
-  <data name="Staff_NoAccount" xml:space="preserve"><value>This record has no account.</value></data>
   <data name="Staff_NoMatch" xml:space="preserve"><value>Nothing matches.</value></data>
-  <data name="Staff_NoRecord" xml:space="preserve"><value>No record</value></data>
   <data name="Staff_NotEntered" xml:space="preserve"><value>Not entered</value></data>
-  <data name="Staff_NotFound" xml:space="preserve"><value>Record not found.</value></data>
-  <data name="Staff_NowAvailable" xml:space="preserve"><value>Employee records are available. Load the page again to open them.</value></data>
-  <data name="Staff_OpenRecord" xml:space="preserve"><value>Open record</value></data>
+  <data name="Staff_NotFound" xml:space="preserve"><value>This person was not found.</value></data>
+  <data name="Staff_NowAvailable" xml:space="preserve"><value>The full employee list is available. Load the page again to open it.</value></data>
   <data name="Staff_Phone" xml:space="preserve"><value>Phone</value></data>
   <data name="Staff_Position" xml:space="preserve"><value>Position</value></data>
   <data name="Staff_Present" xml:space="preserve"><value>Now stored:</value></data>
   <data name="Staff_Qualification" xml:space="preserve"><value>Qualification</value></data>
-  <data name="Staff_Record" xml:space="preserve"><value>Record</value></data>
+  <data name="Staff_Record" xml:space="preserve"><value>Employee</value></data>
   <data name="Staff_ReloadPage" xml:space="preserve"><value>Load again</value></data>
   <data name="Staff_Residence" xml:space="preserve"><value>Residence</value></data>
   <data name="Staff_RoleNeedsOwner" xml:space="preserve"><value>Only an owner of the organization can save a role that opens employee records.</value></data>
   <data name="Staff_Save" xml:space="preserve"><value>Save</value></data>
-  <data name="Staff_Search" xml:space="preserve"><value>Search by name or code</value></data>
+  <data name="Staff_Search" xml:space="preserve"><value>Search by name, code, position or email</value></data>
   <data name="Staff_SkillGrade" xml:space="preserve"><value>Skill grade</value></data>
   <data name="Staff_StartDate" xml:space="preserve"><value>Start date</value></data>
-  <data name="Staff_Tab_Accounts" xml:space="preserve"><value>Accounts</value></data>
-  <data name="Staff_Tab_Employees" xml:space="preserve"><value>Employees</value></data>
   <data name="Staff_Tab_Personal" xml:space="preserve"><value>Personal</value></data>
   <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Sign-in and devices</value></data>
   <data name="Staff_Tab_Work" xml:space="preserve"><value>Work</value></data>
-  <data name="Staff_Unlink" xml:space="preserve"><value>Unlink</value></data>
-  <data name="Staff_Unlink_Body" xml:space="preserve"><value>Unlink the account from this record? The record and the account both stay.</value></data>
-  <data name="Staff_Views" xml:space="preserve"><value>Choose a list</value></data>
-  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>An employment record, if any, is not deleted with the account: the link is cut, and the phone number and emergency contact are removed once a leaving date is entered.</value></data>
-  <data name="Dsr_Export_Staff" xml:space="preserve"><value>An employment record, if any, is not in the file; the organization shows it on request.</value></data>
+  <data name="Staff_Unlink" xml:space="preserve"><value>This account is not this person's</value></data>
+  <data name="Staff_Unlink_Body" xml:space="preserve"><value>Take this account off this person? Both stay, as two separate entries.</value></data>
+  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>Employment details, if any, are not deleted with the account. The phone number, contact e-mail and emergency contact are removed once the person has left.</value></data>
+  <data name="Dsr_Export_Staff" xml:space="preserve"><value>Employment details, if any, are not in the file; the organization shows them on request.</value></data>
   <data name="Pipelines_New" xml:space="preserve"><value>New pipeline</value></data>
   <data name="Pipelines_Edit" xml:space="preserve"><value>Edit pipeline</value></data>
   <data name="Pipelines_Name" xml:space="preserve"><value>Pipeline name</value></data>
@@ -1871,16 +1841,16 @@
   <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>
   <data name="Toast_PipelineArchived" xml:space="preserve"><value>Pipeline archived</value></data>
   <data name="Toast_PipelineRestored" xml:space="preserve"><value>Pipeline restored</value></data>
-  <data name="Audit_Name_90" xml:space="preserve"><value>Staff file added</value></data>
-  <data name="Audit_Sentence_90" xml:space="preserve"><value>added a file to a staff record</value></data>
-  <data name="Audit_Name_91" xml:space="preserve"><value>Staff file opened</value></data>
-  <data name="Audit_Sentence_91" xml:space="preserve"><value>opened a file of a staff record</value></data>
-  <data name="Audit_Name_92" xml:space="preserve"><value>Staff file downloaded</value></data>
-  <data name="Audit_Sentence_92" xml:space="preserve"><value>downloaded a file of a staff record</value></data>
-  <data name="Audit_Name_93" xml:space="preserve"><value>Staff file changed</value></data>
-  <data name="Audit_Sentence_93" xml:space="preserve"><value>changed the details of a file of a staff record</value></data>
-  <data name="Audit_Name_94" xml:space="preserve"><value>Staff file deleted</value></data>
-  <data name="Audit_Sentence_94" xml:space="preserve"><value>deleted a file of a staff record</value></data>
+  <data name="Audit_Name_90" xml:space="preserve"><value>Employee file added</value></data>
+  <data name="Audit_Sentence_90" xml:space="preserve"><value>added a file of an employee</value></data>
+  <data name="Audit_Name_91" xml:space="preserve"><value>Employee file opened</value></data>
+  <data name="Audit_Sentence_91" xml:space="preserve"><value>opened a file of an employee</value></data>
+  <data name="Audit_Name_92" xml:space="preserve"><value>Employee file downloaded</value></data>
+  <data name="Audit_Sentence_92" xml:space="preserve"><value>downloaded a file of an employee</value></data>
+  <data name="Audit_Name_93" xml:space="preserve"><value>Employee file changed</value></data>
+  <data name="Audit_Sentence_93" xml:space="preserve"><value>changed the details of a file of an employee</value></data>
+  <data name="Audit_Name_94" xml:space="preserve"><value>Employee file deleted</value></data>
+  <data name="Audit_Sentence_94" xml:space="preserve"><value>deleted a file of an employee</value></data>
   <data name="Audit_Detail_fileId" xml:space="preserve"><value>File ID</value></data>
   <data name="Audit_Detail_fileKind" xml:space="preserve"><value>File kind</value></data>
   <data name="Audit_Detail_filesContract" xml:space="preserve"><value>Files deleted with it: contract</value></data>
@@ -1900,4 +1870,50 @@
   <data name="Audit_Detail_filesOther" xml:space="preserve"><value>Files deleted with it: other</value></data>
   <data name="Audit_FileKind_8" xml:space="preserve"><value>Other</value></data>
   <data name="Storage_Purpose_StaffRecordFile" xml:space="preserve"><value>Staff records</value></data>
+  <data name="Dsr_Erase_Effect_Stays" xml:space="preserve"><value>The person stays in the employee list as somebody who does not sign in.</value></data>
+  <data name="People_SignIn" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="People_SignIn_All" xml:space="preserve"><value>Everybody</value></data>
+  <data name="People_NoSignIn" xml:space="preserve"><value>Does not sign in</value></data>
+  <data name="People_Work" xml:space="preserve"><value>Work</value></data>
+  <data name="People_ContractEnds" xml:space="preserve"><value>Contract until {0}</value></data>
+  <data name="People_LimitedLocked" xml:space="preserve"><value>Locked accounts without employee details are not listed.</value></data>
+  <data name="People_LimitedEmail" xml:space="preserve"><value>Only people with employee details are shown, and the e-mail is the contact e-mail only.</value></data>
+  <data name="Person_PasswordHelp" xml:space="preserve"><value>Leave empty if this person does not sign in to Nx. The e-mail is then only for contact.</value></data>
+  <data name="Person_SignInLater" xml:space="preserve"><value>An administrator can add a sign-in later.</value></data>
+  <data name="Person_Matches" xml:space="preserve"><value>Somebody of this name is there already. Check before adding.</value></data>
+  <data name="Person_MoreMatches" xml:space="preserve"><value>There are more people of this name than shown.</value></data>
+  <data name="Person_LeftOn" xml:space="preserve"><value>left on {0}</value></data>
+  <data name="Person_GiveSignIn" xml:space="preserve"><value>Give a sign-in</value></data>
+  <data name="Person_Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Person_AddWithSignIn" xml:space="preserve"><value>Add and give a sign-in</value></data>
+  <data name="Person_AddWithoutSignIn" xml:space="preserve"><value>Add without a sign-in</value></data>
+  <data name="Person_NotSigningIn" xml:space="preserve"><value>This person does not sign in</value></data>
+  <data name="Person_AppName" xml:space="preserve"><value>Name in the application</value></data>
+  <data name="Person_SignInEmail" xml:space="preserve"><value>Sign-in e-mail</value></data>
+  <data name="Person_ContactEmail" xml:space="preserve"><value>Contact e-mail</value></data>
+  <data name="Person_EmailDiffers" xml:space="preserve"><value>The sign-in e-mail is different: {0}</value></data>
+  <data name="Person_EmailFromAccount" xml:space="preserve"><value>The sign-in e-mail is used for contact: {0}</value></data>
+  <data name="Person_LeftQuestion" xml:space="preserve"><value>This person left on {0}. Give a sign-in anyway?</value></data>
+  <data name="Person_FirstPasswordCounts" xml:space="preserve"><value>The account was made by an earlier send: the password typed first counts. It can be reset.</value></data>
+  <data name="Toast_PersonAdded" xml:space="preserve"><value>Employee added.</value></data>
+  <data name="Person_Error_BlankPassword" xml:space="preserve"><value>A password cannot be blanks only.</value></data>
+  <data name="Person_Error_NoPassword" xml:space="preserve"><value>Type a password.</value></data>
+  <data name="Person_Error_PasswordAgain" xml:space="preserve"><value>Type the password again, or press "Does not sign in".</value></data>
+  <data name="Person_Error_EmailNeeded" xml:space="preserve"><value>Somebody who signs in needs an e-mail.</value></data>
+  <data name="Person_Error_Email" xml:space="preserve"><value>This is not an e-mail address.</value></data>
+  <data name="Person_Error_NameLong" xml:space="preserve"><value>A name in the application has at most 80 characters.</value></data>
+  <data name="Person_Error_EmailTaken" xml:space="preserve"><value>This e-mail is taken.</value></data>
+  <data name="Person_Error_MaybeAdded" xml:space="preserve"><value>The earlier send may have added this person. Look in the list before adding again.</value></data>
+  <data name="Person_Error_NeedsAdmin" xml:space="preserve"><value>An administrator has to do this.</value></data>
+  <data name="Merge_Title" xml:space="preserve"><value>Merge with another person…</value></data>
+  <data name="Merge_Question" xml:space="preserve"><value>Are these two entries the same person?</value></data>
+  <data name="Merge_SignsIn" xml:space="preserve"><value>Signs in</value></data>
+  <data name="Merge_Irreversible" xml:space="preserve"><value>One entry goes away, and this cannot be undone.</value></data>
+  <data name="Merge_Back" xml:space="preserve"><value>Choose again</value></data>
+  <data name="Merge_Confirm" xml:space="preserve"><value>Merge</value></data>
+  <data name="Merge_Error_TwoAccounts" xml:space="preserve"><value>Both have an account, so they cannot be merged.</value></data>
+  <data name="Merge_Error_BothDetails" xml:space="preserve"><value>Both have details, so they cannot be merged.</value></data>
+  <data name="Merge_Error_BothDetailsDelete" xml:space="preserve"><value>Both have details. Delete one of them first, then merge.</value></data>
+  <data name="Merge_Error_Conflict" xml:space="preserve"><value>Not merged: there is a legal hold, or the entry that would go is somebody's direct manager.</value></data>
+  <data name="Merge_Error_Stale" xml:space="preserve"><value>Somebody changed one of the two. Choose again.</value></data>
 </root>
