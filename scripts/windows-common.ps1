@@ -87,9 +87,10 @@ function Save-ClientPicture {
 }
 
 # Starts the published app and requires, after 15 seconds, a window of a process of the given bitness. With -Picture
-# the inside of the window must be a drawn interface, not one nearly one-coloured area.
+# the inside of the window must be a drawn interface, not one nearly one-coloured area. With -PictureOptional a picture
+# that fails that, or cannot be taken, is reported as a warning instead.
 function Test-AppStart {
-    param([string]$Exe, [bool]$Wow64, [string[]]$Arguments = @(), [string]$Picture = '')
+    param([string]$Exe, [bool]$Wow64, [string[]]$Arguments = @(), [string]$Picture = '', [switch]$PictureOptional)
     $start = @{ FilePath = $Exe; PassThru = $true }
     if ($Arguments.Count -gt 0) { $start.ArgumentList = $Arguments }
     $run = Start-Process @start
@@ -100,9 +101,14 @@ function Test-AppStart {
         Assert-That ((Test-Wow64 $run) -eq $Wow64) "$Exe runs as a $(if ($Wow64) { '32' } else { '64' })-bit process"
         Write-Host ('private bytes of {0} {1}: {2:N0} MB' -f (Split-Path $Exe -Leaf), "$Arguments", ($run.PrivateMemorySize64 / 1MB))
         if ($Picture) {
-            $drawn = Save-ClientPicture $run.MainWindowHandle $Picture
-            Write-Host ('picture {0}: {1} colours, the most common on {2:P0}' -f (Split-Path $Picture -Leaf), $drawn.Colours, $drawn.Common)
-            Assert-That ($drawn.Colours -ge 50 -and $drawn.Common -lt 0.98) 'the window shows a drawn interface'
+            try {
+                $drawn = Save-ClientPicture $run.MainWindowHandle $Picture
+                Write-Host ('picture {0}: {1} colours, the most common on {2:P0}' -f (Split-Path $Picture -Leaf), $drawn.Colours, $drawn.Common)
+                Assert-That ($drawn.Colours -ge 50 -and $drawn.Common -lt 0.98) 'the window shows a drawn interface'
+            } catch {
+                if (-not $PictureOptional) { throw }
+                Write-Host "::warning::picture $(Split-Path $Picture -Leaf) is not required and failed: $_"
+            }
         }
     } finally {
         if (-not $run.HasExited) {

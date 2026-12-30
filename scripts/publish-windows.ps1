@@ -45,6 +45,11 @@ if ($Pictures) {
     $null = New-Item -ItemType Directory -Path $Pictures -Force
     Test-AppStart (Join-Path $app "$name.exe") $wow64 -Picture (Join-Path $Pictures "app-$Arch-first.png")
     Test-AppStart (Join-Path $app "$name.exe") $wow64 -Arguments '--showcase' -Picture (Join-Path $Pictures "app-$Arch-showcase.png")
+    # Both ways a Windows 10 computer draws. The build says which way the starts above took by themselves.
+    Write-Host "Windows build of this computer: $([Environment]::OSVersion.Version.Build)"
+    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Arguments '--showcase', '--drawing=software' -Picture (Join-Path $Pictures "app-$Arch-software.png")
+    # Redirection needs the graphics card, which a runner may not have.
+    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Arguments '--showcase', '--drawing=redirection' -Picture (Join-Path $Pictures "app-$Arch-redirection.png") -PictureOptional
 }
 
 Assert-That (Test-Path (Join-Path $setup "$name-Install.exe")) "the $Arch installer is one file to sign and pack"
