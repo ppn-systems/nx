@@ -27,7 +27,7 @@
 
 @if (ReadsStaff)
 {
-    <PeopleList People="_people" Accounts="_screen" RowActions="RowActions" OnSelected="StateHasChanged" />
+    <PeopleList People="_people" Retention="_retention" Accounts="_screen" RowActions="RowActions" OnSelected="StateHasChanged" />
 }
 else
 {
@@ -159,6 +159,7 @@ else
 @code {
     private MembersScreen _screen = default!;
     private PeopleListScreen _people = default!;
+    private StaffRetention _retention = default!;
     private PersonAddForm _add = default!;
     private bool _reads;
     private bool _administers;
@@ -178,6 +179,7 @@ else
         if (ReadsStaff)
         {
             await _people.LoadAsync();
+            await _retention.LoadAsync();
         }
 
         if (NeedsAccounts)
@@ -198,8 +200,10 @@ else
     protected override async Task OnInitializedAsync()
     {
         _people = new PeopleListScreen(() => Session.StaffRecords, Session.Can, Clock);
+        _retention = new StaffRetention(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin);
         _add = new PersonAddForm(() => Session.StaffRecords, () => Session.Members, Session.Can, () => Session.IsOrganizationAdmin);
         _people.Changed += OnPeopleChanged;
+        _retention.Changed += OnRunChanged;
         CreateScreen();
         _reads = ReadsStaff;
         _administers = AdminRights.ListsAccounts(Session.Can);
@@ -251,7 +255,7 @@ else
 
     protected override string BusyKey => "members";
 
-    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _add.IsOpen;
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _add.IsOpen || _retention.IsOpen;
 
     private Task ConfirmBulkAsync() => _screen.Bulk.ConfirmAsync();
 
@@ -279,6 +283,7 @@ else
         }
 
         _add.FollowRights();
+        _retention.FollowRights();
         bool changed = reads != _reads || administers != _administers;
         bool lost = _reads && !reads;
         _reads = reads;
@@ -292,6 +297,7 @@ else
         if (lost)
         {
             _people.Clear();
+            _retention.Clear();
         }
 
         ShowOnlyPeopleRows();
@@ -407,6 +413,8 @@ else
             Nav.LocationChanged -= OnLocationChanged;
             Session.Changed -= OnAccessChanged;
             _people.Changed -= OnPeopleChanged;
+            _retention.Changed -= OnRunChanged;
+            _retention.Clear();
             _people.Clear();
             _add.Close();
             _screen.Changed -= OnRunChanged;

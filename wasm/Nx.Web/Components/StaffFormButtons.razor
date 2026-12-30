@@ -1,0 +1,14 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Screen.ActionErrorKey is not null)
+{
+    <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+}
+<div class="cluster">
+    <button id="staff-save" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+    <button id="staff-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+}

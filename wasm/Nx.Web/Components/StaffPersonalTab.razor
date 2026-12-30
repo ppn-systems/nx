@@ -97,6 +97,8 @@ else if (Screen.Record?.Personal is { } personal)
     </section>
 }
 
+<StaffPapersSection Screen="Screen" />
+
 @code {
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 

@@ -19,7 +19,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// One staff record and the form of the section being changed, in memory only. A save names the version the form stands on;
 /// when the record changed in between, what was typed is never lost.
 /// </summary>
-public sealed class StaffRecordScreen
+public sealed partial class StaffRecordScreen
 {
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
@@ -90,7 +90,11 @@ public sealed class StaffRecordScreen
     public bool FirstPasswordCounts { get; private set; }
 
     /// <summary>Gets a value indicating whether a form is open.</summary>
-    public bool IsEditing => this.Personal is not null || this.Work is not null || this.SignIn is not null;
+    public bool IsEditing => this.Personal is not null || this.Work is not null || this.SignIn is not null
+        || this.Papers is not null || this.PayInsurance is not null || this.Leaving is not null || this.Row is not null;
+
+    /// <summary>Gets a value indicating whether a question about deleting waits for an answer.</summary>
+    public bool IsAsking => this.RowDeletion is not null || this.IsConfirmingDelete;
 
     /// <summary>Gets a value indicating whether a sign-in may be given: a record without an account, and both rights.</summary>
     public bool CanGiveSignIn => this.CanManage && _can(AdminPermissions.MemberCreate) && _isAdmin()
@@ -140,13 +144,20 @@ public sealed class StaffRecordScreen
                     if (record.AccountMemberId == Guid.Empty)
                     {
                         this.AccountEmail = string.Empty;
+                        this.AccountLocked = null;
+                    }
+
+                    // An opened value belongs to what was there when it was asked for.
+                    if (record.Protection != StaffProtectionState.Available || (_revealed is { } shown && shown.Version != record.Version))
+                    {
+                        this.Hide();
                     }
                 }
                 else if (status == OpStatus.NotFound)
                 {
                     this.Record = null;
-                    this.Personal = null;
-                    this.Work = null;
+                    this.Cancel();
+                    this.Hide();
                     this.State = StaffRecordState.NotFound;
                 }
                 else
@@ -164,6 +175,11 @@ public sealed class StaffRecordScreen
         if (generation == _generation && this.Record is { } shown && shown.AccountMemberId != Guid.Empty)
         {
             await this.LoadAccountEmailAsync(client, recordId, generation, ct).ConfigureAwait(false);
+        }
+
+        if (generation == _generation)
+        {
+            await this.LoadRetentionAsync(ct).ConfigureAwait(false);
         }
     }
 
@@ -221,6 +237,7 @@ public sealed class StaffRecordScreen
                     PersonRow person = page.People[0];
                     this.Record = WithoutRecord(person, page.Protection);
                     this.AccountEmail = person.AccountEmail;
+                    this.AccountLocked = Locked(person);
                     this.State = StaffRecordState.Ready;
                 }
             },
@@ -286,9 +303,10 @@ public sealed class StaffRecordScreen
     {
         if (this.CanGiveSignIn && this.Record is { } record)
         {
-            this.Cancel();
+            this.Open();
             this.FirstPasswordCounts = false;
             this.SignIn = new SignInForm { Name = record.Personal.Name, Email = record.Personal.Email };
+            this.Changed?.Invoke();
         }
     }
 
@@ -388,9 +406,27 @@ public sealed class StaffRecordScreen
         }
     }
 
-    /// <summary>Follows the rights: a password that may not be used any more goes.</summary>
+    /// <summary>
+    /// Follows the rights: an opened value goes without the right to open it, everything typed without the right to
+    /// change, and a password that may not be used any more.
+    /// </summary>
     public void FollowRights()
     {
+        if (!this.CanReveal)
+        {
+            this.Hide();
+        }
+
+        if (!this.CanManage && (this.IsEditing || this.IsAsking) && this.SignIn is null)
+        {
+            this.Cancel();
+        }
+
+        if (!this.CanDelete)
+        {
+            this.IsConfirmingDelete = false;
+        }
+
         if (this.SignIn is { } form && !this.CanGiveSignIn && form.Password.Length > 0)
         {
             form.Password = string.Empty;
@@ -403,8 +439,9 @@ public sealed class StaffRecordScreen
     {
         if (this.CanManage && this.Record is { } record)
         {
-            this.Cancel();
+            this.Open();
             this.Personal = new StaffSectionForm<StaffPersonal>(record.Personal, record.Version);
+            this.Changed?.Invoke();
         }
     }
 
@@ -413,13 +450,20 @@ public sealed class StaffRecordScreen
     {
         if (this.CanManage && this.Record is { } record)
         {
-            this.Cancel();
+            this.Open();
             this.Work = new StaffSectionForm<StaffWork>(record.Work, record.Version);
+            this.Changed?.Invoke();
         }
     }
 
-    /// <summary>Closes the form.</summary>
+    /// <summary>Closes the form or the question.</summary>
     public void Cancel()
+    {
+        this.Close();
+        this.Changed?.Invoke();
+    }
+
+    private void Close()
     {
         this.Personal = null;
         this.Work = null;
@@ -429,12 +473,33 @@ public sealed class StaffRecordScreen
         }
 
         this.SignIn = null;
+        this.Papers = null;
+        this.IdNumber?.Empty();
+        this.IdNumber = null;
+        this.PayInsurance = null;
+        this.TaxCode?.Empty();
+        this.TaxCode = null;
+        this.AccountNumber?.Empty();
+        this.AccountNumber = null;
+        this.Leaving = null;
+        (this.Row as StaffPayForm)?.Salary.Empty();
+        this.Row = null;
+        this.RowDeletion = null;
+        this.IsConfirmingDelete = false;
         _manager = null;
         this.ActionErrorKey = null;
         this.CloseManagers();
     }
 
-    /// <summary>Saves the open form.</summary>
+    // Whatever opens takes the place of what was open, and an opened value goes.
+    private void Open()
+    {
+        this.Close();
+        this.Hide();
+        this.OffersEmptyContacts = false;
+    }
+
+    /// <summary>Saves the open form of a section.</summary>
     public Task SaveAsync(CancellationToken ct = default)
     {
         if (this.Personal is { } personal)
@@ -452,24 +517,22 @@ public sealed class StaffRecordScreen
                 return Task.CompletedTask;
             }
 
-            return this.SaveAsync(
+            StaffPersonal typed = Clean(personal.Draft);
+            return this.SaveSectionAsync(
                 personal,
                 static r => r.Personal,
                 Clean,
-                static (client, id, version, value, token) => client.SavePersonalAsync(id, version, value, token),
+                typed,
+                repeats: true,
+                (client, id, version, token) => client.SavePersonalAsync(id, version, typed, token),
                 RefusalOfPersonal,
                 ct);
         }
 
-        return this.Work is { } work
-            ? this.SaveAsync(
-                work,
-                static r => r.Work,
-                Clean,
-                static (client, id, version, value, token) => client.SaveWorkAsync(id, version, value, token),
-                RefusalOfWork,
-                ct)
-            : Task.CompletedTask;
+        return this.Work is { } work ? this.SaveWorkAsync(work, ct)
+            : this.Papers is not null ? this.SavePapersAsync(ct)
+            : this.PayInsurance is not null ? this.SavePayInsuranceAsync(ct)
+            : this.SaveLeavingAsync(ct);
     }
 
     /// <summary>Asks before unlinking.</summary>
@@ -560,12 +623,16 @@ public sealed class StaffRecordScreen
     /// <summary>Drops everything from memory; an answer on its way brings nothing back.</summary>
     public void Forget()
     {
+        this.Hide();
         _generation++;
         _ = _loads.Begin();
         this.RecordId = Guid.Empty;
         this.AccountId = Guid.Empty;
         this.Redirect = Guid.Empty;
         this.AccountEmail = string.Empty;
+        this.AccountLocked = null;
+        this.RetentionMonths = null;
+        this.OffersEmptyContacts = false;
         this.FirstPasswordCounts = false;
         _newRecordId = Guid.Empty;
         this.Record = null;
@@ -573,14 +640,30 @@ public sealed class StaffRecordScreen
         this.ErrorKey = null;
         this.IsBusy = false;
         this.IsConfirmingUnlink = false;
-        this.Cancel();
+        this.Close();
     }
 
-    private async Task SaveAsync<T>(
+    // The manager's record is made as part of saving the work section, before it is sent.
+    private Task<bool> SaveWorkAsync(StaffSectionForm<StaffWork> work, CancellationToken ct)
+        => this.SaveSectionAsync(
+            work,
+            static r => r.Work,
+            Clean,
+            typed: null,
+            repeats: true,
+            (client, id, version, token) => client.SaveWorkAsync(id, version, Clean(work.Draft), token),
+            RefusalOfWork,
+            ct);
+
+    // Saves one section on the version its form stands on. A save that sets or clears a protected value, or removes
+    // what is stored, does not repeat: the portal cannot see whether the value changed meanwhile.
+    private async Task<bool> SaveSectionAsync<T>(
         StaffSectionForm<T> form,
         Func<StaffRecordSnapshot, T> section,
         Func<T, T> clean,
-        Func<IStaffRecordSocketClient, Guid, long, T, CancellationToken, Task<OpStatus>> send,
+        T? typed,
+        bool repeats,
+        Func<IStaffRecordSocketClient, Guid, long, CancellationToken, Task<OpStatus>> send,
         Func<OpStatus, T, T, string> refusal,
         CancellationToken ct)
         where T : class
@@ -588,7 +671,7 @@ public sealed class StaffRecordScreen
         IStaffRecordSocketClient? client = _client();
         if (client is null || this.IsBusy || !this.CanManage || this.Record is not { } record)
         {
-            return;
+            return false;
         }
 
         int generation = _generation;
@@ -600,48 +683,26 @@ public sealed class StaffRecordScreen
         {
             if (form is StaffSectionForm<StaffWork> work && !await this.EnsureManagerAsync(client, work, generation, ct).ConfigureAwait(false))
             {
-                return;
+                return false;
             }
 
-            T typed = clean(form.Draft);
+            // The work section is read after the manager has a record.
+            typed ??= clean(form.Draft);
             OpStatus status;
             if (id != Guid.Empty)
             {
-                status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+                status = await send(client, id, form.Version, ct).ConfigureAwait(false);
             }
             else
             {
-                // The first save of an account without a record makes one; looking and cancelling never do.
-                if (_newRecordId == Guid.Empty)
+                if (await this.EnsureShownAsync(client, record, generation, ct).ConfigureAwait(false) is not { } present)
                 {
-                    _newRecordId = Guid.CreateVersion7();
+                    return false;
                 }
 
-                (OpStatus ensured, Guid made) = await client.EnsureRecordAsync(record.AccountMemberId, _newRecordId, ct).ConfigureAwait(false);
-                if (generation != _generation)
-                {
-                    return;
-                }
-
-                (OpStatus read, StaffRecordSnapshot? present) = ensured == OpStatus.Ok
-                    ? await client.GetAsync(made, ct).ConfigureAwait(false)
-                    : (ensured, null);
-                if (generation != _generation)
-                {
-                    return;
-                }
-
-                if (read != OpStatus.Ok || present is null)
-                {
-                    this.ActionErrorKey = ScreenErrors.ForStatus(read == OpStatus.Ok ? OpStatus.Fault : read);
-                    return;
-                }
-
-                id = made;
-                this.RecordId = made;
-                this.Record = present;
+                id = present.RecordId;
                 T there = clean(section(present));
-                if (there.Equals(typed))
+                if (repeats && there.Equals(typed))
                 {
                     status = OpStatus.Ok;
                 }
@@ -649,7 +710,7 @@ public sealed class StaffRecordScreen
                 {
                     form.Opened = section(present);
                     form.Version = present.Version;
-                    status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+                    status = await send(client, id, form.Version, ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -658,7 +719,7 @@ public sealed class StaffRecordScreen
                     form.Opened = section(present);
                     form.Version = present.Version;
                     this.ActionErrorKey = "Staff_Error_Stale";
-                    return;
+                    return false;
                 }
             }
 
@@ -667,7 +728,7 @@ public sealed class StaffRecordScreen
                 (OpStatus read, StaffRecordSnapshot? present) = await client.GetAsync(id, ct).ConfigureAwait(false);
                 if (generation != _generation)
                 {
-                    return;
+                    return false;
                 }
 
                 if (read != OpStatus.Ok || present is null)
@@ -678,16 +739,16 @@ public sealed class StaffRecordScreen
 
                 this.Record = present;
                 T stored = clean(section(present));
-                if (stored.Equals(typed))
+                if (repeats && stored.Equals(typed))
                 {
                     // It is there: the answer of an earlier save was lost.
                     status = OpStatus.Ok;
                 }
-                else if (attempt == 0 && stored.Equals(clean(form.Opened)))
+                else if (repeats && attempt == 0 && stored.Equals(clean(form.Opened)))
                 {
                     // Another part of the record changed: once more, on the new version.
                     form.Version = present.Version;
-                    status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+                    status = await send(client, id, form.Version, ct).ConfigureAwait(false);
                 }
                 else
                 {
@@ -700,17 +761,18 @@ public sealed class StaffRecordScreen
 
             if (generation != _generation)
             {
-                return;
+                return false;
             }
 
             if (status != OpStatus.Ok)
             {
                 this.ActionErrorKey = refusal(status, clean(form.Opened), typed);
-                return;
+                return false;
             }
 
             this.Cancel();
             await this.LoadAsync(id, ct).ConfigureAwait(false);
+            return generation == _generation;
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
@@ -718,6 +780,8 @@ public sealed class StaffRecordScreen
             {
                 this.ActionErrorKey = ScreenErrors.ForException(ex);
             }
+
+            return false;
         }
         finally
         {
@@ -727,6 +791,43 @@ public sealed class StaffRecordScreen
                 this.Changed?.Invoke();
             }
         }
+    }
+
+    // The first save of an account without a record makes one; looking and cancelling never do.
+    private async Task<StaffRecordSnapshot?> EnsureShownAsync(
+        IStaffRecordSocketClient client,
+        StaffRecordSnapshot record,
+        int generation,
+        CancellationToken ct)
+    {
+        if (_newRecordId == Guid.Empty)
+        {
+            _newRecordId = Guid.CreateVersion7();
+        }
+
+        (OpStatus ensured, Guid made) = await client.EnsureRecordAsync(record.AccountMemberId, _newRecordId, ct).ConfigureAwait(false);
+        if (generation != _generation)
+        {
+            return null;
+        }
+
+        (OpStatus read, StaffRecordSnapshot? present) = ensured == OpStatus.Ok
+            ? await client.GetAsync(made, ct).ConfigureAwait(false)
+            : (ensured, null);
+        if (generation != _generation)
+        {
+            return null;
+        }
+
+        if (read != OpStatus.Ok || present is null)
+        {
+            this.ActionErrorKey = ScreenErrors.ForStatus(read == OpStatus.Ok ? OpStatus.Fault : read);
+            return null;
+        }
+
+        this.RecordId = made;
+        this.Record = present;
+        return present;
     }
 
     // The manager picked from somebody without a record gets one now, as part of saving the form.
@@ -766,6 +867,7 @@ public sealed class StaffRecordScreen
             if (generation == _generation && status == OpStatus.Ok && page is { People.Count: > 0 })
             {
                 this.AccountEmail = page.People[0].AccountEmail;
+                this.AccountLocked = Locked(page.People[0]);
                 this.Changed?.Invoke();
             }
         }
@@ -774,6 +876,9 @@ public sealed class StaffRecordScreen
             // The record is shown; only the note about the second e-mail is left out.
         }
     }
+
+    // The server says whether an account is locked to a caller of the administrative list only.
+    private static bool? Locked(PersonRow row) => row.Account is { } account ? account.Status == MemberStatus.Disabled : null;
 
     // An account without a record, shown as a record with nothing filled in.
     private static StaffRecordSnapshot WithoutRecord(PersonRow person, StaffProtectionState protection)

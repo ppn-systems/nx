@@ -1,0 +1,96 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@if (Screen.Record is { } record)
+{
+    @if (Screen.Papers is { } form)
+    {
+        <form id="staff-papers-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["Staff_Papers"]</h2>
+            <StaffProtectionNote State="record.Protection" />
+            <div class="field">
+                <label class="field__label" for="sd-kind">@L["Staff_PaperKind"]</label>
+                <select id="sd-kind" value="@form.Draft.Kind" @onchange="e => SetKind(e.Value?.ToString())">
+                    <option value="@StaffPaperKind.NotGiven">@L["Staff_NotEntered"]</option>
+                    <option value="@StaffPaperKind.IdCard">@L["Staff_PaperKind_IdCard"]</option>
+                    <option value="@StaffPaperKind.Passport">@L["Staff_PaperKind_Passport"]</option>
+                </select>
+                <StaffPresent Present="@(form.Present is null ? null : Kind(form.Present.Kind))" Typed="@Kind(form.Draft.Kind)" />
+            </div>
+            @if (record.Protection == StaffProtectionState.Available && Screen.IdNumber is { } number)
+            {
+                <StaffSecretInput Id="sd-number" Label="@L["Staff_IdNumber"]" Secret="number" />
+            }
+            <div class="field">
+                <label class="field__label" for="sd-issued">@L["Staff_IssueDate"]</label>
+                <input id="sd-issued" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.IssueDate)" @onchange="e => Set(d => d with { IssueDate = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.IssueDate))" Typed="@StaffDates.Show(form.Draft.IssueDate)" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="sd-place">@L["Staff_IssuePlace"]</label>
+                <input id="sd-place" type="text" maxlength="@StaffLimits.MaxText" value="@form.Draft.IssuePlace" @oninput="e => Set(d => d with { IssuePlace = e.Value?.ToString() ?? string.Empty })" />
+                <StaffPresent Present="@form.Present?.IssuePlace" Typed="@form.Draft.IssuePlace" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="sd-expiry">@L["Staff_PaperExpiry"]</label>
+                <input id="sd-expiry" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Expiry)" @onchange="e => Set(d => d with { Expiry = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Expiry))" Typed="@StaffDates.Show(form.Draft.Expiry)" />
+            </div>
+            <StaffFormButtons Screen="Screen" />
+        </form>
+    }
+    else
+    {
+        <section id="staff-papers" class="card stack">
+            <h2>@L["Staff_Papers"]</h2>
+            <StaffProtectionNote State="record.Protection" />
+            <dl class="facts">
+                <StaffFact Label="@L["Staff_PaperKind"]" Value="@(record.Papers.Kind == StaffPaperKind.NotGiven ? string.Empty : Kind(record.Papers.Kind))" />
+                <StaffSecretFact Screen="Screen" Field="StaffProtectedField.IdNumber" Label="@L["Staff_IdNumber"]" Entered="record.Papers.HasIdNumber" />
+                <StaffFact Label="@L["Staff_IssueDate"]" Value="@StaffDates.Show(record.Papers.IssueDate)" />
+                <StaffFact Label="@L["Staff_IssuePlace"]" Value="@record.Papers.IssuePlace" />
+                <StaffFact Label="@L["Staff_PaperExpiry"]" Value="@StaffDates.Show(record.Papers.Expiry)" />
+            </dl>
+            @if (Screen.CanReveal)
+            {
+                <p class="field__help">@L["Staff_RevealNote"]</p>
+            }
+            @if (Screen.CanManage)
+            {
+                <div class="cluster">
+                    <button id="staff-papers-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditPapers">@L["Common_Edit"]</button>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private string Kind(StaffPaperKind kind) => kind switch
+    {
+        StaffPaperKind.IdCard => L["Staff_PaperKind_IdCard"].Value,
+        StaffPaperKind.Passport => L["Staff_PaperKind_Passport"].Value,
+        _ => L["Staff_NotEntered"].Value,
+    };
+
+    private void Set(Func<StaffPapers, StaffPapers> change)
+    {
+        if (Screen.Papers is { } form)
+        {
+            form.Draft = change(form.Draft);
+        }
+    }
+
+    private void SetKind(string? value)
+    {
+        if (Enum.TryParse(value, out StaffPaperKind kind))
+        {
+            Set(d => d with { Kind = kind });
+        }
+    }
+
+    private Task SaveAsync() => Screen.SaveAsync();
+}

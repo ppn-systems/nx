@@ -1,0 +1,183 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@if (Screen.Record is { } record)
+{
+    @if (Screen.PayInsurance is { } form)
+    {
+        <form id="staff-insurance-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["Staff_Insurance"]</h2>
+            <StaffProtectionNote State="record.Protection" />
+            <div class="field">
+                <label class="field__label" for="si-social">@L["Staff_SocialInsurance"]</label>
+                <select id="si-social" value="@form.Draft.SocialInsurance" @onchange="e => SetSocial(e.Value?.ToString())">
+                    <option value="@StaffSocialInsurance.NotAnswered">@L["Staff_NotEntered"]</option>
+                    <option value="@StaffSocialInsurance.No">@L["Staff_No"]</option>
+                    <option value="@StaffSocialInsurance.Yes">@L["Staff_Yes"]</option>
+                </select>
+                <StaffPresent Present="@(form.Present is null ? null : Social(form.Present.SocialInsurance))" Typed="@Social(form.Draft.SocialInsurance)" />
+            </div>
+            @if (form.Draft.SocialInsurance == StaffSocialInsurance.Yes)
+            {
+                <div class="field">
+                    <label class="field__label" for="si-since">@L["Staff_SocialInsuranceSince"]</label>
+                    <input id="si-since" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.SocialInsuranceSince)" @onchange="e => Set(d => d with { SocialInsuranceSince = StaffDates.FromInput(e.Value?.ToString()) })" />
+                    <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.SocialInsuranceSince))" Typed="@StaffDates.Show(form.Draft.SocialInsuranceSince)" />
+                </div>
+            }
+            @if (record.Protection == StaffProtectionState.Available && Screen.TaxCode is { } tax)
+            {
+                <StaffSecretInput Id="si-tax" Label="@L["Staff_TaxCode"]" Secret="tax" />
+            }
+            <div class="field">
+                <label class="field__label" for="si-bank">@L["Staff_Bank"]</label>
+                <input id="si-bank" type="text" autocomplete="off" maxlength="@StaffLimits.MaxText" value="@form.Draft.Bank" @oninput="e => Set(d => d with { Bank = e.Value?.ToString() ?? string.Empty })" />
+                <StaffPresent Present="@form.Present?.Bank" Typed="@form.Draft.Bank" />
+            </div>
+            @if (record.Protection == StaffProtectionState.Available && Screen.AccountNumber is { } account)
+            {
+                <StaffSecretInput Id="si-account" Label="@L["Staff_AccountNumber"]" Secret="account" />
+            }
+            <StaffFormButtons Screen="Screen" />
+        </form>
+    }
+    else
+    {
+        <section id="staff-insurance" class="card stack">
+            <h2>@L["Staff_Insurance"]</h2>
+            <StaffProtectionNote State="record.Protection" />
+            <dl class="facts">
+                <StaffFact Label="@L["Staff_SocialInsurance"]" Value="@(record.PayInsurance.SocialInsurance == StaffSocialInsurance.NotAnswered ? string.Empty : Social(record.PayInsurance.SocialInsurance))" />
+                <StaffFact Label="@L["Staff_SocialInsuranceSince"]" Value="@StaffDates.Show(record.PayInsurance.SocialInsuranceSince)" />
+                <StaffSecretFact Screen="Screen" Field="StaffProtectedField.TaxCode" Label="@L["Staff_TaxCode"]" Entered="record.PayInsurance.HasTaxCode" />
+                <StaffFact Label="@L["Staff_Bank"]" Value="@record.PayInsurance.Bank" />
+                <StaffSecretFact Screen="Screen" Field="StaffProtectedField.AccountNumber" Label="@L["Staff_AccountNumber"]" Entered="record.PayInsurance.HasAccountNumber" />
+            </dl>
+            @if (Screen.CanReveal)
+            {
+                <p class="field__help">@L["Staff_RevealNote"]</p>
+            }
+            @if (Screen.CanManage)
+            {
+                <div class="cluster">
+                    <button id="staff-insurance-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditPayInsurance">@L["Common_Edit"]</button>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="card stack">
+        <h2>@L["Staff_PayRows"]</h2>
+        <div class="table-wrap">
+            <table class="grid" id="staff-pay">
+                <thead>
+                    <tr>
+                        <th>@L["Staff_EffectiveDate"]</th>
+                        <th>@L["Staff_Salary"]</th>
+                        <th>@L["Staff_PayGrade"]</th>
+                        @if (Screen.CanManage)
+                        {
+                            <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (StaffPayRow row in record.Pay.OrderByDescending(static r => r.EffectiveDate))
+                    {
+                        <tr @key="row.RowId">
+                            <td class="cell-name">@StaffDates.Show(row.EffectiveDate)</td>
+                            <td class="pay-salary" data-label="@L["Staff_Salary"]">
+                                @if (Opened(row) is { } salary)
+                                {
+                                    @if (salary.Readable)
+                                    {
+                                        <span class="secret-value">@StaffFigures.ShowSalary(salary.Amount)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge--danger">@L["Staff_Salary_Unreadable"]</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>@L[row.HasSalary ? "Staff_Entered" : "Staff_NotEntered"]</span>
+                                }
+                            </td>
+                            <td data-label="@L["Staff_PayGrade"]">@row.PayGrade</td>
+                            @if (Screen.CanManage)
+                            {
+                                <td class="actions">
+                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditPay(row.RowId)">@L["Common_Edit"]</button>
+                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Pay, row.RowId)">@L["Common_Delete"]</button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ListState IsEmpty="record.Pay.Count == 0" EmptyText="@L["Staff_PayRows_Empty"]" />
+        </div>
+        @if (Screen.Revealed?.Field == StaffProtectedField.Salary)
+        {
+            <div class="cluster"><button type="button" class="btn btn--link btn--sm act-hide" @onclick="Screen.Hide">@L["Staff_Hide"]</button></div>
+        }
+        else if (Screen.MayReveal(StaffProtectedField.Salary))
+        {
+            <div class="cluster">
+                <button id="reveal-Salary" type="button" class="@("btn btn--secondary act-reveal" + (Screen.Revealing == StaffProtectedField.Salary ? " is-loading" : string.Empty))"
+                        disabled="@(Screen.Revealing != StaffProtectedField.NotGiven)" aria-busy="@(Screen.Revealing == StaffProtectedField.Salary ? "true" : "false")"
+                        @onclick="() => Screen.RevealAsync(StaffProtectedField.Salary)">@L["Staff_ShowSalaries"]</button>
+            </div>
+            <p class="field__help">@L["Staff_RevealNote"]</p>
+        }
+        @if (Screen.RevealRefused == StaffProtectedField.Salary && Screen.RevealErrorKey is { } error)
+        {
+            <p class="error" role="alert">@L[error]</p>
+        }
+        @if (Screen.CanManage)
+        {
+            @if (Full(record))
+            {
+                <p class="field__help">@L["Staff_Limit_Pay"]</p>
+            }
+            <div class="cluster">
+                <button id="staff-pay-add" type="button" class="btn btn--secondary" disabled="@Full(record)" @onclick="() => Screen.EditPay()">@L["Staff_Pay_Add"]</button>
+            </div>
+        }
+    </section>
+    <StaffRowDialog Screen="Screen" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private static bool Full(StaffRecordSnapshot record) => record.Pay.Count >= StaffLimits.MaxPayRows;
+
+    private StaffSalary? Opened(StaffPayRow row) => Screen.Revealed?.Salaries.FirstOrDefault(s => s.RowId == row.RowId);
+
+    private string Social(StaffSocialInsurance value) => value switch
+    {
+        StaffSocialInsurance.No => L["Staff_No"].Value,
+        StaffSocialInsurance.Yes => L["Staff_Yes"].Value,
+        _ => L["Staff_NotEntered"].Value,
+    };
+
+    private void Set(Func<StaffPayInsurance, StaffPayInsurance> change)
+    {
+        if (Screen.PayInsurance is { } form)
+        {
+            form.Draft = change(form.Draft);
+        }
+    }
+
+    private void SetSocial(string? value)
+    {
+        if (Enum.TryParse(value, out StaffSocialInsurance social))
+        {
+            Set(d => d with { SocialInsurance = social });
+        }
+    }
+
+    private Task SaveAsync() => Screen.SaveAsync();
+}
