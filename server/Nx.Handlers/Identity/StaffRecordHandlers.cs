@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
@@ -76,6 +77,26 @@ public sealed class StaffRecordHandlers
             static (rc, state, ct) => state.Service.GetAsync(rc, state.RecordId, ct),
             static (reply, outcome) => StaffRecordWireMapper.Fill(reply, outcome),
             static (reply, _) => StaffRecordWireMapper.Fill(reply, StaffRecordOutcome.Refused(OpStatus.Unauthorized)));
+    }
+
+    /// <summary>Opcode <c>0x10A4</c>. Names the records of accounts.</summary>
+    [PacketOpcode(IdentityOpCode.FindStaffRecordsByAccount)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(60, 60)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleFindStaffRecordsByAccountAsync(IPacketContext<FindStaffRecordsByAccount> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        Guid[] accounts = context.Packet.AccountMemberIds;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<FindStaffRecordsByAccount, FindStaffRecordsByAccountReply, (IStaffRecordService Service, Guid[] Accounts), (OpStatus Status, IReadOnlyList<StaffAccountLink> Records)>(
+            context,
+            _registry,
+            (_service, accounts),
+            static (rc, state, ct) => state.Service.FindByAccountsAsync(rc, state.Accounts, ct),
+            static (reply, res) => StaffRecordWireMapper.Fill(reply, res.Status, res.Records),
+            static (reply, _) => StaffRecordWireMapper.Fill(reply, OpStatus.Unauthorized, []));
     }
 
     /// <summary>Opcode <c>0x109C</c>. Opens one protected value; the service writes the audit row first.</summary>

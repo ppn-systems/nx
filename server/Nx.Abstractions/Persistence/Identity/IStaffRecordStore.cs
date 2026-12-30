@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -19,8 +20,11 @@ public interface IStaffRecordStore
     /// <summary>Lists one page by name.</summary>
     Task<StaffListPage> ListAsync(OrganizationId organizationId, StaffListFilter filter, CancellationToken ct = default);
 
-    /// <summary>Reads one record with its rows.</summary>
-    Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, CancellationToken ct = default);
+    /// <summary>Reads one record with its rows and, as of <paramref name="today"/>, the required fields it lacks.</summary>
+    Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, DateOnly today, CancellationToken ct = default);
+
+    /// <summary>Returns the accounts among <paramref name="accountMemberIds"/> that have a record.</summary>
+    Task<IReadOnlyList<StaffAccountLink>> FindByAccountsAsync(OrganizationId organizationId, Guid[] accountMemberIds, CancellationToken ct = default);
 
     /// <summary>Inserts a record and its audit row; an id that exists already changes nothing.</summary>
     Task CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default);

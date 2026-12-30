@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -21,6 +22,12 @@ public interface IStaffRecordSocketClient
 
     /// <summary>Reads one record; it is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
     Task<(OpStatus Status, StaffRecordSnapshot? Record)> GetAsync(Guid recordId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Names the records of accounts, at most <see cref="Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount.MaxAccountMemberIds"/>
+    /// at once; an account with no record is left out.
+    /// </summary>
+    Task<(OpStatus Status, IReadOnlyList<StaffAccountRecord> Records)> FindByAccountsAsync(Guid[] accountMemberIds, CancellationToken ct = default);
 
     /// <summary>Creates a record under an id the caller made; sending it twice makes one.</summary>
     Task<OpStatus> CreateAsync(Guid recordId, string name, CancellationToken ct = default);

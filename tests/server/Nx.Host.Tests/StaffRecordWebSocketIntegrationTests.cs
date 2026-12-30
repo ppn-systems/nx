@@ -123,7 +123,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(static m => m.GetCustomAttribute<PacketOpcodeAttribute>() is not null)];
 
-        Assert.Equal(18, handlers.Length);
+        Assert.Equal(19, handlers.Length);
         Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
     }
 
@@ -210,6 +210,10 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(work with { ManagerName = "Trần Quản Lý" }, read.Work);
         Assert.Equal(new StaffPayInsurance(StaffSocialInsurance.Yes, 20210506, true, "Ngân hàng", true), read.PayInsurance);
         Assert.Equal(leaving, read.Leaving);
+        Assert.Equal(StaffMissingFields.None, read.Missing);
+        (OpStatus found, IReadOnlyList<StaffAccountRecord> pairs) = await records.FindByAccountsAsync([member, Guid.CreateVersion7()], ct).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, found);
+        Assert.Equal([new StaffAccountRecord(member, id)], pairs);
         Assert.Equal([contract, annex], read.Contracts);
         Assert.Equal([new StaffPayRow(payRow, 20210405, true, "B1")], read.Pay);
         Assert.Equal([training], read.Events);
@@ -239,6 +243,14 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal((OpStatus.Ok, 24), await records.GetRetentionAsync(ct).ConfigureAwait(false));
         Assert.Equal(OpStatus.Ok, await records.DeleteAsync(manager, 1, ct).ConfigureAwait(false));
         Assert.Equal(OpStatus.NotFound, (await records.GetAsync(manager, ct).ConfigureAwait(false)).Status);
+
+        // A record with a name only lacks fields, and its detail says which as its row does.
+        Guid bare = Guid.CreateVersion7();
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(bare, "Chưa đủ", ct).ConfigureAwait(false));
+        StaffMissingFields lacking = (await records.GetAsync(bare, ct).ConfigureAwait(false)).Record!.Missing;
+        Assert.NotEqual(StaffMissingFields.None, lacking);
+        Assert.Equal(lacking, Assert.Single((await records.ListAsync(new StaffRecordQuery("chua du"), ct).ConfigureAwait(false)).Page!.Records).Missing);
+        _ = await Assert.ThrowsAsync<RequestRejectedException>(() => records.FindByAccountsAsync(new Guid[101], ct)).ConfigureAwait(false);
 
         // What is out of bounds is rejected as a packet, before any handler.
         _ = await Assert.ThrowsAsync<RequestRejectedException>(() => records.CreateAsync(Guid.CreateVersion7(), new string('a', 200), ct)).ConfigureAwait(false);

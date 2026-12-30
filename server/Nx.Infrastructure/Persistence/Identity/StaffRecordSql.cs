@@ -9,7 +9,7 @@ namespace Nx.Infrastructure.Persistence.Identity;
 internal static class StaffRecordSql
 {
     // The fields of the legal minimum a record lacks, as the bits of StaffMissingFields; the row and the filter both use
-    // this one expression, and nothing is decrypted. $4 today.
+    // this one expression, and nothing is decrypted. The statement provides d.today.
     private const string MissingExpression = $"""
         (CASE WHEN r.gender = {MemberGenderUnspecified} THEN 1 ELSE 0 END
          | CASE WHEN r.birth_date IS NULL THEN 2 ELSE 0 END
@@ -24,7 +24,7 @@ internal static class StaffRecordSql
          | CASE WHEN r.social_insurance = {StaffSocialInsuranceNotAnswered} THEN 512 ELSE 0 END
          | CASE WHEN NOT EXISTS (SELECT 1 FROM staff_pay p
                                  WHERE p.organization_id = $1 AND p.record_id = r.id
-                                   AND p.salary IS NOT NULL AND p.effective_date <= $4) THEN 1024 ELSE 0 END)
+                                   AND p.salary IS NOT NULL AND p.effective_date <= d.today) THEN 1024 ELSE 0 END)
         """;
 
     // $2 search ('' = all), $3 working only, $4 today, $5 left only, $6 after name, $7 after id (null = first page),
@@ -41,6 +41,7 @@ internal static class StaffRecordSql
                     LIMIT 1) AS contract_expiry,
                    {MissingExpression} AS missing
             FROM staff_record r
+            CROSS JOIN (SELECT $4::date AS today) d
             WHERE r.organization_id = $1
               AND ($2::text = '' OR r.search_folded LIKE '%' || replace(replace(replace(lower(nx_unaccent($2::text)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
               AND (NOT $3::boolean OR r.leaving_date IS NULL OR r.leaving_date > $4::date)
@@ -53,6 +54,19 @@ internal static class StaffRecordSql
                   SELECT months FROM staff_retention WHERE organization_id = $1)))::date < $4::date)
         ORDER BY name_folded, id
         LIMIT $11;
+        """;
+
+    // $3 today.
+    internal const string SelectMissing = $"""
+        SELECT {MissingExpression} AS missing
+        FROM staff_record r
+        CROSS JOIN (SELECT $3::date AS today) d
+        WHERE r.organization_id = $1 AND r.id = $2;
+        """;
+
+    // $2 accounts.
+    internal const string SelectByAccounts = """
+        SELECT member_id, id FROM staff_record WHERE organization_id = $1 AND member_id = ANY($2);
         """;
 
     internal const string SelectKeyCheck = """

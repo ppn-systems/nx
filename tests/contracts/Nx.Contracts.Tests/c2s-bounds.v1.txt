@@ -61,6 +61,7 @@ Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.OrganizationSlug | chars |
 Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.Password | chars | const=256
 Nx.Contracts.Identity.Settings.C2S.SetOrganizationName.Name | chars | const=184
 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord.Name | chars | const=192
+Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount.AccountMemberIds | array | const=100
 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffRecords.AfterName | chars | const=512
 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffRecords.Search | chars | const=264
 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffContract.Number | chars | const=96

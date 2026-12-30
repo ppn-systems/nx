@@ -146,6 +146,9 @@ public sealed record StaffRecordAggregate
     /// <summary>The record.</summary>
     public required StaffRecord Record { get; init; }
 
+    /// <summary>Required fields the record lacks; filled where one record is read to be shown.</summary>
+    public StaffMissingFields Missing { get; init; }
+
     /// <summary>Contracts and annexes.</summary>
     public IReadOnlyList<StaffContractRow> Contracts { get; init; } = [];
 
@@ -226,3 +229,6 @@ public sealed record StaffListRow(
 
 /// <summary>A page of rows and the organization's check value.</summary>
 public sealed record StaffListPage(IReadOnlyList<StaffListRow> Rows, bool HasMore, byte[]? KeyCheck);
+
+/// <summary>An account and the staff record linked to it.</summary>
+public sealed record StaffAccountLink(Guid AccountMemberId, Guid RecordId);

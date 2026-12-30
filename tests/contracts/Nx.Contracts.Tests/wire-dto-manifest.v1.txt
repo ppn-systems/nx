@@ -24,6 +24,7 @@ Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire | 0:RoleId:Guid | 1:S
 Nx.Contracts.Identity.Roles.RoleGrantWire | 0:Slug:String | 1:ExpiresAtUnixMs:Int64
 Nx.Contracts.Identity.Sessions.DeviceSessionWire | 0:DeviceSessionId:Guid | 1:DeviceName:String | 2:CreatedAtUnixMs:Int64 | 3:LastSeenAtUnixMs:Int64 | 4:IsCurrent:Boolean
 Nx.Contracts.Identity.Sessions.SessionPrincipalWire | 0:OrganizationId:Guid | 1:MemberId:Guid | 2:DeviceSessionId:Guid | 3:DisplayName:String | 4:EffectivePermissions:String[] | 5:IsOrganizationAdmin:Boolean | 6:OrganizationName:String | 7:OrganizationLogoObjectId:Guid
+Nx.Contracts.Identity.StaffRecords.StaffAccountRecordWire | 0:AccountMemberId:Guid | 1:RecordId:Guid
 Nx.Contracts.Identity.StaffRecords.StaffContractWire | 0:RowId:Guid | 1:ContractRowId:Guid | 2:Type:StaffContractType | 3:Number:String | 4:SigningDate:Int32 | 5:Expiry:Int32
 Nx.Contracts.Identity.StaffRecords.StaffEventWire | 0:RowId:Guid | 1:Kind:StaffEventKind | 2:Date:Int32 | 3:Text:String
 Nx.Contracts.Identity.StaffRecords.StaffLeavingWire | 0:Date:Int32 | 1:Reason:String

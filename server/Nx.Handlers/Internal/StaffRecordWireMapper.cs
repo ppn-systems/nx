@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Nx.Abstractions.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
@@ -40,6 +42,15 @@ internal static class StaffRecordWireMapper
         reply.NextRecordId = last?.RecordId ?? Guid.Empty;
     }
 
+    public static void Fill(FindStaffRecordsByAccountReply reply, OpStatus status, IReadOnlyList<StaffAccountLink> links)
+    {
+        reply.Status = status;
+        reply.Records =
+        [
+            .. links.Select(static link => new StaffAccountRecordWire { AccountMemberId = link.AccountMemberId, RecordId = link.RecordId }),
+        ];
+    }
+
     public static void Fill(GetStaffRecordReply reply, StaffRecordOutcome outcome)
     {
         StaffRecordAggregate? aggregate = outcome.Aggregate;
@@ -52,6 +63,7 @@ internal static class StaffRecordWireMapper
         reply.AccountName = aggregate?.AccountName ?? string.Empty;
         reply.RemovableAsMistake = record?.RemovableAsMistake ?? false;
         reply.RetentionOver = outcome.RetentionOver;
+        reply.Missing = aggregate?.Missing ?? StaffMissingFields.None;
         reply.Personal = record is null ? new StaffPersonalWire() : new StaffPersonalWire
         {
             Name = record.Name,

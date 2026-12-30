@@ -132,6 +132,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
         rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
         rows.Add("CreateStaffRecord.Name", CreateStaffRecord.MaxName, StaffRecordPolicy.MaxName, true);
+        rows.Add("FindStaffRecordsByAccount.AccountMemberIds", FindStaffRecordsByAccount.MaxAccountMemberIds, StaffRecordPolicy.MaxAccountLookup, false);
         rows.Add("ListStaffRecords.Search", ListStaffRecords.MaxSearch, StaffRecordPolicy.MaxText, true);
         rows.Add("SaveStaffContract.Number", SaveStaffContract.MaxNumber, StaffRecordPolicy.MaxCode, true);
         rows.Add("SaveStaffEventEntry.Text", SaveStaffEventEntry.MaxText, StaffRecordPolicy.MaxLongText, true);

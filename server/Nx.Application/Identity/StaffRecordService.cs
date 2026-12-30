@@ -82,7 +82,7 @@ public sealed class StaffRecordService : IStaffRecordService
             return StaffRecordOutcome.Refused(OpStatus.Forbidden);
         }
 
-        StaffRecordAggregate? found = await _store.ReadAsync(context.OrganizationId, recordId, ct).ConfigureAwait(false);
+        StaffRecordAggregate? found = await _store.ReadAsync(context.OrganizationId, recordId, this.Today(), ct).ConfigureAwait(false);
         return found is null
             ? StaffRecordOutcome.Refused(OpStatus.NotFound)
             : new StaffRecordOutcome(
@@ -90,6 +90,23 @@ public sealed class StaffRecordService : IStaffRecordService
                 this.Protection(context, found.KeyCheck),
                 found,
                 StaffRecordPolicy.IsRetentionOver(found.Record.LeavingDate, found.RetentionMonths, this.Today()));
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(
+        RequestContext context,
+        Guid[] accountMemberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(accountMemberIds);
+        if (!MayRead(context))
+        {
+            return (OpStatus.Forbidden, []);
+        }
+
+        return accountMemberIds.Length > StaffRecordPolicy.MaxAccountLookup
+            ? (OpStatus.Invalid, [])
+            : (OpStatus.Ok, await _store.FindByAccountsAsync(context.OrganizationId, accountMemberIds, ct).ConfigureAwait(false));
     }
 
     /// <inheritdoc />

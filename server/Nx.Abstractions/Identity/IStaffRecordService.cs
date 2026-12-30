@@ -2,11 +2,13 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;
 
@@ -21,6 +23,12 @@ public interface IStaffRecordService
 
     /// <summary>Creates a record under a client-made id; a second time does nothing.</summary>
     Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, CancellationToken ct = default);
+
+    /// <summary>Names the records of the accounts of the caller's organization among <paramref name="accountMemberIds"/>.</summary>
+    Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(
+        RequestContext context,
+        Guid[] accountMemberIds,
+        CancellationToken ct = default);
 
     /// <summary>Applies one write to a record read at <paramref name="version"/>.</summary>
     Task<OpStatus> WriteAsync(RequestContext context, Guid recordId, long version, StaffWriteCommand command, CancellationToken ct = default);

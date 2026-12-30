@@ -85,4 +85,8 @@ public sealed partial class GetStaffRecordReply : PacketBase<GetStaffRecordReply
     /// <summary>Days off and overtime by year.</summary>
     [SerializeOrder(16)]
     public StaffYearWire[] Years { get; set; } = [];
+
+    /// <summary>Required fields the record lacks, as on its list row.</summary>
+    [SerializeOrder(17)]
+    public StaffMissingFields Missing { get; set; }
 }

@@ -252,6 +252,12 @@ public static class IdentityOpCode
     /// <summary>Request setting the retention term (replies with <c>MutationResult</c>).</summary>
     public const ushort SetStaffRetention = 0x10A2;
 
+    /// <summary>Request naming the records of accounts.</summary>
+    public const ushort FindStaffRecordsByAccount = 0x10A4;
+
+    /// <summary>Reply with the accounts that have a record.</summary>
+    public const ushort FindStaffRecordsByAccountReply = 0x10A5;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;
 

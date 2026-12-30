@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -54,6 +55,24 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
         catch (Exception ex) when (IsRefusal(ex))
         {
             return (RequestRejectionMapper.ToStatus(ex), null);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<StaffAccountRecord> Records)> FindByAccountsAsync(Guid[] accountMemberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(accountMemberIds);
+        try
+        {
+            return await _channel.RequestPooledAsync<FindStaffRecordsByAccount, FindStaffRecordsByAccountReply, (OpStatus, IReadOnlyList<StaffAccountRecord>)>(
+                req => req.AccountMemberIds = accountMemberIds,
+                static reply => (reply.Status, [.. reply.Records.Select(static r => new StaffAccountRecord(r.AccountMemberId, r.RecordId))]),
+                ct,
+                RequestRetryMode.Idempotent).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), []);
         }
     }
 
@@ -384,7 +403,8 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
             [.. reply.Contracts.Select(static c => new StaffContract(c.RowId, c.ContractRowId, c.Type, c.Number, c.SigningDate, c.Expiry))],
             [.. reply.Pay.Select(static p => new StaffPayRow(p.RowId, p.EffectiveDate, p.HasSalary, p.PayGrade))],
             [.. reply.Events.Select(static e => new StaffEvent(e.RowId, e.Kind, e.Date, e.Text))],
-            [.. reply.Years.Select(static y => new StaffYear(y.RowId, y.Year, y.DaysOffTenths, y.OvertimeTenths))]));
+            [.. reply.Years.Select(static y => new StaffYear(y.RowId, y.Year, y.DaysOffTenths, y.OvertimeTenths))],
+            reply.Missing));
     }
 
     internal static StaffRevealOutcome ToReveal(RevealStaffValueReply reply)

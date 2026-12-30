@@ -88,8 +88,51 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
     }
 
     /// <inheritdoc />
-    public Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, CancellationToken ct = default)
-        => this.InSessionAsync(organizationId, db => ReadAggregateAsync(db, organizationId, recordId, ct), ct);
+    public Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, DateOnly today, CancellationToken ct = default)
+        => this.InSessionAsync(
+            organizationId,
+            async db =>
+            {
+                StaffRecordAggregate? found = await ReadAggregateAsync(db, organizationId, recordId, ct).ConfigureAwait(false);
+                if (found is null)
+                {
+                    return null;
+                }
+
+                using NpgsqlCommand select = Command(db, StaffRecordSql.SelectMissing, organizationId.Value, recordId);
+                _ = select.Parameters.AddWithValue(today);
+
+                // No row: the record was deleted since it was read.
+                return await select.ExecuteScalarAsync(ct).ConfigureAwait(false) is int missing
+                    ? found with { Missing = (StaffMissingFields)missing }
+                    : null;
+            },
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<StaffAccountLink>> FindByAccountsAsync(OrganizationId organizationId, Guid[] accountMemberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(accountMemberIds);
+        return this.InSessionAsync<IReadOnlyList<StaffAccountLink>>(
+            organizationId,
+            async db =>
+            {
+                List<StaffAccountLink> links = [];
+                using NpgsqlCommand select = Command(db, StaffRecordSql.SelectByAccounts, organizationId.Value);
+                _ = select.Parameters.AddWithValue(accountMemberIds);
+                NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        links.Add(new StaffAccountLink(r.GetGuid(0), r.GetGuid(1)));
+                    }
+                }
+
+                return links;
+            },
+            ct);
+    }
 
     /// <inheritdoc />
     public Task CreateAsync(OrganizationId organizationId, StaffRecord record, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)

@@ -148,7 +148,11 @@ public sealed record StaffRecordSnapshot(
     IReadOnlyList<StaffContract> Contracts,
     IReadOnlyList<StaffPayRow> Pay,
     IReadOnlyList<StaffEvent> Events,
-    IReadOnlyList<StaffYear> Years);
+    IReadOnlyList<StaffYear> Years,
+    StaffMissingFields Missing);
+
+/// <summary>An account and the staff record linked to it.</summary>
+public sealed record StaffAccountRecord(Guid AccountMemberId, Guid RecordId);
 
 /// <summary>One opened salary; <see cref="Readable"/> is <see langword="false"/> when the stored value does not open.</summary>
 public sealed record StaffSalary(Guid RowId, long Amount, bool Readable)

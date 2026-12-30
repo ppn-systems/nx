@@ -108,6 +108,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(Expected(read), (await service.ListAsync(caller, Query()).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetAsync(caller, record).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetRetentionAsync(caller).ConfigureAwait(true)).Status);
+        Assert.Equal(Expected(read), (await service.FindByAccountsAsync(caller, [organization.Member]).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(manage), await service.CreateAsync(caller, Guid.CreateVersion7(), "B").ConfigureAwait(true));
         Assert.Equal(Expected(manage), await service.WriteAsync(caller, record, 1, Leaving(0)).ConfigureAwait(true));
         Assert.Equal(reveal ? OpStatus.NotFound : OpStatus.Forbidden, (await service.RevealAsync(caller, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
@@ -136,6 +137,17 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await service.CreateAsync(other, record, "Other").ConfigureAwait(true));
         Assert.Equal("Other", (await service.GetAsync(other, record).ConfigureAwait(true)).Aggregate!.Record.Name);
         Assert.Equal(OpStatus.NotFound, await service.WriteAsync(other, record, 1, new SetStaffAccountCommand(a.Member)).ConfigureAwait(true));
+
+        // The lookup by account names the pairs of the caller's organization and is silent about every other id.
+        await this.ExecAsync($"UPDATE staff_record SET member_id = '{a.Member}' WHERE organization_id = '{a.Id.Value}' AND id = '{record}'").ConfigureAwait(true);
+        Guid[] asked = [a.Member, a.Actor, Guid.CreateVersion7(), a.Member];
+        Assert.Equal(
+            [new StaffAccountLink(a.Member, record)],
+            (await service.FindByAccountsAsync(Caller(a, "owner"), asked).ConfigureAwait(true)).Records);
+        (OpStatus status, IReadOnlyList<StaffAccountLink> found) = await service.FindByAccountsAsync(other, asked).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Empty(found);
+        Assert.Equal(OpStatus.Invalid, (await service.FindByAccountsAsync(other, new Guid[StaffRecordPolicy.MaxAccountLookup + 1]).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -411,6 +423,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             string key = sql.Contains("staff_record", StringComparison.Ordinal) ? "id" : "record_id";
             await this.ExecAsync($"{sql} WHERE {key} = '{record}'").ConfigureAwait(true);
             Assert.Equal(field, (await this.RowAsync(service, owner, record).ConfigureAwait(true)).Missing);
+            Assert.Equal(field, (await service.GetAsync(owner, record).ConfigureAwait(true)).Aggregate!.Missing);
         }
 
         // 130 more, over three pages: every third left long ago, every fourth with a contract that ends soon, and two
