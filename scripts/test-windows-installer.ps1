@@ -578,6 +578,10 @@ function Invoke-AppUpdate {
     $update = Start-Process (Join-Path $Folder 'Nx-Install.exe') -PassThru -WorkingDirectory "$env:SystemRoot\System32" `
         -ArgumentList '--apply-staged', '--staged-zip', "`"$staged`"", '--wait-pid', $running.Id, '--version', $Version
     Assert-That ($update.WaitForExit(180000)) "the update to $Version that the app starts ends"
+    foreach ($i in 1..5) {
+        Write-Host "EVIDENCE update $i $(Get-Date -Format ss.fff): $(@(Get-ProcessesIn $Folder) -join '; ')"
+        Start-Sleep -Milliseconds 300
+    }
     Assert-That ($update.ExitCode -eq 0 -and (Get-Content (Join-Path $Folder 'version.txt')) -eq $Version) "and applies $Version"
     Assert-That (@(Get-Parked).Count -gt $parked) 'the running installer was moved to the Temp folder of Windows'
     Assert-That (@(Get-PendingRenames | Where-Object { $_ -like '*Nx.work*' }).Count -eq 0) 'no work folder waits for a restart'
@@ -675,10 +679,31 @@ try {
     $stays = Join-Path $work 'stays'
     $null = New-Item -ItemType Directory -Path $stays -Force
     Set-Content -Path (Join-Path $stays 'file.txt') -Value 'stays'
+    # A process of either bitness that only has its current directory there is named too.
+    $inside = @(foreach ($system in 'System32', 'SysWOW64') {
+            Start-Process (Join-Path $env:SystemRoot "$system\ping.exe") -ArgumentList '-n', '60', '127.0.0.1' `
+                -WorkingDirectory $stays -WindowStyle Hidden -PassThru
+        })
+    Start-Sleep -Seconds 1
+    $named = @(Get-ProcessesIn $stays) -join "`n"
+    $inside | Stop-Process -Force
+    $inside | Wait-Process
+    foreach ($process in $inside) {
+        Assert-That ($named -match "process $($process.Id) \(PING\) has ") "a process whose current directory is the folder is named: $named"
+    }
     Assert-Fails { Assert-Gone 'a folder nobody listed' -Paths $stays } 'stays is still there, and not listed for deletion' 'a folder left without being listed'
     $null = New-Item -Path 'HKCU:\Software\PPNSystems\gone-proof' -Force
     Assert-Fails { Assert-Gone 'an entry' -Keys 'HKCU:\Software\PPNSystems\gone-proof' } 'the registry entry .*gone-proof is still there' 'a registry entry that stays'
     Remove-Item 'HKCU:\Software\PPNSystems\gone-proof'
+
+    $probe = Join-Path $work 'probe'
+    $null = New-Item -ItemType Directory -Path $probe -Force
+    Copy-Item "$env:SystemRoot\System32\hostname.exe" (Join-Path $probe 'app.exe')
+    Start-Process explorer.exe -ArgumentList "`"$probe\app.exe`"" -WorkingDirectory $probe
+    foreach ($i in 1..30) {
+        Write-Host "EVIDENCE probe $i $(Get-Date -Format ss.fff): $(@(Get-ProcessesIn $probe) -join '; ')"
+        Start-Sleep -Milliseconds 300
+    }
 
     $null = Publish-Release '1.0.0'
     Wait-Until { (Test-NetConnection localhost -Port 8443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the release channel' 30
