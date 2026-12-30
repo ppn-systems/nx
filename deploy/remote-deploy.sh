@@ -91,6 +91,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   printf "%s='%s'\n" "$key" "$value" >> .env.tmp
   mv .env.tmp .env
 done < .env.fragment
+normalize_ws_port .env
 
 # .ghcr-login holds two plain lines (GHCR_USER=, GHCR_TOKEN=); it is parsed, never sourced.
 GHCR_USER=""
@@ -377,14 +378,21 @@ fi
 
 echo "Deploy or health gate failed for $version." >&2
 compose ps >&2 || true
+# Before the rollback, which replaces the containers and their logs.
+print_restarted_logs >&2 || true
 # The rollback recreates migrate-init, and its log goes with the old container. Reading it must change nothing.
 timeout 60 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} logs --tail=50 migrate-init >&2 || true
 previous="$(rollback_target .env.previous "$version" || true)"
 if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2
   cp .env.previous .env
+  normalize_ws_port .env
   resolve_profiles
-  compose pull && start_stack "$up_timeout" && gate "$(env_value NX_WS_PORT)" || echo "Rollback to $previous is also unhealthy." >&2
+  GATE_SINCE="" # what was noted for the new version is printed; only a restart of the old one is news now
+  if ! { compose pull && start_stack "$up_timeout" && gate "$(env_value NX_WS_PORT)"; }; then
+    print_restarted_logs >&2 || true
+    echo "Rollback to $previous is also unhealthy." >&2
+  fi
 else
   echo "No previous tag to roll back to." >&2
 fi

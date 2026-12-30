@@ -148,6 +148,11 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # The kernel gives outgoing connections a port from 32768 to 60999, and the Host connects to PostgreSQL before it
+    # listens: without this, one of those can take the Host's own port and the start fails with "Address already in use".
+    # A reserved port is still bound on request. Set in the container's network namespace; needs no capability.
+    sysctls:
+      - net.ipv4.ip_local_reserved_ports=${NX_WS_PORT:-57300}
     depends_on:
       postgres:
         condition: service_healthy

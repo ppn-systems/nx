@@ -2,7 +2,7 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Smoke test: starts postgres, migrate-init and host from deploy/docker-compose.yml with test values, then recreates
-# the host. Then the real deploy/remote-deploy.sh deploys a second version: with a migration that waits and fails, and
+# the host on another port; each running host has its own port reserved. Then the real deploy/remote-deploy.sh deploys a second version: with a migration that waits and fails, and
 # then with one that works. Then it brings up the stack with the tunnel profile on the file's own fixed subnet. Needs
 # Docker with compose, so run.sh does not include it. Usage: bash tests/deploy/host-smoke.sh
 # NX_SMOKE_IMAGE names an already built Host image; without it the image is built from deploy/docker/host.Dockerfile.
@@ -16,10 +16,19 @@ settle_seconds=15
 smoke_log_services=(migrate-init host)
 smoke_init smoke
 image="ghcr.io/ppn-systems/nx-host:$tag"
-echo "NX_WS_PORT=$port" >> "$work/env"
+# The first start sets no NX_WS_PORT, so it runs on the default of the compose file.
 
 # Connects to the Host port from another container on the stack's network: no service publishes a port.
 accepts_connection() { compose exec -T postgres nc -z -w 2 host "$port" > /dev/null 2>&1; }
+
+# The kernel must never give the Host's own port to an outgoing connection. The Host image has no shell, so another
+# container on its network namespace reads the setting.
+assert_port_reserved() {
+  local reserved
+  reserved="$(docker run --rm --network "container:$(compose ps -q host)" --entrypoint cat postgres:17-alpine \
+    /proc/sys/net/ipv4/ip_local_reserved_ports)" || fail "$1: the reserved ports of the host could not be read"
+  [ "$reserved" = "$port" ] || fail "$1: the host reserves '$reserved', not its port $port"
+}
 
 # Waits for the port, then requires the Host to stay up for a while: it opens the port before its start is complete.
 assert_serving() {
@@ -33,6 +42,7 @@ assert_serving() {
   sleep "$settle_seconds"
   assert_stable host "$1"
   accepts_connection || fail "$1: port $port stopped accepting connections"
+  assert_port_reserved "$1"
 }
 
 # The public key the running container logged at start. It is public: clients pin it.
@@ -60,6 +70,9 @@ key_before="$(server_key)"
 [ -n "$key_before" ] || fail "first start: the Host logged no public key"
 echo "ok host_starts_on_clean_volumes"
 
+# Another port from here on: the reservation, the listener and the health gate of the deploy all follow NX_WS_PORT.
+port=57311
+echo "NX_WS_PORT=$port" >> "$work/env"
 compose up -d --no-deps --force-recreate host || fail "compose could not recreate the host"
 assert_serving "after recreate"
 key_after="$(server_key)"
@@ -235,6 +248,7 @@ mv "$stack/.env.tmp" "$stack/.env"
 run_deploy || { cat "$work/deploy.log" >&2; fail "the first deploy on an empty machine failed"; }
 assert_stable host "first deploy"
 accepts_connection || fail "first deploy: the host accepts no connection"
+assert_port_reserved "first deploy"
 echo "ok first_deploy_on_an_empty_machine"
 
 # The tunnel's pinned address is free when cloudflared starts, on a first deploy and on the next one. This part keeps

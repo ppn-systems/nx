@@ -50,11 +50,23 @@ smoke_cleanup() {
   rm -rf "$work"
 }
 
+# A tail shows the last start of a container. What made Docker restart it was written by an earlier one.
+smoke_restarted_logs() {
+  local cid count
+  for cid in $(compose --profile '*' ps -a -q); do
+    count="$(docker inspect --format '{{.RestartCount}}' "$cid")" || continue
+    [ "$count" != 0 ] || continue
+    echo "--- $(docker inspect --format '{{.Name}}' "$cid") restarts=$count, the first 200 lines of its log: ---"
+    docker logs "$cid" 2>&1 | head -n 200 | cut -c1-2000 || true
+  done
+}
+
 # The caller sets smoke_log_services to the services whose logs explain a failure.
 fail() {
   echo "FAIL $*" >&2
   compose --profile '*' ps -a >&2 || true
   compose --profile '*' logs --no-color --tail 80 "${smoke_log_services[@]}" >&2 || true
+  smoke_restarted_logs >&2 || true
   exit 1
 }
 
