@@ -2,22 +2,17 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;
 
 /// <summary>Staff records of the caller's organization, open only to whom the owner grants them.</summary>
 public interface IStaffRecordService
 {
-    /// <summary>Lists one page.</summary>
-    Task<StaffListOutcome> ListAsync(RequestContext context, StaffListQuery query, CancellationToken ct = default);
-
     /// <summary>Reads one record without its protected values.</summary>
     Task<StaffRecordOutcome> GetAsync(RequestContext context, Guid recordId, CancellationToken ct = default);
 
@@ -48,12 +43,6 @@ public interface IStaffRecordService
         long firstVersion,
         Guid secondRecordId,
         long secondVersion,
-        CancellationToken ct = default);
-
-    /// <summary>Names the records of the accounts of the caller's organization among <paramref name="accountMemberIds"/>.</summary>
-    Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(
-        RequestContext context,
-        Guid[] accountMemberIds,
         CancellationToken ct = default);
 
     /// <summary>Applies one write to a record read at <paramref name="version"/>.</summary>

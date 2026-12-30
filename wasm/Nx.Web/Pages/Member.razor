@@ -1,184 +1,31 @@
 @page "/members/{MemberIdText}"
-@page "/members/{MemberIdText}/sessions"
-@inherits ReconnectingPage
-@inject NavigationManager Nav
-@inject IStringLocalizer<Strings> L
-@using Nx.Contracts.Common
+@page "/members/{MemberIdText}/{TabKey}"
+@implements IDisposable
+@inject AdminSession Session
 
-@if (Reads && _records?.HasFailures == true)
-{
-    <div id="staff-lookup-failed" class="notice notice--warning" role="alert">
-        <span>@L["Staff_LookupFailed"]</span>
-        <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
-    </div>
-}
+@* Who reads staff records sees the person; everybody else the account. *@
 
-@if (_shows)
+@if (Session.Can(AdminPermissions.StaffRecordRead) && Id != Guid.Empty)
 {
-    <MemberAccountView @key="_memberId" MemberId="_memberId" FocusDevices="_devices" Extra="@(OffersRecord ? Choices : null)" />
+    <PersonPage @key="Id" AccountId="Id" TabKey="@TabKey" />
 }
 else
 {
-    <div class="page-header">
-        <h1>@L["Member_Title"]</h1>
-        <div class="page-header__actions"><a class="btn btn--secondary" href="@AccountChecks.Address(AccountCheck.All, Reads)">@L["Member_Back"]</a></div>
-    </div>
-    @if (_looking)
-    {
-        <div class="table-wrap">
-            <ListState IsLoading="true" SkeletonRows="3" />
-        </div>
-    }
-    else
-    {
-        <div id="member-not-shown" class="card">
-            <p>@L["Staff_Account_NotVisible"]</p>
-        </div>
-    }
-}
-
-@if (_create is not null && _pick is not null && Reads)
-{
-    <StaffDialogs Create="_create" Pick="_pick" OnStateChanged="StateHasChanged" />
+    <MemberAccountView @key="Id" MemberId="Id" FocusDevices="@(TabKey == "sessions")" />
 }
 
 @code {
     [Parameter]
     public string? MemberIdText { get; set; }
 
-    private Guid _memberId;
-    private bool _devices;
-    private bool _shows;
-    private bool _looking;
-    private bool _gone;
-    private StaffAccountRecords? _records;
-    private StaffCreateFlow? _create;
-    private StaffRecordPicker? _pick;
+    [Parameter]
+    public string? TabKey { get; set; }
 
-    private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
-
-    // Only a certain "none" offers a record: anything else could make a second one.
-    private bool OffersRecord => Reads && Session.Can(AdminPermissions.StaffRecordManage)
-        && _records?.StateOf(_memberId) == StaffAccountState.None;
+    private Guid Id => Guid.TryParse(MemberIdText, out Guid parsed) ? parsed : Guid.Empty;
 
     protected override void OnInitialized() => Session.Changed += OnAccessChanged;
 
-    protected override async Task OnParametersSetAsync()
-    {
-        // The old address of the devices page leads to the devices part of this one.
-        _devices = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/').EndsWith("/sessions", StringComparison.Ordinal);
-        Guid id = Guid.TryParse(MemberIdText, out Guid parsed) ? parsed : Guid.Empty;
-        if (_records is not null && id == _memberId)
-        {
-            return;
-        }
+    private void OnAccessChanged() => _ = InvokeAsync(StateHasChanged);
 
-        _memberId = id;
-        _records = new StaffAccountRecords(() => Session.StaffRecords, Session.Can);
-        if (Reads)
-        {
-            CreateForms();
-            await LookUpAsync();
-        }
-        else
-        {
-            _shows = true;
-        }
-    }
-
-    [Inject] private TimeProvider Time { get; set; } = default!;
-
-    // A reader is led to the record of the account; the account itself is asked for only when there is none to show.
-    private async Task LookUpAsync()
-    {
-        StaffAccountRecords records = _records!;
-        Guid id = _memberId;
-        _looking = true;
-        _shows = false;
-        await records.EnsureAsync([id]);
-        if (_gone || id != _memberId || records != _records)
-        {
-            return;
-        }
-
-        _looking = false;
-        if (LeadToRecord(records, id))
-        {
-            return;
-        }
-
-        // Without the right to the directory no account is asked for.
-        _shows = !Reads || Session.Can(AdminPermissions.MemberRead);
-    }
-
-    private bool LeadToRecord(StaffAccountRecords records, Guid id)
-    {
-        if (!Reads || records.StateOf(id) != StaffAccountState.Linked)
-        {
-            return false;
-        }
-
-        Nav.NavigateTo(StaffAddresses.Record(records.RecordOf(id), StaffAddresses.SignInTab, _devices ? "?at=devices" : string.Empty), replace: true);
-        return true;
-    }
-
-    private void CreateForms()
-    {
-        _create ??= new StaffCreateFlow(() => Session.StaffRecords, Session.Can);
-        _pick ??= new StaffRecordPicker(() => Session.StaffRecords, Session.Can, Time);
-    }
-
-    private async Task RetryAsync()
-    {
-        StaffAccountRecords records = _records!;
-        Guid id = _memberId;
-        await records.RetryAsync();
-        if (!_gone && records == _records && id == _memberId)
-        {
-            _ = LeadToRecord(records, id);
-        }
-    }
-
-    // What the right to records showed goes with it, the open forms too. Gaining it asks again and keeps the view.
-    private void OnAccessChanged() => _ = InvokeAsync(async () =>
-    {
-        if (!Reads)
-        {
-            _records?.Clear();
-            _create?.Close();
-            _pick?.Close();
-            _looking = false;
-            _shows = true;
-        }
-        else if (_records is not null && !_looking)
-        {
-            CreateForms();
-            await _records.EnsureAsync([_memberId]);
-        }
-
-        StateHasChanged();
-    });
-
-    protected override async Task ReloadAsync()
-    {
-        if (_records is not null && Reads && _records.HasFailures)
-        {
-            await _records.RetryAsync();
-        }
-    }
-
-    private RenderFragment<MemberRow> Choices => member => @<div id="member-record-actions" class="cluster section-title">
-        <button type="button" class="btn btn--secondary act-record-link" @onclick="() => _pick!.OpenAsync(member.DisplayName, member.MemberId)">@L["Staff_LinkExisting"]</button>
-        <button type="button" class="btn btn--secondary act-record-create" @onclick="() => _create!.Open(member.DisplayName, member.MemberId)">@L["Staff_CreateNew"]</button>
-    </div>;
-
-    protected override void Dispose(bool disposing)
-    {
-        _gone = true;
-        Session.Changed -= OnAccessChanged;
-        _records?.Clear();
-        _create?.Close();
-        _pick?.Close();
-        base.Dispose(disposing);
-    }
+    public void Dispose() => Session.Changed -= OnAccessChanged;
 }

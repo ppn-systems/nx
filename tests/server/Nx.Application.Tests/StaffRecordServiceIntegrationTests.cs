@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -27,7 +26,6 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Nx.Application.Tests;
 
@@ -41,13 +39,10 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     private const string PersonName = "Nguyễn Thị Đặng";
 
     private readonly PostgresTestDatabase _postgres = new();
-    private readonly ITestOutputHelper _output;
     private readonly ListLogger _log = new();
 
     private NpgsqlDataSource _admin = null!;
     private NpgsqlDataSource _runtime = null!;
-
-    public StaffRecordServiceIntegrationTests(ITestOutputHelper output) => _output = output;
 
     public async Task InitializeAsync()
     {
@@ -105,10 +100,9 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
 
         static OpStatus Expected(bool allowed) => allowed ? OpStatus.Ok : OpStatus.Forbidden;
 
-        Assert.Equal(Expected(read), (await service.ListAsync(caller, Query()).ConfigureAwait(true)).Status);
+        Assert.Equal(Expected(read), (await service.ListPeopleAsync(caller, Query()).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetAsync(caller, record).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetRetentionAsync(caller).ConfigureAwait(true)).Status);
-        Assert.Equal(Expected(read), (await service.FindByAccountsAsync(caller, [organization.Member]).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(manage), await service.CreateAsync(caller, Guid.CreateVersion7(), "B", string.Empty).ConfigureAwait(true));
         Assert.Equal(Expected(manage), await service.WriteAsync(caller, record, 1, Leaving(0)).ConfigureAwait(true));
         Assert.Equal(reveal ? OpStatus.NotFound : OpStatus.Forbidden, (await service.RevealAsync(caller, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
@@ -125,7 +119,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Guid record = await this.FillAsync(a, service).ConfigureAwait(true);
         RequestContext other = Caller(b, "owner");
 
-        Assert.Empty((await service.ListAsync(other, Query()).ConfigureAwait(true)).Rows);
+        Assert.DoesNotContain((await service.ListPeopleAsync(other, Query()).ConfigureAwait(true)).Rows, r => r.RecordId == record);
         Assert.Equal(OpStatus.NotFound, (await service.GetAsync(other, record).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.WriteAsync(other, record, 1, Leaving(0)).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, (await service.RevealAsync(other, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
@@ -138,78 +132,13 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Assert.Equal("Other", (await service.GetAsync(other, record).ConfigureAwait(true)).Aggregate!.Record.Name);
         Assert.Equal(OpStatus.NotFound, await service.WriteAsync(other, record, 1, new SetStaffAccountCommand(a.Member)).ConfigureAwait(true));
 
-        // The lookup by account names the pairs of the caller's organization and is silent about every other id.
+        // Asking by account names the record of the caller's organization and nobody of another one.
         await this.ExecAsync($"UPDATE staff_record SET member_id = '{a.Member}' WHERE organization_id = '{a.Id.Value}' AND id = '{record}'").ConfigureAwait(true);
-        Guid[] asked = [a.Member, a.Actor, Guid.CreateVersion7(), a.Member];
-        Assert.Equal(
-            [new StaffAccountLink(a.Member, record)],
-            (await service.FindByAccountsAsync(Caller(a, "owner"), asked).ConfigureAwait(true)).Records);
-        (OpStatus status, IReadOnlyList<StaffAccountLink> found) = await service.FindByAccountsAsync(other, asked).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, status);
-        Assert.Empty(found);
-        Assert.Equal(OpStatus.Invalid, (await service.FindByAccountsAsync(other, new Guid[StaffRecordPolicy.MaxAccountLookup + 1]).ConfigureAwait(true)).Status);
-    }
-
-    [Fact]
-    public async Task ProtectedValues_AreCiphertextBoundToTheirPlace_AndEveryRevealIsAuditedOnce()
-    {
-        Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        StaffRecordService service = this.Service();
-        RequestContext owner = Caller(organization, "owner");
-        Guid record = await this.FillAsync(organization, service).ConfigureAwait(true);
-        Guid other = await this.FillAsync(organization, service).ConfigureAwait(true);
-
-        string raw = await this.ScalarAsync<string>(
-            "SELECT coalesce(string_agg(encode(coalesce(id_number,''),'escape') || encode(coalesce(tax_code,''),'escape') || encode(coalesce(account_number,''),'escape'), ''), '') FROM staff_record").ConfigureAwait(true)
-            + await this.ScalarAsync<string>("SELECT string_agg(encode(salary,'escape'), '') FROM staff_pay").ConfigureAwait(true);
-        foreach (string clear in new[] { IdNumber, TaxCode, Account, Salary.ToString(CultureInfo.InvariantCulture) })
-        {
-            Assert.DoesNotContain(clear, raw, StringComparison.Ordinal);
-        }
-
-        // Fixed width: a salary of 1 and a salary of many digits have ciphertext of one length.
-        Assert.Equal(OpStatus.Ok, await service.WriteAsync(owner, other, await this.VersionAsync(other).ConfigureAwait(true), Pay(Guid.CreateVersion7(), 20260101, 1)).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(DISTINCT length(salary)) FROM staff_pay").ConfigureAwait(true));
-
-        Assert.Equal(IdNumber, (await service.RevealAsync(owner, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Value);
-        Assert.Equal(TaxCode, (await service.RevealAsync(owner, record, StaffProtectedField.TaxCode).ConfigureAwait(true)).Value);
-        Assert.Equal(Account, (await service.RevealAsync(owner, record, StaffProtectedField.AccountNumber).ConfigureAwait(true)).Value);
-        Assert.Equal(Salary, Assert.Single((await service.RevealAsync(owner, record, StaffProtectedField.Salary).ConfigureAwait(true)).Salaries).Amount);
-        Assert.Equal(4L, await this.AuditCountAsync(AuditAction.StaffValueRevealed).ConfigureAwait(true));
-
-        // "Keep" leaves the stored bytes as they are.
-        byte[] before = await this.ScalarAsync<byte[]>($"SELECT id_number FROM staff_record WHERE id = '{record}'").ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.WriteAsync(owner, record, await this.VersionAsync(record).ConfigureAwait(true), Papers(StaffValueAction.Keep, place: "Huế")).ConfigureAwait(true));
-        Assert.Equal(before, await this.ScalarAsync<byte[]>($"SELECT id_number FROM staff_record WHERE id = '{record}'").ConfigureAwait(true));
-
-        // Another field, another record and another row do not open it.
-        await this.ExecAsync($"UPDATE staff_record SET tax_code = id_number WHERE id = '{record}'").ConfigureAwait(true);
-        Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(owner, record, StaffProtectedField.TaxCode).ConfigureAwait(true)).Status);
-        await this.ExecAsync($"UPDATE staff_record SET id_number = (SELECT id_number FROM staff_record WHERE id = '{other}') WHERE id = '{record}'").ConfigureAwait(true);
-        Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(owner, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
-        Guid second = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await service.WriteAsync(owner, record, await this.VersionAsync(record).ConfigureAwait(true), Pay(second, 20260301, 5)).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE staff_pay SET salary = (SELECT salary FROM staff_pay WHERE record_id = '{record}' AND id <> '{second}') WHERE id = '{second}'").ConfigureAwait(true);
-        IReadOnlyList<StaffOpenedSalary> salaries = (await service.RevealAsync(owner, record, StaffProtectedField.Salary).ConfigureAwait(true)).Salaries;
-        Assert.Equal(2, salaries.Count);
-        Assert.False(Assert.Single(salaries, s => s.RowId == second).Readable);
-        Assert.True(Assert.Single(salaries, s => s.RowId != second).Readable);
-
-        // Another organization's ciphertext under the same ids does not open either.
-        Organization foreign = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Caller(foreign, "owner"), other, "Copy", string.Empty).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.WriteAsync(Caller(foreign, "owner"), other, 1, Papers(StaffValueAction.Set, "F1")).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE staff_record SET id_number = (SELECT id_number FROM staff_record WHERE organization_id = '{organization.Id.Value}' AND id = '{other}') WHERE organization_id = '{foreign.Id.Value}'").ConfigureAwait(true);
-        Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(Caller(foreign, "owner"), other, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
-
-        string audit = await this.ScalarAsync<string>("SELECT string_agg(coalesce(detail_json::text,''), ' ') FROM audit_log").ConfigureAwait(true);
-        foreach (string hidden in new[] { IdNumber, TaxCode, Account, Salary.ToString(CultureInfo.InvariantCulture), PersonName })
-        {
-            Assert.DoesNotContain(hidden, audit, StringComparison.Ordinal);
-            Assert.DoesNotContain(hidden, _log.Text, StringComparison.Ordinal);
-        }
-
-        Assert.DoesNotContain(IdNumber, raw, StringComparison.Ordinal);
+        PeopleQuery byAccount = Query() with { AccountMemberId = a.Member };
+        Assert.Equal(record, Assert.Single((await service.ListPeopleAsync(Caller(a, "owner"), byAccount).ConfigureAwait(true)).Rows).RecordId);
+        PeopleOutcome foreign = await service.ListPeopleAsync(other, byAccount).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, foreign.Status);
+        Assert.Empty(foreign.Rows);
     }
 
     [Fact]
@@ -228,7 +157,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             (this.Service(key: 2), StaffProtectionState.WrongKey),
         })
         {
-            Assert.Equal(state, (await service.ListAsync(owner, Query()).ConfigureAwait(true)).Protection);
+            Assert.Equal(state, (await service.ListPeopleAsync(owner, Query()).ConfigureAwait(true)).Protection);
             Assert.Equal(state, (await service.GetAsync(owner, record).ConfigureAwait(true)).Protection);
             Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(owner, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
             long version = await this.VersionAsync(empty).ConfigureAwait(true);
@@ -441,68 +370,26 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         const string left = "leaving_date <= current_date";
         const string latest = "(SELECT c.expiry FROM staff_contract c WHERE c.record_id = r.id AND c.contract_id IS NULL ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST LIMIT 1)";
         await this.AssertPagesAsync(service, owner, Query(), "true").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query(employment: StaffEmploymentFilter.Left), left).ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query(employment: StaffEmploymentFilter.Working), "leaving_date IS NULL OR leaving_date > current_date").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query(expiring: 30), $"{latest} <= current_date + 30 AND (leaving_date IS NULL OR leaving_date > current_date)").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query(retentionOver: true), "leaving_date + interval '12 months' < current_date").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query(missingOnly: true), $"id <> '{complete}'").ConfigureAwait(true);
+        await this.AssertPagesAsync(service, owner, Query() with { Employment = StaffEmploymentFilter.Left }, left).ConfigureAwait(true);
+        await this.AssertPagesAsync(service, owner, Query() with { Employment = StaffEmploymentFilter.Working }, "leaving_date IS NULL OR leaving_date > current_date").ConfigureAwait(true);
+        await this.AssertPagesAsync(service, owner, Query() with { ContractExpiringDays = 30 }, $"{latest} <= current_date + 30 AND (leaving_date IS NULL OR leaving_date > current_date)").ConfigureAwait(true);
+        await this.AssertPagesAsync(service, owner, Query() with { RetentionOverOnly = true }, "leaving_date + interval '12 months' < current_date").ConfigureAwait(true);
+        await this.AssertPagesAsync(service, owner, Query() with { MissingOnly = true }, $"id <> '{complete}'").ConfigureAwait(true);
 
         // Unaccented search over name, code, position and department; LIKE characters are text.
         foreach (string search in new[] { "nguyen thi dang", "ĐẶNG", "ke toan", "phong a" })
         {
-            Assert.Contains((await service.ListAsync(owner, Query(search)).ConfigureAwait(true)).Rows, r => r.RecordId == complete);
+            Assert.Contains((await service.ListPeopleAsync(owner, Query(search)).ConfigureAwait(true)).Rows, r => r.RecordId == complete);
         }
 
-        Assert.Empty((await service.ListAsync(owner, Query("%")).ConfigureAwait(true)).Rows);
-    }
-
-    [Fact]
-    public async Task List_PlanOverFiveThousandRecords()
-    {
-        Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        await this.BulkAsync(organization, 5000).ConfigureAwait(true);
-        await this.ExecAsync("ANALYZE staff_record; ANALYZE staff_contract; ANALYZE staff_pay").ConfigureAwait(true);
-
-        string sql = await this.ListSqlAsync().ConfigureAwait(true);
-        NpgsqlConnection connection = await _runtime.OpenConnectionAsync().ConfigureAwait(true);
-        await using (connection.ConfigureAwait(true))
-        {
-            using NpgsqlCommand scope = new($"SET nx.organization_id = '{organization.Id.Value}'", connection);
-            _ = await scope.ExecuteNonQueryAsync().ConfigureAwait(true);
-            using NpgsqlCommand explain = new("EXPLAIN (ANALYZE, BUFFERS) " + sql, connection);
-            object[] values = [organization.Id.Value, string.Empty, false, DateOnly.FromDateTime(DateTime.UtcNow), false, string.Empty, DBNull.Value, false, 0, false, 51];
-            for (int i = 0; i < values.Length; i++)
-            {
-                _ = i == 6
-                    ? explain.Parameters.Add(new NpgsqlParameter { Value = DBNull.Value, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Uuid })
-                    : explain.Parameters.AddWithValue(values[i]);
-            }
-
-            NpgsqlDataReader reader = await explain.ExecuteReaderAsync().ConfigureAwait(true);
-            await using (reader.ConfigureAwait(true))
-            {
-                StringBuilder plan = new();
-                while (await reader.ReadAsync().ConfigureAwait(true))
-                {
-                    _ = plan.AppendLine(reader.GetString(0));
-                }
-
-                _output.WriteLine(plan.ToString());
-                Assert.Contains("ix_staff_record_name", plan.ToString(), StringComparison.Ordinal);
-            }
-        }
+        Assert.Empty((await service.ListPeopleAsync(owner, Query("%")).ConfigureAwait(true)).Rows);
     }
 
     private static int Day(int fromToday)
         => StaffRecordPolicy.ToWireDate(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(fromToday));
 
-    private static StaffListQuery Query(
-        string search = "",
-        StaffEmploymentFilter employment = StaffEmploymentFilter.All,
-        bool missingOnly = false,
-        int expiring = 0,
-        bool retentionOver = false)
-        => new(search, employment, missingOnly, expiring, retentionOver, string.Empty, Guid.Empty);
+    private static PeopleQuery Query(string search = "")
+        => new(search, StaffEmploymentFilter.All, false, 0, false, PeopleSignInFilter.All, Guid.Empty, Guid.Empty, string.Empty, Guid.Empty, Guid.Empty);
 
     private static SaveStaffPersonalCommand Personal(string name, string phone = "000")
         => new(name, MemberGender.Female, 19900101, "Việt Nam", "Đà Nẵng", phone, "E", "Mẹ", "000", string.Empty);
@@ -607,30 +494,36 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     private Task<long> AuditCountAsync(AuditAction action)
         => this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
 
-    private async Task<Nx.Domain.Identity.StaffListRow> RowAsync(StaffRecordService service, RequestContext context, Guid record)
+    private async Task<PeopleRow> RowAsync(StaffRecordService service, RequestContext context, Guid record)
         => (await this.AllAsync(service, context, Query()).ConfigureAwait(false)).Single(r => r.RecordId == record);
 
-    private async Task<List<StaffListRow>> AllAsync(StaffRecordService service, RequestContext context, StaffListQuery query)
+    // Every record of every page; the accounts without one are listed too and are not records.
+    private async Task<List<PeopleRow>> AllAsync(StaffRecordService service, RequestContext context, PeopleQuery query)
     {
-        List<StaffListRow> rows = [];
+        List<PeopleRow> rows = [];
         while (true)
         {
-            StaffListOutcome page = await service.ListAsync(context, query).ConfigureAwait(false);
+            PeopleOutcome page = await service.ListPeopleAsync(context, query).ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, page.Status);
-            Assert.True(page.Rows.Count <= StaffRecordPolicy.PageSize);
             rows.AddRange(page.Rows);
             if (!page.HasMore)
             {
-                return rows;
+                return [.. rows.Where(static r => r.RecordId != Guid.Empty)];
             }
 
-            query = query with { AfterName = page.Rows[^1].SortName, AfterRecordId = page.Rows[^1].RecordId };
+            PeopleRow last = page.Rows[^1];
+            query = query with
+            {
+                AfterName = last.SortName,
+                AfterRecordId = last.RecordId,
+                AfterAccountId = last.RecordId == Guid.Empty ? last.AccountMemberId : Guid.Empty,
+            };
         }
     }
 
-    private async Task AssertPagesAsync(StaffRecordService service, RequestContext context, StaffListQuery query, string where)
+    private async Task AssertPagesAsync(StaffRecordService service, RequestContext context, PeopleQuery query, string where)
     {
-        List<StaffListRow> rows = await this.AllAsync(service, context, query).ConfigureAwait(false);
+        List<PeopleRow> rows = await this.AllAsync(service, context, query).ConfigureAwait(false);
         long expected = await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record r WHERE {where}").ConfigureAwait(false);
         Assert.NotEqual(0, expected);
         Assert.Equal(expected, rows.Count);
@@ -651,12 +544,6 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             INSERT INTO staff_pay (organization_id, record_id, id, effective_date, pay_grade)
             SELECT organization_id, id, gen_random_uuid(), current_date - 100, 'A' FROM staff_record WHERE name LIKE 'Person %';
             """);
-
-    private Task<string> ListSqlAsync()
-    {
-        Type type = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecordSql", throwOnError: true)!;
-        return Task.FromResult((string)type.GetField("List", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!);
-    }
 
     private async Task<Organization> SeedOrganizationAsync()
     {

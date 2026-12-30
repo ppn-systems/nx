@@ -52,37 +52,6 @@ public sealed class StaffRecordService : IStaffRecordService
     }
 
     /// <inheritdoc />
-    public async Task<StaffListOutcome> ListAsync(RequestContext context, StaffListQuery query, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-        if (!MayRead(context))
-        {
-            return StaffListOutcome.Refused(OpStatus.Forbidden);
-        }
-
-        if (!StaffRecordPolicy.TryNormalizeText(query.Search, StaffRecordPolicy.MaxText, multiline: false, out string search)
-            || !Enum.IsDefined(query.Employment)
-            || query.ContractExpiringDays is < 0 or > StaffRecordPolicy.MaxExpiringDays
-            || query.AfterName.Contains('\0', StringComparison.Ordinal))
-        {
-            return StaffListOutcome.Refused(OpStatus.Invalid);
-        }
-
-        StaffListFilter filter = new(
-            search,
-            query.Employment,
-            query.MissingOnly,
-            query.ContractExpiringDays,
-            query.RetentionOverOnly,
-            query.AfterName,
-            query.AfterRecordId,
-            this.Today(),
-            StaffRecordPolicy.PageSize);
-        StaffListPage page = await _store.ListAsync(context.OrganizationId, filter, ct).ConfigureAwait(false);
-        return new StaffListOutcome(OpStatus.Ok, this.Protection(context, page.KeyCheck), page.Rows, page.HasMore);
-    }
-
-    /// <inheritdoc />
     public async Task<StaffRecordOutcome> GetAsync(RequestContext context, Guid recordId, CancellationToken ct = default)
     {
         if (!MayRead(context))
@@ -98,23 +67,6 @@ public sealed class StaffRecordService : IStaffRecordService
                 this.Protection(context, found.KeyCheck),
                 found,
                 StaffRecordPolicy.IsRetentionOver(found.Record.LeavingDate, found.RetentionMonths, this.Today()));
-    }
-
-    /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(
-        RequestContext context,
-        Guid[] accountMemberIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(accountMemberIds);
-        if (!MayRead(context))
-        {
-            return (OpStatus.Forbidden, []);
-        }
-
-        return accountMemberIds.Length > StaffRecordPolicy.MaxAccountLookup
-            ? (OpStatus.Invalid, [])
-            : (OpStatus.Ok, await _store.FindByAccountsAsync(context.OrganizationId, accountMemberIds, ct).ConfigureAwait(false));
     }
 
     /// <inheritdoc />

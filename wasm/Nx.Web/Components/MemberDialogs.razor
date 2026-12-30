@@ -20,9 +20,12 @@
 <EditMemberDialog Dialog="Screen.Edit" IsBusy="Screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="Screen.Edit.Close" />
 <ResetPasswordDialog Dialog="Screen.Reset" IsBusy="Screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="Screen.Reset.Close" />
 <ExportMemberDialog Dialog="Screen.Export" IsBusy="Screen.IsBusy" OnSubmit="SubmitExportAsync" />
-<EraseMemberDialog Dialog="Screen.Erase" IsBusy="Screen.IsBusy" OnSubmit="SubmitEraseAsync" />
+<EraseMemberDialog Dialog="Screen.Erase" StaysListed="StaysListed" IsBusy="Screen.IsBusy" OnSubmit="SubmitEraseAsync" />
 
 @code {
+    /// <summary>Whether the caller sees an erased person stay in the list of people.</summary>
+    [Parameter] public bool StaysListed { get; set; }
+
     [Parameter, EditorRequired] public MembersScreen Screen { get; set; } = default!;
 
     /// <summary>

@@ -181,6 +181,12 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the signed-in member id.</summary>
     public Guid MemberId { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the signed-in member has an administrator's rank or more, which some requests take
+    /// on top of a permission. The server says so; it is followed when it changes.
+    /// </summary>
+    public bool IsOrganizationAdmin { get; private set; }
+
     /// <summary>Gets the in-memory effective permissions.</summary>
     public PermissionSet Permissions { get; private set; } = PermissionSet.Empty;
 
@@ -558,6 +564,7 @@ public sealed class AdminSession : IAsyncDisposable
 
         this.Adopt(session, outcome.MemberId, outcome.DeviceSessionId, outcome.DisplayName, organizationSlug, outcome.OrganizationName, permissions);
         this.OrganizationLogoId = outcome.OrganizationLogoObjectId;
+        this.IsOrganizationAdmin = outcome.IsOrganizationAdmin;
 
         if (outcome.MustChangePassword)
         {
@@ -822,6 +829,7 @@ public sealed class AdminSession : IAsyncDisposable
 
         this.Adopt(session, auth.MemberId, auth.DeviceSessionId, auth.DisplayName, slug, auth.OrganizationName, permissions);
         this.OrganizationLogoId = auth.OrganizationLogoObjectId;
+        this.IsOrganizationAdmin = auth.IsOrganizationAdmin;
         if (notice.NeedsAcknowledgement)
         {
             // The restored token is already stored (rotated by the restore itself); acknowledging only unlocks the UI.
@@ -858,6 +866,11 @@ public sealed class AdminSession : IAsyncDisposable
         this.NoAdminAccess = false;
         _subscriptions.Add(session.DeviceSessions.SubscribeSessionRevoked(this.OnSessionRevoked));
         _subscriptions.Add(session.Roles.SubscribeMemberPermissionsChanged(this.OnPermissionsChanged));
+        _subscriptions.Add(session.Roles.SubscribeOrganizationAdminChanged(isAdmin =>
+        {
+            this.IsOrganizationAdmin = isAdmin;
+            this.RaiseChanged();
+        }));
         _subscriptions.Add(session.Settings.SubscribeOrganizationProfileChanged((name, logoId) =>
         {
             this.ApplyOrganizationName(name);
@@ -946,6 +959,7 @@ public sealed class AdminSession : IAsyncDisposable
         _keeper.ClearUnsaved();
         _pending.Reset();
         this.Permissions = PermissionSet.Empty;
+        this.IsOrganizationAdmin = false;
         this.DisplayName = string.Empty;
         this.OrganizationName = string.Empty;
         this.OrganizationLogoId = Guid.Empty;

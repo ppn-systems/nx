@@ -46,30 +46,6 @@ internal static class StaffRecordSql
         '%' || replace(replace(replace(lower(nx_unaccent($2::text)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
         """;
 
-    // $2 search ('' = all), $3 working only, $4 today, $5 left only, $6 after name, $7 after id (null = first page),
-    // $8 missing only, $9 expiring within days (0 = off), $10 retention over only, $11 rows to read.
-    internal const string List = $"""
-        SELECT id, name, name_folded, employee_code, position, department, start_date, leaving_date, linked, contract_expiry, missing
-        FROM (
-            SELECT r.id, r.name, r.name_folded, r.employee_code, r.position, r.department, r.start_date, r.leaving_date,
-                   r.member_id IS NOT NULL AS linked,
-                   {ContractExpiryExpression} AS contract_expiry,
-                   {MissingExpression} AS missing
-            FROM staff_record r
-            CROSS JOIN (SELECT $4::date AS today) d
-            WHERE r.organization_id = $1
-              AND ($2::text = '' OR r.search_folded LIKE {SearchPattern})
-              AND (NOT $3::boolean OR r.leaving_date IS NULL OR r.leaving_date > $4::date)
-              AND (NOT $5::boolean OR r.leaving_date <= $4::date)
-              AND ($7::uuid IS NULL OR (r.name_folded, r.id) > ($6::text, $7::uuid))
-        ) listed
-        WHERE (NOT $8::boolean OR missing <> 0)
-          AND ($9::int = 0 OR (contract_expiry <= $4::date + $9::int AND (leaving_date IS NULL OR leaving_date > $4::date)))
-          AND (NOT $10::boolean OR {TermOverExpression})
-        ORDER BY name_folded, id
-        LIMIT $11;
-        """;
-
     // The sign-in choice of $13 on the account m, with exactly the rules of the portal; $14 is now, $20 the priority of the
     // administrator tier. Times are compared to the millisecond, as the portal receives them. Without an account m is null
     // and only "all" and "no sign-in" keep the row.
@@ -170,11 +146,6 @@ internal static class StaffRecordSql
         FROM staff_record r
         CROSS JOIN (SELECT $3::date AS today) d
         WHERE r.organization_id = $1 AND r.id = $2;
-        """;
-
-    // $2 accounts.
-    internal const string SelectByAccounts = """
-        SELECT member_id, id FROM staff_record WHERE organization_id = $1 AND member_id = ANY($2);
         """;
 
     internal const string SelectKeyCheck = """

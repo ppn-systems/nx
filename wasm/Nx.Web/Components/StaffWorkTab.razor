@@ -38,7 +38,7 @@
             <span class="field__label">@L["Staff_Manager"]</span>
             <div class="cluster">
                 <span id="sw-manager">@(form.Draft.ManagerRecordId == Guid.Empty ? L["Staff_NotEntered"].Value : form.Draft.ManagerName)</span>
-                <button id="sw-manager-pick" type="button" class="btn btn--secondary btn--sm" @onclick="() => Screen.Managers.OpenAsync()">@L["Staff_Manager_Pick"]</button>
+                <button id="sw-manager-pick" type="button" class="btn btn--secondary btn--sm" @onclick="() => Screen.OpenManagersAsync()">@L["Staff_Manager_Pick"]</button>
                 @if (form.Draft.ManagerRecordId != Guid.Empty)
                 {
                     <button id="sw-manager-clear" type="button" class="btn btn--link" @onclick="() => Set(d => d with { ManagerRecordId = Guid.Empty, ManagerName = string.Empty })">@L["Staff_Manager_Clear"]</button>
@@ -59,7 +59,10 @@
         </div>
     </form>
 
-    <StaffRecordPickDialog Picker="Screen.Managers" TitleKey="Staff_Manager_Pick" Exclude="@(id => id == Screen.RecordId)" OnPick="Pick" />
+    @if (Screen.IsPickingManager)
+    {
+        <PersonPickDialog List="Screen.Managers" Title="@L["Staff_Manager_Pick"]" Exclude="@Screen.IsShown" OnPick="Screen.PickManager" OnCancel="Screen.CloseManagers" />
+    }
 }
 else if (Screen.Record?.Work is { } work)
 {
@@ -93,12 +96,6 @@ else if (Screen.Record?.Work is { } work)
         {
             form.Draft = change(form.Draft);
         }
-    }
-
-    private void Pick(StaffRecordRow row)
-    {
-        Set(d => d with { ManagerRecordId = row.RecordId, ManagerName = row.Name });
-        Screen.Managers.Close();
     }
 
     private Task SaveAsync() => Screen.SaveAsync();

@@ -131,9 +131,6 @@ public sealed class MembersScreen
     /// <summary>Applies the filters again, after what <see cref="RowFilter"/> reads changed.</summary>
     public void Refilter() => this.ApplyFilter();
 
-    /// <summary>Gets the ids of every loaded member, filtered out or not.</summary>
-    public IEnumerable<Guid> LoadedIds => _members.Select(static m => m.MemberId);
-
     /// <summary>
     /// Gets a value indicating whether a role of the signed-in member allows staff records: true with a session that does
     /// not, when listing the roles brought a stored owner role up to date.

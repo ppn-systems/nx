@@ -1,96 +1,130 @@
-@implements IDisposable
 @inject AdminSession Session
 @inject NavigationManager Nav
-@inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@implements IDisposable
+@using Nx.Contracts.Identity.Members
+@using Nx.Contracts.Identity.Roles
+@using Nx.Socket.Identity
 
 @if (Screen.Record is { } record)
 {
     if (record.AccountMemberId == Guid.Empty)
     {
-        (Guid refused, string? why) = StaffAddresses.Refused(Nav.ToBaseRelativePath(Nav.Uri));
-        @if (refused != Guid.Empty && Screen.CanManage)
-        {
-            <div id="staff-link-refused" class="notice notice--warning" role="alert">
-                <span>@L["Staff_LinkRefused"] @(why is null ? string.Empty : L[why].Value)</span>
-                <button id="staff-link-again" type="button" class="btn btn--secondary btn--sm" disabled="@_linking" aria-busy="@(_linking ? "true" : "false")" @onclick="() => LinkAgainAsync(refused)">@L["Staff_LinkAgain"]</button>
-            </div>
-            @if (_againErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_againErrorKey]</p>
-            }
-        }
         <section class="card stack">
-            <p id="staff-no-account">@L["Staff_NoAccount"]</p>
-            @if (_picker!.CanLink)
+            <p id="staff-no-account">@L["Person_NotSigningIn"]</p>
+            @if (Screen.SignIn is null && Screen.CanGiveSignIn)
             {
                 <div class="cluster">
-                    <button id="staff-link-account" type="button" class="btn btn--secondary" @onclick="() => _picker.OpenAsync(record.RecordId)">@L["Staff_LinkAccount"]</button>
+                    <button id="staff-give-sign-in" type="button" class="btn btn--secondary" @onclick="OpenAsync">@L["Person_GiveSignIn"]</button>
                 </div>
             }
         </section>
-        <StaffAccountPickDialog Picker="_picker" OnLinked="ReloadAsync" />
+        @if (Screen.SignIn is { } form)
+        {
+            <form id="sign-in-form" class="card stack" @onsubmit="() => SubmitAsync(false)" @onsubmit:preventDefault autocomplete="off">
+                <div class="field">
+                    <label class="field__label" for="si-name">@L["Person_AppName"]</label>
+                    <input id="si-name" type="text" maxlength="128" value="@form.Name" @oninput="e => form.Name = Text(e)" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="si-email">@L["Person_SignInEmail"]</label>
+                    <input id="si-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" value="@form.Email" @oninput="e => form.Email = Text(e)" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="si-password">@L["Provision_Password"]</label>
+                    <input id="si-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" value="@form.Password" @oninput="e => form.Password = Text(e)" />
+                </div>
+                <label class="check"><input type="checkbox" checked="@form.MustChangePassword" @onchange="e => form.MustChangePassword = e.Value is true" /><span>@L["Provision_MustChange"]</span></label>
+                @if (_directory is { Roles.Count: > 0 } directory)
+                {
+                    <fieldset>
+                        <legend>@L["Provision_Roles"]</legend>
+                        @foreach (var role in directory.Roles.Where(r => directory.Offers(r, [])))
+                        {
+                            <label class="check">
+                                <input type="checkbox" checked="@form.RoleSlugs.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(form.RoleSlugs, role.Slug, e)" />
+                                <span>@RoleText.Name(L, role)</span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                @if (form.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[form.ErrorKey].Value, form.MinPasswordLength)</p>
+                }
+                <div class="cluster">
+                    <button id="si-submit" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Person_GiveSignIn"]</button>
+                    <button id="si-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+                </div>
+            </form>
+
+            @if (form.IsConfirmingLeft)
+            {
+                <ConfirmDialog MessageId="si-left-message" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Person_LeftQuestion"].Value, StaffDates.Show(record.Leaving.Date))"
+                               ConfirmId="si-left-confirm" ConfirmText="@L["Person_GiveSignIn"]" IsBusy="Screen.IsBusy"
+                               OnConfirm="() => SubmitAsync(true)" OnCancel="Screen.CancelLeftQuestion" />
+            }
+        }
     }
     else
     {
+        @if (Screen.FirstPasswordCounts)
+        {
+            <div id="si-first-password" class="notice notice--info" role="status">
+                <span>@L["Person_FirstPasswordCounts"]</span>
+            </div>
+        }
         <section class="card stack">
             <dl class="facts">
-                <StaffFact Id="staff-account-name" Label="@L["Staff_Account"]" Value="@record.AccountName" />
+                @if (record.AccountName != record.Personal.Name)
+                {
+                    <StaffFact Id="staff-account-name" Label="@L["Person_AppName"]" Value="@record.AccountName" />
+                }
+                @if (!Session.Can(AdminPermissions.MemberRead) && Screen.AccountEmail.Length > 0)
+                {
+                    <StaffFact Label="@L["Person_SignInEmail"]" Value="@Screen.AccountEmail" />
+                }
             </dl>
             @if (!Session.Can(AdminPermissions.MemberRead))
             {
                 <p class="field__help">@L["Staff_Account_NotVisible"]</p>
             }
-            @if (Screen.CanManage)
-            {
-                <div class="cluster">
-                    <button id="staff-unlink" type="button" class="btn btn--danger" @onclick="Screen.AskUnlink">@L["Staff_Unlink"]</button>
-                </div>
-            }
         </section>
         @if (Session.Can(AdminPermissions.MemberRead))
         {
             <MemberAccountView @key="record.AccountMemberId" MemberId="record.AccountMemberId" Embedded="true"
-                               FocusDevices="@Nav.Uri.Contains("at=devices", StringComparison.Ordinal)" OnChanged="ReloadAsync" />
-        }
-        @if (Screen.IsConfirmingUnlink)
-        {
-            <ConfirmDialog MessageId="staff-unlink-message" Message="@L["Staff_Unlink_Body"]" ErrorKey="@Screen.ActionErrorKey"
-                           ConfirmId="staff-unlink-confirm" ConfirmText="@L["Staff_Unlink"]" IsBusy="Screen.IsBusy"
-                           OnConfirm="UnlinkAsync" OnCancel="Screen.CancelUnlink" />
+                               FocusDevices="AsksForDevices" OnChanged="ReloadAsync" />
         }
     }
 }
 
 @code {
-    private StaffAccountPicker? _picker;
-    private bool _linking;
-    private string? _againErrorKey;
+    private MembersScreen? _directory;
 
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 
-    protected override void OnInitialized()
-        => _picker = new StaffAccountPicker(() => Session.Members, () => Session.StaffRecords, Session.Can, Time);
+    [Inject] private TimeProvider Time { get; set; } = default!;
 
-    private Task ReloadAsync() => Screen.LoadAsync(Screen.RecordId);
+    // The old address of the devices page stays as it is for an account without a record, which has no address to go on to.
+    private bool AsksForDevices => Nav.Uri.Contains("at=devices", StringComparison.Ordinal)
+        || Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].EndsWith("/sessions", StringComparison.Ordinal);
 
-    private Task UnlinkAsync() => Screen.UnlinkAsync();
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 
-    private async Task LinkAgainAsync(Guid accountId)
+    private Task ReloadAsync() => Screen.RecordId == Guid.Empty ? Task.CompletedTask : Screen.LoadAsync(Screen.RecordId);
+
+    // The roles are read when the form opens, for whoever may read them.
+    private async Task OpenAsync()
     {
-        if (_linking || !Screen.CanManage)
+        Screen.OpenSignIn();
+        if (_directory is null && Session.Can(AdminPermissions.RoleRead))
         {
-            return;
-        }
-
-        _linking = true;
-        _againErrorKey = await StaffLinking.LinkAsync(Session.StaffRecords, Screen.RecordId, accountId);
-        _linking = false;
-        if (_againErrorKey is null)
-        {
-            await ReloadAsync();
+            _directory = new MembersScreen(() => Session.Members, () => Session.Roles, () => Session.Compliance, Session.Can, () => Session.MemberId, () => Session.IsOffline, time: Time);
+            await _directory.LoadAsync();
         }
     }
 
-    public void Dispose() => _picker?.Dispose();
+    private Task SubmitAsync(bool leftConfirmed) => Screen.GiveSignInAsync(leftConfirmed);
+
+    public void Dispose() => _directory?.Search.Dispose();
 }

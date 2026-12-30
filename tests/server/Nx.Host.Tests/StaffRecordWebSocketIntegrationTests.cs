@@ -33,6 +33,8 @@ using Nx.Server.TestDoubles;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
+using PeopleCursor = Nx.Socket.Identity.PeopleCursor;
+using PeoplePage = Nx.Socket.Identity.PeoplePage;
 
 namespace Nx.Host.Tests;
 
@@ -145,7 +147,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
                 long members = await this.CountMembersAsync().ConfigureAwait(true);
 
                 Guid record = Guid.CreateVersion7();
-                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateWithEmailAsync(record, "Trần Thị Thử", "chua.co@sr.vn", stop.Token).ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateAsync(record, "Trần Thị Thử", "chua.co@sr.vn", stop.Token).ConfigureAwait(true));
                 Assert.Equal(members, await this.CountMembersAsync().ConfigureAwait(true));
                 foreach (string password in new[] { string.Empty, "x", Password })
                 {
@@ -164,7 +166,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
                 await using (clerk.ConfigureAwait(true))
                 {
                     Assert.Equal(OpStatus.Ok, (await SignInAsync(clerk, "member@sr.vn", Password).ConfigureAwait(true)).Status);
-                    Assert.Equal(OpStatus.Ok, await clerk.StaffRecords.CreateWithEmailAsync(Guid.CreateVersion7(), "Người Mới", string.Empty, stop.Token).ConfigureAwait(true));
+                    Assert.Equal(OpStatus.Ok, await clerk.StaffRecords.CreateAsync(Guid.CreateVersion7(), "Người Mới", string.Empty, stop.Token).ConfigureAwait(true));
                     SignInGranted refused = await clerk.StaffRecords
                         .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", Password, false, []), stop.Token)
                         .ConfigureAwait(true);
@@ -184,7 +186,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
 
                 // The account's record and an empty one of the same person become one, and the account still signs in.
                 Guid twice = Guid.CreateVersion7();
-                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateWithEmailAsync(twice, "Trần Thị Thử", "rieng@sr.vn", stop.Token).ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await owner.StaffRecords.CreateAsync(twice, "Trần Thị Thử", "rieng@sr.vn", stop.Token).ConfigureAwait(true));
                 // Both are empty: the second goes, so the one that has the account is named first.
                 Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.MergeAsync(record, 2, twice, 1, stop.Token).ConfigureAwait(true));
                 Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.EnsureRecordAsync(granted.MemberId, Guid.CreateVersion7(), stop.Token).ConfigureAwait(true));
@@ -252,7 +254,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(static m => m.GetCustomAttribute<PacketOpcodeAttribute>() is not null)];
 
-        Assert.Equal(23, handlers.Length);
+        Assert.Equal(21, handlers.Length);
         Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
     }
 
@@ -356,7 +358,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
     private static async Task ExerciseFilesAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, CancellationToken ct)
     {
         Guid record = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await records.CreateAsync(record, "Lê Văn A", ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(record, "Lê Văn A", string.Empty, ct).ConfigureAwait(false));
         StaffContract contract = new(Guid.CreateVersion7(), Guid.Empty, StaffContractType.FixedTerm, "HD-1", 20210405, 20270405);
         Assert.Equal(OpStatus.Ok, await records.SaveContractAsync(record, 1, contract, ct).ConfigureAwait(false));
         StaffEvent training = new(Guid.CreateVersion7(), StaffEventKind.Training, 20220607, "An toàn lao động");
@@ -478,8 +480,8 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
     {
         Guid manager = Guid.CreateVersion7();
         Guid id = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await records.CreateAsync(manager, "Trần Quản Lý", ct).ConfigureAwait(false));
-        Assert.Equal(OpStatus.Ok, await records.CreateAsync(id, "Lê Văn A", ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(manager, "Trần Quản Lý", string.Empty, ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(id, "Lê Văn A", string.Empty, ct).ConfigureAwait(false));
 
         long version = 1;
         async Task Saved(Task<OpStatus> write)
@@ -520,24 +522,29 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(new StaffPayInsurance(StaffSocialInsurance.Yes, 20210506, true, "Ngân hàng", true), read.PayInsurance);
         Assert.Equal(leaving, read.Leaving);
         Assert.Equal(StaffMissingFields.None, read.Missing);
-        (OpStatus found, IReadOnlyList<StaffAccountRecord> pairs) = await records.FindByAccountsAsync([member, Guid.CreateVersion7()], ct).ConfigureAwait(false);
+        (OpStatus found, PeoplePage? named) = await records.ListPeopleAsync(new PeopleQuery(AccountMemberId: member), ct).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, found);
-        Assert.Equal([new StaffAccountRecord(member, id)], pairs);
+        Assert.Equal(id, Assert.Single(named!.People).RecordId);
         Assert.Equal([contract, annex], read.Contracts);
         Assert.Equal([new StaffPayRow(payRow, 20210405, true, "B1")], read.Pay);
         Assert.Equal([training], read.Events);
         Assert.Equal([year], read.Years);
 
-        (status, StaffRecordPage? page) = await records.ListAsync(
-            new StaffRecordQuery("ke toan", StaffEmploymentFilter.Left, MissingOnly: false, ContractExpiringDays: 0, RetentionOverOnly: false), ct).ConfigureAwait(false);
-        Assert.Equal((OpStatus.Ok, StaffProtectionState.Available, false), (status, page!.Protection, page.HasMore));
+        (status, PeoplePage? page) = await records.ListPeopleAsync(new PeopleQuery("ke toan", StaffEmploymentFilter.Left), ct).ConfigureAwait(false);
+        Assert.Equal((OpStatus.Ok, StaffProtectionState.Available, null), (status, page!.Protection, page.Next));
+        PersonRow row = Assert.Single(page.People);
         Assert.Equal(
-            new StaffRecordRow(id, "Lê Văn An", "NV-7", "Kế toán", "Phòng A", 20210405, 20260607, true, 20270405, StaffMissingFields.None),
-            Assert.Single(page.Records));
-        Assert.Empty((await records.ListAsync(new StaffRecordQuery(RetentionOverOnly: true), ct).ConfigureAwait(false)).Page!.Records);
-        Assert.Empty((await records.ListAsync(new StaffRecordQuery(ContractExpiringDays: 1), ct).ConfigureAwait(false)).Page!.Records);
-        Assert.Equal(manager, Assert.Single((await records.ListAsync(new StaffRecordQuery(MissingOnly: true), ct).ConfigureAwait(false)).Page!.Records).RecordId);
-        Assert.Equal(manager, Assert.Single((await records.ListAsync(new StaffRecordQuery(AfterName: "le van an", AfterRecordId: id), ct).ConfigureAwait(false)).Page!.Records).RecordId);
+            (id, member, "Lê Văn An", "NV-7", "Kế toán", "Phòng A", 20260607, 20270405, StaffMissingFields.None),
+            (row.RecordId, row.AccountMemberId, row.Name, row.EmployeeCode, row.Position, row.Department, row.LeavingDate, row.ContractExpiry, row.Missing));
+
+        // The accounts without a record are people too; what follows is about the records.
+        async Task<IReadOnlyList<PersonRow>> RecordsAsync(PeopleQuery query)
+            => [.. (await records.ListPeopleAsync(query, ct).ConfigureAwait(false)).Page!.People.Where(static p => p.RecordId != Guid.Empty)];
+
+        Assert.Empty(await RecordsAsync(new PeopleQuery(RetentionOverOnly: true)).ConfigureAwait(false));
+        Assert.Empty(await RecordsAsync(new PeopleQuery(ContractExpiringDays: 1)).ConfigureAwait(false));
+        Assert.Equal(manager, Assert.Single(await RecordsAsync(new PeopleQuery(MissingOnly: true)).ConfigureAwait(false)).RecordId);
+        Assert.Equal(manager, Assert.Single(await RecordsAsync(new PeopleQuery(After: new PeopleCursor("le van an", id, Guid.Empty))).ConfigureAwait(false)).RecordId);
 
         Assert.Equal("P000123", (await records.RevealAsync(id, StaffProtectedField.IdNumber, ct).ConfigureAwait(false)).Value);
         Assert.Equal("T000456", (await records.RevealAsync(id, StaffProtectedField.TaxCode, ct).ConfigureAwait(false)).Value);
@@ -555,21 +562,20 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
 
         // A record with a name only lacks fields, and its detail says which as its row does.
         Guid bare = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await records.CreateAsync(bare, "Chưa đủ", ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(bare, "Chưa đủ", string.Empty, ct).ConfigureAwait(false));
         StaffMissingFields lacking = (await records.GetAsync(bare, ct).ConfigureAwait(false)).Record!.Missing;
         Assert.NotEqual(StaffMissingFields.None, lacking);
-        Assert.Equal(lacking, Assert.Single((await records.ListAsync(new StaffRecordQuery("chua du"), ct).ConfigureAwait(false)).Page!.Records).Missing);
-        _ = await Assert.ThrowsAsync<RequestRejectedException>(() => records.FindByAccountsAsync(new Guid[101], ct)).ConfigureAwait(false);
+        Assert.Equal(lacking, Assert.Single(await RecordsAsync(new PeopleQuery("chua du")).ConfigureAwait(false)).Missing);
 
         // What is out of bounds is rejected as a packet, before any handler.
-        _ = await Assert.ThrowsAsync<RequestRejectedException>(() => records.CreateAsync(Guid.CreateVersion7(), new string('a', 200), ct)).ConfigureAwait(false);
+        _ = await Assert.ThrowsAsync<RequestRejectedException>(() => records.CreateAsync(Guid.CreateVersion7(), new string('a', 200), string.Empty, ct)).ConfigureAwait(false);
     }
 
     // Every kind of row at its limit, with text of three bytes a character.
     private async Task ReadTheLargestAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, OrganizationId organization, CancellationToken ct)
     {
         Guid id = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await records.CreateAsync(id, "Lớn", ct).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await records.CreateAsync(id, "Lớn", string.Empty, ct).ConfigureAwait(false));
         using NpgsqlCommand command = _dataSource!.CreateCommand(
             $"""
             INSERT INTO staff_event (organization_id, record_id, id, kind, event_date, text)
