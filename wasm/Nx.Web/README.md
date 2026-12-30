@@ -134,6 +134,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
+| `.save-bar`, `.save-bar__text` | A page with several parts and one save (the settings): it appears with the first change, names what is unsaved, offers to drop it and holds the one Save button. A part that failed stays named there with its reason. It sticks above the bottom bar, and the page scrolls a focused field clear of it | `<div class="save-bar"><p class="save-bar__text">…</p><button class="btn btn--primary">Lưu</button></div>` |
+| `details.more` > `summary` | What is seldom needed: "Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết". Closed until asked for | `<details class="more"><summary>Tùy chỉnh thêm</summary>…</details>` |
+| `.steps`, `.steps__title` | What to do in order, in a dialog (connecting an account by access code) | `<ol class="steps"><li><p class="steps__title">…</p>…</li></ol>` |
 | `.facts` > `div` > `dt` + `dd` | The facts about one thing (the member page): a label over each value, as many columns as fit. `dd.facts__figure` draws a count as a big figure | `<dl class="facts"><div><dt>Devices</dt><dd class="facts__figure">2</dd></div></dl>` |
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
 | `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
@@ -145,6 +148,11 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
 | `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
+
+A page that adds an account of a platform has one button, "Kết nối tài khoản": with one platform in
+`ChannelPresentationTable` it connects at once, with more it opens a menu whose entries keep the ids
+`#channels-add-<Kind>`. A page shows only the settings that the current choice uses (sharing customers out depends on its
+mode), and saving sends what is hidden as it was loaded.
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
 `url(…)` that points to no file.
