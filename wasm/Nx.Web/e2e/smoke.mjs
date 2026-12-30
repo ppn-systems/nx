@@ -706,7 +706,9 @@ async function otherShots(browser, base, dir, watch) {
                 await page.fill('#pa-password', password);
                 await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
                 await page.locator('.dialog label:has-text("Trưởng nhóm chăm sóc khách hàng") input').check();
-                await page.locator('.dialog button[type="submit"]').click();
+                await page.click('#pa-submit');
+                await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+                await openAccounts(page);
                 await page.locator('td.person-name a:text-is("Giám sát Lan")').waitFor({ timeout: 30000 });
                 await page.goto(`${base}/units`);
                 await page.click('#units-new');
