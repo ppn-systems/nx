@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
@@ -90,6 +90,15 @@
             <TextBlock x:Name="CareNotice" Text="{Binding CustomerCare.Notice}" IsVisible="{Binding CustomerCare.HasNotice}"
                        AutomationProperties.LiveSetting="Polite" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
 
+            <!-- Which pipeline the deal is in, when there are several. -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock x:Name="CarePipelineName" Text="{Binding CustomerCare.PipelineName}" IsVisible="{Binding CustomerCare.HasPipelineName, FallbackValue=False}"
+                           FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                <Button x:Name="CarePipelineButton" Grid.Column="1" Classes="care quiet" IsVisible="{Binding CustomerCare.CanChangePipeline, FallbackValue=False}"
+                        Content="{Binding L.CustomerChangePipeline}" AutomationProperties.Name="{Binding L.CustomerChangePipeline}" />
+            </Grid>
+
             <ItemsControl x:Name="CareSteps" ItemsSource="{Binding CustomerCare.Steps}" IsVisible="{Binding CustomerCare.HasOpenDeal}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -116,6 +125,15 @@
             <Button x:Name="CareOpenDealButton" Classes="care primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     IsVisible="{Binding CustomerCare.OffersOpenDeal}" Command="{Binding CustomerCare.OpenNewDealCommand}"
                     Content="{Binding L.CareOpenDeal}" />
+
+            <Button x:Name="CareOpenPipelineButton" Classes="care quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    IsVisible="{Binding CustomerCare.HasOpenPipeline, FallbackValue=False}" AutomationProperties.Name="{Binding CustomerCare.OpenPipelineText}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBlock Text="{Binding CustomerCare.OpenPipelineText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                    <PathIcon Grid.Column="1" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="9" Height="9"
+                              IsVisible="{Binding !!CustomerCare.OpenTargets.Count, FallbackValue=False}" />
+                </Grid>
+            </Button>
 
             <!-- The next task -->
             <StackPanel x:Name="CareTaskAnchor" Spacing="4">
@@ -322,7 +340,7 @@
 
             <Popup x:Name="CareTaskPopup" PlacementTarget="{Binding #CareTaskAnchor}" Placement="Bottom"
                    IsLightDismissEnabled="True" IsOpen="{Binding CustomerCare.TaskForm.IsOpen, Mode=TwoWay}">
-                <details:CustomerTaskFormView />
+                <details:CustomerTaskFormView Form="{Binding CustomerCare.TaskForm}" Notice="{Binding CustomerCare.Notice}" />
             </Popup>
         </Panel>
     </Border>

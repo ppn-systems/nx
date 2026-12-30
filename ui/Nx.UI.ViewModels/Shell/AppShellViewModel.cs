@@ -210,7 +210,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _toasts.NotifyDueReminder,
             _toasts.NotifyDueTask,
             _pictures,
-            (scopeKey, board) => this.Settings.RememberCustomerView(scopeKey, board));
+            (scopeKey, board) => this.Settings.RememberCustomerView(scopeKey, board),
+            (scopeKey, pipeline, listsOne) => this.Settings.RememberCustomerPipeline(scopeKey, pipeline, listsOne));
     }
 
     // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While

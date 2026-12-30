@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -25,14 +25,8 @@ namespace Nx.UI.Components.Views.Customers;
 /// </summary>
 public partial class CustomerColumnView : UserControl
 {
-    // How far the pointer goes before a press is a drag and no longer a click.
-    private const double DragStart = 6;
-
+    private readonly CardDrag _drag;
     private ScrollViewer? _scroll;
-    private (CustomerRowViewModel Row, Point At)? _pressed;
-    private bool _dragging;
-    private bool _dragged;
-    private CustomerColumnView? _over;
 
     /// <summary>Creates the view.</summary>
     public CustomerColumnView()
@@ -43,10 +37,7 @@ public partial class CustomerColumnView : UserControl
         CardList.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
         CardList.AddHandler(HoldingEvent, this.OnHolding, RoutingStrategies.Bubble, handledEventsToo: true);
         CardList.AddHandler(ContextRequestedEvent, this.OnContextRequested);
-        CardList.AddHandler(PointerPressedEvent, this.OnPressed, RoutingStrategies.Tunnel);
-        CardList.AddHandler(PointerMovedEvent, this.OnMoved, RoutingStrategies.Tunnel);
-        CardList.AddHandler(PointerReleasedEvent, this.OnReleased, RoutingStrategies.Tunnel);
-        CardList.PointerCaptureLost += (_, _) => this.EndDrag();
+        _drag = new CardDrag(this, CardList, this.CanDrag, this.Drop);
     }
 
     /// <summary>True for a column of the board, with its step above the cards.</summary>
@@ -91,7 +82,7 @@ public partial class CustomerColumnView : UserControl
 
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if (!_dragged && ItemOf(e.Source) is { DataContext: CustomerRowViewModel row })
+        if (!_drag.Dragged && ItemOf(e.Source) is { DataContext: CustomerRowViewModel row })
         {
             this.Open(row);
         }
@@ -112,25 +103,31 @@ public partial class CustomerColumnView : UserControl
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.Left or Key.Right && this.Workspace is { } workspace
             && this.DataContext is CustomerColumnViewModel column)
         {
-            int at = workspace.Customers.Columns.IndexOf(column);
+            int at = workspace.Customers.BoardColumns.IndexOf(column);
             int next = e.Key == Key.Left ? at - 1 : at + 1;
-            if (at >= 0 && next >= 0 && next < workspace.Customers.Columns.Count)
+            if (at >= 0 && next >= 0 && next < workspace.Customers.BoardColumns.Count)
             {
                 e.Handled = true;
-                this.Move(row, workspace.Customers.Columns[next]);
+                this.Move(row, workspace.Customers.BoardColumns[next]);
             }
         }
     }
 
-    // The focus goes with the card, so that it can be moved on.
-    private void Move(CustomerRowViewModel row, CustomerColumnViewModel to)
+    // The focus goes with the card, so that it can be moved on. A closing column asks first.
+    private void Move(CustomerRowViewModel row, CustomerBoardColumnViewModel to)
     {
         if (this.Workspace is not { } workspace || this.FindAncestorOfType<CustomerSectionView>() is not { } section)
         {
             return;
         }
 
-        workspace.Customers.MoveToCommand.Execute(new CustomerMove(row, to.StageId));
+        if (to is not CustomerColumnViewModel step)
+        {
+            this.Close(row, to);
+            return;
+        }
+
+        workspace.Customers.MoveToCommand.Execute(new CustomerMove(row, step.StageId));
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -141,6 +138,34 @@ public partial class CustomerColumnView : UserControl
             DispatcherPriority.Background);
     }
 
+    private void Close(CustomerRowViewModel row, CustomerBoardColumnViewModel column)
+    {
+        if (column is CustomerClosedColumnViewModel closed)
+        {
+            this.Workspace?.Customers.CloseCardCommand.Execute(new CustomerClose(row, closed.Outcome));
+        }
+    }
+
+    private bool CanDrag(object item)
+        => this.ShowsStep && item is CustomerRowViewModel { HasStep: true } && this.Workspace is { Customers.CanMove: true };
+
+    private void Drop(object item, CustomerBoardColumnViewModel column)
+    {
+        if (item is not CustomerRowViewModel row)
+        {
+            return;
+        }
+
+        if (column is CustomerColumnViewModel step)
+        {
+            this.Workspace?.Customers.MoveToCommand.Execute(new CustomerMove(row, step.StageId));
+        }
+        else
+        {
+            this.Close(row, column);
+        }
+    }
+
     private void FocusCard(CustomerRowViewModel row)
     {
         CardList.ScrollIntoView(row);
@@ -149,82 +174,6 @@ public partial class CustomerColumnView : UserControl
     }
 
     private void Open(CustomerRowViewModel row) => this.Workspace?.Customers.OpenCommand.Execute(row);
-
-    private void OnPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _dragged = false;
-        _pressed = this.ShowsStep && e.Pointer.Type != PointerType.Touch && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-            && ItemOf(e.Source) is { DataContext: CustomerRowViewModel { HasStep: true } row }
-            && this.Workspace is { Customers.CanMove: true }
-                ? (row, e.GetPosition(this))
-                : null;
-    }
-
-    private void OnMoved(object? sender, PointerEventArgs e)
-    {
-        if (_pressed is not { } pressed)
-        {
-            return;
-        }
-
-        if (!_dragging)
-        {
-            Point moved = e.GetPosition(this) - pressed.At;
-            if (Math.Abs(moved.X) < DragStart && Math.Abs(moved.Y) < DragStart)
-            {
-                return;
-            }
-
-            _dragging = true;
-            _dragged = true;
-            e.Pointer.Capture(CardList);
-            this.Cursor = new Cursor(StandardCursorType.DragMove);
-        }
-
-        this.Over(this.ColumnAt(e));
-        e.Handled = true;
-    }
-
-    private void OnReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        CustomerColumnView? target = _dragging ? this.ColumnAt(e) : null;
-        (CustomerRowViewModel Row, Point At)? pressed = _pressed;
-        bool dragging = _dragging;
-        this.EndDrag();
-        if (dragging)
-        {
-            e.Pointer.Capture(null);
-            e.Handled = true;
-        }
-
-        if (pressed is { } held && target?.DataContext is CustomerColumnViewModel to && !ReferenceEquals(target, this))
-        {
-            this.Workspace?.Customers.MoveToCommand.Execute(new CustomerMove(held.Row, to.StageId));
-        }
-    }
-
-    private CustomerColumnView? ColumnAt(PointerEventArgs e)
-        => TopLevel.GetTopLevel(this) is { } top
-            ? (top.InputHitTest(e.GetPosition(top)) as Visual)?.FindAncestorOfType<CustomerColumnView>(includeSelf: true)
-            : null;
-
-    private void Over(CustomerColumnView? column)
-    {
-        if (!ReferenceEquals(column, _over))
-        {
-            _over?.ColumnFrame.Classes.Set("drop", value: false);
-            _over = ReferenceEquals(column, this) ? null : column;
-            _over?.ColumnFrame.Classes.Set("drop", value: true);
-        }
-    }
-
-    private void EndDrag()
-    {
-        this.Over(null);
-        _pressed = null;
-        _dragging = false;
-        this.Cursor = null;
-    }
 
     private void OnHolding(object? sender, HoldingRoutedEventArgs e)
     {
@@ -253,12 +202,24 @@ public partial class CustomerColumnView : UserControl
 
         if (this.ShowsStep && row.HasStep && workspace.Customers.CanMove)
         {
-            entries.AddRange(workspace.Customers.Columns.Where(c => !ReferenceEquals(c, this.DataContext)).Select(c => new MenuItem
+            entries.AddRange(workspace.Customers.BoardColumns.Where(c => !ReferenceEquals(c, this.DataContext)).Select(c => new MenuItem
             {
                 Header = workspace.Customers.MoveToText(c),
-                Command = workspace.Customers.MoveToCommand,
-                CommandParameter = new CustomerMove(row, c.StageId),
+                Command = new RelayCommand(() => this.Move(row, c)),
             }));
+            if (workspace.Customers.PipelineTargets(row) is { Count: > 0 } targets)
+            {
+                entries.Add(new MenuItem
+                {
+                    Header = workspace.Customers.ChangePipelineText,
+                    ItemsSource = targets.Select(t => new MenuItem
+                    {
+                        Header = PipelineMenus.Text(t.Name),
+                        Command = workspace.Customers.MoveToCommand,
+                        CommandParameter = new CustomerMove(row, t.StageId),
+                    }).ToList(),
+                });
+            }
         }
 
         if (entries.Count == 0)

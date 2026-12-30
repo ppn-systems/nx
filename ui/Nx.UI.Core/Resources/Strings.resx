@@ -3840,4 +3840,163 @@
   <data name="InboxRetry" xml:space="preserve">
     <value>Thử lại</value>
   </data>
+  <data name="CustomerAllPipelines" xml:space="preserve">
+    <value>Tất cả quy trình</value>
+  </data>
+  <data name="CustomerPipelineButtonFormat" xml:space="preserve">
+    <value>Quy trình: {0}</value>
+  </data>
+  <data name="CustomerPipelineViewOnly" xml:space="preserve">
+    <value>Chỉ xem</value>
+  </data>
+  <data name="CustomerClosedPeriod" xml:space="preserve">
+    <value>30 ngày qua</value>
+  </data>
+  <data name="CustomerElsewhereFormat" xml:space="preserve">
+    <value>{0} khách khác ở quy trình khác hoặc chưa vào quy trình</value>
+  </data>
+  <data name="CustomerChangePipeline" xml:space="preserve">
+    <value>Chuyển quy trình</value>
+  </data>
+  <data name="CustomerReopen" xml:space="preserve">
+    <value>Mở lại</value>
+  </data>
+  <data name="CustomerMovedToPipelineFormat" xml:space="preserve">
+    <value>đã chuyển sang quy trình {0}</value>
+  </data>
+  <data name="CustomerReopenedElsewhereFormat" xml:space="preserve">
+    <value>đã mở lại ở quy trình {0}</value>
+  </data>
+  <data name="CustomerReopenedNotMoved" xml:space="preserve">
+    <value>đã mở lại ở bước đầu, chưa chuyển được sang bước đã chọn</value>
+  </data>
+  <data name="CustomerAlreadyInCare" xml:space="preserve">
+    <value>Khách này đang được chăm sóc</value>
+  </data>
+  <data name="CustomerCloseWonTitleFormat" xml:space="preserve">
+    <value>Có đơn · {0}</value>
+  </data>
+  <data name="CustomerCloseLostTitleFormat" xml:space="preserve">
+    <value>Không mua · {0}</value>
+  </data>
+  <data name="CustomerCloseConfirm" xml:space="preserve">
+    <value>Xác nhận</value>
+  </data>
+  <data name="CareOpenInFormat" xml:space="preserve">
+    <value>Quy trình: {0}</value>
+  </data>
+  <data name="CarePipelineGone" xml:space="preserve">
+    <value>Quy trình đó vừa được lưu trữ hoặc không còn dùng được</value>
+  </data>
+  <data name="PipelineMine" xml:space="preserve">
+    <value>Quy trình của tôi</value>
+  </data>
+  <data name="PipelineNewName" xml:space="preserve">
+    <value>Tên quy trình mới</value>
+  </data>
+  <data name="PipelineAdd" xml:space="preserve">
+    <value>Tạo quy trình</value>
+  </data>
+  <data name="PipelineName" xml:space="preserve">
+    <value>Tên quy trình</value>
+  </data>
+  <data name="PipelineRename" xml:space="preserve">
+    <value>Đổi tên</value>
+  </data>
+  <data name="PipelineEdit" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="PipelineMoveUp" xml:space="preserve">
+    <value>Đưa lên</value>
+  </data>
+  <data name="PipelineMoveDown" xml:space="preserve">
+    <value>Đưa xuống</value>
+  </data>
+  <data name="PipelineArchive" xml:space="preserve">
+    <value>Lưu trữ</value>
+  </data>
+  <data name="PipelineRestore" xml:space="preserve">
+    <value>Khôi phục</value>
+  </data>
+  <data name="PipelineArchived" xml:space="preserve">
+    <value>Đã lưu trữ</value>
+  </data>
+  <data name="PipelineSteps" xml:space="preserve">
+    <value>Các bước</value>
+  </data>
+  <data name="PipelineNewStep" xml:space="preserve">
+    <value>Tên bước mới</value>
+  </data>
+  <data name="PipelineAddStep" xml:space="preserve">
+    <value>Thêm bước</value>
+  </data>
+  <data name="PipelineStepName" xml:space="preserve">
+    <value>Tên bước</value>
+  </data>
+  <data name="PipelineColor" xml:space="preserve">
+    <value>Màu của bước</value>
+  </data>
+  <data name="PipelineBack" xml:space="preserve">
+    <value>Quay lại</value>
+  </data>
+  <data name="PipelineTargetPipeline" xml:space="preserve">
+    <value>Chuyển khách sang quy trình</value>
+  </data>
+  <data name="PipelineTargetStep" xml:space="preserve">
+    <value>Vào bước</value>
+  </data>
+  <data name="PipelineConfirmArchive" xml:space="preserve">
+    <value>Chuyển và lưu trữ</value>
+  </data>
+  <data name="PipelineColor0" xml:space="preserve">
+    <value>Đỏ</value>
+  </data>
+  <data name="PipelineColor1" xml:space="preserve">
+    <value>Tím</value>
+  </data>
+  <data name="PipelineColor2" xml:space="preserve">
+    <value>Xanh ngọc</value>
+  </data>
+  <data name="PipelineColor3" xml:space="preserve">
+    <value>Xanh dương</value>
+  </data>
+  <data name="PipelineColor4" xml:space="preserve">
+    <value>Cam</value>
+  </data>
+  <data name="PipelineColor5" xml:space="preserve">
+    <value>Xanh lá</value>
+  </data>
+  <data name="PipelineColor6" xml:space="preserve">
+    <value>Hồng</value>
+  </data>
+  <data name="PipelineColor7" xml:space="preserve">
+    <value>Chàm</value>
+  </data>
+  <data name="PipelineNameTaken" xml:space="preserve">
+    <value>Tên này đã được dùng</value>
+  </data>
+  <data name="PipelineOrganizationLimit" xml:space="preserve">
+    <value>Tổ chức đã đạt số quy trình tối đa</value>
+  </data>
+  <data name="PipelineOwnLimit" xml:space="preserve">
+    <value>Mỗi người có nhiều nhất 5 quy trình</value>
+  </data>
+  <data name="PipelineStepLimit" xml:space="preserve">
+    <value>Mỗi quy trình có nhiều nhất 8 bước</value>
+  </data>
+  <data name="PipelineOrderChanged" xml:space="preserve">
+    <value>Danh sách vừa thay đổi, hãy sắp xếp lại</value>
+  </data>
+  <data name="PipelineTargetGone" xml:space="preserve">
+    <value>Nơi vừa chọn không còn dùng được, hãy chọn lại</value>
+  </data>
+  <data name="PipelineHiddenCustomer" xml:space="preserve">
+    <value>Ở đây có khách bạn không xem được. Hãy nhờ quản lý chuyển khách đó đi hoặc lưu trữ giúp.</value>
+  </data>
+  <data name="PipelineChangedElsewhere" xml:space="preserve">
+    <value>Quy trình vừa được thay đổi ở nơi khác</value>
+  </data>
+  <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
+    <value>Đang còn khách ở "{0}". Chuyển họ đi đâu?</value>
+  </data>
 </root>

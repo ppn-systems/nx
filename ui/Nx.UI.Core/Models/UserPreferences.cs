@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Platform;
 
@@ -142,6 +143,29 @@ public sealed record UserPreferences
     /// account is signed out.
     /// </summary>
     public IReadOnlyDictionary<string, bool> CustomerBookChoices
+    {
+        get;
+
+        // The source-generated reader hands an absent property null, not the initializer.
+        init => field = value ?? new Dictionary<string, bool>();
+    } = new Dictionary<string, bool>();
+
+    /// <summary>
+    /// Per scope key, the pipeline the customers section shows. Ids only; an entry goes when that account is signed out.
+    /// </summary>
+    public IReadOnlyDictionary<string, Guid> CustomerPipelineChoices
+    {
+        get;
+
+        // The source-generated reader hands an absent property null, not the initializer.
+        init => field = value ?? new Dictionary<string, Guid>();
+    } = new Dictionary<string, Guid>();
+
+    /// <summary>
+    /// The scope keys whose list of customers shows the one pipeline rather than all of them. An entry goes when that
+    /// account is signed out.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> CustomerListOnePipelineChoices
     {
         get;
 

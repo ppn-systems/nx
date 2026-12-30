@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.UI.Core.Models;
@@ -483,13 +484,30 @@ public sealed partial class CustomerBookViewModel
     private CustomerBookChoiceViewModel Choice(Action choose, string text, bool selected, Guid id = default, uint color = 0)
         => new(choose, id, color) { Text = text, IsSelected = selected };
 
+    // Any step, then those of each pipeline, under its name where there are several. The choice stays one step.
+    private IEnumerable<CustomerBookChoiceViewModel> StepChoicesByPipeline()
+    {
+        yield return this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.Get("BookAny"), _stageId == Guid.Empty);
+        bool several = _stages.Active.Count > 1;
+        foreach (CustomerPipeline pipeline in _stages.Active)
+        {
+            string group = several ? pipeline.Name : string.Empty;
+            foreach (CustomerDealStage s in CustomerStageCatalog.StagesOf(pipeline))
+            {
+                CustomerBookChoiceViewModel choice = this.Choice(
+                    () => this.Set(ref _stageId, s.StageId), s.Name, _stageId == s.StageId, s.StageId, s.ColorArgb);
+                choice.GroupText = group;
+                group = string.Empty;
+                yield return choice;
+            }
+        }
+    }
+
     private void ShowFilterChoices()
     {
         Replace(this.OrderChoices, s_orders.Select(o => this.Choice(
             () => this.ChangeOrder(o.Order, o.Ascending), _loc.Get(o.Key), o.Order == _order && o.Ascending == _ascending)));
-        Replace(this.StepChoices, _stages.Active
-            .Select(s => this.Choice(() => this.Set(ref _stageId, s.StageId), s.Name, _stageId == s.StageId, s.StageId, s.ColorArgb))
-            .Prepend(this.Choice(() => this.Set(ref _stageId, Guid.Empty), _loc.Get("BookAny"), _stageId == Guid.Empty)));
+        Replace(this.StepChoices, this.StepChoicesByPipeline());
         Replace(this.TagChoices, _tagNames.Select(t => this.Choice(
             () => this.Toggle(_tagIds, t.Key, MaxTags, "BookTagLimit"), t.Value, _tagIds.Contains(t.Key), t.Key)));
 
@@ -553,6 +571,7 @@ public sealed partial class CustomerBookViewModel
             {
                 to.Text = from.Text;
                 to.IsSelected = from.IsSelected;
+                to.GroupText = from.GroupText;
             }
 
             return;
