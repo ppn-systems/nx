@@ -220,11 +220,13 @@ public sealed class InstallerRulesTests
     [InlineData("Nx.exe", true, "explorer.exe", false, 1)]
     public void Launch_FromAnElevatedProcessGoesThroughTheShell(string target, bool elevated, string program, bool shell, int arguments)
     {
-        System.Diagnostics.ProcessStartInfo start = RestartManagerProcessController.BuildLaunch(target, elevated, "windows");
+        System.Diagnostics.ProcessStartInfo start =
+            RestartManagerProcessController.BuildLaunch(Path.Combine("app", target), elevated, "windows");
 
+        // The shell's launcher stands in the Windows directory, so that it does not keep the app's folder.
         Assert.Equal(
-            (program, shell, arguments),
-            (Path.GetFileName(start.FileName), start.UseShellExecute, start.ArgumentList.Count));
+            (program, shell, arguments, elevated ? "windows" : "app"),
+            (Path.GetFileName(start.FileName), start.UseShellExecute, start.ArgumentList.Count, start.WorkingDirectory));
     }
 
     [Fact]
