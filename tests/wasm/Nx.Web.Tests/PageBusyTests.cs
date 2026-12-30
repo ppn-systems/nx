@@ -55,6 +55,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(CustomerBookView)] = static (page, _) => Field<CustomerAddScreen>(page, "_add").Open(),
         [typeof(CustomerDetailsCard)] = static (page, _) => Occupy(Field<CustomerDetailsScreen>(page, "_screen")),
         [typeof(Availability)] = static (page, _) => Occupy(Field<AvailabilityScreen>(page, "_screen")),
+        [typeof(Customers)] = static (page, _) => Occupy(Field<CustomerListScreen>(page, "_screen")),
         [typeof(CustomerRecord)] = static (page, _) => Occupy(Field<CustomerRecordScreen>(page, "_screen")),
         [typeof(ChannelRouting)] = static (page, _) => Field<RoutingScreen>(page, "_screen").Mode = RoutingMode.RoundRobin,
         [typeof(Channels)] = static (_, fixture) => fixture.Accounts.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty),

@@ -1490,8 +1490,8 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Steps</value></data>
-  <data name="DealStages_Title" xml:space="preserve"><value>Sales steps</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Pipelines</value></data>
+  <data name="DealStages_Title" xml:space="preserve"><value>Pipelines</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Ordered and Not bought are always there.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>{0} of {1} steps in use.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>New step</value></data>
@@ -1713,4 +1713,63 @@
   <data name="Audit_Detail_value" xml:space="preserve"><value>Value opened</value></data>
   <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Leaving date</value></data>
   <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Retention term (months)</value></data>
+  <data name="Pipelines_New" xml:space="preserve"><value>New pipeline</value></data>
+  <data name="Pipelines_Edit" xml:space="preserve"><value>Edit pipeline</value></data>
+  <data name="Pipelines_Name" xml:space="preserve"><value>Pipeline name</value></data>
+  <data name="Pipelines_Who" xml:space="preserve"><value>Who uses it</value></data>
+  <data name="Pipelines_Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Pipelines_MakeDefault" xml:space="preserve"><value>Make default</value></data>
+  <data name="Pipelines_DefaultStays" xml:space="preserve"><value>The default pipeline is always for everybody and cannot be archived.</value></data>
+  <data name="Pipelines_Archived" xml:space="preserve"><value>Archived pipelines</value></data>
+  <data name="Pipelines_StagesOf" xml:space="preserve"><value>Steps of</value></data>
+  <data name="Pipelines_Everybody" xml:space="preserve"><value>Everybody</value></data>
+  <data name="Pipelines_Chosen" xml:space="preserve"><value>Chosen people</value></data>
+  <data name="Pipelines_SomePeople" xml:space="preserve"><value>Some people</value></data>
+  <data name="Pipelines_OnlyManagersShort" xml:space="preserve"><value>Managers only</value></data>
+  <data name="Pipelines_OnlyManagers" xml:space="preserve"><value>Nobody chosen: only managers can use it.</value></data>
+  <data name="Pipelines_CustomersStay" xml:space="preserve"><value>Customers already in the pipeline stay there.</value></data>
+  <data name="Pipelines_People" xml:space="preserve"><value>people</value></data>
+  <data name="Pipelines_AddMember" xml:space="preserve"><value>Add a person</value></data>
+  <data name="Pipelines_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Pipelines_UnreadName" xml:space="preserve"><value>Name not read yet</value></data>
+  <data name="Pipelines_Kind" xml:space="preserve"><value>Kind of pipeline</value></data>
+  <data name="Pipelines_Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Pipelines_OwnKind" xml:space="preserve"><value>Only mine</value></data>
+  <data name="Pipelines_KindFixed" xml:space="preserve"><value>This cannot be changed later.</value></data>
+  <data name="Pipelines_ChangedElsewhere" xml:space="preserve"><value>Somebody else just changed this pipeline. What you entered is still here.</value></data>
+  <data name="Pipelines_ArchiveConfirm" xml:space="preserve"><value>Archive the pipeline “{0}”?</value></data>
+  <data name="Pipelines_ArchiveChanged" xml:space="preserve"><value>Somebody else just changed this pipeline. Close and look again before archiving.</value></data>
+  <data name="Pipelines_MoveNote" xml:space="preserve"><value>Customers are still in this pipeline. Choose the pipeline and step to move them to.</value></data>
+  <data name="Pipelines_MoveChoose" xml:space="preserve"><value>Choose a pipeline</value></data>
+  <data name="Pipelines_Error_Name" xml:space="preserve"><value>A pipeline name has 1 to 40 characters.</value></data>
+  <data name="Pipelines_Error_Duplicate" xml:space="preserve"><value>A pipeline in use already has this name. Choose another.</value></data>
+  <data name="Pipelines_Error_Limit" xml:space="preserve"><value>There are already 50 pipelines in use. Archive one first.</value></data>
+  <data name="Pipelines_Error_OwnLimit" xml:space="preserve"><value>One person can have at most 5 pipelines of their own in use.</value></data>
+  <data name="Pipelines_Error_Members" xml:space="preserve"><value>At most 200 people can be chosen.</value></data>
+  <data name="Pipelines_Error_Default" xml:space="preserve"><value>The default pipeline must be for everybody.</value></data>
+  <data name="Pipelines_Error_Default_Choose" xml:space="preserve"><value>Only a shared pipeline for everybody can be the default. Look again.</value></data>
+  <data name="Pipelines_Error_DefaultArchive" xml:space="preserve"><value>The default pipeline cannot be archived.</value></data>
+  <data name="Pipelines_Error_Invalid" xml:space="preserve"><value>The server refused: somebody is no longer in the organization. Look again.</value></data>
+  <data name="Pipelines_Error_Gone" xml:space="preserve"><value>This pipeline no longer exists.</value></data>
+  <data name="Pipelines_Error_Order" xml:space="preserve"><value>The pipelines just changed. Look again, then reorder.</value></data>
+  <data name="Pipelines_Error_RestoreDuplicate" xml:space="preserve"><value>Cannot restore: a pipeline in use has the same name.</value></data>
+  <data name="Pipelines_Error_Target" xml:space="preserve"><value>Choose the pipeline and step to move to.</value></data>
+  <data name="Pipelines_Error_TargetGone" xml:space="preserve"><value>The destination just changed. Choose again.</value></data>
+  <data name="Pipelines_Error_Archive" xml:space="preserve"><value>The server refused. Look again and retry.</value></data>
+  <data name="Pipeline_AMember" xml:space="preserve"><value>a member's</value></data>
+  <data name="Pipeline_Mine" xml:space="preserve"><value>mine</value></data>
+  <data name="Pipeline_Archived" xml:space="preserve"><value>archived</value></data>
+  <data name="Crm_Pipeline" xml:space="preserve"><value>Pipeline</value></data>
+  <data name="Crm_AllPipelines" xml:space="preserve"><value>All pipelines</value></data>
+  <data name="Crm_Last30Days" xml:space="preserve"><value>30 days</value></data>
+  <data name="Crm_MovePipeline" xml:space="preserve"><value>Move to another pipeline</value></data>
+  <data name="Crm_Elsewhere" xml:space="preserve"><value>other customers are in other pipelines or in none</value></data>
+  <data name="Crm_ElsewhereSome" xml:space="preserve"><value>Customers may be in other pipelines or in none</value></data>
+  <data name="Crm_Error_Target" xml:space="preserve"><value>The destination was archived or is no longer yours to use. Choose again.</value></data>
+  <data name="Crm_Error_Reason" xml:space="preserve"><value>Choose a reason</value></data>
+  <data name="Toast_DealMoved" xml:space="preserve"><value>Moved to the other pipeline</value></data>
+  <data name="Toast_PipelineSaved" xml:space="preserve"><value>Pipeline saved</value></data>
+  <data name="Toast_PipelineDefault" xml:space="preserve"><value>Default pipeline set</value></data>
+  <data name="Toast_PipelineArchived" xml:space="preserve"><value>Pipeline archived</value></data>
+  <data name="Toast_PipelineRestored" xml:space="preserve"><value>Pipeline restored</value></data>
 </root>

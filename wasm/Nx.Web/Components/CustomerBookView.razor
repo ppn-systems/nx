@@ -68,7 +68,7 @@
                 @foreach (CustomerBookEntry row in _screen.Customers)
                 {
                     string channels = string.Join(", ", row.ChannelKinds.Select(k => L[ChannelPresentationTable.For(k).KindLabelKey].Value).Distinct());
-                    string step = _screen.StageName(row.StageId) ?? string.Empty;
+                    string step = CrmPipelineText.Step(L, row.StageId, _screen.Pipelines, _screen.Names) ?? string.Empty;
                     IReadOnlyList<TagSnapshot> tags = _screen.TagsOf(row);
                     string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : string.Empty;
                     <tr @key="row.ContactId">
@@ -156,7 +156,7 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
         _import = new CustomerImport(() => Session.CustomerBook, Session.Can, PauseAsync);
@@ -254,7 +254,7 @@
         await _screen.Names.ReadAsync(customers.SelectMany(static c => c.AssigneeMemberIds), ct);
         ct.ThrowIfCancellationRequested();
         CustomerExportNames names = new(
-            _screen.StageName,
+            stage => CrmPipelineText.Step(L, stage, _screen.Pipelines, _screen.Names),
             _screen.TagName,
             _screen.Names.Of,
             kind => L[ChannelPresentationTable.For(kind).KindLabelKey].Value);

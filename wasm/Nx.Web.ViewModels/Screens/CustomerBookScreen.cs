@@ -55,7 +55,7 @@ public sealed class CustomerBookScreen : IDisposable
     private readonly ITimer _gather;
     private readonly HashSet<Guid> _removed = [];
     private List<CustomerBookEntry> _rows = [];
-    private IReadOnlyList<DealStageSnapshot> _stages = [];
+    private bool _signalled;
     private IReadOnlyList<TagSnapshot> _tags = [];
     private IReadOnlyList<ChannelAccountSnapshot> _accounts = [];
     private CustomerBookFilter _asked = new();
@@ -66,14 +66,17 @@ public sealed class CustomerBookScreen : IDisposable
     private bool _disposed;
 
     /// <summary>Initializes the screen.</summary>
-    public CustomerBookScreen(Func<CustomerBookClients?> clients, CrmNames names, Func<string, bool> can, TimeProvider time)
+    public CustomerBookScreen(
+        Func<CustomerBookClients?> clients, CrmNames names, CrmPipelines pipelines, Func<string, bool> can, TimeProvider time)
     {
+        ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _clients = clients;
         this.Names = names;
+        this.Pipelines = pipelines;
         _can = can;
         _time = time;
         _dealPush = new(client => client.SubscribeDealChanged(this.OnDealChanged));
@@ -107,8 +110,8 @@ public sealed class CustomerBookScreen : IDisposable
     /// <summary>Gets a value indicating whether more than <see cref="Total"/> match.</summary>
     public bool TotalIsMore { get; private set; }
 
-    /// <summary>Gets the steps in use, in order.</summary>
-    public IReadOnlyList<DealStageSnapshot> Stages => [.. _stages.Where(static s => !s.IsArchived).OrderBy(static s => s.SortOrder)];
+    /// <summary>Gets the pipelines and their steps.</summary>
+    public CrmPipelines Pipelines { get; }
 
     /// <summary>Gets the tags in use.</summary>
     public IReadOnlyList<TagSnapshot> Tags => [.. _tags.Where(static t => !t.IsArchived).OrderBy(static t => t.SortOrder)];
@@ -130,9 +133,6 @@ public sealed class CustomerBookScreen : IDisposable
 
     /// <summary>Gets a value indicating whether more customers can be read.</summary>
     public bool HasMore => _next is not null;
-
-    /// <summary>Returns the name of a step, or null.</summary>
-    public string? StageName(Guid stageId) => _stages.FirstOrDefault(s => s.StageId == stageId)?.Name;
 
     /// <summary>Returns the name of a tag, or null.</summary>
     public string? TagName(Guid tagId) => _tags.FirstOrDefault(t => t.TagId == tagId)?.Name;
@@ -174,7 +174,7 @@ public sealed class CustomerBookScreen : IDisposable
             k => this.ErrorKey = k,
             async ticket =>
             {
-                ListDealStagesOutcome stages = await clients.Deals.ListDealStagesAsync(true, ct).ConfigureAwait(false);
+                ListDealPipelinesOutcome pipelines = await clients.Deals.ListDealPipelinesAsync(true, ct).ConfigureAwait(false);
                 ListTagsOutcome tags = await clients.Tags.ListTagsAsync(true, ct).ConfigureAwait(false);
                 ListChannelAccountsOutcome accounts = await clients.Accounts.ListChannelAccountsAsync(ct).ConfigureAwait(false);
                 CustomerBookOutcome read = await clients.Book.ListAsync(asked, null, ct).ConfigureAwait(false);
@@ -183,14 +183,19 @@ public sealed class CustomerBookScreen : IDisposable
                     await this.Names.ReadAsync(read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.PersonId), ct).ConfigureAwait(false);
                 }
 
+                if (pipelines.Status == OpStatus.Ok)
+                {
+                    await this.Names.ReadAsync(pipelines.Pipelines.Select(static p => p.OwnerMemberId).Where(id => id != this.Pipelines.Me), ct).ConfigureAwait(false);
+                }
+
                 if (!_sequence.IsCurrent(ticket))
                 {
                     return;
                 }
 
-                if (stages.Status == OpStatus.Ok)
+                if (pipelines.Status == OpStatus.Ok)
                 {
-                    _stages = stages.Stages;
+                    this.Pipelines.Apply(pipelines.Pipelines);
                 }
 
                 if (tags.Status == OpStatus.Ok)
@@ -305,7 +310,8 @@ public sealed class CustomerBookScreen : IDisposable
         this.Drop();
         this.Text = string.Empty;
         _asked = new CustomerBookFilter();
-        _stages = [];
+        this.Pipelines.Clear();
+        _signalled = false;
         _tags = [];
         _accounts = [];
         _removed.Clear();
@@ -400,9 +406,10 @@ public sealed class CustomerBookScreen : IDisposable
         }
     }
 
+    // The event is only a signal: the pipelines are read again with the rows.
     private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)
     {
-        _stages = stages;
+        _signalled = true;
         this.Invalidate();
     }
 
@@ -448,6 +455,9 @@ public sealed class CustomerBookScreen : IDisposable
         int pages = Math.Clamp((_rows.Count + PageSize - 1) / PageSize, 1, PagesRefreshed);
         Dictionary<Guid, CustomerBookEntry> fresh = [];
         CustomerBookOutcome? first = null;
+        ListDealPipelinesOutcome? pipelines = null;
+        bool signalled = _signalled;
+        _signalled = false;
         try
         {
             CustomerBookPageKey? after = null;
@@ -472,7 +482,20 @@ public sealed class CustomerBookScreen : IDisposable
                 }
             }
 
-            await this.Names.ReadAsync(fresh.Values.SelectMany(static r => r.AssigneeMemberIds)).ConfigureAwait(false);
+            // A step not listed yet is one of a pipeline that appeared without an event.
+            bool unknown = false;
+            foreach (CustomerBookEntry row in fresh.Values)
+            {
+                unknown |= this.Pipelines.IsNewStage(row.StageId);
+            }
+
+            if ((signalled || unknown) && _clients() is { } present)
+            {
+                pipelines = await present.Deals.ListDealPipelinesAsync(true, default).ConfigureAwait(false);
+            }
+
+            await this.Names.ReadAsync(fresh.Values.SelectMany(static r => r.AssigneeMemberIds)
+                .Concat(pipelines?.Pipelines.Select(static p => p.OwnerMemberId) ?? [])).ConfigureAwait(false);
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, default))
         {
@@ -483,6 +506,11 @@ public sealed class CustomerBookScreen : IDisposable
         if (generation != _generation || first is null)
         {
             return;
+        }
+
+        if (pipelines is { Status: OpStatus.Ok })
+        {
+            this.Pipelines.Apply(pipelines.Pipelines);
         }
 
         // A row the answer does not hold stays, unless the member just lost the conversation it opens.
