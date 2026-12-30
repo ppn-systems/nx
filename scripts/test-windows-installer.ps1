@@ -91,6 +91,36 @@ function Test-AdministratorsOnly {
     }
 }
 
+# Runs the update window of the x86 installer from a folder it was unzipped to, as the app does when it runs from
+# there, and returns the paths of every installer process seen, one for each process.
+function Invoke-UnzippedUpdate {
+    param([string]$Version, [string]$Picture, [int]$Seconds)
+    $folder = Join-Path $work "unzipped-$Version-$Picture"
+    Expand-Archive (Join-Path $channel "Nx-$Version-x86.zip") $folder -Force
+    $zip = Join-Path $work "staged-$Picture.zip"
+    Copy-Item (Join-Path $channel "Nx-$Version-x86.zip") $zip -Force
+    $window = Start-Process (Join-Path $folder 'Nx-Install.exe') -PassThru `
+        -ArgumentList '--apply-staged', '--staged-zip', "`"$zip`"", '--version', $Version
+    $seen = @{}
+    $limit = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $limit -and -not $window.HasExited) {
+        foreach ($process in @(Get-Process Nx-Install -ErrorAction SilentlyContinue)) {
+            # A process that has just ended has no path any more.
+            if ($process.Path) { $seen[$process.Id] = $process.Path }
+        }
+        Start-Sleep -Milliseconds 20
+    }
+    if (-not $window.HasExited) {
+        Save-Picture (Find-SetupWindow) $Picture
+        Stop-Process -Id $window.Id -Force
+    }
+    Wait-SetupClosed
+    Write-Host "installer processes of the $Picture run:`n  $($seen.Values -join "`n  ")"
+    Assert-That (@($seen.Values | Where-Object { $_.StartsWith($folder) }).Count -eq 1) `
+        'only the window itself ran from the unzipped folder: it elevated no file of it'
+    return @($seen.Values)
+}
+
 # The installer of the other edition installs nothing beside the installed one, and says what to do.
 function Test-Refused {
     param([string]$Exe, [string]$Edition, [string]$Folder)
@@ -437,9 +467,19 @@ try {
     Assert-That ((Get-Machine $app86) -eq 0x14c) 'the updated app is still a 32-bit file'
     Test-AdministratorsOnly $installer86
 
+    # An update started by an app that runs from the unzipped zip elevates the installed installer.
+    $null = Publish-Release '1.0.2'
+    $paths = Invoke-UnzippedUpdate '1.0.2' '10-x86-unzipped-update' 60
+    Assert-That (@($paths | Where-Object { $_ -eq $installer86 }).Count -eq 1) 'the installed installer is the one elevated'
+    Assert-That ((Get-Content (Join-Path $installDir86 'version.txt')) -eq '1.0.2') 'and the update is applied'
+
     $code = Invoke-Setup $installer86 '--uninstall', '--silent'
     Assert-That ($code -eq 0) "the x86 silent uninstall ends with 0, not $code"
     Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86")) 'the x86 edition is gone'
+
+    # With nothing installed it elevates nothing and says why (the picture).
+    $null = Invoke-UnzippedUpdate '1.0.2' '11-x86-unzipped-nothing-installed' 15
+    Assert-That (-not (Test-Path $installDir86) -and -not (Test-Path "HKLM:\$entry86")) 'and nothing is installed'
 
     # ---- The x86 window, once -------------------------------------------------------------------------------------------
 

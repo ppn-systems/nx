@@ -143,10 +143,7 @@ internal static partial class Program
         RestartManagerProcessController processes = new();
         UserCleanup cleanup = new(brand, locations, registry, new WindowsShellShortcutManager(), processes, new WindowsStartupRegistrar(), selfPath);
 
-        // The copy in the temporary folder is in a place anyone can write, so it elevates an installed one.
-        string worker = !command.FromTemp
-            ? selfPath!
-            : File.Exists(locations.InstallerPath) ? locations.InstallerPath : locations.SetupInstallerPath;
+        string? worker = ElevationTarget.Choose(!Environment.Is64BitProcess, command.FromTemp, selfPath!, locations, File.Exists);
 
         using SetupWindow window = new(brand);
         SetupActions actions = new(
@@ -156,7 +153,9 @@ internal static partial class Program
             registry,
             processes,
             cleanup,
-            arguments => WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
+            arguments => worker is null
+                ? throw new InstallFailedException(InstallFailure.NeedsMsi)
+                : WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
             window.ChooseFromMenu);
         WizardModel model = new(
             brand,

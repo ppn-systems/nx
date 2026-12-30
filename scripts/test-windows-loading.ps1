@@ -53,6 +53,9 @@ foreach ($arch in 'x64', 'x86') {
     $null = New-Item -ItemType Directory -Path $folder -Force
     $libraries[$arch] = Join-Path $folder 'standin.dll'
     cmd /c "`"$visualStudio\VC\Auxiliary\Build\vcvarsall.bat`" $arch >nul && cd /d `"$folder`" && cl /nologo /LD /GS- `"$source`" /Fe:standin.dll /link /NODEFAULTLIB /ENTRY:DllMain kernel32.lib"
+    # Without its library a case would read "not loaded" for nothing.
+    Assert-That (Test-Path $libraries[$arch]) "the $arch stand-in library is built"
+    Assert-That ((Get-Machine $libraries[$arch]) -eq $(if ($arch -eq 'x64') { 0x8664 } else { 0x14c })) "it is an $arch library"
 }
 
 $mark = Join-Path $work 'loaded.txt'

@@ -74,6 +74,10 @@ Cả hai bản cần Windows 10 phiên bản 1607 (build 14393) trở lên.
 
 Không có bộ cài x86 rời vì .NET nạp `kernel32.dll` nằm cạnh bộ cài trước khi code của bộ cài chạy (issue #948): một file cùng tên trong thư mục Downloads sẽ chạy bên trong nó. **Không gửi riêng file `<Brand>-Install.exe` bản x86 cho ai**, kể cả file lấy từ zip hay từ máy đã cài. Giải nén zip x86 không phải là cách cài đặt.
 
+Bộ cài x86 còn nạp thư viện được chỉ định trong biến môi trường (`CORECLR_PROFILER_PATH`, `DOTNET_GCPath`): một chương trình đang chạy bằng quyền người dùng có thể lợi dụng điều này để lấy quyền quản trị khi thành viên chấp nhận hộp xin quyền. Bản x64 không bị. Chủ sở hữu đã chấp nhận rủi ro này cho bản 32-bit ngày 30/12/2026 (issue #949), đến khi bản x86 dùng được Native AOT.
+
+Bộ cài x86 chỉ xin quyền quản trị cho file nằm trong thư mục cài đặt hoặc thư mục của MSI; chạy từ nơi khác thì nó dùng bộ cài đã cài, và nếu chưa có thì không xin quyền mà bảo cài từ MSI.
+
 App 32-bit cập nhật bằng bộ cài nằm cạnh nó hoặc trong thư mục của MSI; nếu không có, app báo không tìm thấy bộ cài và không tải bộ cài nào. Chương trình 32-bit chỉ nhận bản x86. Một máy chỉ cài một bản: trên Windows 64-bit, bộ cài của bản kia từ chối và yêu cầu gỡ bản đang cài. App nằm ở `Program Files (x86)\<Brand>`.
 
 Bản x86 chạy trên CoreCLR (tự chứa, đã trim và ReadyToRun), không phải Native AOT, vì Native AOT cho x86 chưa an toàn (dotnet/runtime#138481). Bản x64 vẫn là Native AOT. .NET 10 hỗ trợ x86 trên Windows 11 và Windows 10 Enterprise/IoT 1607, 1809, 21H2; Windows 10 bản phổ thông 22H2 không được nêu tên.
