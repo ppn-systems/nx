@@ -126,7 +126,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected says why in its cell | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
 | `.board` > `.board__col` > `.crm-card` (`CustomerCard`, `CustomerClosedCard`), `.board-steps` | The customers in care of one pipeline, one column per step, and last the two `.board__col--closed` columns of the deals won or lost in the last 30 days (`.board__period`); `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu, and a drop on a closing column opens a dialog before anything is sent | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
-| `.book-bar`, `.book-filters`, `table.grid.book` (`CustomerBookView`), `.birthday` | The table of all customers: one search box and one filter button above it, sortable heads. On a narrow screen each row is a card and empty cells (`.cell-empty`) are left out. `.birthday` holds day, month and an optional year | `<table class="grid book"><tbody><tr><td data-label="…"><span>…</span></td></tr></tbody></table>` |
+| `CustomerFilterBar` (`.crm-bar`), `table.grid.book` (`CustomerBookView`), `CustomerTagBadge` (`.tag-chip`), `.birthday` | The one bar over the board and over all customers ("Tất cả khách"): what the view puts first, "Lọc" with the number of filters in use, then one chip for each. The book has seven columns and sortable heads; below 900 px each row is name, phone and one line of step, person and date. A tag is its colour with its name. `.birthday` holds day, month and an optional year | `<CustomerFilterBar ButtonId="book-filter" PanelId="book-filters" …>` |
+| `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
 | `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
 | `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
@@ -135,7 +136,6 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.save-bar`, `.save-bar__text` | A page with several parts and one save (the settings): it appears with the first change, names what is unsaved, offers to drop it and holds the one Save button. A part that failed stays named there with its reason. It sticks above the bottom bar, and the page scrolls a focused field clear of it | `<div class="save-bar"><p class="save-bar__text">…</p><button class="btn btn--primary">Lưu</button></div>` |
-| `details.more` > `summary` | What is seldom needed: "Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết". Closed until asked for | `<details class="more"><summary>Tùy chỉnh thêm</summary>…</details>` |
 | `.steps`, `.steps__title` | What to do in order, in a dialog (connecting an account by access code) | `<ol class="steps"><li><p class="steps__title">…</p>…</li></ol>` |
 | `.facts` > `div` > `dt` + `dd` | The facts about one thing (the member page): a label over each value, as many columns as fit. `dd.facts__figure` draws a count as a big figure | `<dl class="facts"><div><dt>Devices</dt><dd class="facts__figure">2</dd></div></dl>` |
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
@@ -195,11 +195,15 @@ that limit is accepted.
 
 ## The CRM's pages
 
-The customers page shows a board or a list of one pipeline; with several, a chooser picks it and its id is in the
-address (`?pipeline=`), never its name. The list also offers every pipeline; the board always shows one, the default
-when the address names none. The tasks page never filters by pipeline. `deal-stages` lists the pipelines and the steps
-of the chosen one; what may be changed follows what the server says (`CanChange`). A record shows the pipeline and step
-of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them again.
+The customers page shows the board or all customers ("Tất cả khách", the book). The customers with a task and no step
+stand in no column: their list is behind the board, under `#crm-without-step`. That list is a detour, not a view:
+coming back from a customer opened out of it shows the list again, any other visit opens the board, or the book if that
+was the view last chosen. An address with `view=list` opens the book. On the board, with several pipelines, a chooser picks one and its id is in the address
+(`?pipeline=`), never its name; the list behind it also offers every pipeline, the board shows the default when the
+address names none. The tasks page never filters by pipeline. `deal-stages` opens on the steps of the one pipeline, with
+tabs when there are several; what may be changed follows what the server says (`CanChange`). A record shows the pipeline
+and step of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them
+again.
 
 ## Adding a page
 

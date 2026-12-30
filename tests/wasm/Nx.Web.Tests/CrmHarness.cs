@@ -129,6 +129,9 @@ public abstract class CrmHarness : IAsyncLifetime
         this._scopes.Add(this.Provider);
     }
 
+    /// <summary>Whether pages are shown with the Vietnamese or English texts rather than with their keys.</summary>
+    internal bool Translated { get; set; }
+
     internal IReadOnlyList<string> Toasts
     {
         get
@@ -153,7 +156,7 @@ public abstract class CrmHarness : IAsyncLifetime
         Assembly portal = typeof(Tags).Assembly;
         ServiceCollection services = new();
         _ = services.AddLogging();
-        _ = services.AddLocalization(static options => options.ResourcesPath = string.Empty);
+        _ = services.AddLocalization(options => options.ResourcesPath = this.Translated ? "Resources" : string.Empty);
         _ = services.AddSingleton(this.Admin);
         _ = services.AddSingleton<TimeProvider>(this.Time);
         _ = services.AddSingleton<IJSRuntime>(this.Js);

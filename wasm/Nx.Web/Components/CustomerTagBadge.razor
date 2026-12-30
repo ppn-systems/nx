@@ -1,0 +1,8 @@
+@* A tag in its own colour, always with its name: colour never carries it alone. *@
+@using Nx.Socket.Omnichannel
+
+<span class="badge badge--neutral tag-chip"><span class="@("swatch swatch--" + TagColor.Nearest(Tag.ColorArgb).Key)" aria-hidden="true"></span>@Tag.Name</span>
+
+@code {
+    [Parameter, EditorRequired] public TagSnapshot Tag { get; set; } = default!;
+}

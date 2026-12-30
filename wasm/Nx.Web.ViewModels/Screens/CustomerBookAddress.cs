@@ -21,6 +21,9 @@ public sealed record CustomerBookAddress
     private const string DayFormat = "yyyy-MM-dd";
     private const string ViewPair = "view=all";
 
+    // The list was once a view of its own: an address that still names it opens the table.
+    private const string OldListPair = "view=list";
+
     private static readonly (CustomerBookOrder Order, string Word)[] s_orders =
     [
         (CustomerBookOrder.Name, "name"),
@@ -94,7 +97,7 @@ public sealed record CustomerBookAddress
     public static bool IsBook(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
-        return Pairs(address).Contains(ViewPair, StringComparer.Ordinal);
+        return Pairs(address).Any(static p => p is ViewPair or OldListPair);
     }
 
     /// <summary>Reads an address; what it does not know is left out.</summary>

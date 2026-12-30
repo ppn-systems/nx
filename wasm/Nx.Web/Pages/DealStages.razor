@@ -24,102 +24,79 @@
     <p id="deal-stages-error" class="error" role="alert">@L[_screen.ListActionErrorKey]</p>
 }
 
-<div class="table-wrap">
-    <table class="grid" id="pipelines-table">
-        <thead>
-            <tr><th>@L["Pipelines_Name"]</th><th>@L["Pipelines_Who"]</th><th>@L["DealStages_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
-        </thead>
-        <tbody>
-            @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
-            {
-                IReadOnlyList<DealPipelineSnapshot> group = _screen.CanOrder(pipeline) ? _screen.GroupOf(pipeline) : [];
-                bool top = group.Count > 0 && group[0].PipelineId == pipeline.PipelineId;
-                bool bottom = group.Count > 0 && group[^1].PipelineId == pipeline.PipelineId;
-                <tr @key="pipeline.PipelineId" data-pipeline="@pipeline.PipelineId">
-                    <td class="cell-name pipeline-name">
-                        <a href="@($"deal-stages?pipeline={pipeline.PipelineId}")" aria-current="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : null)">@NameOf(pipeline)</a>
-                        @if (pipeline.IsDefault)
-                        {
-                            <span class="badge badge--info">@L["Pipelines_Default"]</span>
-                        }
-                    </td>
-                    <td data-label="@L["Pipelines_Who"]"><span>@WhoUses(pipeline)</span></td>
-                    <td data-label="@L["DealStages_Order"]">
-                        @if (group.Count > 0)
-                        {
-                            <span class="cluster">
-                                <button @ref="_pipelineUp[pipeline.PipelineId]" type="button" class="btn btn--secondary btn--sm act-pipeline-up" aria-disabled="@(top || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_UpName", pipeline)" @onclick="() => MovePipelineAsync(pipeline, -1)">@L["DealStages_Up"]</button>
-                                <button @ref="_pipelineDown[pipeline.PipelineId]" type="button" class="btn btn--secondary btn--sm act-pipeline-down" aria-disabled="@(bottom || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_DownName", pipeline)" @onclick="() => MovePipelineAsync(pipeline, 1)">@L["DealStages_Down"]</button>
-                            </span>
-                        }
-                    </td>
-                    <td class="actions">
-                        @if (pipeline.CanChange)
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm act-pipeline-edit" @onclick="() => _screen.OpenEditPipeline(pipeline)">@L["Common_Edit"]</button>
-                            @if (DealStagesScreen.CanBeDefault(pipeline))
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-default" disabled="@_screen.IsBusy" @onclick="() => SetDefaultAsync(pipeline)">@L["Pipelines_MakeDefault"]</button>
-                            }
-                            @if (pipeline.IsDefault)
-                            {
-                                <span class="field__help">@L["Pipelines_DefaultStays"]</span>
-                            }
-                            else
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-archive" @onclick="() => _screen.RequestPipelineArchive(pipeline)">@L["DealStages_Archive"]</button>
-                            }
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
-
-@if (_screen.Pipelines.All.Any(static p => p.IsArchived))
+@if (_screen.Pipelines.Active.Count > 1)
 {
-    <h2 class="section-title">@L["Pipelines_Archived"]</h2>
-    <div class="table-wrap">
-        <table class="grid" id="pipelines-archived-table">
-            <thead>
-                <tr><th>@L["Pipelines_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
-            </thead>
-            <tbody>
-                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.All.Where(static p => p.IsArchived))
-                {
-                    <tr @key="pipeline.PipelineId" data-pipeline="@pipeline.PipelineId">
-                        <td class="cell-name pipeline-name"><a href="@($"deal-stages?pipeline={pipeline.PipelineId}")" aria-current="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : null)">@NameOf(pipeline)</a></td>
-                        <td class="actions">
-                            @if (pipeline.CanChange)
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(pipeline)">@L["DealStages_Restore"]</button>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div id="pipeline-tabs" class="tabs" role="group" aria-label="@L["Crm_Pipeline"]">
+        @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+        {
+            <button @key="pipeline.PipelineId" @ref="_tabs[pipeline.PipelineId]" type="button" data-pipeline="@pipeline.PipelineId" aria-pressed="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : "false")" @onclick="() => Choose(pipeline.PipelineId)">@NameOf(pipeline)</button>
+        }
     </div>
 }
 
 @if (_screen.Selected is { } shown)
 {
-    <div class="page-header">
-        <h2 id="stages-of" class="section-title">@L["Pipelines_StagesOf"] @NameOf(shown)</h2>
-        @if (_screen.CanChangeSteps)
-        {
-            <div class="page-header__actions">
+    IReadOnlyList<DealPipelineSnapshot> group = _screen.CanOrder(shown) ? _screen.GroupOf(shown) : [];
+    bool earlier = group.Count > 0 && group[0].PipelineId != shown.PipelineId;
+    bool later = group.Count > 0 && group[^1].PipelineId != shown.PipelineId;
+    <div id="pipeline-head" class="page-header" data-pipeline="@shown.PipelineId">
+        <div>
+            <h2 id="stages-of">
+                @L["Pipelines_StagesOf"] @NameOf(shown)
+                @if (shown.IsDefault)
+                {
+                    <span class="badge badge--info">@L["Pipelines_Default"]</span>
+                }
+                @if (shown.IsArchived)
+                {
+                    <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span>
+                }
+            </h2>
+            <p id="pipeline-who-uses" class="muted">@L["Pipelines_Who"]: @WhoUses(shown)</p>
+            @if (shown.IsDefault && shown.CanChange)
+            {
+                <p class="field__help">@L["Pipelines_DefaultStays"]</p>
+            }
+        </div>
+        <div class="page-header__actions">
+            @if (_screen.CanChangeSteps)
+            {
                 <button id="deal-stages-new" class="btn btn--secondary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
-            </div>
-        }
+            }
+            @if (shown.IsArchived && shown.CanChange)
+            {
+                <button type="button" class="btn btn--secondary act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(shown)">@L["DealStages_Restore"]</button>
+            }
+            else if (shown.CanChange)
+            {
+                <ActionMenu Id="pipeline-more" Label="@Named("Pipelines_Actions", shown)">
+                    <button type="button" class="menu__item act-pipeline-edit" @onclick="() => _screen.OpenEditPipeline(shown)">@L["Pipelines_Edit"]</button>
+                    @if (DealStagesScreen.CanBeDefault(shown))
+                    {
+                        <button type="button" class="menu__item act-pipeline-default" disabled="@_screen.IsBusy" @onclick="() => SetDefaultAsync(shown)">@L["Pipelines_MakeDefault"]</button>
+                    }
+                    @if (earlier)
+                    {
+                        <button type="button" class="menu__item act-pipeline-up" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, -1)">@L["Pipelines_MoveEarlier"]</button>
+                    }
+                    @if (later)
+                    {
+                        <button type="button" class="menu__item act-pipeline-down" disabled="@_screen.IsBusy" @onclick="() => MovePipelineAsync(shown, 1)">@L["Pipelines_MoveLater"]</button>
+                    }
+                    @if (!shown.IsDefault)
+                    {
+                        <button type="button" class="menu__item act-pipeline-archive" @onclick="() => _screen.RequestPipelineArchive(shown)">@L["DealStages_Archive"]</button>
+                    }
+                </ActionMenu>
+            }
+        </div>
     </div>
 }
 
 <div class="table-wrap">
     <table class="grid" id="deal-stages-table">
         <thead>
-            <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th>@L["DealStages_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @for (int i = 0; i < _screen.Active.Count; i++)
@@ -135,24 +112,24 @@
                             @L["Tags_Color_" + TagColor.Nearest(stage.ColorArgb).Key]
                         </span>
                     </td>
-                    <td data-label="@L["DealStages_Order"]">
-                        @if (_screen.CanChangeSteps)
-                        {
-                            <span class="cluster">
-                                @* aria-disabled, not disabled: a disabled button drops the keyboard focus. *@
-                                <button @ref="_up[stage.StageId]" type="button" class="btn btn--secondary btn--sm act-up" aria-disabled="@(first || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_UpName", stage)" @onclick="() => MoveAsync(stage, -1)">@L["DealStages_Up"]</button>
-                                <button @ref="_down[stage.StageId]" type="button" class="btn btn--secondary btn--sm act-down" aria-disabled="@(last || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_DownName", stage)" @onclick="() => MoveAsync(stage, 1)">@L["DealStages_Down"]</button>
-                            </span>
-                        }
-                    </td>
                     <td class="actions">
                         @if (_screen.CanChangeSteps)
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(stage)">@L["Common_Edit"]</button>
-                            @if (_screen.CanArchive(stage))
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-archive" @onclick="() => _screen.RequestArchive(stage)">@L["DealStages_Archive"]</button>
-                            }
+                            <button @ref="_edit[stage.StageId]" type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(stage)">@L["Common_Edit"]</button>
+                            <ActionMenu Id="@($"stage-more-{stage.StageId}")" Label="@Named("DealStages_Actions", stage)">
+                                @if (!first)
+                                {
+                                    <button type="button" class="menu__item act-up" disabled="@_screen.IsBusy" aria-label="@Named("DealStages_UpName", stage)" @onclick="() => MoveAsync(stage, -1)">@L["DealStages_Up"]</button>
+                                }
+                                @if (!last)
+                                {
+                                    <button type="button" class="menu__item act-down" disabled="@_screen.IsBusy" aria-label="@Named("DealStages_DownName", stage)" @onclick="() => MoveAsync(stage, 1)">@L["DealStages_Down"]</button>
+                                }
+                                @if (_screen.CanArchive(stage))
+                                {
+                                    <button type="button" class="menu__item act-archive" @onclick="() => _screen.RequestArchive(stage)">@L["DealStages_Archive"]</button>
+                                }
+                            </ActionMenu>
                         }
                     </td>
                 </tr>
@@ -163,36 +140,68 @@
                IsEmpty="_screen.IsLoaded && _screen.Active.Count == 0" EmptyText="@L["DealStages_Empty"]" />
 </div>
 
-@if (_screen.Archived.Count > 0)
+@{
+    List<DealPipelineSnapshot> gone = [.. _screen.Pipelines.All.Where(static p => p.IsArchived)];
+}
+@if (gone.Count > 0 || _screen.Archived.Count > 0)
 {
-    <h2 class="section-title">@L["DealStages_Archived"]</h2>
-    <div class="table-wrap">
-        <table class="grid" id="deal-stages-archived-table">
-            <thead>
-                <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
-            </thead>
-            <tbody>
-                @foreach (DealStageSnapshot stage in _screen.Archived)
-                {
-                    <tr @key="stage.StageId">
-                        <td class="cell-name stage-name">@stage.Name <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span></td>
-                        <td data-label="@L["Tags_Color"]">
-                            <span>
-                                <span class="@("swatch swatch--" + TagColor.Nearest(stage.ColorArgb).Key)" aria-hidden="true"></span>
-                                @L["Tags_Color_" + TagColor.Nearest(stage.ColorArgb).Key]
-                            </span>
-                        </td>
-                        <td class="actions">
-                            @if (_screen.CanChangeSteps)
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(stage)">@L["DealStages_Restore"]</button>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+    <details class="more" id="deal-stages-archived">
+        <summary>@L["DealStages_ArchivedBlock"] (@(gone.Count + _screen.Archived.Count))</summary>
+        @if (gone.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="grid" id="pipelines-archived-table">
+                    <thead>
+                        <tr><th>@L["Pipelines_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (DealPipelineSnapshot pipeline in gone)
+                        {
+                            <tr @key="pipeline.PipelineId" data-pipeline="@pipeline.PipelineId">
+                                <td class="cell-name pipeline-name"><a href="@($"deal-stages?pipeline={pipeline.PipelineId}")" aria-current="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : null)">@NameOf(pipeline)</a></td>
+                                <td class="actions">
+                                    @if (pipeline.CanChange)
+                                    {
+                                        <button type="button" class="btn btn--secondary btn--sm act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(pipeline)">@L["DealStages_Restore"]</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (_screen.Archived.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="grid" id="deal-stages-archived-table">
+                    <thead>
+                        <tr><th>@L["DealStages_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (DealStageSnapshot stage in _screen.Archived)
+                        {
+                            <tr @key="stage.StageId">
+                                <td class="cell-name stage-name">@stage.Name <span class="badge badge--neutral">@L["DealStages_ArchivedBadge"]</span></td>
+                                <td data-label="@L["Tags_Color"]">
+                                    <span>
+                                        <span class="@("swatch swatch--" + TagColor.Nearest(stage.ColorArgb).Key)" aria-hidden="true"></span>
+                                        @L["Tags_Color_" + TagColor.Nearest(stage.ColorArgb).Key]
+                                    </span>
+                                </td>
+                                <td class="actions">
+                                    @if (_screen.CanChangeSteps)
+                                    {
+                                        <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(stage)">@L["DealStages_Restore"]</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </details>
 }
 
 @if (_screen.Draft is { } draft)
@@ -216,14 +225,16 @@
                 </div>
                 <fieldset>
                     <legend>@L["Tags_Color"]</legend>
-                    @foreach (TagColor color in TagColor.Palette)
-                    {
-                        <label class="check">
-                            <input type="radio" name="stage-color" id="@("stage-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
-                            <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
-                            <span>@L["Tags_Color_" + color.Key]</span>
-                        </label>
-                    }
+                    <div class="color-grid">
+                        @foreach (TagColor color in TagColor.Palette)
+                        {
+                            <label class="check">
+                                <input type="radio" name="stage-color" id="@("stage-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
+                                <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
+                                <span>@L["Tags_Color_" + color.Key]</span>
+                            </label>
+                        }
+                    </div>
                 </fieldset>
                 @if (_screen.EditorErrorKey is not null)
                 {
@@ -396,10 +407,8 @@
 }
 
 @code {
-    private readonly Dictionary<Guid, ElementReference> _pipelineUp = [];
-    private readonly Dictionary<Guid, ElementReference> _pipelineDown = [];
-    private readonly Dictionary<Guid, ElementReference> _up = [];
-    private readonly Dictionary<Guid, ElementReference> _down = [];
+    private readonly Dictionary<Guid, ElementReference> _tabs = [];
+    private readonly Dictionary<Guid, ElementReference> _edit = [];
     private DealStagesScreen _screen = default!;
     private MemberSearch _members = default!;
     private ElementReference? _focus;
@@ -458,6 +467,8 @@
             : $"{pipeline.MemberIds.Count.ToString(CultureInfo.InvariantCulture)} {L["Pipelines_People"]}";
     }
 
+    private void Choose(Guid pipelineId) => Nav.NavigateTo($"deal-stages?pipeline={pipelineId}");
+
     private static Guid PipelineOf(string uri)
     {
         int at = uri.IndexOf("?pipeline=", StringComparison.Ordinal);
@@ -507,7 +518,7 @@
     {
         if (await _screen.MovePipelineAsync(pipeline, offset))
         {
-            _focus = (offset < 0 ? _pipelineUp : _pipelineDown)[pipeline.PipelineId];
+            _focus = _tabs.TryGetValue(pipeline.PipelineId, out ElementReference tab) ? tab : null;
         }
     }
 
@@ -545,7 +556,7 @@
     {
         if (await _screen.MoveAsync(stage, offset))
         {
-            _focus = (offset < 0 ? _up : _down)[stage.StageId];
+            _focus = _edit[stage.StageId];
         }
     }
 

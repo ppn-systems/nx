@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -28,8 +29,10 @@ namespace Nx.Web.Tests;
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it shows.")]
 public sealed class CustomerBookPageTests : CustomerBookHarness
 {
+    private static readonly string[] s_fourTags = ["Một", "Hai", "Ba", "Bốn"];
+
     [Fact]
-    public async Task TheSwitch_HasAThirdView_ThatIsInTheAddress_AndLeavesTheOtherTwo()
+    public async Task TheSwitch_HasTwoViews_AndTheBookIsInTheAddress()
     {
         DomRenderer page = await this.ShowBookAsync(Reader, "customers").ConfigureAwait(true);
         _ = await page.ByIdAsync("crm-board").ConfigureAwait(true);
@@ -50,12 +53,61 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         await this.PassAsync(page, TimeSpan.FromSeconds(2)).ConfigureAwait(true);
         _ = await this.Data.Customers.DidNotReceiveWithAnyArgs().ListCustomersAsync(default!, default, default).ConfigureAwait(true);
 
-        await ClickAsync(page, "crm-view-list").ConfigureAwait(true);
+        await ClickAsync(page, "crm-view-board").ConfigureAwait(true);
 
         Assert.EndsWith("/customers", this.Navigation.Uri, StringComparison.Ordinal);
-        _ = await page.ByIdAsync("crm-list").ConfigureAwait(true);
+        _ = await page.ByIdAsync("crm-board").ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-table").ConfigureAwait(true));
-        Assert.Equal("true", (await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).Attribute("aria-pressed"));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "crm-view-list").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AnOldAddressThatNamesTheList_OpensTheBook()
+    {
+        DomRenderer page = await this.ShowBookAsync(Reader, "customers?view=list").ConfigureAwait(true);
+
+        _ = await page.ByIdAsync("book-table").ConfigureAwait(true);
+        Assert.Equal("true", (await page.ByIdAsync("crm-view-book").ConfigureAwait(true)).Attribute("aria-pressed"));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "crm-list").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheCustomerCell_HasOneLink_AndTheChannelStandsOutsideIt()
+    {
+        DomRenderer page = await this.ShowBookAsync(Reader).ConfigureAwait(true);
+
+        DomNode cell = (await RowsAsync(page).ConfigureAwait(true))[0].Children.First(static n => n.Tag == "td");
+
+        DomNode link = Assert.Single(cell.All(), static n => n.Tag == "a");
+        Assert.Equal("Khách Lan", link.Text.Trim());
+        Assert.Equal("Channels_Kind_Zalo", Assert.Single(cell.All(), static n => n.HasClass("cell-sub")).Text.Trim());
+    }
+
+    [Theory]
+    [InlineData(0, 0, "—")]
+    [InlineData(1, 1772928000000L, "1 lần, gần nhất 08/03/2026")]
+    [InlineData(3, 1772928000000L, "3 lần, gần nhất 08/03/2026")]
+    [InlineData(2, 0, "2 lần")]
+    public async Task TheBoughtCell_SaysHowOften_AndWhenLast(int times, long last, string said)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo format = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentUICulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            DomRenderer page = await this.ShowBookAsync(
+                Reader, arrange: () => this.Entries[0] = this.Entries[0] with { TimesBought = times, LastPurchaseAtUnixMs = last }).ConfigureAwait(true);
+
+            DomNode cell = (await RowsAsync(page).ConfigureAwait(true))[0].All().Single(static n => n.HasClass("book__bought"));
+
+            Assert.Equal(said, cell.Text.Trim());
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+            CultureInfo.CurrentCulture = format;
+        }
     }
 
     [Fact]
@@ -67,18 +119,36 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         DomNode[] cells = [.. rows[0].Children.Where(static n => n.Tag == "td")];
 
         Assert.Equal(
-            ["Khách Lan", "•••123", "Channels_Kind_Zalo", "Mới", "Khách quen", "Đồng Nghiệp", "2", "08/03/2026", "10/03/2026"],
-            cells.Select(static c => c.Text.Trim()));
+            ["•••123", "Mới", "Khách quen", "Đồng Nghiệp", "Book_TimesLast", "10/03/2026"],
+            cells.Skip(1).Select(static c => c.Text.Trim()));
         DomNode link = cells[0].All().Single(static n => n.Tag == "a");
         Assert.Equal($"customers/{this.Lan.ContactId}", link.Attribute("href"));
         Assert.DoesNotContain(cells, static c => c.HasClass("cell-empty"));
 
         // What is not filled in is a dash in the table and is left out of the card of a narrow screen.
         DomNode[] bare = [.. rows[1].Children.Where(static n => n.Tag == "td")];
-        Assert.Equal(["Khách Minh", "—", "—", "—", "—", "—", "0", "—", "—"], bare.Select(static c => c.Text.Trim()));
+        Assert.Equal(["Khách Minh", "—", "—", "—", "—", "—", "—"], bare.Select(static c => c.Text.Trim()));
         Assert.All(bare.Skip(1), static c => Assert.True(c.HasClass("cell-empty"), c.Text));
         Assert.DoesNotContain("₫", (await page.ByIdAsync("book-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         Assert.Equal("Book_Count", (await page.ByIdAsync("book-count").ConfigureAwait(true)).Text.Trim());
+    }
+
+    [Fact]
+    public async Task ARowShowsTwoTagsWithTheirNames_AndCountsTheRest()
+    {
+        TagSnapshot[] tags = [.. s_fourTags.Select((name, i) => new TagSnapshot(Guid.CreateVersion7(), name, 0xFF1E88E5, i, false))];
+        DomRenderer page = await this.ShowBookAsync(Reader, arrange: () =>
+        {
+            _ = this.Data.Tags.ListTagsAsync(default, default).ReturnsForAnyArgs(Task.FromResult(new ListTagsOutcome(OpStatus.Ok, tags)));
+            this.Entries[0] = this.Entries[0] with { TagIds = [.. tags.Select(static t => t.TagId)] };
+        }).ConfigureAwait(true);
+
+        DomNode cell = (await RowsAsync(page).ConfigureAwait(true))[0].All().Single(static n => n.HasClass("book__tags"));
+
+        Assert.Equal(["Một", "Hai"], cell.All().Where(static n => n.HasClass("tag-chip")).Select(static n => n.Text.Trim()));
+        DomNode more = cell.All().Single(static n => n.HasClass("book__more"));
+        Assert.StartsWith("+2", more.Text.Trim(), StringComparison.Ordinal);
+        Assert.Equal("Ba, Bốn", more.Attribute("title"));
     }
 
     [Fact]
@@ -91,7 +161,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         DomRenderer page = await this.ShowBookAsync(Reader).ConfigureAwait(true);
         DomNode table = await page.ByIdAsync("book-table").ConfigureAwait(true);
         Assert.Equal(
-            ["book-sort-Name", "book-sort-TimesBought", "book-sort-LastPurchase", "book-sort-LastMessage"],
+            ["book-sort-Name", "book-sort-TimesBought", "book-sort-LastMessage"],
             table.All().Where(static n => n.HasClass("book-sort")).Select(static n => n.Attribute("id")));
         Assert.Equal("descending", await SortOfAsync(page, "book-sort-LastMessage").ConfigureAwait(true));
 
@@ -109,8 +179,6 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
         await ClickAsync(page, "book-sort-TimesBought").ConfigureAwait(true);
         Assert.Equal((CustomerBookOrder.TimesBought, false), (this.LastAsked.Order, this.LastAsked.Ascending));
-        await ClickAsync(page, "book-sort-LastPurchase").ConfigureAwait(true);
-        Assert.Equal((CustomerBookOrder.LastPurchase, false), (this.LastAsked.Order, this.LastAsked.Ascending));
 
         // The last message is newest first only.
         await ClickAsync(page, "book-sort-LastMessage").ConfigureAwait(true);

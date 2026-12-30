@@ -75,21 +75,62 @@ public sealed class CustomersPageTests : CrmHarness
     }
 
     [Fact]
-    public async Task TheChosenView_IsKeptForTheNextVisit()
+    public async Task ComingBackFromACustomerOfTheList_ShowsTheListAgain()
+    {
+        DomRenderer page = await this.OpenTheListAsync().ConfigureAwait(true);
+        DomNode list = await page.ByIdAsync("crm-list").ConfigureAwait(true);
+        await page.ClickAsync(list.All().First(static n => n.Tag == "a")).ConfigureAwait(true);
+
+        DomRenderer back = await this.RenderAsync<Customers>().ConfigureAwait(true);
+
+        _ = await back.ByIdAsync("crm-list").ConfigureAwait(true);
+        await back.ClickAsync(await back.ByIdAsync("crm-list-back").ConfigureAwait(true)).ConfigureAwait(true);
+        _ = await back.ByIdAsync("crm-board").ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnyOtherVisit_OpensTheViewLastChosen(bool book)
+    {
+        DomRenderer page = await this.OpenTheListAsync().ConfigureAwait(true);
+        if (book)
+        {
+            await page.ClickAsync(await page.ByIdAsync("crm-view-book").ConfigureAwait(true)).ConfigureAwait(true);
+        }
+
+        // The page is left before the menu leads back to it.
+        await page.DisposeAsync().ConfigureAwait(true);
+        this.Navigation.Go("customers");
+        DomRenderer again = await this.RenderAsync<Customers>().ConfigureAwait(true);
+
+        Assert.Equal("true", (await again.ByIdAsync(book ? "crm-view-book" : "crm-view-board").ConfigureAwait(true)).Attribute("aria-pressed"));
+        Assert.Null(await again.FindAsync(static n => n.Attribute("id") == "crm-list").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LeavingTheRecordForAnotherPage_EndsTheWayBackToTheList()
+    {
+        DomRenderer page = await this.OpenTheListAsync().ConfigureAwait(true);
+        DomNode list = await page.ByIdAsync("crm-list").ConfigureAwait(true);
+        await page.ClickAsync(list.All().First(static n => n.Tag == "a")).ConfigureAwait(true);
+        await page.DisposeAsync().ConfigureAwait(true);
+        DomRenderer record = await this.RenderAsync<CustomerRecord>(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);
+
+        this.Navigation.Go("tasks");
+        await record.DisposeAsync().ConfigureAwait(true);
+        this.Navigation.Go("customers");
+        DomRenderer again = await this.RenderAsync<Customers>().ConfigureAwait(true);
+
+        _ = await again.ByIdAsync("crm-board").ConfigureAwait(true);
+    }
+
+    private async Task<DomRenderer> OpenTheListAsync()
     {
         DomRenderer page = await this.ShowAsync<Customers>(Reader).ConfigureAwait(true);
-        await page.ClickAsync(await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.Equal("true", (await page.ByIdAsync("crm-view-list").ConfigureAwait(true)).Attribute("aria-pressed"));
-
-        DomRenderer again = new(this.Provider, this.Js);
-        await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable scope = again.ConfigureAwait(true);
-        await again.ShowAsync<Customers>().ConfigureAwait(true);
-
-        Assert.Null(await again.FindAsync(static n => n.Attribute("id") == "crm-board").ConfigureAwait(true));
-        _ = await again.ByIdAsync("crm-list").ConfigureAwait(true);
-
-        await again.ClickAsync(await again.ByIdAsync("crm-view-board").ConfigureAwait(true)).ConfigureAwait(true);
-        _ = await again.ByIdAsync("crm-board").ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("crm-without-step").ConfigureAwait(true)).ConfigureAwait(true);
+        _ = await page.ByIdAsync("crm-list").ConfigureAwait(true);
+        return page;
     }
 
     [Fact]

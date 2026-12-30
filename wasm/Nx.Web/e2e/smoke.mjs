@@ -1279,6 +1279,10 @@ async function settingsLeaving(page) {
     await page.waitForSelector('#settings-chat-receipts');
 }
 
+async function openBlock(page, block) {
+    if (!await page.locator(block).evaluate(details => details.open)) { await page.click(`${block} > summary`); }
+}
+
 async function signIn(page, base, { remember = true } = {}) {
     await page.goto(`${base}/login`);
     await page.waitForSelector('#login-submit', { timeout: 60000 });
@@ -2143,6 +2147,8 @@ async function catalogFlow(page, context, base) {
     await row('#tags-table', 'td.tag-name', 'Khách thân').locator('.act-archive').click();
     await shoot('tags-archive');
     await page.click('#tag-archive-confirm');
+    await page.locator('#tags-archived').waitFor({ timeout: 15000 });
+    await openBlock(page, '#tags-archived');
     await row('#tags-archived-table', 'td.tag-name', 'Khách thân').waitFor({ timeout: 15000 });
     check('an archived tag is listed apart', (await row('#tags-table', 'td.tag-name', 'Khách thân').count()) === 0);
     await row('#tags-archived-table', 'td.tag-name', 'Khách thân').locator('.act-restore').click();
@@ -2254,15 +2260,23 @@ async function dealStagesFlow(page, context, pg, base) {
     await page.click('.dialog [data-dialog-cancel]');
     await closed(page);
 
-    await row('Chốt lịch').locator('.act-up').focus();
-    await page.keyboard.press('Enter');
+    const moveByKeyboard = async (name, act) => {
+        await row(name).locator('.menu__trigger').press('Enter');
+        // The menu shows once it is placed; an item cannot take the focus before that.
+        await row(name).locator(act).waitFor();
+        await row(name).locator(act).press('Enter');
+    };
+    const focusIsOnEdit = name => page.waitForFunction(step => document.activeElement?.classList.contains('act-edit')
+        && document.activeElement.closest('tr')?.innerText.includes(step), name, { timeout: 15000 });
+    await moveByKeyboard('Chốt lịch', '.act-up');
     await listed(['Mới', 'Tư vấn', 'Chốt lịch', 'Báo giá']);
-    await page.waitForFunction(() => document.activeElement?.classList.contains('act-up'), null, { timeout: 15000 });
-    check('a step moves up with the keyboard and the focus stays on its button',
-        await row('Chốt lịch').locator('.act-up').evaluate(button => button === document.activeElement));
-    await page.keyboard.press('Enter');
+    await focusIsOnEdit('Chốt lịch');
+    check('a step moves up with the keyboard and the focus stays on its row',
+        await row('Chốt lịch').locator('.act-edit').evaluate(button => button === document.activeElement));
+    await moveByKeyboard('Chốt lịch', '.act-up');
     await listed(['Mới', 'Chốt lịch', 'Tư vấn', 'Báo giá']);
-    await row('Chốt lịch').locator('.act-down').press('Enter');
+    await focusIsOnEdit('Chốt lịch');
+    await moveByKeyboard('Chốt lịch', '.act-down');
     await listed(['Mới', 'Tư vấn', 'Chốt lịch', 'Báo giá']);
     check('the new order is what the server holds', (await names())[2] === 'Chốt lịch');
 
@@ -2284,11 +2298,13 @@ async function dealStagesFlow(page, context, pg, base) {
     await closed(page);
     await other.close();
 
+    await openRowMenu(row('Hẹn gặp'));
     await row('Hẹn gặp').locator('.act-archive').click();
     await page.click('#stage-archive-confirm');
     await closed(page);
     const archived = page.locator('#deal-stages-archived-table tbody tr:has-text("Hẹn gặp")');
-    await archived.waitFor({ timeout: 15000 });
+    await archived.waitFor({ state: 'attached', timeout: 15000 });
+    await openBlock(page, '#deal-stages-archived');
     check('an archived step is listed apart', (await row('Hẹn gặp').count()) === 0);
     await shoot('deal-stages');
     await archived.locator('.act-restore').click();
@@ -2306,6 +2322,7 @@ async function dealStagesFlow(page, context, pg, base) {
         FROM c
         JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = 'Hẹn gặp' AND ${OF_FIRST_PIPELINE}
         JOIN omni_channel_account a ON a.organization_id = c.organization_id AND a.external_account_uid = 'deal-smoke'`);
+    await openRowMenu(row('Hẹn gặp'));
     await row('Hẹn gặp').locator('.act-archive').click();
     await page.click('#stage-archive-confirm');
     await page.waitForSelector('#stage-move-to', { timeout: 15000 });
@@ -2314,7 +2331,7 @@ async function dealStagesFlow(page, context, pg, base) {
     await shoot('deal-stages-archive-move');
     await page.click('#stage-archive-confirm');
     await closed(page);
-    await archived.waitFor({ timeout: 15000 });
+    await archived.waitFor({ state: 'attached', timeout: 15000 });
     check('the open deal moved to the chosen step', psqlScalar(pg, 'nx_admin_smoke',
         'SELECT s.name FROM omni_deal d JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id') === 'Tư vấn');
     psql(pg, 'nx_admin_smoke', `
@@ -2583,6 +2600,7 @@ const BOOK_FILE = 'Tên khách,Số điện thoại\r\nZyx Tệp Một,0900 000 
     + ',0900000883\r\nZyx Tệp Trùng,0900000001\r\nZyx Tệp Lặp,0900000881\r\n';
 
 async function chooseBookFile(page, content) {
+    await openRowMenu(page.locator('.crm-bar'));
     await page.click('#book-import');
     await page.setInputFiles('#book-import-file', { name: 'khach.csv', mimeType: 'text/csv', buffer: Buffer.from(content, 'utf8') });
     await page.waitForSelector('#book-import-summary', { timeout: 30000 });
@@ -2619,6 +2637,7 @@ async function bookFileFlow(page, pg) {
     const bought = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(DISTINCT contact_id) FROM omni_deal WHERE outcome = 1'));
     await page.waitForFunction(n => document.querySelectorAll('#book-table tbody tr').length === n
         && document.querySelector('#book-table').getAttribute('aria-busy') === 'false', bought, { timeout: 15000 });
+    await openRowMenu(page.locator('.crm-bar'));
     await page.click('#book-export');
     await page.waitForSelector('#book-export-warning');
     const saved = await savedText(page, '#book-export-confirm');
@@ -2670,6 +2689,7 @@ async function bookShots(browser, base, watch) {
             await shoot('import-result', false);
             await page.click('#book-import-close');
             await closed(page);
+            await openRowMenu(page.locator('.crm-bar'));
             await page.click('#book-export');
             await page.waitForSelector('#book-export-warning');
             await shoot('export-confirm', false);
@@ -2681,6 +2701,39 @@ async function bookShots(browser, base, watch) {
             await context.close();
         }
     }
+}
+
+// The book on a phone and on a small laptop (prompt 735): customers are at sight without scrolling, and the table never
+// scrolls inside its own box.
+async function bookFitsFlow(page) {
+    await openBook(page);
+    const boxes = () => page.locator('#book-table tbody tr').evaluateAll(rows => rows.map(row => {
+        const box = row.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, height: box.height };
+    }));
+    // The notice of a channel account that needs attention is about the run's earlier steps, not about the book.
+    const settle = async (width, height) => {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => { document.getElementById('relogin-notice')?.remove(); window.scrollTo(0, 0); });
+        await sleep(300);
+    };
+
+    await settle(360, 640);
+    const fold = await page.evaluate(() => Math.min(window.innerHeight,
+        ...[...document.querySelectorAll('.areas')].map(bar => bar.getBoundingClientRect()).filter(bar => bar.top > window.innerHeight / 2).map(bar => bar.top)));
+    const shown = (await boxes()).filter(row => row.bottom <= fold);
+    check('at 360x640 the book shows at least three customers', shown.length >= 3, JSON.stringify((await boxes()).slice(0, 3)));
+
+    await settle(390, 844);
+    const first = (await boxes())[0];
+    check('at 390x844 the first customer starts above 320 px', first.top < 320, JSON.stringify(first));
+
+    for (const width of [1093, 1280, 1366]) {
+        await settle(width, 768);
+        const inside = await page.locator('#book-table').evaluate(table => ({ need: table.parentElement.scrollWidth, has: table.parentElement.clientWidth }));
+        check(`at ${width} px the book does not scroll inside`, inside.need <= inside.has, JSON.stringify(inside));
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
 }
 
 async function crmShots(browser, base, watch) {
@@ -2704,19 +2757,21 @@ async function crmShots(browser, base, watch) {
             await page.goto(`${base}/customers`);
             await page.waitForSelector('#crm-board', { timeout: 60000 });
             await shoot('board');
-            await page.click('#crm-view-list');
-            await page.waitForSelector('#crm-list');
-            await shoot('list');
-            await page.locator('#crm-list a:has-text("Zyx Lan")').click();
+            await page.click('#crm-view-book');
+            await page.waitForSelector('#book-table tbody tr');
+            await shoot('all');
+            await page.locator('#book-table a:text-is("Zyx Lan")').click();
             await page.waitForSelector('#record-name');
             await shoot('record');
             await page.goto(`${base}/tasks`);
             await page.waitForSelector('.task-list', { timeout: 60000 });
             await shoot('tasks');
             await page.goto(`${base}/deal-stages`);
-            await page.waitForSelector('#pipelines-table tbody tr', { timeout: 60000 });
+            await page.waitForSelector('#pipeline-tabs', { timeout: 60000 });
             await shoot('pipelines');
-            await page.locator(`#pipelines-table tbody tr:has-text("${SECOND_PIPELINE}") .act-pipeline-edit`).click();
+            await page.click(`#pipeline-tabs button:has-text("${SECOND_PIPELINE}")`);
+            await openRowMenu(page.locator('#pipeline-head'));
+            await page.click('#pipeline-head .act-pipeline-edit');
             await page.check('#pipeline-members');
             await page.click('#pipeline-member');
             await page.locator('.person-results button').first().click();
@@ -2753,7 +2808,13 @@ async function pipelineFlow(page, pg) {
         return read(sql);
     };
     const second = `FROM omni_deal_pipeline WHERE name = '${SECOND_PIPELINE}'`;
-    const row = name => page.locator(`#pipelines-table tbody tr:has(td.pipeline-name a:text-is("${name}"))`);
+    const pipelineAction = async (name, act) => {
+        const tab = page.locator(`#pipeline-tabs button:has-text("${name}")`);
+        await tab.click();
+        await page.waitForSelector(`#stages-of:has-text("${name}")`, { timeout: 15000 });
+        await openRowMenu(page.locator('#pipeline-head'));
+        await page.click(`#pipeline-head ${act}`);
+    };
     const card = name => page.locator(`#crm-board .crm-card:has(.crm-card__name:text-is("${name}"))`);
     const closing = outcome => page.locator(`#crm-board .board__col[data-outcome="${outcome}"]`);
     const dealOf = (name, what) => `SELECT ${what} FROM omni_deal d JOIN omni_contact c
@@ -2763,7 +2824,8 @@ async function pipelineFlow(page, pg) {
         WHERE s.organization_id = d.organization_id AND s.id = d.stage_id)`);
 
     await page.click('nav a[href="deal-stages"]');
-    await row('Bán hàng').waitFor({ timeout: 30000 });
+    await page.waitForSelector('#stages-of:has-text("Bán hàng")', { timeout: 30000 });
+    check('one pipeline opens on its steps, without tabs', (await page.locator('#pipeline-tabs').count()) === 0);
     await page.click('#pipelines-new');
     await page.fill('#pipeline-name', SECOND_PIPELINE);
     await page.click('#pipeline-save');
@@ -2778,7 +2840,7 @@ async function pipelineFlow(page, pg) {
     check('a step is added to the chosen pipeline, not the first', read(`SELECT p.name FROM omni_deal_stage s JOIN omni_deal_pipeline p
         ON p.organization_id = s.organization_id AND p.id = s.pipeline_id WHERE s.name = 'Gọi lại'`) === SECOND_PIPELINE);
 
-    await row(SECOND_PIPELINE).locator('.act-pipeline-edit').click();
+    await pipelineAction(SECOND_PIPELINE, '.act-pipeline-edit');
     await page.check('#pipeline-members');
     await page.click('#pipeline-member');
     await page.locator('.person-results button').first().click();
@@ -2788,15 +2850,15 @@ async function pipelineFlow(page, pg) {
     const members = 'SELECT count(*) FROM omni_deal_pipeline_member';
     check('a pipeline is given to one chosen member', await settled(members, '1') === '1'
         && read(`SELECT for_everybody ${second}`) === 'f');
-    await row(SECOND_PIPELINE).locator('.act-pipeline-edit').click();
+    await pipelineAction(SECOND_PIPELINE, '.act-pipeline-edit');
     await page.check('#pipeline-everybody');
     await page.click('#pipeline-save');
     await closed(page);
     check('and then to everybody', await settled(`SELECT for_everybody ${second}`, 't') === 't');
 
-    await row(SECOND_PIPELINE).locator('.act-pipeline-default').click();
+    await pipelineAction(SECOND_PIPELINE, '.act-pipeline-default');
     check('it becomes the default', await settled(`SELECT is_default ${second}`, 't') === 't');
-    await row('Bán hàng').locator('.act-pipeline-default').click();
+    await pipelineAction('Bán hàng', '.act-pipeline-default');
     check('and gives the default back', await settled(`SELECT is_default ${second}`, 'f') === 'f'
         && read("SELECT name FROM omni_deal_pipeline WHERE is_default") === 'Bán hàng');
 
@@ -2862,7 +2924,10 @@ async function pipelineFlow(page, pg) {
 async function archivePipelineFlow(page, pg) {
     const read = sql => psqlScalar(pg, 'nx_admin_smoke', sql);
     await page.click('nav a[href="deal-stages"]');
-    await page.locator(`#pipelines-table tbody tr:has(td.pipeline-name a:text-is("${SECOND_PIPELINE}")) .act-pipeline-archive`).click({ timeout: 30000 });
+    await page.click(`#pipeline-tabs button:has-text("${SECOND_PIPELINE}")`, { timeout: 30000 });
+    await page.waitForSelector(`#stages-of:has-text("${SECOND_PIPELINE}")`, { timeout: 15000 });
+    await openRowMenu(page.locator('#pipeline-head'));
+    await page.click('#pipeline-head .act-pipeline-archive');
     await page.click('#pipeline-archive-confirm');
     await page.waitForSelector('#pipeline-move-to', { timeout: 15000 });
     check('a pipeline with an open deal asks where to move it', read(`SELECT archived FROM omni_deal_pipeline WHERE name = '${SECOND_PIPELINE}'`) === 'f');
@@ -2870,7 +2935,7 @@ async function archivePipelineFlow(page, pg) {
     await page.selectOption('#pipeline-move-step', { label: 'Tư vấn' });
     await page.click('#pipeline-archive-confirm');
     await closed(page);
-    await page.locator(`#pipelines-archived-table tbody tr:has-text("${SECOND_PIPELINE}")`).waitFor({ timeout: 15000 });
+    await page.locator(`#pipelines-archived-table tbody tr:has-text("${SECOND_PIPELINE}")`).waitFor({ state: 'attached', timeout: 15000 });
     check('it is archived and the deal stands on the chosen step', read(`SELECT s.name FROM omni_deal d
         JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id
         JOIN omni_contact c ON c.organization_id = d.organization_id AND c.id = d.contact_id WHERE c.display_name = 'Zyx Minh'`) === 'Tư vấn');
@@ -2896,9 +2961,9 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
         && !(await page.locator('#crm-board').innerText()).includes(CRM_PHONE));
 
-    const middles = await page.locator('.crm-filters .segmented, #crm-step, .crm-filters label.check')
+    const middles = await page.locator('.crm-bar .segmented, #crm-more-filters')
         .evaluateAll(items => items.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }));
-    check('the filters stand on one line, centred on each other', middles.length === 3 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
+    check('the filters stand on one line, centred on each other', middles.length === 2 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
 
     await openRowMenu(card('Zyx Lan'));
     await card('Zyx Lan').locator('.act-move:has-text("Tư vấn")').click();
@@ -2950,7 +3015,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
     check('at 360 px one step shows at a time', (await page.locator('#crm-board .board__col:visible').count()) === 1
         && (await page.locator('.board-steps').isVisible()));
-    const tops = await page.locator('.crm-filters .segmented button').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+    const tops = await page.locator('.crm-bar__due button').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
     check('at 360 px the filter chips stay on one row', tops.length === 4 && new Set(tops).size === 1, tops.join());
     check('at 360 px the board has no step select', !(await page.locator('#crm-step').isVisible()));
     await page.click('.board-steps button:has-text("Báo giá")');
@@ -2959,6 +3024,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await bookFlow(page, pg);
+    await bookFitsFlow(page);
     check('no customer data in any browser store, the title or the address', (await customerFound(page)).length === 0,
         (await customerFound(page)).join('; '));
     page.off('console', listen);
@@ -4071,7 +4137,7 @@ async function main() {
             await page.click('.strip a[href="statistics"]');
             await page.waitForSelector('#stats-members tbody tr', { timeout: 30000 });
             check('the statistics page shows a week, one bar column per day', (await page.locator('#stats-day-table tbody tr').count()) === 7
-                && (await page.locator('.chart svg').count()) === 1);
+                && (await page.locator('.chart .chart__col').count()) === 7);
             check('the statistics page names the member who replied', (await page.locator('#stats-members tbody th').innerText()) === OWNER_NAME);
             const csvDownload = page.waitForEvent('download');
             await page.click('#stats-export');
