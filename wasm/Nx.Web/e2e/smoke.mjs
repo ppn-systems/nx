@@ -4264,7 +4264,7 @@ async function main() {
             const oldContext = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
             await oldContext.addInitScript(() => { delete HTMLElement.prototype.popover; });
             let fallbacks = 0;
-            await oldContext.route(/\/css\/(components|layout)\.css$/, async route => {
+            await oldContext.route(/\/css\/(controls|layout)\.css$/, async route => {
                 const response = await route.fetch();
                 const css = await response.text();
                 fallbacks += css.split('@supports not selector(:popover-open)').length - 1;
