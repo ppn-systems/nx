@@ -1,0 +1,72 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.StaffRecords;
+using Nx.Socket.Identity;
+
+namespace Nx.Socket.Abstractions;
+
+/// <summary>
+/// Staff records over the encrypted session. A write names the version that was read and answers
+/// <see cref="OpStatus.Stale"/> when the record changed since.
+/// </summary>
+public interface IStaffRecordSocketClient
+{
+    /// <summary>Lists one page; the page is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, StaffRecordPage? Page)> ListAsync(StaffRecordQuery query, CancellationToken ct = default);
+
+    /// <summary>Reads one record; it is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, StaffRecordSnapshot? Record)> GetAsync(Guid recordId, CancellationToken ct = default);
+
+    /// <summary>Creates a record under an id the caller made; sending it twice makes one.</summary>
+    Task<OpStatus> CreateAsync(Guid recordId, string name, CancellationToken ct = default);
+
+    /// <summary>Saves the personal section.</summary>
+    Task<OpStatus> SavePersonalAsync(Guid recordId, long version, StaffPersonal personal, CancellationToken ct = default);
+
+    /// <summary>Saves the papers section.</summary>
+    Task<OpStatus> SavePapersAsync(Guid recordId, long version, StaffPapersEdit papers, CancellationToken ct = default);
+
+    /// <summary>Saves the work section.</summary>
+    Task<OpStatus> SaveWorkAsync(Guid recordId, long version, StaffWork work, CancellationToken ct = default);
+
+    /// <summary>Saves the pay and insurance section.</summary>
+    Task<OpStatus> SavePayInsuranceAsync(Guid recordId, long version, StaffPayInsuranceEdit payInsurance, CancellationToken ct = default);
+
+    /// <summary>Saves or clears the leaving date and reason.</summary>
+    Task<OpStatus> SaveLeavingAsync(Guid recordId, long version, StaffLeaving leaving, CancellationToken ct = default);
+
+    /// <summary>Links the record to an account, or unlinks it with <see cref="Guid.Empty"/>.</summary>
+    Task<OpStatus> SetAccountAsync(Guid recordId, long version, Guid memberId, CancellationToken ct = default);
+
+    /// <summary>Adds or corrects a contract or an annex.</summary>
+    Task<OpStatus> SaveContractAsync(Guid recordId, long version, StaffContract contract, CancellationToken ct = default);
+
+    /// <summary>Adds or corrects a pay row.</summary>
+    Task<OpStatus> SavePayAsync(Guid recordId, long version, StaffPayEdit pay, CancellationToken ct = default);
+
+    /// <summary>Adds or corrects an event.</summary>
+    Task<OpStatus> SaveEventAsync(Guid recordId, long version, StaffEvent staffEvent, CancellationToken ct = default);
+
+    /// <summary>Adds or corrects the figures of a year.</summary>
+    Task<OpStatus> SaveYearAsync(Guid recordId, long version, StaffYear year, CancellationToken ct = default);
+
+    /// <summary>Deletes one repeated row; a contract takes its annexes.</summary>
+    Task<OpStatus> DeleteRowAsync(Guid recordId, long version, StaffRowKind kind, Guid rowId, CancellationToken ct = default);
+
+    /// <summary>Opens one protected value. The server audits each call, so it is sent once and never repeated.</summary>
+    Task<StaffRevealOutcome> RevealAsync(Guid recordId, StaffProtectedField field, CancellationToken ct = default);
+
+    /// <summary>Deletes a record whose retention term is over or that was made by mistake.</summary>
+    Task<OpStatus> DeleteAsync(Guid recordId, long version, CancellationToken ct = default);
+
+    /// <summary>Reads the retention term in whole months; <c>0</c> is not set.</summary>
+    Task<(OpStatus Status, int Months)> GetRetentionAsync(CancellationToken ct = default);
+
+    /// <summary>Sets the retention term; <c>0</c> unsets it.</summary>
+    Task<OpStatus> SetRetentionAsync(int months, CancellationToken ct = default);
+}

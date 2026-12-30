@@ -70,6 +70,28 @@
 0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64 | 6:SeenUpdatedAtUnixMs:Int64
 0x106A Nx.Contracts.Identity.Announcements.C2S.EndAnnouncement | 0:AnnouncementId:Guid
 0x106C Nx.Contracts.Identity.Announcements.C2S.WithdrawAnnouncement | 0:AnnouncementId:Guid
+0x1080 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffRecords | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:AfterName:String | 6:AfterRecordId:Guid
+0x1081 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffRecordsReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:Records:StaffRecordRowWire[] | 3:HasMore:Boolean | 4:NextName:String | 5:NextRecordId:Guid
+0x1082 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRecord | 0:RecordId:Guid
+0x1083 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRecordReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:RecordId:Guid | 3:Version:Int64 | 4:AccountMemberId:Guid | 5:AccountName:String | 6:RemovableAsMistake:Boolean | 7:RetentionOver:Boolean | 8:Personal:StaffPersonalWire | 9:Papers:StaffPapersWire | 10:Work:StaffWorkWire | 11:PayInsurance:StaffPayInsuranceWire | 12:Leaving:StaffLeavingWire | 13:Contracts:StaffContractWire[] | 14:Pay:StaffPayWire[] | 15:Events:StaffEventWire[] | 16:Years:StaffYearWire[]
+0x1084 Nx.Contracts.Identity.StaffRecords.C2S.CreateStaffRecord | 0:RecordId:Guid | 1:Name:String
+0x1086 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPersonal | 0:RecordId:Guid | 1:Version:Int64 | 2:Name:String | 3:Gender:MemberGender | 4:BirthDate:Int32 | 5:Nationality:String | 6:Residence:String | 7:Phone:String | 8:EmergencyName:String | 9:EmergencyRelation:String | 10:EmergencyPhone:String
+0x1088 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPapers | 0:RecordId:Guid | 1:Version:Int64 | 2:Kind:StaffPaperKind | 3:IdNumberAction:StaffValueAction | 4:IdNumber:String | 5:IssueDate:Int32 | 6:IssuePlace:String | 7:Expiry:Int32
+0x108A Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffWork | 0:RecordId:Guid | 1:Version:Int64 | 2:EmployeeCode:String | 3:Position:String | 4:Department:String | 5:StartDate:Int32 | 6:Qualification:String | 7:SkillGrade:String | 8:ManagerRecordId:Guid
+0x108C Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPayInsurance | 0:RecordId:Guid | 1:Version:Int64 | 2:SocialInsurance:StaffSocialInsurance | 3:SocialInsuranceSince:Int32 | 4:TaxCodeAction:StaffValueAction | 5:TaxCode:String | 6:Bank:String | 7:AccountNumberAction:StaffValueAction | 8:AccountNumber:String
+0x108E Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffLeaving | 0:RecordId:Guid | 1:Version:Int64 | 2:Date:Int32 | 3:Reason:String
+0x1090 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRecordAccount | 0:RecordId:Guid | 1:Version:Int64 | 2:MemberId:Guid
+0x1092 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffContract | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:ContractRowId:Guid | 4:Type:StaffContractType | 5:Number:String | 6:SigningDate:Int32 | 7:Expiry:Int32
+0x1094 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffPay | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:EffectiveDate:Int32 | 4:SalaryAction:StaffValueAction | 5:Salary:Int64 | 6:PayGrade:String
+0x1096 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffEventEntry | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:Kind:StaffEventKind | 4:Date:Int32 | 5:Text:String
+0x1098 Nx.Contracts.Identity.StaffRecords.C2S.SaveStaffYear | 0:RecordId:Guid | 1:Version:Int64 | 2:RowId:Guid | 3:Year:Int32 | 4:DaysOffTenths:Int32 | 5:OvertimeTenths:Int32
+0x109A Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffRow | 0:RecordId:Guid | 1:Version:Int64 | 2:Kind:StaffRowKind | 3:RowId:Guid
+0x109C Nx.Contracts.Identity.StaffRecords.C2S.RevealStaffValue | 0:RecordId:Guid | 1:Field:StaffProtectedField
+0x109D Nx.Contracts.Identity.StaffRecords.S2C.RevealStaffValueReply | 0:Status:OpStatus | 1:Value:String | 2:Salaries:StaffSalaryWire[]
+0x109E Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffRecord | 0:RecordId:Guid | 1:Version:Int64
+0x10A0 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRetention | 
+0x10A1 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRetentionReply | 0:Status:OpStatus | 1:Months:Int32
+0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid

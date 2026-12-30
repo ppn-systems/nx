@@ -45,6 +45,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Organization chat settings.</summary>
     IOrganizationSettingsSocketClient Settings { get; }
 
+    /// <summary>Staff records.</summary>
+    IStaffRecordSocketClient StaffRecords { get; }
+
     /// <summary>Announcements to everybody in the organization.</summary>
     IAnnouncementSocketClient Announcements { get; }
 
