@@ -946,6 +946,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    private bool HasEmailLocked(OrganizationId organizationId, string? email)
+        => email is not null && _members.Values.Any(m => m.OrganizationId == organizationId && string.Equals(m.EmailNormalized, email, StringComparison.Ordinal));
+
     public Task<OpStatus> TryCreateMemberWithDecidedRolesAsync(
         OrganizationId organizationId,
         MemberRecord member,
@@ -961,12 +964,12 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(OpStatus.Stale);
             }
 
-            if (this.HasEmailLocked(organizationId, member.EmailNormalized))
+            if (this.HasEmailLocked(organizationId, member?.EmailNormalized))
             {
                 return Task.FromResult(OpStatus.Conflict);
             }
 
-            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
+            _ = this.CreateProvisionedMemberAsync(organizationId, member!, roleAssignments, auditEntry, ct);
             return Task.FromResult(OpStatus.Ok);
         }
     }
@@ -985,7 +988,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(false);
             }
 
-            _ = this.CreateProvisionedMemberAsync(organizationId, member, roleAssignments, auditEntry, ct);
+            _ = this.CreateProvisionedMemberAsync(organizationId, member!, roleAssignments, auditEntry, ct);
             return Task.FromResult(true);
         }
     }
