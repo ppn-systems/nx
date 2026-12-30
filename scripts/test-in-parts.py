@@ -6,7 +6,8 @@
 Usage: python3 -I scripts/test-in-parts.py [--without-integration] [--results <folder>] <project.csproj> ...
        python3 -I scripts/test-in-parts.py --weigh <.trx file, --results folder or job log> ...
 
-At most as many test processes run at once as the machine has cores, the longest first. A project of PARTS runs in
+At most as many test processes run at once as the machine has cores, the longest first (on Windows only those of one
+project run beside each other, and the projects of WHOLE_ON_WINDOWS run whole). A project of PARTS runs in
 several processes: its classes are read from the built assembly and dealt by the seconds in test-seconds.json, the
 heaviest first, each to the lightest part; the classes of serial collections, which run one after another, are dealt
 first, each to the part with the least of them. The step fails before a test runs unless every class is in one part, and
@@ -38,6 +39,10 @@ PARTS = {
     "tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj": 4,
     "tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj": 3,
 }
+# On a Windows runner, parts and projects beside each other made every process slower and starved waits (#966): there
+# these projects run whole, and one project runs after another. The parts of one project still run beside each other.
+WINDOWS = os.name == "nt"
+WHOLE_ON_WINDOWS = {"tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj"}
 # xunit's threads of a project that gets more than one for each core: its tests wait for PostgreSQL, not for a core.
 # Only when its integration tests run.
 THREADS = {"tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj": 8}
@@ -134,6 +139,11 @@ def read_table():
         return json.load(file)
 
 
+def part_count(project):
+    """The number of parts the project runs in here, or None when it runs whole."""
+    return None if WINDOWS and project in WHOLE_ON_WINDOWS else PARTS.get(project)
+
+
 def deal(methods, table, count):
     """The classes of each part and the weight of each part. A class without seconds weighs by its number of tests."""
     seconds = {name: entry["seconds"] if isinstance(entry, dict) else entry for name, entry in table.items()}
@@ -219,10 +229,10 @@ def plan(projects, without_integration, folder, pool):
     """The processes to start, the longest first, and the listed methods of each project in parts with their part."""
     table = read_table()
     lists = {project: pool.submit(list_methods, project, without_integration, folder)
-             for project in projects if project in PARTS}
+             for project in projects if part_count(project)}
     work, listed, problems = [], {}, []  # work: (expected seconds, project, name, part, arguments)
     for project in projects:
-        if project not in PARTS:
+        if not part_count(project):
             arguments = ["--filter", WITHOUT_INTEGRATION] if without_integration else []
             if project in THREADS and not without_integration:
                 arguments += ["--", f"xUnit.MaxParallelThreads={THREADS[project]}"]
@@ -234,7 +244,7 @@ def plan(projects, without_integration, folder, pool):
             show(f"{project}, list of tests", output)
             problems.append(f"{project}: the tests could not be listed")
             continue
-        parts, loads = deal(methods, table.get(project, {}), PARTS[project])
+        parts, loads = deal(methods, table.get(project, {}), part_count(project))
         dealt = [name for part in parts for name in part]
         classes = {class_of(method) for method in methods}
         for name in sorted(classes):
@@ -263,8 +273,11 @@ def run(projects, without_integration, results):
                 for problem in problems:
                     print(f"::error::{problem}")
                 return 1
-            runs = []
+            batches = {}  # what runs beside each other: everything, on Windows the processes of one project
             for number, (_, project, name, part, arguments) in enumerate(work, 1):
+                batches.setdefault(project if WINDOWS else None, []).append((number, project, name, part, arguments))
+
+            def start(number, project, name, part, arguments):
                 file = stem(project) + (f"-part{part}" if part else "")
                 trx, report = os.path.join(results, file + ".trx"), os.path.join(folder, file + ".txt")
                 if os.path.exists(trx):
@@ -272,20 +285,22 @@ def run(projects, without_integration, results):
                 command = ["test", project, "-c", "Release", "--no-build", "--verbosity", "minimal", *BLAME,
                            "--logger", f"trx;LogFileName={file}.trx", "--results-directory", results, *arguments]
                 environment = {**own_folders(os.path.join(folder, str(number))), REPORT_VARIABLE: report}
-                runs.append((project, name, part, trx, report, pool.submit(dotnet, command, environment)))
-            for project, name, part, trx, report, future in runs:
-                code, output, seconds = future.result()
-                show(f"{name}, {seconds:.0f} s", output)
-                seen[(project, part)] = show_measures(project, trx, report)
-                total = SUMMARY.search(output.decode("utf-8", "replace"))
-                if code is None:
-                    failures.append(f"{name}: still running after {TIMEOUT_SECONDS} s, killed with its children")
-                elif total is None or int(total.group(1)) == 0:
-                    failures.append(f"{name}: no test ran (exit {code})")
-                else:
-                    ran[project] += int(total.group(1))
-                if code not in (0, None):
-                    failures.append(f"{name}: dotnet test ended with {code}")
+                return project, name, part, trx, report, pool.submit(dotnet, command, environment)
+
+            for batch in batches.values():
+                for project, name, part, trx, report, future in [start(*item) for item in batch]:
+                    code, output, seconds = future.result()
+                    show(f"{name}, {seconds:.0f} s", output)
+                    seen[(project, part)] = show_measures(project, trx, report)
+                    total = SUMMARY.search(output.decode("utf-8", "replace"))
+                    if code is None:
+                        failures.append(f"{name}: still running after {TIMEOUT_SECONDS} s, killed with its children")
+                    elif total is None or int(total.group(1)) == 0:
+                        failures.append(f"{name}: no test ran (exit {code})")
+                    else:
+                        ran[project] += int(total.group(1))
+                    if code not in (0, None):
+                        failures.append(f"{name}: dotnet test ended with {code}")
 
         for project, methods in listed.items():
             missing = sorted(method for method, part in methods.items() if method not in seen.get((project, part), ()))

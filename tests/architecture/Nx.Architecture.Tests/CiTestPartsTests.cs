@@ -97,7 +97,7 @@ public sealed partial class CiTestPartsTests : IDisposable
 
         time.sleep(float(os.environ.get("STUB_SECONDS", "0")))
         with open(os.path.join(root, "spans"), "a", encoding="utf-8") as file:
-            file.write(f"{started} {time.monotonic()}\n")
+            file.write(f"{started} {time.monotonic()} {name}\n")
         failed = name == os.environ.get("STUB_FAILS")
         print(("Failed!" if failed else "Passed!") + "  - Failed:     0, Passed:     0, Skipped:     0, Total: " + str(len(tests)) + ", Duration: 1 s")
         sys.exit(1 if failed else 0)
@@ -293,12 +293,48 @@ public sealed partial class CiTestPartsTests : IDisposable
             double[][] spans =
             [
                 .. (await File.ReadAllLinesAsync(Path.Combine(_folder, "spans")).ConfigureAwait(true))
-                    .Select(static line => line.Split(' ').Select(static time => double.Parse(time, CultureInfo.InvariantCulture)).ToArray())
+                    .Select(static line => line.Split(' ')[..2].Select(static time => double.Parse(time, CultureInfo.InvariantCulture)).ToArray())
                     .OrderBy(static span => span[0]),
             ];
             Assert.Equal(5, spans.Length);
             Assert.All(spans.Zip(spans.Skip(1)), static pair => Assert.True(pair.First[1] <= pair.Second[0], "Two processes overlap."));
         }
+    }
+
+    [Fact]
+    public async Task OnWindowsTheHostTestsRunWholeAndOneProjectAfterAnother()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const string Host = "tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj";
+        this.Tests("Nx.UI.Tests", ClientTests());
+        this.Tests("Nx.Host.Tests", ["H.ATests.One", "H.BTests.One", "H.CTests.One"]);
+        this.Tests("A", ["A.One"]);
+        string windows = await this.CopyAsync(null, ("WINDOWS = os.name == \"nt\"", "WINDOWS = True")).ConfigureAwait(true);
+
+        (int exit, string output) = await this.RunAsync(windows, [Ui, Host, "tests/A.csproj"], ("STUB_SECONDS", "0.5")).ConfigureAwait(true);
+
+        Assert.True(exit == 0, output);
+        Assert.Contains($"\n{Host}: 3 tests\n", output, StringComparison.Ordinal);
+        string host = Assert.Single(output.Split('\n'), static line => line.StartsWith("args Nx.Host.Tests ", StringComparison.Ordinal));
+        Assert.DoesNotContain("--filter", host, StringComparison.Ordinal);
+        Assert.Equal(4, Filters(output).Length);
+        string[][] spans =
+        [
+            .. (await File.ReadAllLinesAsync(Path.Combine(_folder, "spans")).ConfigureAwait(true))
+                .Select(static line => line.Split(' '))
+                .OrderBy(static span => double.Parse(span[0], CultureInfo.InvariantCulture)),
+        ];
+        Assert.Equal(6, spans.Length);
+        Assert.All(
+            spans.SelectMany((first, index) => spans.Skip(index + 1).Select(second => (first, second))),
+            static pair => Assert.True(
+                pair.first[2] == pair.second[2]
+                    || double.Parse(pair.first[1], CultureInfo.InvariantCulture) <= double.Parse(pair.second[0], CultureInfo.InvariantCulture),
+                $"{pair.first[2]} and {pair.second[2]} run beside each other."));
     }
 
     [Theory]
@@ -347,12 +383,12 @@ public sealed partial class CiTestPartsTests : IDisposable
             return;
         }
 
-        // 3 s between start and end, of which `duration` names none: the set-up and tear-down of the test.
+        // 4 s between start and end, of which `duration` names none: the set-up and tear-down of the test.
         await File.WriteAllTextAsync(
             Path.Combine(_folder, "run.trx"),
             """
             <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-              <Results><UnitTestResult testId="1" duration="00:00:00.0001000" startTime="2030-01-01T00:00:00.0000000+00:00" endTime="2030-01-01T00:00:03.0000000+00:00"/></Results>
+              <Results><UnitTestResult testId="1" duration="00:00:00.0001000" startTime="2030-01-01T00:00:00.0000000+00:00" endTime="2030-01-01T00:00:04.0000000+00:00"/></Results>
               <TestDefinitions><UnitTest id="1" storage="/x/nx.host.tests.dll"><TestMethod className="H.SlowTests" name="One"/></UnitTest></TestDefinitions>
             </TestRun>
             """).ConfigureAwait(true);
@@ -362,7 +398,7 @@ public sealed partial class CiTestPartsTests : IDisposable
             + "2030-01-01T00:00:00.0000000Z [nx-class] Nx.Application.Tests 9.00 1 A.WholeTests\n").ConfigureAwait(true);
         await File.WriteAllTextAsync(
             Path.Combine(_folder, "viewed.log"),
-            "Test (server)\tRun tests\t\ufeff2030-01-01T00:00:00.0000000Z [nx-class] Nx.Host.Tests 4.00 1 H.SlowTests\n"
+            "Test (server)\tRun tests\t\ufeff2030-01-01T00:00:00.0000000Z [nx-class] Nx.Host.Tests 3.00 1 H.SlowTests\n"
             + "Test (server)\tRun tests\t2030-01-01T00:00:00.0000000Z [nx-class] Nx.Host.Tests 2.00 1 H.FastTests\n").ConfigureAwait(true);
         string sources = Directory.CreateDirectory(Path.Combine(_folder, "tests", "server", "Nx.Host.Tests", "Deep")).FullName;
         await File.WriteAllTextAsync(
@@ -374,7 +410,7 @@ public sealed partial class CiTestPartsTests : IDisposable
 
         Assert.True(exit == 0, output);
         string table = await File.ReadAllTextAsync(Path.Combine(Path.GetDirectoryName(copy)!, "test-seconds.json")).ConfigureAwait(true);
-        // The median of 3, 5 and 4; a project that runs whole has no line.
+        // The median of 4, 5 and 3, so the .trx file decides it; a project that runs whole has no line.
         Assert.Equal(
             "{\n \"tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj\": {\n  \"H.FastTests\": 2.0,\n  \"H.SlowTests\": {\"seconds\": 4.0, \"serial\": true}\n }\n}\n",
             table);
