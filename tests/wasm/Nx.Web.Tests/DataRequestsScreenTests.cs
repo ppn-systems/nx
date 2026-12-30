@@ -48,6 +48,84 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task Shown_PutsTheOverdueFirst_AndARowStaysOpenAcrossReads()
+    {
+        DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
+        DataSubjectRequestSnapshot late = Item(DataSubjectRequestKind.MemberErasure, DataSubjectRequestStatus.Running, TimeSpan.FromDays(-20), overdue: true);
+        DataSubjectRequestSnapshot oldest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromDays(-30));
+        (_, DataRequestsScreen screen) = NewScreen(newest, late, oldest);
+        await screen.LoadAsync();
+
+        screen.Toggle(late.RequestId);
+        await screen.RefreshAsync();
+
+        Assert.Equal([late.RequestId, newest.RequestId, oldest.RequestId], [.. screen.Shown.Select(static i => i.RequestId)]);
+        Assert.True(screen.IsOpen(late.RequestId));
+        Assert.False(screen.IsOpen(newest.RequestId));
+        screen.Toggle(late.RequestId);
+        Assert.False(screen.IsOpen(late.RequestId));
+    }
+
+    private static DataSubjectRequestSnapshot[] FullPage(int number)
+        => [.. Enumerable.Range(number * 50, 50).Select(static i => Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromMinutes(-i)))];
+
+    private static void ServeOlder(ISocketSession client, Guid before, OpStatus status, params DataSubjectRequestSnapshot[] page)
+        => _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), before, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((status, (IReadOnlyList<DataSubjectRequestSnapshot>)page)));
+
+    [Fact]
+    public async Task Load_ReadsOn_SoThatAnOverdueRequestOfTheSecondPageIsFirst()
+    {
+        DataSubjectRequestSnapshot[] newest = FullPage(0);
+        DataSubjectRequestSnapshot late = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.FromDays(-30), overdue: true);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(newest);
+        ServeOlder(client, newest[^1].RequestId, OpStatus.Ok, late);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(late.RequestId, screen.Shown[0].RequestId);
+        Assert.Equal(51, screen.Shown.Count);
+        Assert.False(screen.HasMore);
+    }
+
+    [Fact]
+    public async Task Load_StopsAtItsLimit_AndLoadMoreReadsOnePageMore()
+    {
+        DataSubjectRequestSnapshot[][] pages = [.. Enumerable.Range(0, DataRequestsScreen.LoadPages + 2).Select(FullPage)];
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(pages[0]);
+        for (int i = 1; i < pages.Length; i++)
+        {
+            ServeOlder(client, pages[i - 1][^1].RequestId, OpStatus.Ok, pages[i]);
+        }
+
+        await screen.LoadAsync();
+
+        Assert.Equal(DataRequestsScreen.LoadPages * 50, screen.Items.Count);
+        Assert.True(screen.HasMore);
+
+        await screen.LoadMoreAsync();
+
+        Assert.Equal((DataRequestsScreen.LoadPages + 1) * 50, screen.Items.Count);
+        Assert.True(screen.HasMore);
+    }
+
+    [Fact]
+    public async Task ALaterPageThatFails_KeepsWhatWasRead_AndSaysOlderOnesRemain()
+    {
+        DataSubjectRequestSnapshot[] newest = FullPage(0);
+        DataSubjectRequestSnapshot[] second = FullPage(1);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(newest);
+        ServeOlder(client, newest[^1].RequestId, OpStatus.Ok, second);
+        ServeOlder(client, second[^1].RequestId, OpStatus.RateLimited);
+
+        await screen.LoadAsync();
+
+        Assert.Equal(100, screen.Items.Count);
+        Assert.True(screen.HasMore);
+        Assert.Null(screen.ErrorKey);
+    }
+
+    [Fact]
     public async Task List_RendersQueue_NewestFirst_WithOverdueBadge()
     {
         DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);
@@ -570,10 +648,11 @@ public sealed class DataRequestsScreenTests
         ISocketSession client, FakeTimeProvider time, DataSubjectRequestSnapshot[] first, DataSubjectRequestSnapshot older)
     {
         Serve(client, OpStatus.Forbidden, first);
-        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), first[^1].RequestId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[older])));
         DataRequestsScreen screen = Open(client, time);
         await screen.LoadAsync().ConfigureAwait(true);
+
+        // Stands for a page past the ones a load reads: only "load more" lists it.
+        ServeOlder(client, first[^1].RequestId, OpStatus.Ok, older);
         await UntilAsync(() =>
         {
             time.Advance(TimeSpan.FromSeconds(1));

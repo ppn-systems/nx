@@ -1174,9 +1174,11 @@ async function tallDialogClearOfToasts(page) {
         await awaitOwnToast(page, () => chat.setChecked(!before));
         await awaitOwnToast(page, () => chat.setChecked(before));
         await follow(page, page.locator('.areas a[href="members"]'));
-        await follow(page, page.locator('.strip a[href="roles"]'));
-        await page.click('#roles-new');
-        await page.waitForSelector('.dialog input.act-perm');
+        // The preview of a long file of accounts: nothing is created from it.
+        await page.click('#members-import');
+        await page.setInputFiles('#import-file', csvFile(['Họ tên;Email;Vai trò',
+            ...Array.from({ length: 30 }, (_, i) => `Cao ${i};tall.${i}@acme.test;`)].join('\r\n')));
+        await page.waitForSelector('#import-preview');
         await sleep(300);
         const found = await page.evaluate(() => {
             const dialog = document.querySelector('.dialog').getBoundingClientRect();
@@ -1500,25 +1502,32 @@ async function saveRole(page) {
 async function roleShots(page, dir, name) {
     const snap = async (label) => {
         await sleep(400);
-        await page.screenshot({ path: join(dir, `${name}-${label}.png`) });
+        await page.screenshot({ path: join(dir, `${name}-${label}.png`), fullPage: true });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+    };
+    // Leaving a role with something typed asks first.
+    const leave = async () => {
+        page.once('dialog', dialog => dialog.accept());
+        await page.click('a.back-link');
+        await page.waitForSelector('#roles-table');
     };
     // The strip shows the pages of the current area only: go to people first.
     await openAccounts(page);
     await page.click('nav a[href="roles"]');
     await page.waitForSelector('#roles-table .act-view');
-    await page.locator('tr:has(td.role-slug:text-is("admin")) button.act-view').click();
+    await page.click('tr[data-role="admin"] a.act-view');
+    await page.waitForSelector('#role-manages');
     await snap('role-view');
     await page.click('#role-view-copy');
-    await page.waitForSelector('#role-omitted, #role-slug');
+    await page.waitForSelector('#role-name');
     await snap('role-editor');
-    await page.fill('#role-slug', 'shot-role');
     await page.fill('#role-name', 'Shot role');
     await page.click('#role-save');
     await page.waitForSelector('#role-summary');
     await snap('role-review');
-    await page.keyboard.press('Escape');
+    await leave();
+
     await page.click('#roles-tab-compare');
     await page.waitForSelector('#roles-compare');
     await page.locator('#roles-compare').evaluate(table => {
@@ -1527,44 +1536,120 @@ async function roleShots(page, dir, name) {
     });
     await snap('role-compare');
 
-    // A new role ranks 10 and holds nothing: tick one permission that needs rank 200.
+    // A new role manages no account and holds nothing: tick one permission that needs the answer "yes".
     await page.click('#roles-tab-list');
     await page.click('#roles-new');
+    await page.click('details[data-group="people"] > summary');
     await page.check('input.act-perm[value="organization.member.create"]');
     await page.waitForSelector('.role-warning-rank');
-    check(`${name}: a new role warns about the app right and the rank`,
-        (await page.locator('.role-warning-app').count()) === 1);
-    await page.locator('.role-warning-app').scrollIntoViewIfNeeded();
+    check(`${name}: a new role warns about the app right and the answer it needs`,
+        (await page.locator('.role-warning-app').count()) === 1 && (await page.locator('.perm__needs-yes').count()) === 1);
     await snap('role-warnings');
-    await page.keyboard.press('Escape');
+    await leave();
+}
+
+// A role is made from its name and permissions alone, changed, copied and refused (prompt 737).
+async function rolePageFlow(page, pg) {
+    const row = slug => page.locator(`tr[data-role="${slug}"]`);
+    const open = group => page.click(`details[data-group="${group}"] > summary`);
+    const second = `${ROLE_SLUG}-2`;
+
+    await page.click('#roles-new');
+    await page.waitForURL(/\/roles\/new$/);
+    await page.fill('#role-name', 'Smoke role 2');
+    check('the groups of permissions are closed, each with how many it holds',
+        (await page.locator('details[data-group][open]').count()) === 0
+        && (await page.innerText('details[data-group="messages"] .perm-group__count')).startsWith('0 '));
+    check('neither a code, a number nor a permission node is met on the way',
+        !(await page.locator('#role-slug').isVisible()) && !(await page.locator('#role-priority').isVisible())
+        && (await page.locator('.perm__node:visible').count()) === 0);
+    await open('messages');
+    await page.check('input.act-perm[value="chat.message.post"]');
+    await saveRole(page);
+    await row(second).waitFor({ timeout: 30000 });
+    check('a role made by name is saved under the code of its name, with its purpose', (await row(second).locator('.role-purpose').innerText()).includes('Tin nhắn'));
+
+    await row(second).locator('a.act-view').click();
+    await page.waitForSelector('#role-name');
+    await open('messages');
+    await page.check('input.act-perm[value="chat.message.pin"]');
+    await saveRole(page);
+    await row(second).locator('a.act-view').click();
+    await page.waitForSelector('#role-name');
+    check('the change is kept and the code did not change',
+        await page.locator('input.act-perm[value="chat.message.pin"]').isChecked() && (await page.inputValue('#role-slug')) === second);
+
+    await page.fill('#role-name', 'Smoke role 2 đổi');
+    let asked = '';
+    page.once('dialog', dialog => { asked = dialog.message(); return dialog.dismiss(); });
+    await page.click('#role-cancel');
+    await sleep(500);
+    check('leaving with a change asks, and staying keeps what was typed',
+        asked.length > 0 && page.url().endsWith(second) && (await page.inputValue('#role-name')) === 'Smoke role 2 đổi');
+
+    await page.click('#role-save');
+    await page.waitForSelector('#role-summary');
+    psql(pg, 'nx_admin_smoke', `UPDATE organization_role SET revision = nextval('organization_role_revision_seq') WHERE slug = '${second}'`);
+    await page.click('#role-save');
+    await page.waitForSelector('#role-form .act-load-present');
+    check('a role written by somebody else is refused and said so', (await page.innerText('#role-form [role="alert"].error')).includes('Người khác'));
+    await page.click('#role-form .act-load-present');
+    await page.waitForFunction(() => document.getElementById('role-name')?.value === 'Smoke role 2');
+    await page.fill('#role-name', 'Quản trị viên');
+    await page.click('#role-save');
+    await page.waitForSelector('#role-form [role="alert"].error');
+    check('the name of a system role is refused', (await page.locator('#role-summary').count()) === 0);
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('#role-cancel');
+    await page.waitForSelector('#roles-table');
+
+    await openRowMenu(row(second));
+    await row(second).locator('button.act-copy').click();
+    await page.waitForSelector('#role-name');
+    await page.fill('#role-name', 'Smoke role 3');
+    await saveRole(page);
+    await row(`${ROLE_SLUG}-3`).waitFor({ timeout: 30000 });
+    check('a copy made from the list is saved', true);
+
+    for (const slug of [`${ROLE_SLUG}-3`, second]) {
+        await openRowMenu(row(slug));
+        await row(slug).locator('button.act-delete').click();
+        await page.locator('.dialog button.btn--danger').click();
+        await row(slug).waitFor({ state: 'detached', timeout: 30000 });
+    }
+    check('custom role deleted after the confirm dialog (DeleteOrganizationRole against the real server)',
+        (await row(ROLE_SLUG).count()) === 1);
 }
 
 async function rolesInsight(page) {
-    const row = (slug) => page.locator(`tr:has(td.role-slug:text-is("${slug}"))`);
+    const row = slug => page.locator(`tr[data-role="${slug}"]`);
     await row('owner').locator('.role-members').waitFor({ timeout: 30000 });
     check('the owner role counts its one member', (await row('owner').locator('.role-members').innerText()).trim() === '1');
 
-    await row('owner').locator('button.act-view').click();
-    await page.waitForSelector('#role-view-title');
-    check('a system role opens a read view with named permissions',
-        (await page.locator('.dialog .perm__node:text-is("compliance.erase")').count()) === 1);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('#role-view-title', { state: 'detached' });
+    await row('owner').locator('a.act-view').click();
+    await page.waitForSelector('#role-manages');
+    await page.click('#role-advanced > summary');
+    check('a system role is read without fields, with its permissions named and their nodes under "Nâng cao"',
+        (await page.locator('#role-form').count()) === 0
+        && (await page.locator('#role-advanced .perm__node:text-is("compliance.erase")').count()) === 1);
+    await page.click('a.back-link');
 
     await openRowMenu(row('auditor'));
     await row('auditor').locator('button.act-copy').click();
     await page.waitForSelector('#role-omitted');
     await page.locator('#role-omitted summary').click();
     check('a copy leaves the explicit-only permission out and says so',
-        (await page.locator('#role-omitted .perm__node:text-is("compliance.oversee.read")').count()) === 1
+        (await page.locator('#role-omitted li[data-node="compliance.oversee.read"]').count()) === 1
         && !(await page.locator('input.act-perm[value="compliance.oversee.read"]').isChecked()));
-    await page.fill('#role-slug', `${ROLE_SLUG}-copy`);
     await page.fill('#role-name', 'Smoke copy');
     await page.fill('#role-search', 'nhat ky');
-    check('search ignores Vietnamese accents', (await page.locator('input.act-perm[value="compliance.audit.read"]').count()) === 1
+    check('search ignores Vietnamese accents and opens what it finds', (await page.locator('input.act-perm[value="compliance.audit.read"]').isVisible())
         && (await page.locator('input.act-perm[value="chat.message.post"]').count()) === 0);
+    await page.press('#role-search', 'Enter');
+    await sleep(500);
+    check('Enter in the search stays on the form', (await page.locator('#role-summary').count()) === 0);
     await saveRole(page);
-    await row(`${ROLE_SLUG}-copy`).waitFor({ timeout: 30000 });
+    await row('smoke-copy').waitFor({ timeout: 30000 });
     check('the copied role is saved by the real server', true);
 
     await page.click('#roles-tab-compare');
@@ -1579,6 +1664,27 @@ async function rolesInsight(page) {
         (await rows()) === 1 && all > 30, `rows ${await rows()} of ${all}`);
     await page.click('#roles-tab-list');
     await page.waitForSelector('#roles-table');
+}
+
+// The requests for personal data: overdue first, the rest of one opens with its row (prompt 737).
+async function requestsFlow(page, pg) {
+    // One queued request ten days past its time; its next attempt is far off, so no worker takes it up.
+    psql(pg, 'nx_admin_smoke', `
+        INSERT INTO data_subject_request (organization_id, id, kind, subject_member_id, status, requested_by, requested_at, due_at, next_attempt_at)
+        SELECT organization_id, gen_random_uuid(), 1, id, 1, id, now() - interval '30 days', now() - interval '10 days', now() + interval '10 years'
+        FROM member WHERE email_normalized = '${OWNER_EMAIL}'`);
+    await page.click('nav a[href="data-requests"]');
+    await page.waitForSelector('#dsr-table tr.dsr-row');
+    const first = page.locator('#dsr-table tr.dsr-row').first();
+    check('an overdue request says so with its date', (await first.locator('.dsr-overdue').count()) === 1);
+    check('what only the open row tells is not in the list', (await page.locator('tr.dsr-detail').count()) === 0);
+    await first.locator('.act-open').click();
+    check('the row opens with when it was asked, its size and until when it can be downloaded',
+        (await page.locator('tr.dsr-detail dt').count()) === 3 && (await first.locator('.act-open').getAttribute('aria-expanded')) === 'true');
+    await first.locator('.act-open').click();
+    check('and closes again', (await page.locator('tr.dsr-detail').count()) === 0);
+    // The overview counts open requests: take it away again.
+    psql(pg, 'nx_admin_smoke', 'DELETE FROM data_subject_request WHERE status = 1');
 }
 
 // ------------------------------------------------------------ Many members, accounts from a file
@@ -3208,8 +3314,14 @@ async function auditFlow(page, base, memberName, watch) {
     const texts = () => rows.locator('.audit-what').allInnerTexts();
     const onlyRoles = async () => (await texts()).length > 0 && (await texts()).every(t => t.includes('vai trò'));
     const settled = () => page.waitForFunction(() => !document.querySelector('.state--loading'), null, { timeout: 30000 });
+    const filters = async () => {
+        if (!(await page.locator('#audit-filter-panel').isVisible())) { await page.click('#audit-filter'); }
+    };
 
+    check('/audit opens with one person search and the filters closed', (await page.locator('#au-person').count()) === 1
+        && !(await page.locator('#audit-filter-panel').isVisible()));
     check('/audit groups entries under a day heading', (await page.locator('tr.audit-day').first().innerText()).includes('Hôm nay'));
+    await filters();
     await page.click('#audit-q-roles');
     await page.waitForURL(/[?&]question=roles/);
     await settled();
@@ -3220,25 +3332,42 @@ async function auditFlow(page, base, memberName, watch) {
 
     await page.reload();
     await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
-    check('a reload shows the same view', (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'true' && await onlyRoles());
+    check('a reload shows the same view, with the filter counted', (await page.innerText('#audit-filter .filter-count')) === '1' && (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'true' && await onlyRoles());
 
     await page.click('#audit-clear');
     await page.waitForURL(/\/audit$/);
-    await page.fill('#au-target', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
+    await filters();
+    await page.click('#audit-side-target');
+    await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
     await page.click(`.person-results button:text-is("${memberName}")`);
     await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
     await settled();
     check('a member found by search filters the log, by id only', !page.url().includes('Smoke') && (await texts()).length > 0 && (await texts()).every(t => t.includes(memberName)), page.url());
 
+    await filters();
+    await page.click('#audit-side-actor');
+    await page.waitForURL(/[?&]actor=[0-9a-f-]{36}/);
+    check('changing the side moves the person picked', !page.url().includes('target='), page.url());
+    await page.goBack();
+    await page.waitForURL(/[?&]target=/);
     await page.goBack();
     await page.waitForURL(/\/audit$/);
     await page.waitForFunction(() => !document.getElementById('audit-active'), null, { timeout: 30000 });
     check('the back button returns to the view before', true);
 
+    await filters();
+    for (const range of ['today', 'month', 'week']) {
+        await page.click(`#audit-range-${range}`);
+        await page.waitForFunction(id => document.getElementById(id)?.getAttribute('aria-pressed') === 'true', `audit-range-${range}`);
+    }
+    await settled();
+    check('each quick range can be chosen, and seven days is the plain view', page.url().endsWith('/audit'), page.url());
+
     await rows.first().locator('.audit-actor button').click();
     await page.waitForURL(/[?&]actor=/);
     check('a person in a row filters by them', (await page.locator('.audit-chip').count()) === 1);
 
+    await filters();
     await page.click('#audit-q-oversee');
     await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
     check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
@@ -3246,6 +3375,7 @@ async function auditFlow(page, base, memberName, watch) {
     await page.waitForURL(/\/audit$/);
 
     // Back and forward move every control of the filter bar with the address, also a select the user has touched.
+    await filters();
     await page.selectOption('#au-action', '13');
     await page.waitForURL(/[?&]action=13/);
     await page.click('#audit-clear');
@@ -3267,14 +3397,15 @@ async function auditFlow(page, base, memberName, watch) {
 
     await page.click('#audit-q-roles');
     await page.waitForURL(/[?&]question=roles/);
-    await page.fill('#au-actor', 'typed and left');
+    await page.fill('#au-person', 'typed and left');
     await page.goBack();
     await page.waitForURL(/[?&]action=6/);
     await settled();
     check('back releases the question button and empties a people search',
-        (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'false' && (await page.inputValue('#au-actor')) === '',
-        await page.inputValue('#au-actor'));
+        (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'false' && (await page.inputValue('#au-person')) === '',
+        await page.inputValue('#au-person'));
 
+    await filters();
     await page.click('#audit-range-custom');
     await page.fill('#au-from', '2021-03-04');
     await page.click('#audit-apply');
@@ -3289,6 +3420,7 @@ async function auditFlow(page, base, memberName, watch) {
     await page.click('#audit-clear');
     await page.waitForURL(/\/audit$/);
 
+    await filters();
     await page.click('#audit-range-custom');
     await page.fill('#au-from', '2020-01-01');
     await page.fill('#au-to', '2020-01-02');
@@ -3817,31 +3949,18 @@ async function main() {
         await page.click('nav a[href="roles"]');
         await page.waitForSelector('#roles-new');
         await page.click('#roles-new');
-        await page.fill('#role-slug', ROLE_SLUG);
         await page.fill('#role-name', 'Smoke role');
-        await page.locator('.dialog input.act-perm').first().check();
+        await page.click('details[data-group="account"] > summary');
+        await page.locator('input.act-perm').first().check();
         await saveRole(page);
-        await page.waitForSelector(`td.role-slug:text-is("${ROLE_SLUG}")`, { timeout: 30000 });
+        await page.waitForSelector(`tr[data-role="${ROLE_SLUG}"]`, { timeout: 30000 });
         check('custom role created and listed', true);
 
         await page.reload();
-        await page.waitForSelector(`td.role-slug:text-is("${ROLE_SLUG}")`, { timeout: 60000 });
+        await page.waitForSelector(`tr[data-role="${ROLE_SLUG}"]`, { timeout: 60000 });
         check('still signed in after reload and the role is listed', (await page.locator('#login-submit').count()) === 0);
 
-        // ---- Delete: create a second custom role, delete it after the confirm dialog.
-        await page.click('#roles-new');
-        await page.fill('#role-slug', `${ROLE_SLUG}-2`);
-        await page.fill('#role-name', 'Smoke role 2');
-        await saveRole(page);
-        const rowTwo = page.locator(`tr:has(td.role-slug:text-is("${ROLE_SLUG}-2"))`);
-        await rowTwo.waitFor({ timeout: 30000 });
-        await openRowMenu(rowTwo);
-        await rowTwo.locator('button.act-delete').click();
-        await page.locator('.dialog button.btn--danger').click();
-        await rowTwo.waitFor({ state: 'detached', timeout: 30000 });
-        check('custom role deleted after the confirm dialog (DeleteOrganizationRole against the real server)',
-            (await page.locator(`td.role-slug:text-is("${ROLE_SLUG}")`).count()) === 1);
-
+        await rolePageFlow(page, pg);
         await rolesInsight(page);
 
         // ---- Member administration (prompt 29): provision, lock, status cell, audit log, devices.
@@ -3912,6 +4031,7 @@ async function main() {
             const unsafe = await page.evaluate(() => document.querySelectorAll('#audit-table img, #audit-table script').length);
             check('the audit table renders data as text only', unsafe === 0);
             await auditFlow(page, site.base, memberName, watch);
+            await requestsFlow(page, pg);
 
             await openAccounts(page);
             await memberRow.waitFor({ timeout: 30000 });
@@ -4604,7 +4724,8 @@ async function main() {
                         await shot.waitForSelector(view === 'audit-empty' ? '#audit-empty-clear' : 'tr.audit-row', { timeout: 60000 });
                         if (view === 'audit-roles') {
                             await shot.locator('tr.audit-row button:has-text("Chi tiết")').first().click();
-                            await shot.fill('#au-actor', 'chu');
+                            await shot.click('#audit-filter');
+                            await shot.fill('#au-person', 'chu');
                         }
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${view}.png`), fullPage: true });

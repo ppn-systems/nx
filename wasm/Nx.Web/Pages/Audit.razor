@@ -18,40 +18,45 @@
     AuditRange range = _customOpen ? AuditRange.Custom : query.RangeOn(today);
 
     <div class="audit-filters stack">
-        <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_RangeLabel"]">
-            @foreach (AuditRange quick in Enum.GetValues<AuditRange>())
+        <form class="toolbar audit-pickers" role="search" @onsubmit:preventDefault @onsubmit="Ignore" autocomplete="off">
+            @if (_screen.CanPickPeople)
             {
-                <button type="button" id="@("audit-range-" + quick.ToString().ToLowerInvariant())" aria-pressed="@(range == quick ? "true" : "false")" @onclick="() => PickRange(quick)">@L[RangeKey(quick)]</button>
+                <PersonFilter @key="_screen.PickTarget" Id="au-person" Label="@L[_screen.PickTarget ? "Audit_Person_Target" : "Audit_Person_Actor"]"
+                              Picker="(_screen.PickTarget ? _screen.TargetPicker : _screen.ActorPicker)"
+                              Search="(_screen.SearchesServer ? (_screen.PickTarget ? _screen.TargetSearch : _screen.ActorSearch) : null)"
+                              OnPick="id => Go(_screen.WithPerson(id))" />
             }
-        </div>
-        @if (range == AuditRange.Custom)
+            <button id="audit-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="audit-filter-panel" @onclick="() => _filtersOpen = !_filtersOpen">
+                @L["Filter_Button"]
+                @if (Chips(query, today).Any())
+                {
+                    <span class="filter-count">@Chips(query, today).Count()</span>
+                }
+            </button>
+        </form>
+        @if (_screen.MembersFailed)
         {
-            <form class="toolbar" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
-                <div class="field">
-                    <label class="field__label" for="au-from">@L["Audit_From"]</label>
-                    <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="au-to">@L["Audit_To"]</label>
-                    <input id="au-to" type="date" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
-                </div>
-                <button id="audit-apply" class="btn btn--primary" type="submit">@L["Audit_Apply"]</button>
-            </form>
-            @if (_screen.IsRangeInvalid)
-            {
-                <p class="error" role="alert">@L["Error_Invalid"]</p>
-            }
+            <div class="notice notice--warning" role="alert">
+                <span>@L["Audit_MembersFailed"]</span>
+                <button type="button" class="btn btn--sm" @onclick="() => _screen.LoadMembersAsync()">@L["State_Retry"]</button>
+            </div>
         }
 
-        <div class="cluster" role="group" aria-label="@L["Audit_Questions"]">
-            @foreach (AuditQuestion question in AuditQuery.Questions)
+        <div id="audit-filter-panel" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtersOpen)">
+            @if (_screen.CanPickPeople)
             {
-                <button type="button" id="@("audit-q-" + question.ToString().ToLowerInvariant())" class="btn btn--sm" aria-pressed="@(query.Question == question ? "true" : "false")" @onclick="() => Go(_screen.WithQuestion(question))">@L[QuestionKey(question)]</button>
+                <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_Side"]">
+                    <button type="button" id="audit-side-actor" aria-pressed="@(_screen.PickTarget ? "false" : "true")" @onclick="() => PickSide(false)">@L["Audit_Actor"]</button>
+                    <button type="button" id="audit-side-target" aria-pressed="@(_screen.PickTarget ? "true" : "false")" @onclick="() => PickSide(true)">@L["Audit_Target"]</button>
+                </div>
             }
-        </div>
-
-        <div class="toolbar audit-pickers">
-            <div class="field field--grow">
+            <div class="cluster" role="group" aria-label="@L["Audit_Questions"]">
+                @foreach (AuditQuestion question in AuditQuery.Questions)
+                {
+                    <button type="button" id="@("audit-q-" + question.ToString().ToLowerInvariant())" class="btn btn--sm" aria-pressed="@(query.Question == question ? "true" : "false")" @onclick="() => Go(_screen.WithQuestion(question))">@L[QuestionKey(question)]</button>
+                }
+            </div>
+            <div class="field">
                 <label class="field__label" for="au-action">@L["Audit_Action"]</label>
                 <select id="au-action" value="@(query.Action == AuditAction.None ? string.Empty : ((byte)query.Action).ToString(CultureInfo.InvariantCulture))" @onchange="e => Go(_screen.WithAction(e.Value?.ToString()))">
                     <option value="" selected="@(query.Action == AuditAction.None)">@L["Audit_Any"]</option>
@@ -61,19 +66,31 @@
                     }
                 </select>
             </div>
-            @if (_screen.CanPickPeople)
+            <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_RangeLabel"]">
+                @foreach (AuditRange quick in Enum.GetValues<AuditRange>())
+                {
+                    <button type="button" id="@("audit-range-" + quick.ToString().ToLowerInvariant())" aria-pressed="@(range == quick ? "true" : "false")" @onclick="() => PickRange(quick)">@L[RangeKey(quick)]</button>
+                }
+            </div>
+            @if (range == AuditRange.Custom)
             {
-                <PersonFilter Id="au-actor" Label="@L["Audit_Actor"]" Picker="_screen.ActorPicker" Search="(_screen.SearchesServer ? _screen.ActorSearch : null)" OnPick="id => Go(query with { ActorMemberId = id })" />
-                <PersonFilter Id="au-target" Label="@L["Audit_Target"]" Picker="_screen.TargetPicker" Search="(_screen.SearchesServer ? _screen.TargetSearch : null)" OnPick="id => Go(query with { TargetMemberId = id })" />
+                <form class="toolbar" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
+                    <div class="field">
+                        <label class="field__label" for="au-from">@L["Audit_From"]</label>
+                        <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="au-to">@L["Audit_To"]</label>
+                        <input id="au-to" type="date" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+                    </div>
+                    <button id="audit-apply" class="btn btn--primary" type="submit">@L["Audit_Apply"]</button>
+                </form>
+                @if (_screen.IsRangeInvalid)
+                {
+                    <p class="error" role="alert">@L["Error_Invalid"]</p>
+                }
             }
         </div>
-        @if (_screen.MembersFailed)
-        {
-            <div class="notice notice--warning" role="alert">
-                <span>@L["Audit_MembersFailed"]</span>
-                <button type="button" class="btn btn--sm" @onclick="() => _screen.LoadMembersAsync()">@L["State_Retry"]</button>
-            </div>
-        }
 
         @if (query != AuditQuery.Default(today))
         {
@@ -198,6 +215,7 @@
 @code {
     private AuditLogScreen? _screen;
     private bool _customOpen;
+    private bool _filtersOpen;
 
     protected override async Task OnInitializedAsync()
     {
@@ -260,6 +278,20 @@
         }
 
         Go(_screen!.Query.WithRange(range, _screen.Today));
+    }
+
+    private void PickSide(bool target)
+    {
+        AuditQuery query = _screen!.WithPersonSide(target);
+        if (query != _screen.Query)
+        {
+            Go(query);
+        }
+    }
+
+    // Enter in the search box must not send the page anywhere: a person is picked from the list.
+    private static void Ignore()
+    {
     }
 
     private void ApplyOwnRange()

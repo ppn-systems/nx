@@ -17,8 +17,8 @@ using Nx.Web.ViewModels.Text;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of the <c>/roles</c> page: role list with member counts, read view, comparison, create/edit/copy dialog and
-/// delete confirmation.
+/// State of the pages of roles: the list with member counts and the comparison, and the draft of the role being
+/// made, changed or copied.
 /// </summary>
 public sealed class RolesScreen
 {
@@ -61,9 +61,6 @@ public sealed class RolesScreen
     /// <summary>Gets or sets a value indicating whether the comparison is shown instead of the list.</summary>
     public bool IsComparing { get; set; }
 
-    /// <summary>Gets the role whose read view is open, or null.</summary>
-    public OrganizationRoleDefinitionWire? Viewed { get; private set; }
-
     /// <summary>Gets a value indicating whether member counts can be shown.</summary>
     public bool HasMemberCounts => _holders is not null;
 
@@ -85,9 +82,6 @@ public sealed class RolesScreen
 
     /// <summary>Returns how many members hold the role, or null when the portal cannot tell.</summary>
     public int? MemberCount(string slug) => this.CountHolders(new HashSet<string>(StringComparer.Ordinal) { slug });
-
-    /// <summary>Returns how many permissions the role allows, inherited ones included.</summary>
-    public int PermissionCount(OrganizationRoleDefinitionWire role) => RoleCompiler.Effective(role, _roles).Count;
 
     /// <summary>Returns whether the edit action is offered.</summary>
     public bool CanEdit(OrganizationRoleDefinitionWire role)
@@ -113,11 +107,8 @@ public sealed class RolesScreen
             : null;
     }
 
-    /// <summary>Opens the read view of any role, system roles included.</summary>
-    public void OpenView(OrganizationRoleDefinitionWire role) => this.Viewed = role;
-
-    /// <summary>Closes the read view.</summary>
-    public void CloseView() => this.Viewed = null;
+    /// <summary>The role with this code, or null.</summary>
+    public OrganizationRoleDefinitionWire? Role(string slug) => this.Find(slug);
 
     /// <summary>Gets the roles of the organization.</summary>
     public IReadOnlyList<OrganizationRoleDefinitionWire> Roles => _roles;
@@ -183,8 +174,72 @@ public sealed class RolesScreen
     /// <summary>Gets a value indicating whether a request is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
-    /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
-    public bool HasOpenDialog => this.Draft is not null || this.Viewed is not null;
+    /// <summary>Gets a value indicating whether the draft holds something that leaving would lose.</summary>
+    public bool IsDraftChanged => this.Draft is { } draft && (draft.IsReviewing || draft.Content() != draft.Opened);
+
+    /// <summary>The rank of a role whose holders do not manage other accounts: below the member's own.</summary>
+    public short OrdinaryRank
+        => this.Authority is { IsStandingOwner: false, Priority: { } own }
+            ? (short)Math.Clamp(own - 1, 1, RoleDraft.OrdinaryRank)
+            : RoleDraft.OrdinaryRank;
+
+    /// <summary>
+    /// Gets a value indicating whether the member may answer that a role manages other accounts: such a role ranks
+    /// <see cref="PermissionCatalog.AdminPriority"/>, which only somebody above it may give.
+    /// </summary>
+    public bool CanManageAccountsAnswer => this.Authority.Outranks(PermissionCatalog.AdminPriority);
+
+    /// <summary>
+    /// Sets the rank from the answer to "does it manage other accounts?". A present role keeps its own rank on the side
+    /// it was on, so that answering back and forth changes nothing.
+    /// </summary>
+    public void SetManagesAccounts(bool manages)
+    {
+        if (this.Draft is not { } draft || draft.ManagesAccounts == manages || (manages && !this.CanManageAccountsAnswer))
+        {
+            return;
+        }
+
+        draft.Priority = draft.Original is { } saved && (saved.Priority >= PermissionCatalog.AdminPriority) == manages
+            ? saved.Priority
+            : manages ? (short)PermissionCatalog.AdminPriority : this.OrdinaryRank;
+    }
+
+    /// <summary>Sets the name; the code of a new role follows it until the member writes one.</summary>
+    public void SetName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (this.Draft is { } draft)
+        {
+            draft.DisplayName = name;
+            this.FillCode(draft);
+        }
+    }
+
+    /// <summary>
+    /// The roles whose holders somebody with this draft's role could manage: ranked below it and holding nothing it
+    /// lacks. Empty when the role cannot manage accounts at all.
+    /// </summary>
+    public IReadOnlyList<OrganizationRoleDefinitionWire> ManageableRoles()
+    {
+        if (this.Draft is not { } draft || !draft.ManagesAccounts)
+        {
+            return [];
+        }
+
+        Dictionary<string, PermissionSource> held = RoleCompiler.Effective(draft.Permissions, draft.Inherits, _roles);
+        if (!held.ContainsKey(AdminPermissions.MemberUpdate) && !held.ContainsKey(AdminPermissions.MemberDisable)
+            && !held.ContainsKey(AdminPermissions.RoleAssign))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. _roles.Where(r => r.Slug != draft.Slug && r.Priority < draft.Priority
+                && RoleCompiler.Effective(r, _roles).Keys.All(held.ContainsKey)),
+        ];
+    }
 
     /// <summary>Returns whether <paramref name="role"/> is a built-in role that cannot be edited or deleted.</summary>
     public static bool IsReadOnly(OrganizationRoleDefinitionWire role)
@@ -218,10 +273,6 @@ public sealed class RolesScreen
                 {
                     _roles = [.. roles];
                     this.RebuildCatalog();
-                    if (this.Viewed is { } viewed)
-                    {
-                        this.Viewed = this.Find(viewed.Slug);
-                    }
 
                     await this.LoadHoldersAsync(ticket, ct).ConfigureAwait(false);
                 }
@@ -236,27 +287,44 @@ public sealed class RolesScreen
     /// <summary>Opens the editor for a new custom role.</summary>
     public void OpenCreate()
     {
-        this.Viewed = null;
-        this.Draft = new RoleDraft();
+        this.Draft = new RoleDraft { Priority = this.OrdinaryRank };
+        this.Draft.Opened = this.Draft.Content();
         this.EditorErrorKey = null;
         this.EditorNeedsLoad = false;
         this.RebuildCatalog();
     }
 
-    /// <summary>
-    /// Opens the editor for a new role holding the permissions of <paramref name="source"/> that the member may grant,
-    /// as individual permissions without inheritance, and records what was left out.
-    /// </summary>
+    /// <summary>Opens the editor for a new role started from <paramref name="source"/>.</summary>
     public void OpenCopy(OrganizationRoleDefinitionWire source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        RoleAuthority authority = this.Authority;
-        int priority = authority.Priority is { } own ? Math.Min(source.Priority, own - 1) : source.Priority;
-        RoleDraft draft = new()
+        this.OpenCreate();
+        this.StartFrom(source);
+        this.Draft!.Opened = this.Draft.Content();
+    }
+
+    /// <summary>
+    /// Gives the new role the permissions of <paramref name="source"/> that the member may grant, as individual
+    /// permissions without inheritance, and records what was left out; null empties them. Name, code and rank stay:
+    /// starting from a role never answers whether this one manages accounts.
+    /// </summary>
+    public void StartFrom(OrganizationRoleDefinitionWire? source)
+    {
+        if (this.Draft is not { IsEdit: false } draft)
         {
-            Priority = (short)Math.Clamp(priority, 1, 254),
-            CopiedFrom = source,
-        };
+            return;
+        }
+
+        draft.Permissions.Clear();
+        draft.Inherits.Clear();
+        draft.Omitted.Clear();
+        draft.CopiedFrom = source;
+        if (source is null)
+        {
+            return;
+        }
+
+        RoleAuthority authority = this.Authority;
         IReadOnlyDictionary<string, PermissionSource> held = RoleCompiler.Effective(source, _roles);
         foreach (PermissionGroup group in PermissionGroup.Arrange(held.Keys))
         {
@@ -277,10 +345,6 @@ public sealed class RolesScreen
             }
         }
 
-        this.Viewed = null;
-        this.Draft = draft;
-        this.EditorErrorKey = null;
-        this.EditorNeedsLoad = false;
         this.RebuildCatalog();
     }
 
@@ -424,6 +488,7 @@ public sealed class RolesScreen
             return false;
         }
 
+        this.FillCode(draft);
         if (this.Problem(draft) is { } problem)
         {
             this.EditorErrorKey = problem;
@@ -465,7 +530,6 @@ public sealed class RolesScreen
             return;
         }
 
-        this.Viewed = null;
         RoleDraft draft = new()
         {
             Slug = role.Slug,
@@ -484,6 +548,7 @@ public sealed class RolesScreen
             _ = draft.Inherits.Add(slug);
         }
 
+        draft.Opened = draft.Content();
         this.Draft = draft;
         this.EditorErrorKey = null;
         this.EditorNeedsLoad = false;
@@ -541,6 +606,7 @@ public sealed class RolesScreen
             return false;
         }
 
+        this.FillCode(draft);
         if (this.Problem(draft) is { } problem)
         {
             this.EditorErrorKey = problem;
@@ -553,18 +619,16 @@ public sealed class RolesScreen
         bool saved = await _command.RunAsync(
             async () =>
             {
-                string[] permissions = [.. draft.Permissions];
-                Array.Sort(permissions, StringComparer.Ordinal);
-                string[] inherits = [.. draft.Inherits];
-                Array.Sort(inherits, StringComparer.Ordinal);
-                (OpStatus status, _) = await client.UpsertOrganizationRoleAsync(
-                    draft.Slug.Trim().ToLowerInvariant(),
-                    draft.DisplayName.Trim(),
-                    draft.Priority,
-                    permissions,
-                    inherits,
-                    draft.Original?.Revision ?? 0,
-                    ct).ConfigureAwait(false);
+                OpStatus status = await UpsertAsync(client, draft, ct).ConfigureAwait(false);
+
+                // Somebody took the code made from the name: the next free one is tried, once.
+                if (status == OpStatus.Stale && !draft.IsEdit && !draft.IsSlugTyped
+                    && await this.ReadRolesAsync(client, ct).ConfigureAwait(false) == OpStatus.Ok)
+                {
+                    this.FillCode(draft);
+                    status = await UpsertAsync(client, draft, ct).ConfigureAwait(false);
+                }
+
                 answer = status;
                 return status;
             },
@@ -578,6 +642,8 @@ public sealed class RolesScreen
             .ConfigureAwait(false);
         if (!saved)
         {
+            draft.ShowsCode |= answer == OpStatus.Stale && !draft.IsEdit;
+
             // Back to the form, with what was typed.
             if (answer == OpStatus.Stale || (answer == OpStatus.NotFound && draft.IsEdit))
             {
@@ -681,6 +747,31 @@ public sealed class RolesScreen
         return true;
     }
 
+    private static async Task<OpStatus> UpsertAsync(IRoleSocketClient client, RoleDraft draft, CancellationToken ct)
+    {
+        string[] permissions = [.. draft.Permissions];
+        Array.Sort(permissions, StringComparer.Ordinal);
+        string[] inherits = [.. draft.Inherits];
+        Array.Sort(inherits, StringComparer.Ordinal);
+        (OpStatus status, _) = await client.UpsertOrganizationRoleAsync(
+            draft.Slug.Trim().ToLowerInvariant(),
+            draft.DisplayName.Trim(),
+            draft.Priority,
+            permissions,
+            inherits,
+            draft.Original?.Revision ?? 0,
+            ct).ConfigureAwait(false);
+        return status;
+    }
+
+    private void FillCode(RoleDraft draft)
+    {
+        if (!draft.IsEdit && !draft.IsSlugTyped)
+        {
+            draft.SetAutoSlug(RoleCode.Free(draft.DisplayName, _roles.Select(static r => r.Slug)));
+        }
+    }
+
     private static List<string> Missing(IEnumerable<string> from, IEnumerable<string> other)
         => [.. from.Except(other, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
@@ -716,6 +807,7 @@ public sealed class RolesScreen
         this.RebuildCatalog();
         if (draft.Original is not { } opened)
         {
+            this.FillCode(draft);
             return this.Problem(draft);
         }
 
@@ -738,6 +830,12 @@ public sealed class RolesScreen
         if (string.IsNullOrWhiteSpace(draft.Slug) || string.IsNullOrWhiteSpace(draft.DisplayName))
         {
             return "Roles_Error_Name";
+        }
+
+        // A rank the member types stays below their own; a rank the role already has is left to the server.
+        if (draft.Priority != draft.Original?.Priority && !this.Authority.Outranks(draft.Priority))
+        {
+            return "Roles_Error_Rank";
         }
 
         // Such a role could not be told from the system one anywhere roles are listed.

@@ -94,16 +94,37 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Add</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Roles of {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Tick the roles the member is to hold. A time-limited role keeps its end date.</value></data>
+  <data name="Roles_Col_Purpose" xml:space="preserve"><value>What it is for</value></data>
+  <data name="Roles_Purpose_All" xml:space="preserve"><value>Everything</value></data>
+  <data name="Roles_Purpose_None" xml:space="preserve"><value>Only their own account</value></data>
+  <data name="Roles_Start" xml:space="preserve"><value>Start from</value></data>
+  <data name="Roles_Start_Empty" xml:space="preserve"><value>Nothing</value></data>
+  <data name="Roles_ManageQuestion" xml:space="preserve"><value>Does it manage other people’s accounts?</value></data>
+  <data name="Roles_Manage_No" xml:space="preserve"><value>No</value></data>
+  <data name="Roles_Manage_Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Roles_Manage_NoHelp" xml:space="preserve"><value>Only their own work: messaging, looking after customers and what is ticked below.</value></data>
+  <data name="Roles_Manage_YesHelp" xml:space="preserve"><value>May create, change and lock the accounts of people in lower roles, with the matching permissions below.</value></data>
+  <data name="Roles_Manage_Blocked" xml:space="preserve"><value>You cannot answer “Yes”: only the owner, or somebody in a role above the managing level, may.</value></data>
+  <data name="Roles_Manages" xml:space="preserve"><value>Can manage the accounts of people with these roles: {0}.</value></data>
+  <data name="Roles_NeedsYes" xml:space="preserve"><value>This permission works only when the question about managing accounts above is “Yes”.</value></data>
+  <data name="Roles_GroupCount" xml:space="preserve"><value>{0} of {1} permissions</value></data>
+  <data name="Roles_Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="Roles_Codes" xml:space="preserve"><value>Permission codes</value></data>
+  <data name="Roles_NotFound" xml:space="preserve"><value>This role no longer exists.</value></data>
+  <data name="Roles_NoManage" xml:space="preserve"><value>You cannot create or change roles.</value></data>
+  <data name="Roles_Leave" xml:space="preserve"><value>This role is not saved. Leave the page?</value></data>
+  <data name="Roles_Review_ManageOn" xml:space="preserve"><value>From now on it manages other people’s accounts.</value></data>
+  <data name="Roles_Review_ManageOff" xml:space="preserve"><value>It no longer manages other people’s accounts.</value></data>
+  <data name="Roles_Error_Rank" xml:space="preserve"><value>The rank must be below your own. See “Advanced”.</value></data>
   <data name="Roles_New" xml:space="preserve"><value>Create role</value></data>
   <data name="Roles_Slug" xml:space="preserve"><value>Role code</value></data>
   <data name="Roles_DisplayName" xml:space="preserve"><value>Display name</value></data>
-  <data name="Roles_Priority" xml:space="preserve"><value>Priority</value></data>
+  <data name="Roles_Priority" xml:space="preserve"><value>Rank (number)</value></data>
   <data name="Roles_Permissions" xml:space="preserve"><value>Permissions</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Inherited roles</value></data>
   <data name="Roles_System" xml:space="preserve"><value>System</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Delete role {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>There are no roles.</value></data>
-  <data name="Roles_EditorTitle" xml:space="preserve"><value>Custom role</value></data>
   <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Use the app (basic right)</value></data>
   <data name="Perm_Text_session_manage_own" xml:space="preserve"><value>The basic right to use the app: rooms, history, contacts, files, notifications and one's own devices. Without it chat does not work.</value></data>
   <data name="Perm_Name_profile_password_change_own" xml:space="preserve"><value>Change own password</value></data>
@@ -111,23 +132,23 @@
   <data name="Perm_Name_organization_member_read" xml:space="preserve"><value>See the member directory</value></data>
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>See the list of members of the organization.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Add members</value></data>
-  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Invite members</value></data>
   <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Edit member accounts</value></data>
-  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Resetting someone’s password can open a way into their account.</value></data>
   <data name="Perm_Name_organization_member_disable" xml:space="preserve"><value>Lock member accounts</value></data>
-  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock or unlock another member's account. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_member_disable" xml:space="preserve"><value>Lock or unlock another member's account. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Name_organization_unit_manage" xml:space="preserve"><value>Manage classes, campuses and teams</value></data>
   <data name="Perm_Text_organization_unit_manage" xml:space="preserve"><value>Create, rename and delete units and assign their members.</value></data>
   <data name="Perm_Name_organization_role_read" xml:space="preserve"><value>See roles</value></data>
   <data name="Perm_Text_organization_role_read" xml:space="preserve"><value>See the roles and what each one allows.</value></data>
   <data name="Perm_Name_organization_role_manage" xml:space="preserve"><value>Create and edit roles</value></data>
-  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, edit and delete custom roles. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_role_manage" xml:space="preserve"><value>Create, edit and delete custom roles. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_role_manage" xml:space="preserve"><value>Changing a role changes what other people may do, including which data they see.</value></data>
   <data name="Perm_Name_organization_role_assign" xml:space="preserve"><value>Assign roles to members</value></data>
-  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Add or remove other members' roles. Only for members ranked below you whose permissions you all have. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_organization_role_assign" xml:space="preserve"><value>Add or remove other members' roles. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_role_assign" xml:space="preserve"><value>Holders decide who may see and do what.</value></data>
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Sign out other people’s devices</value></data>
   <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Sign another person's device out. Only for members ranked below you whose permissions you all have.</value></data>
@@ -184,7 +205,7 @@
   <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, a customer, or a sender in a Zalo group, on request.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
-  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_compliance_erase" xml:space="preserve"><value>Cannot be undone.</value></data>
   <data name="Perm_Name_All" xml:space="preserve"><value>Every permission</value></data>
   <data name="Perm_Text_All" xml:space="preserve"><value>Covers every permission, later ones included, except those that must be granted by name.</value></data>
@@ -205,17 +226,13 @@
   <data name="Roles_ViewMode" xml:space="preserve"><value>View</value></data>
   <data name="Roles_Tab_List" xml:space="preserve"><value>List</value></data>
   <data name="Roles_Tab_Compare" xml:space="preserve"><value>Compare</value></data>
-  <data name="Roles_View" xml:space="preserve"><value>View</value></data>
   <data name="Roles_Copy" xml:space="preserve"><value>Copy as a new role</value></data>
   <data name="Roles_Actions" xml:space="preserve"><value>Actions for role {0}</value></data>
   <data name="Roles_Members" xml:space="preserve"><value>Members</value></data>
-  <data name="Roles_MembersOf" xml:space="preserve"><value>{0} members</value></data>
-  <data name="Roles_PermissionCount" xml:space="preserve"><value>Permissions</value></data>
   <data name="Roles_CountsFailed" xml:space="preserve"><value>Members could not be counted.</value></data>
   <data name="Roles_CountsPartial" xml:space="preserve"><value>Member counts cover only the first 5000 people.</value></data>
-  <data name="Roles_Locked_Priority" xml:space="preserve"><value>This role ranks at or above yours, so you cannot edit or delete it.</value></data>
+  <data name="Roles_Locked_Priority" xml:space="preserve"><value>This role ranks at or above yours.</value></data>
   <data name="Roles_Locked_Permissions" xml:space="preserve"><value>This role holds permissions you do not have, so you cannot delete it.</value></data>
-  <data name="Roles_InheritsFrom" xml:space="preserve"><value>Inherits from: {0}</value></data>
   <data name="Roles_InheritedFrom" xml:space="preserve"><value>Inherited from {0}</value></data>
   <data name="Roles_InheritsHelp" xml:space="preserve"><value>An inherited role brings all its permissions. A role holding permissions you do not have cannot be chosen.</value></data>
   <data name="Roles_CombinedHint" xml:space="preserve"><value>This role uses the combined entry {0}: new permissions of that group are added to it automatically.</value></data>
@@ -234,7 +251,7 @@
   <data name="Roles_Blocked_NotHeld" xml:space="preserve"><value>You do not hold this permission, so you cannot grant it.</value></data>
   <data name="Roles_PriorityHelp" xml:space="preserve"><value>A higher number ranks higher. You can only create and edit roles below your own rank.</value></data>
   <data name="Roles_PriorityHelpOwn" xml:space="preserve"><value>Must be lower than {0}, which is your own rank.</value></data>
-  <data name="Roles_CopyNotice" xml:space="preserve"><value>Copied from {0}. Permissions are copied one by one, without inheritance. Give the new role a code and a name.</value></data>
+  <data name="Roles_CopyNotice" xml:space="preserve"><value>The permissions of {0} were copied one by one. Give the new role a name.</value></data>
   <data name="Roles_Omitted_Title" xml:space="preserve"><value>{0} permissions left out</value></data>
   <data name="Roles_Omitted_Explicit" xml:space="preserve"><value>This one is granted only by name: tick it yourself if needed.</value></data>
   <data name="Roles_Omitted_NotHeld" xml:space="preserve"><value>You do not hold it, so you cannot grant it.</value></data>
@@ -242,8 +259,8 @@
   <data name="Roles_Review" xml:space="preserve"><value>Review changes</value></data>
   <data name="Roles_Review_Title" xml:space="preserve"><value>Confirm changes</value></data>
   <data name="Roles_Back" xml:space="preserve"><value>Back</value></data>
-  <data name="Roles_Review_Added" xml:space="preserve"><value>{0} permissions added</value></data>
-  <data name="Roles_Review_Removed" xml:space="preserve"><value>{0} permissions removed</value></data>
+  <data name="Roles_Review_Added" xml:space="preserve"><value>People with this role gain {0} permissions</value></data>
+  <data name="Roles_Review_Removed" xml:space="preserve"><value>People with this role lose {0} permissions</value></data>
   <data name="Roles_Review_None" xml:space="preserve"><value>The permissions do not change.</value></data>
   <data name="Roles_Review_Members" xml:space="preserve"><value>Members affected: {0}</value></data>
   <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>The affected members cannot be counted.</value></data>
@@ -254,11 +271,10 @@
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>It cannot be deleted while another role inherits it.</value></data>
   <data name="Roles_Error_Limit" xml:space="preserve"><value>The organization already has as many custom roles as allowed. Delete one before adding another.</value></data>
   <data name="Roles_Warn_NoApp" xml:space="preserve"><value>This role lacks the right to use the app: someone holding only this role cannot chat.</value></data>
-  <data name="Roles_Warn_Rank" xml:space="preserve"><value>Priority {0} is below 200, so this role cannot use: {1} (unless the person also holds a role of 200 or higher).</value></data>
-  <data name="Roles_BelowAdminRank" xml:space="preserve"><value>Your rank is below 200, so the server does not let you create, edit or delete roles.</value></data>
+  <data name="Roles_Warn_Rank" xml:space="preserve"><value>This role cannot yet use: {0}. For that, answer “Yes” to the question about managing accounts (unless the person also holds another managing role).</value></data>
+  <data name="Roles_BelowAdminRank" xml:space="preserve"><value>Your role does not rank high enough to create or change roles.</value></data>
   <data name="Roles_CoveredBy" xml:space="preserve"><value>Already granted by {0}.</value></data>
   <data name="Roles_Review_Name" xml:space="preserve"><value>Name: {0} → {1}</value></data>
-  <data name="Roles_Review_Priority" xml:space="preserve"><value>Priority: {0} → {1}</value></data>
   <data name="Roles_Review_ParentsAdded" xml:space="preserve"><value>Now also inherits: {0}</value></data>
   <data name="Roles_Review_ParentsRemoved" xml:space="preserve"><value>No longer inherits: {0}</value></data>
   <data name="Roles_Review_Entries" xml:space="preserve"><value>Saved entries</value></data>
@@ -441,6 +457,9 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Inherits</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Changed fields</value></data>
+  <data name="Audit_Person_Actor" xml:space="preserve"><value>Search by who did it</value></data>
+  <data name="Audit_Person_Target" xml:space="preserve"><value>Search by whom it was done to</value></data>
+  <data name="Audit_Side" xml:space="preserve"><value>The person searched for is</value></data>
   <data name="Audit_RangeLabel" xml:space="preserve"><value>Time range</value></data>
   <data name="Audit_Range_Today" xml:space="preserve"><value>Today</value></data>
   <data name="Audit_Range_Week" xml:space="preserve"><value>Last 7 days</value></data>
@@ -817,6 +836,7 @@
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
   <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold or last owner)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Older requests are not loaded yet; there may be overdue ones among them.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Export data</value></data>
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Erase personal data</value></data>
