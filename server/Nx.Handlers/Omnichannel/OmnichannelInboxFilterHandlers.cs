@@ -46,7 +46,7 @@ public sealed class OmnichannelInboxFilterHandlers
         ListInboxConversations packet = context.Packet;
         (bool NotAnswered, bool Unread, InboxPhoneFilter Phone, Guid Assignee, bool Unassigned, Guid[] Tags, Guid[] Accounts,
             long From, long To, Guid Stage, Guid AfterConversation, long AfterPosition, int Limit) asked =
-            (packet.NotAnswered, packet.Unread, packet.Phone, packet.AssigneeMemberId, packet.Unassigned, [.. packet.TagIds], [.. packet.ChannelAccountIds],
+            (packet.NotAnswered, packet.Unread, packet.Phone, packet.AssigneeMemberId, packet.Unassigned, OmnichannelWireMapper.CopyIds(packet.TagIds), OmnichannelWireMapper.CopyIds(packet.ChannelAccountIds),
                 packet.LastMessageFromUnixMs, packet.LastMessageToUnixMs, packet.StageId, packet.AfterConversationId, packet.AfterPosition, packet.Limit);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
@@ -72,7 +72,7 @@ public sealed class OmnichannelInboxFilterHandlers
     public ValueTask HandleCountsAsync(IPacketContext<GetInboxCounts> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        Guid[] accounts = [.. context.Packet.ChannelAccountIds];
+        Guid[] accounts = OmnichannelWireMapper.CopyIds(context.Packet.ChannelAccountIds);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,

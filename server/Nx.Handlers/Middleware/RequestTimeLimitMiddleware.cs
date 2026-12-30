@@ -39,19 +39,20 @@ internal sealed class RequestTimeLimitMiddleware(ILogger logger) : IPacketMiddle
             return;
         }
 
-        // Copied out: the context is pooled.
-        (ILogger Logger, ulong ConnectionId, ushort OpCode, int LimitMs) request =
-            (_logger, context.Connection.ConnectionId, context.Packet.Header.OpCode, limitMs);
-
         using CancellationTokenSource limit = new(limitMs);
-        using CancellationTokenRegistration warning = limit.Token.UnsafeRegister(
-            static state =>
-            {
-                (ILogger logger, ulong connectionId, ushort opCode, int ms) = ((ILogger, ulong, ushort, int))state!;
-                logger.RequestOverTimeLimit(connectionId, opCode, ms);
-            },
-            request);
+        using CancellationTokenRegistration warning =
+            this.WarnWhenCancelled(limit.Token, context.Connection.ConnectionId, context.Packet.Header.OpCode, limitMs);
 
         await next(context.CancellationToken).ConfigureAwait(false);
     }
+
+    // The values are copied: the context is pooled.
+    private CancellationTokenRegistration WarnWhenCancelled(CancellationToken limit, ulong connectionId, ushort opCode, int limitMs)
+        => limit.UnsafeRegister(
+            static state =>
+            {
+                (ILogger logger, ulong id, ushort code, int ms) = ((ILogger, ulong, ushort, int))state!;
+                logger.RequestOverTimeLimit(id, code, ms);
+            },
+            (_logger, connectionId, opCode, limitMs));
 }

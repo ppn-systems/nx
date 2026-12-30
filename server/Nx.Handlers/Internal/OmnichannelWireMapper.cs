@@ -334,6 +334,11 @@ internal static class OmnichannelWireMapper
         ];
     }
 
+    /// <summary>Copies ids that outlive the packet they arrived in.</summary>
+    public static Guid[] CopyIds(Guid[]? ids) => [.. ids ?? []];
+
+    public static CustomerImportOutcome[] CopyOutcomes(IReadOnlyList<CustomerImportOutcome>? outcomes) => [.. outcomes ?? []];
+
     public static CustomerExportRowWire[] ToWire(IReadOnlyList<CustomerExportRow> customers)
     {
         ArgumentNullException.ThrowIfNull(customers);

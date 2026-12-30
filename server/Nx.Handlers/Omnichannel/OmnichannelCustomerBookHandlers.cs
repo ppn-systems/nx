@@ -109,7 +109,7 @@ public sealed class OmnichannelCustomerBookHandlers
             static (ImportCustomersReply reply, CustomerImportResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Outcomes = [.. state.Outcomes ?? []];
+                reply.Outcomes = OmnichannelWireMapper.CopyOutcomes(state.Outcomes);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
 using Nx.Socket.Connection;
+using Nx.Socket.Trust;
 using Xunit;
 
 namespace Nx.Socket.Tests;
@@ -32,6 +33,21 @@ public sealed class SocketSessionUnprovedServerTests
 
         await stop.CancelAsync().ConfigureAwait(true);
         _ = await Assert.ThrowsAnyAsync<Exception>(() => connect).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AServerThatClosesDuringTheHandshake_FailsTheConnectAtOnce_AndIsNotAKeyMismatch()
+    {
+        using StalledServer server = new(closeOnFirstMessage: true);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = server.Uri, ServerPublicKeyHex = new string('a', 64) });
+        await using ConfiguredAsyncDisposable scope = session.ConfigureAwait(true);
+
+        // Well under the 30 seconds the client would wait for an answer on a connection it believes open.
+        NetworkException thrown = await Assert.ThrowsAsync<NetworkException>(
+            () => session.ConnectAndNegotiateAsync().WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
+
+        Assert.Equal(1, server.Received);
+        Assert.False(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
     }
 
     private static async Task UntilAsync(Func<bool> condition)

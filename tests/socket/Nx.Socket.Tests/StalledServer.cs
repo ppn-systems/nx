@@ -12,10 +12,11 @@ using System.Threading.Tasks;
 
 namespace Nx.Socket.Tests;
 
-/// <summary>A server that accepts the WebSocket and never answers: it only records what a client sends.</summary>
+/// <summary>A server that accepts the WebSocket and never answers: it records what a client sends, and may then close.</summary>
 internal sealed class StalledServer : IDisposable
 {
     private readonly HttpListener _listener = new();
+    private readonly bool _closeOnFirstMessage;
     private readonly ConcurrentQueue<byte[]> _messages = new();
     private int _accepted;
     private int _closed;
@@ -23,8 +24,10 @@ internal sealed class StalledServer : IDisposable
     private readonly TaskCompletionSource<int> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <param name="holdUpgrade">True to leave every upgrade unanswered until <see cref="Accept"/> or <see cref="Refuse"/>.</param>
-    public StalledServer(bool holdUpgrade = false)
+    /// <param name="closeOnFirstMessage">True to close a connection once its first message has arrived.</param>
+    public StalledServer(bool holdUpgrade = false, bool closeOnFirstMessage = false)
     {
+        _closeOnFirstMessage = closeOnFirstMessage;
         if (!holdUpgrade)
         {
             this.Accept();
@@ -118,6 +121,10 @@ internal sealed class StalledServer : IDisposable
                 {
                     _messages.Enqueue(message.ToArray());
                     message.SetLength(0);
+                    if (_closeOnFirstMessage)
+                    {
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, CancellationToken.None).ConfigureAwait(false);
+                    }
                 }
             }
         }

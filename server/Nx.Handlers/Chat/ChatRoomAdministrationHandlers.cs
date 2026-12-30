@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
@@ -145,7 +144,7 @@ public sealed class ChatRoomAdministrationHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         RoomId roomId = new(context.Packet.RoomId);
-        MemberId[] memberIds = [.. context.Packet.MemberIds.Select(static id => new MemberId(id))];
+        IReadOnlyList<MemberId> memberIds = ChatWireMapper.ToMemberIdList(context.Packet.MemberIds);
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,

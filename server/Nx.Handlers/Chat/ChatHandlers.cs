@@ -150,7 +150,7 @@ public sealed class ChatHandlers
                 reply.HasMore = result.HasMore;
                 reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
                 reply.ClearedUpToSeq = result.ClearedUpToSeq;
-                reply.HiddenMessageIds = [.. result.HiddenMessageIds];
+                reply.HiddenMessageIds = ChatWireMapper.CopyIds(result.HiddenMessageIds);
             },
             static (reply, _) =>
             {
