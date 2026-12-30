@@ -176,6 +176,21 @@ public sealed class StaffPageTests : CrmHarness
         Assert.DoesNotContain(this.Navigation.Visited, static u => u.Contains("records", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task AnAccountWhoseRecordCouldNotBeLookedUp_IsOfferedNone()
+    {
+        Guid without = Guid.CreateVersion7();
+        DomRenderer page = await this.OpenAsync<Member>(
+            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Minh")],
+            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() },
+            arrange: () => _ = this.Session.StaffRecords.FindByAccountsAsync(default!, default)
+                .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<StaffAccountRecord>)>((OpStatus.Fault, []))))
+            .ConfigureAwait(true);
+
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "member-facts").ConfigureAwait(true));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "member-record-actions").ConfigureAwait(true));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
