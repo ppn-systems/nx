@@ -18,22 +18,22 @@ public sealed record NavArea(string Key, string LabelKey, IReadOnlyList<NavItem>
         ("overview", "Nav_Overview", ["overview"]),
         ("crm", "Nav_Area_Crm", ["customers", "tasks", "statistics", "deal-stages"]),
         ("people", "Nav_Area_People", ["members", "roles", "units"]),
-        ("channels", "Nav_Channels", ["channels", "proxies", "availability", "tags", "quick-replies"]),
-        ("organization", "Nav_Area_Organization", ["settings", "storage", "rooms", "announcements"]),
+        ("channels", "Nav_Area_Channels", ["channels", "availability", "tags", "quick-replies", "proxies"]),
+        ("organization", "Nav_Area_Organization", ["settings", "announcements", "rooms", "storage"]),
         ("oversight", "Nav_Area_Oversight", ["audit", "data-requests"]),
     ];
 
     /// <summary>Where the area opens: its first page the member may see.</summary>
     public string Href => this.Pages[0].Href;
 
-    /// <summary>Returns the areas holding at least one page the signed-in member may see, in display order.</summary>
+    /// <summary>Returns the areas holding at least one page the signed-in member may see, areas and pages in display order.</summary>
     public static NavArea[] For(Func<string, bool> can)
     {
         NavItem[] items = NavItem.For(can);
         return
         [
             .. s_areas
-                .Select(area => new NavArea(area.Key, area.LabelKey, [.. items.Where(item => area.Hrefs.Contains(item.Href, StringComparer.Ordinal))]))
+                .Select(area => new NavArea(area.Key, area.LabelKey, [.. area.Hrefs.SelectMany(href => items.Where(item => string.Equals(item.Href, href, StringComparison.Ordinal)))]))
                 .Where(static area => area.Pages.Count > 0),
         ];
     }

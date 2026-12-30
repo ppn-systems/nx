@@ -82,7 +82,7 @@ public sealed class CareReportScreen
     public bool SortDescending { get; private set; } = true;
 
     /// <summary>Gets today in the viewer's time zone.</summary>
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone).DateTime);
+    public DateOnly Today => CareDays.Today(_time);
 
     /// <summary>Gets the present wait of the customer who has waited longest, or null.</summary>
     public TimeSpan? LongestWait
@@ -208,7 +208,7 @@ public sealed class CareReportScreen
     public DateOnly DayOf(CareDaySnapshot day)
     {
         ArgumentNullException.ThrowIfNull(day);
-        return DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeMilliseconds(day.DayStartAtUnixMs).UtcDateTime.AddMinutes(this.OffsetMinutes()));
+        return DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeMilliseconds(day.DayStartAtUnixMs).UtcDateTime.AddMinutes(CareDays.OffsetMinutes(_time)));
     }
 
     /// <summary>
@@ -286,10 +286,6 @@ public sealed class CareReportScreen
             _ => 0,
         };
 
-    // Whole quarter hours, as the server counts.
-    private int OffsetMinutes()
-        => (int)Math.Round(_time.LocalTimeZone.GetUtcOffset(_time.GetUtcNow()).TotalMinutes / 15) * 15;
-
     private (long From, long To, int Offset) Bounds()
     {
         DateOnly today = this.Today;
@@ -302,12 +298,8 @@ public sealed class CareReportScreen
             CarePeriodChoice.Week => (today.AddDays(-6), today),
             _ => (today.AddDays(-6), today),
         };
-        int offset = this.OffsetMinutes();
-        return (Midnight(first, offset), Midnight(last.AddDays(1), offset), offset);
+        return CareDays.Bounds(_time, first, last);
     }
-
-    private static long Midnight(DateOnly day, int offsetMinutes)
-        => new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromMinutes(offsetMinutes)).ToUnixTimeMilliseconds();
 
     private Task ReloadForChoiceAsync()
     {

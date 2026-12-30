@@ -97,7 +97,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | Class / component | Use | Markup |
 |:--|:--|:--|
 | `BrandMark` (Razor) | Logo on the brand tile, `sm` 40 px (rail, or top bar on a phone) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
-| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices; one column below 900 px | `<AuthPage><form class="card">…</form></AuthPage>` |
+| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices. Below 900 px the brand is a strip with logo and name (at most 96 px), the form follows at once and the choices come after it. The sign-in page puts the server's name and "Change server" at the very bottom (`.auth__server`) | `<AuthPage><form class="card">…</form></AuthPage>` |
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
 | `.btn--add` | The one solid button of a page header that adds something: a plus is drawn before its label | `<button class="btn btn--primary btn--add">Thêm thẻ</button>` |
 | `.back-link` | The way up, above the page title (a member, a customer, a unit's members, a channel's routing) | `<a class="back-link" href="members">…</a>` |
@@ -138,8 +138,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
 | `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
-| `.verdict` `--ok` `--attention`, `.verdict-list` | The one large line at the top of the overview and its linked items | `<p class="verdict verdict--ok">…</p>` |
-| `.figures` > `OverviewFigure` (`.stat`) | Large numbers with short labels, in a definition list | `<dl class="figures"><OverviewFigure Label="…" Value="12" /></dl>` |
+| `.verdict` `--ok` `--attention`, `.verdict-list`, `.verdict-quiet` | The one large line at the top of the overview, its troubles (the whole line is the link) and a quiet line for what only waits. The green line names what was checked, no more | `<p class="verdict verdict--ok">…</p>` |
+| `.figures` > `OverviewFigure` (`.stat`, `.stat--warning`) | Large numbers with short labels, in a definition list; `IsWarning` for a figure that asks for somebody | `<dl class="figures"><OverviewFigure Label="…" Value="12" IsWarning="true" /></dl>` |
+| `.card__head` | A card heading with something on its right, such as the time a figure was read and a reload button | `<div class="card__head"><h2>…</h2><button class="btn btn--icon">↻</button></div>` |
 | `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
 | `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
 | `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
@@ -157,10 +158,26 @@ the home indicator. A strip that does not fit wraps to a second line; nothing is
 with one area has no rail and no bar: the strip is the whole menu. The legal links are in the account menu (and on the
 sign-in pages). The number of channel accounts that need a new sign-in sits on the channels area.
 
-Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
-administration page), CRM (customers, tasks, figures, pipelines at `deal-stages`), people (members, roles, groups),
-channels, organization (settings), oversight (audit log, data requests). An area is shown only when the member may open one
-of its pages and links to the first such page. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
+Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`, and the pages of an area stand in the order of its array there:
+overview (the landing page of a member who may open an administration page), customers (customers, tasks, figures, sales
+steps at `deal-stages`), people (employees, roles, staff groups), channels (channel accounts, availability, customer tags,
+quick replies, proxies), company (settings, announcements, chat rooms, storage), log (activity log, personal data). An area
+is shown only when the member may open one of its pages and links to the first such page. Every area name fits one line of
+the bottom bar at 360 px.
+
+**Titles.** The title of a page of the menu is its menu word (`Nav_*`, `PortalTitleTests`). Below 900 px, where the strip
+already names the page, `MainLayout` marks the content `content--named` and the title is hidden from sight only: it stays in
+the document and takes focus. A page of an area with one page has no strip and keeps its title in sight. An address that is
+no page shows "There is no such page" inside the frame (`App.razor`).
+
+## The overview
+
+In order: what needs attention (with the open data requests that are not yet overdue as a quiet line); on a first day, while
+there is no channel account, the first steps the member may take; for `report.read`, the customers of this moment, which
+load and fail on their own, never poll and are no part of the verdict (`CareDays` gives them the day bounds of the figures
+page; "unassigned" counts conversations and so has no link to the customer book); channels and employees as one card; the
+three latest administrative actions, asked for last. The relogin notice of the shell is not shown on this page. It shows no
+contact, message or phone number. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
 `layout.css` by area class (`.area--{key}`).
 
 The markup stands in the order of the wide frame (brand, rail, strip, account), so from 900 px Tab follows what is seen in
@@ -178,8 +195,8 @@ of its deal and can move it to another pipeline. A change event of the pipelines
 
 ## Adding a page
 
-1. Add the route page under `Pages/`, a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route to an area in
-   `NavArea.cs`. A new area needs an `img/nav-*.svg` file and its `.area--<key>` rule in `layout.css`.
+1. Add the route page under `Pages/`, a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route, at its place, to an
+   area in `NavArea.cs`. Its title is the same `Nav_*` word. A new area needs an `img/nav-*.svg` file and its `.area--<key>` rule in `layout.css`.
 2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers. Put
    at most two buttons in a table row; the rest go in an `ActionMenu`.
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).

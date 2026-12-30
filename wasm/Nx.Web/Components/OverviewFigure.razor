@@ -1,4 +1,4 @@
-<div class="stat">
+<div class="@(IsWarning ? "stat stat--warning" : "stat")">
     <dt>@Label</dt>
     <dd>
         @if (Href is null)
@@ -18,6 +18,10 @@
 
     [Parameter, EditorRequired]
     public string Value { get; set; } = string.Empty;
+
+    /// <summary>Whether the figure asks for somebody's attention.</summary>
+    [Parameter]
+    public bool IsWarning { get; set; }
 
     /// <summary>The list behind the figure; null when the figure has none.</summary>
     [Parameter]

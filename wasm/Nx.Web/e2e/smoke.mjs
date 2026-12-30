@@ -663,13 +663,13 @@ async function phoneFlow(browser, base, watch) {
     await context.close();
 }
 
-// The accounts that need a look: from the figure of the overview, kept by a reload and by the back button.
+// The accounts that need a look: from the line of the overview, kept by a reload and by the back button.
 async function accountCheck(page) {
     await page.click('nav a[href="overview"]');
-    await page.locator('#overview-members a.stat__link').click();
+    await page.locator('#overview-not-yet-in').click();
     await page.waitForSelector('#people-table tbody tr');
     const names = async () => (await page.locator('#people-table td.person-name').allInnerTexts()).map(t => t.trim()).sort().join(', ');
-    check('the figure opens its list', page.url().endsWith('/members?check=not-yet-in')
+    check('the line opens its list', page.url().endsWith('/members?check=not-yet-in')
         && (await page.inputValue('#people-sign-in')) === 'NotYetIn', page.url());
     const listed = await names();
     await page.reload();
@@ -2274,6 +2274,47 @@ function seedReader(pg) {
         SELECT m.organization_id, m.id, r.id FROM m JOIN r ON r.organization_id = m.organization_id`);
 }
 
+// A member who may read the log and nothing else, with the owner's password: no right to the care figures.
+async function overviewWithoutReports(browser, base, pg, watch) {
+    psql(pg, 'nx_admin_smoke', `
+        WITH m AS (INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, password_hash)
+                   SELECT o.organization_id, gen_random_uuid(), 'Người Xem Nhật Ký', 'auditor@acme.test', s.organization_role, o.status, o.password_hash
+                   FROM member o JOIN member s ON s.organization_id = o.organization_id AND s.email_normalized = 'smoke.member@acme.test'
+                   WHERE o.email_normalized = '${OWNER_EMAIL}'
+                   RETURNING organization_id, id),
+             r AS (INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+                   SELECT m.organization_id, gen_random_uuid(), 'log-reader', 'Log reader', 106, b.authority_tier, ARRAY['compliance.audit.read']
+                   FROM m JOIN organization_role b ON b.organization_id = m.organization_id AND b.slug = 'member'
+                   RETURNING organization_id, id)
+        INSERT INTO member_role (organization_id, member_id, role_id)
+        SELECT m.organization_id, m.id, r.id FROM m JOIN r ON r.organization_id = m.organization_id`);
+    const context = await browser.newContext({ locale: 'vi-VN' });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await page.locator('#login-organization').count()) { await page.fill('#login-organization', ORGANIZATION); }
+    await page.fill('#login-email', 'auditor@acme.test');
+    await page.fill('#login-password', OWNER_PASSWORD);
+    await page.click('#login-submit');
+    await page.waitForSelector('#pn-accept, #overview-verdict', { timeout: 60000 });
+    if (await page.locator('#pn-accept').count()) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+    }
+    await page.waitForSelector('#overview-activity .activity', { timeout: 60000 });
+    check('a reader without report.read gets no customer block and no first steps',
+        (await page.locator('#overview-care, #overview-start, #overview-members').count()) === 0);
+    check('the green line of such a reader speaks of the system only', (await page.innerText('#overview-verdict')).trim() === 'Hệ thống đang ổn');
+    await context.close();
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM device_session WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'auditor@acme.test');
+        DELETE FROM member_privacy_ack WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'auditor@acme.test');
+        DELETE FROM local_data_key_share WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'auditor@acme.test');
+        DELETE FROM member WHERE email_normalized = 'auditor@acme.test';
+        DELETE FROM organization_role WHERE slug = 'log-reader'`);
+}
+
 function removeCustomers(pg) {
     psql(pg, 'nx_admin_smoke', `
         DELETE FROM omni_follow_up;
@@ -3329,11 +3370,13 @@ async function frameFlow(browser, base, watch) {
         await settle();
         const bar = await page.evaluate(() => ({
             cut: [...document.querySelectorAll('.areas a')].filter(a => a.scrollWidth > a.clientWidth).map(a => `${a.textContent.trim()} ${a.scrollWidth}>${a.clientWidth}`),
+            wrapped: [...document.querySelectorAll('.areas a > span:not(.area__glyph):not(.nav__badge)')]
+                .filter(s => s.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(s).lineHeight)).map(s => s.textContent.trim()),
             height: document.querySelector('.areas').getBoundingClientRect().height,
             reserved: parseFloat(getComputedStyle(document.querySelector('.shell')).paddingBottom),
         }));
         check(`${language} 360px: every name of the bottom bar fits and the page leaves room for the bar`,
-            bar.cut.length === 0 && bar.reserved >= bar.height - 0.5, JSON.stringify(bar));
+            bar.cut.length === 0 && bar.wrapped.length === 0 && bar.reserved >= bar.height - 0.5, JSON.stringify(bar));
         await context.close();
     }
 }
@@ -3496,12 +3539,14 @@ async function main() {
                 const places = await page.evaluate(() => {
                     const boxes = [...document.querySelectorAll('.auth__preferences .segmented')].map(e => e.getBoundingClientRect());
                     const title = document.querySelector('.auth h1').getBoundingClientRect();
+                    const form = document.querySelector('.auth .card').getBoundingClientRect();
+                    const narrow = window.innerWidth < 900;
                     return {
-                        inside: boxes.length === 2 && boxes.every(b => b.left >= 0 && b.right <= window.innerWidth && b.bottom <= title.top),
+                        inside: boxes.length === 2 && boxes.every(b => b.left >= 0 && b.right <= window.innerWidth && (narrow ? b.top >= form.bottom : b.bottom <= title.top)),
                         sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                     };
                 });
-                check(`before sign-in ${width}px: both choices stand above the form`, places.inside && places.sideways <= 0, JSON.stringify(places));
+                check(`before sign-in ${width}px: both choices stand ${width < 900 ? 'below' : 'above'} the form`, places.inside && places.sideways <= 0, JSON.stringify(places));
                 if (process.env.NX_SMOKE_SHOTS) {
                     mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
                     await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `entry-${width}.png`) });
@@ -3519,6 +3564,13 @@ async function main() {
             await page.reload();
             await page.waitForSelector('input[type=password]', { timeout: 60000 });
             check('a reload goes straight to sign-in without a prompt', (await page.locator('#trust-confirm').count()) === 0);
+            await page.setViewportSize({ width: 390, height: 844 });
+            const inView = await page.evaluate(() => ['#login-email', '#login-password', '#login-submit']
+                .every(selector => document.querySelector(selector).getBoundingClientRect().bottom <= window.innerHeight)
+                && document.querySelector('.auth__hero').getBoundingClientRect().height <= 96);
+            check('390x844: e-mail, password and button are seen without scrolling, under a low strip', inView);
+            check('390x844: the language can be changed', await page.locator('#lang-switch').isVisible());
+            await page.setViewportSize({ width: 1280, height: 720 });
 
             // ---- Choose another server by typing it (per-server session scope, wss-only transport).
             const firstHost = storageKey.slice('nx.admin.server-key:'.length);
@@ -3563,17 +3615,39 @@ async function main() {
         watch(page);
         await signIn(page, site.base);
         await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
-        await page.waitForSelector('#overview-members .stat');
-        const [labelSize, valueSize] = await page.$eval('#overview-members .stat', stat =>
+        await page.waitForSelector('#overview-care .stat');
+        const [labelSize, valueSize] = await page.$eval('#overview-care .stat', stat =>
             ['dt', 'dd'].map(tag => parseFloat(getComputedStyle(stat.querySelector(tag)).fontSize)));
         check('overview: a figure is larger than its label', valueSize > labelSize, `label ${labelSize}px, figure ${valueSize}px`);
         check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
         check('the overview comes first in the navigation', (await page.locator('.areas a').first().getAttribute('href')) === 'overview');
         const verdict = (await page.innerText('#overview-verdict')).trim();
-        check('with nothing wrong the verdict says everything is in order', verdict === 'Mọi thứ đang ổn', verdict);
-        const figures = await page.innerText('#overview-members');
-        check('the member figures count the owner as active with a signed-in device',
-            /(^|\n)Hoạt động\s+1/.test(figures) && /Thiết bị đang đăng nhập\s+[1-9]/.test(figures), figures);
+        check('with nothing wrong the verdict names what it checked', verdict === 'Kênh và hệ thống đang ổn', verdict);
+        const team = await page.innerText('#overview-members');
+        check('the team card counts the owner as active', team.includes('0 kênh và 1 nhân viên đang hoạt động'), team);
+        check('on a first day both first steps are offered',
+            (await page.locator('#overview-start-channel').count()) === 1 && (await page.locator('#overview-start-member').count()) === 1);
+        check('the customer block shows its four numbers', (await page.locator('#overview-care .stat').count()) === 4);
+
+        // The customer block fails on its own: the figures it alone reads are taken away for one load.
+        psql(pg, 'nx_admin_smoke', 'REVOKE SELECT ON omni_care_count FROM nx_app');
+        await page.reload();
+        await page.waitForSelector('#overview-care .notice', { timeout: 60000 });
+        await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
+        check('a failing customer block leaves the verdict green and offers no retry of it',
+            (await page.innerText('#overview-verdict')).trim() === 'Kênh và hệ thống đang ổn' && (await page.locator('#overview-verdict-retry').count()) === 0);
+        psql(pg, 'nx_admin_smoke', 'GRANT SELECT ON omni_care_count TO nx_app');
+        await page.click('#overview-care .act-retry');
+        await page.waitForSelector('#overview-care .stat', { timeout: 30000 });
+        check('its own retry loads it', (await page.locator('#overview-care .notice').count()) === 0);
+
+        await page.goto(`${site.base}/khong-co-trang-nay`);
+        await page.waitForSelector('#not-found-home', { timeout: 60000 });
+        check('an unknown address says so inside the frame',
+            (await page.innerText('main h1')).trim() === 'Không có trang này' && (await page.locator('.areas').count()) === 1);
+        await page.click('#not-found-home');
+        await page.waitForSelector('#overview-verdict', { timeout: 30000 });
+        check('its button opens the overview', page.url().endsWith('/overview'));
         await openMembers(page);
         check('members page lists the owner', page.url().endsWith('/members'), page.url());
 
@@ -3716,6 +3790,13 @@ async function main() {
             await reloginItem.waitFor({ timeout: 30000 });
             check('the overview verdict names the account that needs a sign-in',
                 (await reloginItem.innerText()).trim() === '1 tài khoản kênh cần đăng nhập lại', await reloginItem.innerText());
+            check('the overview does not repeat it in the relogin notice', (await page.locator('#relogin-notice').count()) === 0);
+            const size = page.viewportSize();
+            await page.setViewportSize({ width: 1366, height: 768 });
+            await page.waitForSelector('#overview-care .stat', { timeout: 30000 });
+            const bottom = await page.evaluate(() => document.querySelector('#overview-care').getBoundingClientRect().bottom);
+            check('1366x768: with a trouble the first two blocks are seen without scrolling', bottom <= 768, `${bottom}px`);
+            await page.setViewportSize(size);
             await reloginItem.click();
             await page.waitForSelector('#channels-table');
             check('the verdict item opens /channels', page.url().endsWith('/channels'));
@@ -4058,8 +4139,8 @@ async function main() {
             await page.waitForSelector('#storage-warning', { timeout: 15000 });
             check('a limit of 5 GB over 4,3 GB of files warns', (await page.locator('#storage-total').innerText()).includes('5 GB'));
             await page.click('nav a[href="overview"]');
-            await page.waitForSelector('#overview-storage', { timeout: 30000 });
-            check('the overview shows the storage warning', (await page.locator('a[href="storage"]').count()) > 0);
+            await page.waitForSelector('#overview-verdict .verdict-list a[href="storage"]', { timeout: 30000 });
+            check('the overview shows the storage warning', true);
             await page.click('nav a[href="settings"]');
             await page.click('.strip a[href="storage"]');
             await page.waitForSelector('#storage-limit-input');
@@ -4091,6 +4172,7 @@ async function main() {
         await themeFlow(browser, site.base, watch);
         await themeChooserLook(browser, site.base, watch);
         await frameFlow(browser, site.base, watch);
+        await overviewWithoutReports(browser, site.base, pg, watch);
         await brandFlow(browser, root, watch);
 
         // ---- (a) restore on a new page without the sign-in form.
