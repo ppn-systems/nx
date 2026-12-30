@@ -131,7 +131,7 @@ Trước hết xin ba thứ: **ảnh chụp lỗi**, **cửa sổ `winver`** (b�
 | Bộ cài: «Không kết nối được máy chủ tải về. Kiểm tra mạng rồi thử lại.» | Bộ cài không tải được bản phát hành từ GitHub. | Kiểm tra mạng, proxy, tường lửa có chặn `github.com` không, rồi bấm *Thử lại*. |
 | Bộ cài: «Máy đã cài … bản khác. …» | Máy đang có bản 32-bit và đang cài bản 64-bit, hoặc ngược lại. | Gỡ bản đang cài, mở lại file MSI, cài đặt. |
 | App báo thiếu tệp cài đặt khi cập nhật | Không còn `<Brand>-Install.exe` cạnh app hay trong thư mục của MSI. | Tải file `-windows.msi` mới nhất và cài lại; dữ liệu được giữ. |
-| App mở ra cửa sổ trống | Phần vẽ đồ họa của máy không dùng được. | Kết thúc tiến trình cũ trong Task Manager trước (cửa sổ trắng hoặc treo thì không thoát được từ khay hệ thống), rồi mở lại app. Từ phiên bản này, Windows 10 tự vẽ bằng phần mềm; chỉ Windows 11 còn cần chạy app với `--drawing=software` (thêm vào cuối dòng *Target* của lối tắt). |
+| App mở ra cửa sổ trống | Phần vẽ đồ họa của máy không dùng được. | Thoát app từ biểu tượng ở khay hệ thống rồi mở lại; chỉ khi app thật sự không phản hồi mới kết thúc tiến trình trong Task Manager. Từ phiên bản này, Windows 10 tự vẽ bằng phần mềm; chỉ Windows 11 còn cần chạy app với `--drawing=software` (thêm vào cuối dòng *Target* của lối tắt). |
 
 ### Những điều chưa được kiểm tra về MSI
 

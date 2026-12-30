@@ -15,11 +15,10 @@ internal static class DrawingOptions
 
     /// <summary>
     /// Windows 10 shows the window through the redirection surface: with Avalonia's composition, the mouse lands
-    /// below the pointer in a maximized window that is excluded from screen capture. It also draws in software: the
-    /// UI thread waits for the render thread without a time limit, so a graphics driver call that never returns leaves
-    /// a white window that cannot be closed, and Avalonia does not fall back to software after the start. Exactly one
-    /// known <c>--drawing=</c> value replaces that choice; anything else is ignored, so that an argument never stops a
-    /// start.
+    /// below the pointer in a maximized window that is excluded from screen capture. It also draws in software,
+    /// because the graphics path can stop drawing on old drivers without telling the app, which leaves the window
+    /// white. Exactly one known <c>--drawing=</c> value replaces that choice; anything else is ignored, so that an
+    /// argument never stops a start.
     /// </summary>
     /// <param name="args">The start arguments.</param>
     /// <param name="windowsBuild">The Windows build number, or null on another operating system.</param>
