@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -33,6 +34,12 @@ public sealed class CrmViewState
     /// <summary>Gets or sets the step shown where only one column fits.</summary>
     public Guid ShownStageId { get; set; }
 
+    /// <summary>Gets or sets the closing column shown where only one column fits; open means a step is.</summary>
+    public DealOutcome ShownOutcome { get; set; }
+
+    /// <summary>Gets or sets the pipeline last seen on the board, which a new deal is offered first. An id only.</summary>
+    public Guid BoardPipelineId { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the table of all customers was looked at last.</summary>
     public bool ShowsBook { get; set; }
 
@@ -59,6 +66,8 @@ public sealed class CrmViewState
         this.ShowsList = false;
         this.Query = new CrmQuery();
         this.ShownStageId = Guid.Empty;
+        this.ShownOutcome = DealOutcome.Open;
+        this.BoardPipelineId = Guid.Empty;
         this.ShowsBook = false;
         this.Book = new CustomerBookAddress();
         this.Opened = default;

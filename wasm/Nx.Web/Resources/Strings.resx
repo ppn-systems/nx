@@ -1490,8 +1490,8 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>đã sửa một thông báo</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Kết thúc hoặc thu hồi thông báo</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>đã kết thúc hoặc thu hồi một thông báo</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Các bước</value></data>
-  <data name="DealStages_Title" xml:space="preserve"><value>Bước bán hàng</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Quy trình</value></data>
+  <data name="DealStages_Title" xml:space="preserve"><value>Quy trình</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Có đơn và Không mua luôn có sẵn.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>Đang dùng {0}/{1} bước.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>Thêm bước</value></data>
@@ -1713,6 +1713,65 @@
   <data name="Audit_Detail_value" xml:space="preserve"><value>Giá trị đã mở</value></data>
   <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Ngày nghỉ việc</value></data>
   <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Thời hạn lưu (tháng)</value></data>
+  <data name="Pipelines_New" xml:space="preserve"><value>Thêm quy trình</value></data>
+  <data name="Pipelines_Edit" xml:space="preserve"><value>Sửa quy trình</value></data>
+  <data name="Pipelines_Name" xml:space="preserve"><value>Tên quy trình</value></data>
+  <data name="Pipelines_Who" xml:space="preserve"><value>Ai dùng</value></data>
+  <data name="Pipelines_Default" xml:space="preserve"><value>Mặc định</value></data>
+  <data name="Pipelines_MakeDefault" xml:space="preserve"><value>Đặt làm mặc định</value></data>
+  <data name="Pipelines_DefaultStays" xml:space="preserve"><value>Quy trình mặc định luôn dùng cho mọi người và không lưu trữ được.</value></data>
+  <data name="Pipelines_Archived" xml:space="preserve"><value>Quy trình đã lưu trữ</value></data>
+  <data name="Pipelines_StagesOf" xml:space="preserve"><value>Các bước của</value></data>
+  <data name="Pipelines_Everybody" xml:space="preserve"><value>Mọi người</value></data>
+  <data name="Pipelines_Chosen" xml:space="preserve"><value>Người được chọn</value></data>
+  <data name="Pipelines_SomePeople" xml:space="preserve"><value>Một số người</value></data>
+  <data name="Pipelines_OnlyManagersShort" xml:space="preserve"><value>Chỉ người quản lý</value></data>
+  <data name="Pipelines_OnlyManagers" xml:space="preserve"><value>Chưa chọn ai: chỉ người quản lý dùng được.</value></data>
+  <data name="Pipelines_CustomersStay" xml:space="preserve"><value>Khách đã ở trong quy trình vẫn ở đó.</value></data>
+  <data name="Pipelines_People" xml:space="preserve"><value>người</value></data>
+  <data name="Pipelines_AddMember" xml:space="preserve"><value>Thêm người</value></data>
+  <data name="Pipelines_Remove" xml:space="preserve"><value>Bỏ</value></data>
+  <data name="Pipelines_UnreadName" xml:space="preserve"><value>Chưa đọc được tên</value></data>
+  <data name="Pipelines_Kind" xml:space="preserve"><value>Loại quy trình</value></data>
+  <data name="Pipelines_Shared" xml:space="preserve"><value>Dùng chung</value></data>
+  <data name="Pipelines_OwnKind" xml:space="preserve"><value>Của riêng tôi</value></data>
+  <data name="Pipelines_KindFixed" xml:space="preserve"><value>Không đổi được sau khi tạo.</value></data>
+  <data name="Pipelines_ChangedElsewhere" xml:space="preserve"><value>Người khác vừa thay đổi quy trình này. Những gì bạn đang nhập vẫn còn đây.</value></data>
+  <data name="Pipelines_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ quy trình “{0}”?</value></data>
+  <data name="Pipelines_ArchiveChanged" xml:space="preserve"><value>Người khác vừa thay đổi quy trình này. Hãy đóng và xem lại trước khi lưu trữ.</value></data>
+  <data name="Pipelines_MoveNote" xml:space="preserve"><value>Quy trình này còn khách. Chọn quy trình và bước để chuyển sang.</value></data>
+  <data name="Pipelines_MoveChoose" xml:space="preserve"><value>Chọn một quy trình</value></data>
+  <data name="Pipelines_Error_Name" xml:space="preserve"><value>Tên quy trình phải có từ 1 đến 40 ký tự.</value></data>
+  <data name="Pipelines_Error_Duplicate" xml:space="preserve"><value>Đã có một quy trình đang dùng mang tên này. Hãy đặt tên khác.</value></data>
+  <data name="Pipelines_Error_Limit" xml:space="preserve"><value>Đã đủ 50 quy trình đang dùng. Hãy lưu trữ bớt trước.</value></data>
+  <data name="Pipelines_Error_OwnLimit" xml:space="preserve"><value>Một người chỉ có tối đa 5 quy trình riêng đang dùng.</value></data>
+  <data name="Pipelines_Error_Members" xml:space="preserve"><value>Chỉ chọn được tối đa 200 người.</value></data>
+  <data name="Pipelines_Error_Default" xml:space="preserve"><value>Quy trình mặc định phải dùng cho mọi người.</value></data>
+  <data name="Pipelines_Error_Default_Choose" xml:space="preserve"><value>Chỉ quy trình dùng chung cho mọi người mới làm mặc định được. Hãy xem lại.</value></data>
+  <data name="Pipelines_Error_DefaultArchive" xml:space="preserve"><value>Không lưu trữ được quy trình mặc định.</value></data>
+  <data name="Pipelines_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận: có người không còn trong tổ chức. Hãy xem lại.</value></data>
+  <data name="Pipelines_Error_Gone" xml:space="preserve"><value>Quy trình này không còn.</value></data>
+  <data name="Pipelines_Error_Order" xml:space="preserve"><value>Các quy trình vừa thay đổi. Hãy xem lại rồi sắp xếp.</value></data>
+  <data name="Pipelines_Error_RestoreDuplicate" xml:space="preserve"><value>Không dùng lại được: đã có một quy trình đang dùng cùng tên.</value></data>
+  <data name="Pipelines_Error_Target" xml:space="preserve"><value>Hãy chọn quy trình và bước để chuyển sang.</value></data>
+  <data name="Pipelines_Error_TargetGone" xml:space="preserve"><value>Nơi chuyển đến vừa thay đổi. Hãy chọn lại.</value></data>
+  <data name="Pipelines_Error_Archive" xml:space="preserve"><value>Máy chủ không nhận. Hãy xem lại rồi thử lại.</value></data>
+  <data name="Pipeline_AMember" xml:space="preserve"><value>của một thành viên</value></data>
+  <data name="Pipeline_Mine" xml:space="preserve"><value>của tôi</value></data>
+  <data name="Pipeline_Archived" xml:space="preserve"><value>đã lưu trữ</value></data>
+  <data name="Crm_Pipeline" xml:space="preserve"><value>Quy trình</value></data>
+  <data name="Crm_AllPipelines" xml:space="preserve"><value>Mọi quy trình</value></data>
+  <data name="Crm_Last30Days" xml:space="preserve"><value>30 ngày</value></data>
+  <data name="Crm_MovePipeline" xml:space="preserve"><value>Chuyển quy trình</value></data>
+  <data name="Crm_Elsewhere" xml:space="preserve"><value>khách khác ở quy trình khác hoặc chưa vào quy trình</value></data>
+  <data name="Crm_ElsewhereSome" xml:space="preserve"><value>Có thể còn khách ở quy trình khác hoặc chưa vào quy trình</value></data>
+  <data name="Crm_Error_Target" xml:space="preserve"><value>Nơi chuyển đến đã lưu trữ hoặc bạn không còn được dùng. Hãy chọn lại.</value></data>
+  <data name="Crm_Error_Reason" xml:space="preserve"><value>Hãy chọn lý do</value></data>
+  <data name="Toast_DealMoved" xml:space="preserve"><value>Đã chuyển sang quy trình khác</value></data>
+  <data name="Toast_PipelineSaved" xml:space="preserve"><value>Đã lưu quy trình</value></data>
+  <data name="Toast_PipelineDefault" xml:space="preserve"><value>Đã đặt quy trình mặc định</value></data>
+  <data name="Toast_PipelineArchived" xml:space="preserve"><value>Đã lưu trữ quy trình</value></data>
+  <data name="Toast_PipelineRestored" xml:space="preserve"><value>Đã dùng lại quy trình</value></data>
   <data name="Audit_Name_90" xml:space="preserve"><value>Thêm tệp hồ sơ</value></data>
   <data name="Audit_Sentence_90" xml:space="preserve"><value>đã thêm một tệp vào hồ sơ nhân viên</value></data>
   <data name="Audit_Name_91" xml:space="preserve"><value>Mở tệp hồ sơ</value></data>

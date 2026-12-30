@@ -106,7 +106,7 @@
     {
         _screen = new CustomerListScreen(
             () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
-            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+            new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         await _screen.LoadAsync(new CrmQuery(Mine: true));
     }

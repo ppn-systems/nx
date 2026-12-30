@@ -32,6 +32,12 @@ public sealed class CrmNames
     /// <summary>Returns the name of a member, or a dash while it is not known.</summary>
     public string Of(Guid memberId) => _names.GetValueOrDefault(memberId) ?? "—";
 
+    /// <summary>Returns the name of a member, or null while it is not known.</summary>
+    public string? Known(Guid memberId) => _names.GetValueOrDefault(memberId);
+
+    /// <summary>Keeps a name a member search just showed.</summary>
+    public void Remember(Guid memberId, string name) => _names[memberId] = name;
+
     /// <summary>Returns the names of several members, apart by commas.</summary>
     public string Of(IReadOnlyList<Guid> memberIds) => string.Join(", ", memberIds.Select(this.Of));
 

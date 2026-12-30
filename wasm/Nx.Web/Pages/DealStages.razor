@@ -1,6 +1,8 @@
 @page "/deal-stages"
 @inherits ReconnectingPage
 @inject ToastService Toasts
+@inject TimeProvider Time
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Socket.Omnichannel
@@ -10,7 +12,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="deal-stages-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
+            <button id="pipelines-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreatePipeline">@L["Pipelines_New"]</button>
         </div>
     }
 </div>
@@ -20,6 +22,98 @@
 @if (_screen.ListActionErrorKey is not null)
 {
     <p id="deal-stages-error" class="error" role="alert">@L[_screen.ListActionErrorKey]</p>
+}
+
+<div class="table-wrap">
+    <table class="grid" id="pipelines-table">
+        <thead>
+            <tr><th>@L["Pipelines_Name"]</th><th>@L["Pipelines_Who"]</th><th>@L["DealStages_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+        </thead>
+        <tbody>
+            @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
+            {
+                IReadOnlyList<DealPipelineSnapshot> group = _screen.CanOrder(pipeline) ? _screen.GroupOf(pipeline) : [];
+                bool top = group.Count > 0 && group[0].PipelineId == pipeline.PipelineId;
+                bool bottom = group.Count > 0 && group[^1].PipelineId == pipeline.PipelineId;
+                <tr @key="pipeline.PipelineId" data-pipeline="@pipeline.PipelineId">
+                    <td class="cell-name pipeline-name">
+                        <a href="@($"deal-stages?pipeline={pipeline.PipelineId}")" aria-current="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : null)">@NameOf(pipeline)</a>
+                        @if (pipeline.IsDefault)
+                        {
+                            <span class="badge badge--info">@L["Pipelines_Default"]</span>
+                        }
+                    </td>
+                    <td data-label="@L["Pipelines_Who"]"><span>@WhoUses(pipeline)</span></td>
+                    <td data-label="@L["DealStages_Order"]">
+                        @if (group.Count > 0)
+                        {
+                            <span class="cluster">
+                                <button @ref="_pipelineUp[pipeline.PipelineId]" type="button" class="btn btn--secondary btn--sm act-pipeline-up" aria-disabled="@(top || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_UpName", pipeline)" @onclick="() => MovePipelineAsync(pipeline, -1)">@L["DealStages_Up"]</button>
+                                <button @ref="_pipelineDown[pipeline.PipelineId]" type="button" class="btn btn--secondary btn--sm act-pipeline-down" aria-disabled="@(bottom || _screen.IsBusy ? "true" : "false")" aria-label="@Named("DealStages_DownName", pipeline)" @onclick="() => MovePipelineAsync(pipeline, 1)">@L["DealStages_Down"]</button>
+                            </span>
+                        }
+                    </td>
+                    <td class="actions">
+                        @if (pipeline.CanChange)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-pipeline-edit" @onclick="() => _screen.OpenEditPipeline(pipeline)">@L["Common_Edit"]</button>
+                            @if (DealStagesScreen.CanBeDefault(pipeline))
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-default" disabled="@_screen.IsBusy" @onclick="() => SetDefaultAsync(pipeline)">@L["Pipelines_MakeDefault"]</button>
+                            }
+                            @if (pipeline.IsDefault)
+                            {
+                                <span class="field__help">@L["Pipelines_DefaultStays"]</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-archive" @onclick="() => _screen.RequestPipelineArchive(pipeline)">@L["DealStages_Archive"]</button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (_screen.Pipelines.All.Any(static p => p.IsArchived))
+{
+    <h2 class="section-title">@L["Pipelines_Archived"]</h2>
+    <div class="table-wrap">
+        <table class="grid" id="pipelines-archived-table">
+            <thead>
+                <tr><th>@L["Pipelines_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            </thead>
+            <tbody>
+                @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.All.Where(static p => p.IsArchived))
+                {
+                    <tr @key="pipeline.PipelineId" data-pipeline="@pipeline.PipelineId">
+                        <td class="cell-name pipeline-name"><a href="@($"deal-stages?pipeline={pipeline.PipelineId}")" aria-current="@(_screen.Selected?.PipelineId == pipeline.PipelineId ? "true" : null)">@NameOf(pipeline)</a></td>
+                        <td class="actions">
+                            @if (pipeline.CanChange)
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-pipeline-restore" disabled="@_screen.IsBusy" @onclick="() => RestorePipelineAsync(pipeline)">@L["DealStages_Restore"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (_screen.Selected is { } shown)
+{
+    <div class="page-header">
+        <h2 id="stages-of" class="section-title">@L["Pipelines_StagesOf"] @NameOf(shown)</h2>
+        @if (_screen.CanChangeSteps)
+        {
+            <div class="page-header__actions">
+                <button id="deal-stages-new" class="btn btn--secondary" type="button" @onclick="_screen.OpenCreate">@L["DealStages_New"]</button>
+            </div>
+        }
+    </div>
 }
 
 <div class="table-wrap">
@@ -42,7 +136,7 @@
                         </span>
                     </td>
                     <td data-label="@L["DealStages_Order"]">
-                        @if (_screen.CanManage)
+                        @if (_screen.CanChangeSteps)
                         {
                             <span class="cluster">
                                 @* aria-disabled, not disabled: a disabled button drops the keyboard focus. *@
@@ -52,7 +146,7 @@
                         }
                     </td>
                     <td class="actions">
-                        @if (_screen.CanManage)
+                        @if (_screen.CanChangeSteps)
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(stage)">@L["Common_Edit"]</button>
                             @if (_screen.CanArchive(stage))
@@ -89,7 +183,7 @@
                             </span>
                         </td>
                         <td class="actions">
-                            @if (_screen.CanManage)
+                            @if (_screen.CanChangeSteps)
                             {
                                 <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(stage)">@L["DealStages_Restore"]</button>
                             }
@@ -168,18 +262,159 @@
     </ConfirmDialog>
 }
 
+@if (_screen.PipelineForm is { } form)
+{
+    <div class="backdrop">
+        <form id="pipeline-form" class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="pipeline-title" @onsubmit="SavePipelineAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="pipeline-title">@L[form.Original is null ? "Pipelines_New" : "Pipelines_Edit"]</h2></div>
+            <div class="dialog__body">
+                @if (_screen.PipelineChangedElsewhere)
+                {
+                    <div id="pipeline-changed" class="notice notice--warning" role="alert">
+                        <span>@L["Pipelines_ChangedElsewhere"]</span>
+                        <button id="pipeline-take-theirs" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.TakeTheirPipeline">@L["DealStages_TakeTheirs"]</button>
+                        <button id="pipeline-keep-mine" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.KeepMyPipeline">@L["DealStages_KeepMine"]</button>
+                    </div>
+                }
+                @if (form.Original is null && _screen.CanCreateOwn)
+                {
+                    <fieldset>
+                        <legend>@L["Pipelines_Kind"]</legend>
+                        <label class="check">
+                            <input type="radio" name="pipeline-kind" id="pipeline-shared" checked="@(!form.Personal)" @onchange="() => form.Personal = false" />
+                            <span>@L["Pipelines_Shared"]</span>
+                        </label>
+                        <label class="check">
+                            <input type="radio" name="pipeline-kind" id="pipeline-own" checked="@form.Personal" @onchange="() => form.Personal = true" />
+                            <span>@L["Pipelines_OwnKind"]</span>
+                        </label>
+                        <p class="field__help">@L["Pipelines_KindFixed"]</p>
+                    </fieldset>
+                }
+                <div class="field">
+                    <label class="field__label" for="pipeline-name">@L["Pipelines_Name"]</label>
+                    <input id="pipeline-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" @bind="form.Name" @bind:event="oninput" />
+                </div>
+                @if (!form.IsOwn)
+                {
+                    bool isDefault = form.Original is { IsDefault: true };
+                    <fieldset>
+                        <legend>@L["Pipelines_Who"]</legend>
+                        <label class="check">
+                            <input type="radio" name="pipeline-who" id="pipeline-everybody" checked="@form.ForEverybody" @onchange="() => form.ForEverybody = true" />
+                            <span>@L["Pipelines_Everybody"]</span>
+                        </label>
+                        <label class="check">
+                            <input type="radio" name="pipeline-who" id="pipeline-members" checked="@(!form.ForEverybody)" disabled="@isDefault" @onchange="() => form.ForEverybody = false" />
+                            <span>@L["Pipelines_Chosen"]</span>
+                        </label>
+                        @if (isDefault)
+                        {
+                            <p class="field__help">@L["Pipelines_DefaultStays"]</p>
+                        }
+                    </fieldset>
+                    @if (!form.ForEverybody)
+                    {
+                        <p class="field__help">@L["Pipelines_CustomersStay"]</p>
+                        @if (form.MemberIds.Count == 0)
+                        {
+                            <p class="field__help">@L["Pipelines_OnlyManagers"]</p>
+                        }
+                        @if (_screen.CanReadMembers)
+                        {
+                            <p id="pipeline-count" class="field__help">@form.MemberIds.Count/@DealStagesScreen.MaxPipelineMembers</p>
+                            <ul class="task-list" id="pipeline-chosen">
+                                @foreach (Guid member in form.MemberIds)
+                                {
+                                    <li @key="member" class="task-row" data-member="@member">
+                                        @if (_screen.Names.Known(member) is { } name)
+                                        {
+                                            <span class="task-row__text">@name</span>
+                                            <button type="button" class="btn btn--secondary btn--sm act-remove-member" aria-label="@($"{L["Pipelines_Remove"]} {name}")" @onclick="() => _screen.RemoveMember(member)">@L["Pipelines_Remove"]</button>
+                                        }
+                                        else
+                                        {
+                                            <span class="task-row__text muted">@L["Pipelines_UnreadName"]</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                            <MemberSearchBox Id="pipeline-member" Label="@L["Pipelines_AddMember"]" Search="_members" Exclude="form.MemberIds.Contains" OnPick="PickAsync" />
+                        }
+                        else
+                        {
+                            <p id="pipeline-count" class="field__help">@form.MemberIds.Count @L["Pipelines_People"]</p>
+                        }
+                    }
+                }
+                @if (_screen.PipelineErrorKey is not null)
+                {
+                    <p id="pipeline-error" class="error" role="alert">@L[_screen.PipelineErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button id="pipeline-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CancelPipeline">@L["Common_Cancel"]</button>
+                <button id="pipeline-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@(_screen.IsBusy || _screen.PipelineChangedElsewhere)" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingPipeline is { } leaving)
+{
+    <ConfirmDialog MessageId="pipeline-archive-text" Message="@Named("Pipelines_ArchiveConfirm", leaving)"
+                   ErrorKey="@(_screen.PipelineArchiveErrorKey ?? (_screen.PendingPipelineChanged ? "Pipelines_ArchiveChanged" : null))"
+                   ConfirmText="@L[_screen.NeedsPipelineTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="pipeline-archive-confirm" IsBusy="_screen.IsBusy"
+                   OnConfirm="ArchivePipelineAsync" OnCancel="_screen.CancelPipelineArchive">
+        <p id="pipeline-move-note" class="field__help" role="status">@(_screen.NeedsPipelineTarget ? L["Pipelines_MoveNote"].Value : string.Empty)</p>
+        @if (_screen.NeedsPipelineTarget)
+        {
+            <div class="field">
+                <label class="field__label" for="pipeline-move-to">@L["Crm_Pipeline"]</label>
+                <select id="pipeline-move-to" value="@_screen.TargetPipelineId" @onchange="ChoosePipelineTarget">
+                    <option value="@Guid.Empty">@L["Pipelines_MoveChoose"]</option>
+                    @foreach (DealPipelineSnapshot target in _screen.PipelineTargets)
+                    {
+                        <option @key="target.PipelineId" value="@target.PipelineId">@NameOf(target)</option>
+                    }
+                </select>
+            </div>
+            @if (_screen.TargetPipelineId != Guid.Empty)
+            {
+                <div class="field">
+                    <label class="field__label" for="pipeline-move-step">@L["Crm_Step"]</label>
+                    <select id="pipeline-move-step" value="@_screen.TargetStageId" @onchange="ChooseTargetStep">
+                        @foreach (DealStageSnapshot target in _screen.TargetSteps)
+                        {
+                            <option @key="target.StageId" value="@target.StageId">@target.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+        }
+    </ConfirmDialog>
+}
+
 @code {
+    private readonly Dictionary<Guid, ElementReference> _pipelineUp = [];
+    private readonly Dictionary<Guid, ElementReference> _pipelineDown = [];
     private readonly Dictionary<Guid, ElementReference> _up = [];
     private readonly Dictionary<Guid, ElementReference> _down = [];
     private DealStagesScreen _screen = default!;
+    private MemberSearch _members = default!;
     private ElementReference? _focus;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new DealStagesScreen(() => Session.Deals, Session.Can);
+        _members = new MemberSearch(() => Session.Members, Time);
+        _screen = new DealStagesScreen(
+            () => Session.Deals, Session.Can, () => Session.Members, new CrmNames(() => Session.Members, Session.Can),
+            () => Session.MemberId, Time);
+        _screen.SelectedId = PipelineOf(Nav.Uri);
         _screen.Changed += OnScreenChanged;
+        Nav.LocationChanged += OnLocationChanged;
         await _screen.LoadAsync();
     }
 
@@ -197,11 +432,114 @@
 
     protected override string BusyKey => "deal-stages";
 
-    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy;
+    protected override bool HasUnfinishedWork
+        => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.PipelineForm is not null
+            || _screen.PendingPipeline is not null || _screen.IsBusy;
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
     private string Named(string key, DealStageSnapshot stage) => string.Format(CultureInfo.CurrentCulture, L[key].Value, stage.Name);
+
+    private string Named(string key, DealPipelineSnapshot pipeline) => string.Format(CultureInfo.CurrentCulture, L[key].Value, NameOf(pipeline));
+
+    private string NameOf(DealPipelineSnapshot pipeline) => CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
+
+    private string WhoUses(DealPipelineSnapshot pipeline)
+    {
+        if (pipeline.OwnerMemberId != Guid.Empty)
+        {
+            return pipeline.OwnerMemberId == Session.MemberId ? L["Crm_Me"].Value
+                : _screen.Names.Known(pipeline.OwnerMemberId) ?? L["Pipeline_AMember"].Value;
+        }
+
+        return pipeline.ForEverybody ? L["Pipelines_Everybody"].Value
+            : !pipeline.CanChange ? L["Pipelines_SomePeople"].Value
+            : pipeline.MemberIds.Count == 0 ? L["Pipelines_OnlyManagersShort"].Value
+            : $"{pipeline.MemberIds.Count.ToString(CultureInfo.InvariantCulture)} {L["Pipelines_People"]}";
+    }
+
+    private static Guid PipelineOf(string uri)
+    {
+        int at = uri.IndexOf("?pipeline=", StringComparison.Ordinal);
+        return at >= 0 && Guid.TryParse(uri[(at + "?pipeline=".Length)..], out Guid id) ? id : Guid.Empty;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (Nav.ToBaseRelativePath(args.Location).Split('?', '#')[0].TrimEnd('/') == "deal-stages"
+            && PipelineOf(args.Location) != _screen.SelectedId)
+        {
+            // Editors of the pipeline shown before have no place under another.
+            _screen.CloseAll();
+            _screen.SelectedId = PipelineOf(args.Location);
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private Task PickAsync(Guid memberId)
+    {
+        string? name = _members.Results.FirstOrDefault(m => m.MemberId == memberId)?.DisplayName;
+        if (name is not null)
+        {
+            _screen.AddMember(memberId, name);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task SavePipelineAsync()
+    {
+        bool creating = _screen.PipelineForm is { Original: null };
+        Guid saved = await _screen.SavePipelineAsync();
+        if (saved != Guid.Empty)
+        {
+            Toasts.Show("Toast_PipelineSaved");
+
+            // A new pipeline is opened at once.
+            if (creating)
+            {
+                Nav.NavigateTo($"deal-stages?pipeline={saved}");
+            }
+        }
+    }
+
+    private async Task MovePipelineAsync(DealPipelineSnapshot pipeline, int offset)
+    {
+        if (await _screen.MovePipelineAsync(pipeline, offset))
+        {
+            _focus = (offset < 0 ? _pipelineUp : _pipelineDown)[pipeline.PipelineId];
+        }
+    }
+
+    private async Task SetDefaultAsync(DealPipelineSnapshot pipeline)
+    {
+        if (await _screen.SetDefaultAsync(pipeline))
+        {
+            Toasts.Show("Toast_PipelineDefault");
+        }
+    }
+
+    private async Task ArchivePipelineAsync()
+    {
+        if (await _screen.ConfirmPipelineArchiveAsync())
+        {
+            Toasts.Show("Toast_PipelineArchived");
+        }
+    }
+
+    private async Task RestorePipelineAsync(DealPipelineSnapshot pipeline)
+    {
+        if (await _screen.RestorePipelineAsync(pipeline))
+        {
+            Toasts.Show("Toast_PipelineRestored");
+        }
+    }
+
+    private void ChoosePipelineTarget(ChangeEventArgs args)
+        => _screen.TargetPipelineId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty;
+
+    private void ChooseTargetStep(ChangeEventArgs args)
+        => _screen.TargetStageId = Guid.TryParse(args.Value as string, out Guid id) ? id : Guid.Empty;
 
     private async Task MoveAsync(DealStageSnapshot stage, int offset)
     {
@@ -243,7 +581,9 @@
         if (disposing)
         {
             _screen.Changed -= OnScreenChanged;
+            Nav.LocationChanged -= OnLocationChanged;
             _screen.Dispose();
+            _members.Dispose();
         }
 
         base.Dispose(disposing);

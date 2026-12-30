@@ -15,11 +15,11 @@ using Nx.Web.ViewModels.Text;
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of the <c>/deal-stages</c> page: the steps a deal goes through, the editor, the order and the archive
-/// confirmation. It holds names and colours of steps only, never a deal or a customer. A change push carries every step;
-/// it updates the list and never the text being typed.
+/// State of the <c>/deal-stages</c> page: the pipelines, and the steps of the chosen one, with their editors, order and
+/// archive confirmations. It holds names of pipelines, steps and members only, never a deal or a customer. A change push
+/// is only a signal to read again; it never touches the text being typed.
 /// </summary>
-public sealed class DealStagesScreen : IDisposable
+public sealed partial class DealStagesScreen : IDisposable
 {
     /// <summary>Most active steps the server accepts.</summary>
     public const int MaxActive = 8;
@@ -32,29 +32,66 @@ public sealed class DealStagesScreen : IDisposable
     private readonly Func<IDealSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly ClientSubscription<IDealSocketClient> _push;
-    private IReadOnlyList<DealStageSnapshot> _stages = [];
-    private long _pushes;
+    private readonly Func<IMemberSocketClient?> _members;
+    private readonly TimeProvider _time;
+    private readonly ITimer _gather;
+    private bool _gathering;
+    private bool _disposed;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live deal client.</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
-    public DealStagesScreen(Func<IDealSocketClient?> client, Func<string, bool> can)
+    /// <param name="members">Accessor of the live member client, for the picker.</param>
+    /// <param name="names">The names of members.</param>
+    /// <param name="me">The signed-in member.</param>
+    /// <param name="time">The clock that gathers pushes and paces name lookups.</param>
+    public DealStagesScreen(
+        Func<IDealSocketClient?> client,
+        Func<string, bool> can,
+        Func<IMemberSocketClient?> members,
+        CrmNames names,
+        Func<Guid> me,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(me);
+        ArgumentNullException.ThrowIfNull(time);
         _client = client;
         _can = can;
+        _members = members;
+        _time = time;
+        this.Names = names;
+        this.Pipelines = new CrmPipelines(me);
+        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _push = new(pushing => pushing.SubscribeDealStagesChanged(this.OnStagesChanged));
     }
 
-    /// <summary>Raised after a change push.</summary>
+    /// <summary>Raised after a change push was read, and when names arrived.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets the steps in use, in the server's order.</summary>
-    public IReadOnlyList<DealStageSnapshot> Active => [.. _stages.Where(static s => !s.IsArchived)];
+    /// <summary>Gets the pipelines listed.</summary>
+    public CrmPipelines Pipelines { get; }
 
-    /// <summary>Gets the archived steps.</summary>
-    public IReadOnlyList<DealStageSnapshot> Archived => [.. _stages.Where(static s => s.IsArchived)];
+    /// <summary>Gets the names of members.</summary>
+    public CrmNames Names { get; }
+
+    /// <summary>Gets or sets the pipeline named in the address; empty chooses the default.</summary>
+    public Guid SelectedId { get; set; }
+
+    /// <summary>Gets the pipeline whose steps are shown, or null.</summary>
+    public DealPipelineSnapshot? Selected => this.Pipelines.Find(this.SelectedId) ?? this.Pipelines.Default;
+
+    /// <summary>Gets a value indicating whether the steps of the shown pipeline may be changed.</summary>
+    public bool CanChangeSteps => this.Selected is { IsArchived: false, CanChange: true };
+
+    /// <summary>Gets the steps in use of the shown pipeline, in the server's order.</summary>
+    public IReadOnlyList<DealStageSnapshot> Active => [.. (this.Selected?.Stages ?? []).Where(static s => !s.IsArchived)];
+
+    /// <summary>Gets the archived steps of the shown pipeline.</summary>
+    public IReadOnlyList<DealStageSnapshot> Archived => [.. (this.Selected?.Stages ?? []).Where(static s => s.IsArchived)];
 
     /// <summary>Gets a value indicating whether the steps arrived at least once.</summary>
     public bool IsLoaded => _list.IsLoaded;
@@ -101,7 +138,10 @@ public sealed class DealStagesScreen : IDisposable
     public bool NeedsMoveTarget { get; private set; }
 
     /// <summary>Gets the steps the open deals can move to: every other step in use.</summary>
-    public IReadOnlyList<DealStageSnapshot> MoveTargets => [.. this.Active.Where(s => s.StageId != this.PendingArchive?.StageId)];
+    public IReadOnlyList<DealStageSnapshot> MoveTargets
+        => this.PendingArchive is { } pending
+            ? [.. this.StepsOf(pending.PipelineId).Where(s => s.StageId != pending.StageId)]
+            : [];
 
     /// <summary>Gets the chosen step to move to; empty while none is chosen or the chosen one left use.</summary>
     public Guid MoveToStageId
@@ -123,34 +163,38 @@ public sealed class DealStagesScreen : IDisposable
     public bool CanArchive(DealStageSnapshot stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        return this.Active.Any(s => s.StageId != stage.StageId);
+        return this.StepsOf(stage.PipelineId).Any(s => s.StageId != stage.StageId);
     }
 
-    /// <summary>Subscribes to changes and loads the steps with one request, archived ones included.</summary>
+    /// <summary>Subscribes to changes and loads the pipelines with one request, archived ones included.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IDealSocketClient? client = _client();
-        if (client is null)
+        if (_disposed || client is null)
         {
             return;
         }
 
         _push.Attach(client);
-        long pushes = _pushes;
-
-        // A push that arrived while waiting is newer than the reply.
         await _list.RunAsync(
-            () => client.ListDealStagesAsync(true, ct),
+            () => client.ListDealPipelinesAsync(true, ct),
             static outcome => outcome.Status,
-            outcome => _stages = outcome.Stages,
-            ct,
-            overtaken: () => pushes != _pushes).ConfigureAwait(false);
+            outcome => this.Pipelines.Apply(outcome.Pipelines),
+            ct).ConfigureAwait(false);
+
+        // A page that waits for this draws itself afterwards; only names that came later are announced.
+        Guid[] owners = [.. this.Pipelines.Owners];
+        if (owners.Any(id => this.Names.Known(id) is null))
+        {
+            await this.Names.ReadAsync(owners, ct).ConfigureAwait(false);
+            this.Changed?.Invoke();
+        }
     }
 
     /// <summary>Opens the editor for a new step.</summary>
     public void OpenCreate()
     {
-        this.Draft = new DealStageDraft();
+        this.Draft = new DealStageDraft { PipelineId = this.Selected?.PipelineId ?? Guid.Empty };
         this.EditorErrorKey = null;
     }
 
@@ -158,7 +202,13 @@ public sealed class DealStagesScreen : IDisposable
     public void OpenEdit(DealStageSnapshot stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        this.Draft = new DealStageDraft { Original = stage, Name = stage.Name, ColorArgb = stage.ColorArgb };
+        this.Draft = new DealStageDraft
+        {
+            Original = stage,
+            PipelineId = stage.PipelineId,
+            Name = stage.Name,
+            ColorArgb = stage.ColorArgb,
+        };
         this.EditorErrorKey = null;
     }
 
@@ -206,21 +256,21 @@ public sealed class DealStagesScreen : IDisposable
             return false;
         }
 
-        if (draft.StageId == Guid.Empty && this.Active.Count >= MaxActive)
+        if (draft.StageId == Guid.Empty && this.StepsOf(draft.PipelineId).Count >= MaxActive)
         {
             this.EditorErrorKey = "DealStages_Error_Limit";
             return false;
         }
 
         // An archived step keeps its name free for the steps in use.
-        if (this.Find(draft.StageId) is not { IsArchived: true } && this.NameInUse(name, draft.StageId))
+        if (this.Find(draft.StageId) is not { IsArchived: true } && this.NameInUse(name, draft.PipelineId, draft.StageId))
         {
             this.EditorErrorKey = "DealStages_Error_Duplicate";
             return false;
         }
 
         if (!await _command.RunAsync(
-            async () => (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, ct: ct).ConfigureAwait(false)).Status,
+            async () => (await client.UpsertDealStageAsync(draft.StageId, name, draft.ColorArgb, draft.PipelineId, ct).ConfigureAwait(false)).Status,
             k => this.EditorErrorKey = k,
             ct,
             static status => Explain(status, "DealStages_Error_Duplicate", "DealStages_Error_Invalid")).ConfigureAwait(false))
@@ -240,7 +290,7 @@ public sealed class DealStagesScreen : IDisposable
     public async Task<bool> MoveAsync(DealStageSnapshot stage, int offset, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        Guid[] ids = [.. this.Active.Select(static s => s.StageId)];
+        Guid[] ids = [.. this.StepsOf(stage.PipelineId).Select(static s => s.StageId)];
         int from = Array.IndexOf(ids, stage.StageId);
         int to = from + offset;
         if (this.IsBusy || from < 0 || to < 0 || to >= ids.Length)
@@ -350,13 +400,13 @@ public sealed class DealStagesScreen : IDisposable
             return false;
         }
 
-        if (this.Active.Count >= MaxActive)
+        if (this.StepsOf(stage.PipelineId).Count >= MaxActive)
         {
             this.ListActionErrorKey = "DealStages_Error_Limit";
             return false;
         }
 
-        if (this.NameInUse(stage.Name, stage.StageId))
+        if (this.NameInUse(stage.Name, stage.PipelineId, stage.StageId))
         {
             this.ListActionErrorKey = "DealStages_Error_RestoreDuplicate";
             return false;
@@ -375,8 +425,24 @@ public sealed class DealStagesScreen : IDisposable
         return true;
     }
 
+    /// <summary>Closes every editor and confirmation, and forgets what belongs to the one shown before.</summary>
+    public void CloseAll()
+    {
+        this.Draft = null;
+        this.PendingArchive = null;
+        this.ListActionErrorKey = null;
+        this.CancelPipeline();
+        this.CancelPipelineArchive();
+    }
+
     /// <inheritdoc />
-    public void Dispose() => _push.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _push.Dispose();
+        _gather.Dispose();
+        this.CancelPipeline();
+    }
 
     private static string Explain(OpStatus status, string conflict, string invalid)
         => status == OpStatus.Conflict ? conflict : status == OpStatus.Invalid ? invalid : ScreenErrors.ForStatus(status);
@@ -384,19 +450,33 @@ public sealed class DealStagesScreen : IDisposable
     private static bool Same(DealStageSnapshot a, DealStageSnapshot b)
         => a.Name == b.Name && a.ColorArgb == b.ColorArgb && a.IsArchived == b.IsArchived;
 
-    private bool NameInUse(string name, Guid except)
+    private bool NameInUse(string name, Guid pipelineId, Guid except)
     {
         string folded = VietnameseText.Fold(name.Trim());
-        return this.Active.Any(s => s.StageId != except && VietnameseText.Fold(s.Name) == folded);
+        return this.StepsOf(pipelineId).Any(s => s.StageId != except && VietnameseText.Fold(s.Name) == folded);
     }
 
-    private DealStageSnapshot? Find(Guid stageId) => _stages.FirstOrDefault(s => s.StageId == stageId);
+    private IReadOnlyList<DealStageSnapshot> StepsOf(Guid pipelineId) => this.Pipelines.Steps(pipelineId);
 
+    private DealStageSnapshot? Find(Guid stageId) => this.Pipelines.Stage(stageId);
+
+    // The event is only a signal: one read for a burst, and one more for a signal that comes during it.
     private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)
     {
-        _pushes++;
-        _stages = stages;
-        _list.Arrived();
-        this.Changed?.Invoke();
+        if (!_gathering && !_disposed)
+        {
+            _gathering = true;
+            _ = _gather.Change(CustomerListScreen.Gather, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private async Task FlushAsync()
+    {
+        _gathering = false;
+        if (!_disposed)
+        {
+            await this.LoadAsync().ConfigureAwait(false);
+            this.Changed?.Invoke();
+        }
     }
 }

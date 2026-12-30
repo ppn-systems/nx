@@ -102,15 +102,18 @@ public sealed partial class CrmAccessTests : CrmHarness
     [Fact]
     public async Task NothingOfACustomer_GoesToTheBrowser_TheAddress_OrTheLog()
     {
-        await this.SignInAsync(Lead).ConfigureAwait(true);
+        await this.SignInAsync(Lead, arrange: static data => _ = data.AddSupport()).ConfigureAwait(true);
         DomRenderer board = await this.RenderAsync<Customers>().ConfigureAwait(true);
+        await board.RaiseAsync(
+            await board.ByIdAsync("crm-pipeline").ConfigureAwait(true), "onchange",
+            new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = this.Data.StepsOf.Keys.Last().ToString() }).ConfigureAwait(true);
         await board.ClickAsync(await board.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
         await board.ClickAsync(await board.ByIdAsync("crm-filter-Today").ConfigureAwait(true)).ConfigureAwait(true);
         _ = await this.RenderAsync<Tasks>().ConfigureAwait(true);
         DomRenderer record = await this.RenderAsync<CustomerRecord>(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);
         await record.ClickAsync(await record.ByIdAsync("record-show-phone").ConfigureAwait(true)).ConfigureAwait(true);
 
-        string[] secrets = ["Khách", CrmData.Phone, "gọi lại buổi sáng", "Cần khóa học"];
+        string[] secrets = ["Khách", CrmData.Phone, "gọi lại buổi sáng", "Cần khóa học", "Chăm sóc lại", "Bán hàng", "Đồng Nghiệp"];
         string sent = string.Join('\n', this.Js.Calls.Select(static c => c.Identifier + " " + c.Arguments))
             + string.Join('\n', this.Navigation.Visited)
             + this.Navigation.Uri;

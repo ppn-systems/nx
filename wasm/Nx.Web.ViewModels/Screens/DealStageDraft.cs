@@ -12,6 +12,9 @@ public sealed class DealStageDraft
     /// <summary>Gets or sets the step as it was when the editor opened; null for a new step.</summary>
     public DealStageSnapshot? Original { get; set; }
 
+    /// <summary>Gets or sets the pipeline the step belongs to, or joins.</summary>
+    public Guid PipelineId { get; set; }
+
     /// <summary>Gets the id sent to the server; empty creates a step.</summary>
     public Guid StageId => this.Original?.StageId ?? Guid.Empty;
 

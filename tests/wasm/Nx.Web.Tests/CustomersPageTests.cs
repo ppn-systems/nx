@@ -33,7 +33,8 @@ public sealed class CustomersPageTests : CrmHarness
 
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
-        DomNode[] columns = [.. nodes.Where(static n => n.HasClass("board__col"))];
+        DomNode[] columns = [.. nodes.Where(static n => n.HasClass("board__col") && !n.HasClass("board__col--closed"))];
+        Assert.Equal(["Won", "Lost"], nodes.Where(static n => n.HasClass("board__col")).Skip(columns.Length).Select(static n => n.Attribute("data-outcome")));
         Assert.Equal([New.StageId.ToString(), Advise.StageId.ToString(), Quote.StageId.ToString()], columns.Select(static c => c.Attribute("data-stage")));
         Assert.Equal(["1", "1", "0"], columns.Select(static c => c.All().Single(n => n.HasClass("board__count")).Text.Trim()));
         DomNode card = Assert.Single(columns[0].All(), static n => n.HasClass("crm-card"));
@@ -120,7 +121,7 @@ public sealed class CustomersPageTests : CrmHarness
             Arg.Is<CustomerListQuery>(q => q.Filter == filter && q.StageId == New.StageId && q.Mine), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("true", (await page.ByIdAsync(pressed).ConfigureAwait(true)).Attribute("aria-pressed"));
         Assert.Equal(New.StageId.ToString(), (await page.ByIdAsync("crm-step").ConfigureAwait(true)).Attribute("value"));
-        Assert.Equal([New.StageId.ToString()], (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("board__col")).Select(static n => n.Attribute("data-stage")));
+        Assert.Equal([New.StageId.ToString()], (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("board__col") && n.Has("data-stage")).Select(static n => n.Attribute("data-stage")));
     }
 
     [Fact]
@@ -228,11 +229,11 @@ public sealed class CustomersPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushTask!(new FollowUpChange(this.Data.An.ContactId, this.Data.An.FollowUp! with { Kind = Nx.Contracts.Omnichannel.FollowUps.FollowUpKind.Meet }))).ConfigureAwait(true);
         Assert.Contains("Crm_Kind_Meet", (await ColumnAsync(page, Quote).ConfigureAwait(true)).Text, StringComparison.Ordinal);
 
-        await page.Dispatcher.InvokeAsync(() => this.Data.Stages.Push!([New, Advise, Quote with { Name = "Chờ cọc" }])).ConfigureAwait(true);
-        Assert.Contains("Chờ cọc", (await ColumnAsync(page, Quote).ConfigureAwait(true)).Text, StringComparison.Ordinal);
-
         _ = await this.Data.Customers.DidNotReceiveWithAnyArgs().ListCustomersAsync(default!, default, default).ConfigureAwait(true);
-        await page.Dispatcher.InvokeAsync(() => this.Time.Advance(CustomerListScreen.Gather)).ConfigureAwait(true);
+
+        // A change of the steps is only a signal: the new name is read with the next gathered read.
+        await page.Dispatcher.InvokeAsync(() => this.Data.Stages.Change(New, Advise, Quote with { Name = "Chờ cọc" })).ConfigureAwait(true);
+        Assert.Contains("Chờ cọc", (await ColumnAsync(page, Quote).ConfigureAwait(true)).Text, StringComparison.Ordinal);
         _ = await this.Data.Customers.ReceivedWithAnyArgs(1).ListCustomersAsync(default!, default, default).ConfigureAwait(true);
     }
 
