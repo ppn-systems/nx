@@ -1,12 +1,34 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Functions sourced by deploy/remote-deploy.sh (ON the deploy host) and by deploy/remote-deploy.test.sh.
-# Needs `compose` (defined by the caller) for note_restarts/healthy/gate. Sets no shell options.
+# Needs `compose` (defined by the caller) for note_restarts/healthy/gate/print_restarted_logs. Sets no shell options.
 # shellcheck shell=bash
 
 # NX_IMAGE_TAG recorded in <env_file> (empty when absent).
 rollback_tag_of() {
   grep '^NX_IMAGE_TAG=' "${1:?env file}" | tail -n1 | cut -d= -f2- | tr -d "'" || true
+}
+
+# normalize_ws_port <env_file>: rewrites NX_WS_PORT as the Host reads it. The compose file also gives the value to the
+# kernel, which refuses what is no port number (the Host container is then not created) and reads a leading zero as
+# octal. A number with spaces, a sign or leading zeros becomes the plain number; anything else becomes empty, which is
+# the default. No value is printed.
+normalize_ws_port() {
+  local file="${1:?env file}" raw port=""
+  raw="$(grep '^NX_WS_PORT=' "$file" | tail -n1 | cut -d= -f2- | tr -d "'" || true)"
+  [ -n "$raw" ] || return 0
+  if [[ $raw =~ ^[[:space:]]*\+?0*([0-9]{1,5})[[:space:]]*$ ]] && ((10#${BASH_REMATCH[1]} >= 1 && 10#${BASH_REMATCH[1]} <= 65535)); then
+    port="${BASH_REMATCH[1]}"
+  fi
+  [ "$raw" != "$port" ] || return 0
+  grep -v '^NX_WS_PORT=' "$file" > "$file.tmp" || true
+  printf "NX_WS_PORT='%s'\n" "$port" >> "$file.tmp"
+  mv "$file.tmp" "$file"
+  if [ -n "$port" ]; then
+    echo "NX_WS_PORT was not written as a plain port number; $file now holds the number alone." >&2
+  else
+    echo "NX_WS_PORT is not a port number; the default 57300 applies, as the Host reads it." >&2
+  fi
 }
 
 # prune_unused_images [current_tag] [previous_tag]
@@ -66,6 +88,8 @@ rollback_target() {
 # `up -d`, and only a restart after that counts.
 GATE_NOTES=""
 GATE_FAILURES=""
+# When the last note was taken, in seconds since 1970; empty before the first.
+GATE_SINCE=""
 
 # The service's own container while it is up or restarting. `ps -q` lists no one-off (`compose run`) container.
 running_container() { compose ps -q "$1"; }
@@ -95,6 +119,7 @@ host_public_key() {
 note_restarts() {
   local svc cid
   GATE_NOTES=""
+  GATE_SINCE="$(date +%s)"
   while IFS= read -r svc; do
     case "$svc" in *-init) continue ;; esac
     # Running only: `up -d` starts a stopped container again, and Docker then counts it from 0.
@@ -114,6 +139,32 @@ restarts_since_note() {
     return
   done <<<"$GATE_NOTES"
   echo "$2"
+}
+
+# print_restarted_logs: for each service that Docker restarted since note_restarts, the first lines of its log since then.
+# They hold what the first start wrote; later starts push that out of a tail. Only Nx's own images are printed: their
+# logs hold no secret and no personal data, which cannot be said of the log of postgres or of the tunnel.
+print_restarted_logs() {
+  local services svc cid count image
+  [ -n "$GATE_SINCE" ] || return 0
+  services="$(compose config --services)" || return 0
+  while IFS= read -r svc; do
+    case "$svc" in ''|*-init) continue ;; esac
+    cid="$(running_container "$svc")"
+    [ -n "$cid" ] || cid="$(stopped_container "$svc")"
+    [ -n "$cid" ] || continue
+    count="$(docker inspect -f '{{.RestartCount}}' "$cid")" || continue
+    case "$count" in ''|*[!0-9]*) continue ;; esac
+    [ "$(restarts_since_note "$cid" "$count")" != 0 ] || continue
+    image="$(docker inspect -f '{{.Config.Image}}' "$cid")" || continue
+    case "$image" in
+      ghcr.io/ppn-systems/nx-*)
+        echo "--- $svc was restarted since the deploy. The first 200 lines of its log since then: ---"
+        timeout 60 docker logs --since "$GATE_SINCE" "$cid" 2>&1 </dev/null | head -n 200 | cut -c1-2000 || true
+        echo "--- end of the log of $svc ---" ;;
+      *) echo "$svc was restarted since the deploy. Its log is not printed here; on the server: docker logs $cid" ;;
+    esac
+  done <<<"$services"
 }
 
 # healthy <host port>: one probe. Fills GATE_FAILURES with one line per failed service; no value of .env.
