@@ -378,11 +378,11 @@ public sealed partial class ShowcaseWorkspaceSession
         public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
             => this.Write(dealId, version, d => d with { Outcome = DealOutcome.Lost, LostReason = reason, ClosedAtUtc = time.GetUtcNow() });
 
+        // Reopening puts the deal on the first step of its pipeline.
         public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
             => _deals.Find(d => d.DealId == dealId) is { } closed
                 && _deals.Find(d => d.ContactId == closed.ContactId && d.Outcome == DealOutcome.Open) is { } open
                     ? Task.FromResult(new CustomerDealWrite(OpStatus.Conflict, open))
-                    // Reopening puts the deal on the first step of its pipeline.
                     : this.Write(dealId, version, d => d with
                     {
                         StageId = _pipelines.Find(p => p.PipelineId == this.PipelineOf(d.StageId))!.Stages[0].StageId,
