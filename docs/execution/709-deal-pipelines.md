@@ -2,7 +2,7 @@
 
 > **Type:** feat
 > **Scope:** omnichannel, sales care
-> **Depends on:** 708 (merged first: same wire golden files). The app (board, choice of pipeline) and the portal (managing them) are prompts of their own after this one.
+> **Depends on:** none. In parallel: 708 (one field in `ListEgressProxiesReply`, one in `ChannelCapabilities`) and 712 (staff records: identity contracts, migration `0062`, audit actions from 82). They share the golden files, the audit and permission lists and the portal's resx: add your lines beside, and merge `master` when told. The app (710) and the portal (711) wait for your contracts: **push contracts, socket client and golden files first**, as a commit of their own that compiles, then go on with the server.
 > **Declared paths:**
 > - `contracts/Nx.Contracts.Omnichannel/`, `contracts/Nx.Contracts.Identity/Audit/`
 > - `server/` (deals, steps, customer list and book, inbox filter, permissions and system roles, data subjects, composition), migration `0061_deal_pipelines.sql`
@@ -42,7 +42,7 @@ The owner on 2026-12-30, looking at the CRM board: customers do not all go throu
 9. **A member who is erased** keeps no pipeline: theirs become shared ones for nobody but managers, with the name kept, so that no customer is lost. A locked member's stay as they are; a manager may change them. The name of a pipeline is in the owner's export.
 10. **Lists:** `ListCustomers` and `GetCustomerTotals` take an optional pipeline. Customers with only a follow-up have none and are left out when one is given, except in a count of their own that the board already shows. The inbox filter and the customer book keep filtering by step.
 11. **Closed deals for the end of the board:** one paged read by outcome and optional pipeline, newest first, at most 30 days back, 50 a page, with the visibility rule of `CustomerListSql` inside the statement and rows like those of `ListCustomers`; and their numbers in the totals. Deals closed by a merge are not in it. Won and lost stay outcomes: no step means either.
-12. **Audit:** one new action for a pipeline created, changed, archived, restored, made default or given to other members, with ids only, and its portal texts. Steps keep theirs.
+12. **Audit:** one new action, number 80 (81 is yours too if you need a second), for a pipeline created, changed, archived, restored, made default or given to other members, with ids only, and its portal texts. Steps keep theirs.
 13. Realtime events go where the step event goes today, after the commit.
 
 ## Constraints
