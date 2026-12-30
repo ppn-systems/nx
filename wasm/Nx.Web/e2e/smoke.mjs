@@ -18,7 +18,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { deflateSync } from 'node:zlib';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -621,11 +621,21 @@ async function phoneFlow(browser, base, watch) {
         reached.add(route);
         const found = await page.evaluate(() => {
             const targets = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, label.check')];
+            // The link of a figure is its whole tile (prompt 733): the tile counts only when its corners answer as the link.
+            const target = element => {
+                if (!element.matches('.stat__link')) { return element; }
+                const tile = element.closest('.stat');
+                tile.scrollIntoView({ block: 'center' });
+                const box = tile.getBoundingClientRect();
+                const whole = [[box.left + 3, box.top + 3], [box.right - 3, box.bottom - 3]]
+                    .every(([x, y]) => document.elementFromPoint(x, y) === element);
+                return whole ? tile : element;
+            };
             return {
                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                 small: targets
                     .filter(e => !(e.matches('input') && e.closest('label.check')) && !e.closest('[popover]:not(:popover-open), .visually-hidden'))
-                    .map(e => ({ e, r: e.getBoundingClientRect() }))
+                    .map(e => ({ e, r: target(e).getBoundingClientRect() }))
                     .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5))
                     .map(({ e, r }) => `${e.tagName.toLowerCase()}#${e.id}.${e.className} "${e.textContent.trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
             };
@@ -773,8 +783,9 @@ async function otherShots(browser, base, dir, watch) {
                 await member.screenshot({ path: join(dir, `${colorScheme}-${width}-limited-${label}.png`), fullPage: true });
             };
             await visit('landing');
-            for (const href of links) {
-                await follow(member, member.locator(`.areas a[href="${href}"]`));
+            // A member with one area has no rail: the strip is the whole menu.
+            for (const href of links.length ? links : [null]) {
+                if (href) { await follow(member, member.locator(`.areas a[href="${href}"]`)); }
                 const pages = await member.locator('.strip a').count();
                 for (let index = 0; index < Math.max(pages, 1); index++) {
                     if (pages > 0) { await follow(member, member.locator('.strip a').nth(index)); }
@@ -2828,17 +2839,23 @@ async function crmFlow(browser, page, pg, base, watch) {
     await reader.fill('#login-email', 'reader@acme.test');
     await reader.fill('#login-password', OWNER_PASSWORD);
     await reader.click('#login-submit');
-    await reader.waitForSelector('#pn-accept, .areas', { timeout: 60000 });
+    await reader.waitForSelector('#pn-accept, .strip', { timeout: 60000 });
     if (await reader.locator('#pn-accept').count()) {
         await reader.check('#pn-accept');
         await reader.click('#pn-continue');
     }
-    await reader.locator('.areas a[href="customers"]').click();
+    await reader.locator('.strip a[href="customers"]').click();
     await reader.waitForSelector('#crm-board .crm-card', { timeout: 60000 });
     check('a member who only reads conversations reaches the customers', reader.url().endsWith('/customers'), reader.url());
-    const offered = await reader.locator('.areas a, .strip a').evaluateAll(links => links.map(a => a.getAttribute('href')));
-    check('a member who only reads conversations is offered the CRM pages only',
-        offered.join() === ['customers', 'customers', 'tasks'].join(), offered.join());
+    const offered = await reader.locator('.strip a').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    check('a member who only reads conversations is offered the CRM pages only', offered.join() === 'customers,tasks', offered.join());
+    for (const width of [1280, 390]) {
+        await reader.setViewportSize({ width, height: 800 });
+        await sleep(200);
+        check(`${width}px: a member with one area gets the strip alone, no rail and no bottom bar`,
+            (await reader.locator('.areas, .shell--tabbed').count()) === 0 && await reader.locator('.strip a').first().isVisible());
+    }
+    await reader.setViewportSize({ width: 1280, height: 800 });
     check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move, #crm-board .act-won').count()) === 0);
     check('a reader chooses a pipeline and sees both closing columns', (await reader.locator('#crm-pipeline').count()) === 1
         && (await reader.locator('#crm-board .board__col--closed').count()) === 2);
@@ -2913,6 +2930,7 @@ async function roomsFlow(page, pg) {
     await page.fill('#rooms-query', '');
     await page.click('#rooms-find');
     await row('Tổ Toán').waitFor({ timeout: 15000 });
+    await page.click('#rooms-filter');
     await page.check('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ state: 'detached', timeout: 15000 });
     check('the filter keeps only channels without an owner', (await row('Tổ Toán').count()) === 1);
@@ -3096,7 +3114,12 @@ async function auditFlow(page, base, memberName, watch) {
 // The theme (prompt 687): each choice with the system emulated as the opposite, the page's real background after a
 // reload and before the app starts, the second tab, and "system" following the system live. With NX_SMOKE_SHOTS also
 // every screen in the chosen light and dark at 1440 and 390 px.
-const PAGE_BACKGROUND = { light: 'rgb(238, 240, 241)', dark: 'rgb(11, 13, 14)' };
+// The first --surface-page of tokens.css is the light one; the dark blocks follow.
+const PAGE_HEX = [...readFileSync(join(projectDir, 'wwwroot', 'css', 'tokens.css'), 'utf8').matchAll(/--surface-page:\s*(#[0-9a-f]{6})/gi)]
+    .map(found => found[1]);
+const rgb = hex => `rgb(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+const THEME_HEX = { light: PAGE_HEX[0], dark: PAGE_HEX[1] };
+const PAGE_BACKGROUND = { light: rgb(THEME_HEX.light), dark: rgb(THEME_HEX.dark) };
 
 async function themeFlow(browser, base, watch) {
     const background = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -3123,7 +3146,7 @@ async function themeFlow(browser, base, watch) {
 
         await page.check(`#theme-${choice}`);
         check(`theme: choosing ${choice} shows at once`, (await background(page)) === PAGE_BACKGROUND[choice], await background(page));
-        check(`theme: ${choice} sets the browser's theme colour`, (await themeColor(page)) === (choice === 'light' ? '#eef0f1' : '#0b0d0e'));
+        check(`theme: ${choice} sets the browser's theme colour`, (await themeColor(page)) === THEME_HEX[choice]);
         check(`theme: ${choice} sets the color scheme of controls`,
             (await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) === choice);
         await second.waitForFunction(value => document.documentElement.getAttribute('data-theme') === value, choice);
@@ -3186,7 +3209,9 @@ async function themeChooserLook(browser, base, watch) {
                 inside: boxes.every(box => box.left >= 0 && box.right <= window.innerWidth),
                 sideways: popover.scrollWidth - popover.clientWidth,
                 filled: getComputedStyle(checked).backgroundColor !== getComputedStyle(spans[0]).backgroundColor,
+                // What is chosen is never drawn with a shadow, so a shadow on the focused choice is its ring.
                 ring: getComputedStyle(checked).boxShadow !== 'none',
+                chosenShadow: getComputedStyle(document.querySelector('.account__language button[aria-pressed="true"]')).boxShadow,
                 checked: document.querySelector('.account__theme input:checked').id,
             };
         });
@@ -3194,7 +3219,142 @@ async function themeChooserLook(browser, base, watch) {
             JSON.stringify(look));
         check(`theme ${language} 360px: each choice is 44 px high for a finger`, look.heights.every(height => height >= 44), JSON.stringify(look));
         check(`theme ${language}: the right arrow chooses the next one, filled and with a focus ring`,
-            look.checked === 'theme-light' && look.filled && look.ring, JSON.stringify(look));
+            look.checked === 'theme-light' && look.filled && look.ring && look.chosenShadow === 'none', JSON.stringify(look));
+
+        await page.keyboard.press('Escape');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await follow(page, page.locator('.areas a[href="members"]'));
+        const current = page.locator('.strip a[aria-current]');
+        const resting = await current.evaluate(link => getComputedStyle(link).boxShadow);
+        await page.keyboard.press('Shift+Tab');
+        await current.focus();
+        const focused = await current.evaluate(link => getComputedStyle(link).boxShadow);
+        check(`${language} 390px: the current page of the strip has no shadow of its own and a ring when focused`,
+            resting === 'none' && focused !== 'none', `${resting} / ${focused}`);
+        await context.close();
+    }
+}
+
+// The frame (prompt 733) at the widths the rail, the strip and the tables are tightest, in both languages.
+async function frameFlow(browser, base, watch) {
+    for (const language of ['vi', 'en']) {
+        const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1366, height: 768 } });
+        await context.addInitScript(value => window.localStorage.setItem('nx.admin.lang', value), language);
+        const page = await context.newPage();
+        watch(page);
+        await signIn(page, base);
+        await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+        const settle = async () => {
+            await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+            await sleep(300);
+        };
+        for (const width of [900, 1000, 1024, 1093, 1280, 1366]) {
+            await page.setViewportSize({ width, height: 768 });
+            const hidden = [];
+            const rail = [];
+            const inner = [];
+            const look = async () => {
+                await settle();
+                const found = await page.evaluate(() => {
+                    const bar = document.querySelector('.areas').getBoundingClientRect();
+                    const links = [...document.querySelectorAll('.strip a')];
+                    return {
+                        cut: links.filter(a => { const r = a.getBoundingClientRect(); return r.width === 0 || r.left < bar.right - 0.5 || r.right > window.innerWidth || a.scrollWidth > a.clientWidth; })
+                            .map(a => a.textContent.trim()),
+                        full: bar.top === 0 && bar.left === 0 && Math.round(bar.height) === window.innerHeight,
+                        covered: document.querySelector('.content').getBoundingClientRect().left < bar.right - 0.5,
+                        tables: [...document.querySelectorAll('.table-wrap')].filter(w => w.offsetParent && w.scrollWidth > w.clientWidth)
+                            .map(w => `${w.querySelector('table')?.id} ${w.scrollWidth - w.clientWidth}px`),
+                    };
+                });
+                const route = new URL(page.url()).pathname.split('/').pop() || 'overview';
+                if (found.cut.length) { hidden.push(`${route}: ${found.cut.join(', ')}`); }
+                if (!found.full || found.covered) { rail.push(route); }
+                if (found.tables.length) { inner.push(`${route}: ${found.tables.join(', ')}`); }
+            };
+            const areas = await page.locator('.areas a').count();
+            for (let area = 0; area < areas; area++) {
+                await follow(page, page.locator('.areas a').nth(area));
+                await look();
+                const pages = await page.locator('.strip a').count();
+                for (let index = 0; index < pages; index++) {
+                    await follow(page, page.locator('.strip a').nth(index));
+                    await look();
+                }
+            }
+            check(`${language} ${width}px: every link of the strip is seen whole`, hidden.length === 0, hidden.join('; '));
+            check(`${language} ${width}px: the rail is as high as the window and covers nothing`, rail.length === 0, rail.join(' '));
+            if (width >= 1093) {
+                check(`${language} ${width}px: no table scrolls inside its box`, inner.length === 0, inner.join('; '));
+            }
+        }
+
+        // Tab goes through the frame in the order it is seen, and each stop shows a ring.
+        for (const [width, height, expected] of [[1366, 768, ['areas', 'strip', 'account']], [390, 844, ['account', 'strip', 'areas']]]) {
+            await page.setViewportSize({ width, height });
+            await page.goto(`${base}/members`);
+            await page.waitForSelector('#account-menu', { timeout: 60000 });
+            await settle();
+            const links = await page.evaluate(() => document.querySelectorAll('.areas a, .strip a').length + 1);
+            await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
+            const stops = [];
+            for (let step = 0; step < 60 && stops.length < links; step++) {
+                await page.keyboard.press('Tab');
+                const stop = await page.evaluate(() => {
+                    const element = document.activeElement;
+                    const part = element.closest('.areas') ? 'areas' : element.closest('.strip') ? 'strip' : element.id === 'account-menu' ? 'account' : null;
+                    const box = element.getBoundingClientRect();
+                    return part && { part, ring: getComputedStyle(element).boxShadow !== 'none', seen: box.top >= 0 && box.bottom <= window.innerHeight };
+                });
+                if (stop) { stops.push(stop); }
+            }
+            const order = stops.map(stop => stop.part).filter((part, at, all) => part !== all[at - 1]);
+            check(`${language} ${width}px: Tab goes through the whole frame in the order seen`,
+                stops.length === links && order.join() === expected.join(), `${stops.length}/${links} ${order.join(' > ')}`);
+            check(`${language} ${width}px: every stop of the frame is on screen with a ring`,
+                stops.every(stop => stop.ring && stop.seen), JSON.stringify(stops.filter(stop => !stop.ring || !stop.seen)));
+        }
+
+        // The bottom bar at the narrowest phone: every name fits its part.
+        await page.setViewportSize({ width: 360, height: 700 });
+        await settle();
+        const bar = await page.evaluate(() => ({
+            cut: [...document.querySelectorAll('.areas a')].filter(a => a.scrollWidth > a.clientWidth).map(a => `${a.textContent.trim()} ${a.scrollWidth}>${a.clientWidth}`),
+            height: document.querySelector('.areas').getBoundingClientRect().height,
+            reserved: parseFloat(getComputedStyle(document.querySelector('.shell')).paddingBottom),
+        }));
+        check(`${language} 360px: every name of the bottom bar fits and the page leaves room for the bar`,
+            bar.cut.length === 0 && bar.reserved >= bar.height - 0.5, JSON.stringify(bar));
+        await context.close();
+    }
+}
+
+// The colours of another brand, chosen by the host: brand.js of the published site is told that localhost is one.
+async function brandFlow(browser, root, watch) {
+    const copy = join(work, 'brand-sto');
+    cpSync(root, copy, { recursive: true });
+    const script = join(copy, 'js', 'brand.js');
+    const table = readFileSync(script, 'utf8');
+    const entry = /"sto\.asia": (\{[^}]*\})/.exec(table)[1];
+    writeFileSync(script, table.replace('var BRANDS = {', `var BRANDS = {"localhost": ${entry},`));
+    rmSync(`${script}.br`, { force: true });
+    rmSync(`${script}.gz`, { force: true });
+    cpSync(join(copy, 'brands', 'sto.asia'), join(copy, 'brands', 'localhost'), { recursive: true });
+    const site = await serve(copy);
+    const colours = JSON.parse(readFileSync(join(repoRoot, 'brands', 'sto', 'brand.json'), 'utf8')).portalColors;
+    for (const scheme of ['light', 'dark']) {
+        const context = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, serviceWorkers: 'block' });
+        const page = await context.newPage();
+        watch(page);
+        await page.goto(`${site.base}/login`);
+        await page.waitForSelector('#login-submit', { timeout: 60000 });
+        const seen = await page.evaluate(() => ({
+            brand: document.documentElement.getAttribute('data-brand'),
+            button: getComputedStyle(document.getElementById('login-submit')).backgroundColor,
+            hero: getComputedStyle(document.querySelector('.auth__hero')).backgroundColor,
+        }));
+        check(`${scheme}: a host of the sto brand shows its colours`,
+            seen.brand === 'sto' && seen.button === rgb(colours[scheme].accent) && seen.hero === rgb(colours[scheme].heroBg), JSON.stringify(seen));
         await context.close();
     }
 }
@@ -3921,6 +4081,8 @@ async function main() {
         await roomsFlow(page, pg);
         await themeFlow(browser, site.base, watch);
         await themeChooserLook(browser, site.base, watch);
+        await frameFlow(browser, site.base, watch);
+        await brandFlow(browser, root, watch);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
@@ -3990,6 +4152,7 @@ async function main() {
         check('(c2) /privacy/ opened under the active worker is the legal page, not the shell', legalTitle !== 'Nx Admin' && /privacy/i.test(legalTitle), legalTitle);
         await legalPage.close();
         const popupPromise = context.waitForEvent('page');
+        await restored.click('#account-menu');
         await restored.click('#legal-privacy');
         const popup = await popupPromise;
         await popup.waitForLoadState('load');
@@ -3997,6 +4160,7 @@ async function main() {
         check('(c2) the new tab is a full page load of the static page (no Blazor)', await popup.evaluate(() => typeof window.Blazor === 'undefined'));
         check('(c2) the portal tab was not navigated', restored.url().endsWith('/members'), restored.url());
         await popup.close();
+        await restored.keyboard.press('Escape');
 
         // ---- (d) offline reload renders the shell with the banner.
         await context.setOffline(true);

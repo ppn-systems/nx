@@ -69,7 +69,7 @@
     --content-max: 1360px;
     --rail-width: 88px;
     --bar-height: 60px;
-    --tabbar-height: 62px;
+    --tabbar-height: 75px;
     --focus-ring: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent);
     --duration: 140ms;
     --duration-dialog: 200ms;

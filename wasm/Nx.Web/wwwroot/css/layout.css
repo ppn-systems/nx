@@ -80,7 +80,7 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     .strip a:hover, .tabs button:hover { background: transparent; }
     .tabs { column-gap: var(--space-4); row-gap: 0; border-bottom: 1px solid var(--border-subtle); }
     .areas { reading-order: 4; position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; gap: 0; padding: 6px 4px max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border-subtle); background: var(--surface-1); }
-    .area { flex: 1 1 0; min-height: 49px; color: var(--text-secondary); }
+    .area { flex: 1 1 0; justify-content: flex-start; min-height: 49px; color: var(--text-secondary); }
     .area__glyph { width: 48px; height: 28px; }
     .area[aria-current] { color: var(--link); font-weight: 600; }
     .area[aria-current] .area__glyph { background: var(--accent-soft); }
