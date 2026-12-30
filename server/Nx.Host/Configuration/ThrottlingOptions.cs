@@ -84,6 +84,9 @@ internal sealed class ThrottlingOptions
             o.MaxTrackedEndpoints = trackedEndpoints;
         });
 
+        // Every refused request is answered: the default tells a connection once a second, and the client of any other waits for its own timeout.
+        _ = builder.Configure<DirectiveGuardOptions>(o => o.DefaultCooldownMs = 0);
+
         return builder;
     }
 
