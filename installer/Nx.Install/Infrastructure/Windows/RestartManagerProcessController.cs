@@ -143,13 +143,14 @@ public sealed partial class RestartManagerProcessController : IProcessController
     }
 
     // An elevated process hands the path to the shell's own, so that nothing is started or opened as administrator.
-    // A document is opened by its handler; a program is started directly.
+    // A document is opened by its handler; a program is started directly. The shell's launcher must not stand in the
+    // target's folder: a current directory keeps a folder from being removed, and an uninstall may follow at once.
     internal static ProcessStartInfo BuildLaunch(string path, bool elevated, string windowsDirectory)
     {
         ProcessStartInfo start = new()
         {
             FileName = elevated ? Path.Combine(windowsDirectory, "explorer.exe") : path,
-            WorkingDirectory = Path.GetDirectoryName(path) ?? string.Empty,
+            WorkingDirectory = elevated ? windowsDirectory : Path.GetDirectoryName(path) ?? string.Empty,
             UseShellExecute = !elevated && !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
         };
         if (elevated)

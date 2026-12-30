@@ -337,14 +337,14 @@ $hostsBefore = $null
 # The stand-in app: a small program that ends at once, a file that says its version, and the installer. The channel
 # offers it for both editions, each built for its processor; returns the x64 archive.
 function Publish-Release {
-    param([string]$Version, [switch]$X64Only)
+    param([string]$Version, [switch]$X64Only, [string]$App = 'hostname.exe')
     $editions = @(@{ Key = 'win-x64'; Name = "Nx-$Version.zip"; System = 'System32'; Installer = $built })
     if (-not $X64Only) { $editions += @{ Key = 'win-x86'; Name = "Nx-$Version-x86.zip"; System = 'SysWOW64'; Installer = $built86 } }
     $artifacts = @{}
     foreach ($edition in $editions) {
         $content = Join-Path $work "release-$($edition.Key)-$Version"
         $null = New-Item -ItemType Directory -Path $content -Force
-        Copy-Item (Join-Path $env:SystemRoot "$($edition.System)\hostname.exe") (Join-Path $content 'Nx.exe') -Force
+        Copy-Item (Join-Path $env:SystemRoot "$($edition.System)\$App") (Join-Path $content 'Nx.exe') -Force
         Copy-Item $edition.Installer (Join-Path $content 'Nx-Install.exe') -Force
         Set-Content -Path (Join-Path $content 'version.txt') -Value $Version
         $padding = [byte[]]::new(3MB)
@@ -813,6 +813,30 @@ try {
     $null = Publish-Release '1.0.3'
     Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.3.zip') '1.0.3'
     Test-OneFolder $installDir $entry 'the next update of such a computer'
+
+    # The installer opens the app through the shell, from a launcher that stands in the Windows directory. The app itself
+    # still starts in its own folder. Here the app is one that stays: cmd.exe.
+    $null = Publish-Release '1.0.4' -App 'cmd.exe'
+    Invoke-AppUpdate $installDir (Join-Path $channel 'Nx-1.0.4.zip') '1.0.4'
+    Wait-Until { @(Get-Process Nx -ErrorAction SilentlyContinue | Where-Object Path -EQ $app).Count -gt 0 } 'the app the update opens' 30
+    $opened = @(Get-Process Nx | Where-Object Path -EQ $app)
+    $current = @($opened | ForEach-Object { [Setup.Holders]::CurrentDirectory($_.Handle).TrimEnd('\') })
+    $opened | Stop-Process -Force
+    $opened | Wait-Process
+    Assert-That (@($current | Where-Object { $_ -ne $installDir }).Count -eq 0) "the app the update opens starts in its own folder ($($current -join ', '))"
+    # The same from a launcher that stands in either folder: what the launcher's directory was before gives the app nothing else.
+    $probe = Join-Path $work 'probe'
+    $null = New-Item -ItemType Directory -Path $probe -Force
+    Copy-Item "$env:SystemRoot\System32\cmd.exe" (Join-Path $probe 'probe-app.exe') -Force
+    foreach ($from in $probe, $env:SystemRoot) {
+        Start-Process explorer.exe -ArgumentList "`"$probe\probe-app.exe`"" -WorkingDirectory $from
+        Wait-Until { @(Get-Process probe-app -ErrorAction SilentlyContinue).Count -gt 0 } 'the program the shell opens' 30
+        $opened = @(Get-Process probe-app)
+        $current = @($opened | ForEach-Object { [Setup.Holders]::CurrentDirectory($_.Handle).TrimEnd('\') })
+        $opened | Stop-Process -Force
+        $opened | Wait-Process
+        Assert-That (@($current | Where-Object { $_ -ne $probe }).Count -eq 0) "opened by a launcher in $from, a program starts in its own folder ($($current -join ', '))"
+    }
 
     # ---- Silent uninstall -----------------------------------------------------------------------------------------------
 
