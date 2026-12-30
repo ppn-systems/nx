@@ -2433,6 +2433,9 @@ public sealed partial class LocalizationService
     /// <summary>Format string displaying an update failure reason.</summary>
     public string SettingsUpdateFailedFormat => this.Get(nameof(this.SettingsUpdateFailedFormat));
 
+    /// <summary>Why an update failed when no setup program is left beside the app or where the MSI placed one.</summary>
+    public string SettingsUpdateSetupMissing => this.Get(nameof(this.SettingsUpdateSetupMissing));
+
     /// <summary>Format string for the shell update banner when a new version is available.</summary>
     public string UpdateBannerAvailableFormat => this.Get(nameof(this.UpdateBannerAvailableFormat));
 

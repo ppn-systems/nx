@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Branding;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Updates;
 
 namespace Nx.Shell.Updates;
@@ -18,9 +19,6 @@ namespace Nx.Shell.Updates;
 /// <summary>Desktop update download and staged installer launcher.</summary>
 public sealed class DesktopAppUpdateService : ManifestUpdateService
 {
-    // Shown to the member; its translation waits for issue #952.
-    private const string SetupMissingMessage = "The setup file is missing. Install again from the MSI file.";
-
     private static readonly Architecture s_architecture =
         ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture);
 
@@ -28,6 +26,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     private readonly string _installDir;
     private readonly string _stagingDir;
     private readonly string? _otherProgramFiles;
+    private readonly Func<string> _setupMissingMessage;
     private readonly Func<ProcessStartInfo, bool> _processLauncher;
     private readonly TimeProvider? _timeProvider;
     private readonly Lock _gate = new();
@@ -44,7 +43,8 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         Func<ProcessStartInfo, bool>? processLauncher = null,
         TimeProvider? timeProvider = null,
         string? stagingDirOverride = null,
-        string? otherProgramFilesOverride = null)
+        string? otherProgramFilesOverride = null,
+        Func<string>? setupMissingMessage = null)
         : base(httpClient)
     {
         _timeProvider = timeProvider;
@@ -58,6 +58,8 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             ClientBrand.StorageProduct,
             "updates");
         _processLauncher = processLauncher ?? DefaultLaunchProcess;
+        // Asked when the update fails, so that it is in the language the app has then.
+        _setupMissingMessage = setupMissingMessage ?? (static () => new LocalizationService().SettingsUpdateSetupMissing);
         // A 64-bit app is beside a second Program Files, where the MSI places the installer; a 32-bit one is not.
         _otherProgramFiles = otherProgramFilesOverride
             ?? (Environment.Is64BitProcess ? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) : null);
@@ -205,10 +207,11 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             return setupExe;
         }
 
+        string message = _setupMissingMessage();
         this.Publish(current => current with
         {
             Status = AppUpdateStatus.Failed,
-            ErrorMessage = SetupMissingMessage,
+            ErrorMessage = message,
         });
         return null;
     }

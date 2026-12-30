@@ -24,6 +24,7 @@ using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform;
 using Nx.UI.Core.Updates;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
@@ -302,6 +303,7 @@ public sealed class AppUpdateViewModelTests
 
             ProcessStartInfo? launched = null;
             bool shutdownRequested = false;
+            LocalizationService localization = new();
             DesktopAppUpdateService service = new(
                 requestShutdown: () => shutdownRequested = true,
                 httpClient,
@@ -312,7 +314,8 @@ public sealed class AppUpdateViewModelTests
                     return true;
                 },
                 stagingDirOverride: Path.Combine(installDir, "updates"),
-                otherProgramFilesOverride: Path.Combine(installDir, "pf86"));
+                otherProgramFilesOverride: Path.Combine(installDir, "pf86"),
+                setupMissingMessage: () => localization.SettingsUpdateSetupMissing);
 
             await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
@@ -332,6 +335,11 @@ public sealed class AppUpdateViewModelTests
             // Neither beside the app nor in a setup folder: the channel still names an installer, and none is taken.
             Assert.Null(service.TakeInstalledSetup());
             Assert.Equal(AppUpdateStatus.Failed, service.Current.Status);
+            Assert.Equal("Thiếu tệp cài đặt. Hãy cài lại từ tệp MSI.", service.Current.ErrorMessage);
+
+            // The language the app has when the update fails, not the one it started with.
+            localization.Locale = AppLocale.English;
+            Assert.Null(service.TakeInstalledSetup());
             Assert.Equal("The setup file is missing. Install again from the MSI file.", service.Current.ErrorMessage);
             Assert.False(await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true));
             Assert.Null(launched);
