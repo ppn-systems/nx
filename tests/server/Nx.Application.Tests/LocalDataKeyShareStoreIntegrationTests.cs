@@ -213,9 +213,9 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
         _ = await this.GetAsync(elsewhere, Value(3));
         PostgresIdentityStores store = new(_runtime!);
 
-        _ = await store.DataSubjects.Erasure.ScrubMemberAsync(elsewhere.Organization, erased.Member, s_now, (byte)SessionRevokeReason.MemberErased);
+        _ = await store.DataSubjects.Erasure.ScrubMemberAsync(elsewhere.Organization, erased.Member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
         Assert.Equal(3L, await this.CountAsync());
-        _ = await store.DataSubjects.Erasure.ScrubMemberAsync(erased.Organization, erased.Member, s_now, (byte)SessionRevokeReason.MemberErased);
+        _ = await store.DataSubjects.Erasure.ScrubMemberAsync(erased.Organization, erased.Member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
 
         Assert.Equal(2L, await this.CountAsync());
         Assert.Null(await this.GetAsync(erased, Value(4)));

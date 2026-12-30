@@ -9,7 +9,7 @@ public enum DealWriteStatus : byte
     /// <summary>Stored.</summary>
     Ok = 0,
 
-    /// <summary>The deal, contact, conversation or step is unknown.</summary>
+    /// <summary>The deal, contact, conversation, step or pipeline is unknown.</summary>
     NotFound = 1,
 
     /// <summary>The write was based on an older version.</summary>
@@ -20,4 +20,7 @@ public enum DealWriteStatus : byte
 
     /// <summary>The write does not fit the deal or the contact as they stand, for example an edit of a closed deal.</summary>
     Refused = 4,
+
+    /// <summary>The actor may not put a customer into that pipeline.</summary>
+    Forbidden = 5,
 }

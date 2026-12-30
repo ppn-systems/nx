@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identity;
 
@@ -42,7 +43,8 @@ public sealed class DataSubjectExportBuilder
     private const string LeftOutNote =
         "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. "
         + "Names and topics of rooms, and which conversations carry which private label, are not included either. "
-        + "The server keeps a secret part of the key of the data on the member's devices once a device has asked for it; the value is not included.";
+        + "The server keeps a secret part of the key of the data on the member's devices once a device has asked for it; the value is not included. "
+        + "An employment record about the member, with files such as copies of papers, may exist and is not included either; the employer shows it on request.";
 
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
@@ -190,6 +192,9 @@ public sealed class DataSubjectExportBuilder
             IReadOnlyList<DataSubjectExportQuickReply> quickReplies = await _reader.ListExportQuickRepliesAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "quick-replies.json", w => WriteQuickReplies(w, quickReplies), ct).ConfigureAwait(false);
 
+            IReadOnlyList<DataSubjectExportDealPipeline> pipelines = await _reader.ListExportDealPipelinesAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "deal-pipelines.json", w => WriteDealPipelines(w, pipelines), ct).ConfigureAwait(false);
+
             IReadOnlyList<DataSubjectExportAnsweredWait> waits = await _reader.ListExportAnsweredWaitsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "answered-waits.json", w => WriteAnsweredWaits(w, waits), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
@@ -253,6 +258,7 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "privacyAcknowledgements", acks.Count, null);
                     WriteSection(w, "sessions", sessions.Count, null);
                     WriteSection(w, "quickReplies", quickReplies.Count, null);
+                    WriteSection(w, "dealPipelines", pipelines.Count, null);
                     WriteSection(w, "answeredWaits", waits.Count, null);
                     WriteSection(w, "replyCounts", replyCounts.Count, null);
                     WriteSection(w, "announcements", announcements.Count, null);
@@ -452,15 +458,17 @@ public sealed class DataSubjectExportBuilder
         for (int i = 0; i < rows.Count; i++)
         {
             DataSubjectExportAuditEvent r = rows[i];
+            // Rows about a staff record keep what was done and when: record id, file id and kind belong to the employer.
+            bool staffRecord = r.TargetKind == (short)AuditTargetKind.StaffRecord;
             w.WriteStartObject();
             w.WriteString("id", r.Id);
             w.WriteNumber("action", r.Action);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteNumber("targetKind", r.TargetKind);
-            WriteNullableGuid(w, "targetId", r.TargetId);
+            WriteNullableGuid(w, "targetId", staffRecord ? null : r.TargetId);
             WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
             WriteNullableGuid(w, "targetMemberId", r.TargetMemberId);
-            w.WriteString("detailJson", r.DetailJson);
+            w.WriteString("detailJson", staffRecord ? null : r.DetailJson);
             EndRow(w);
         }
 
@@ -625,6 +633,24 @@ public sealed class DataSubjectExportBuilder
             w.WriteEndArray();
             w.WriteBoolean("sendImmediately", r.SendImmediately);
             w.WriteNumber("sortOrder", r.SortOrder);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            EndRow(w);
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteDealPipelines(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportDealPipeline> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportDealPipeline r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("pipelineId", r.Id);
+            w.WriteString("name", r.Name);
+            w.WriteBoolean("archived", r.Archived);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
             EndRow(w);

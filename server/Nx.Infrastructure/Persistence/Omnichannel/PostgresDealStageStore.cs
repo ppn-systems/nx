@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -39,9 +40,9 @@ public sealed class PostgresDealStageStore : IDealStageStore
         {
             await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
             IReadOnlyList<DealStageRecord> stages;
-            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, includeArchived ? DealStageSql.ListAll : DealStageSql.ListActive, organizationId.Value))
+            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, DealStageSql.ListDefault, organizationId.Value, includeArchived))
             {
-                stages = await ReadAsync(cmd, ct).ConfigureAwait(false);
+                stages = await DealSessionQueries.ReadStagesAsync(cmd, ct).ConfigureAwait(false);
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
@@ -50,9 +51,35 @@ public sealed class PostgresDealStageStore : IDealStageStore
     }
 
     /// <inheritdoc />
+    public async Task<DealStageSet> ListEveryAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+            Guid defaultId;
+            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, DealPipelineSql.GetDefaultId, organizationId.Value))
+            {
+                defaultId = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid id ? id : Guid.Empty;
+            }
+
+            IReadOnlyList<DealStageRecord> stages;
+            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, DealStageSql.ListEvery, organizationId.Value))
+            {
+                stages = await DealSessionQueries.ReadStagesAsync(cmd, ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new DealStageSet(defaultId, stages);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<DealStageUpsertResult> UpsertAsync(
         OrganizationId organizationId,
+        DealActor actor,
         Guid stageId,
+        Guid pipelineId,
         string name,
         uint colorArgb,
         DateTimeOffset now,
@@ -70,13 +97,31 @@ public sealed class PostgresDealStageStore : IDealStageStore
                 Guid id = stageId;
                 if (stageId == Guid.Empty)
                 {
-                    if (await CountActiveAsync(session, organizationId, ct).ConfigureAwait(false) >= DealRules.MaxActiveStages)
+                    Guid wanted = pipelineId;
+                    if (wanted == Guid.Empty)
+                    {
+                        using NpgsqlCommand find = DealSessionQueries.Command(session, DealPipelineSql.GetDefaultId, organizationId.Value);
+                        wanted = await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid found ? found : Guid.Empty;
+                    }
+
+                    if (await DealSessionQueries.ReadPipelineAsync(session, organizationId, wanted, actor, ct).ConfigureAwait(false) is not { Archived: false } pipeline)
+                    {
+                        return new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty);
+                    }
+
+                    if (!actor.MayChange(pipeline.OwnerMemberId))
+                    {
+                        return new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty);
+                    }
+
+                    if (await CountActiveAsync(session, organizationId, pipeline.StageKey, ct).ConfigureAwait(false) >= DealRules.MaxActiveStages)
                     {
                         return new DealStageUpsertResult(DealStageWriteStatus.LimitReached, Guid.Empty);
                     }
 
                     id = Guid.CreateVersion7();
                     using NpgsqlCommand insert = DealSessionQueries.Command(session, DealStageSql.Insert, organizationId.Value, id, name, (long)colorArgb, now);
+                    AddKey(insert, pipeline.StageKey);
                     _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
                 else
@@ -86,7 +131,17 @@ public sealed class PostgresDealStageStore : IDealStageStore
                         return new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty);
                     }
 
-                    if (current.Name == name && current.ColorArgb == colorArgb)
+                    if (!actor.MayChange(current.Owner))
+                    {
+                        return new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty);
+                    }
+
+                    if (current.PipelineArchived)
+                    {
+                        return new DealStageUpsertResult(DealStageWriteStatus.Invalid, Guid.Empty);
+                    }
+
+                    if (current.Stage.Name == name && current.Stage.ColorArgb == colorArgb)
                     {
                         await session.CommitAsync(ct).ConfigureAwait(false);
                         return new DealStageUpsertResult(DealStageWriteStatus.Ok, stageId);
@@ -110,6 +165,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
     /// <inheritdoc />
     public async Task<DealStageWriteStatus> SetArchivedAsync(
         OrganizationId organizationId,
+        DealActor actor,
         Guid stageId,
         bool archived,
         Guid moveToStageId,
@@ -129,13 +185,23 @@ public sealed class PostgresDealStageStore : IDealStageStore
                     return DealStageWriteStatus.NotFound;
                 }
 
-                if (current.Archived == archived)
+                if (!actor.MayChange(current.Owner))
+                {
+                    return DealStageWriteStatus.Forbidden;
+                }
+
+                if (current.PipelineArchived)
+                {
+                    return DealStageWriteStatus.Invalid;
+                }
+
+                if (current.Stage.Archived == archived)
                 {
                     await session.CommitAsync(ct).ConfigureAwait(false);
                     return DealStageWriteStatus.Ok;
                 }
 
-                long active = await CountActiveAsync(session, organizationId, ct).ConfigureAwait(false);
+                long active = await CountActiveAsync(session, organizationId, current.Key, ct).ConfigureAwait(false);
                 if (!archived && active >= DealRules.MaxActiveStages)
                 {
                     return DealStageWriteStatus.LimitReached;
@@ -148,7 +214,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
                         return DealStageWriteStatus.LastStage;
                     }
 
-                    DealStageWriteStatus moved = await MoveOpenDealsAsync(session, organizationId, stageId, moveToStageId, now, audit, ct).ConfigureAwait(false);
+                    DealStageWriteStatus moved = await MoveOpenDealsAsync(session, organizationId, actor, current, moveToStageId, now, audit, ct).ConfigureAwait(false);
                     if (moved != DealStageWriteStatus.Ok)
                     {
                         return moved;
@@ -174,6 +240,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
     /// <inheritdoc />
     public async Task<DealStageWriteStatus> ReorderAsync(
         OrganizationId organizationId,
+        DealActor actor,
         IReadOnlyList<Guid> stageIds,
         DateTimeOffset now,
         AuditLogEntry audit,
@@ -185,14 +252,33 @@ public sealed class PostgresDealStageStore : IDealStageStore
         OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            IReadOnlyList<DealStageRecord> active;
-            using (NpgsqlCommand list = DealSessionQueries.Command(session, DealStageSql.ListActive, organizationId.Value))
+            // The first step named says which pipeline is put in order.
+            if (stageIds.Count == 0
+                || await GetLockedAsync(session, organizationId, stageIds[0], ct).ConfigureAwait(false) is not { PipelineArchived: false } first)
             {
-                active = await ReadAsync(list, ct).ConfigureAwait(false);
+                return DealStageWriteStatus.Invalid;
             }
 
-            Guid[] current = [.. active.Select(static s => s.Id)];
-            if (stageIds.Count != current.Length || !stageIds.ToHashSet().SetEquals(current))
+            if (!actor.MayChange(first.Owner))
+            {
+                return DealStageWriteStatus.Forbidden;
+            }
+
+            List<Guid> current = [];
+            using (NpgsqlCommand list = DealSessionQueries.Command(session, DealStageSql.ListActiveIds, organizationId.Value))
+            {
+                AddKey(list, first.Key);
+                NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        current.Add(reader.GetGuid(0));
+                    }
+                }
+            }
+
+            if (stageIds.Count != current.Count || !stageIds.ToHashSet().SetEquals(current))
             {
                 return DealStageWriteStatus.Invalid;
             }
@@ -214,17 +300,29 @@ public sealed class PostgresDealStageStore : IDealStageStore
     private static async Task<DealStageWriteStatus> MoveOpenDealsAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
-        Guid stageId,
+        DealActor actor,
+        LockedStage from,
         Guid moveToStageId,
         DateTimeOffset now,
         AuditLogEntry audit,
         CancellationToken ct)
     {
+        Guid stageId = from.Stage.Id;
         using (NpgsqlCommand count = DealSessionQueries.Command(session, DealSql.CountOpenDealsOfStage, organizationId.Value, stageId))
         {
             if (await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is 0L)
             {
                 return DealStageWriteStatus.Ok;
+            }
+        }
+
+        // As for a single move: nobody moves a customer they do not see, and no deal stays behind on an archived step.
+        if (!actor.ManagesAll)
+        {
+            using NpgsqlCommand unseen = DealSessionQueries.Command(session, DealSql.HasUnseenOpenDealsOfStage, organizationId.Value, actor.MemberId, stageId);
+            if (await unseen.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+            {
+                return DealStageWriteStatus.Forbidden;
             }
         }
 
@@ -234,7 +332,8 @@ public sealed class PostgresDealStageStore : IDealStageStore
         }
 
         if (moveToStageId == stageId
-            || await GetLockedAsync(session, organizationId, moveToStageId, ct).ConfigureAwait(false) is not { Archived: false })
+            || await GetLockedAsync(session, organizationId, moveToStageId, ct).ConfigureAwait(false) is not { Stage.Archived: false } to
+            || to.Stage.PipelineId != from.Stage.PipelineId)
         {
             return DealStageWriteStatus.Invalid;
         }
@@ -265,54 +364,57 @@ public sealed class PostgresDealStageStore : IDealStageStore
         return DealStageWriteStatus.Ok;
     }
 
-    private static async Task<long> CountActiveAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
+    private static async Task<long> CountActiveAsync(OrganizationDbSession session, OrganizationId organizationId, Guid? key, CancellationToken ct)
     {
         using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealStageSql.CountActive, organizationId.Value);
+        AddKey(cmd, key);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
+    private static void AddKey(NpgsqlCommand cmd, Guid? key)
+        => _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = key is { } id ? id : DBNull.Value });
+
     // FOR NO KEY UPDATE: it makes a deal that is being put on the step wait, and not one whose foreign keys are only re-checked.
-    private static async Task<DealStageRecord?> GetLockedAsync(
+    private static async Task<LockedStage?> GetLockedAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         Guid stageId,
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealStageSql.GetLocked, organizationId.Value, stageId);
-        IReadOnlyList<DealStageRecord> rows = await ReadAsync(cmd, ct).ConfigureAwait(false);
-        return rows.Count == 0 ? null : rows[0];
-    }
-
-    private static async Task<IReadOnlyList<DealStageRecord>> ReadAsync(NpgsqlCommand cmd, CancellationToken ct)
-    {
-        List<DealStageRecord> rows = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                rows.Add(new DealStageRecord
-                {
-                    Id = reader.GetGuid(0),
-                    Name = reader.GetString(1),
-                    ColorArgb = (uint)reader.GetInt64(2),
-                    SortOrder = reader.GetInt32(3),
-                    Archived = reader.GetBoolean(4),
-                });
+                return null;
             }
-        }
 
-        return rows;
+            DealStageRecord stage = new()
+            {
+                Id = reader.GetGuid(0),
+                Name = reader.GetString(1),
+                ColorArgb = (uint)reader.GetInt64(2),
+                SortOrder = reader.GetInt32(3),
+                Archived = reader.GetBoolean(4),
+                PipelineId = reader.GetGuid(5),
+            };
+            return new LockedStage(
+                stage,
+                await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false) ?? Guid.Empty,
+                reader.GetBoolean(7),
+                await reader.ReadNullableGuidAsync(8, ct).ConfigureAwait(false));
+        }
     }
 
-    // Every write starts the same way: the lock of the steps, then the first ones if there are none.
+    // Every write starts the same way: the lock of the steps, then the first pipeline and steps if there are none.
     private async Task<OrganizationDbSession> OpenForWriteAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         try
         {
             await DealSessionQueries.LockStagesAsync(session, organizationId, ct).ConfigureAwait(false);
-            await DealSessionQueries.InsertDefaultStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+            await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
             return session;
         }
         catch
@@ -321,4 +423,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
             throw;
         }
     }
+
+    // Owner is Guid.Empty for a shared pipeline; Key is what the steps of the pipeline store.
+    private sealed record LockedStage(DealStageRecord Stage, Guid Owner, bool PipelineArchived, Guid? Key);
 }

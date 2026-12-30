@@ -51,4 +51,8 @@ public sealed partial class ListCustomers : PacketBase<ListCustomers>, IPacketSt
     /// <summary>Most rows wanted; at most 50 are returned, and <c>0</c> means 50.</summary>
     [SerializeOrder(7)]
     public int Limit { get; set; }
+
+    /// <summary>Only customers whose open deal stands in this pipeline; <see cref="Guid.Empty"/> = any.</summary>
+    [SerializeOrder(8)]
+    public Guid PipelineId { get; set; }
 }

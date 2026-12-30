@@ -26,6 +26,9 @@ public interface IDealRealtimeNotifier
         Guid addedBy,
         CancellationToken ct = default);
 
-    /// <summary>Sends the steps, archived ones included, to everyone who may read them.</summary>
-    Task PublishDealStagesChangedAsync(OrganizationId organizationId, IReadOnlyList<DealStageRecord> stages, CancellationToken ct = default);
+    /// <summary>
+    /// Sends the steps of every pipeline, archived ones included, to everyone who may read them; when one event cannot hold
+    /// them, it says only that they changed.
+    /// </summary>
+    Task PublishDealStagesChangedAsync(OrganizationId organizationId, DealStageSet stages, CancellationToken ct = default);
 }

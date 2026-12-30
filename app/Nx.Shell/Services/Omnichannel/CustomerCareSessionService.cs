@@ -62,7 +62,7 @@ internal sealed class CustomerCareSessionService(
 
     /// <inheritdoc />
     public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
-        => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, ct), ct);
+        => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, ct: ct), ct);
 
     /// <inheritdoc />
     public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
@@ -166,8 +166,8 @@ internal sealed class CustomerCareSessionService(
         }
 
         CustomerTotalsOutcome outcome = await SocketCallGuard.AnsweredAsync(
-            () => customers.GetCustomerTotalsAsync(mine, endOfDayUtc.ToUnixTimeMilliseconds(), ct),
-            static status => new CustomerTotalsOutcome(status, 0, 0, 0, 0, []),
+            () => customers.GetCustomerTotalsAsync(mine, endOfDayUtc.ToUnixTimeMilliseconds(), ct: ct),
+            static status => new CustomerTotalsOutcome(status, 0, 0, 0, 0, [], 0, 0, 0),
             ct).ConfigureAwait(false);
         return new CustomerTotals(
             outcome.Status,

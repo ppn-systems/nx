@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 
@@ -160,7 +161,8 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
             IReadOnlyList<PendingObjectRef> items = [.. _objects
                 .Where(kv => kv.Key.OrganizationId == organizationId
                     && kv.Value.Status == StorageObjectStatus.Pending
-                    && kv.Value.CreatedAt < createdBeforeUtc)
+                    && kv.Value.CreatedAt < createdBeforeUtc
+                    && kv.Value.Purpose != StorageObjectPurpose.StaffRecordFile)
                 .OrderBy(static kv => kv.Value.CreatedAt)
                 .Take(limit)
                 .Select(static kv => new PendingObjectRef(kv.Value.Id, kv.Value.ObjectKey))];
@@ -200,6 +202,7 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
                 if (_objects.TryGetValue((organizationId, id), out StorageObjectRecord? record)
                     && record.Status == StorageObjectStatus.Pending
                     && record.CreatedAt < createdBeforeUtc
+                    && record.Purpose != StorageObjectPurpose.StaffRecordFile
                     && _objects.Remove((organizationId, id)))
                 {
                     removed.Add(id);
@@ -262,6 +265,45 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
                         && o.ObjectKey == kv.Value.ObjectKey
                         && o.Id != kv.Value.Id
                         && o.Status != StorageObjectStatus.PendingDelete)))];
+            return Task.FromResult(items);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task QueueAbandonedStaffUploadsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            foreach (((OrganizationId OrganizationId, StorageObjectId ObjectId) key, StorageObjectRecord record) in _objects
+                .Where(kv => kv.Key.OrganizationId == organizationId
+                    && kv.Value.Status == StorageObjectStatus.Pending
+                    && kv.Value.Purpose == StorageObjectPurpose.StaffRecordFile
+                    && kv.Value.CreatedAt < createdBeforeUtc)
+                .Take(limit)
+                .ToArray())
+            {
+                _objects[key] = record with { Status = StorageObjectStatus.PendingDelete };
+                _deletionQueue[key] = (0, nowUtc);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PendingObjectRef>> ListAbandonedStaffDeletionsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<PendingObjectRef> items = [.. _objects
+                .Where(kv => kv.Key.OrganizationId == organizationId
+                    && kv.Value.Status == StorageObjectStatus.PendingDelete
+                    && kv.Value.Purpose == StorageObjectPurpose.StaffRecordFile
+                    && kv.Value.CommittedAt is null)
+                .Take(limit)
+                .Select(static kv => new PendingObjectRef(kv.Value.Id, kv.Value.ObjectKey))];
             return Task.FromResult(items);
         }
     }

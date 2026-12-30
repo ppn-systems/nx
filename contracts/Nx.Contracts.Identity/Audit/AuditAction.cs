@@ -232,4 +232,37 @@ public enum AuditAction : byte
 
     /// <summary>Customers were added from a file (the row carries the number added only).</summary>
     CustomersImported = 79,
+
+    /// <summary>A pipeline of deals was created, changed, archived, restored, made default or given to other members.</summary>
+    DealPipelinesChanged = 80,
+
+    /// <summary>A staff record was created.</summary>
+    StaffRecordCreated = 82,
+
+    /// <summary>A staff record was changed (the row names fields or the kind of row, never a value).</summary>
+    StaffRecordChanged = 83,
+
+    /// <summary>A protected value of a staff record was opened (the row says which, never the value).</summary>
+    StaffValueRevealed = 84,
+
+    /// <summary>A staff record was deleted.</summary>
+    StaffRecordDeleted = 85,
+
+    /// <summary>The retention term of staff records was set, changed or removed.</summary>
+    StaffRetentionChanged = 86,
+
+    /// <summary>A file was added to a staff record (the row names the file and its kind, never its name).</summary>
+    StaffFileAdded = 90,
+
+    /// <summary>A link to look at a file of a staff record was given.</summary>
+    StaffFileOpened = 91,
+
+    /// <summary>A link to save a file of a staff record was given.</summary>
+    StaffFileDownloaded = 92,
+
+    /// <summary>A file of a staff record was changed (the row names fields and kinds).</summary>
+    StaffFileChanged = 93,
+
+    /// <summary>A file of a staff record was deleted.</summary>
+    StaffFileDeleted = 94,
 }

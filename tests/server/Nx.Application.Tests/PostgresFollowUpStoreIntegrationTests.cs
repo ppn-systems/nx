@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
@@ -451,7 +452,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         // A live first message has opened a deal on each; the survivor keeps none, so that the source's one moves.
         await this.ExecAsync($"DELETE FROM omni_deal_step WHERE deal_id IN (SELECT id FROM omni_deal WHERE contact_id = '{survivor}'); DELETE FROM omni_deal WHERE contact_id = '{survivor}';").ConfigureAwait(true);
         PostgresDealStore deals = new(_runtime!);
-        Guid deal = (await deals.OpenAsync(tenant.Id, source, sourceConversation, new MemberId(member), this.Now).ConfigureAwait(true)).Deal!.Id;
+        Guid deal = (await deals.OpenAsync(tenant.Id, source, sourceConversation, Guid.Empty, new DealActor(member, ManagesAll: true, OwnsPipelines: true), this.Now).ConfigureAwait(true)).Deal!.Id;
         FollowUpRecord followUp = (await this.SetAsync(tenant, sourceConversation, member, this.Now.AddHours(1)).ConfigureAwait(true)).Open!;
 
         MergeContactsOutcome outcome = await _query!.MergeContactsAsync(tenant.Id, new MemberId(member), survivor, [source], this.Now).ConfigureAwait(true);
@@ -469,7 +470,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         Guid conversation = await this.SeedConversationAsync(tenant, "a").ConfigureAwait(true);
         Guid contact = await this.ContactOfAsync(conversation).ConfigureAwait(true);
         // With a deal the organization has steps; without one there is no lock of them to take.
-        _ = await new PostgresDealStore(_runtime!).OpenAsync(tenant.Id, contact, conversation, MemberId.NewVersion7(), this.Now).ConfigureAwait(true);
+        _ = await new PostgresDealStore(_runtime!).OpenAsync(tenant.Id, contact, conversation, Guid.Empty, new DealActor(Guid.CreateVersion7(), ManagesAll: true, OwnsPipelines: true), this.Now).ConfigureAwait(true);
 
         NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))

@@ -42,4 +42,16 @@ public sealed partial class GetCustomerTotalsReply : PacketBase<GetCustomerTotal
     /// <summary>One entry per step that holds an open deal.</summary>
     [SerializeOrder(5)]
     public CustomerStageTotalWire[] Stages { get; set; } = [];
+
+    /// <summary>Customers with a follow-up and no open deal; counted whichever pipeline was asked for.</summary>
+    [SerializeOrder(6)]
+    public int WithoutDeal { get; set; }
+
+    /// <summary>Deals won in the last 30 days.</summary>
+    [SerializeOrder(7)]
+    public int Won { get; set; }
+
+    /// <summary>Deals lost in the last 30 days, those closed by a merge left out.</summary>
+    [SerializeOrder(8)]
+    public int Lost { get; set; }
 }

@@ -15,10 +15,11 @@ namespace Nx.Web.Tests;
 /// <summary>A deal client that answers Ok and remembers who listens for changed steps.</summary>
 internal sealed class DealStagesFake
 {
-    public static readonly DealStageSnapshot New = new(Guid.CreateVersion7(), "Mới", 0xFF1E88E5, 0, false);
-    public static readonly DealStageSnapshot Advise = new(Guid.CreateVersion7(), "Tư vấn", 0xFF43A047, 1, false);
-    public static readonly DealStageSnapshot Quote = new(Guid.CreateVersion7(), "Báo giá", 0xFFFB8C00, 2, false);
-    public static readonly DealStageSnapshot Old = new(Guid.CreateVersion7(), "Hẹn thử", 0xFF8E24AA, 3, true);
+    public static readonly Guid PipelineId = Guid.CreateVersion7();
+    public static readonly DealStageSnapshot New = new(Guid.CreateVersion7(), "Mới", 0xFF1E88E5, 0, false, PipelineId);
+    public static readonly DealStageSnapshot Advise = new(Guid.CreateVersion7(), "Tư vấn", 0xFF43A047, 1, false, PipelineId);
+    public static readonly DealStageSnapshot Quote = new(Guid.CreateVersion7(), "Báo giá", 0xFFFB8C00, 2, false, PipelineId);
+    public static readonly DealStageSnapshot Old = new(Guid.CreateVersion7(), "Hẹn thử", 0xFF8E24AA, 3, true, PipelineId);
 
     public DealStagesFake(params DealStageSnapshot[] stages)
         : this(Substitute.For<IDealSocketClient>(), stages)

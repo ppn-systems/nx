@@ -149,6 +149,27 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AbandonedStaffUploads_AreQueuedAndListedForTheirOwnOrganizationOnly()
+    {
+        (OrganizationId organizationA, MemberId memberA) = await this.SeedOrganizationAsync("staff-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB) = await this.SeedOrganizationAsync("staff-b").ConfigureAwait(true);
+        Guid pendingA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 3, purpose: 8).ConfigureAwait(true);
+        Guid pendingB = await this.InsertAsync(organizationB, memberB, status: 1, ageHours: 4, purpose: 8).ConfigureAwait(true);
+        Guid queuedB = await this.InsertAsync(organizationB, memberB, status: 3, ageHours: 4, purpose: 8).ConfigureAwait(true);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        // As the owner of the tables, whom row-level security does not hold back: only the statements' own predicates do.
+        PostgresStorageObjectStore store = new(_adminDataSource!);
+        await store.QueueAbandonedStaffUploadsAsync(organizationA, now.AddHours(-1), now, 100).ConfigureAwait(true);
+        IReadOnlyList<PendingObjectRef> listed = await store.ListAbandonedStaffDeletionsAsync(organizationA, 100).ConfigureAwait(true);
+
+        Assert.Equal(pendingA, Assert.Single(listed).Id.Value);
+        Assert.Equal(3, await this.StatusAsync(pendingA).ConfigureAwait(true));
+        Assert.Equal(1, await this.StatusAsync(pendingB).ConfigureAwait(true));
+        Assert.Equal(queuedB, Assert.Single(await store.ListAbandonedStaffDeletionsAsync(organizationB, 100).ConfigureAwait(true)).Id.Value);
+    }
+
+    [Fact]
     public async Task ListOrganizationIds_ReturnsAllOrganizations()
     {
         (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
@@ -172,15 +193,25 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         return (organization, member);
     }
 
-    private async Task<Guid> InsertAsync(OrganizationId organization, MemberId member, short status, int ageHours)
+    private async Task<Guid> InsertAsync(OrganizationId organization, MemberId member, short status, int ageHours, short purpose = 4)
     {
         Guid id = Guid.CreateVersion7();
         await this.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at)
-            VALUES ('{organization.Value}', '{id}', '{member.Value}', 4, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, {status}, now() - interval '{ageHours} hours');
+            VALUES ('{organization.Value}', '{id}', '{member.Value}', {purpose}, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, {status}, now() - interval '{ageHours} hours');
             """).ConfigureAwait(false);
         return id;
+    }
+
+    private async Task<int> StatusAsync(Guid id)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new($"SELECT status::int FROM storage_object WHERE id = '{id}';", conn);
+            return (int)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+        }
     }
 
     private async Task<long> CountAsync(OrganizationId organization, Guid id)

@@ -64,6 +64,7 @@ jobs:
       FACEBOOK_VERIFY_TOKEN: ${{ secrets.FACEBOOK_VERIFY_TOKEN }}
       NX_PAGE_TOKEN_KEY: ${{ secrets.NX_PAGE_TOKEN_KEY }}
       NX_CHANNEL_PROXY_KEY: ${{ secrets.NX_CHANNEL_PROXY_KEY }}
+      NX_STAFF_RECORD_KEY: ${{ secrets.NX_STAFF_RECORD_KEY }}
       FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
@@ -114,6 +115,7 @@ jobs:
       NX_RESUME_MAX_CONCURRENT: ${{ vars.NX_RESUME_MAX_CONCURRENT }}
       NX_STORAGE_CEILING_GB: ${{ vars.NX_STORAGE_CEILING_GB }}
       NX_SERVER_COUNTRY: ${{ vars.NX_SERVER_COUNTRY }}
+      NX_STORAGE_ENCRYPTED_AT_REST: ${{ vars.NX_STORAGE_ENCRYPTED_AT_REST }}
       NX_OMNICHANNEL_CONNECTORS: ${{ vars.NX_OMNICHANNEL_CONNECTORS }}
       NX_BACKUP_S3_ENDPOINT: ${{ vars.NX_BACKUP_S3_ENDPOINT }}
       NX_BACKUP_S3_BUCKET: ${{ vars.NX_BACKUP_S3_BUCKET }}
@@ -219,6 +221,18 @@ jobs:
               echo "::error::NX_CHANNEL_PROXY_KEY is invalid"; bad=1
             elif [ "$NX_CHANNEL_PROXY_KEY" = "${NX_OMNI_SECRET_KEY:-}" ] || [ "$NX_CHANNEL_PROXY_KEY" = "${NX_PAGE_TOKEN_KEY:-}" ]; then
               echo "::error::NX_CHANNEL_PROXY_KEY must differ from NX_OMNI_SECRET_KEY and NX_PAGE_TOKEN_KEY"; bad=1
+            fi
+          fi
+          if [ -n "${NX_STAFF_RECORD_KEY:-}" ]; then
+            key_re='^[A-Za-z0-9+/]{43}=$'
+            if [[ $NX_STAFF_RECORD_KEY == *$'\n'* || $NX_STAFF_RECORD_KEY == *$'\r'* || ! $NX_STAFF_RECORD_KEY =~ $key_re ]]; then
+              echo "::error::NX_STAFF_RECORD_KEY is invalid"; bad=1
+            else
+              for other in NX_OMNI_SECRET_KEY NX_PAGE_TOKEN_KEY NX_CHANNEL_PROXY_KEY NX_STORAGE_TICKET_SECRET; do
+                if [ "$NX_STAFF_RECORD_KEY" = "${!other:-}" ]; then
+                  echo "::error::NX_STAFF_RECORD_KEY must differ from $other"; bad=1
+                fi
+              done
             fi
           fi
           exit "$bad"

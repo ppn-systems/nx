@@ -31,12 +31,48 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
     }
 
     /// <inheritdoc />
-    public Task<CustomerTotalsOutcome> GetCustomerTotalsAsync(bool mine, long endOfDayAtUnixMs, CancellationToken ct = default)
+    public Task<CustomerTotalsOutcome> GetCustomerTotalsAsync(bool mine, long endOfDayAtUnixMs, Guid pipelineId = default, CancellationToken ct = default)
         => _channel.RequestPooledAsync<GetCustomerTotals, GetCustomerTotalsReply, CustomerTotalsOutcome>(
-            req => PopulateTotals(req, mine, endOfDayAtUnixMs),
+            req => PopulateTotals(req, mine, endOfDayAtUnixMs, pipelineId),
             static reply => CopyTotals(reply),
             ct,
             RequestRetryMode.Idempotent);
+
+    /// <inheritdoc />
+    public Task<ClosedDealListOutcome> ListClosedDealsAsync(ClosedDealQuery query, ClosedDealPageKey? after, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return _channel.RequestPooledAsync<ListClosedDeals, ListClosedDealsReply, ClosedDealListOutcome>(
+            req => PopulateClosed(req, query, after),
+            static reply => CopyClosed(reply),
+            ct,
+            RequestRetryMode.Idempotent);
+    }
+
+    internal static void PopulateClosed(ListClosedDeals req, ClosedDealQuery query, ClosedDealPageKey? after)
+    {
+        req.Outcome = query.Outcome;
+        req.PipelineId = query.PipelineId;
+        req.Mine = query.Mine;
+        req.AfterDealId = after?.DealId ?? Guid.Empty;
+        req.AfterClosedAtUnixMs = after?.ClosedAtUnixMs ?? 0;
+        req.Limit = query.Limit;
+    }
+
+    internal static ClosedDealListOutcome CopyClosed(ListClosedDealsReply reply)
+    {
+        CustomerWire[] wires = reply.Customers ?? [];
+        CustomerSnapshot[] rows = new CustomerSnapshot[wires.Length];
+        for (int i = 0; i < wires.Length; i++)
+        {
+            rows[i] = Copy(wires[i]);
+        }
+
+        ClosedDealPageKey? next = reply.HasMore && rows.Length > 0 && rows[^1].Deal is { } last
+            ? new ClosedDealPageKey(last.DealId, last.ClosedAtUnixMs)
+            : null;
+        return new ClosedDealListOutcome(reply.Status, rows, next);
+    }
 
     // The request is pooled: every field is written, so nothing of an earlier one stays.
     internal static void PopulateList(ListCustomers req, CustomerListQuery query, CustomerPageKey? after)
@@ -49,10 +85,12 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
         req.AfterHasFollowUp = after?.HasFollowUp ?? false;
         req.AfterAtUnixMs = after?.AtUnixMs ?? 0;
         req.Limit = query.Limit;
+        req.PipelineId = query.PipelineId;
     }
 
-    internal static void PopulateTotals(GetCustomerTotals req, bool mine, long endOfDayAtUnixMs)
+    internal static void PopulateTotals(GetCustomerTotals req, bool mine, long endOfDayAtUnixMs, Guid pipelineId)
     {
+        req.PipelineId = pipelineId;
         req.Mine = mine;
         req.EndOfDayAtUnixMs = endOfDayAtUnixMs;
     }
@@ -78,7 +116,7 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
             stages[i] = new CustomerStageTotalSnapshot(wires[i].StageId, wires[i].OpenDeals, wires[i].Amount);
         }
 
-        return new CustomerTotalsOutcome(reply.Status, reply.All, reply.Overdue, reply.Today, reply.WithoutFollowUp, stages);
+        return new CustomerTotalsOutcome(reply.Status, reply.All, reply.Overdue, reply.Today, reply.WithoutFollowUp, stages, reply.WithoutDeal, reply.Won, reply.Lost);
     }
 
     private static CustomerSnapshot Copy(CustomerWire w)

@@ -244,13 +244,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Windows app + standalone installer: a zip, .msi and <Brand>-Install.exe that need no .NET.
+  # The Windows app + standalone installer, x64 and x86: zips, the x64 .msi and the x64 <Brand>-Install.exe, which needs no .NET.
   windows:
     name: Windows app (${{ matrix.brand }})
     needs: plan
     if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -271,81 +271,86 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
-      - name: Publish app, setup and pack
+      # Both editions: x64 (Native AOT) and x86 (CoreCLR). What is done with the files is in scripts that CI runs too
+      # (job windows-installer); only signing and the upload are written here.
+      - name: Publish and check
         shell: pwsh
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           BRAND: ${{ matrix.brand }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          foreach ($arch in 'x64', 'x86') {
+            ./scripts/publish-windows.ps1 -Arch $arch -Brand $env:BRAND -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/windows"
+          }
+
+      - name: Sign the apps and the installers
+        shell: pwsh
+        env:
           WINDOWS_PFX_B64: ${{ secrets.WINDOWS_PFX_B64 }}
           WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
-          $brandArgs = @()
-          $appName = 'Nx'
-          if (-not [string]::IsNullOrWhiteSpace($env:BRAND) -and $env:BRAND -ne 'nx') {
-            $propsPath = "brands/$($env:BRAND)/brand.props"
-            if (-not (Test-Path $propsPath)) { throw "Unknown brand '$($env:BRAND)' (missing $propsPath)" }
-            [xml]$propsXml = Get-Content $propsPath
-            $appName = $propsXml.Project.PropertyGroup.BrandAssemblyName
-            $brandArgs += "-p:Brand=$($env:BRAND)"
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
+            exit 0
           }
-          $app = "$env:RUNNER_TEMP/$appName"
-          $installOut = "$env:RUNNER_TEMP/$appName-Install"
-          dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION" @brandArgs
-          dotnet publish installer/Nx.Install/Nx.Install.csproj -c Release -r win-x64 -o $installOut -p:Version="$env:VERSION" @brandArgs
-          Remove-Item "$app/*" -Include *.pdb, *.xml
-
-          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
-            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
-              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-            if (-not $signtool) { throw "signtool.exe not found on runner" }
-            $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
-            try {
-              [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
-              & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com "$app/$appName.exe" "$installOut/$appName-Install.exe"
-            } finally {
-              Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
-            }
+          . ./scripts/windows-common.ps1
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found on runner" }
+          $name = Get-BrandName '${{ matrix.brand }}'
+          $targets = foreach ($arch in 'x64', 'x86') {
+            "$env:RUNNER_TEMP/windows/$arch/app/$name.exe"
+            "$env:RUNNER_TEMP/windows/$arch/setup/$name-Install.exe"
+          }
+          $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
+            & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com @targets
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
           }
 
-          Copy-Item "$installOut/$appName-Install.exe" "$app/$appName-Install.exe" -Force
-          Copy-Item "$installOut/$appName-Install.exe" "$env:RUNNER_TEMP/$appName-$env:VERSION-Install.exe" -Force
-
-          # What only the published program can show: a library that is missing, or a type that was trimmed away.
-          $run = Start-Process "$app/$appName.exe" -PassThru
-          if ($run.WaitForExit(15000)) { throw "$appName.exe ended by itself with code $($run.ExitCode)" }
-          $run.Refresh()
-          if ($run.MainWindowHandle -eq 0) { throw "$appName.exe shows no window" }
-          $run.Kill()
-          $run.WaitForExit()
-
-          $msiOut = "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.msi"
-          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -InstallerExe "$installOut/$appName-Install.exe" -OutputMsi "$msiOut"
-
-          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
-            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
-              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-            if ($signtool) {
-              $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
-              try {
-                [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
-                & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com "$msiOut"
-              } finally {
-                Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
-              }
-            }
+      - name: Pack
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BRAND: ${{ matrix.brand }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          foreach ($arch in 'x64', 'x86') {
+            ./scripts/pack-windows.ps1 -Arch $arch -Brand $env:BRAND -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/windows"
           }
 
-          Compress-Archive "$app/*" "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.zip"
+      - name: Sign the MSI
+        shell: pwsh
+        env:
+          WINDOWS_PFX_B64: ${{ secrets.WINDOWS_PFX_B64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
+            exit 0
+          }
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe not found on runner" }
+          $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
+            & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com "$env:RUNNER_TEMP/windows/files/*.msi"
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows-${{ matrix.brand }}
-          path: |
-            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.zip
-            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-Install.exe
-            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.msi
+          path: ${{ runner.temp }}/windows/files/*
           if-no-files-found: error
           retention-days: 1
 

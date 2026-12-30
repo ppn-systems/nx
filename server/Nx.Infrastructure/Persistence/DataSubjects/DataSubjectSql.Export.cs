@@ -43,7 +43,7 @@ internal static partial class DataSubjectSql
         SELECT s.id, s.purpose, s.original_file_name, s.content_type, s.size_bytes, s.created_at, s.committed_at
         FROM storage_object s
         WHERE s.organization_id = $1
-          AND s.purpose <> {StorageObjectPurposeDataExport}
+          AND s.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
           AND (s.uploader_id = $2
                OR s.id IN (SELECT m.attachment_object_id FROM message m
                            WHERE m.organization_id = $1 AND m.sender_id = $2 AND m.attachment_object_id IS NOT NULL))
@@ -68,6 +68,13 @@ internal static partial class DataSubjectSql
         SELECT id, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, created_at, updated_at
         FROM omni_quick_reply
         WHERE organization_id = $1 AND scope = {QuickReplyScopePersonal} AND owner_member_id = $2
+        ORDER BY created_at, id;
+        """;
+
+    internal const string ListExportDealPipelines = """
+        SELECT id, name, archived, created_at, updated_at
+        FROM omni_deal_pipeline
+        WHERE organization_id = $1 AND owner_member_id = $2
         ORDER BY created_at, id;
         """;
 

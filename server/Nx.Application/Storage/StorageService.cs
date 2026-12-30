@@ -23,6 +23,9 @@ namespace Nx.Application.Storage;
 /// </summary>
 public sealed class StorageService : IStorageService
 {
+    /// <summary>How long the check of a stored staff file may take.</summary>
+    public static readonly TimeSpan StaffFileCheckLimit = TimeSpan.FromSeconds(3);
+
     private readonly IStorageObjectStore _objectStore;
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
@@ -78,6 +81,12 @@ public sealed class StorageService : IStorageService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        // Staff files go up only through their own audited operation, which holds the member's rights to them.
+        if (command.Purpose == StorageObjectPurpose.StaffRecordFile)
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
+        }
 
         PreparedUpload prepared = await this.PrepareUploadAsync(context, command, ct).ConfigureAwait(false);
         if (prepared.Record is not { } record)
@@ -340,6 +349,7 @@ public sealed class StorageService : IStorageService
             .ConfigureAwait(false);
         if (pending is null
             || pending.Status != StorageObjectStatus.Pending
+            || pending.Purpose == StorageObjectPurpose.StaffRecordFile
             || pending.UploaderId != context.MemberId
             || _time.GetUtcNow() - pending.CreatedAt >= StorageDomainPolicy.PendingUploadRetention)
         {
@@ -444,6 +454,105 @@ public sealed class StorageService : IStorageService
             : new RequestObjectDownloadLinkOutcome { Status = OpStatus.Ok, Link = link };
     }
 
+    /// <inheritdoc />
+    public async Task<RequestObjectUploadLinkOutcome> RequestStaffFileUploadLinkAsync(
+        RequestContext context,
+        string contentType,
+        long sizeBytes,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new RequestObjectUploadLinkOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        RequestObjectUploadCommand command = new()
+        {
+            Purpose = StorageObjectPurpose.StaffRecordFile,
+            OriginalFileName = StorageDomainPolicy.StaffFileObjectName,
+            ContentType = contentType,
+            SizeBytes = sizeBytes,
+        };
+        return await this.IssueUploadLinkAsync(context, command, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> VerifyStaffFileUploadAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        StorageObjectRecord? pending = await _objectStore
+            .GetObjectAsync(context.OrganizationId, objectId, ct)
+            .ConfigureAwait(false);
+        if (pending is null
+            || pending.Status != StorageObjectStatus.Pending
+            || pending.Purpose != StorageObjectPurpose.StaffRecordFile
+            || pending.UploaderId != context.MemberId
+            || _time.GetUtcNow() - pending.CreatedAt >= StorageDomainPolicy.PendingUploadRetention)
+        {
+            return OpStatus.NotFound;
+        }
+
+        // No scan is filed that nobody looked at.
+        if (_inspector is null)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        // Shorter than the handler's limit, over the check and the deletion after a mismatch together: a silent store
+        // gets an answer, the object stays pending and the completion can be sent again.
+        using CancellationTokenSource limit = new(StaffFileCheckLimit, _time);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
+        try
+        {
+            return await this.VerifyStoredObjectAsync(context, pending, linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return OpStatus.Unavailable;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RequestObjectDownloadLinkOutcome> IssueStaffFileLinkAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return new RequestObjectDownloadLinkOutcome { Status = callerStatus };
+        }
+
+        StorageObjectRecord? record = await _objectStore
+            .GetObjectAsync(context.OrganizationId, objectId, ct)
+            .ConfigureAwait(false);
+        if (record is null || record.Status != StorageObjectStatus.Committed || record.Purpose != StorageObjectPurpose.StaffRecordFile)
+        {
+            return new RequestObjectDownloadLinkOutcome { Status = OpStatus.NotFound };
+        }
+
+        StorageLink? link = _links is null
+            ? null
+            : await _links.IssueAsync(this.DownloadTicket(context, record), ct).ConfigureAwait(false);
+
+        return link is null
+            ? new RequestObjectDownloadLinkOutcome { Status = OpStatus.Unavailable }
+            : new RequestObjectDownloadLinkOutcome { Status = OpStatus.Ok, Link = link };
+    }
+
     private StoragePresignTicket DownloadTicket(RequestContext context, StorageObjectRecord record)
         => new()
         {
@@ -481,7 +590,9 @@ public sealed class StorageService : IStorageService
             .GetObjectAsync(context.OrganizationId, objectId, ct)
             .ConfigureAwait(false);
 
-        if (record is null || record.Status != StorageObjectStatus.Committed || record.Purpose == StorageObjectPurpose.DataExport)
+        // A staff file is handed out by its own operations alone, to its uploader too.
+        if (record is null || record.Status != StorageObjectStatus.Committed
+            || record.Purpose is StorageObjectPurpose.DataExport or StorageObjectPurpose.StaffRecordFile)
         {
             return (OpStatus.NotFound, null);
         }

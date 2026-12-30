@@ -3,6 +3,8 @@
 
 using System;
 using System.IO;
+using System.Linq;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 
@@ -18,6 +20,11 @@ public static class StorageDomainPolicy
 
     /// <summary>Maximum allowed attachment size in chat rooms (50 MB).</summary>
     public const long MaxChatAttachmentBytes = 50L * 1024 * 1024;
+
+    /// <summary>
+    /// What the object of a staff file is called: the real name is personal data and lives with the file, not here.
+    /// </summary>
+    public const string StaffFileObjectName = "staff-record-file";
 
     /// <summary>Maximum character length of a stored display file name.</summary>
     public const int MaxFileNameLength = 200;
@@ -55,6 +62,21 @@ public static class StorageDomainPolicy
     {
         fileName = string.Empty;
         contentType = string.Empty;
+
+        // A staff file is never renamed or retyped: a type that is missing or not listed is refused, not replaced.
+        if (purpose == StorageObjectPurpose.StaffRecordFile)
+        {
+            if (sizeBytes <= 0 || sizeBytes > StaffFileLimits.MaxBytes
+                || !TryNormalizeContentType(rawContentType, out string staffType)
+                || !StaffFileLimits.ContentTypes.Contains(staffType))
+            {
+                return false;
+            }
+
+            fileName = StaffFileObjectName;
+            contentType = staffType;
+            return true;
+        }
 
         long maxBytes = purpose is StorageObjectPurpose.ChatAttachment
             ? MaxChatAttachmentBytes
@@ -202,6 +224,7 @@ public static class StorageDomainPolicy
             StorageObjectPurpose.OmniMedia => "omni-media",
             StorageObjectPurpose.DataExport => "data-exports",
             StorageObjectPurpose.OrganizationLogo => "organization-logos",
+            StorageObjectPurpose.StaffRecordFile => "staff-records",
             _ => "objects",
         };
 

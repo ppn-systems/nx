@@ -37,6 +37,9 @@ public enum InstallFailure
 
     /// <summary>The earlier version could not be put back whole; the detail is the folder of its copy.</summary>
     NotRestored = 9,
+
+    /// <summary>A 32-bit installer outside a protected folder, with none installed to elevate in its place.</summary>
+    NeedsMsi = 10,
 }
 
 /// <summary>An operation that ended without doing what was asked.</summary>

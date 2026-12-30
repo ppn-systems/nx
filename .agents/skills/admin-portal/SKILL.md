@@ -14,13 +14,13 @@ description: >-
 
 ## Owner decisions for the portal (D12, complete)
 
-- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies, agent availability (who can receive customers), customer-care and sales figures, the steps of a deal, administration of chat rooms, storage use, the organization's profile with announcements, and the CRM: customers in care with their deals and tasks (amended 2026-12-29). It never shows a message or a conversation's content, and shows a contact only in the CRM.
+- It is a Blazor WebAssembly static site for organization administration only: accounts, roles and permissions, device sessions, audit log, channel-account setup, customer tags, shared quick replies, agent availability (who can receive customers), customer-care and sales figures, the steps of a deal, administration of chat rooms, storage use, the organization's profile with announcements, and the CRM: customers in care with their deals and tasks (amended 2026-12-29). It also keeps staff records, seen only by whom the owner grants it (amended 2026-12-30). It never shows a message or a conversation's content, and shows a contact only in the CRM.
 - It talks to `Nx.Host` only through `socket/Nx.Socket` over `wss://`.
 - Server key trust: when `Server:PublicKeyHex` is configured it is used and takes precedence. When it is absent, the user confirms the key through the same TOFU flow as the Avalonia app: warning, probe with `AllowTofu = true` and `PersistTofuKey = false` through `ServerProbeClient`, the same fingerprint format, user confirmation, then pinned with `AllowTofu = false`.
 - A confirmed key is kept in browser storage keyed by server. A later change of that key is a hard mismatch error, never a new prompt, unless the user explicitly forgets the server.
 - It never hosts chat or inbox screens, adds no HTTP endpoint to any server process, and stores no password or message text in browser storage.
 - The user may type any `wss://` server domain. The address goes through the shared `ServerEndpointNormalizer`. The CSP allows `connect-src 'self' wss:` in production, with `ws://localhost:*` only in development. The session vault and the trusted key are keyed per server.
-- The portal moves the organization's logo, and no other file, directly to and from the one storage address configured at its deployment (amended 2026-12-30).
+- The portal moves the organization's logo and the files of staff records, and no other file, never one of a conversation or a customer, directly to and from the one storage address configured at its deployment (amended 2026-12-30).
 
 ## Rules that follow from them
 

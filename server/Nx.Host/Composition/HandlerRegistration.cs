@@ -90,6 +90,16 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new AnnouncementHandlers(announcementService, registry));
         }
 
+        if (services.StaffRecords is { } staffRecordService)
+        {
+            _ = builder.MapHandlers(() => new StaffRecordHandlers(staffRecordService, registry));
+        }
+
+        if (services.StaffFiles is { } staffFileService)
+        {
+            _ = builder.MapHandlers(() => new StaffFileHandlers(staffFileService, registry));
+        }
+
         if (services.MemberAdmin is { } memberAdminService)
         {
             _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));

@@ -5,6 +5,7 @@ namespace Nx.Contracts.Identity;
 
 /// <summary>
 /// Wire opcodes for the Nx identity and device-session module (<c>0x1000–0x13FF</c>).
+/// Staff records use <c>0x1080–0x10BF</c>; <c>0x10C0–0x10CF</c> is kept for their files and <c>0x10D0–0x10DF</c> for their reminders.
 /// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class IdentityOpCode
@@ -184,6 +185,114 @@ public static class IdentityOpCode
 
     /// <summary>Request withdrawing an announcement (replies with <c>MutationResult</c>).</summary>
     public const ushort WithdrawAnnouncement = 0x106C;
+
+    /// <summary>Request listing staff records.</summary>
+    public const ushort ListStaffRecords = 0x1080;
+
+    /// <summary>Server reply carrying one page of staff records.</summary>
+    public const ushort ListStaffRecordsReply = 0x1081;
+
+    /// <summary>Request reading one staff record.</summary>
+    public const ushort GetStaffRecord = 0x1082;
+
+    /// <summary>Server reply carrying one staff record.</summary>
+    public const ushort GetStaffRecordReply = 0x1083;
+
+    /// <summary>Request creating a staff record (replies with <c>MutationResult</c>).</summary>
+    public const ushort CreateStaffRecord = 0x1084;
+
+    /// <summary>Request saving the personal section.</summary>
+    public const ushort SaveStaffPersonal = 0x1086;
+
+    /// <summary>Request saving the papers section.</summary>
+    public const ushort SaveStaffPapers = 0x1088;
+
+    /// <summary>Request saving the work section.</summary>
+    public const ushort SaveStaffWork = 0x108A;
+
+    /// <summary>Request saving the pay and insurance section.</summary>
+    public const ushort SaveStaffPayInsurance = 0x108C;
+
+    /// <summary>Request saving the leaving section.</summary>
+    public const ushort SaveStaffLeaving = 0x108E;
+
+    /// <summary>Request linking or unlinking an account.</summary>
+    public const ushort SetStaffRecordAccount = 0x1090;
+
+    /// <summary>Request adding or correcting a contract or annex.</summary>
+    public const ushort SaveStaffContract = 0x1092;
+
+    /// <summary>Request adding or correcting a pay row.</summary>
+    public const ushort SaveStaffPay = 0x1094;
+
+    /// <summary>Request adding or correcting an event.</summary>
+    public const ushort SaveStaffEventEntry = 0x1096;
+
+    /// <summary>Request adding or correcting the figures of a year.</summary>
+    public const ushort SaveStaffYear = 0x1098;
+
+    /// <summary>Request deleting a repeated row.</summary>
+    public const ushort DeleteStaffRow = 0x109A;
+
+    /// <summary>Request opening one protected value.</summary>
+    public const ushort RevealStaffValue = 0x109C;
+
+    /// <summary>Server reply carrying the opened value.</summary>
+    public const ushort RevealStaffValueReply = 0x109D;
+
+    /// <summary>Request deleting a staff record.</summary>
+    public const ushort DeleteStaffRecord = 0x109E;
+
+    /// <summary>Request reading the retention term.</summary>
+    public const ushort GetStaffRetention = 0x10A0;
+
+    /// <summary>Server reply carrying the retention term.</summary>
+    public const ushort GetStaffRetentionReply = 0x10A1;
+
+    /// <summary>Request setting the retention term (replies with <c>MutationResult</c>).</summary>
+    public const ushort SetStaffRetention = 0x10A2;
+
+    /// <summary>Request naming the records of accounts.</summary>
+    public const ushort FindStaffRecordsByAccount = 0x10A4;
+
+    /// <summary>Reply with the accounts that have a record.</summary>
+    public const ushort FindStaffRecordsByAccountReply = 0x10A5;
+
+    /// <summary>Request listing the files of a staff record.</summary>
+    public const ushort ListStaffFiles = 0x10C0;
+
+    /// <summary>Server reply carrying the files.</summary>
+    public const ushort ListStaffFilesReply = 0x10C1;
+
+    /// <summary>Request for an upload link for a file of a staff record.</summary>
+    public const ushort RequestStaffFileUpload = 0x10C2;
+
+    /// <summary>Server reply carrying the upload link.</summary>
+    public const ushort RequestStaffFileUploadReply = 0x10C3;
+
+    /// <summary>Request turning an uploaded object into a file.</summary>
+    public const ushort CompleteStaffFileUpload = 0x10C4;
+
+    /// <summary>Server reply naming the file.</summary>
+    public const ushort CompleteStaffFileUploadReply = 0x10C5;
+
+    /// <summary>Request for a link to look at a file.</summary>
+    public const ushort OpenStaffFile = 0x10C6;
+
+    /// <summary>Server reply carrying that link.</summary>
+    public const ushort OpenStaffFileReply = 0x10C7;
+
+    /// <summary>Request for a link to save a file.</summary>
+    public const ushort DownloadStaffFile = 0x10C8;
+
+    /// <summary>Server reply carrying that link.</summary>
+    public const ushort DownloadStaffFileReply = 0x10C9;
+
+    /// <summary>Request changing the name, kind and link of a file.</summary>
+    public const ushort ChangeStaffFile = 0x10CA;
+
+    /// <summary>Request deleting a file.</summary>
+    public const ushort DeleteStaffFile = 0x10CC;
 
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;

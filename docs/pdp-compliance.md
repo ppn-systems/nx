@@ -85,6 +85,24 @@ The server keeps, beside a contact's name and phone, what a member records about
 - **Export** (`compliance.export` with `omnichannel.conversation.assign`): the customers of the search and filters set, at most 10,000, saved by the browser as a CSV file with **full phone numbers**, name, channels, step, tags, person in charge, times bought, last purchase, last message and date added; no amount. The confirmation says the file holds personal data. Before the first number leaves the server an audit entry records who, when, how many and which kinds of filter, never a name, a number or the search text. The server keeps no copy. The saved file is in the member's hands and outside Nx's access control, erasure and retention.
 - Neither file, nor a line or a row of one, is written to browser storage or a log; leaving the page, locking, signing out or losing the right drops it and stops the work.
 
+## Staff records
+
+A record about an employee that the organization keeps beside the account, or without one: personal details, emergency contact, identity paper, work, pay and insurance, leaving, contracts, pay history, training, discipline, accidents, occupational disease, and days off and overtime by year. It holds what the labour management book of Article 3(2) of Decree 145/2020 asks for; the organization is the controller.
+
+- **Access:** three permission nodes, `staff.record.read`, `.manage` and `.reveal`, that no system role but Owner has and only an owner can grant. Deleting a record and setting the retention term also take an administrator's rank.
+- **Protected values:** the ID or passport number, tax code, bank account number and every salary are encrypted with `NX_STAFF_RECORD_KEY` and shown one at a time, each opening written to the audit log first. The proof of an opening goes when the audit log's retention removes it. The key lies on the same server as the data: it protects a database dump, not a host that has been taken over.
+- **Files:** copies of papers kept with a record (contract, both sides of the ID card, degree, CV, decision, health certificate, other). The ID number is encrypted by Nx in the database; **its picture is not encrypted by Nx**, and neither is any other file. Cloudflare R2 encrypts what it stores by itself; the self-host store of this repository does not at all. So Nx takes staff files only where the operator stated that the store encrypts (`NX_STORAGE_ENCRYPTED_AT_REST`), and it does not check that statement. Whoever holds the key of the storage can read the scans. Nx checks the declared type and size, not the content, and scans for no virus.
+- **Who sees a file:** `read` shows that a file is there, its kind, type, size and date; its name and who added it only with `manage` or `reveal`, and the two ID card kinds have no name. Adding, changing and deleting take `manage`; opening and downloading take `reveal`, for every kind. The audit log shows that a link was given, not how often it was used in its five minutes; "opened" is what the client said it wanted, and whoever can open can also save.
+- **Removing a file:** deleting a file or its record queues the object, which leaves the store at the next purge pass, not at once, after a legal hold ends, and **never while `NX_RETENTION_PURGE_ENABLED=false`**. Deleting a file is refused under a legal hold. Deleting a contract row or an event keeps its files and only unties them. Nothing is deleted by term. An upload that was never filed is removed about an hour later, under a legal hold too. A database restored to before a deletion shows files whose objects are gone, and a versioned bucket keeps a deleted scan until its own term ends. Removing a whole organization is manual work, which includes the objects under its key prefix.
+- **Sensitive data:** accidents and occupational disease are health data, and so are health certificates and the papers kept about accidents and occupational disease.
+- **Logs and audit:** ids, field names and dates only; no name, number or text.
+- **Retention:** a term in months after leaving, per organization, not set by default. Nx proposes no number and deletes nothing by itself; a person deletes a record once the term is over, or one made by mistake. A legal hold stops deletion and the emptying of values. A record deleted here comes back with an older backup.
+- **Erasure:** erasing the account cuts the link and keeps the record, so an erased account may leave an employment record behind, which without a term stays without limit. Once a leaving date is set, phone and emergency contact are emptied at erasure. Tax code and bank account number stay, encrypted. Files stay with the record; only once a leaving date is set do the CVs go, each written to the audit log as deleted on behalf of whoever asked for the erasure. A leaving date entered after the erasure removes no CV.
+- **Export:** the member's export holds nothing of the record or its files, neither for the person on the record nor for whoever uploaded them; its manifest says they may exist and the employer shows them on request. Audit entries about staff records appear with action and time only.
+- **Passwords:** an administrator who set an account's first password can still know it when the owner grants that account these nodes. Grant them only to an account whose holder has set their own password.
+
+For counsel to confirm: whether the ID card, degree and health certificate of a former employee may be kept after their account is erased; whether the tax code and bank account number of a former employee may be kept after their account is erased, and how long the legal minimum of a record must be kept.
+
 ## Export of one customer's data
 
 A member with `compliance.export` asks for it from the customer's details in the app and, like a member export, downloads it on the portal's data-requests page (the requester only). It is refused for an erased contact and allowed under a legal hold. A contact merged into another is exported as that one, with everything merged into it.
@@ -92,6 +110,10 @@ A member with `compliance.export` asks for it from the customer's details in the
 It holds the contact's fields (birthday, e-mail address and gender included) and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. A recalled message is marked and keeps the text the server still holds, as in the member export. Left out: group conversations and channel account secrets.
 
 A deal or a follow-up of a customer with no conversation, such as one added by hand, is exported like the others, with no channel and an empty conversation, and erasure scrubs its note and need with the rest.
+
+## Pipelines of deals
+
+A member may keep pipelines of their own, and a shared one may list who uses it. The name is chosen by its maker. A member's export holds the names of the pipelines they own (`deal-pipelines.json`). Erasing a member removes them from every list of users and turns their own pipelines into shared ones for nobody but managers, so that no customer is lost. The name is kept, and may hold personal data its maker typed into it. No pipeline, step or customer name is put in a log, push or audit payload.
 
 ## Residual data, for counsel to confirm
 
@@ -136,7 +158,7 @@ The customer-care figures of the portal (permission `omnichannel.report.read`: o
 
 ## Sensitive data
 
-Chat can contain health, biometric, children's, location, financial, political or religious data, and Nx cannot classify content. The whole platform therefore runs at sensitive-data grade: encryption at rest, audited access, minimal staff access.
+Chat can contain health, biometric, children's, location, financial, political or religious data, and Nx cannot classify content. The platform is therefore meant to run at sensitive-data grade: encryption at rest, audited access, minimal staff access. Encryption at rest of stored files is the object store's and the operator's: Nx does not encrypt them itself, and the self-host store of this repository writes in clear.
 
 ## Launch checklist (product and counsel)
 

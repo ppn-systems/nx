@@ -21,6 +21,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly Lock _gate = new();
     private readonly InMemoryIdentityStore? _identity;
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply)> _quickReplies = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportDealPipeline Pipeline)> _dealPipelines = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncement Row)> _announcements = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPollVote Row)> _pollVotes = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPoll Row)> _createdPolls = [];
@@ -592,7 +593,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    public Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, Func<Guid, Guid, AuditLogEntry> staffFileDeleted, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -783,6 +784,37 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     public Task<IReadOnlyList<DataSubjectExportAnnouncementReceipt>> ListExportAnnouncementReceiptsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<DataSubjectExportAnnouncementReceipt>>(
             [.. _announcementReceipts.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+
+    public void SeedDealPipeline(OrganizationId organizationId, MemberId memberId, DataSubjectExportDealPipeline pipeline)
+    {
+        ArgumentNullException.ThrowIfNull(pipeline);
+        lock (_gate)
+        {
+            _dealPipelines.Add((organizationId, memberId.Value, pipeline));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportDealPipeline>> ListExportDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportDealPipeline>>(
+                [.. _dealPipelines.Where(p => p.Organization == organizationId && p.Member == memberId.Value).Select(static p => p.Pipeline)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ReleaseMemberDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("dealPipelines");
+            _ = _dealPipelines.RemoveAll(p => p.Organization == organizationId && p.Member == memberId.Value);
+        }
+
+        return Task.CompletedTask;
+    }
 
     public void SeedQuickReply(OrganizationId organizationId, MemberId memberId, DataSubjectExportQuickReply reply)
     {

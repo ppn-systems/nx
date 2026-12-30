@@ -42,7 +42,10 @@ public sealed class ManifestReleaseCatalog : IReleaseCatalog
             throw new InvalidOperationException(error);
         }
 
-        ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, RuntimeInformation.OSArchitecture, installer: false);
+        ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(
+            manifest,
+            ReleaseDecision.EditionArchitecture(RuntimeInformation.ProcessArchitecture, RuntimeInformation.OSArchitecture),
+            installer: false);
         if (artifact is null)
         {
             return [];

@@ -27,6 +27,7 @@ CATALOG=(
   "secret|FACEBOOK_VERIFY_TOKEN|optional"
   "secret|NX_PAGE_TOKEN_KEY|optional"
   "secret|NX_CHANNEL_PROXY_KEY|optional"
+  "secret|NX_STAFF_RECORD_KEY|optional"
   "secret|FCM_SERVICE_ACCOUNT_JSON_B64|optional"
   "secret|APNS_AUTH_KEY_P8_B64|optional"
   "secret|WNS_CLIENT_SECRET|optional"
@@ -76,6 +77,7 @@ CATALOG=(
   "variable|NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER|optional"
   "variable|NX_RESUME_MAX_CONCURRENT|optional"
   "variable|NX_STORAGE_CEILING_GB|optional"
+  "variable|NX_STORAGE_ENCRYPTED_AT_REST|optional"
   # Backup (db-backup): required on production, enforced by deploy/backup/check-config.sh; all-or-nothing on staging.
   "secret|NX_BACKUP_AGE_RECIPIENT|optional"
   "secret|NX_BACKUP_S3_ACCESS_KEY|optional"

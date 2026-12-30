@@ -10,6 +10,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -83,7 +84,20 @@ public sealed class DataSubjectErasureRunner
             }
 
             DataSubjectMemberScrub scrub = await _erasure
-                .ScrubMemberAsync(organization, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
+                .ScrubMemberAsync(
+                    organization,
+                    member,
+                    _timeProvider.GetUtcNow(),
+                    (byte)SessionRevokeReason.MemberErased,
+                    (recordId, fileId) => AuditLogEntry.Create(
+                        organization,
+                        current.RequestedBy,
+                        AuditAction.StaffFileDeleted,
+                        _timeProvider.GetUtcNow(),
+                        detailJson: AuditDetail.StaffFile(fileId, StaffFileKind.Cv),
+                        targetKind: AuditTargetKind.StaffRecord,
+                        targetId: recordId),
+                    ct)
                 .ConfigureAwait(false);
             if (scrub.Refused)
             {
@@ -123,6 +137,8 @@ public sealed class DataSubjectErasureRunner
                 removedReplies = await _erasure.DeleteMemberQuickRepliesBatchAsync(organization, member, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
             }
             while (removedReplies >= BatchSize);
+
+            await _erasure.ReleaseMemberDealPipelinesAsync(organization, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
 
             int removedAssignments;
             do

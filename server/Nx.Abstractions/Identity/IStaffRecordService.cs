@@ -1,0 +1,47 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Identity;
+
+/// <summary>Staff records of the caller's organization, open only to whom the owner grants them.</summary>
+public interface IStaffRecordService
+{
+    /// <summary>Lists one page.</summary>
+    Task<StaffListOutcome> ListAsync(RequestContext context, StaffListQuery query, CancellationToken ct = default);
+
+    /// <summary>Reads one record without its protected values.</summary>
+    Task<StaffRecordOutcome> GetAsync(RequestContext context, Guid recordId, CancellationToken ct = default);
+
+    /// <summary>Creates a record under a client-made id; a second time does nothing.</summary>
+    Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, CancellationToken ct = default);
+
+    /// <summary>Names the records of the accounts of the caller's organization among <paramref name="accountMemberIds"/>.</summary>
+    Task<(OpStatus Status, IReadOnlyList<StaffAccountLink> Records)> FindByAccountsAsync(
+        RequestContext context,
+        Guid[] accountMemberIds,
+        CancellationToken ct = default);
+
+    /// <summary>Applies one write to a record read at <paramref name="version"/>.</summary>
+    Task<OpStatus> WriteAsync(RequestContext context, Guid recordId, long version, StaffWriteCommand command, CancellationToken ct = default);
+
+    /// <summary>Opens one protected value and records that it did.</summary>
+    Task<StaffRevealOutcome> RevealAsync(RequestContext context, Guid recordId, StaffProtectedField field, CancellationToken ct = default);
+
+    /// <summary>Deletes a record whose term is over or that was made by mistake.</summary>
+    Task<OpStatus> DeleteAsync(RequestContext context, Guid recordId, long version, CancellationToken ct = default);
+
+    /// <summary>Reads the retention term.</summary>
+    Task<(OpStatus Status, int Months)> GetRetentionAsync(RequestContext context, CancellationToken ct = default);
+
+    /// <summary>Sets or unsets the retention term.</summary>
+    Task<OpStatus> SetRetentionAsync(RequestContext context, int months, CancellationToken ct = default);
+}

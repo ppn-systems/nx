@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -28,6 +29,25 @@ public sealed record CustomerListRequest(
     Guid AfterContactId,
     bool AfterHasFollowUp,
     long AfterAtUnixMs,
+    int Limit)
+{
+    /// <summary>Gets the pipeline the open deal must stand in; empty = any.</summary>
+    public Guid PipelineId { get; init; }
+}
+
+/// <summary>A page of closed deals as a client asks for it; checked by the service.</summary>
+/// <param name="Outcome">Won or lost.</param>
+/// <param name="PipelineId">Only deals of this pipeline; empty = any.</param>
+/// <param name="Mine">Only the caller's own.</param>
+/// <param name="AfterDealId">Deal of the last row of the previous page; empty = the first page.</param>
+/// <param name="AfterClosedAtUnixMs">When that deal was closed.</param>
+/// <param name="Limit">Most rows wanted.</param>
+public sealed record ClosedDealListRequest(
+    DealOutcome Outcome,
+    Guid PipelineId,
+    bool Mine,
+    Guid AfterDealId,
+    long AfterClosedAtUnixMs,
     int Limit);
 
 /// <summary>Outcome of a page read.</summary>
@@ -47,5 +67,8 @@ public interface ICustomerListService
     Task<CustomerListResult> ListAsync(RequestContext context, CustomerListRequest request, CancellationToken ct = default);
 
     /// <summary>Reads the totals over the customers the caller may see.</summary>
-    Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, CancellationToken ct = default);
+    Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, Guid pipelineId, CancellationToken ct = default);
+
+    /// <summary>Reads a page of the deals closed lately, of customers the caller may see.</summary>
+    Task<CustomerListResult> ListClosedAsync(RequestContext context, ClosedDealListRequest request, CancellationToken ct = default);
 }

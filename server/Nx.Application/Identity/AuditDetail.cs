@@ -1,10 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
@@ -47,6 +50,123 @@ internal static class AuditDetail
             w.WriteStartObject();
             w.WriteNumber("count", count);
             WriteStrings(w, "filters", filterKinds);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The names of the changed fields of a staff record, never their values.</summary>
+    public static string StaffFieldsChanged(IReadOnlyList<string> fields)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            WriteStrings(w, "fields", fields);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The kind of staff-record row and what happened to it.</summary>
+    public static string StaffRowChanged(string row, string change)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("row", row);
+            w.WriteString("change", change);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Which protected value was opened, never the value.</summary>
+    public static string StaffValueRevealed(string field)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("value", field);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>
+    /// The leaving date of a deleted record (<c>yyyymmdd</c>, <c>0</c> for none), the term applied and how many files of
+    /// each kind went with it.
+    /// </summary>
+    public static string StaffRecordDeleted(int leavingDate, int termMonths, IReadOnlyList<StaffFileKind> files)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("leavingDate", leavingDate);
+            w.WriteNumber("termMonths", termMonths);
+            foreach (IGrouping<StaffFileKind, StaffFileKind> kind in files.GroupBy(k => k).OrderBy(g => g.Key))
+            {
+                w.WriteNumber("files" + kind.Key, kind.Count());
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>A file of a staff record that was added, opened, downloaded or deleted: its id and kind, never its name.</summary>
+    public static string StaffFile(Guid fileId, StaffFileKind kind)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("fileId", fileId);
+            w.WriteNumber("fileKind", (byte)kind);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>A changed file: the names of the changed fields, and the kind before and after.</summary>
+    public static string StaffFileChanged(Guid fileId, IReadOnlyList<string> fields, StaffFileKind before, StaffFileKind after)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("fileId", fileId);
+            WriteStrings(w, "fields", fields);
+            w.WriteStartObject("before");
+            w.WriteNumber("fileKind", (byte)before);
+            w.WriteEndObject();
+            w.WriteStartObject("after");
+            w.WriteNumber("fileKind", (byte)after);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Old and new retention term of staff records in months; <c>0</c> is not set.</summary>
+    public static string StaffRetentionChanged(int beforeMonths, int afterMonths)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("before", beforeMonths);
+            w.WriteNumber("after", afterMonths);
             w.WriteEndObject();
         }
 

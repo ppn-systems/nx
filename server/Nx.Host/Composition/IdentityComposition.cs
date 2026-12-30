@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -20,6 +21,7 @@ using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
 
@@ -39,6 +41,84 @@ internal static class IdentityComposition
     {
         ArgumentNullException.ThrowIfNull(realtime);
         return new OrganizationUnitService(store, realtime, realtime, time, logger, rooms);
+    }
+
+    private static readonly Action<ILogger, Exception?> s_staffRecordKeyUnusable = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(3422, "StaffRecordKeyUnusable"),
+        "NX_STAFF_RECORD_KEY is set but is not the base64 of exactly 32 bytes, or repeats another key: protected values of staff records are unavailable.");
+
+    private static readonly Action<ILogger, Exception?> s_staffRecordKeyMissing = LoggerMessage.Define(
+        LogLevel.Information,
+        new EventId(3423, "StaffRecordKeyMissing"),
+        "NX_STAFF_RECORD_KEY is not set: protected values of staff records are unavailable.");
+
+    /// <summary>
+    /// Builds the protector of staff record values. Returns <see langword="null"/> when the key is absent, malformed or the
+    /// same as one of <paramref name="otherKeys"/>, and logs that once, without the value.
+    /// </summary>
+    internal static IStaffValueProtector? CreateStaffValueProtector(string? base64Key, IReadOnlyList<string?> otherKeys, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(otherKeys);
+        ArgumentNullException.ThrowIfNull(logger);
+        if (string.IsNullOrWhiteSpace(base64Key))
+        {
+            s_staffRecordKeyMissing(logger, null);
+            return null;
+        }
+
+        if (!otherKeys.Any(other => string.Equals(other?.Trim(), base64Key.Trim(), StringComparison.Ordinal))
+            && ChaChaStaffValueProtector.TryCreate(base64Key, out ChaChaStaffValueProtector? protector))
+        {
+            return protector;
+        }
+
+        s_staffRecordKeyUnusable(logger, null);
+        return null;
+    }
+
+    private static readonly Action<ILogger, Exception?> s_storageEncryptionUnreadable = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2243, "StorageEncryptedAtRestUnreadable"),
+        "NX_STORAGE_ENCRYPTED_AT_REST is neither true, 1, false, 0 nor empty, and counts as no: staff files are not taken in.");
+
+    /// <summary>
+    /// Whether the operator stated that the object store encrypts what it keeps: <c>true</c> or <c>1</c>, whatever the case
+    /// and the surrounding spaces. Anything else is no; a word that is not a no either is warned about once, by name only.
+    /// </summary>
+    internal static bool ResolveStorageEncryptedAtRest(string? value, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        string word = value?.Trim() ?? string.Empty;
+        if (word.Equals("true", StringComparison.OrdinalIgnoreCase) || word == "1")
+        {
+            return true;
+        }
+
+        if (word.Length > 0 && word != "0" && !word.Equals("false", StringComparison.OrdinalIgnoreCase))
+        {
+            s_storageEncryptionUnreadable(logger, null);
+        }
+
+        return false;
+    }
+
+    /// <summary>Creates the staff file service over PostgreSQL and the storage service.</summary>
+    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStorageService storage, bool storeEncrypts)
+        => new StaffFileService(new PostgresStaffFileStore(dataSource), storage, storeEncrypts, TimeProvider.System);
+
+    /// <summary>Creates the staff record service over PostgreSQL.</summary>
+    internal static IStaffRecordService CreateStaffRecordService(
+        NpgsqlDataSource dataSource,
+        IStaffValueProtector? protector,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+        return new StaffRecordService(
+            new PostgresStaffRecordStore(dataSource),
+            protector,
+            TimeProvider.System,
+            loggerFactory.CreateLogger<StaffRecordService>());
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>

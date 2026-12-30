@@ -136,6 +136,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Compliance = new ComplianceSocketClient(this);
         this.Units = new OrganizationUnitSocketClient(this);
         this.Settings = new OrganizationSettingsSocketClient(this);
+        this.StaffRecords = new StaffRecordSocketClient(this);
         this.Announcements = new AnnouncementSocketClient(this);
         this.ChannelAccounts = new ChannelAccountSocketClient(this);
         this.Conversations = new ConversationSocketClient(this);
@@ -193,6 +194,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IOrganizationSettingsSocketClient Settings { get; }
+
+    /// <inheritdoc />
+    public IStaffRecordSocketClient StaffRecords { get; }
 
     /// <inheritdoc />
     public IAnnouncementSocketClient Announcements { get; }

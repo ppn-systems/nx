@@ -8,7 +8,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.Deals.C2S;
 
 /// <summary>
-/// Lists the steps of the deals of the organization.
+/// Lists the steps of the default pipeline.
 /// </summary>
 [Packet]
 [GenerateFormatter]

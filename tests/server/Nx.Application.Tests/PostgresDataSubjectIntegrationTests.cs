@@ -351,7 +351,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
         string[] names = [.. zip.Entries.Select(static e => e.FullName).Order(StringComparer.Ordinal)];
         Assert.Equal(
-            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "board-items.json", "conversation-labels.json", "friend-requests.json", "manifest.json", "memberships.json", "messages-0001.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reactions.json", "reply-counts.json", "sessions.json"],
+            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "board-items.json", "conversation-labels.json", "deal-pipelines.json", "friend-requests.json", "manifest.json", "memberships.json", "messages-0001.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reactions.json", "reply-counts.json", "sessions.json"],
             names);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
@@ -534,7 +534,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         Assert.Empty(await ds.Exports.ListExportMessagesAsync(organizationB, memberA, DateTimeOffset.MinValue, Guid.Empty, 100).ConfigureAwait(true));
         Assert.Empty(await ds.Exports.ListExportAttachmentsAsync(organizationB, memberA).ConfigureAwait(true));
         Assert.Empty(await ds.Exports.ListExportSessionsAsync(organizationB, memberA).ConfigureAwait(true));
-        Assert.Empty((await ds.Erasure.ScrubMemberAsync(organizationB, memberA, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions);
+        Assert.Empty((await ds.Erasure.ScrubMemberAsync(organizationB, memberA, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions);
         Assert.Equal(0, await ds.Erasure.DeleteMemberRelationsBatchAsync(organizationB, memberA, 100).ConfigureAwait(true));
         Assert.Equal(0, await ds.Erasure.QueueMemberProfileObjectsAsync(organizationB, memberA, s_now).ConfigureAwait(true));
 
@@ -747,8 +747,8 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("ds-revoke").ConfigureAwait(true);
         _ = await this.SeedMemberDataAsync(organization, member).ConfigureAwait(true);
 
-        IReadOnlyList<DeviceSessionId> first = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions;
-        IReadOnlyList<DeviceSessionId> second = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased).ConfigureAwait(true)).RevokedSessions;
+        IReadOnlyList<DeviceSessionId> first = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions;
+        IReadOnlyList<DeviceSessionId> second = (await store.DataSubjects.Erasure.ScrubMemberAsync(organization, member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted).ConfigureAwait(true)).RevokedSessions;
 
         _ = Assert.Single(first);
         Assert.Empty(second);

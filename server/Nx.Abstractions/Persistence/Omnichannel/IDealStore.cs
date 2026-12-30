@@ -32,18 +32,21 @@ public interface IDealStore
     Task<IReadOnlyList<DealRecord>> ListForContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 
     /// <summary>
-    /// Opens a deal at the first step for a contact that is neither merged nor erased, on the channel account of
+    /// Opens a deal at the first step of <paramref name="pipelineId"/>, the default one when empty, for a contact that is
+    /// neither merged nor erased, on the channel account of
     /// <paramref name="conversationId"/>, which must be a direct conversation of that contact. An empty one names the contact
     /// alone: the account is that of its newest direct conversation, none for a contact without a conversation, and a group
     /// is <see cref="DealWriteStatus.NotFound"/>.
     /// </summary>
-    Task<DealWriteResult> OpenAsync(OrganizationId organizationId, Guid contactId, Guid conversationId, MemberId by, DateTimeOffset now, CancellationToken ct = default);
+    Task<DealWriteResult> OpenAsync(OrganizationId organizationId, Guid contactId, Guid conversationId, Guid pipelineId, DealActor actor, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>Changes need and amount of an open deal of a contact that is not erased.</summary>
     Task<DealWriteResult> UpdateAsync(OrganizationId organizationId, Guid dealId, long version, string need, long? amount, DateTimeOffset now, CancellationToken ct = default);
 
-    /// <summary>Moves an open deal to another active step, with a step row.</summary>
-    Task<DealWriteResult> MoveAsync(OrganizationId organizationId, Guid dealId, long version, Guid stageId, MemberId by, DateTimeOffset now, CancellationToken ct = default);
+    /// <summary>
+    /// Moves an open deal to another active step, with a step row. A step of another pipeline needs one the actor may use.
+    /// </summary>
+    Task<DealWriteResult> MoveAsync(OrganizationId organizationId, Guid dealId, long version, Guid stageId, DealActor actor, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>Closes an open deal. Won needs an amount; a <see langword="null"/> amount of a lost deal keeps the entered one.</summary>
     Task<DealWriteResult> CloseAsync(
@@ -58,7 +61,8 @@ public interface IDealStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Reopens a closed deal while the contact has no open one. A deal whose step was archived returns to the first active step.
+    /// Reopens a closed deal while the contact has no open one, on the first step of the pipeline it was closed in, or of the
+    /// default pipeline when that one is archived.
     /// </summary>
     Task<DealWriteResult> ReopenAsync(OrganizationId organizationId, Guid dealId, long version, MemberId by, DateTimeOffset now, CancellationToken ct = default);
 }

@@ -55,7 +55,16 @@ public static class SystemRoleCatalog
                 Priority = 255,
                 AuthorityTier = PermissionLevel.OWNER,
                 IsSystem = true,
-                Permissions = [Permissions.WildcardAll, Permissions.ComplianceErase, Permissions.OmnichannelFriendRequestSend, Permissions.ChatRoomAdminister],
+                Permissions =
+                [
+                    Permissions.WildcardAll,
+                    Permissions.ComplianceErase,
+                    Permissions.OmnichannelFriendRequestSend,
+                    Permissions.ChatRoomAdminister,
+                    Permissions.StaffRecordRead,
+                    Permissions.StaffRecordManage,
+                    Permissions.StaffRecordReveal,
+                ],
                 CreatedAt = createdAtUtc,
             },
             new OrganizationRoleDefinition
@@ -148,6 +157,7 @@ public static class SystemRoleCatalog
                     Permissions.OrganizationMemberRead,
                     Permissions.OmnichannelConversationRead,
                     Permissions.OmnichannelConversationHandle,
+                    Permissions.OmnichannelPipelineOwn,
                     Permissions.OmnichannelNoteWrite,
                 ],
                 CreatedAt = createdAtUtc,
