@@ -55,6 +55,7 @@ public sealed class EgressProxyHandlers
                 reply.Status = state.Status;
                 reply.Proxies = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Proxies) : [];
                 reply.CanStoreCredentials = state.CanStoreCredentials;
+                reply.ServerCountry = state.Status == OpStatus.Ok ? state.ServerCountry : string.Empty;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

@@ -9,7 +9,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Omnichannel.Deals.C2S;
 
 /// <summary>
-/// Opens a deal for a contact at the first step.
+/// Opens a deal for a contact at the first step of a pipeline.
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -29,4 +29,8 @@ public sealed partial class OpenDeal : PacketBase<OpenDeal>, IPacketStaticOpcode
     /// </summary>
     [SerializeOrder(1)]
     public Guid ConversationId { get; set; }
+
+    /// <summary>Pipeline the deal begins in; <see cref="Guid.Empty"/> = the default one.</summary>
+    [SerializeOrder(2)]
+    public Guid PipelineId { get; set; }
 }

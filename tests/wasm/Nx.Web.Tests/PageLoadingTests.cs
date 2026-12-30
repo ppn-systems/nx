@@ -27,6 +27,7 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Components;
 using Nx.Web.Pages;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
@@ -543,6 +544,8 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
+        _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time));
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);

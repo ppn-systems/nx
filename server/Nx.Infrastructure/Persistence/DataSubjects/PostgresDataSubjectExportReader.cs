@@ -221,6 +221,25 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportDealPipeline>> ListExportDealPipelinesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportDealPipelines,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportDealPipeline(
+                r.GetGuid(0),
+                r.GetString(1),
+                r.GetBoolean(2),
+                r.GetFieldValue<DateTimeOffset>(3),
+                r.GetFieldValue<DateTimeOffset>(4)),
+            ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportAnnouncement>> ListExportAnnouncementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => DataSubjectRows.ReadRowsAsync(
             _dataSource,

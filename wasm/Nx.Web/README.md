@@ -70,6 +70,12 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval
 
 The repository policy keeps `ws://localhost:*` for development only; `deploy-admin.yml` deletes that token so production sends `connect-src 'self' wss:`. The user may type any `wss://` server (owner decision 2026-12-20); `ADMIN_WEBSOCKET_URL` is only the default server and is optional (like `ADMIN_SERVER_PUBLIC_KEY`): when unset the portal opens the choose-server screen on first visit and remembers the choice in the browser. Production should still set both.
 
+**The one storage address.** `wwwroot/js/transfer.js` is the one exception to "no `HttpClient`" and to "do not relax the CSP": it sends
+and reads the organization's logo, and no other file, directly to and from the origin in `Storage:Origin`. When the GitHub Variable
+`ADMIN_STORAGE_ORIGIN` is set, `deploy-admin.yml` writes it there and production sends exactly `connect-src 'self' wss: <origin>`;
+otherwise `connect-src 'self' wss:` and the portal sends nothing. A link is a credential that lasts 5 minutes: our code writes it
+nowhere, but the browser may print its own line about a failed request.
+
 So: no `<style>`, no `style="…"` attribute (not even from Razor), no inline script or event-handler attribute, no remote
 stylesheet, font, image or script. A state is a CSS class from a fixed set; a dynamic value is a CSS custom property set through
 the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs` enforces this.
@@ -143,8 +149,8 @@ Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area
 2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers. Put
    at most two buttons in a table row; the rest go in an `ActionMenu`.
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).
-4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP.
-5. No new HTTP endpoint and no `HttpClient`: talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.
+4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP (see "The one storage address").
+5. No new HTTP endpoint and no `HttpClient` (`transfer.js` above is the only other way out): talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.
 6. A dialog has `role="dialog"` or `alertdialog`, `aria-modal="true"`, a Cancel or Close button marked `data-dialog-cancel` and `aria-busy` on its busy button (`DialogBehaviorTests`; a dialog that submits nothing is named there with its reason).
 7. Keep element ids and `act-*` classes that `e2e/smoke.mjs` uses, and run `dotnet test tests/wasm/Nx.Web.Tests` (the file-based guards check CSP, assets, localization parity and tokens).
 

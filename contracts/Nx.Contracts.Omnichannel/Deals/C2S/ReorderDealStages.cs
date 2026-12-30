@@ -11,7 +11,7 @@ using Nx.Contracts.Common.Wire;
 namespace Nx.Contracts.Omnichannel.Deals.C2S;
 
 /// <summary>
-/// Sets the order of the active steps. Replies with <c>MutationResult</c>.
+/// Sets the order of the active steps of one pipeline. Replies with <c>MutationResult</c>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -24,7 +24,7 @@ public sealed partial class ReorderDealStages : PacketBase<ReorderDealStages>, I
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.ReorderDealStages;
 
-    /// <summary>Every active step, in the new order.</summary>
+    /// <summary>Every active step of one pipeline, in the new order.</summary>
     [SerializeOrder(0)]
     public Guid[] StageIds { get; set; } = [];
 

@@ -47,6 +47,14 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
+    public void OnlyZaloExpectsSignInsFromOneCountry()
+    {
+        Assert.Equal("VN", ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).HomeCountry);
+        Assert.Equal(string.Empty, ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).HomeCountry);
+        Assert.Equal(string.Empty, ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).HomeCountry);
+    }
+
+    [Fact]
     public void Zalo_Attachments_AreFiveRulesWithCaptionOnImages()
     {
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Attachments;

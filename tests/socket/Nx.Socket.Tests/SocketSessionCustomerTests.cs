@@ -41,14 +41,42 @@ public sealed class SocketSessionCustomerTests
     }
 
     [Fact]
+    public void ClosedDeals_Populate_AndAreCopiedWithTheNextPage()
+    {
+        Guid pipeline = Guid.CreateVersion7();
+        Guid after = Guid.CreateVersion7();
+        using ListClosedDeals req = new();
+        CustomerSocketClient.PopulateClosed(req, new ClosedDealQuery(DealOutcome.Lost, pipeline, Mine: true, Limit: 7), new ClosedDealPageKey(after, 11));
+        using ListClosedDeals copy = ListClosedDeals.Deserialize(req.Serialize());
+
+        Assert.Equal(
+            (DealOutcome.Lost, pipeline, true, after, 11L, 7),
+            (copy.Outcome, copy.PipelineId, copy.Mine, copy.AfterDealId, copy.AfterClosedAtUnixMs, copy.Limit));
+
+        Guid deal = Guid.CreateVersion7();
+        using ListClosedDealsReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            Customers = [new CustomerWire { ContactId = Guid.CreateVersion7(), Deal = new DealWire { DealId = deal, ClosedAtUnixMs = 9 } }],
+            HasMore = true,
+        };
+        using ListClosedDealsReply roundTripped = ListClosedDealsReply.Deserialize(reply.Serialize());
+
+        ClosedDealListOutcome outcome = CustomerSocketClient.CopyClosed(roundTripped);
+
+        Assert.Equal((OpStatus.Ok, 1, new ClosedDealPageKey(deal, 9)), (outcome.Status, outcome.Customers.Count, outcome.Next));
+    }
+
+    [Fact]
     public void Totals_Populate_RoundTrips()
     {
         using GetCustomerTotals req = new();
-        CustomerSocketClient.PopulateTotals(req, mine: true, 1_800_000_000_123);
+        Guid pipeline = Guid.CreateVersion7();
+        CustomerSocketClient.PopulateTotals(req, mine: true, 1_800_000_000_123, pipeline);
 
         using GetCustomerTotals copy = GetCustomerTotals.Deserialize(req.Serialize());
 
-        Assert.Equal((true, 1_800_000_000_123L), (copy.Mine, copy.EndOfDayAtUnixMs));
+        Assert.Equal((true, 1_800_000_000_123L, pipeline), (copy.Mine, copy.EndOfDayAtUnixMs, copy.PipelineId));
     }
 
     [Fact]

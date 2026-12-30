@@ -139,6 +139,9 @@ public sealed record DataSubjectExportQuickReply(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
+/// <summary>One pipeline of deals the member made for themselves.</summary>
+public sealed record DataSubjectExportDealPipeline(Guid Id, string Name, bool Archived, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
 /// <summary>One announcement the member wrote.</summary>
 public sealed record DataSubjectExportAnnouncement(
     Guid Id,

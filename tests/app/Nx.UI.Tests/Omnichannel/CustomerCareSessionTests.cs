@@ -175,7 +175,7 @@ public sealed class CustomerCareSessionTests
             Assert.Equal(
                 OpStatus.Forbidden,
                 (await care.SetTaskAsync(ChannelSessionFixture.RoomA, new CustomerTaskDraft(FollowUpKind.Call, string.Empty, DateTimeOffset.UnixEpoch, Guid.Empty)).ConfigureAwait(true)).Status);
-            _ = await f.Socket.Deals.DidNotReceive().OpenDealAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Deals.DidNotReceive().OpenDealAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await f.Socket.FollowUps.DidNotReceive().SetFollowUpAsync(Arg.Any<Guid>(), Arg.Any<FollowUpDraft>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             if (!read)
             {
@@ -220,8 +220,8 @@ public sealed class CustomerCareSessionTests
         ChannelSessionFixture f = Create();
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.Customers.GetCustomerTotalsAsync(true, Due, Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(new CustomerTotalsOutcome(OpStatus.Ok, 9, 2, 3, 4, [new(s_stage, 5, 1000)])));
+            _ = f.Socket.Customers.GetCustomerTotalsAsync(true, Due, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new CustomerTotalsOutcome(OpStatus.Ok, 9, 2, 3, 4, [new(s_stage, 5, 1000)], 0, 0, 0)));
 
             CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(true, DateTimeOffset.FromUnixTimeMilliseconds(Due)).ConfigureAwait(true);
 

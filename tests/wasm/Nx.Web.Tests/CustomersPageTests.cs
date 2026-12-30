@@ -104,7 +104,7 @@ public sealed class CustomersPageTests : CrmHarness
         long endOfDay = new DateTimeOffset(2026, 3, 11, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds() - 1;
         _ = await this.Data.Customers.Received().ListCustomersAsync(
             new CustomerListQuery(endOfDay, CustomerListFilter.Overdue, Advise.StageId, true), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await this.Data.Customers.Received().GetCustomerTotalsAsync(true, endOfDay, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this.Data.Customers.Received().GetCustomerTotalsAsync(true, endOfDay, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("true", (await page.ByIdAsync("crm-filter-Overdue").ConfigureAwait(true)).Attribute("aria-pressed"));
         Assert.All(this.Navigation.Visited, static v => Assert.DoesNotContain("Kh", v, StringComparison.Ordinal));
     }

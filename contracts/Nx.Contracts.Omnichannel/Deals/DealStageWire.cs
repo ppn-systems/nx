@@ -7,7 +7,7 @@ using Nalix.Abstractions.Serialization;
 namespace Nx.Contracts.Omnichannel.Deals;
 
 /// <summary>
-/// One step of the deals of an organization.
+/// One step of a pipeline of deals.
 /// </summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
@@ -35,4 +35,8 @@ public sealed partial class DealStageWire
     /// <summary>Whether the step is archived.</summary>
     [SerializeOrder(4)]
     public bool IsArchived { get; set; }
+
+    /// <summary>Pipeline the step belongs to.</summary>
+    [SerializeOrder(5)]
+    public Guid PipelineId { get; set; }
 }

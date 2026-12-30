@@ -14,7 +14,60 @@ public sealed record DealStageSnapshot(
     string Name,
     uint ColorArgb,
     int SortOrder,
-    bool IsArchived);
+    bool IsArchived,
+    Guid PipelineId);
+
+/// <summary>Immutable copy of one pipeline of deals.</summary>
+/// <param name="PipelineId">Pipeline identifier.</param>
+/// <param name="Name">Pipeline name.</param>
+/// <param name="SortOrder">Display order.</param>
+/// <param name="IsArchived">Whether it is archived.</param>
+/// <param name="OwnerMemberId">Member it belongs to; empty = a shared one.</param>
+/// <param name="ForEverybody">Whether every member may use a shared one.</param>
+/// <param name="MemberIds">Who else may use it; empty when the caller may not change it.</param>
+/// <param name="IsDefault">Whether deals the system opens start here.</param>
+/// <param name="CanUse">Whether the caller may put a customer into it.</param>
+/// <param name="CanChange">Whether the caller may change it and its steps.</param>
+/// <param name="Stages">Its steps in display order, archived ones last.</param>
+public sealed record DealPipelineSnapshot(
+    Guid PipelineId,
+    string Name,
+    int SortOrder,
+    bool IsArchived,
+    Guid OwnerMemberId,
+    bool ForEverybody,
+    IReadOnlyList<Guid> MemberIds,
+    bool IsDefault,
+    bool CanUse,
+    bool CanChange,
+    IReadOnlyList<DealStageSnapshot> Stages);
+
+/// <summary>What a pipeline is to be.</summary>
+/// <param name="PipelineId">Pipeline to change; empty creates.</param>
+/// <param name="Name">Pipeline name.</param>
+/// <param name="Personal">On creation: the caller's own instead of a shared one.</param>
+/// <param name="ForEverybody">Whether every member may use a shared one.</param>
+/// <param name="MemberIds">Who may use a shared one that is not for everybody.</param>
+public sealed record DealPipelineDraft(
+    Guid PipelineId,
+    string Name,
+    bool Personal,
+    bool ForEverybody,
+    IReadOnlyList<Guid> MemberIds);
+
+/// <summary>Client outcome of <c>ListDealPipelines</c>.</summary>
+public sealed record ListDealPipelinesOutcome(OpStatus Status, IReadOnlyList<DealPipelineSnapshot> Pipelines)
+{
+    /// <summary>Gets a value indicating whether the call succeeded.</summary>
+    public bool IsOk => this.Status == OpStatus.Ok;
+}
+
+/// <summary>Client outcome of <c>UpsertDealPipeline</c>.</summary>
+public sealed record UpsertDealPipelineOutcome(OpStatus Status, Guid PipelineId)
+{
+    /// <summary>Gets a value indicating whether the call succeeded.</summary>
+    public bool IsOk => this.Status == OpStatus.Ok;
+}
 
 /// <summary>Immutable copy of one deal.</summary>
 /// <param name="DealId">Deal identifier.</param>

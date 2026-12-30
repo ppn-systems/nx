@@ -188,8 +188,8 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
             (Guid contact, Guid conversation) = await this.CustomerWithoutDealAsync($"t{round}").ConfigureAwait(true);
 
             DealWriteResult[] results = await Task.WhenAll(
-                Task.Run(() => this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now)),
-                Task.Run(() => this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now))).ConfigureAwait(true);
+                Task.Run(() => this.Deals.OpenAsync(_organization, contact, conversation, Guid.Empty, Actor(), s_now)),
+                Task.Run(() => this.Deals.OpenAsync(_organization, contact, conversation, Guid.Empty, Actor(), s_now))).ConfigureAwait(true);
 
             DealWriteResult won = Assert.Single(results, static r => r.Status == DealWriteStatus.Ok);
             DealWriteResult lost = Assert.Single(results, static r => r.Status == DealWriteStatus.OpenDealExists);
@@ -206,10 +206,10 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult group = await this.ReceiveAsync("g-1", kind: ChannelConversationKind.Group).ConfigureAwait(true);
         Guid groupContact = await this.ContactOfAsync(group).ConfigureAwait(true);
 
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_organization, contact, foreign, s_agent, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_organization, groupContact, group.ConversationId, s_agent, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_other, contact, conversation, s_agent, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.Ok, (await this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_organization, contact, foreign, Guid.Empty, Actor(), s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_organization, groupContact, group.ConversationId, Guid.Empty, Actor(), s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.OpenAsync(_other, contact, conversation, Guid.Empty, Actor(), s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.Ok, (await this.Deals.OpenAsync(_organization, contact, conversation, Guid.Empty, Actor(), s_now).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -224,15 +224,15 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         Assert.Equal((DealWriteStatus.Stale, "Học IELTS"), (stale.Status, stale.Deal!.Need));
         Assert.Equal(2L, (await this.Deals.UpdateAsync(_organization, deal.Id, 2, "Học IELTS", 5_000_000, s_now).ConfigureAwait(true)).Deal!.Version);
 
-        DealWriteResult moved = await this.Deals.MoveAsync(_organization, deal.Id, 2, stages[1].Id, s_agent, s_now).ConfigureAwait(true);
+        DealWriteResult moved = await this.Deals.MoveAsync(_organization, deal.Id, 2, stages[1].Id, Actor(), s_now).ConfigureAwait(true);
         Assert.Equal((stages[1].Id, 3L), (moved.Deal!.StageId, moved.Deal.Version));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal_step WHERE deal_id = '{deal.Id}' AND stage_id = '{stages[1].Id}' AND member_id = '{s_agent.Value}'").ConfigureAwait(true));
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_organization, deal.Id, 3, Guid.CreateVersion7(), s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_organization, deal.Id, 3, Guid.CreateVersion7(), Actor(), s_now).ConfigureAwait(true)).Status);
 
         DealWriteResult closed = await this.Deals.CloseAsync(_organization, deal.Id, 3, DealOutcome.Lost, null, DealLostReason.Price, s_agent, s_now).ConfigureAwait(true);
         Assert.Equal((DealOutcome.Lost, DealLostReason.Price, 5_000_000L, s_agent.Value), (closed.Deal!.Outcome, closed.Deal.LostReason, closed.Deal.Amount!.Value, closed.Deal.ClosedBy!.Value));
         Assert.Equal(DealWriteStatus.Refused, (await this.Deals.UpdateAsync(_organization, deal.Id, 4, "x", null, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.Refused, (await this.Deals.MoveAsync(_organization, deal.Id, 4, stages[0].Id, s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.Refused, (await this.Deals.MoveAsync(_organization, deal.Id, 4, stages[0].Id, Actor(), s_now).ConfigureAwait(true)).Status);
         Assert.Equal(DealWriteStatus.Refused, (await this.Deals.CloseAsync(_organization, deal.Id, 4, DealOutcome.Won, 1, DealLostReason.None, s_agent, s_now).ConfigureAwait(true)).Status);
 
         // A new message of the customer neither reopens it nor opens another.
@@ -240,7 +240,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.DealCountAsync().ConfigureAwait(true));
 
         DealWriteResult reopened = await this.Deals.ReopenAsync(_organization, deal.Id, 4, s_agent, s_now).ConfigureAwait(true);
-        Assert.Equal((DealOutcome.Open, DealLostReason.None, stages[1].Id, 5L), (reopened.Deal!.Outcome, reopened.Deal.LostReason, reopened.Deal.StageId, reopened.Deal.Version));
+        Assert.Equal((DealOutcome.Open, DealLostReason.None, stages[0].Id, 5L), (reopened.Deal!.Outcome, reopened.Deal.LostReason, reopened.Deal.StageId, reopened.Deal.Version));
         Assert.Null(reopened.Deal.ClosedAt);
         Assert.Null(reopened.Deal.ClosedBy);
     }
@@ -250,10 +250,10 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     {
         DealRecord deal = (await this.ReceiveAsync("t-1").ConfigureAwait(true)).OpenedDeal!;
         IReadOnlyList<DealStageRecord> stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
-        _ = await this.Deals.MoveAsync(_organization, deal.Id, 1, stages[2].Id, s_agent, s_now).ConfigureAwait(true);
+        _ = await this.Deals.MoveAsync(_organization, deal.Id, 1, stages[2].Id, Actor(), s_now).ConfigureAwait(true);
         _ = await this.Deals.CloseAsync(_organization, deal.Id, 2, DealOutcome.Won, 0, DealLostReason.None, s_agent, s_now).ConfigureAwait(true);
         Guid conversation = await this.ScalarAsync<Guid>($"SELECT id FROM omni_conversation WHERE contact_id = '{deal.ContactId}'").ConfigureAwait(true);
-        DealRecord next = (await this.Deals.OpenAsync(_organization, deal.ContactId, conversation, s_agent, s_now).ConfigureAwait(true)).Deal!;
+        DealRecord next = (await this.Deals.OpenAsync(_organization, deal.ContactId, conversation, Guid.Empty, Actor(), s_now).ConfigureAwait(true)).Deal!;
 
         DealWriteResult blocked = await this.Deals.ReopenAsync(_organization, deal.Id, 3, s_agent, s_now).ConfigureAwait(true);
         Assert.Equal((DealWriteStatus.OpenDealExists, next.Id), (blocked.Status, blocked.Deal!.Id));
@@ -261,7 +261,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([next.Id, deal.Id], listed.Select(static d => d.Id));
 
         _ = await this.Deals.CloseAsync(_organization, next.Id, 1, DealOutcome.Won, 1, DealLostReason.None, s_agent, s_now).ConfigureAwait(true);
-        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.SetArchivedAsync(_organization, stages[2].Id, true, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.SetArchivedAsync(_organization, Actor(), stages[2].Id, true, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
         DealRecord reopened = (await this.Deals.ReopenAsync(_organization, deal.Id, 3, s_agent, s_now).ConfigureAwait(true)).Deal!;
         Assert.Equal(stages[0].Id, reopened.StageId);
     }
@@ -289,14 +289,14 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
 
         stages = await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true);
         Guid[] reversed = [.. stages.Select(static s => s.Id).Reverse()];
-        Assert.Equal(DealStageWriteStatus.Invalid, await this.Stages.ReorderAsync(_organization, reversed[1..], s_now, Audit(_organization)).ConfigureAwait(true));
-        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.ReorderAsync(_organization, reversed, s_now, Audit(_organization)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.Invalid, await this.Stages.ReorderAsync(_organization, Actor(), reversed[1..], s_now, Audit(_organization)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.ReorderAsync(_organization, Actor(), reversed, s_now, Audit(_organization)).ConfigureAwait(true));
         Assert.Equal(reversed, (await this.Stages.ListAsync(_organization, false, s_now).ConfigureAwait(true)).Select(static s => s.Id));
         Assert.Equal(6L, await this.AuditCountAsync().ConfigureAwait(true));
 
-        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.SetArchivedAsync(_organization, reversed[0], true, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.Ok, await this.Stages.SetArchivedAsync(_organization, Actor(), reversed[0], true, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
         Assert.Equal(DealStageWriteStatus.Ok, (await this.UpsertAsync(Guid.Empty, "Thay").ConfigureAwait(true)).Status);
-        Assert.Equal(DealStageWriteStatus.LimitReached, await this.Stages.SetArchivedAsync(_organization, reversed[0], false, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.LimitReached, await this.Stages.SetArchivedAsync(_organization, Actor(), reversed[0], false, Guid.Empty, s_now, Audit(_organization)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -313,7 +313,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         DealRecord moved = (await this.Deals.GetAsync(_organization, deal.Id).ConfigureAwait(true))!;
         Assert.Equal((stages[1].Id, 2L), (moved.StageId, moved.Version));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal_step WHERE deal_id = '{deal.Id}' AND stage_id = '{stages[1].Id}' AND member_id = '{s_agent.Value}'").ConfigureAwait(true));
-        Assert.Equal(DealWriteStatus.Refused, (await this.Deals.MoveAsync(_organization, deal.Id, 2, stages[0].Id, s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.Refused, (await this.Deals.MoveAsync(_organization, deal.Id, 2, stages[0].Id, Actor(), s_now).ConfigureAwait(true)).Status);
 
         Assert.Equal(DealStageWriteStatus.Ok, await this.ArchiveAsync(stages[2].Id, Guid.Empty).ConfigureAwait(true));
         Assert.Equal(DealStageWriteStatus.LastStage, await this.ArchiveAsync(stages[1].Id, Guid.Empty).ConfigureAwait(true));
@@ -330,13 +330,13 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         Assert.Null(await this.Deals.GetAsync(_other, deal.Id).ConfigureAwait(true));
         Assert.Empty(await this.Deals.ListForContactAsync(_other, deal.ContactId).ConfigureAwait(true));
         Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.UpdateAsync(_other, deal.Id, 1, "x", null, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_other, deal.Id, 1, theirs.StageId, s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_other, deal.Id, 1, theirs.StageId, Actor(), s_now).ConfigureAwait(true)).Status);
         Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.CloseAsync(_other, deal.Id, 1, DealOutcome.Won, 1, DealLostReason.None, s_agent, s_now).ConfigureAwait(true)).Status);
         Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.ReopenAsync(_other, deal.Id, 1, s_agent, s_now).ConfigureAwait(true)).Status);
-        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_organization, deal.Id, 1, theirs.StageId, s_agent, s_now).ConfigureAwait(true)).Status);
+        Assert.Equal(DealWriteStatus.NotFound, (await this.Deals.MoveAsync(_organization, deal.Id, 1, theirs.StageId, Actor(), s_now).ConfigureAwait(true)).Status);
         Assert.DoesNotContain(await this.Stages.ListAsync(_other, true, s_now).ConfigureAwait(true), s => s.Id == stage);
-        Assert.Equal(DealStageWriteStatus.NotFound, (await this.Stages.UpsertAsync(_other, stage, "x", 1, s_now, Audit(_other)).ConfigureAwait(true)).Status);
-        Assert.Equal(DealStageWriteStatus.NotFound, await this.Stages.SetArchivedAsync(_other, stage, true, Guid.Empty, s_now, Audit(_other)).ConfigureAwait(true));
+        Assert.Equal(DealStageWriteStatus.NotFound, (await this.Stages.UpsertAsync(_other, Actor(), stage, Guid.Empty, "x", 1, s_now, Audit(_other)).ConfigureAwait(true)).Status);
+        Assert.Equal(DealStageWriteStatus.NotFound, await this.Stages.SetArchivedAsync(_other, Actor(), stage, true, Guid.Empty, s_now, Audit(_other)).ConfigureAwait(true));
         Assert.Equal(1L, (await this.Deals.GetAsync(_organization, deal.Id).ConfigureAwait(true))!.Version);
     }
 
@@ -385,7 +385,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         (DealStageWriteStatus archived, DealWriteResult moved) = await this.WhileADealIsHeldAsync(
             first.Id,
             () => this.ArchiveAsync(stages[0].Id, stages[1].Id),
-            () => this.Deals.MoveAsync(_organization, second.Id, second.Version, stages[1].Id, s_agent, s_now)).ConfigureAwait(true);
+            () => this.Deals.MoveAsync(_organization, second.Id, second.Version, stages[1].Id, Actor(), s_now)).ConfigureAwait(true);
 
         Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Stale), (archived, moved.Status));
         Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal WHERE stage_id = '{stages[1].Id}' AND outcome = 0").ConfigureAwait(true));
@@ -416,7 +416,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
             DealRecord kept = (await this.ReceiveAsync($"a{round}").ConfigureAwait(true)).OpenedDeal!;
             (Guid source, Guid conversation) = await this.CustomerWithoutDealAsync($"b{round}").ConfigureAwait(true);
 
-            Task<DealWriteResult> open = Task.Run(() => this.Deals.OpenAsync(_organization, source, conversation, s_agent, s_now));
+            Task<DealWriteResult> open = Task.Run(() => this.Deals.OpenAsync(_organization, source, conversation, Guid.Empty, Actor(), s_now));
             Task<MergeContactsOutcome> merge = Task.Run(() => _query!.MergeContactsAsync(_organization, s_agent, kept.ContactId, [source], s_now));
             await Task.WhenAll(open, merge).ConfigureAwait(true);
 
@@ -474,7 +474,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         (Guid contact, Guid conversation) = await this.CustomerWithoutDealAsync("t-1").ConfigureAwait(true);
         await this.ExecAsync($"UPDATE omni_contact SET {state} WHERE id = '{contact}'").ConfigureAwait(true);
 
-        DealWriteResult opened = await this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now).ConfigureAwait(true);
+        DealWriteResult opened = await this.Deals.OpenAsync(_organization, contact, conversation, Guid.Empty, Actor(), s_now).ConfigureAwait(true);
 
         Assert.Equal(DealWriteStatus.NotFound, opened.Status);
         Assert.Equal(0L, await this.DealCountAsync().ConfigureAwait(true));
@@ -517,7 +517,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
 
         (DealStageWriteStatus archived, DealWriteResult opened) = await this.WhileTheArchiveIsUncommittedAsync(
             () => this.ArchiveAsync(stages[0].Id, Guid.Empty),
-            () => this.Deals.OpenAsync(_organization, contact, conversation, s_agent, s_now)).ConfigureAwait(true);
+            () => this.Deals.OpenAsync(_organization, contact, conversation, Guid.Empty, Actor(), s_now)).ConfigureAwait(true);
 
         Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Ok), (archived, opened.Status));
         Assert.Equal(stages[1].Id, opened.Deal!.StageId);
@@ -546,7 +546,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
 
         (DealStageWriteStatus archived, DealWriteResult moved) = await this.WhileTheArchiveIsUncommittedAsync(
             () => this.ArchiveAsync(stages[1].Id, Guid.Empty),
-            () => this.Deals.MoveAsync(_organization, deal.Id, 1, stages[1].Id, s_agent, s_now)).ConfigureAwait(true);
+            () => this.Deals.MoveAsync(_organization, deal.Id, 1, stages[1].Id, Actor(), s_now)).ConfigureAwait(true);
 
         Assert.Equal((DealStageWriteStatus.Ok, DealWriteStatus.Refused), (archived, moved.Status));
         Assert.Equal(stages[0].Id, (await this.Deals.GetAsync(_organization, deal.Id).ConfigureAwait(true))!.StageId);
@@ -579,7 +579,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         => AuditLogEntry.Create(organization, s_agent, AuditAction.DealStagesChanged, s_now);
 
     private Task<DealStageUpsertResult> UpsertAsync(Guid stageId, string name, uint color = 1)
-        => this.Stages.UpsertAsync(_organization, stageId, name, color, s_now, Audit(_organization));
+        => this.Stages.UpsertAsync(_organization, Actor(), stageId, Guid.Empty, name, color, s_now, Audit(_organization));
 
     // Stops the archive just before it commits, at its audit row, with its steps locked; starts the other write and lets go.
     private async Task<(DealStageWriteStatus Archived, DealWriteResult Other)> WhileTheArchiveIsUncommittedAsync(
@@ -649,10 +649,13 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     }
 
     private Task<DealStageWriteStatus> ArchiveAsync(Guid stageId, Guid moveTo)
-        => this.Stages.SetArchivedAsync(_organization, stageId, true, moveTo, s_now, Audit(_organization));
+        => this.Stages.SetArchivedAsync(_organization, Actor(), stageId, true, moveTo, s_now, Audit(_organization));
 
     private async Task<Guid?> RowStageAsync(Guid conversationId)
         => Assert.Single(await _query!.GetRowsAsync(_organization, s_agent, [conversationId]).ConfigureAwait(false)).OpenDealStageId;
+
+    // The member with every right over pipelines.
+    private static DealActor Actor() => new(s_agent.Value, ManagesAll: true, OwnsPipelines: true);
 
     private Task<long> DealCountAsync()
         => this.ScalarAsync<long>($"SELECT count(*) FROM omni_deal WHERE organization_id = '{_organization.Value}'");

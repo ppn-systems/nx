@@ -33,6 +33,7 @@ public sealed class StorageService : IStorageService
     private readonly MediaAccess _omniMedia;
     private readonly IStoredObjectInspector? _inspector;
     private readonly StorageQuota _quota;
+    private readonly IStorageLinkIssuer? _links;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
     public StorageService(
@@ -45,7 +46,8 @@ public sealed class StorageService : IStorageService
         string sidecarBaseUrl,
         MediaAccess omniMedia,
         IStoredObjectInspector? inspector,
-        StorageQuota quota)
+        StorageQuota quota,
+        IStorageLinkIssuer? links = null)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -66,6 +68,7 @@ public sealed class StorageService : IStorageService
         _omniMedia = omniMedia;
         _inspector = inspector;
         _quota = quota;
+        _links = links;
     }
 
     /// <inheritdoc />
@@ -76,21 +79,111 @@ public sealed class StorageService : IStorageService
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        PreparedUpload prepared = await this.PrepareUploadAsync(context, command, ct).ConfigureAwait(false);
+        if (prepared.Record is not { } record)
+        {
+            return new RequestObjectUploadOutcome { Status = prepared.Status };
+        }
+
+        await this.CreatePendingAsync(context, prepared, ct).ConfigureAwait(false);
+
+        return new RequestObjectUploadOutcome
+        {
+            Status = OpStatus.Ok,
+            ObjectId = record.Id,
+            SidecarBaseUrl = _sidecarBaseUrl,
+            PresignTicket = _ticketSigner.Sign(prepared.Ticket!),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Unauthorized };
+            return new RequestObjectUploadLinkOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        // The closed list of links, before every other check of the purpose: no way to files of chats or customers.
+        if (!IsLinkPurpose(command.Purpose))
+        {
+            return new RequestObjectUploadLinkOutcome { Status = OpStatus.Invalid };
+        }
+
+        return await this.IssueUploadLinkAsync(context, command, ct).ConfigureAwait(false);
+    }
+
+    private static bool IsLinkPurpose(StorageObjectPurpose purpose) => purpose == StorageObjectPurpose.OrganizationLogo;
+
+    /// <summary>
+    /// The checks of an upload, then the link and only then the pending row, so that a link that cannot be had leaves
+    /// nothing behind. It does not consult the closed list; its caller does.
+    /// </summary>
+    private async Task<RequestObjectUploadLinkOutcome> IssueUploadLinkAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct)
+    {
+        PreparedUpload prepared = await this.PrepareUploadAsync(context, command, ct).ConfigureAwait(false);
+        if (prepared.Record is not { } record)
+        {
+            return new RequestObjectUploadLinkOutcome { Status = prepared.Status };
+        }
+
+        StorageLink? link = null;
+        try
+        {
+            link = _links is null ? null : await _links.IssueAsync(prepared.Ticket!, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (link is null)
+            {
+                prepared.Admission?.Release();
+            }
+        }
+
+        if (link is null)
+        {
+            return new RequestObjectUploadLinkOutcome { Status = OpStatus.Unavailable };
+        }
+
+        await this.CreatePendingAsync(context, prepared, ct).ConfigureAwait(false);
+
+        return new RequestObjectUploadLinkOutcome
+        {
+            Status = OpStatus.Ok,
+            ObjectId = record.Id,
+            Link = link,
+            ContentType = record.ContentType,
+        };
+    }
+
+    private async Task<PreparedUpload> PrepareUploadAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return PreparedUpload.Refused(OpStatus.Unauthorized);
         }
 
         // Provider media is re-hosted by a satellite only; no client may upload with this purpose.
         if (command.Purpose == StorageObjectPurpose.OmniMedia)
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+            return PreparedUpload.Refused(OpStatus.Forbidden);
         }
 
         // Data exports are generated by the Host only and delivered through the request-bound export opcode.
         if (command.Purpose == StorageObjectPurpose.DataExport)
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
+            return PreparedUpload.Refused(OpStatus.Invalid);
         }
 
         if (!Enum.IsDefined(command.Purpose)
@@ -102,13 +195,13 @@ public sealed class StorageService : IStorageService
             out string fileName,
             out string contentType))
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
+            return PreparedUpload.Refused(OpStatus.Invalid);
         }
 
         if (command.Purpose == StorageObjectPurpose.OrganizationLogo
             && !context.Permissions.HasPermission(Permissions.OrganizationSettingsManage))
         {
-            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+            return PreparedUpload.Refused(OpStatus.Forbidden);
         }
 
         // An omnichannel agent attaches images to customer replies without a room.
@@ -126,7 +219,7 @@ public sealed class StorageService : IStorageService
                 .ConfigureAwait(false);
             if (caller is null)
             {
-                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+                return PreparedUpload.Refused(OpStatus.Forbidden);
             }
         }
 
@@ -139,19 +232,19 @@ public sealed class StorageService : IStorageService
                 .ConfigureAwait(false);
             if (!access.IsOk || access.Room is null)
             {
-                return new RequestObjectUploadOutcome { Status = access.Status };
+                return PreparedUpload.Refused(access.Status);
             }
 
             if (command.Purpose == StorageObjectPurpose.RoomAvatar
                 && !RoomAuthorizer.CanEditRoomProfile(context.Role, access.Room, access.Membership))
             {
-                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+                return PreparedUpload.Refused(OpStatus.Forbidden);
             }
 
             if (command.Purpose == StorageObjectPurpose.ChatAttachment
                 && !RoomAuthorizer.CanPostMessage(context.Permissions, access.Room, access.Membership))
             {
-                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+                return PreparedUpload.Refused(OpStatus.Forbidden);
             }
 
             scopedRoomId = access.Room.Id;
@@ -167,7 +260,7 @@ public sealed class StorageService : IStorageService
                 .ConfigureAwait(false);
             if (admission is null)
             {
-                return new RequestObjectUploadOutcome { Status = OpStatus.Conflict };
+                return PreparedUpload.Refused(OpStatus.Conflict);
             }
         }
 
@@ -193,20 +286,7 @@ public sealed class StorageService : IStorageService
             CreatedAt = now,
         };
 
-        try
-        {
-            await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
-        }
-        catch
-        {
-            admission?.Release();
-            throw;
-        }
-
-        admission?.Record();
-
-        long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
-        string ticket = _ticketSigner.Sign(new StoragePresignTicket
+        StoragePresignTicket ticket = new()
         {
             Method = StoragePresignMethod.Put,
             OrganizationId = context.OrganizationId,
@@ -214,16 +294,25 @@ public sealed class StorageService : IStorageService
             ObjectKey = objectKey,
             ContentType = contentType,
             SizeBytes = command.SizeBytes,
-            ExpiresAtUnixMs = expiresUnixMs,
-        });
-
-        return new RequestObjectUploadOutcome
-        {
-            Status = OpStatus.Ok,
-            ObjectId = objectId,
-            SidecarBaseUrl = _sidecarBaseUrl,
-            PresignTicket = ticket,
+            ExpiresAtUnixMs = expiresAt.ToUnixTimeMilliseconds(),
         };
+
+        return new PreparedUpload(OpStatus.Ok, record, ticket, admission);
+    }
+
+    private async Task CreatePendingAsync(RequestContext context, PreparedUpload prepared, CancellationToken ct)
+    {
+        try
+        {
+            await _objectStore.CreatePendingObjectAsync(context.OrganizationId, prepared.Record!, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            prepared.Admission?.Release();
+            throw;
+        }
+
+        prepared.Admission?.Record();
     }
 
     /// <inheritdoc />
@@ -314,17 +403,76 @@ public sealed class StorageService : IStorageService
         StorageObjectId objectId,
         CancellationToken ct = default)
     {
+        (OpStatus status, StorageObjectRecord? record) = await this.AuthorizeDownloadAsync(context, objectId, ct).ConfigureAwait(false);
+        if (record is null)
+        {
+            return new RequestObjectDownloadOutcome { Status = status };
+        }
+
+        return new RequestObjectDownloadOutcome
+        {
+            Status = OpStatus.Ok,
+            SidecarBaseUrl = _sidecarBaseUrl,
+            PresignTicket = _ticketSigner.Sign(this.DownloadTicket(context, record)),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<RequestObjectDownloadLinkOutcome> RequestDownloadLinkAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        // The checks of today come first and keep their answers: what the caller may not read stays NotFound.
+        (OpStatus status, StorageObjectRecord? record) = await this.AuthorizeDownloadAsync(context, objectId, ct).ConfigureAwait(false);
+        if (record is null)
+        {
+            return new RequestObjectDownloadLinkOutcome { Status = status };
+        }
+
+        if (!IsLinkPurpose(record.Purpose))
+        {
+            return new RequestObjectDownloadLinkOutcome { Status = OpStatus.Invalid };
+        }
+
+        StorageLink? link = _links is null
+            ? null
+            : await _links.IssueAsync(this.DownloadTicket(context, record), ct).ConfigureAwait(false);
+
+        return link is null
+            ? new RequestObjectDownloadLinkOutcome { Status = OpStatus.Unavailable }
+            : new RequestObjectDownloadLinkOutcome { Status = OpStatus.Ok, Link = link };
+    }
+
+    private StoragePresignTicket DownloadTicket(RequestContext context, StorageObjectRecord record)
+        => new()
+        {
+            Method = StoragePresignMethod.Get,
+            OrganizationId = context.OrganizationId,
+            ObjectId = record.Id,
+            ObjectKey = record.ObjectKey,
+            ContentType = record.ContentType,
+            SizeBytes = record.SizeBytes,
+            ExpiresAtUnixMs = _time.GetUtcNow().Add(StorageDomainPolicy.TicketLifetime).ToUnixTimeMilliseconds(),
+        };
+
+    /// <summary>Returns the object the caller may read, or why not.</summary>
+    private async Task<(OpStatus Status, StorageObjectRecord? Record)> AuthorizeDownloadAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct)
+    {
         (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
             .RequireActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (callerStatus != OpStatus.Ok)
         {
-            return new RequestObjectDownloadOutcome { Status = callerStatus };
+            return (callerStatus, null);
         }
 
         if (objectId.IsEmpty)
         {
-            return new RequestObjectDownloadOutcome { Status = OpStatus.Invalid };
+            return (OpStatus.Invalid, null);
         }
 
         // Omnichannel objects may have no uploader row, so they are read through the omnichannel store first.
@@ -335,7 +483,7 @@ public sealed class StorageService : IStorageService
 
         if (record is null || record.Status != StorageObjectStatus.Committed || record.Purpose == StorageObjectPurpose.DataExport)
         {
-            return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+            return (OpStatus.NotFound, null);
         }
 
         if (record.Purpose == StorageObjectPurpose.OmniMedia
@@ -344,7 +492,7 @@ public sealed class StorageService : IStorageService
             // Visibility follows the conversations that reference the object; deny with NotFound to avoid confirming existence.
             if (!await _omniMedia.CanReadAsync(context, objectId, ct).ConfigureAwait(false))
             {
-                return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+                return (OpStatus.NotFound, null);
             }
         }
 
@@ -363,28 +511,15 @@ public sealed class StorageService : IStorageService
 
             if (membership is null || cleared)
             {
-                return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+                return (OpStatus.NotFound, null);
             }
         }
 
-        DateTimeOffset expiresAt = _time.GetUtcNow().Add(StorageDomainPolicy.TicketLifetime);
-        long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
-        string ticket = _ticketSigner.Sign(new StoragePresignTicket
-        {
-            Method = StoragePresignMethod.Get,
-            OrganizationId = context.OrganizationId,
-            ObjectId = record.Id,
-            ObjectKey = record.ObjectKey,
-            ContentType = record.ContentType,
-            SizeBytes = record.SizeBytes,
-            ExpiresAtUnixMs = expiresUnixMs,
-        });
+        return (OpStatus.Ok, record);
+    }
 
-        return new RequestObjectDownloadOutcome
-        {
-            Status = OpStatus.Ok,
-            SidecarBaseUrl = _sidecarBaseUrl,
-            PresignTicket = ticket,
-        };
+    private sealed record PreparedUpload(OpStatus Status, StorageObjectRecord? Record, StoragePresignTicket? Ticket, StorageAdmission? Admission)
+    {
+        public static PreparedUpload Refused(OpStatus status) => new(status, null, null, null);
     }
 }

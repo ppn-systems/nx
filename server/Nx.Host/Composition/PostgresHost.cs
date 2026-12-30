@@ -78,6 +78,12 @@ internal static class PostgresHost
             using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
             IProxyCredentialProtector? proxyProtector = OmnichannelComposition.CreateProxyCredentialProtector(options.ChannelProxyKey, logger);
             using IDisposable? proxyProtectorScope = proxyProtector as IDisposable;
+            IStaffValueProtector? staffProtector = IdentityComposition.CreateStaffValueProtector(
+                options.StaffRecordKey,
+                [options.PageTokenKey, options.ChannelProxyKey],
+                logger);
+            using IDisposable? staffProtectorScope = staffProtector as IDisposable;
+            string serverCountry = OmnichannelComposition.ResolveServerCountry(options.ServerCountry, logger);
             using System.Net.Http.HttpClient sidecarHttp = new();
             StorageServices storage = StorageComposition.Create(options, stores, sidecarHttp, logger);
             DataSubjectSettings dataSubjectSettings = options.DataSubjects.ToSettings();
@@ -137,9 +143,11 @@ internal static class PostgresHost
                     stores.Omnichannel,
                     stores.Members,
                     proxyProtector,
-                    TimeProvider.System),
+                    TimeProvider.System,
+                    serverCountry),
                 pushDeviceService: new PushDeviceService(stores.Push),
                 auditLogService: new AuditLogService(stores.Identity.Audit),
+                staffRecordService: IdentityComposition.CreateStaffRecordService(dataSource, staffProtector, loggerFactory),
                 privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
                 localDataKeyShareService: new LocalDataKeyShareService(stores.Identity.LocalDataKeyShares, TimeProvider.System),
                 memberAdminFactory: realtime => IdentityComposition.CreateMemberAdminService(stores, realtime),
@@ -171,6 +179,7 @@ internal static class PostgresHost
                 omniDealFactory: notifiers => OmnichannelComposition.CreateDealService(
                     stores.Deals,
                     stores.DealStages,
+                    stores.DealPipelines,
                     stores.InboxQuery,
                     stores.Members,
                     notifiers.Deals,

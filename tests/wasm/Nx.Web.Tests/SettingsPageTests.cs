@@ -21,6 +21,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -58,6 +59,8 @@ public sealed class SettingsPageTests
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
+        _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddSingleton(new StorageOptions());
         // The page's browser services are internal to the portal; the container can still build them.
         _ = services.AddSingleton(typeof(Settings).Assembly.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(typeof(Settings).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

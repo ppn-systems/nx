@@ -27,7 +27,7 @@ public sealed partial class ArchiveDealStage : PacketBase<ArchiveDealStage>, IPa
     [SerializeOrder(1)]
     public bool Archived { get; set; }
 
-    /// <summary>Step that open deals of the archived step move to; <see cref="Guid.Empty"/> = none.</summary>
+    /// <summary>Step of the same pipeline that open deals of the archived step move to; <see cref="Guid.Empty"/> = none.</summary>
     [SerializeOrder(2)]
     public Guid MoveToStageId { get; set; }
 }

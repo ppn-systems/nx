@@ -71,6 +71,13 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, id;
         """;
 
+    internal const string ListExportDealPipelines = """
+        SELECT id, name, archived, created_at, updated_at
+        FROM omni_deal_pipeline
+        WHERE organization_id = $1 AND owner_member_id = $2
+        ORDER BY created_at, id;
+        """;
+
     internal const string ListExportAnsweredWaits = """
         SELECT conversation_id, started_at, ended_at
         FROM omni_answered_wait

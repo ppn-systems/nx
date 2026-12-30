@@ -31,4 +31,22 @@ public interface IStorageService
         RequestContext context,
         StorageObjectId objectId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// The same authorization and pending object as <see cref="RequestUploadAsync"/>, answered with a finished link.
+    /// Only the organization's logo is accepted.
+    /// </summary>
+    Task<RequestObjectUploadLinkOutcome> RequestUploadLinkAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// The same authorization as <see cref="RequestDownloadAsync"/>, answered with a finished link. Only the
+    /// organization's logo is accepted.
+    /// </summary>
+    Task<RequestObjectDownloadLinkOutcome> RequestDownloadLinkAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default);
 }

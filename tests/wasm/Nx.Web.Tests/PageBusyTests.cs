@@ -28,6 +28,7 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Components;
 using Nx.Web.Pages;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
@@ -303,6 +304,8 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
             _ = services.AddSingleton(this.Accounts);
             _ = services.AddSingleton<CrmViewState>();
+            _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+            _ = services.AddSingleton(new StorageOptions());
             _ = services.AddSingleton(Bridge());
             _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
             _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.FileSaver", throwOnError: true)!);

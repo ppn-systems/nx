@@ -18,8 +18,32 @@ public static class DealRules
     /// <summary>Maximum step name length.</summary>
     public const int NameMaxLength = 40;
 
-    /// <summary>Maximum active steps of an organization.</summary>
+    /// <summary>Maximum active steps of a pipeline.</summary>
     public const int MaxActiveStages = 8;
+
+    /// <summary>Maximum active pipelines of an organization.</summary>
+    public const int MaxActivePipelines = 50;
+
+    /// <summary>Maximum active pipelines one member owns.</summary>
+    public const int MaxOwnedPipelines = 5;
+
+    /// <summary>Maximum members a pipeline is shared with.</summary>
+    public const int MaxPipelineMembers = 200;
+
+    /// <summary>Most archived pipelines listed, the latest ones: the list travels in one reply.</summary>
+    public const int MaxArchivedPipelinesListed = 100;
+
+    /// <summary>Most steps an event carries; with more it says only that they changed.</summary>
+    public const int MaxEventStages = 1_000;
+
+    /// <summary>
+    /// Most steps one pipeline of the list of pipelines carries, the active ones first; with the other bounds it keeps the
+    /// largest list within one reply.
+    /// </summary>
+    public const int MaxStagesListedPerPipeline = MaxActiveStages + 100;
+
+    /// <summary>The name of the first pipeline of an organization, until somebody renames it.</summary>
+    public const string FirstPipelineName = "Bán hàng";
 
     /// <summary>Maximum length of the need of a deal.</summary>
     public const int NeedMaxLength = 200;
@@ -30,7 +54,7 @@ public static class DealRules
     /// <summary>Most closed deals returned with a contact's deals.</summary>
     public const int MaxClosedListed = 20;
 
-    /// <summary>The steps an organization without any gets, in order.</summary>
+    /// <summary>The steps a new pipeline gets, in order.</summary>
     public static IReadOnlyList<DefaultDealStage> DefaultStages { get; } =
     [
         new("Mới", 0xFF1E88E5),
