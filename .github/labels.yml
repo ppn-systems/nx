@@ -79,3 +79,7 @@
 - name: "blocked"
   color: "b60205"
   description: "Blocked on another task or decision"
+
+- name: "ci-daily"
+  color: "b60205"
+  description: "The daily CI run is not green; opened and closed by ci.yml"
