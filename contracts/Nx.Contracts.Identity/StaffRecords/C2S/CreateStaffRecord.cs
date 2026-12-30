@@ -19,6 +19,9 @@ public sealed partial class CreateStaffRecord : PacketBase<CreateStaffRecord>, I
     /// <summary>Wire-level bound for <see cref="Name"/>.</summary>
     public const int MaxName = 128 + WireBounds.TextSlack;
 
+    /// <summary>Wire-level bound for <see cref="Email"/>.</summary>
+    public const int MaxEmail = 254 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.CreateStaffRecord;
 
@@ -30,12 +33,22 @@ public sealed partial class CreateStaffRecord : PacketBase<CreateStaffRecord>, I
     [SerializeOrder(1)]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Contact e-mail; empty for none.</summary>
+    [SerializeOrder(2)]
+    public string Email { get; set; } = string.Empty;
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
         if (!WireBounds.Within(this.Name, MaxName))
         {
             failureReason = "Name exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Email, MaxEmail))
+        {
+            failureReason = "Email exceeds the wire bound.";
             return false;
         }
 

@@ -50,7 +50,7 @@ internal static class MemberSql
         WHERE organization_id = $1 AND id = ANY($2::uuid[]);
         """;
 
-    // $1 organization, $2 now, $3 limit. One statement: the organization's sessions are aggregated once, the roles are a lateral
+    // $1 organization, $2 now, $3 limit, $4 only these members (null = all). One statement: the organization's sessions are aggregated once, the roles are a lateral
     // join. Last seen is the later of the last password sign-in and the newest use of any session, ended ones included (only use
     // writes device_session.last_seen_at); an erased account has none, although its sessions stay.
     // Column 9 holds each role's end in Unix milliseconds, 0 for a permanent one, in the order of the slugs.
@@ -60,7 +60,7 @@ internal static class MemberSql
             SELECT s.member_id, max(s.last_seen_at) AS last_seen_at,
                    (count(*) FILTER (WHERE s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2))::int AS active_sessions
             FROM device_session s
-            WHERE s.organization_id = $1
+            WHERE s.organization_id = $1 AND ($4::uuid[] IS NULL OR s.member_id = ANY($4::uuid[]))
             GROUP BY s.member_id
         )
         SELECT m.id, m.display_name, m.email_normalized, m.status, m.must_change_password,
@@ -78,7 +78,7 @@ internal static class MemberSql
             WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
               AND (mr.expires_at IS NULL OR mr.expires_at > $2)) g ON true
         LEFT JOIN sessions d ON d.member_id = m.id
-        WHERE m.organization_id = $1
+        WHERE m.organization_id = $1 AND ($4::uuid[] IS NULL OR m.id = ANY($4::uuid[]))
         ORDER BY m.name_search ASC, m.id ASC
         LIMIT $3;
         """;

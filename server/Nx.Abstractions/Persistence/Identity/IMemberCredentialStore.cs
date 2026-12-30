@@ -24,11 +24,12 @@ public interface IMemberCredentialStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Creates a member like <see cref="CreateProvisionedMemberAsync"/> with roles a caller was allowed to give. Returns
-    /// <see langword="false"/> and writes nothing when the committed role catalog no longer has the stamp
-    /// <paramref name="decidedOn"/> of the catalog that was decided on.
+    /// Creates a member like <see cref="CreateProvisionedMemberAsync"/> with roles a caller was allowed to give. Writes
+    /// nothing and answers <see cref="OpStatus.Stale"/> when the committed role catalog no longer has the stamp
+    /// <paramref name="decidedOn"/> of the catalog that was decided on, and <see cref="OpStatus.Conflict"/> when the e-mail
+    /// is taken.
     /// </summary>
-    Task<bool> TryCreateMemberWithDecidedRolesAsync(
+    Task<OpStatus> TryCreateMemberWithDecidedRolesAsync(
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,

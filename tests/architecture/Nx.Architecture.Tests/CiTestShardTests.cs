@@ -84,7 +84,11 @@ public sealed partial class CiTestShardTests
 
         string build = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("dotnet build \"$p\"", StringComparison.Ordinal));
         Assert.Contains("set -euo pipefail\n          for p in $PROJECTS; do\n", build, StringComparison.Ordinal);
-        Assert.Contains("PROJECTS: ${{ matrix.projects }}\n", build, StringComparison.Ordinal);
+        // A shard builds what it tests: its test projects, or the list it names instead, which holds them.
+        Assert.Contains("PROJECTS: ${{ matrix.build || matrix.projects }}\n", build, StringComparison.Ordinal);
+        Assert.All(Shards(workflow), static shard => Assert.True(
+            shard.Build.Count == 0 || shard.Build.Contains("tests/Nx.Tests.slnx") || shard.Projects.All(shard.Build.Contains),
+            $"Shard '{shard.Name}' does not build every project it tests."));
         Assert.DoesNotContain("\n        if:", build, StringComparison.Ordinal);
 
         string test = Assert.Single(Steps(Job(workflow, "test")), static s => s.Contains("test-in-parts.py", StringComparison.Ordinal));
@@ -290,7 +294,8 @@ public sealed partial class CiTestShardTests
         => [.. ShardEntry().Matches(Job(workflow, "test")).Select(static m => new Shard(
             m.Groups["name"].Value,
             m.Groups["images"].Value,
-            m.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
+            m.Groups["projects"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            m.Groups["build"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
 
     private static int RunGate(string gate, HashSet<string> flags, Dictionary<string, string> results, string? changes = null, string? empty = null)
     {
@@ -313,7 +318,7 @@ public sealed partial class CiTestShardTests
         return bash.ExitCode;
     }
 
-    private sealed record Shard(string Name, string Images, IReadOnlyList<string> Projects);
+    private sealed record Shard(string Name, string Images, IReadOnlyList<string> Projects, IReadOnlyList<string> Build);
 
     [GeneratedRegex(@"^  (?<key>[a-z0-9-]+):$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex JobKey();
@@ -321,7 +326,7 @@ public sealed partial class CiTestShardTests
     [GeneratedRegex(@"^ +- shard:", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex ShardStart();
 
-    [GeneratedRegex(@"- shard: (?<name>\S+)\n(?: +images: (?<images>.+)\n)? +projects: (?<projects>.+)\n", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"- shard: (?<name>\S+)\n(?: +images: (?<images>.+)\n)? +projects: (?<projects>.+)\n(?:(?: +analyzers: .+\n)?(?: +build: (?<build>.+)\n)?)", RegexOptions.CultureInvariant)]
     private static partial Regex ShardEntry();
 
     [GeneratedRegex(@"\n        shell: bash\n        env:\n          PROJECTS: >-\n(?<projects>(?: {12}tests/\S+\.csproj\n)+)        run: python -I scripts/test-in-parts\.py (?<filter>--without-integration )?\$PROJECTS\n\n*$", RegexOptions.CultureInvariant)]

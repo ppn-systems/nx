@@ -50,6 +50,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["RetentionSql.NotHeldByAny"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["RetentionSql.AsListed"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["FollowUpSql.Columns"] = "Column list, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["AuditLogSql.OnlyTiesAnAccount"] = "A JSON value compared inside the audit list statement, which is scoped by organization_id and is checked here.",
+        ["StaffRecordSql.SearchPattern"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["FollowUpSql.IsOpen"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 

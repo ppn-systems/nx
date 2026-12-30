@@ -147,7 +147,11 @@ internal static class PostgresHost
                     serverCountry),
                 pushDeviceService: new PushDeviceService(stores.Push),
                 auditLogService: new AuditLogService(stores.Identity.Audit),
-                staffRecordService: IdentityComposition.CreateStaffRecordService(dataSource, staffProtector, loggerFactory),
+                staffRecordService: IdentityComposition.CreateStaffRecordService(
+                    dataSource,
+                    staffProtector,
+                    new MemberProvisioning(stores.Members, stores.Identity.Roles, stores.Identity.Organizations, TimeProvider.System),
+                    loggerFactory),
                 staffFileService: IdentityComposition.CreateStaffFileService(
                     dataSource,
                     storage.Service,

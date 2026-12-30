@@ -49,4 +49,8 @@ public sealed partial class StaffPersonalWire
     /// <summary>Phone number of the emergency contact.</summary>
     [SerializeOrder(8)]
     public string EmergencyPhone { get; set; } = string.Empty;
+
+    /// <summary>Contact e-mail.</summary>
+    [SerializeOrder(9)]
+    public string Email { get; set; } = string.Empty;
 }

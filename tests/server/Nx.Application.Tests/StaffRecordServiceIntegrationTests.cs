@@ -109,7 +109,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(Expected(read), (await service.GetAsync(caller, record).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetRetentionAsync(caller).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.FindByAccountsAsync(caller, [organization.Member]).ConfigureAwait(true)).Status);
-        Assert.Equal(Expected(manage), await service.CreateAsync(caller, Guid.CreateVersion7(), "B").ConfigureAwait(true));
+        Assert.Equal(Expected(manage), await service.CreateAsync(caller, Guid.CreateVersion7(), "B", string.Empty).ConfigureAwait(true));
         Assert.Equal(Expected(manage), await service.WriteAsync(caller, record, 1, Leaving(0)).ConfigureAwait(true));
         Assert.Equal(reveal ? OpStatus.NotFound : OpStatus.Forbidden, (await service.RevealAsync(caller, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(manage && rank), await service.SetRetentionAsync(caller, 12).ConfigureAwait(true));
@@ -134,7 +134,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(0, (await service.GetRetentionAsync(other).ConfigureAwait(true)).Months);
 
         // The same client-made id in another organization is another record; a foreign account cannot be linked.
-        Assert.Equal(OpStatus.Ok, await service.CreateAsync(other, record, "Other").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.CreateAsync(other, record, "Other", string.Empty).ConfigureAwait(true));
         Assert.Equal("Other", (await service.GetAsync(other, record).ConfigureAwait(true)).Aggregate!.Record.Name);
         Assert.Equal(OpStatus.NotFound, await service.WriteAsync(other, record, 1, new SetStaffAccountCommand(a.Member)).ConfigureAwait(true));
 
@@ -197,7 +197,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
 
         // Another organization's ciphertext under the same ids does not open either.
         Organization foreign = await this.SeedOrganizationAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Caller(foreign, "owner"), other, "Copy").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Caller(foreign, "owner"), other, "Copy", string.Empty).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.WriteAsync(Caller(foreign, "owner"), other, 1, Papers(StaffValueAction.Set, "F1")).ConfigureAwait(true));
         await this.ExecAsync($"UPDATE staff_record SET id_number = (SELECT id_number FROM staff_record WHERE organization_id = '{organization.Id.Value}' AND id = '{other}') WHERE organization_id = '{foreign.Id.Value}'").ConfigureAwait(true);
         Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(Caller(foreign, "owner"), other, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
@@ -323,7 +323,10 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         StaffRecordService service = this.Service();
         Guid first = await this.CreateAsync(organization, service).ConfigureAwait(true);
         Guid second = await this.CreateAsync(organization, service).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.CreateAsync(owner, first, "Again").ConfigureAwait(true));
+        // The same request again is done; the same id with another name or e-mail is somebody else's request.
+        Assert.Equal(OpStatus.Ok, await service.CreateAsync(owner, first, PersonName, string.Empty).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.CreateAsync(owner, first, "Again", string.Empty).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.CreateAsync(owner, first, PersonName, "again@example.test").ConfigureAwait(true));
         Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record").ConfigureAwait(true));
 
         OpStatus[] both = await Task.WhenAll(
@@ -502,7 +505,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         => new(search, employment, missingOnly, expiring, retentionOver, string.Empty, Guid.Empty);
 
     private static SaveStaffPersonalCommand Personal(string name, string phone = "000")
-        => new(name, MemberGender.Female, 19900101, "Việt Nam", "Đà Nẵng", phone, "E", "Mẹ", "000");
+        => new(name, MemberGender.Female, 19900101, "Việt Nam", "Đà Nẵng", phone, "E", "Mẹ", "000", string.Empty);
 
     private static SaveStaffPapersCommand Papers(StaffValueAction action, string number = IdNumber, string place = "Hà Nội")
         => new(StaffPaperKind.IdCard, action, action == StaffValueAction.Set ? number : string.Empty, 20200101, place, 0);
@@ -570,13 +573,13 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             _protectors.Add(protector!);
         }
 
-        return new StaffRecordService(new PostgresStaffRecordStore(_runtime), protector, TimeProvider.System, _log);
+        return new StaffRecordService(new PostgresStaffRecordStore(_runtime), protector, new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), TimeProvider.System), TimeProvider.System, _log);
     }
 
     private async Task<Guid> CreateAsync(Organization organization, StaffRecordService service)
     {
         Guid record = Guid.CreateVersion7();
-        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Caller(organization, "owner"), record, PersonName).ConfigureAwait(false));
+        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Caller(organization, "owner"), record, PersonName, string.Empty).ConfigureAwait(false));
         return record;
     }
 

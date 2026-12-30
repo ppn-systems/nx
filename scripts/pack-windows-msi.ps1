@@ -22,3 +22,5 @@ pwsh (Join-Path $PSScriptRoot 'build-windows-msi.ps1') -Brand $Brand -Version $V
     -InstallerX64 (Join-Path $forMsi "$name-$Version-windows-x64-setup.exe") `
     -InstallerX86 (Join-Path $forMsi "$name-$Version-windows-x86-setup.exe") `
     -OutputMsi (Join-Path $OutDir "files\$name-$Version-windows.msi")
+# Said here too, so that a caller that reads exit codes and not exceptions does not go on without an MSI.
+if ($LASTEXITCODE -ne 0) { throw "The MSI did not build: build-windows-msi.ps1 ended with $LASTEXITCODE" }

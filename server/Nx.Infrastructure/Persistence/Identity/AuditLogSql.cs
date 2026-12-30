@@ -14,13 +14,22 @@ internal static class AuditLogSql
         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10);
         """;
 
+    // The detail of a change that did nothing but tie an account to a staff record.
+    private const string OnlyTiesAnAccount = """{"fields":["account"]}""";
+
     // $1 organization, $2 actor, $3 action (0 = any), $4 target member, $5 from, $6 to, $7 before id, $8 limit,
-    // $9 to $12 the target kinds role, organization unit, tag and quick reply.
-    // Every name is a primary-key lookup, run only for a row of its kind: subqueries, so that planning does not grow with joins. A personal quick reply gives no title.
+    // $9 to $12 the target kinds role, organization unit, tag and quick reply. $13 whether the caller may read staff
+    // records, $14 the target kind of a staff record, $15 the action of a change of one. Without that right a row about a
+    // staff record has no target id and no detail, and the change that only tied an account to a record is left out, in SQL
+    // so that pages stay full: beside the row of the new account it would tell whose record there is.
+    // Every name is a primary-key lookup, run only for a row of its kind: subqueries, so that planning does not grow with
+    // joins. A personal quick reply gives no title.
     public const string ListAuditLog =
         $"""
         SELECT a.organization_id, a.id, a.actor_member_id, a.target_member_id, a.target_session_id, a.action,
-               a.detail_json::text, a.created_at, a.target_kind, a.target_id,
+               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL ELSE a.detail_json::text END,
+               a.created_at, a.target_kind,
+               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL ELSE a.target_id END,
                COALESCE(actor.display_name, ''),
                COALESCE(
                    tm.display_name,
@@ -44,6 +53,7 @@ internal static class AuditLogSql
           AND ($5::timestamptz IS NULL OR a.created_at >= $5)
           AND ($6::timestamptz IS NULL OR a.created_at < $6)
           AND ($7::uuid IS NULL OR a.id < $7)
+          AND ($13::boolean OR a.action <> $15 OR a.detail_json IS DISTINCT FROM '{OnlyTiesAnAccount}'::jsonb)
         ORDER BY a.id DESC
         LIMIT $8;
         """;

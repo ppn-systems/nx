@@ -32,6 +32,26 @@ public interface IStaffRecordSocketClient
     /// <summary>Creates a record under an id the caller made; sending it twice makes one.</summary>
     Task<OpStatus> CreateAsync(Guid recordId, string name, CancellationToken ct = default);
 
+    /// <summary>Creates a record with a contact e-mail; the same id with another name or e-mail is <see cref="OpStatus.Conflict"/>.</summary>
+    Task<OpStatus> CreateWithEmailAsync(Guid recordId, string name, string email, CancellationToken ct = default);
+
+    /// <summary>Lists one page of people; the page is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, PeoplePage? Page)> ListPeopleAsync(PeopleQuery query, CancellationToken ct = default);
+
+    /// <summary>Names the record of an account, making one under <paramref name="recordId"/> when it has none.</summary>
+    Task<(OpStatus Status, Guid RecordId)> EnsureRecordAsync(Guid accountMemberId, Guid recordId, CancellationToken ct = default);
+
+    /// <summary>Makes the account of a person who has a record. Sent once; read the record after a lost answer.</summary>
+    Task<SignInGranted> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default);
+
+    /// <summary>Makes one record of two; the answer names the one that stays.</summary>
+    Task<(OpStatus Status, Guid RecordId)> MergeAsync(
+        Guid firstRecordId,
+        long firstVersion,
+        Guid secondRecordId,
+        long secondVersion,
+        CancellationToken ct = default);
+
     /// <summary>Saves the personal section.</summary>
     Task<OpStatus> SavePersonalAsync(Guid recordId, long version, StaffPersonal personal, CancellationToken ct = default);
 

@@ -688,6 +688,7 @@ column | staff_record.bank text notnull=true gen= ident= default=''::text collat
 column | staff_record.birth_date date notnull=false gen= ident= default= collation=-
 column | staff_record.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | staff_record.department text notnull=true gen= ident= default=''::text collation="default"
+column | staff_record.email text notnull=true gen= ident= default=''::text collation="default"
 column | staff_record.emergency_name text notnull=true gen= ident= default=''::text collation="default"
 column | staff_record.emergency_phone text notnull=true gen= ident= default=''::text collation="default"
 column | staff_record.emergency_relation text notnull=true gen= ident= default=''::text collation="default"

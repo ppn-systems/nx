@@ -62,6 +62,15 @@ internal static class SqlEnumValues
 
     public const string MemberGenderUnspecified = "0";
 
+    public const string PeopleSignInFilterAll = "0";
+    public const string PeopleSignInFilterNoSignIn = "1";
+    public const string PeopleSignInFilterNotYetIn = "2";
+    public const string PeopleSignInFilterLocked = "3";
+    public const string PeopleSignInFilterUnseen30Days = "4";
+    public const string PeopleSignInFilterUnseen90Days = "5";
+    public const string PeopleSignInFilterRoleEnding = "6";
+    public const string PeopleSignInFilterElevated = "7";
+
     public const string StaffSocialInsuranceNotAnswered = "0";
 
     public const string CustomerListFilterAll = "0";

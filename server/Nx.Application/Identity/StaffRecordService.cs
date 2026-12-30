@@ -27,18 +27,26 @@ public sealed class StaffRecordService : IStaffRecordService
 {
     private readonly IStaffRecordStore _store;
     private readonly IStaffValueProtector? _protector;
+    private readonly MemberProvisioning _provisioning;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="StaffRecordService"/>.</summary>
-    public StaffRecordService(IStaffRecordStore store, IStaffValueProtector? protector, TimeProvider time, ILogger<StaffRecordService> logger)
+    public StaffRecordService(
+        IStaffRecordStore store,
+        IStaffValueProtector? protector,
+        MemberProvisioning provisioning,
+        TimeProvider time,
+        ILogger<StaffRecordService> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(provisioning);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
         _store = store;
         _protector = protector;
+        _provisioning = provisioning;
         _time = time;
         _logger = logger;
     }
@@ -110,7 +118,7 @@ public sealed class StaffRecordService : IStaffRecordService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, CancellationToken ct = default)
+    public async Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, string email, CancellationToken ct = default)
     {
         if (!MayManage(context))
         {
@@ -119,16 +127,179 @@ public sealed class StaffRecordService : IStaffRecordService
 
         if (recordId == Guid.Empty
             || !StaffRecordPolicy.TryNormalizeText(name, StaffRecordPolicy.MaxName, multiline: false, out string normalized)
-            || normalized.Length == 0)
+            || normalized.Length == 0
+            || !TryNormalizeEmail(email, out string contact))
         {
             return OpStatus.Invalid;
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        await _store
-            .CreateAsync(context.OrganizationId, new StaffRecord { Id = recordId, Name = normalized }, Audit(context, AuditAction.StaffRecordCreated, recordId, null, now), now, ct)
+        return await _store
+            .CreateAsync(
+                context.OrganizationId,
+                new StaffRecord { Id = recordId, Name = normalized, Email = contact },
+                Audit(context, AuditAction.StaffRecordCreated, recordId, null, now),
+                now,
+                ct)
             .ConfigureAwait(false);
-        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<PeopleOutcome> ListPeopleAsync(RequestContext context, PeopleQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (!MayRead(context))
+        {
+            return PeopleOutcome.Refused(OpStatus.Forbidden);
+        }
+
+        // What the caller sees of accounts: what the member search shows with the read node, and everything with the right
+        // to the administrative list.
+        bool readsMembers = context.Permissions.HasPermission(Permissions.OrganizationMemberRead);
+        bool administers = readsMembers
+            && (context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate)
+                || context.Permissions.HasPermission(Permissions.OrganizationMemberDisable));
+
+        if (!StaffRecordPolicy.TryNormalizeText(query.Search, StaffRecordPolicy.MaxText, multiline: false, out string search)
+            || !Enum.IsDefined(query.Employment)
+            || !Enum.IsDefined(query.SignIn)
+            || query.ContractExpiringDays is < 0 or > StaffRecordPolicy.MaxExpiringDays
+            || query.AfterName.Contains('\0', StringComparison.Ordinal)
+            || (query.RecordId != Guid.Empty && query.AccountMemberId != Guid.Empty))
+        {
+            return PeopleOutcome.Refused(OpStatus.Invalid);
+        }
+
+        // Refused rather than answered with nobody: an empty page would say that nobody matches.
+        if (query.SignIn is not (PeopleSignInFilter.All or PeopleSignInFilter.NoSignIn)
+            && (!administers
+                || (query.SignIn == PeopleSignInFilter.Elevated && !context.Permissions.HasPermission(Permissions.OrganizationRoleRead))))
+        {
+            return PeopleOutcome.Refused(OpStatus.Forbidden);
+        }
+
+        bool one = query.RecordId != Guid.Empty || query.AccountMemberId != Guid.Empty;
+        PeopleCursor? after = one || (query.AfterRecordId == Guid.Empty && query.AfterAccountId == Guid.Empty)
+            ? null
+            : new PeopleCursor(query.AfterName, query.AfterRecordId, query.AfterRecordId == Guid.Empty ? query.AfterAccountId : Guid.Empty);
+        DateTimeOffset now = _time.GetUtcNow();
+        PeopleFilter filter = new(
+            one ? string.Empty : search,
+            one ? StaffEmploymentFilter.All : query.Employment,
+            !one && query.MissingOnly,
+            one ? 0 : query.ContractExpiringDays,
+            !one && query.RetentionOverOnly,
+            one ? PeopleSignInFilter.All : query.SignIn,
+            query.RecordId,
+            query.AccountMemberId,
+            after,
+            AccountsWithoutRecord: readsMembers,
+            ActiveAccountsOnly: !administers,
+            WithEmail: readsMembers,
+            WithAccounts: administers,
+            DateOnly.FromDateTime(now.UtcDateTime),
+            now,
+            StaffRecordPolicy.PageSize);
+        PeoplePage page = await _store.ListPeopleAsync(context.OrganizationId, filter, ct).ConfigureAwait(false);
+        return new PeopleOutcome(OpStatus.Ok, this.Protection(context, page.KeyCheck), page.Rows, page.Accounts, page.HasMore);
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RecordId)> EnsureAsync(
+        RequestContext context,
+        Guid accountMemberId,
+        Guid recordId,
+        CancellationToken ct = default)
+    {
+        if (!MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
+        {
+            return (OpStatus.Forbidden, Guid.Empty);
+        }
+
+        if (accountMemberId == Guid.Empty || recordId == Guid.Empty)
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        return await _store
+            .EnsureAsync(context.OrganizationId, accountMemberId, recordId, Audit(context, AuditAction.StaffRecordCreated, recordId, null, now), now, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ProvisionMemberOutcome> GiveSignInAsync(
+        RequestContext context,
+        Guid recordId,
+        long version,
+        ProvisionMemberCommand account,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (!MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberCreate))
+        {
+            return new ProvisionMemberOutcome(OpStatus.Forbidden, default);
+        }
+
+        // Somebody who is to sign in has a password; without one there is no account, only the record.
+        if (string.IsNullOrWhiteSpace(account.InitialPassword))
+        {
+            return new ProvisionMemberOutcome(OpStatus.Invalid, default);
+        }
+
+        return await _provisioning.CreateAsync(
+            context,
+            account,
+            (member, assignments, audit, stamp) => _store.GiveSignInAsync(
+                context.OrganizationId,
+                recordId,
+                version,
+                member,
+                assignments,
+                audit,
+                Audit(context, AuditAction.StaffRecordChanged, recordId, AuditDetail.StaffFieldsChanged(["account"]), member.CreatedAt),
+                stamp,
+                ct),
+            ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RecordId)> MergeAsync(
+        RequestContext context,
+        Guid firstRecordId,
+        long firstVersion,
+        Guid secondRecordId,
+        long secondVersion,
+        CancellationToken ct = default)
+    {
+        // A record is deleted: the same rank as deleting one.
+        if (!MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
+        {
+            return (OpStatus.Forbidden, Guid.Empty);
+        }
+
+        if (firstRecordId == Guid.Empty || secondRecordId == Guid.Empty || firstRecordId == secondRecordId)
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        Guid kept = Guid.Empty;
+        OpStatus status = await _store
+            .MergeAsync(
+                context.OrganizationId,
+                (firstRecordId, firstVersion),
+                (secondRecordId, secondVersion),
+                (first, second) =>
+                {
+                    StaffMergeDecision decision = Merge(context, first, second, now);
+                    kept = decision.Kept?.Id ?? Guid.Empty;
+                    return decision;
+                },
+                now,
+                ct)
+            .ConfigureAwait(false);
+        return (status, status == OpStatus.Ok ? kept : Guid.Empty);
     }
 
     /// <inheritdoc />
@@ -329,6 +500,65 @@ public sealed class StaffRecordService : IStaffRecordService
             detailJson: detail,
             targetKind: AuditTargetKind.StaffRecord,
             targetId: recordId);
+
+    // Nothing entered but the name and the contact e-mail, no row, no file, nobody's manager. An account is not "entered":
+    // the record that stays takes it over.
+    private static bool IsEmpty(StaffMergeCandidate candidate)
+    {
+        StaffRecordAggregate a = candidate.Aggregate;
+        StaffRecord r = a.Record;
+        StaffRecord blank = new()
+        {
+            Id = r.Id,
+            MemberId = r.MemberId,
+            Name = r.Name,
+            Email = r.Email,
+            Version = r.Version,
+        };
+        return r.RemovableAsMistake && r == blank
+            && a.Contracts.Count == 0 && a.Pay.Count == 0 && a.Events.Count == 0 && a.Years.Count == 0
+            && !candidate.HasFiles && !candidate.IsManager;
+    }
+
+    private static StaffMergeDecision Merge(RequestContext context, StaffMergeCandidate first, StaffMergeCandidate second, DateTimeOffset now)
+    {
+        // When both are empty the second goes.
+        (StaffMergeCandidate kept, StaffMergeCandidate gone) = IsEmpty(second) ? (first, second) : (second, first);
+        StaffRecord stays = kept.Aggregate.Record;
+        StaffRecord goes = gone.Aggregate.Record;
+        if (!IsEmpty(gone) || (stays.MemberId is not null && goes.MemberId is not null) || kept.Aggregate.LegalHold)
+        {
+            return new StaffMergeDecision(OpStatus.Conflict);
+        }
+
+        StaffRecord merged = stays with
+        {
+            MemberId = stays.MemberId ?? goes.MemberId,
+            Email = stays.Email.Length == 0 ? goes.Email : stays.Email,
+        };
+        List<string> fields = [.. Changes(stays, merged).Select(static f => f.Name)];
+        List<AuditLogEntry> audits =
+        [
+            Audit(
+                context,
+                AuditAction.StaffRecordDeleted,
+                goes.Id,
+                AuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(goes.LeavingDate), gone.Aggregate.RetentionMonths, []),
+                now),
+        ];
+        if (fields.Count > 0)
+        {
+            audits.Add(Audit(context, AuditAction.StaffRecordChanged, stays.Id, AuditDetail.StaffFieldsChanged(fields), now));
+        }
+
+        return new StaffMergeDecision(OpStatus.Ok, merged, fields.Count > 0, goes.Id, audits);
+    }
+
+    private static bool TryNormalizeEmail(string email, out string normalized)
+    {
+        normalized = string.Empty;
+        return string.IsNullOrWhiteSpace(email) || EmailAddressNormalizer.TryNormalize(email, out normalized);
+    }
 
     private static string FieldName(StaffProtectedField field)
         => field switch
@@ -724,7 +954,8 @@ public sealed class StaffRecordService : IStaffRecordService
             || !StaffRecordPolicy.TryNormalizeText(c.Phone, StaffRecordPolicy.MaxCode, multiline: false, out string phone)
             || !StaffRecordPolicy.TryNormalizeText(c.EmergencyName, StaffRecordPolicy.MaxName, multiline: false, out string emergencyName)
             || !StaffRecordPolicy.TryNormalizeText(c.EmergencyRelation, StaffRecordPolicy.MaxText, multiline: false, out string relation)
-            || !StaffRecordPolicy.TryNormalizeText(c.EmergencyPhone, StaffRecordPolicy.MaxCode, multiline: false, out string emergencyPhone))
+            || !StaffRecordPolicy.TryNormalizeText(c.EmergencyPhone, StaffRecordPolicy.MaxCode, multiline: false, out string emergencyPhone)
+            || !TryNormalizeEmail(c.Email, out string email))
         {
             return null;
         }
@@ -740,6 +971,7 @@ public sealed class StaffRecordService : IStaffRecordService
             EmergencyName = emergencyName,
             EmergencyRelation = relation,
             EmergencyPhone = emergencyPhone,
+            Email = email,
         };
     }
 
@@ -790,6 +1022,7 @@ public sealed class StaffRecordService : IStaffRecordService
             Text("emergencyName", a.EmergencyName, b.EmergencyName),
             Text("emergencyRelation", a.EmergencyRelation, b.EmergencyRelation),
             Text("emergencyPhone", a.EmergencyPhone, b.EmergencyPhone),
+            Text("email", a.Email, b.Email),
             Value("paperKind", a.PaperKind != b.PaperKind, b.PaperKind == StaffPaperKind.NotGiven),
             Value("idNumber", !ReferenceEquals(a.IdNumber, b.IdNumber), b.IdNumber is null),
             Text("issueDate", a.IssueDate, b.IssueDate),

@@ -24,7 +24,7 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
         this.Root = Path.Combine(Path.GetTempPath(), "nx-installer-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(this.Root);
         this.Brand = BrandInstallProfile.FromCurrentBrand() with { BuildVersion = "1.0.0" };
-        this.Locations = new InstallLocations(this.Brand, Path.Combine(this.Root, "pf"), Path.Combine(this.Root, "lad"), Path.Combine(this.Root, "pf86"));
+        this.Locations = new InstallLocations(this.Brand, Path.Combine(this.Root, "pf"), Path.Combine(this.Root, "lad"), Path.Combine(this.Root, "pf86"), Path.Combine(this.Root, "windows-temp"));
     }
 
     public string Root { get; }
@@ -181,7 +181,7 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
     public IReadOnlyList<string> FindRelated(Guid upgradeCode)
     {
         this.Calls.Add($"related {upgradeCode}");
-        return this.Related;
+        return [.. this.Related];
     }
 
     public string? GetSetupProductCode(string brandSlug, bool otherView) => otherView ? this.OtherViewSetupProduct : this.SetupProduct;
@@ -192,6 +192,7 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
     {
         this.Calls.Add($"uninstall msi {productCode}");
         this.WhenUninstallingMsi?.Invoke();
+        _ = this.Related.Remove(productCode);
     }
 
     public void SyncEntryIfPresent(string startupWindowsFile, string targetExePath) =>

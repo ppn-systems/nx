@@ -34,6 +34,25 @@ internal static class DeadMemberAllowList
 
     public static readonly Dictionary<string, string> Properties = new(StringComparer.Ordinal)
     {
+        ["Nx.Socket.Identity.PeoplePage.Next"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PeoplePage.People"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PeoplePage.Protection"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.Account"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.AccountEmail"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.AccountMemberId"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.AccountName"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.ContactEmail"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.ContractExpiry"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.Department"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.EmployeeCode"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.LeavingDate"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.Missing"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.Name"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.Position"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.PersonRow.RecordId"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.SignInGranted.MemberId"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.SignInGranted.MinPasswordLength"] = "used by the list of people of prompt 725",
+        ["Nx.Socket.Identity.SignInGranted.Status"] = "used by the list of people of prompt 725",
         ["Nx.Abstractions.Chat.OpenRoomResult.Created"] = "Result of the use case: the tests of the service tell creating a room from opening it by this.",
         ["Nx.Abstractions.Omnichannel.BulkTagOutcome.Updated"] = "Number of conversations the bulk tag changed; the service tests read it. Follow-up.",
         ["Nx.Abstractions.Persistence.OrganizationUnits.OrganizationUnitMutationOutcome.MetadataVersion"] = "Version the store wrote; its tests read it. Follow-up.",
@@ -221,6 +240,11 @@ internal static class DeadMemberAllowList
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)
     {
+        ["Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter.Locked"] = "chosen by the list of people of prompt 725",
+        ["Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter.NotYetIn"] = "chosen by the list of people of prompt 725",
+        ["Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter.RoleEnding"] = "chosen by the list of people of prompt 725",
+        ["Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter.Unseen30Days"] = "chosen by the list of people of prompt 725",
+        ["Nx.Contracts.Identity.StaffRecords.PeopleSignInFilter.Unseen90Days"] = "chosen by the list of people of prompt 725",
         ["Nx.Contracts.Identity.Announcements.AnnouncementLevel.None"] = "Zero value of a wire enum; a packet without a level reads as this.",
         ["Nx.Contracts.Identity.Announcements.AnnouncementState.None"] = "Zero value of a wire enum; a packet without a state reads as this.",
         ["Nx.Contracts.Identity.Push.PushDevicePlatform.MacOs"] = "Sent as a number by a macOS client; the wire and the database hold it.",

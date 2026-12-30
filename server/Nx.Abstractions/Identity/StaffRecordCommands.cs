@@ -27,7 +27,8 @@ public sealed record SaveStaffPersonalCommand(
     string Phone,
     string EmergencyName,
     string EmergencyRelation,
-    string EmergencyPhone) : StaffWriteCommand;
+    string EmergencyPhone,
+    string Email) : StaffWriteCommand;
 
 /// <summary>Saves the papers section.</summary>
 public sealed record SaveStaffPapersCommand(
@@ -141,4 +142,34 @@ public sealed record StaffRevealOutcome(OpStatus Status, string Value, IReadOnly
 
     /// <summary>Never prints a value.</summary>
     public override string ToString() => $"{nameof(StaffRevealOutcome)} {this.Status}";
+}
+
+/// <summary>Which people to list; with a record or an account, that one person and no other filter.</summary>
+public sealed record PeopleQuery(
+    string Search,
+    StaffEmploymentFilter Employment,
+    bool MissingOnly,
+    int ContractExpiringDays,
+    bool RetentionOverOnly,
+    PeopleSignInFilter SignIn,
+    Guid RecordId,
+    Guid AccountMemberId,
+    string AfterName,
+    Guid AfterRecordId,
+    Guid AfterAccountId)
+{
+    /// <summary>Never prints the search text or the cursor name.</summary>
+    public override string ToString() => $"{nameof(PeopleQuery)} {this.SignIn}";
+}
+
+/// <summary>A page of people.</summary>
+public sealed record PeopleOutcome(
+    OpStatus Status,
+    StaffProtectionState Protection,
+    IReadOnlyList<PeopleRow> Rows,
+    IReadOnlyList<AdminMemberRow> Accounts,
+    bool HasMore)
+{
+    /// <summary>A refusal.</summary>
+    public static PeopleOutcome Refused(OpStatus status) => new(status, StaffProtectionState.Unknown, [], [], false);
 }
