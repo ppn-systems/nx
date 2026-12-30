@@ -47,7 +47,9 @@ function Get-Modules {
 $beside = Join-Path $work 'beside'
 $null = New-Item -ItemType Directory -Path $beside -Force
 Copy-Item $installers.x86 $beside -Force
-$standIns = 'bcrypt.dll', 'version.dll', 'iphlpapi.dll'
+# Every library the .NET assemblies of the installer call into (SystemLibraries), and version.dll.
+$standIns = 'advapi32.dll', 'bcrypt.dll', 'crypt32.dll', 'iphlpapi.dll', 'kernel32.dll', 'ncrypt.dll', 'ntdll.dll', 'ole32.dll',
+    'oleaut32.dll', 'shell32.dll', 'sspicli.dll', 'ucrtbase.dll', 'version.dll', 'winhttp.dll', 'ws2_32.dll'
 foreach ($library in $standIns) { Copy-Item (Join-Path $env:SystemRoot "SysWOW64\$library") $beside -Force }
 
 $run = Start-Process (Join-Path $beside 'Nx-Install.exe') -PassThru
@@ -58,6 +60,10 @@ try {
     Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq 'kernel32.dll' }).Count -gt 0) 'the list holds the system libraries'
     $own = @($loaded | Where-Object { (Split-Path $_) -eq $beside -and (Split-Path $_ -Leaf) -ne 'Nx-Install.exe' })
     Assert-That ($own.Count -eq 0) "the x86 installer loads no module from its own folder: $own"
+    # Libraries .NET calls only once the window looks for the release: the run went that far.
+    foreach ($late in 'bcrypt.dll', 'winhttp.dll', 'ncrypt.dll') {
+        Assert-That (@($loaded | Where-Object { (Split-Path $_ -Leaf) -eq $late }).Count -gt 0) "$late is loaded"
+    }
 } finally {
     if (-not $run.HasExited) {
         $run.Kill()

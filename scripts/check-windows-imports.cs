@@ -116,6 +116,12 @@ internal static class CheckWindowsImports
         HashSet<(string Module, string Function)> used = [];
         int checkedImports = 0;
 
+        // For each one-file program: what its type SystemLibraries declares, the assembly that holds it, and every
+        // library the other assemblies name.
+        HashSet<(string Program, string Library)> loadedFirst = [];
+        HashSet<string> loaders = new(StringComparer.Ordinal);
+        List<(string Program, string Assembly, string Library)> named = [];
+
         foreach ((string name, byte[] image) in files)
         {
             using PEReader pe = new(new MemoryStream(image, writable: false));
@@ -162,7 +168,32 @@ internal static class CheckWindowsImports
                             ? [function + "W", function]
                             : [function, function + "A"];
                     Judge(name, module, names);
+
+                    if (name.Split('>') is [string program, _])
+                    {
+                        string type = metadata.GetString(metadata.GetTypeDefinition(method.GetDeclaringType()).Name);
+                        if (type == "SystemLibraries")
+                        {
+                            _ = loadedFirst.Add((program, module));
+                            _ = loaders.Add(name);
+                        }
+                        else
+                        {
+                            named.Add((program, name, module));
+                        }
+                    }
                 }
+            }
+        }
+
+        // .NET's assemblies search the folder of a one-file program first. A library is safe from that only when the
+        // program has loaded it from System32 before, under the very same name (installer/.../SystemLibraries.cs).
+        foreach ((string program, string assembly, string module) in named)
+        {
+            string lower = Module(module);
+            if (!loaders.Contains(assembly) && !linkedIn.Contains(lower[..^".dll".Length]) && !loadedFirst.Contains((program, module)))
+            {
+                Report($"{module} is named in a one-file program and not declared in its SystemLibraries", assembly);
             }
         }
 

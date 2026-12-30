@@ -33,6 +33,8 @@ internal static partial class Program
             return WorkerChannel.Failed;
         }
 
+        // First: see SystemLibraries. Nothing of .NET may load a library before it.
+        SystemLibraries.LoadFirst();
         _ = SetDefaultDllDirectories(LoadLibrarySearchSystem32);
         BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
         InstallLocations locations = InstallLocations.Current(brand);
