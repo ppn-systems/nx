@@ -32,6 +32,8 @@
 }
 else if (draft is not null)
 {
+    @* The search has a form of its own, so that Enter in it does not take the role to its review. *@
+    <form id="role-search-form" role="search" @onsubmit="Ignore" @onsubmit:preventDefault></form>
     <form class="form-column stack" id="role-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
         @if (draft.IsReviewing)
         {
@@ -102,7 +104,7 @@ else if (draft is not null)
 
             <div class="field">
                 <label class="field__label" for="role-search">@L["Roles_Search"]</label>
-                <input id="role-search" type="search" @bind="draft.Search" @bind:event="oninput" />
+                <input id="role-search" type="search" form="role-search-form" @bind="draft.Search" @bind:event="oninput" />
             </div>
             @if (groups.Count == 0)
             {
@@ -304,6 +306,11 @@ else
         }
 
         return _screen.Role(Slug) is { } role ? RoleText.Name(L, role) : L["Nav_Roles"];
+    }
+
+    private static void Ignore()
+    {
+        // Nothing to send: the list follows what is typed.
     }
 
     private RenderFragment GroupBox(RoleDraft draft, IReadOnlyDictionary<string, PermissionSource> held, PermissionGroup group, bool searching) => @<text>

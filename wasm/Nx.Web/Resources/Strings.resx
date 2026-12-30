@@ -837,6 +837,7 @@
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Đã hết hạn</value></data>
   <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Bị chặn (tạm giữ pháp lý hoặc chủ sở hữu cuối cùng)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Chưa xem hết các yêu cầu cũ: có thể còn yêu cầu quá hạn chưa hiện ở đầu danh sách. Bấm “Tải thêm” để xem tiếp.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Tải xuống</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Xóa dữ liệu cá nhân</value></data>

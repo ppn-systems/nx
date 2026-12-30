@@ -191,6 +191,9 @@ public sealed class DataRequestsScreen : IDisposable
 {
     private const int PageSize = 50;
 
+    /// <summary>The older pages an explicit load reads through, looking for overdue requests.</summary>
+    public const int OverduePages = 10;
+
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(10);
 
     private readonly LoadSequence _loads = new();
@@ -203,6 +206,8 @@ public sealed class DataRequestsScreen : IDisposable
     private readonly CancellationTokenSource _life = new();
     private readonly HashSet<Guid> _open = [];
     private List<DataSubjectRequestSnapshot> _items = [];
+    private List<DataSubjectRequestSnapshot> _overdueAhead = [];
+    private bool _olderUnchecked;
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
     private bool _listRead;
@@ -243,8 +248,20 @@ public sealed class DataRequestsScreen : IDisposable
     /// <summary>Gets the loaded requests, newest first.</summary>
     public IReadOnlyList<DataSubjectRequestSnapshot> Items => _items;
 
-    /// <summary>The loaded requests as the page lists them: the overdue ones first, each part newest first.</summary>
-    public IReadOnlyList<DataSubjectRequestSnapshot> Shown => [.. _items.OrderByDescending(static i => i.IsOverdue)];
+    /// <summary>
+    /// The requests as the page lists them: the overdue ones first, those of pages not loaded yet among them, then
+    /// the other loaded ones, each part newest first.
+    /// </summary>
+    public IReadOnlyList<DataSubjectRequestSnapshot> Shown
+        => [.. _items.Where(static i => i.IsOverdue)
+            .Concat(_overdueAhead.Where(a => _items.TrueForAll(i => i.RequestId != a.RequestId)))
+            .Concat(_items.Where(static i => !i.IsOverdue))];
+
+    /// <summary>
+    /// Gets a value indicating whether there are older requests that were not looked through, so that an overdue one
+    /// among them is not listed.
+    /// </summary>
+    public bool HasUncheckedOlder => _olderUnchecked && this.HasMore;
 
     /// <summary>Returns whether the row of the request is open.</summary>
     public bool IsOpen(Guid requestId) => _open.Contains(requestId);
@@ -377,6 +394,16 @@ public sealed class DataRequestsScreen : IDisposable
 
                 this.NoteCompletedErasures();
 
+                // The server lists newest first only: an overdue request on an older page is fetched ahead of its page.
+                if (alwaysRefreshNames)
+                {
+                    await this.ReadOverdueAheadAsync(client, page, ticket, ct).ConfigureAwait(false);
+                    if (!_loads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+                }
+
                 // A list that was refused is asked again by an explicit load only, never by a refresh.
                 if (_namesStale && (alwaysRefreshNames || !_listRefused))
                 {
@@ -498,6 +525,32 @@ public sealed class DataRequestsScreen : IDisposable
         _poll?.Cancel();
         _poll?.Dispose();
         _poll = null;
+    }
+
+    private async Task ReadOverdueAheadAsync(IComplianceSocketClient client, IReadOnlyList<DataSubjectRequestSnapshot> newest, long ticket, CancellationToken ct)
+    {
+        List<DataSubjectRequestSnapshot> found = [];
+        IReadOnlyList<DataSubjectRequestSnapshot> last = newest;
+        for (int page = 0; last.Count >= PageSize && page < OverduePages; page++)
+        {
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> read) = await client
+                .ListDataSubjectRequestsAsync(PageSize, last[^1].RequestId, ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            if (status != OpStatus.Ok)
+            {
+                break;
+            }
+
+            found.AddRange(read.Where(static i => i.IsOverdue));
+            last = read;
+        }
+
+        _overdueAhead = found;
+        _olderUnchecked = last.Count >= PageSize;
     }
 
     /// <summary>Appends the next older page.</summary>
@@ -737,7 +790,7 @@ public sealed class DataRequestsScreen : IDisposable
     }
 
     private Guid NextUnnamed()
-        => _items
+        => _items.Concat(_overdueAhead)
             .Where(i => !_names.ContainsKey(i.SubjectMemberId) && !_profiles.TryGet(i.SubjectMemberId, out _))
             .Select(static i => i.SubjectMemberId)
             .FirstOrDefault(static id => id != Guid.Empty);

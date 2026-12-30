@@ -1557,6 +1557,9 @@ async function rolesInsight(page) {
     await page.fill('#role-search', 'nhat ky');
     check('search ignores Vietnamese accents and opens what it finds', (await page.locator('input.act-perm[value="compliance.audit.read"]').isVisible())
         && (await page.locator('input.act-perm[value="chat.message.post"]').count()) === 0);
+    await page.press('#role-search', 'Enter');
+    await sleep(500);
+    check('Enter in the search stays on the form', (await page.locator('#role-summary').count()) === 0);
     await saveRole(page);
     await row('smoke-copy').waitFor({ timeout: 30000 });
     check('the copied role is saved by the real server', true);

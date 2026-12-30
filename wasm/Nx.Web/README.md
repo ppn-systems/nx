@@ -202,8 +202,9 @@ comparison is the second tab. A role is made, changed, copied or read on its own
 Code, rank, inherited roles and permission nodes are under "Nâng cao". Saving takes two presses: the first names what
 people gain and lose.
 
-The data requests list shows kind, subject, due time and state, overdue ones first among the loaded rows; a row opens to
-show when it was asked, its size and until when it can be downloaded.
+The data requests list shows kind, subject, due time and state, overdue ones first; a row opens to show when it was
+asked, its size and until when it can be downloaded. The server lists newest first only, so an explicit load reads through
+up to `DataRequestsScreen.OverduePages` older pages for overdue rows and says so when some stay unread.
 
 ## Adding a page
 

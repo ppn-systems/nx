@@ -67,6 +67,46 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task Shown_PutsAnOverdueRequestOfAPageNotLoadedYetFirst()
+    {
+        DataSubjectRequestSnapshot[] newest = [.. Enumerable.Range(0, 50).Select(static i => Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromMinutes(-i)))];
+        DataSubjectRequestSnapshot late = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.FromDays(-30), overdue: true);
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(newest);
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), newest[^1].RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[late])));
+
+        await screen.LoadAsync();
+
+        Assert.Equal(late.RequestId, screen.Shown[0].RequestId);
+        Assert.Equal(51, screen.Shown.Count);
+        Assert.Equal(50, screen.Items.Count);
+        Assert.True(screen.HasMore);
+        Assert.False(screen.HasUncheckedOlder);
+
+        await screen.LoadMoreAsync();
+
+        Assert.Equal(51, screen.Items.Count);
+        Assert.Equal(51, screen.Shown.Count);
+        Assert.Equal(late.RequestId, screen.Shown[0].RequestId);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok, DataRequestsScreen.OverduePages)]
+    [InlineData(OpStatus.RateLimited, 1)]
+    public async Task OlderRequestsNotLookedThrough_AreSaid(OpStatus older, int reads)
+    {
+        DataSubjectRequestSnapshot[] full = [.. Enumerable.Range(0, 50).Select(static i => Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Completed, TimeSpan.FromMinutes(-i)))];
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(full);
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), full[^1].RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((older, (IReadOnlyList<DataSubjectRequestSnapshot>)full)));
+
+        await screen.LoadAsync();
+
+        Assert.True(screen.HasUncheckedOlder);
+        _ = await client.Compliance.Received(reads + 1).ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task List_RendersQueue_NewestFirst_WithOverdueBadge()
     {
         DataSubjectRequestSnapshot newest = Item(DataSubjectRequestKind.Export, DataSubjectRequestStatus.Queued, TimeSpan.Zero);

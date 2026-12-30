@@ -23,6 +23,10 @@
 
 @if (_screen is not null && _screen.CanView)
 {
+    @if (_screen.HasUncheckedOlder)
+    {
+        <p class="notice notice--warning" role="status" id="dsr-unchecked">@L["Dsr_OlderUnchecked"]</p>
+    }
     <div class="table-wrap">
         <table class="grid" id="dsr-table">
             <thead>

@@ -837,6 +837,7 @@
   <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
   <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold or last owner)</value></data>
   <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Dsr_OlderUnchecked" xml:space="preserve"><value>Not all older requests were looked through: an overdue one may not be listed at the top. Use “Load more” to see the rest.</value></data>
   <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
   <data name="Dsr_Action_Export" xml:space="preserve"><value>Export data</value></data>
   <data name="Dsr_Action_Erase" xml:space="preserve"><value>Erase personal data</value></data>
