@@ -194,8 +194,34 @@ delegate bool Each(IntPtr window, IntPtr data);
 [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr wParam, System.Text.StringBuilder lParam, uint flags, uint timeout, out IntPtr result);
 
+[DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
+[DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window, IntPtr context);
+[DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out RECT rect);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int DrawTextW(IntPtr context, string text, int length, ref RECT rect, uint format);
+[DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr Send(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+[DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr context, IntPtr item);
+[StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+
 public static IntPtr Window;
+public static IntPtr Control;
 public static string Text;
+
+// The height the text of the found control needs when wrapped to its width, and the height the control has: a window
+// keeps the whole text even where it draws only a part of it.
+public static int[] Heights()
+{
+    RECT client, needed;
+    GetClientRect(Control, out client);
+    needed = client;
+    IntPtr context = GetDC(Control);
+    // WM_GETFONT: the text is measured in the font it is drawn in.
+    IntPtr before = SelectObject(context, Send(Control, 0x0031, IntPtr.Zero, IntPtr.Zero));
+    // DT_CALCRECT, DT_WORDBREAK, DT_NOPREFIX.
+    DrawTextW(context, Text, -1, ref needed, 0x0400 | 0x0010 | 0x0800);
+    SelectObject(context, before);
+    ReleaseDC(Control, context);
+    return new[] { needed.Bottom - needed.Top, client.Bottom - client.Top };
+}
 
 public static bool Find(string part)
 {
@@ -212,6 +238,7 @@ public static bool Find(string part)
             SendMessageTimeoutW(child, 0x000D, (IntPtr)text.Capacity, text, 2, 2000, out result);
             if (!text.ToString().Contains(part)) return true;
             Window = window;
+            Control = child;
             Text = text.ToString();
             return false;
         }, IntPtr.Zero);
@@ -667,7 +694,7 @@ try {
     # The MSI is a 32-bit package, so this view is the one it reads.
     $versionKey = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion'
     $realBuild = Get-ItemPropertyValue $versionKey 'CurrentBuildNumber'
-    $tooOld = "Máy này dùng Windows quá cũ nên không cài được Nx. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.`n`n" +
+    $tooOld = "Máy này dùng Windows quá cũ nên không cài được Nx. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.`n" +
         "This computer's Windows is too old for Nx. Windows 10 version 1607 or later is needed. Update Windows or use another computer."
     try {
         foreach ($build in '9600', '10586') {
@@ -682,10 +709,12 @@ try {
             Wait-Until { [Setup.Screen]::Find('1607') } "the message of build $build"
             Start-Sleep -Seconds 1
             $said = [Setup.Screen]::Text.Replace("`r", '')
+            $needed, $room = [Setup.Screen]::Heights()
             Save-Picture ([Setup.Screen]::Window) "13-msi-too-old-$build"
             Stop-Process -Id $full.Id -Force
             Wait-Until { -not [Setup.Screen]::Find('1607') } 'the message to close'
             Assert-That ($said -ceq $tooOld) "build ${build}: the window holds exactly the decided text, both languages: $said"
+            Assert-That ($needed -le $room) "build ${build}: the window shows the whole text, $needed of $room pixels"
         }
 
         Set-ItemProperty -Path $versionKey -Name CurrentBuildNumber -Value '14393'

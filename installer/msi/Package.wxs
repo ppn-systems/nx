@@ -21,13 +21,14 @@
 
     <!-- Windows 10 version 1607, the floor of the installer (WindowsFloor). VersionNT and WindowsBuild stop at 603 and
          9600 on later Windows, so the registry says which it is. Install only: what is installed is repaired and
-         removed. -->
+         removed. The message box of Windows Installer holds six lines and cuts the rest: no blank line between the
+         two languages. -->
     <Property Id="CURRENTBUILDNUMBER" Secure="yes">
       <RegistrySearch Id="CurrentBuildNumber" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" />
     </Property>
     <Launch Condition="Installed OR CURRENTBUILDNUMBER &gt;= 14393"
-            Message="Máy này dùng Windows quá cũ nên không cài được [ProductName]. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.&#13;&#10;&#13;&#10;This computer's Windows is too old for [ProductName]. Windows 10 version 1607 or later is needed. Update Windows or use another computer." />
+            Message="Máy này dùng Windows quá cũ nên không cài được [ProductName]. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.&#13;&#10;This computer's Windows is too old for [ProductName]. Windows 10 version 1607 or later is needed. Update Windows or use another computer." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="BrandIcon.ico" SourceFile="$(var.IconPath)" />
