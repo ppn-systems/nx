@@ -2565,4 +2565,70 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>InboxRetry</c>.</summary>
     public string InboxRetry => this.Get(nameof(this.InboxRetry));
+
+    /// <summary>Localized <c>CustomerChangePipeline</c>.</summary>
+    public string CustomerChangePipeline => this.Get(nameof(this.CustomerChangePipeline));
+
+    /// <summary>Localized <c>CustomerCloseConfirm</c>.</summary>
+    public string CustomerCloseConfirm => this.Get(nameof(this.CustomerCloseConfirm));
+
+    /// <summary>Localized <c>PipelineMine</c>.</summary>
+    public string PipelineMine => this.Get(nameof(this.PipelineMine));
+
+    /// <summary>Localized <c>PipelineNewName</c>.</summary>
+    public string PipelineNewName => this.Get(nameof(this.PipelineNewName));
+
+    /// <summary>Localized <c>PipelineAdd</c>.</summary>
+    public string PipelineAdd => this.Get(nameof(this.PipelineAdd));
+
+    /// <summary>Localized <c>PipelineName</c>.</summary>
+    public string PipelineName => this.Get(nameof(this.PipelineName));
+
+    /// <summary>Localized <c>PipelineRename</c>.</summary>
+    public string PipelineRename => this.Get(nameof(this.PipelineRename));
+
+    /// <summary>Localized <c>PipelineEdit</c>.</summary>
+    public string PipelineEdit => this.Get(nameof(this.PipelineEdit));
+
+    /// <summary>Localized <c>PipelineMoveUp</c>.</summary>
+    public string PipelineMoveUp => this.Get(nameof(this.PipelineMoveUp));
+
+    /// <summary>Localized <c>PipelineMoveDown</c>.</summary>
+    public string PipelineMoveDown => this.Get(nameof(this.PipelineMoveDown));
+
+    /// <summary>Localized <c>PipelineArchive</c>.</summary>
+    public string PipelineArchive => this.Get(nameof(this.PipelineArchive));
+
+    /// <summary>Localized <c>PipelineRestore</c>.</summary>
+    public string PipelineRestore => this.Get(nameof(this.PipelineRestore));
+
+    /// <summary>Localized <c>PipelineArchived</c>.</summary>
+    public string PipelineArchived => this.Get(nameof(this.PipelineArchived));
+
+    /// <summary>Localized <c>PipelineSteps</c>.</summary>
+    public string PipelineSteps => this.Get(nameof(this.PipelineSteps));
+
+    /// <summary>Localized <c>PipelineNewStep</c>.</summary>
+    public string PipelineNewStep => this.Get(nameof(this.PipelineNewStep));
+
+    /// <summary>Localized <c>PipelineAddStep</c>.</summary>
+    public string PipelineAddStep => this.Get(nameof(this.PipelineAddStep));
+
+    /// <summary>Localized <c>PipelineStepName</c>.</summary>
+    public string PipelineStepName => this.Get(nameof(this.PipelineStepName));
+
+    /// <summary>Localized <c>PipelineColor</c>.</summary>
+    public string PipelineColor => this.Get(nameof(this.PipelineColor));
+
+    /// <summary>Localized <c>PipelineBack</c>.</summary>
+    public string PipelineBack => this.Get(nameof(this.PipelineBack));
+
+    /// <summary>Localized <c>PipelineTargetPipeline</c>.</summary>
+    public string PipelineTargetPipeline => this.Get(nameof(this.PipelineTargetPipeline));
+
+    /// <summary>Localized <c>PipelineTargetStep</c>.</summary>
+    public string PipelineTargetStep => this.Get(nameof(this.PipelineTargetStep));
+
+    /// <summary>Localized <c>PipelineConfirmArchive</c>.</summary>
+    public string PipelineConfirmArchive => this.Get(nameof(this.PipelineConfirmArchive));
 }

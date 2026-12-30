@@ -122,6 +122,25 @@ public sealed class CustomerSectionShellTests
         });
 
     [Fact]
+    public Task ThePipelineChosen_IsKeptForTheAccount_UntilItSignsOut()
+        => RunAsync(1320, async (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            string scope = vm.Account.ScopeKey;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+            Pump();
+
+            vm.Customers.ChoosePipelineCommand.Execute(vm.Customers.Chooser.Choices.Last(static c => c.PipelineId != Guid.Empty));
+
+            Assert.True(shell.Settings.ToPreferences().CustomerPipelineChoices.ContainsKey(scope));
+
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerPipelineChoices.Keys);
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerListOnePipelineChoices.Keys);
+        });
+
+    [Fact]
     public Task TheListOfAllCustomers_IsKeptForTheAccount_UntilItSignsOut()
         => RunAsync(1320, async (window, view, shell) =>
         {

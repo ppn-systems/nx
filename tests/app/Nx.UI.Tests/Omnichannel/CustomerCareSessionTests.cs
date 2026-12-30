@@ -171,7 +171,7 @@ public sealed class CustomerCareSessionTests
                 .Returns(Task.FromResult(new ContactDealsOutcome(OpStatus.Ok, [])));
 
             Assert.Equal(read ? OpStatus.Ok : OpStatus.Forbidden, (await care.LoadDealsAsync(ChannelSessionFixture.ContactA).ConfigureAwait(true)).Status);
-            Assert.Equal(handle ? OpStatus.Ok : OpStatus.Forbidden, (await care.OpenDealAsync(ChannelSessionFixture.ContactA, ChannelSessionFixture.RoomA).ConfigureAwait(true)).Status);
+            Assert.Equal(handle ? OpStatus.Ok : OpStatus.Forbidden, (await care.OpenDealAsync(ChannelSessionFixture.ContactA, ChannelSessionFixture.RoomA, Guid.Empty).ConfigureAwait(true)).Status);
             Assert.Equal(
                 OpStatus.Forbidden,
                 (await care.SetTaskAsync(ChannelSessionFixture.RoomA, new CustomerTaskDraft(FollowUpKind.Call, string.Empty, DateTimeOffset.UnixEpoch, Guid.Empty)).ConfigureAwait(true)).Status);
@@ -223,7 +223,7 @@ public sealed class CustomerCareSessionTests
             _ = f.Socket.Customers.GetCustomerTotalsAsync(true, Due, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new CustomerTotalsOutcome(OpStatus.Ok, 9, 2, 3, 4, [new(s_stage, 5, 1000)], 0, 0, 0)));
 
-            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(true, DateTimeOffset.FromUnixTimeMilliseconds(Due)).ConfigureAwait(true);
+            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(true, DateTimeOffset.FromUnixTimeMilliseconds(Due), Guid.Empty).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Ok, 9, 2, 3, 4), (totals.Status, totals.All, totals.Overdue, totals.Today, totals.WithoutTask));
             Assert.Equal([new CustomerStageTotal(s_stage, 5, 1000)], totals.Stages);
@@ -238,7 +238,7 @@ public sealed class CustomerCareSessionTests
         {
             CustomerListPage page = await f.Session.CustomerCareClient.LoadCustomersAsync(
                 new CustomerListRequest(DateTimeOffset.UnixEpoch, CustomerListFilter.All, Guid.Empty, false), null).ConfigureAwait(true);
-            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(false, DateTimeOffset.UnixEpoch).ConfigureAwait(true);
+            CustomerTotals totals = await f.Session.CustomerCareClient.LoadCustomerTotalsAsync(false, DateTimeOffset.UnixEpoch, Guid.Empty).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Forbidden, OpStatus.Forbidden), (page.Status, totals.Status));
             Assert.Empty(f.Socket.Customers.ReceivedCalls());

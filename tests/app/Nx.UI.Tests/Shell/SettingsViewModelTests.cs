@@ -246,13 +246,23 @@ public sealed class SettingsViewModelTests
                 LastShownScopeKey = "0123456789abcdef",
                 CustomerBoardChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
                 CustomerBookChoices = new Dictionary<string, bool> { ["fedcba9876543210"] = true },
+                CustomerPipelineChoices = new Dictionary<string, Guid> { ["0123456789abcdef"] = Guid.Parse("01930000-0000-7000-8000-00000000d101") },
+                CustomerListOnePipelineChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
             };
 
             await store.SaveAsync(expected).ConfigureAwait(true);
             UserPreferences loaded = await store.LoadAsync().ConfigureAwait(true);
             Assert.Equal(expected.CustomerBoardChoices, loaded.CustomerBoardChoices);
             Assert.Equal(expected.CustomerBookChoices, loaded.CustomerBookChoices);
-            Assert.Equal(expected, loaded with { CustomerBoardChoices = expected.CustomerBoardChoices, CustomerBookChoices = expected.CustomerBookChoices });
+            Assert.Equal(expected.CustomerPipelineChoices, loaded.CustomerPipelineChoices);
+            Assert.Equal(expected.CustomerListOnePipelineChoices, loaded.CustomerListOnePipelineChoices);
+            Assert.Equal(expected, loaded with
+            {
+                CustomerBoardChoices = expected.CustomerBoardChoices,
+                CustomerBookChoices = expected.CustomerBookChoices,
+                CustomerPipelineChoices = expected.CustomerPipelineChoices,
+                CustomerListOnePipelineChoices = expected.CustomerListOnePipelineChoices,
+            });
         }
         finally
         {

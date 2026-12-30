@@ -17,6 +17,25 @@ namespace Nx.UI.Core.Models;
 /// <param name="IsArchived">An archived step takes no new deal.</param>
 public sealed record CustomerDealStage(Guid StageId, string Name, uint ColorArgb, int SortOrder, bool IsArchived);
 
+/// <summary>One pipeline of deals: an order of steps of its own.</summary>
+/// <param name="PipelineId">Pipeline identifier.</param>
+/// <param name="Name">Name of the pipeline.</param>
+/// <param name="SortOrder">Place among those of the same owner.</param>
+/// <param name="IsArchived">An archived pipeline takes no new deal; its steps are not archived themselves.</param>
+/// <param name="OwnerMemberId">Member it belongs to; <see cref="Guid.Empty"/> = a shared one.</param>
+/// <param name="IsDefault">Whether deals start here when nothing else is said.</param>
+/// <param name="CanUse">Whether the member may put a customer into it.</param>
+/// <param name="Stages">Its steps.</param>
+public sealed record CustomerPipeline(
+    Guid PipelineId,
+    string Name,
+    int SortOrder,
+    bool IsArchived,
+    Guid OwnerMemberId,
+    bool IsDefault,
+    bool CanUse,
+    IReadOnlyList<CustomerDealStage> Stages);
+
 /// <summary>One deal of a customer.</summary>
 /// <param name="DealId">Deal identifier.</param>
 /// <param name="ContactId">Customer it belongs to.</param>

@@ -253,6 +253,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
         };
         this.CustomerCare.RecordCustomer = () => record.Shown;
+        this.CustomerCare.PreferredPipeline = () => this.Customers?.Chooser.Chosen ?? Guid.Empty;
         this.Customers = new CustomerListViewModel(
             _session,
             _dispatcher,
@@ -526,6 +527,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Customers.RememberView(
             preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null,
             preferences.CustomerBookChoices.GetValueOrDefault(this.Account.ScopeKey));
+        this.Customers.RememberPipeline(
+            preferences.CustomerPipelineChoices.GetValueOrDefault(this.Account.ScopeKey),
+            preferences.CustomerListOnePipelineChoices.GetValueOrDefault(this.Account.ScopeKey));
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
@@ -621,10 +625,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 
-    // Archiving a step moves its open deals, and no push says so for each conversation: the list reads them again.
+    // Archiving a step or a pipeline moves its open deals, and no push says so for each conversation: the list reads
+    // them again, once.
     private void ReadRowsOnArchivedStep()
     {
-        if (_cache.Rooms.Any(r => _stageCatalog.Find(r.OpenDealStageId) is { IsArchived: true }))
+        if (_cache.Rooms.Any(r => _stageCatalog.Retired.Contains(r.OpenDealStageId)))
         {
             _ = this.ReadRowsAsync();
         }
