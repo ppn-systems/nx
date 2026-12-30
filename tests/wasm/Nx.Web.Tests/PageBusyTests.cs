@@ -69,7 +69,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Rooms)] = static (page, _) => Field<RoomsScreen>(page, "_screen").Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, "Phong")),
         [typeof(Sessions)] = static (page, _) => Field<SessionsScreen>(page, "_screen").RequestRevoke(new DeviceSessionSnapshot(s_id, "Phone", 1, 2, false)),
         [typeof(Settings)] = static (page, _) => SetField(page, "_name", "Truong moi"),
-        [typeof(StaffRecord)] = static (page, _) => Field<StaffRecordScreen>(page, "_screen").EditPersonal(),
+        [typeof(PersonPage)] = static (page, _) => Field<StaffRecordScreen>(page, "_screen").EditPersonal(),
         [typeof(Storage)] = static (page, _) => Field<StorageScreen>(page, "_screen").LimitInput = "5",
         [typeof(Tags)] = static (page, _) => Field<TagsScreen>(page, "_screen").OpenCreate(),
         [typeof(Tasks)] = static (page, _) => SetField(page, "_moving", Guid.CreateVersion7()),
@@ -245,9 +245,9 @@ public sealed class PageBusyTests : IAsyncLifetime
         {
             values[nameof(MemberAccountView.MemberId)] = s_id;
         }
-        else if (page == typeof(StaffRecord))
+        else if (page == typeof(PersonPage))
         {
-            values[nameof(StaffRecord.RecordIdText)] = s_id.ToString();
+            values[nameof(PersonPage.RecordId)] = s_id;
         }
         else if (page == typeof(CustomerRecord))
         {

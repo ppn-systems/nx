@@ -204,38 +204,6 @@ public sealed record StaffWriteDecision(
 /// <summary>A decision that only records something, or refuses.</summary>
 public sealed record StaffAuditDecision(OpStatus Status, AuditLogEntry? Audit = null);
 
-/// <summary>Which records to list.</summary>
-public sealed record StaffListFilter(
-    string Search,
-    StaffEmploymentFilter Employment,
-    bool MissingOnly,
-    int ContractExpiringDays,
-    bool RetentionOverOnly,
-    string AfterName,
-    Guid AfterRecordId,
-    DateOnly Today,
-    int PageSize);
-
-/// <summary>One row of the list; <see cref="SortName"/> is the cursor key.</summary>
-public sealed record StaffListRow(
-    Guid RecordId,
-    string Name,
-    string SortName,
-    string EmployeeCode,
-    string Position,
-    string Department,
-    DateOnly? StartDate,
-    DateOnly? LeavingDate,
-    bool IsLinked,
-    DateOnly? ContractExpiry,
-    StaffMissingFields Missing);
-
-/// <summary>A page of rows and the organization's check value.</summary>
-public sealed record StaffListPage(IReadOnlyList<StaffListRow> Rows, bool HasMore, byte[]? KeyCheck);
-
-/// <summary>An account and the staff record linked to it.</summary>
-public sealed record StaffAccountLink(Guid AccountMemberId, Guid RecordId);
-
 /// <summary>
 /// Which people to list, with what the caller may see already decided. <see cref="RecordId"/> or
 /// <see cref="AccountMemberId"/> names one person and comes with no other filter.

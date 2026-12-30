@@ -12,37 +12,6 @@ namespace Nx.Socket.Identity;
 
 // Dates are an int yyyymmdd; 0 is none.
 
-/// <summary>Which staff records to list.</summary>
-public sealed record StaffRecordQuery(
-    string Search = "",
-    StaffEmploymentFilter Employment = StaffEmploymentFilter.All,
-    bool MissingOnly = false,
-    int ContractExpiringDays = 0,
-    bool RetentionOverOnly = false,
-    string AfterName = "",
-    Guid AfterRecordId = default);
-
-/// <summary>One row of the list.</summary>
-public sealed record StaffRecordRow(
-    Guid RecordId,
-    string Name,
-    string EmployeeCode,
-    string Position,
-    string Department,
-    int StartDate,
-    int LeavingDate,
-    bool IsLinked,
-    int ContractExpiry,
-    StaffMissingFields Missing);
-
-/// <summary>One page of the list; the cursor goes back in the next <see cref="StaffRecordQuery"/>.</summary>
-public sealed record StaffRecordPage(
-    StaffProtectionState Protection,
-    IReadOnlyList<StaffRecordRow> Records,
-    bool HasMore,
-    string NextName,
-    Guid NextRecordId);
-
 /// <summary>Personal section; read and saved as it is.</summary>
 public sealed record StaffPersonal(
     string Name,
@@ -152,9 +121,6 @@ public sealed record StaffRecordSnapshot(
     IReadOnlyList<StaffEvent> Events,
     IReadOnlyList<StaffYear> Years,
     StaffMissingFields Missing);
-
-/// <summary>An account and the staff record linked to it.</summary>
-public sealed record StaffAccountRecord(Guid AccountMemberId, Guid RecordId);
 
 /// <summary>One opened salary; <see cref="Readable"/> is <see langword="false"/> when the stored value does not open.</summary>
 public sealed record StaffSalary(Guid RowId, long Amount, bool Readable)
