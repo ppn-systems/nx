@@ -1919,7 +1919,7 @@
   <data name="Routing_Visibility_All" xml:space="preserve"><value>The whole team sees all</value></data>
   <data name="Routing_Visibility_Unassigned" xml:space="preserve"><value>Their own and those nobody has</value></data>
   <data name="Routing_Visibility_Assigned" xml:space="preserve"><value>Only their own</value></data>
-  <data name="Routing_Visibility_Help" xml:space="preserve"><value>The channel manager always sees all.</value></data>
+  <data name="Routing_Visibility_Help" xml:space="preserve"><value>Members with Assign conversations always see all.</value></data>
   <data name="Settings_Section_Identity" xml:space="preserve"><value>Name and logo</value></data>
   <data name="Settings_Section_Chat" xml:space="preserve"><value>Internal messages</value></data>
   <data name="Settings_Section_SignIn" xml:space="preserve"><value>Sign-in</value></data>

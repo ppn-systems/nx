@@ -90,9 +90,15 @@ public sealed class RoutingScreenTests
         screen.AutoAssignFirstReplier = false;
         Assert.False(screen.IsChanged);
 
-        screen.Mode = RoutingMode.SelfClaim;
+        (RoutingScreen claiming, IRoutingSocketClient omni, _) = Create();
+        _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, s_loaded with { Mode = RoutingMode.SelfClaim })));
+        await claiming.LoadAsync();
+        Assert.False(claiming.IsChanged);
 
-        Assert.True(screen.IsChanged);
+        claiming.AutoAssignFirstReplier = !claiming.AutoAssignFirstReplier;
+
+        Assert.True(claiming.IsChanged);
     }
 
     [Theory]

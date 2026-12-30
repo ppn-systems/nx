@@ -576,6 +576,17 @@ public sealed class PageLoadingTests : IAsyncLifetime
         }
 
         Assert.Equal(asks, (bool)Member(page, "LeavingLosesInput"));
+        if (asks)
+        {
+            // Each alone is enough to let go: a session that is not signed in but still holds its rights,
+            // and a right lost after the page opened.
+            Set(admin, nameof(AdminSession.State), AdminState.Starting);
+            Assert.False((bool)Member(page, "LeavingLosesInput"));
+            Set(admin, nameof(AdminSession.State), AdminState.SignedIn);
+            Set(admin, nameof(AdminSession.Permissions), PermissionSet.Empty);
+            Assert.False((bool)Member(page, "LeavingLosesInput"));
+        }
+
         _ = root;
     }
 
@@ -596,6 +607,9 @@ public sealed class PageLoadingTests : IAsyncLifetime
             Assert.Contains("id=\"channels-add-" + platform.Kind + "\"", html, StringComparison.Ordinal);
         }
     }
+
+    private static void Set(AdminSession session, string name, object value)
+        => typeof(AdminSession).GetProperty(name)!.SetValue(session, value);
 
     private static object Member(object target, string name)
     {
