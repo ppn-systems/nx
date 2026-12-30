@@ -1,8 +1,8 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 #
-# After publish-windows.ps1 and pack-windows.ps1 for both architectures, nx brand: every package holds, byte for byte,
-# the installer that was handed to pack, the one that would have been signed.
+# After publish-windows.ps1 and pack-windows.ps1 for both architectures and pack-windows-msi.ps1, nx brand: every package
+# holds, byte for byte, the installer that was handed to pack, the one that would have been signed.
 
 param(
     [Parameter(Mandatory = $true)][string]$Version,
@@ -14,8 +14,8 @@ param(
 $files = Join-Path $OutDir 'files'
 foreach ($arch in 'x64', 'x86') {
     $handed = (Get-FileHash (Join-Path $OutDir "$arch\setup\Nx-Install.exe")).Hash
-    $standalone = if ($arch -eq 'x64') { Join-Path $files "Nx-$Version-Install.exe" } else { Join-Path $OutDir "for-msi\Nx-$Version-windows-x86-setup.exe" }
-    Assert-That ((Get-FileHash $standalone).Hash -eq $handed) "$(Split-Path $standalone -Leaf) is the file handed to pack"
+    $forMsi = Join-Path $OutDir "for-msi\Nx-$Version-windows-$arch-setup.exe"
+    Assert-That ((Get-FileHash $forMsi).Hash -eq $handed) "$(Split-Path $forMsi -Leaf) is the file handed to pack"
 
     $unpacked = Join-Path $OutDir "unpacked-$arch"
     Expand-Archive (Join-Path $files "Nx-$Version-windows-$arch.zip") $unpacked -Force
@@ -24,15 +24,16 @@ foreach ($arch in 'x64', 'x86') {
     Assert-That ((Get-Machine (Join-Path $unpacked 'Nx.exe')) -eq $machine) "the app in the $arch zip is an $arch program"
 }
 
-Assert-That (@(Get-ChildItem $files -Filter '*x86*' | Where-Object { $_.Extension -ne '.zip' }).Count -eq 0) `
-    'no x86 installer is among the files of a release'
+Assert-That (@(Get-ChildItem $files -Filter '*.exe').Count -eq 0) 'no program is among the files of a release'
+Assert-That (@(Get-ChildItem $files -Filter '*.msi').Count -eq 1) 'one MSI is among the files of a release'
 
-# An administrative installation unpacks what the MSI places, without installing anything.
-$placed = Join-Path $OutDir 'msi'
-$msi = Join-Path $files "Nx-$Version-windows-x64.msi"
-$process = Start-Process msiexec.exe -ArgumentList '/a', "`"$msi`"", '/qn', "TARGETDIR=`"$placed`"" -Wait -PassThru
-Assert-That ($process.ExitCode -eq 0) "the MSI unpacks, msiexec ended with $($process.ExitCode)"
-$inMsi = @(Get-ChildItem $placed -Recurse -Filter 'Nx-Install.exe')
-Assert-That ($inMsi.Count -eq 1) 'the MSI places one installer'
-Assert-That ((Get-FileHash $inMsi[0].FullName).Hash -eq (Get-FileHash (Join-Path $OutDir 'x64\setup\Nx-Install.exe')).Hash) `
-    'the MSI places the installer handed to pack'
+# The two installers as the MSI holds them, taken out of its cabinet: an administrative installation would write both
+# to the one path they are placed at.
+$held = Join-Path $OutDir 'msi'
+$msi = Join-Path $files "Nx-$Version-windows.msi"
+wix msi decompile $msi -x $held -o (Join-Path $held 'decompiled.wxs')
+$streams = @(Get-ChildItem $held -Recurse -File | ForEach-Object { (Get-FileHash $_.FullName).Hash })
+foreach ($arch in 'x64', 'x86') {
+    $handed = (Get-FileHash (Join-Path $OutDir "$arch\setup\Nx-Install.exe")).Hash
+    Assert-That (@($streams | Where-Object { $_ -eq $handed }).Count -eq 1) "the MSI holds the $arch installer handed to pack"
+}

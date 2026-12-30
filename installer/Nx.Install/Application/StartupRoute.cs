@@ -44,9 +44,7 @@ public static class StartupRoute
             return elevated ? StartupKind.Silent : StartupKind.RefuseSilent;
         }
 
-        bool inside = InstallLocations.IsInside(selfPath, locations.InstallDirectory)
-            || InstallLocations.IsInside(selfPath, locations.SetupDirectory);
-        return command.Operation == InstallOperation.Uninstall && !command.FromTemp && inside
+        return command.Operation == InstallOperation.Uninstall && !command.FromTemp && locations.Holds(selfPath)
             ? StartupKind.Relocate
             : StartupKind.Window;
     }

@@ -36,7 +36,10 @@ case "$1 $2" in
     [ "$STATE" = draft ] && draft=true
     [ "$STATE" = prerelease ] && pre=true
     ls -1 "$ASSETS" | jq -R . | jq -cs --argjson d "$draft" --argjson p "$pre" \
-      '{isDraft: $d, isPrerelease: $p, assets: map({name: .})}'
+      '{isDraft: $d, isPrerelease: $p, assets: map({name: .}), body: $ENV.BODY}'
+    ;;
+  "release delete-asset")
+    rm "$ASSETS/$4"
     ;;
   "release download")
     cp "$ASSETS/$5" "$7/$5"
@@ -76,7 +79,7 @@ run() {
   (cd "$ROOT/repo" && env -i PATH="$ROOT/bin:$PATH" HOME="$ROOT" RUNNER_TEMP="$ROOT" \
     LOG="$ROOT/log" ASSETS="$ROOT/assets" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
-    STATE=missing DOWNLOAD=ok TAG_COMMIT= \
+    STATE=missing DOWNLOAD=ok TAG_COMMIT= BODY= \
     EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_ANDROID=true INPUT_WINDOWS=true \
     INPUT_IMAGE=all INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
     TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_CHECK_RESULT=success ANDROID_RESULT=success ANDROID_BUILT=true \
@@ -91,9 +94,8 @@ built() {
   local app
   for app in Nx STO; do
     echo "$app apk" > "$ROOT/files/$app-1.2.3-android.apk"
-    echo "$app msi" > "$ROOT/files/$app-1.2.3-windows-x64.msi"
+    echo "$app msi" > "$ROOT/files/$app-1.2.3-windows.msi"
     echo "$app zip" > "$ROOT/files/$app-1.2.3-windows-x64.zip"
-    echo "$app exe" > "$ROOT/files/$app-1.2.3-Install.exe"
     echo "$app zip x86" > "$ROOT/files/$app-1.2.3-windows-x86.zip"
   done
 }
@@ -169,7 +171,7 @@ ok images_release && got version 2.0.0 && got matrix '["host","fcm"]' && pass im
 built
 run publish
 ok new_release && logged "gh release create v1.2.3 " && logged "--latest$" && ! logged "--prerelease " &&
-  grep -q "the notes" "$ROOT/notes" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
+  grep -q "the notes" "$ROOT/notes" && [ "$(wc -l < "$ROOT/sums")" = 8 ] &&
   [ "$(line_of 'gh release create v1.2.3')" -lt "$(line_of '^curl ')" ] &&
   [ "$(line_of '^curl ')" -lt "$(line_of 'gh release upload v1.2.3 .*-latest.json')" ] &&
   logged "gh release upload v1.2.3 .*nx-latest.json .*sto-latest.json" && ! logged "gh release .* channel" &&
@@ -190,7 +192,7 @@ ok existing && logged "gh release upload v1.2.3 " && ! logged "gh release create
   grep -qx "1111  kept.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/assets/unlisted.zip" | cut -d' ' -f1)  unlisted.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/files/Nx-1.2.3-android.apk" | cut -d' ' -f1)  Nx-1.2.3-android.apk" "$ROOT/sums" &&
-  ! grep -q -e gone.zip -e latest.json "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 12 ] &&
+  ! grep -q -e gone.zip -e latest.json "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
   pass existing_release || fail existing_release "$(cat "$ROOT/log" "$ROOT/out")"
 
 built
@@ -221,7 +223,7 @@ ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! l
 run publish ANDROID_RESULT=failure ANDROID_BUILT=
 [ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass one_app_failed || fail one_app_failed "$(cat "$ROOT/log" "$ROOT/out")"
 
-rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip
 run publish WINDOWS_RESULT=failure
 [ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass windows_failed || fail windows_failed "$(cat "$ROOT/log" "$ROOT/out")"
 built
@@ -251,47 +253,78 @@ run publish STATE=broken
 run publish NOTES=
 [ "$RC" != 0 ] && ! logged "gh release create" && pass new_release_without_notes || fail new_release_without_notes
 
-# The 32-bit installer is never released by itself (issue #948).
+# No installer is released by itself (issue #948), of either architecture.
+for name in Nx-1.2.3-Install.exe STO-1.2.3-windows-x86-Install.exe; do
+  built
+  echo exe > "$ROOT/files/$name"
+  run publish
+  [ "$RC" != 0 ] && grep -q "$name is never released" "$ROOT/out" && ! logged "release upload" && ! logged "release create" &&
+    pass "installer_alone_is_refused $name" || fail "installer_alone_is_refused $name" "$(cat "$ROOT/log" "$ROOT/out")"
+done
+
+# A version built again over a release with the earlier Windows downloads: they and their digests go, after the upload,
+# and the text that still names one is warned about. Another version keeps its own.
 built
-for app in Nx STO; do echo "$app exe x86" > "$ROOT/files/$app-1.2.3-windows-x86-Install.exe"; done
-run publish
-[ "$RC" != 0 ] && ! logged "release upload" && ! logged "release create" &&
-  pass x86_installer_alone_is_refused || fail x86_installer_alone_is_refused "$(cat "$ROOT/log" "$ROOT/out")"
+for name in Nx-1.2.3-windows-x64.msi Nx-1.2.3-Install.exe STO-1.2.3-windows-x64.msi STO-1.2.3-Install.exe \
+  Nx-1.2.2-windows-x64.msi Nx-1.2.2-Install.exe; do
+  echo old > "$ROOT/assets/$name"
+done
+printf '%s\n' "1111  Nx-1.2.3-windows-x64.msi" "2222  Nx-1.2.3-Install.exe" "3333  Nx-1.2.2-Install.exe" > "$ROOT/assets/SHA256SUMS.txt"
+run publish STATE=published BODY='Windows: the file that ends in -windows-x64.msi'
+ok old_downloads &&
+  [ "$(ls "$ROOT/assets" | grep -c -e '1\.2\.3-windows-x64\.msi' -e '1\.2\.3-Install\.exe')" = 0 ] &&
+  [ "$(grep -c -e '1\.2\.3-windows-x64\.msi' -e '1\.2\.3-Install\.exe' "$ROOT/sums")" = 0 ] &&
+  [ -f "$ROOT/assets/Nx-1.2.2-windows-x64.msi" ] && [ -f "$ROOT/assets/Nx-1.2.2-Install.exe" ] &&
+  grep -q "  Nx-1.2.2-Install.exe$" "$ROOT/sums" &&
+  [ "$(line_of 'gh release upload v1.2.3')" -lt "$(line_of 'gh release delete-asset')" ] &&
+  grep -q "::warning::.*still names a Windows file" "$ROOT/out" &&
+  pass earlier_windows_downloads_are_removed || fail earlier_windows_downloads_are_removed "$(cat "$ROOT/log" "$ROOT/out" "$ROOT/sums")"
+
+run publish STATE=published BODY='Windows: the file that ends in -windows.msi'
+ok new_text && ! grep -q "::warning::" "$ROOT/out" && ! logged "release delete-asset" &&
+  pass text_that_names_the_msi_is_not_warned_about || fail text_that_names_the_msi_is_not_warned_about "$(cat "$ROOT/out")"
+
+# A run without Windows takes no Windows download away.
+built
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip
+echo old > "$ROOT/assets/Nx-1.2.3-windows-x64.msi"
+run publish STATE=published WINDOWS=false WINDOWS_RESULT=skipped
+ok android_only && ! logged "release delete-asset" && [ -f "$ROOT/assets/Nx-1.2.3-windows-x64.msi" ] &&
+  pass android_alone_removes_nothing || fail android_alone_removes_nothing "$(cat "$ROOT/log" "$ROOT/out")"
 
 # ---- one version built in two runs
 
 manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/assets/$1-latest.json"; }
 
 built
-rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip
 run publish WINDOWS=false WINDOWS_RESULT=skipped
 ok first_run && [ "$(manifest nx)" = "android-apk" ] || fail android_first "$(cat "$ROOT/log" "$ROOT/out")"
 rm "$ROOT"/files/*.apk
 for app in Nx STO; do
-  echo "$app msi" > "$ROOT/files/$app-1.2.3-windows-x64.msi"
+  echo "$app msi" > "$ROOT/files/$app-1.2.3-windows.msi"
   echo "$app zip" > "$ROOT/files/$app-1.2.3-windows-x64.zip"
-  echo "$app exe" > "$ROOT/files/$app-1.2.3-Install.exe"
   echo "$app zip x86" > "$ROOT/files/$app-1.2.3-windows-x86.zip"
 done
 run publish STATE=published ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped ANDROID_BUILT=
-ok second_run && [ "$(manifest nx)" = "android-apk win-x64 win-x64-install win-x64-msi win-x86" ] &&
-  [ "$(manifest sto)" = "android-apk win-x64 win-x64-install win-x64-msi win-x86" ] &&
+ok second_run && [ "$(manifest nx)" = "android-apk win-msi win-x64 win-x86" ] &&
+  [ "$(manifest sto)" = "android-apk win-msi win-x64 win-x86" ] &&
   logged "^curl .*/Nx-1.2.3-android.apk" &&
   pass windows_in_a_second_run || fail windows_in_a_second_run "$(cat "$ROOT/log" "$ROOT/out")"
 
 built
 rm "$ROOT"/files/*.apk
 run publish ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped ANDROID_BUILT=
-ok windows_first && [ "$(manifest sto)" = "win-x64 win-x64-install win-x64-msi win-x86" ] || fail windows_first "$(cat "$ROOT/log" "$ROOT/out")"
+ok windows_first && [ "$(manifest sto)" = "win-msi win-x64 win-x86" ] || fail windows_first "$(cat "$ROOT/log" "$ROOT/out")"
 rm "$ROOT"/files/*
 for app in Nx STO; do echo "$app apk" > "$ROOT/files/$app-1.2.3-android.apk"; done
 run publish STATE=published WINDOWS=false WINDOWS_RESULT=skipped
-ok android_second && [ "$(manifest sto)" = "android-apk win-x64 win-x64-install win-x64-msi win-x86" ] &&
+ok android_second && [ "$(manifest sto)" = "android-apk win-msi win-x64 win-x86" ] &&
   logged "download v1.2.3 --pattern STO-1.2.3-windows-x86.zip" &&
   pass android_in_a_second_run || fail android_in_a_second_run "$(cat "$ROOT/log" "$ROOT/out")"
 
 built
-rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip
 echo old > "$ROOT/assets/Nx-1.2.2-windows-x64.msi"
 run publish STATE=published WINDOWS=false WINDOWS_RESULT=skipped
 ok other_version && [ "$(manifest nx)" = "android-apk" ] && ! logged "download v1.2.3 --pattern Nx-1.2.3" &&

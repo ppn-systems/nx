@@ -30,7 +30,26 @@ internal static class WindowStartup
             return WorkerChannel.Succeeded;
         }
 
-        tell(strings.SetupAlreadyOpen);
+        return await TellAndStartAgainAsync(command, strings.SetupAlreadyOpen, tell, waitForExit, startApp).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A setup that does nothing says why. An update has already had the app shut down, so the app is started again,
+    /// once the closing one has ended.
+    /// </summary>
+    internal static async Task<int> TellAndStartAgainAsync(
+        InstallCommand command,
+        string message,
+        Action<string> tell,
+        Func<int, Task> waitForExit,
+        Func<Task> startApp)
+    {
+        tell(message);
+        if (command.Operation != InstallOperation.ApplyStaged)
+        {
+            return WorkerChannel.Failed;
+        }
+
         if (command.WaitPid > 0)
         {
             await waitForExit(command.WaitPid).ConfigureAwait(false);
