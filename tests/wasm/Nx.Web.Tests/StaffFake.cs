@@ -8,13 +8,14 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
 namespace Nx.Web.Tests;
 
 /// <summary>The people as the server would keep them: records with versions, accounts, one account per record.</summary>
-internal sealed class StaffFake
+internal sealed partial class StaffFake
 {
     private readonly Dictionary<Guid, StaffRecordSnapshot> _records = [];
 
@@ -51,6 +52,7 @@ internal sealed class StaffFake
             this.Save(call.ArgAt<Guid>(0), call.ArgAt<long>(1), r => r with { Personal = call.ArgAt<StaffPersonal>(2) })));
         _ = client.SaveWorkAsync(default, default, default!, default).ReturnsForAnyArgs(call => Task.FromResult(
             this.Save(call.ArgAt<Guid>(0), call.ArgAt<long>(1), r => r with { Work = call.ArgAt<StaffWork>(2) })));
+        this.Details(client);
     }
 
     public IStaffRecordSocketClient Client { get; }
@@ -70,7 +72,7 @@ internal sealed class StaffFake
     }
 
     public static StaffRecordSnapshot Snapshot(Guid id, string name, Guid account = default, string accountName = "")
-        => new(id, 1, default, account, accountName, true, false, new StaffPersonal(name), new StaffPapers(default, false, 0, string.Empty, 0),
+        => new(id, 1, StaffProtectionState.Available, account, accountName, true, false, new StaffPersonal(name), new StaffPapers(default, false, 0, string.Empty, 0),
             new StaffWork(), new StaffPayInsurance(default, 0, false, string.Empty, false), new StaffLeaving(),
             [], [], [], [], default);
 
@@ -103,7 +105,7 @@ internal sealed class StaffFake
                 || r.AccountEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase)
                 || r.ContactEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase))
             .OrderBy(static r => r.Name, StringComparer.Ordinal)];
-        return (OpStatus.Ok, new PeoplePage(default, rows, null));
+        return (OpStatus.Ok, new PeoplePage(StaffProtectionState.Available, rows, null));
     }
 
     private PersonRow Row(Guid recordId, Guid accountId, string name, string email, StaffWork work, int leaving)

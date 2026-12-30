@@ -23,6 +23,10 @@ public sealed partial class PeoplePageWordsTests
         "Components/PersonPickDialog.razor", "Components/PersonMergeDialog.razor", "Components/MemberAccountView.razor",
         "Components/StaffPersonalTab.razor", "Components/StaffWorkTab.razor", "Components/StaffSignInTab.razor",
         "Components/EraseMemberDialog.razor", "Components/ProvisionMemberDialog.razor",
+        "Components/StaffPapersSection.razor", "Components/StaffSecretFact.razor", "Components/StaffSecretInput.razor",
+        "Components/StaffProtectionNote.razor", "Components/StaffFormButtons.razor", "Components/StaffContractsTab.razor",
+        "Components/StaffPayTab.razor", "Components/StaffHistoryTab.razor", "Components/StaffRowDialog.razor",
+        "Components/StaffDeleteSection.razor", "Components/StaffRetentionLine.razor",
     ];
 
     // The role notice names the permission.

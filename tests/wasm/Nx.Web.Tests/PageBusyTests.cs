@@ -280,7 +280,8 @@ public sealed class PageBusyTests : IAsyncLifetime
         _ = session.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, devices)));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, Array.Empty<OrganizationRoleDefinitionWire>())));
         StaffRecordSnapshot record = new(
-            s_id, 1, default, Guid.Empty, string.Empty, false, false, new StaffPersonal("An"), null!, new StaffWork(), null!, null!,
+            s_id, 1, default, Guid.Empty, string.Empty, false, false, new StaffPersonal("An"), new StaffPapers(default, false, 0, string.Empty, 0), new StaffWork(),
+            new StaffPayInsurance(default, 0, false, string.Empty, false), new StaffLeaving(),
             [], [], [], [], default);
         _ = session.StaffRecords.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, (StaffRecordSnapshot?)record)));
         _ = session.CustomerBook.GetDetailsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
