@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using NSubstitute;
@@ -200,6 +201,105 @@ public sealed partial class CustomerListViewModelTests
         Assert.Contains("win 1 5000000", this._care.Calls);
         Assert.False(vm.Customers.Closing.IsOpen);
         Assert.Empty(vm.Customers.Columns[0].Rows);
+        Assert.Empty(vm.Customers.Notice);
+    });
+
+    [Fact]
+    public Task AWriteUnderWay_CannotBeCancelled_AndItsAnswerLands() => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        vm.Customers.CloseCardCommand.Execute(Close(vm, DealOutcome.Won));
+        vm.Customers.Closing.AmountInput = "5000000";
+        TaskCompletionSource hold = this._care.Hold = new();
+
+        Task write = vm.Customers.Closing.ConfirmWonCommand.ExecuteAsync(null);
+
+        Assert.False(vm.Customers.Closing.CancelCommand.CanExecute(null));
+        hold.SetResult();
+        await write.ConfigureAwait(true);
+        Assert.True(vm.Customers.Closing.CancelCommand.CanExecute(null));
+        Assert.Empty(vm.Customers.Columns[0].Rows);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AnAnswerAfterTheRightWent_NamesNobody(bool reopening) => this.RunAsync(async vm =>
+    {
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        this._care.Won.Add(Closed("Minh", Guid.CreateVersion7(), DealOutcome.Won, day: 1));
+        Enter(vm);
+        await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
+        TaskCompletionSource hold = this._care.Hold = new();
+        this._care.Refusal = OpStatus.Forbidden;
+
+        Task write = reopening
+            ? vm.Customers.ReopenCardCommand.ExecuteAsync(new CustomerReopen(Won(vm).Cards[0], Guid.Empty))
+            : vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting));
+        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        hold.SetResult();
+        await write.ConfigureAwait(true);
+
+        Assert.Empty(vm.Customers.Notice);
+    });
+
+    [Fact]
+    public Task TheRightGoing_LeavesNoNameInTheChooser() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        Assert.NotEmpty(vm.Customers.Chooser.Choices);
+
+        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+
+        Assert.Empty(vm.Customers.Chooser.Choices);
+        Assert.Empty(vm.Customers.Chooser.Title);
+
+        ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(false);
+
+        Assert.NotEmpty(vm.Customers.Chooser.Choices);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task APipelineNoLongerListed_StaysOnTheBoardThroughAFilter_UntilItIsLeft() => this.RunAsync(async vm =>
+    {
+        Guid owner = Guid.CreateVersion7();
+        this.Ship(Warranty(owner));
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        vm.Customers.ChoosePipelineCommand.Execute(Choice(vm, s_warranty));
+
+        // The colleague stops sharing it: the server lists it no more.
+        _ = this._care.Others.Remove(this._care.Others[0]);
+        this._care.PushPipelines();
+        await UntilAsync(() => this._care.PipelineReads > 1).ConfigureAwait(true);
+        vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps.Single(static s => s.StageId == s_received));
+
+        Assert.Equal("Bảo hành", vm.Customers.Chooser.Title);
+
+        vm.Customers.ShowListCommand.Execute(null);
+        vm.Customers.ShowBoardCommand.Execute(null);
+
+        Assert.Equal("Bán hàng", vm.Customers.Chooser.Title);
+    });
+
+    [Fact]
+    public Task TheListOfAll_ReadsACustomerAColleagueMovesIn() => this.RunAsync(async vm =>
+    {
+        this.Ship(Warranty());
+        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
+        Enter(vm);
+        vm.Customers.ShowListCommand.Execute(null);
+        this._care.Requests.Clear();
+
+        this._care.PushDeal(Deal(Guid.CreateVersion7()) with { StageId = s_received });
+        this._time.Advance(TimeSpan.FromSeconds(2));
+
+        // Not the read of the next reminder, which asks for today's alone.
+        await UntilAsync(() => this._care.Requests.Exists(static r => r.Request.Filter != CustomerListFilter.Today)).ConfigureAwait(true);
     });
 
     [Fact]

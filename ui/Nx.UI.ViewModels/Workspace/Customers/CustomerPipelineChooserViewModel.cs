@@ -111,6 +111,14 @@ public sealed partial class CustomerPipelineChooserViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Drops every name the menu and the line hold.</summary>
+    internal void Forget()
+    {
+        this.Choices.Clear();
+        this.Title = this.ButtonName = string.Empty;
+        this.IsVisible = this.OffersMine = false;
+    }
+
     /// <summary>The member chose a pipeline, or with an empty id all of them for the list.</summary>
     internal bool Choose(Guid pipelineId)
         => pipelineId == Guid.Empty ? this.Remember(this.Chosen, listsOne: false) : this.Remember(pipelineId, listsOne: true);

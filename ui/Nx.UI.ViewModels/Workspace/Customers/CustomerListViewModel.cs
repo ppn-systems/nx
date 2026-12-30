@@ -92,6 +92,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private DateTimeOffset _dueAskedAt = DateTimeOffset.MinValue;
     private CancellationTokenSource? _dueTimer;
     private int _dueGeneration;
+    private int _namesGeneration;
+    private bool _withheld;
     private (string Name, string Key, string Argument)? _notice;
 
     internal CustomerListViewModel(
@@ -426,12 +428,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// <summary>The customer conversations are withheld, or back.</summary>
     internal void OnAccessChanged(bool withheld)
     {
+        _withheld = withheld;
         if (withheld)
         {
             this.Forget();
         }
         else if (_open)
         {
+            this.ShowChooser();
             _ = this.RefreshAsync(keepTail: false);
         }
     }
@@ -493,6 +497,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (_book)
         {
             // The book reads for itself: the board and the list stop listening.
+            this.Chooser.Release();
             this.ShowTabs();
         }
         else if (before.Book)
@@ -817,6 +822,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerDealWrite answer = await SaveCall
             .RunAsync(() => _client!.ReopenDealAsync(closed.DealId, closed.Version), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
+        if (_disposed)
+        {
+            return;
+        }
+
         if (answer.Status == OpStatus.Ok && answer.Deal is { } open)
         {
             this.OnOwnDeal(open);
@@ -832,6 +842,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                         () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
                         new CustomerDealWrite(OpStatus.Unavailable, null))
                     .ConfigureAwait(true);
+                if (_disposed)
+                {
+                    return;
+                }
+
                 if (moved.Deal is { } now)
                 {
                     this.OnOwnDeal(now);
@@ -1100,7 +1115,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         CustomerColumnViewModel? home = this.IsBoard
             ? this.Columns.FirstOrDefault(c => c.StageId == deal.StageId)
-            : _scope != Guid.Empty && pipeline == _scope ? _list : null;
+            : _scope == Guid.Empty || pipeline == _scope ? _list : null;
         if (home is { Loaded: true })
         {
             _ = _stale.Add(home);
@@ -1251,6 +1266,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _rescheduled = null;
         this.TaskForm.Close();
         this.DismissNotice();
+        _namesGeneration++;
+        _names.Clear();
+        this.Chooser.Forget();
         this.ShowChips();
         this.ShowState();
     }
@@ -1275,13 +1293,19 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _rescheduled = null;
         this.TaskForm.Close();
         _stale.Clear();
-        this.Chooser.Release();
+        // A pipeline that is no longer listed stays on the board until the member leaves it.
+        if (!this.IsBoard)
+        {
+            this.Chooser.Release();
+        }
+
         Guid scope = this.Chooser.Scope(this.IsBoard);
         if (scope != _scope)
         {
             _scope = scope;
             _totals = null;
             _everyPipeline = null;
+            this.ForgetNextDue();
         }
 
         this.BuildColumns();
@@ -1750,9 +1774,17 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private async Task ReadNamesAsync(IReadOnlyList<Guid> memberIds)
     {
+        int generation = _namesGeneration;
         IReadOnlyDictionary<Guid, string>? names = await SaveCall
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await _client!.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
+
+        // Forgotten meanwhile: a late answer brings no name back.
+        if (generation != _namesGeneration)
+        {
+            return;
+        }
+
         foreach (Guid id in memberIds)
         {
             if (names is null)
@@ -2037,6 +2069,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void ShowChooser()
     {
+        if (_withheld)
+        {
+            return;
+        }
+
         foreach (CustomerPipeline pipeline in _stages.Active)
         {
             if (pipeline.OwnerMemberId != Guid.Empty && pipeline.OwnerMemberId != this.Me)
@@ -2196,7 +2233,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void Tell(string name, string key, string argument)
     {
         // Without the right to read, not even the name of a customer is said.
-        if (!this.IsAvailable)
+        if (!this.IsAvailable || _withheld)
         {
             return;
         }

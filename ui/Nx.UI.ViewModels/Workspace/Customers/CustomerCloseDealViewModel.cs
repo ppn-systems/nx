@@ -135,6 +135,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         _asked = null;
         _remind = null;
         _writing = false;
+        this.CancelCommand.NotifyCanExecuteChanged();
         this.IsReminding = false;
         this.IsWinning = false;
         this.IsLosing = false;
@@ -217,7 +218,10 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         return this.WriteAsync(client => client.LoseDealAsync(asked.Deal.DealId, asked.Deal.Version, why), why);
     }
 
-    [RelayCommand]
+    // While a write runs the dialog stays: its answer is the only word the writer may get.
+    private bool CanCancel => !_writing;
+
+    [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel() => this.Close();
 
     private async Task WriteAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write, DealLostReason? reason)
@@ -234,6 +238,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         }
 
         _writing = true;
+        this.CancelCommand.NotifyCanExecuteChanged();
         int generation = _generation;
         this.SetNotice(string.Empty);
         CustomerDealWrite answer = await SaveCall
@@ -248,8 +253,11 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         }
 
         _writing = false;
+        this.CancelCommand.NotifyCanExecuteChanged();
         if (answer.Status == OpStatus.Ok && answer.Deal is { } closed)
         {
+            // This answer is the member's own change, not a colleague's.
+            _asked = null;
             _closed(closed);
             if (reason != DealLostReason.NotNow)
             {
@@ -257,7 +265,6 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
                 return;
             }
 
-            _asked = null;
             _remind = (asked.ContactId, asked.ConversationId, asked.Name);
             this.IsLosing = false;
             this.IsReminding = true;
