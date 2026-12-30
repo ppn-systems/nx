@@ -87,6 +87,20 @@ public sealed class StaffPageTests : CrmHarness
         Assert.Equal(administers, await page.FindAsync(static n => n.HasClass("act-edit")).ConfigureAwait(true) is not null);
     }
 
+    [Theory]
+    [InlineData("members-select-all")]
+    [InlineData("act-select")]
+    public async Task SelectingOnTheList_ShowsTheBarOfTheBulkActions(string control)
+    {
+        DomRenderer page = await this.OpenAsync<Members>(
+            [Read, Directory, Administer, AdminPermissions.MemberDisable], "members").ConfigureAwait(true);
+        DomNode box = (await page.NodesAsync().ConfigureAwait(true)).Single(n => n.Attribute("id") == control || n.HasClass(control));
+
+        await page.RaiseAsync(box, "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "bulk-bar").ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task AnAccountAndAPersonWithoutOne_AreRowsOfOneList()
     {

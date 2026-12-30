@@ -27,7 +27,7 @@
 
 @if (ReadsStaff)
 {
-    <PeopleList People="_people" Accounts="_screen" RowActions="RowActions" />
+    <PeopleList People="_people" Accounts="_screen" RowActions="RowActions" OnSelected="StateHasChanged" />
 }
 else
 {
