@@ -15,7 +15,11 @@
     }
 </div>
 
-<p class="muted">@L["Tags_Intro"] @string.Format(CultureInfo.CurrentCulture, L["Tags_Count"].Value, _screen.Active.Count, TagsScreen.MaxActiveTags)</p>
+<p class="muted">@L["Tags_Intro"]</p>
+@if (_screen.Active.Count >= TagsScreen.MaxActiveTags - QuotaWarnsAt)
+{
+    <p id="tags-quota" class="notice notice--warning" role="status">@string.Format(CultureInfo.CurrentCulture, L["Tags_Count"].Value, _screen.Active.Count, TagsScreen.MaxActiveTags)</p>
+}
 
 @if (_screen.RestoreErrorKey is not null)
 {
@@ -25,19 +29,13 @@
 <div class="table-wrap table-wrap--fit">
     <table class="grid" id="tags-table">
         <thead>
-            <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            <tr><th>@L["Tags_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (TagSnapshot tag in _screen.Active)
             {
                 <tr @key="tag.TagId">
-                    <td class="cell-name tag-name">@tag.Name</td>
-                    <td data-label="@L["Tags_Color"]">
-                        <span>
-                            <span class="@("swatch swatch--" + TagColor.Nearest(tag.ColorArgb).Key)" aria-hidden="true"></span>
-                            @L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key]
-                        </span>
-                    </td>
+                    <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /><span class="visually-hidden">, @ColorName(tag)</span></td>
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
@@ -56,34 +54,30 @@
 
 @if (_screen.Archived.Count > 0)
 {
-    <h2 class="section-title">@L["Tags_Archived"]</h2>
-    <div class="table-wrap">
-        <table class="grid" id="tags-archived-table">
-            <thead>
-                <tr><th>@L["Tags_Name"]</th><th>@L["Tags_Color"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
-            </thead>
-            <tbody>
-                @foreach (TagSnapshot tag in _screen.Archived)
-                {
-                    <tr @key="tag.TagId">
-                        <td class="cell-name tag-name">@tag.Name <span class="badge badge--neutral">@L["Tags_ArchivedBadge"]</span></td>
-                        <td data-label="@L["Tags_Color"]">
-                            <span>
-                                <span class="@("swatch swatch--" + TagColor.Nearest(tag.ColorArgb).Key)" aria-hidden="true"></span>
-                                @L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key]
-                            </span>
-                        </td>
-                        <td class="actions">
-                            @if (_screen.CanManage)
-                            {
-                                <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(tag)">@L["Tags_Restore"]</button>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+    <details class="more" id="tags-archived">
+        <summary>@L["Tags_Archived"] (@_screen.Archived.Count)</summary>
+        <div class="table-wrap">
+            <table class="grid" id="tags-archived-table">
+                <thead>
+                    <tr><th>@L["Tags_Name"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (TagSnapshot tag in _screen.Archived)
+                    {
+                        <tr @key="tag.TagId">
+                            <td class="cell-name tag-name"><CustomerTagBadge Tag="tag" /><span class="visually-hidden">, @ColorName(tag)</span> <span class="badge badge--neutral">@L["Tags_ArchivedBadge"]</span></td>
+                            <td class="actions">
+                                @if (_screen.CanManage)
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-restore" disabled="@_screen.IsBusy" @onclick="() => RestoreAsync(tag)">@L["Tags_Restore"]</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
 }
 
 @if (_screen.Draft is { } draft)
@@ -107,14 +101,16 @@
                 </div>
                 <fieldset>
                     <legend>@L["Tags_Color"]</legend>
-                    @foreach (TagColor color in TagColor.Palette)
-                    {
-                        <label class="check">
-                            <input type="radio" name="tag-color" id="@("tag-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
-                            <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
-                            <span>@L["Tags_Color_" + color.Key]</span>
-                        </label>
-                    }
+                    <div class="color-grid">
+                        @foreach (TagColor color in TagColor.Palette)
+                        {
+                            <label class="check">
+                                <input type="radio" name="tag-color" id="@("tag-color-" + color.Key)" checked="@(TagColor.Nearest(draft.ColorArgb) == color)" @onchange="() => draft.ColorArgb = color.Argb" />
+                                <span class="@("swatch swatch--" + color.Key)" aria-hidden="true"></span>
+                                <span>@L["Tags_Color_" + color.Key]</span>
+                            </label>
+                        }
+                    </div>
                 </fieldset>
                 @if (_screen.EditorErrorKey is not null)
                 {
@@ -137,6 +133,9 @@
 }
 
 @code {
+    // The most tags in use are said only when they are this close to the limit.
+    private const int QuotaWarnsAt = 20;
+
     private TagsScreen _screen = default!;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
@@ -151,6 +150,8 @@
     protected override string BusyKey => "tags";
 
     protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy;
+
+    private string ColorName(TagSnapshot tag) => L["Tags_Color_" + TagColor.Nearest(tag.ColorArgb).Key];
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 

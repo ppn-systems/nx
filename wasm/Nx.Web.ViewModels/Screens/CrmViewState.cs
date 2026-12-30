@@ -25,8 +25,15 @@ public sealed class CrmViewState
         session.Changed += this.OnSessionChanged;
     }
 
-    /// <summary>Gets or sets a value indicating whether the list is shown rather than the board.</summary>
+    /// <summary>Gets or sets a value indicating whether the list is shown rather than the board: the list behind the
+    /// board's line of customers without a step.</summary>
     public bool ShowsList { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a customer was opened out of that list and not left for another page, so
+    /// that coming back shows the list again.
+    /// </summary>
+    public bool ReturnsToList { get; set; }
 
     /// <summary>Gets or sets the filters last used.</summary>
     public CrmQuery Query { get; set; } = new();
@@ -64,6 +71,7 @@ public sealed class CrmViewState
 
         _memberId = _session.MemberId;
         this.ShowsList = false;
+        this.ReturnsToList = false;
         this.Query = new CrmQuery();
         this.ShownStageId = Guid.Empty;
         this.ShownOutcome = DealOutcome.Open;

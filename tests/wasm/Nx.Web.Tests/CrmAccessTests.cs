@@ -104,10 +104,13 @@ public sealed partial class CrmAccessTests : CrmHarness
     {
         await this.SignInAsync(Lead, arrange: static data => _ = data.AddSupport()).ConfigureAwait(true);
         DomRenderer board = await this.RenderAsync<Customers>().ConfigureAwait(true);
+
+        // The list behind the board, as its links open it.
+        ((CrmViewState)this.Provider.GetService(typeof(CrmViewState))!).ShowsList = true;
+        await board.Dispatcher.InvokeAsync(() => this.Navigation.Go("customers")).ConfigureAwait(true);
         await board.RaiseAsync(
             await board.ByIdAsync("crm-pipeline").ConfigureAwait(true), "onchange",
             new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = this.Data.StepsOf.Keys.Last().ToString() }).ConfigureAwait(true);
-        await board.ClickAsync(await board.ByIdAsync("crm-view-list").ConfigureAwait(true)).ConfigureAwait(true);
         await board.ClickAsync(await board.ByIdAsync("crm-filter-Today").ConfigureAwait(true)).ConfigureAwait(true);
         _ = await this.RenderAsync<Tasks>().ConfigureAwait(true);
         DomRenderer record = await this.RenderAsync<CustomerRecord>(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);

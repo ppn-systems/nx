@@ -22,9 +22,12 @@
 }
 else
 {
-    <p class="muted" id="stats-help">@L["Stats_Help"]</p>
+    <details class="more">
+        <summary>@L["Stats_HowTitle"]</summary>
+        <p class="muted" id="stats-help">@L["Stats_Help"]</p>
+    </details>
 
-    <div class="toolbar">
+    <div class="toolbar stats-bar">
         <div class="segmented segmented--wrap" role="group" aria-label="@L["Stats_Period"]">
             @foreach (CarePeriodChoice choice in Enum.GetValues<CarePeriodChoice>())
             {
@@ -89,13 +92,18 @@ else
                     <OverviewFigure Label="@L["Stats_NewConversations"]" Value="@Count(report.Totals.NewConversations)" />
                     <OverviewFigure Label="@L["Stats_CustomerMessages"]" Value="@Count(report.Totals.CustomerMessages)" />
                     <OverviewFigure Label="@L["Stats_Replies"]" Value="@Count(report.Totals.Replies)" />
-                    <OverviewFigure Label="@L["Stats_AnsweredWaits"]" Value="@Count(report.Totals.AnsweredWaits)" />
                     <OverviewFigure Label="@L["Stats_Median"]" Value="@Wait(report.Totals, report.Totals.MedianWaitMs)" />
-                    <OverviewFigure Label="@L["Stats_P90"]" Value="@Wait(report.Totals, report.Totals.P90WaitMs)" />
-                    <OverviewFigure Label="@L["Stats_Within5"]" Value="@Share(report.Totals.Within5Minutes, report.Totals)" />
-                    <OverviewFigure Label="@L["Stats_Within15"]" Value="@Share(report.Totals.Within15Minutes, report.Totals)" />
-                    <OverviewFigure Label="@L["Stats_Within60"]" Value="@Share(report.Totals.Within60Minutes, report.Totals)" />
                 </dl>
+                <details class="more" id="stats-more">
+                    <summary>@L["Stats_More"]</summary>
+                    <dl class="figures">
+                        <OverviewFigure Label="@L["Stats_AnsweredWaits"]" Value="@Count(report.Totals.AnsweredWaits)" />
+                        <OverviewFigure Label="@L["Stats_P90"]" Value="@Wait(report.Totals, report.Totals.P90WaitMs)" />
+                        <OverviewFigure Label="@L["Stats_Within5"]" Value="@Share(report.Totals.Within5Minutes, report.Totals)" />
+                        <OverviewFigure Label="@L["Stats_Within15"]" Value="@Share(report.Totals.Within15Minutes, report.Totals)" />
+                        <OverviewFigure Label="@L["Stats_Within60"]" Value="@Share(report.Totals.Within60Minutes, report.Totals)" />
+                    </dl>
+                </details>
             </section>
 
             <section class="card stack stack--sm" aria-labelledby="stats-days">
@@ -110,9 +118,11 @@ else
                     </select>
                 </div>
                 <CareChart Points="Points(report)" Caption="@L["Stats_Measure_" + _screen.Measure]" />
-                <div class="visually-hidden">
-                    <table id="stats-day-table">
-                        <caption>@L["Stats_ByDay"]</caption>
+                <details class="more" id="stats-as-table">
+                    <summary>@L["Stats_AsTable"]</summary>
+                    <div class="table-wrap" tabindex="0">
+                    <table class="compare" id="stats-day-table">
+                        <caption class="visually-hidden">@L["Stats_ByDay"]</caption>
                         <thead>
                             <tr>
                                 <th scope="col">@L["Stats_Col_Day"]</th><th scope="col">@L["Stats_NewConversations"]</th><th scope="col">@L["Stats_CustomerMessages"]</th>
@@ -132,7 +142,8 @@ else
                             }
                         </tbody>
                     </table>
-                </div>
+                    </div>
+                </details>
             </section>
 
             <section class="stack stack--sm" aria-labelledby="stats-members-title">
