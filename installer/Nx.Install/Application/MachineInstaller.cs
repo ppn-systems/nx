@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -72,6 +73,9 @@ public sealed class MachineInstaller
     // Called before each entry of the installation is moved out; a test fails a move halfway with it.
     internal Action<string> Moving { get; init; } = static _ => { };
 
+    // How the running installer's own image is moved; a test fails it, as a move to another volume does.
+    internal Action<string, string> MoveImage { get; init; } = File.Move;
+
     /// <summary>
     /// Runs <paramref name="command"/>. <paramref name="tryStart"/> starts the new version as the signed-in user and
     /// says whether it stayed up; an update that did not is put back. Without it nothing is tried.
@@ -105,6 +109,7 @@ public sealed class MachineInstaller
                 : await this.TakeStagedAsync(command, archive, progress, cancellationToken).ConfigureAwait(false);
 
             await this.DeployAsync(command, archive, work, version, progress, tryStart, cancellationToken).ConfigureAwait(false);
+            this.RemoveCarrier();
         }
         finally
         {
@@ -224,6 +229,12 @@ public sealed class MachineInstaller
         bool removedMsi = false;
         try
         {
+            // The swap would take the running image into the work folder, which would then stay until a restart.
+            if (InstallLocations.IsInside(_selfPath, _locations.InstallDirectory))
+            {
+                this.StepAside();
+            }
+
             List<string> earlier = this.EarlierMsiProducts();
             if (earlier.Count > 0)
             {
@@ -392,14 +403,20 @@ public sealed class MachineInstaller
         _processes.StopProcessesInDirectory(_locations.InstallDirectory, _brand.InstallerExecutableFileName);
 
         // Windows Installer first: when it fails, everything else is still there, the entry to try again from too.
+        // Only the installer of a setup folder leaves before it, which Windows Installer is about to remove.
         progress?.Report(new InstallProgress(InstallStage.Removing, 0.30));
-        foreach (string product in _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug)))
+        if (_locations.HoldsInSetup(_selfPath))
         {
-            _products.Uninstall(product);
+            this.StepAside();
         }
 
+        this.UninstallProducts();
+
         // A running program cannot be deleted but can be moved, so the installer steps out of the folders it removes.
-        this.StepOut();
+        if (InstallLocations.IsInside(_selfPath, _locations.InstallDirectory))
+        {
+            this.StepAside();
+        }
 
         progress?.Report(new InstallProgress(InstallStage.Removing, 0.70));
         _shortcuts.RemoveShortcuts(_brand.DisplayName, allUsers: true);
@@ -416,16 +433,92 @@ public sealed class MachineInstaller
         _registry.RemoveMachineEntry(_brand.Slug);
     }
 
-    private void StepOut()
+    private void UninstallProducts()
     {
-        if (_selfPath is null || !_locations.Holds(_selfPath))
+        foreach (string product in _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug)))
+        {
+            _products.Uninstall(product);
+        }
+    }
+
+    // The MSI only brought the installer, so it goes once the app is in place. Without the installer beside the app it
+    // stays: nothing else could update or remove the app.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The installation has succeeded; the next successful run removes what is left.")]
+    private void RemoveCarrier()
+    {
+        if (!File.Exists(_locations.InstallerPath))
+        {
+            return;
+        }
+
+        try
+        {
+            if (_locations.HoldsInSetup(_selfPath))
+            {
+                this.StepAside();
+            }
+
+            this.UninstallProducts();
+
+            // Never at the next restart: an MSI opened before it would place the file again, at the same path.
+            DirectorySwapper.Delete(_locations.SetupDirectory, static _ => { });
+            if (_locations.OtherSetupDirectory is { } otherSetup)
+            {
+                DirectorySwapper.Delete(otherSetup, static _ => { });
+            }
+        }
+        catch (Exception)
+        {
+            // The product is still registered, so the next run finds it.
+        }
+    }
+
+    // A running program cannot be deleted but can be moved: out of Program Files, and into the work folder, where it
+    // waits for the restart, when that move is not possible.
+    private void StepAside()
+    {
+        if (_selfPath is null || !File.Exists(_selfPath) || this.TryPark(_selfPath))
         {
             return;
         }
 
         string folder = Path.Combine(_locations.WorkDirectory, Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(folder);
-        File.Move(_selfPath, Path.Combine(folder, Path.GetFileName(_selfPath)));
+        this.MoveImage(_selfPath, Path.Combine(folder, Path.GetFileName(_selfPath)));
+    }
+
+    // A new folder with a random name, which only administrators write to; nothing starts a file from it again.
+    private bool TryPark(string image)
+    {
+        if (_locations.ParkingDirectory is not { } parking)
+        {
+            return false;
+        }
+
+        string folder = Path.Combine(parking, Guid.NewGuid().ToString("N"));
+        string parked = Path.Combine(folder, Path.GetFileName(image));
+        try
+        {
+            _ = Directory.CreateDirectory(folder);
+            this.MoveImage(image, parked);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DirectorySwapper.Delete(folder, static _ => { });
+            return false;
+        }
+
+        // To another volume Windows copies, and leaves a running program where it is.
+        if (File.Exists(image))
+        {
+            DirectorySwapper.Delete(folder, static _ => { });
+            return false;
+        }
+
+        // The file first: a folder is removed at the restart only when it is empty.
+        _deleteOnReboot(parked);
+        _deleteOnReboot(folder);
+        return true;
     }
 
     // Leftovers that are still in use, such as an installer that moved its own image here, go at the next restart.
