@@ -565,8 +565,13 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = this._session.Settings.GetSignInRulesAsync(Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new SignInRulesSnapshot(12, 7, 30, 0), 1));
         this._permissions = [permission];
+        AdminSession signed = await this.SignInAsync().ConfigureAwait(true);
         ComponentCapture components = new();
-        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<Settings>(ParameterView.Empty, components).ConfigureAwait(true);
+        ServiceProvider provider = this.Services(signed, components);
+        DomRenderer renderer = new(provider, provider.GetRequiredService<IJSRuntime>());
+        this._scopes.Add(renderer);
+        // A renderer that runs what follows a render: only then does the page's NavigationLock register itself.
+        await renderer.ShowAsync<Settings>().ConfigureAwait(true);
         Settings page = components.Single<Settings>();
         SetField(page, "_name", "Cửa hàng Hoa Sen");
         AdminSession admin = (AdminSession)Member(page, "Session");
@@ -575,19 +580,25 @@ public sealed class PageLoadingTests : IAsyncLifetime
             await renderer.Dispatcher.InvokeAsync(() => admin.SignOutAsync()).ConfigureAwait(true);
         }
 
-        Assert.Equal(asks, (bool)Member(page, "LeavingLosesInput"));
+        // Through the page's NavigationLock. The substitute's confirm answers no, so a page that asks is not left.
+        FixedNavigation navigation = (FixedNavigation)this._lastProvider!.GetRequiredService<NavigationManager>();
+        Task<bool> Leaves() => renderer.Dispatcher.InvokeAsync(navigation.LeaveAsync);
+
+        Assert.Equal(!asks, await Leaves().ConfigureAwait(true));
         if (asks)
         {
-            // Each alone is enough to let go: a session that is not signed in but still holds its rights,
+            // Each alone is enough to let go: a server that cannot be reached, with the rights still held,
             // and a right lost after the page opened.
             Set(admin, nameof(AdminSession.State), AdminState.Starting);
-            Assert.False((bool)Member(page, "LeavingLosesInput"));
+            Set(admin, nameof(AdminSession.IsOffline), true);
+            Assert.True(await Leaves().ConfigureAwait(true));
             Set(admin, nameof(AdminSession.State), AdminState.SignedIn);
+            Set(admin, nameof(AdminSession.IsOffline), false);
+            Assert.False(await Leaves().ConfigureAwait(true));
             Set(admin, nameof(AdminSession.Permissions), PermissionSet.Empty);
-            Assert.False((bool)Member(page, "LeavingLosesInput"));
+            Assert.True(await Leaves().ConfigureAwait(true));
         }
 
-        _ = root;
     }
 
     [Theory]
@@ -742,6 +753,9 @@ public sealed class PageLoadingTests : IAsyncLifetime
     private sealed class FixedNavigation : NavigationManager
     {
         public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/");
+
+        // Asks the registered handlers, as a followed link does; false when one of them keeps the page.
+        public Task<bool> LeaveAsync() => this.NotifyLocationChangingAsync("https://admin.example.com/rooms", null, false).AsTask();
 
         protected override void SetNavigationLockState(bool value)
         {
