@@ -245,12 +245,14 @@ public sealed class SettingsViewModelTests
                 RememberLastSignIn = false,
                 LastShownScopeKey = "0123456789abcdef",
                 CustomerBoardChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
+                CustomerBookChoices = new Dictionary<string, bool> { ["fedcba9876543210"] = true },
             };
 
             await store.SaveAsync(expected).ConfigureAwait(true);
             UserPreferences loaded = await store.LoadAsync().ConfigureAwait(true);
             Assert.Equal(expected.CustomerBoardChoices, loaded.CustomerBoardChoices);
-            Assert.Equal(expected, loaded with { CustomerBoardChoices = expected.CustomerBoardChoices });
+            Assert.Equal(expected.CustomerBookChoices, loaded.CustomerBookChoices);
+            Assert.Equal(expected, loaded with { CustomerBoardChoices = expected.CustomerBoardChoices, CustomerBookChoices = expected.CustomerBookChoices });
         }
         finally
         {
@@ -1106,6 +1108,8 @@ public sealed class SettingsViewModelTests
         public IAgentAvailabilityClient? AgentAvailabilityClient => _inner.AgentAvailabilityClient;
 
         public ICustomerCareClient? CustomerCareClient => _inner.CustomerCareClient;
+
+        public ICustomerBook? CustomerBook => _inner.CustomerBook;
 
         public IInboxClient? InboxClient => _inner.InboxClient;
 

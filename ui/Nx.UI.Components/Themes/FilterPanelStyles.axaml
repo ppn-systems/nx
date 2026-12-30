@@ -1,0 +1,41 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The parts of a filter panel: the customer inbox and the list of all customers. -->
+    <Style Selector="Button.chip">
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusPill}" />
+        <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+    <Style Selector="Button.chip.selected">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.row">
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        <Setter Property="Margin" Value="0,6,0,6" />
+    </Style>
+    <Style Selector="CheckBox /template/ Grid">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="CheckBox">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector=".touch Button.chip, .touch Button.row, .touch CheckBox, .touch CalendarDatePicker, .touch TextBox">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+</Styles>

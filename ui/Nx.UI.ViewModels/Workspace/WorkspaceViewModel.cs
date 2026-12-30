@@ -266,6 +266,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RequestAvatar,
             this.ActionBanner.Show,
             customerWrites);
+        (this.CustomerBook, this.RecordDetails) = this.CreateCustomerBook();
         this.CustomerDue = new CustomerDueBadge(
             _session,
             _dispatcher,
@@ -335,7 +336,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
             this.CustomerDue.Reload();
-            this.Customers.OnPermissionsChanged();
+            this.OnCustomerPermissionsChanged();
             this.ConversationList.Inbox.OnPermissionsChanged();
 
             // Without the right the section is not there, so it is left.
@@ -392,13 +393,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ConversationList.Inbox.OnConversationPushed,
             roomId =>
             {
-                this.Customers.OnConversationGone(roomId);
+                this.OnCustomerConversationGone(roomId);
                 this.ConversationList.Inbox.OnConversationGone(roomId);
             });
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, withheld =>
         {
-            this.Customers.OnAccessChanged(withheld);
+            this.OnCustomerAccessChanged(withheld);
             if (withheld)
             {
                 this.ConversationList.Inbox.Close();
@@ -419,7 +420,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
-                this.Customers.ShowDisconnected();
+                this.ShowCustomersDisconnected();
             },
             ct =>
             {
@@ -427,7 +428,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 _stageCatalog.Reload();
                 this.CustomerCare.Reload();
                 this.CustomerDue.Reload();
-                this.Customers.Reload();
+                this.ReloadCustomers();
                 this.ConversationList.Inbox.OnReconnected();
                 return _loader.LoadNetworkAsync(true, ct);
             });
@@ -522,7 +523,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
-        this.Customers.RememberView(preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null);
+        this.Customers.RememberView(
+            preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null,
+            preferences.CustomerBookChoices.GetValueOrDefault(this.Account.ScopeKey));
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
@@ -606,6 +609,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
+        this.DisposeCustomerBook();
         this.Customers.Dispose();
         this.ConversationList.Inbox.Dispose();
         this.CustomerDue.Dispose();

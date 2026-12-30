@@ -27,7 +27,7 @@ public sealed class WorkspaceFactory
     private readonly Action<string, Guid, string> _dueReminder;
     private readonly Action<string, Guid, Guid, string, string> _dueTask;
     private readonly PictureBudget _pictures;
-    private readonly Action<string, bool> _customerViewChosen;
+    private readonly Action<string, bool?> _customerViewChosen;
 
     /// <summary>Initializes a new <see cref="WorkspaceFactory"/>.</summary>
     /// <param name="dispatcher">The UI dispatcher.</param>
@@ -43,7 +43,7 @@ public sealed class WorkspaceFactory
     /// <param name="dueReminder">Invoked with scope key, room id and room title when a reminder's time came.</param>
     /// <param name="dueTask">Invoked with scope key, room id, customer name and kind when a customer task became due.</param>
     /// <param name="pictures">The limit on picture bytes that every workspace shares.</param>
-    /// <param name="customerViewChosen">Invoked with scope key and whether the board was chosen in the customers section.</param>
+    /// <param name="customerViewChosen">Invoked with scope key and the view chosen in the customers section: the board, the list, or all customers for none.</param>
     public WorkspaceFactory(
         IUIDispatcher dispatcher,
         LocalizationService localization,
@@ -58,7 +58,7 @@ public sealed class WorkspaceFactory
         Action<string, Guid, string> dueReminder,
         Action<string, Guid, Guid, string, string> dueTask,
         PictureBudget pictures,
-        Action<string, bool> customerViewChosen)
+        Action<string, bool?> customerViewChosen)
     {
         ArgumentNullException.ThrowIfNull(customerViewChosen);
         _customerViewChosen = customerViewChosen;

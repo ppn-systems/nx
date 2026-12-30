@@ -49,6 +49,11 @@ public sealed partial class AppShellViewModel
 
         _pictures.SetLocked(value);
 
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.SetCustomerBookLocked(value);
+        }
+
         this.TellWhoIsInView();
         this.GoOnRestoring();
     }
