@@ -6,6 +6,9 @@
 Usage: python3 -I scripts/test-in-parts.py [--without-integration] <project.csproj> ...
        python3 -I scripts/test-in-parts.py --print-filters <project.csproj>
 
+Each process writes a .trx file; the seconds of its classes and the line of its test database cluster are printed
+after its log.
+
 At most as many test processes run at once as the machine has cores. A project of PARTS runs in several processes,
 one for each part; the step fails when the parts together ran another number of tests than the project lists, so a
 test that no part takes, or that two take, is seen. Each log is printed whole, one after another. A process that runs
@@ -20,6 +23,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree
+from datetime import datetime
 
 # The one list the parts are made from: for each project, the namespaces of every part but the last. The last part
 # takes every test that no other part takes, so a new namespace is in it without a change here.
@@ -37,6 +42,11 @@ WITHOUT_INTEGRATION = "Category!=Integration"
 TIMEOUT_SECONDS = 600
 SUMMARY = re.compile(r"^(?:Passed|Failed|Skipped)!\s+-\s+Failed:\s*\d+, Passed:\s*\d+, Skipped:\s*\d+, Total:\s*(\d+),", re.MULTILINE)
 LISTED = "The following Tests are available:"
+# The test database cluster of a process appends its line to the file this variable names (PostgresTestCluster).
+REPORT_VARIABLE = "NX_TEST_REPORT_FILE"
+TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
+# A project that runs whole prints only its slowest classes; one that runs in parts prints all, to deal them by.
+SLOWEST = 10
 
 
 def filters(project):
@@ -58,12 +68,13 @@ def kill_tree(process):
         os.killpg(process.pid, signal.SIGKILL)  # it leads a session, and so a group, of its own
 
 
-def dotnet_test(project, arguments):
+def dotnet_test(project, arguments, environment=None):
     """The exit code (None when it was killed for running too long), the output and the seconds."""
     command = ["dotnet", "test", project, "-c", "Release", "--no-build", "--verbosity", "minimal", *arguments]
     started = time.monotonic()
     with tempfile.TemporaryFile() as log:
-        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                                   env=None if environment is None else {**os.environ, **environment})
         try:
             code = process.wait(TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
@@ -79,6 +90,43 @@ def listed_tests(output):
     lines = output.splitlines()
     start = next((index for index, line in enumerate(lines) if line.strip() == LISTED), None)
     return 0 if start is None else sum(1 for line in lines[start + 1:] if line.startswith("    "))
+
+
+def class_seconds(trx):
+    """[seconds, tests] of each class in a .trx file. A test lasts from its start to its end: unlike its `duration`,
+    that holds the time of InitializeAsync and DisposeAsync."""
+    root = xml.etree.ElementTree.parse(trx).getroot()
+    names = {unit.get("id"): unit.find(f"{TRX}TestMethod").get("className") for unit in root.iter(f"{TRX}UnitTest")}
+    classes = {}
+    for result in root.iter(f"{TRX}UnitTestResult"):
+        name = names.get(result.get("testId"))
+        start, end = result.get("startTime"), result.get("endTime")
+        if name and start and end:
+            entry = classes.setdefault(name, [0.0, 0])
+            entry[0] += max(0.0, (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds())
+            entry[1] += 1
+    return classes
+
+
+def show_measures(project, trx, report):
+    """What the process wrote beside its log. A killed process leaves no .trx file."""
+    if os.path.isfile(report):
+        with open(report, encoding="utf-8", errors="replace") as file:
+            for line in file:
+                if line.strip():
+                    print(line.strip())
+    if not os.path.isfile(trx):
+        return
+    try:
+        classes = class_seconds(trx)
+    except (xml.etree.ElementTree.ParseError, ValueError, AttributeError) as error:
+        print(f"::warning::{trx} could not be read: {error}")
+        return
+    ordered = sorted(classes.items(), key=lambda item: (-item[1][0], item[0]))
+    project_name = os.path.splitext(os.path.basename(project))[0]
+    for name, (seconds, tests) in ordered if project in PARTS else ordered[:SLOWEST]:
+        print(f"[nx-class] {project_name} {seconds:.2f} {tests} {name}")
+    sys.stdout.flush()
 
 
 def show(title, output):
@@ -106,12 +154,19 @@ def run(projects, without_integration):
 
     failures = []
     ran = {project: 0 for project in projects}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
+    with tempfile.TemporaryDirectory(prefix="nx-", ignore_cleanup_errors=True) as folder, \
+            concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
         lists = {project: pool.submit(dotnet_test, project, ["--list-tests"]) for project in projects if project in PARTS}
-        runs = [(project, name, pool.submit(dotnet_test, project, arguments)) for project, name, arguments in work]
-        for project, name, future in runs:
+        runs = []
+        for number, (project, name, arguments) in enumerate(work, 1):
+            stem = f"{os.path.splitext(os.path.basename(project))[0]}-{number}"
+            trx, report = os.path.join(folder, stem + ".trx"), os.path.join(folder, stem + ".txt")
+            arguments = ["--logger", f"trx;LogFileName={stem}.trx", "--results-directory", folder, *arguments]
+            runs.append((project, name, trx, report, pool.submit(dotnet_test, project, arguments, {REPORT_VARIABLE: report})))
+        for project, name, trx, report, future in runs:
             code, output, seconds = future.result()
             show(f"{name}, {seconds:.0f} s", output)
+            show_measures(project, trx, report)
             total = SUMMARY.search(output.decode("utf-8", "replace"))
             if code is None:
                 failures.append(f"{name}: still running after {TIMEOUT_SECONDS} s, killed with its children")
