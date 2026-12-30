@@ -1,7 +1,7 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 #
-# What the Windows scripts share: publish-windows.ps1, pack-windows.ps1 and the checks CI runs. Dot-source it.
+# What the Windows scripts share: publish-windows.ps1, pack-windows.ps1 and the checks CI runs. Dot-source it. (726)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
