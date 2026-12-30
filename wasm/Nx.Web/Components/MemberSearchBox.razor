@@ -19,7 +19,7 @@
                 @foreach (OrganizationMemberSnapshot member in rows)
                 {
                     <li @key="member.MemberId">
-                        <button type="button" class="menu__item" @onclick="() => PickAsync(member.MemberId)">@member.DisplayName</button>
+                        <button type="button" class="menu__item" @onclick="() => PickAsync(member.MemberId)">@member.DisplayName@(ShowEmail && member.Email.Length > 0 ? " · " + member.Email : string.Empty)</button>
                     </li>
                 }
             </ul>
@@ -47,6 +47,9 @@
     [Parameter] public Func<Guid, bool>? Exclude { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Puts the e-mail beside each name, where two people may share one.</summary>
+    [Parameter] public bool ShowEmail { get; set; }
 
     [Parameter] public EventCallback<Guid> OnPick { get; set; }
 
