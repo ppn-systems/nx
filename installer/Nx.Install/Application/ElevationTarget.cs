@@ -16,13 +16,23 @@ public static class ElevationTarget
     /// installed one. The 32-bit installer loads a kernel32.dll lying beside it, so it is only ever elevated from where
     /// administrators alone write: the install folder or the folder of the MSI.
     /// </para>
+    /// <para>
+    /// After a success the window's own file may be gone, with the setup folder or into the temporary folder of Windows,
+    /// so it elevates the installer beside the app.
+    /// </para>
     /// </summary>
     public static string? Choose(
-        bool is32BitProcess, bool fromTemp, string selfPath, InstallLocations locations, Func<string, bool> exists)
+        bool is32BitProcess, bool fromTemp, string selfPath, InstallLocations locations, Func<string, bool> exists,
+        bool afterSuccess = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selfPath);
         ArgumentNullException.ThrowIfNull(locations);
         ArgumentNullException.ThrowIfNull(exists);
+
+        if (afterSuccess && exists(locations.InstallerPath))
+        {
+            return locations.InstallerPath;
+        }
 
         if (!is32BitProcess)
         {

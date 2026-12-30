@@ -73,6 +73,20 @@ public sealed class ElevationTargetTests
         Assert.Equal(two.InstallerPath, ElevationTarget.Choose(false, true, s_downloaded, two, static _ => true));
     }
 
+    // The window of the MSI's folder or of a download, before and after it installed the app.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Choose_ElevatesTheInstallerBesideTheAppAfterASuccess(bool is32Bit)
+    {
+        string own = is32Bit ? s_locations.SetupInstallerPath : s_downloaded;
+        static bool Exists(string path) => path == s_locations.InstallerPath;
+
+        Assert.Equal(own, ElevationTarget.Choose(is32Bit, fromTemp: false, own, s_locations, static path => path != s_locations.InstallerPath));
+        Assert.Equal(s_locations.InstallerPath, ElevationTarget.Choose(is32Bit, fromTemp: false, own, s_locations, Exists, afterSuccess: true));
+        Assert.Equal(own, ElevationTarget.Choose(is32Bit, fromTemp: false, own, s_locations, static _ => false, afterSuccess: true));
+    }
+
     private static string? Choose(bool is32Bit, bool fromTemp, string self, bool installed, bool setup) =>
         ElevationTarget.Choose(is32Bit, fromTemp, self, s_locations, path =>
             string.Equals(path, s_locations.InstallerPath, StringComparison.Ordinal) ? installed

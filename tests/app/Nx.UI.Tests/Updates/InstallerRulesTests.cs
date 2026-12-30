@@ -238,7 +238,7 @@ public sealed class InstallerRulesTests
             machine,
             machine,
             new UserCleanup(machine.Brand, machine.Locations, machine, machine, machine, machine, selfPath: null),
-            static _ => null,
+            static (_, _) => null,
             static (_, _, _) => -1);
 
         actions.ShowTerms();

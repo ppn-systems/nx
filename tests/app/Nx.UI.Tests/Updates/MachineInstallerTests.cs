@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -18,6 +19,7 @@ public sealed class MachineInstallerTests : IDisposable
 {
     private readonly InstallerMachine _machine = new();
     private readonly List<InstallProgress> _reports = [];
+    private readonly List<string> _deletedAtRestart = [];
 
     public void Dispose() => _machine.Dispose();
 
@@ -452,8 +454,7 @@ public sealed class MachineInstallerTests : IDisposable
         await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
 
         Assert.Contains($"related {MsiIdentity.UpgradeCode(_machine.Brand.Slug)}", _machine.Calls);
-        Assert.Contains("uninstall msi {OLD}", _machine.Calls);
-        Assert.DoesNotContain("uninstall msi {SETUP}", _machine.Calls);
+        Assert.Equal(["uninstall msi {OLD}", "register", "uninstall msi {SETUP}"], this.RemovalsAndRegistration());
     }
 
     // The MSI is a 32-bit package, so a 64-bit installer finds its code in the other view only.
@@ -469,7 +470,209 @@ public sealed class MachineInstallerTests : IDisposable
 
         await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
 
-        Assert.Equal(["uninstall msi {OLD}"], _machine.Calls.Where(static c => c.StartsWith("uninstall msi", StringComparison.Ordinal)));
+        Assert.Equal(["uninstall msi {OLD}", "register", "uninstall msi {SETUP}"], this.RemovalsAndRegistration());
+    }
+
+    [Theory]
+    [InlineData(InstallOperation.Install)]
+    [InlineData(InstallOperation.ApplyStaged)]
+    public async Task Success_RemovesTheMsiAndItsSetupFolders_AfterTheAppIsRegistered(InstallOperation operation)
+    {
+        string staged = Path.Combine(_machine.Root, "staged.zip");
+        await File.WriteAllBytesAsync(staged, _machine.Publish("1.1.0")).ConfigureAwait(true);
+        this.PlacedByTheMsi();
+        _machine.Related.Add("{ANOTHER}");
+        _machine.SetupProduct = "{SETUP}";
+        _machine.OtherViewSetupProduct = "{ANOTHER}";
+
+        await this.RunAsync(operation == InstallOperation.Install ? new InstallCommand(operation) : Staged(staged, "1.1.0")).ConfigureAwait(true);
+
+        Assert.Equal(["register", "uninstall msi {SETUP}", "uninstall msi {ANOTHER}"], this.RemovalsAndRegistration());
+        Assert.False(Directory.Exists(_machine.Locations.SetupDirectory));
+        Assert.False(Directory.Exists(_machine.Locations.OtherSetupDirectory));
+        Assert.True(File.Exists(_machine.Locations.InstallerPath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedOrCancelledRun_KeepsTheMsiAndItsSetupFolder(bool cancelled)
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        this.PlacedByTheMsi();
+        using CancellationTokenSource cancel = new();
+
+        _ = await Assert.ThrowsAnyAsync<Exception>(() => this.RunAsync(
+            new InstallCommand(InstallOperation.Install),
+            static _ => Task.FromResult(false),
+            cancel.Token,
+            report =>
+            {
+                if (cancelled && report.Stage == InstallStage.Extracting)
+                {
+                    cancel.Cancel();
+                }
+            },
+            selfPath: _machine.Locations.SetupInstallerPath)).ConfigureAwait(true);
+
+        Assert.DoesNotContain(_machine.Calls, static c => c.StartsWith("uninstall msi", StringComparison.Ordinal));
+        Assert.True(File.Exists(_machine.Locations.SetupInstallerPath));
+    }
+
+    [Fact]
+    public async Task WithoutAnInstallerBesideTheApp_TheMsiStays()
+    {
+        byte[] zip = InstallerMachine.Zip((_machine.Brand.ExecutableFileName, "app"));
+        _ = _machine.Publish("1.1.0");
+        _machine.Releases[0] = _machine.Releases[0] with
+        {
+            Artifact = new()
+            {
+                Url = _machine.Releases[0].Artifact.Url,
+                Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zip)),
+                SizeBytes = zip.Length,
+            },
+        };
+        _machine.Archives["1.1.0"] = zip;
+        this.PlacedByTheMsi();
+
+        // A download in the staging folder is not kept, and this archive brings no installer of its own.
+        string staged = _machine.Write(
+            Path.Combine(_machine.Locations.UserDataDirectory, "updates", _machine.Brand.InstallerExecutableFileName), "download");
+        await this.RunAsync(new InstallCommand(InstallOperation.Install), selfPath: staged).ConfigureAwait(true);
+
+        Assert.False(File.Exists(_machine.Locations.InstallerPath));
+        Assert.DoesNotContain(_machine.Calls, static c => c.StartsWith("uninstall msi", StringComparison.Ordinal));
+        Assert.True(File.Exists(_machine.Locations.SetupInstallerPath));
+    }
+
+    [Fact]
+    public async Task WindowsInstallerThatFailsAfterTheInstallation_LeavesItASuccess()
+    {
+        _ = _machine.Publish("1.1.0");
+        this.PlacedByTheMsi();
+        _machine.WhenUninstallingMsi = static () => throw new InvalidOperationException("1618");
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
+
+        Assert.Equal("app 1.1.0", await File.ReadAllTextAsync(_machine.Locations.ApplicationPath).ConfigureAwait(true));
+        Assert.Contains("uninstall msi {SETUP}", _machine.Calls);
+        Assert.False(Directory.Exists(_machine.Locations.WorkDirectory));
+    }
+
+    [Theory]
+    [InlineData(InstallOperation.Install)]
+    [InlineData(InstallOperation.Uninstall)]
+    public async Task InstallerOfTheSetupFolder_LeavesProgramFilesBeforeWindowsInstallerRemovesIt(InstallOperation operation)
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        this.PlacedByTheMsi();
+        string self = _machine.Locations.OtherSetupInstallerPath!;
+        bool? stillThere = null;
+        _machine.WhenUninstallingMsi = () => stillThere = File.Exists(self);
+
+        await this.RunAsync(new InstallCommand(operation), selfPath: self).ConfigureAwait(true);
+
+        Assert.False(stillThere);
+        this.AssertParked("msi installer");
+    }
+
+    [Theory]
+    [InlineData(InstallOperation.Install)]
+    [InlineData(InstallOperation.Uninstall)]
+    public async Task RunningImageInTheAppsFolder_IsParked_AndNoWorkFolderStays(InstallOperation operation)
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+
+        await this.RunAsync(new InstallCommand(operation), selfPath: _machine.Locations.InstallerPath).ConfigureAwait(true);
+
+        this.AssertParked("installer 1.0.0");
+        Assert.False(Directory.Exists(_machine.Locations.WorkDirectory));
+    }
+
+    // Another volume: the move throws, or copies and leaves the running program where it is.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ImageThatCannotBeParked_GoesToTheWorkFolder(bool copies)
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        List<string> moved = [];
+
+        await this.RunAsync(
+            new InstallCommand(InstallOperation.Uninstall),
+            selfPath: _machine.Locations.InstallerPath,
+            moveImage: (from, to) =>
+            {
+                if (to.StartsWith(_machine.Locations.ParkingDirectory!, StringComparison.Ordinal))
+                {
+                    if (!copies)
+                    {
+                        throw new IOException("another volume");
+                    }
+
+                    File.Copy(from, to);
+                    return;
+                }
+
+                File.Move(from, to);
+                moved.Add(to);
+            }).ConfigureAwait(true);
+
+        Assert.StartsWith(_machine.Locations.WorkDirectory, Assert.Single(moved), StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFileSystemEntries(_machine.Locations.ParkingDirectory!));
+        Assert.Empty(_deletedAtRestart);
+    }
+
+    // Only Windows refuses to delete a program that runs, so only there is something left for the restart.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunningProgram_IsDeletedAtTheRestart_WhereverItCouldBeMoved(bool parked)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        string self = _machine.Locations.InstallerPath;
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), self, overwrite: true);
+        using Process running = Process.Start(new ProcessStartInfo(self, "/d /c pause")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        })!;
+        try
+        {
+            await this.RunAsync(
+                new InstallCommand(InstallOperation.Install),
+                selfPath: self,
+                moveImage: (from, to) =>
+                {
+                    if (!parked && to.StartsWith(_machine.Locations.ParkingDirectory!, StringComparison.Ordinal))
+                    {
+                        throw new IOException("another volume");
+                    }
+
+                    File.Move(from, to);
+                }).ConfigureAwait(true);
+
+            string root = parked ? _machine.Locations.ParkingDirectory! : _machine.Locations.WorkDirectory;
+            Assert.Contains(_deletedAtRestart, p => p.StartsWith(root, StringComparison.Ordinal) && p.EndsWith(".exe", StringComparison.Ordinal));
+            Assert.Equal(!parked, Directory.Exists(_machine.Locations.WorkDirectory));
+        }
+        finally
+        {
+            running.Kill();
+            await running.WaitForExitAsync().ConfigureAwait(true);
+        }
     }
 
     [Fact]
@@ -500,6 +703,27 @@ public sealed class MachineInstallerTests : IDisposable
         Assert.Contains("uninstall msi {SETUP}", _machine.Calls);
     }
 
+    // What the MSI leaves: its product and the installer in the setup folder of either Program Files.
+    private void PlacedByTheMsi()
+    {
+        _ = _machine.Write(_machine.Locations.SetupInstallerPath, "msi installer");
+        _ = _machine.Write(_machine.Locations.OtherSetupInstallerPath!, "msi installer");
+        _machine.Related.Add("{SETUP}");
+        _machine.SetupProduct = "{SETUP}";
+    }
+
+    private List<string> RemovalsAndRegistration() =>
+        [.. _machine.Calls
+            .Where(static c => c.StartsWith("uninstall msi", StringComparison.Ordinal) || c.StartsWith("register", StringComparison.Ordinal))
+            .Select(static c => c.StartsWith("register", StringComparison.Ordinal) ? "register" : c)];
+
+    private void AssertParked(string image)
+    {
+        string parked = Assert.Single(Directory.GetFiles(_machine.Locations.ParkingDirectory!, "*", SearchOption.AllDirectories));
+        Assert.Equal(image, File.ReadAllText(parked));
+        Assert.Equal([parked, Path.GetDirectoryName(parked)!], _deletedAtRestart);
+    }
+
     private static InstallCommand Staged(string path, string? version) =>
         new(InstallOperation.ApplyStaged) { StagedZipPath = path, TargetVersion = version };
 
@@ -512,7 +736,8 @@ public sealed class MachineInstallerTests : IDisposable
         CancellationToken cancellationToken = default,
         Action<InstallProgress>? onReport = null,
         string? selfPath = null,
-        Action<string>? moving = null)
+        Action<string>? moving = null,
+        Action<string, string>? moveImage = null)
     {
         using ArchiveHandler handler = new(_machine);
         using HttpClient client = new(handler);
@@ -525,10 +750,11 @@ public sealed class MachineInstallerTests : IDisposable
             _machine,
             _machine,
             _machine,
-            static _ => { },
+            _deletedAtRestart.Add,
             selfPath ?? _machine.Write("Downloads/setup.exe", "running installer"))
         {
             Moving = moving ?? (static _ => { }),
+            MoveImage = moveImage ?? File.Move,
         };
         await installer.RunAsync(command, new Recorder(_reports, onReport), tryStart, cancellationToken).ConfigureAwait(false);
     }

@@ -33,7 +33,8 @@
 
     <Icon Id="BrandIcon.ico" SourceFile="$(var.IconPath)" />
     <Property Id="ARPPRODUCTICON" Value="BrandIcon.ico" />
-    <!-- No entry in Installed apps: the app's own entry is the one, and uninstalling it removes this product too. -->
+    <!-- No entry in Installed apps: the app's own entry is the one. The installer removes this product once the app
+         is installed. -->
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtfPath)" />

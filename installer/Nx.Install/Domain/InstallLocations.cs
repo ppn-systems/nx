@@ -15,8 +15,10 @@ public sealed class InstallLocations
     /// <summary>
     /// Initializes the folders of <paramref name="brand"/> under the given roots. <paramref name="otherProgramFiles"/>
     /// is the second Program Files of a 64-bit installer, where the MSI places it; a 32-bit one has none.
+    /// <paramref name="temporary"/> is Windows' own temporary folder, for <see cref="ParkingDirectory"/>.
     /// </summary>
-    public InstallLocations(BrandInstallProfile brand, string programFiles, string localAppData, string? otherProgramFiles = null)
+    public InstallLocations(
+        BrandInstallProfile brand, string programFiles, string localAppData, string? otherProgramFiles = null, string? temporary = null)
     {
         ArgumentNullException.ThrowIfNull(brand);
         ArgumentException.ThrowIfNullOrWhiteSpace(programFiles);
@@ -28,6 +30,7 @@ public sealed class InstallLocations
         this.BackupDirectory = Path.Combine(programFiles, brand.AssemblyName + ".backup");
         this.BackupMarkerPath = this.BackupDirectory + ".needed";
         this.LockPath = Path.Combine(programFiles, brand.AssemblyName + ".lock");
+        this.ParkingDirectory = temporary;
         this.EarlierUserDirectory = Path.Combine(localAppData, "Programs", brand.AssemblyName);
         this.UserDataDirectory = Path.Combine(localAppData, brand.StorageCompany, brand.StorageProduct);
         this.ApplicationPath = Path.Combine(this.InstallDirectory, brand.ExecutableFileName);
@@ -61,6 +64,12 @@ public sealed class InstallLocations
     /// <summary>The file one elevated run holds open, so that there is never a second one at the same time.</summary>
     public string LockPath { get; }
 
+    /// <summary>
+    /// Where the image of a running installer goes so that no folder stays in Program Files for it, or
+    /// <see langword="null"/>. Each image gets a new folder of its own there.
+    /// </summary>
+    public string? ParkingDirectory { get; }
+
     /// <summary>Where earlier versions installed the app for one user.</summary>
     public string EarlierUserDirectory { get; }
 
@@ -84,12 +93,15 @@ public sealed class InstallLocations
         brand,
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        Environment.Is64BitProcess ? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) : null);
+        Environment.Is64BitProcess ? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) : null,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"));
 
     /// <summary>Whether <paramref name="path"/> is in the install folder or a setup folder, which only administrators write.</summary>
-    public bool Holds(string? path) =>
-        IsInside(path, this.InstallDirectory)
-        || IsInside(path, this.SetupDirectory)
+    public bool Holds(string? path) => IsInside(path, this.InstallDirectory) || this.HoldsInSetup(path);
+
+    /// <summary>Whether <paramref name="path"/> is in a setup folder of the MSI.</summary>
+    public bool HoldsInSetup(string? path) =>
+        IsInside(path, this.SetupDirectory)
         || (this.OtherSetupDirectory is { } other && IsInside(path, other));
 
     /// <summary>Returns <see langword="true"/> when <paramref name="path"/> lies inside <paramref name="directory"/>.</summary>
