@@ -1,0 +1,14 @@
+@inject IStringLocalizer<Strings> L
+
+<div>
+    <dt>@Label</dt>
+    <dd id="@Id">@(Value.Length == 0 ? L["Staff_NotEntered"].Value : Value)</dd>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string Value { get; set; } = string.Empty;
+
+    [Parameter] public string? Id { get; set; }
+}

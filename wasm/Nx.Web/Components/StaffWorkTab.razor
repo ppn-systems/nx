@@ -1,0 +1,105 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+@if (Screen.Work is { } form)
+{
+    <form id="staff-work-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <div class="field">
+            <label class="field__label" for="sw-code">@L["Staff_Code"]</label>
+            <input id="sw-code" type="text" maxlength="32" value="@form.Draft.EmployeeCode" @oninput="e => Set(d => d with { EmployeeCode = Text(e) })" />
+            <StaffPresent Present="@form.Present?.EmployeeCode" Typed="@form.Draft.EmployeeCode" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="sw-position">@L["Staff_Position"]</label>
+            <input id="sw-position" type="text" maxlength="200" value="@form.Draft.Position" @oninput="e => Set(d => d with { Position = Text(e) })" />
+            <StaffPresent Present="@form.Present?.Position" Typed="@form.Draft.Position" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="sw-department">@L["Staff_Department"]</label>
+            <input id="sw-department" type="text" maxlength="200" value="@form.Draft.Department" @oninput="e => Set(d => d with { Department = Text(e) })" />
+            <StaffPresent Present="@form.Present?.Department" Typed="@form.Draft.Department" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="sw-start">@L["Staff_StartDate"]</label>
+            <input id="sw-start" type="date" value="@StaffDates.ToInput(form.Draft.StartDate)" @onchange="e => Set(d => d with { StartDate = StaffDates.FromInput(Text(e)) })" />
+            <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.StartDate))" Typed="@StaffDates.Show(form.Draft.StartDate)" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="sw-qualification">@L["Staff_Qualification"]</label>
+            <input id="sw-qualification" type="text" maxlength="200" value="@form.Draft.Qualification" @oninput="e => Set(d => d with { Qualification = Text(e) })" />
+            <StaffPresent Present="@form.Present?.Qualification" Typed="@form.Draft.Qualification" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="sw-grade">@L["Staff_SkillGrade"]</label>
+            <input id="sw-grade" type="text" maxlength="200" value="@form.Draft.SkillGrade" @oninput="e => Set(d => d with { SkillGrade = Text(e) })" />
+            <StaffPresent Present="@form.Present?.SkillGrade" Typed="@form.Draft.SkillGrade" />
+        </div>
+        <div class="field">
+            <span class="field__label">@L["Staff_Manager"]</span>
+            <div class="cluster">
+                <span id="sw-manager">@(form.Draft.ManagerRecordId == Guid.Empty ? L["Staff_NotEntered"].Value : form.Draft.ManagerName)</span>
+                <button id="sw-manager-pick" type="button" class="btn btn--secondary btn--sm" @onclick="() => Screen.Managers.OpenAsync()">@L["Staff_Manager_Pick"]</button>
+                @if (form.Draft.ManagerRecordId != Guid.Empty)
+                {
+                    <button id="sw-manager-clear" type="button" class="btn btn--link" @onclick="() => Set(d => d with { ManagerRecordId = Guid.Empty, ManagerName = string.Empty })">@L["Staff_Manager_Clear"]</button>
+                }
+            </div>
+            @if (form.Present is { } present && present.ManagerRecordId != form.Draft.ManagerRecordId)
+            {
+                <p class="field__help staff-present" role="status">@L["Staff_Present"] @(present.ManagerRecordId == Guid.Empty ? L["Staff_NotEntered"].Value : present.ManagerName)</p>
+            }
+        </div>
+        @if (Screen.ActionErrorKey is not null)
+        {
+            <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+        }
+        <div class="cluster">
+            <button id="staff-save" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+            <button id="staff-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
+        </div>
+    </form>
+
+    <StaffRecordPickDialog Picker="Screen.Managers" TitleKey="Staff_Manager_Pick" Exclude="@(id => id == Screen.RecordId)" OnPick="Pick" />
+}
+else if (Screen.Record?.Work is { } work)
+{
+    <section class="card stack">
+        <dl class="facts">
+            <StaffFact Label="@L["Staff_Code"]" Value="@work.EmployeeCode" />
+            <StaffFact Label="@L["Staff_Position"]" Value="@work.Position" />
+            <StaffFact Label="@L["Staff_Department"]" Value="@work.Department" />
+            <StaffFact Label="@L["Staff_StartDate"]" Value="@StaffDates.Show(work.StartDate)" />
+            <StaffFact Label="@L["Staff_Qualification"]" Value="@work.Qualification" />
+            <StaffFact Label="@L["Staff_SkillGrade"]" Value="@work.SkillGrade" />
+            <StaffFact Label="@L["Staff_Manager"]" Value="@(work.ManagerRecordId == Guid.Empty ? string.Empty : work.ManagerName)" />
+        </dl>
+        @if (Screen.CanManage)
+        {
+            <div class="cluster">
+                <button id="staff-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private void Set(Func<StaffWork, StaffWork> change)
+    {
+        if (Screen.Work is { } form)
+        {
+            form.Draft = change(form.Draft);
+        }
+    }
+
+    private void Pick(StaffRecordRow row)
+    {
+        Set(d => d with { ManagerRecordId = row.RecordId, ManagerName = row.Name });
+        Screen.Managers.Close();
+    }
+
+    private Task SaveAsync() => Screen.SaveAsync();
+}

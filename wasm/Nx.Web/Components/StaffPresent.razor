@@ -1,0 +1,13 @@
+@inject IStringLocalizer<Strings> L
+
+@if (Present is not null && Present.Trim() != Typed.Trim())
+{
+    <p class="field__help staff-present" role="status">@L["Staff_Present"] @(Present.Length == 0 ? L["Staff_NotEntered"].Value : Present)</p>
+}
+
+@code {
+    /// <summary>The stored value after somebody else changed the section, or null when nobody did.</summary>
+    [Parameter] public string? Present { get; set; }
+
+    [Parameter] public string Typed { get; set; } = string.Empty;
+}
