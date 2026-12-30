@@ -563,6 +563,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     // The accounts whose customers section shows all customers.
     private Dictionary<string, bool> _customerBookChoices = [];
 
+    // The pipeline of each account, and the accounts whose list shows that one alone.
+    private Dictionary<string, Guid> _customerPipelineChoices = [];
+    private Dictionary<string, bool> _customerListOnePipelineChoices = [];
+
     /// <summary>Keeps what an account chose in the customers section: the board, the list, or all customers for none.</summary>
     internal void RememberCustomerView(string scopeKey, bool? board)
     {
@@ -579,10 +583,35 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.NotifyAndSave();
     }
 
+    /// <summary>Keeps the pipeline an account looks at, and whether its list shows that one alone.</summary>
+    internal void RememberCustomerPipeline(string scopeKey, Guid pipelineId, bool onePipelineList)
+    {
+        if (pipelineId == Guid.Empty)
+        {
+            _ = _customerPipelineChoices.Remove(scopeKey);
+        }
+        else
+        {
+            _customerPipelineChoices[scopeKey] = pipelineId;
+        }
+
+        if (onePipelineList)
+        {
+            _customerListOnePipelineChoices[scopeKey] = true;
+        }
+        else
+        {
+            _ = _customerListOnePipelineChoices.Remove(scopeKey);
+        }
+
+        this.NotifyAndSave();
+    }
+
     /// <summary>Removes that choice, when the member is no longer signed in.</summary>
     internal void ForgetCustomerView(string scopeKey)
     {
-        if (_customerBoardChoices.Remove(scopeKey) | _customerBookChoices.Remove(scopeKey))
+        if (_customerBoardChoices.Remove(scopeKey) | _customerBookChoices.Remove(scopeKey)
+            | _customerPipelineChoices.Remove(scopeKey) | _customerListOnePipelineChoices.Remove(scopeKey))
         {
             this.NotifyAndSave();
         }
@@ -651,6 +680,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             CustomerBoardChoices = new Dictionary<string, bool>(_customerBoardChoices),
             CustomerBookChoices = new Dictionary<string, bool>(_customerBookChoices),
+            CustomerPipelineChoices = new Dictionary<string, Guid>(_customerPipelineChoices),
+            CustomerListOnePipelineChoices = new Dictionary<string, bool>(_customerListOnePipelineChoices),
             Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
             StartsWithSystem = this.StartOnSystemStartup,
             QuitsOnClose = !this.CloseToTray,
@@ -741,6 +772,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             _lastShownScopeKey = prefs.LastShownScopeKey ?? string.Empty;
             _customerBoardChoices = new Dictionary<string, bool>(prefs.CustomerBoardChoices);
             _customerBookChoices = new Dictionary<string, bool>(prefs.CustomerBookChoices);
+            _customerPipelineChoices = new Dictionary<string, Guid>(prefs.CustomerPipelineChoices);
+            _customerListOnePipelineChoices = new Dictionary<string, bool>(prefs.CustomerListOnePipelineChoices);
         }
         finally
         {

@@ -27,8 +27,6 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     /// <summary>Longest need.</summary>
     public const int MaxNeedLength = 200;
 
-    private const int NotNowFollowUpDays = 30;
-
     // The server answers with at most this many closed deals; a full answer may leave older ones out.
     private const int ClosedDealsPage = 20;
 
@@ -63,8 +61,10 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     private string _noticeKey = string.Empty;
     private string _filledNeed = string.Empty;
     private string _filledAmount = string.Empty;
-    // A picked suggestion offers nothing further until the field changes.
-    private string _pickedAmount = string.Empty;
+    private readonly CustomerAmountOffers _offers;
+
+    // The pipeline chosen to open a deal in; empty = the preferred one.
+    private Guid _openIn;
     private bool _isHistoryCut;
     private bool _disposed;
 
@@ -86,6 +86,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _room = room;
         _stages = stages;
         _permissions = permissions;
+        _offers = new CustomerAmountOffers(localization);
         _clock = new DeadlineTimer(time, dispatcher.Post, this.NextClockChange, this.Show, TimeSpan.FromHours(1));
         this.TaskForm = new CustomerTaskFormViewModel(
             session, localization, time, this.SaveTaskAsync, this.IsReplyClosedAt);
@@ -149,6 +150,35 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     /// <summary>What a screen reader says for the line beside a conversation.</summary>
     public string LineName => this.HasFoldedLine ? this.FoldedName : _loc.Get("CustomerStartCare");
 
+    /// <summary>Name of the pipeline of the open deal; empty while there is only one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPipelineName))]
+    public partial string PipelineName { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="PipelineName"/> is shown.</summary>
+    public bool HasPipelineName => this.PipelineName.Length > 0;
+
+    /// <summary>The other pipelines the open deal can be moved to.</summary>
+    public ObservableRangeList<CustomerPipelineTarget> PipelineTargets { get; } = [];
+
+    /// <summary>True when the open deal can change its pipeline.</summary>
+    [ObservableProperty]
+    public partial bool CanChangePipeline { get; private set; }
+
+    /// <summary>Which pipeline "start care" will use; empty while there is only one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOpenPipeline))]
+    public partial string OpenPipelineText { get; private set; } = string.Empty;
+
+    /// <summary>True when <see cref="OpenPipelineText"/> is shown.</summary>
+    public bool HasOpenPipeline => this.OpenPipelineText.Length > 0;
+
+    /// <summary>The pipelines a deal can be opened in, when there is a choice.</summary>
+    public ObservableRangeList<CustomerPipelineTarget> OpenTargets { get; } = [];
+
+    /// <summary>The pipeline the member looks at in the customers section; the workspace sets it.</summary>
+    internal Func<Guid> PreferredPipeline { get; set; } = static () => Guid.Empty;
+
     /// <summary>The steps of the open deal.</summary>
     public ObservableRangeList<CustomerStepRow> Steps { get; } = [];
 
@@ -169,7 +199,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     public partial bool ShowNeed { get; private set; }
 
     /// <summary>What the typed digits may mean, one tap each.</summary>
-    public ObservableRangeList<CustomerAmountRow> AmountSuggestions { get; } = [];
+    public ObservableRangeList<CustomerAmountRow> AmountSuggestions => _offers.Rows;
 
     /// <summary>How often the customer bought; empty when not known or never.</summary>
     [ObservableProperty]
@@ -366,6 +396,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _deals.Clear();
         _finished.Clear();
         _pendingStageId = Guid.Empty;
+        _openIn = Guid.Empty;
         this.OpenTask = null;
         _edited = null;
         _kept = null;
@@ -455,7 +486,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     // Archiving a step moves its open deals to another one, and no push says so for each deal: read them again.
     private void OnStagesChanged()
     {
-        if (this.OpenDeal is { } deal && _stages.Find(deal.StageId) is { IsArchived: true })
+        if (this.OpenDeal is { } deal && _stages.Retired.Contains(deal.StageId))
         {
             _ = this.LoadAsync();
         }
@@ -513,11 +544,15 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.DropLostEditor(deal);
 
         Guid current = _pendingStageId != Guid.Empty ? _pendingStageId : deal?.StageId ?? Guid.Empty;
-        List<CustomerDealStage> stages = deal is null ? [] : [.. _stages.Active];
-        if (deal is not null && stages.TrueForAll(s => s.StageId != current) && _stages.Find(current) is { } archived)
+        CustomerDealStage? held = deal is null ? null : _stages.Find(current);
+        CustomerPipeline? pipeline = held is null ? null : _stages.Pipeline(_stages.PipelineOf(current));
+        List<CustomerDealStage> stages = [.. CustomerStageCatalog.StagesOf(pipeline)];
+        if (held is not null && stages.TrueForAll(s => s.StageId != current))
         {
-            stages.Insert(0, archived);
+            stages.Insert(0, held);
         }
+
+        this.ShowPipelines(deal, pipeline);
 
         List<CustomerStepRow> rows = [.. stages.Select(s => new CustomerStepRow(
             s.StageId,
@@ -554,6 +589,62 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _clock.Rearm();
     }
 
+    // The name of the deal's pipeline, where else it can go, and where a new one would be opened.
+    private void ShowPipelines(CustomerDeal? deal, CustomerPipeline? pipeline)
+    {
+        bool several = _stages.Active.Count > 1;
+        this.PipelineName = several && pipeline is not null ? pipeline.Name : string.Empty;
+
+        List<CustomerPipelineTarget> targets = deal is not null && this.CanEdit ? [.. CustomerPipelineTarget.For(_stages, deal.StageId)] : [];
+        if (!targets.SequenceEqual(this.PipelineTargets))
+        {
+            this.PipelineTargets.ReplaceAll(targets);
+        }
+
+        this.CanChangePipeline = targets.Count > 0;
+
+        CustomerPipeline? into = several && this.OffersOpenDeal ? this.OpeningPipeline() : null;
+        this.OpenPipelineText = into is null ? string.Empty : _loc.Format("CareOpenInFormat", into.Name);
+        List<CustomerPipelineTarget> choices = into is null
+            ? []
+            : [.. CustomerPipelineTarget.For(_stages, Guid.Empty).Where(t => t.PipelineId != into.PipelineId)];
+        if (!choices.SequenceEqual(this.OpenTargets))
+        {
+            this.OpenTargets.ReplaceAll(choices);
+        }
+    }
+
+    // The chosen one, else the one looked at in the customers section, else the default, while each may be used.
+    private CustomerPipeline? OpeningPipeline()
+    {
+        CustomerPipeline? Usable(Guid id) => _stages.IsListed(id) && _stages.Pipeline(id) is { CanUse: true, IsArchived: false } p ? p : null;
+        return Usable(_openIn) ?? Usable(this.PreferredPipeline()) ?? Usable(_stages.Default?.PipelineId ?? Guid.Empty)
+            ?? _stages.Active.FirstOrDefault(static p => p.CanUse);
+    }
+
+    [RelayCommand]
+    private void ChooseOpenPipeline(CustomerPipelineTarget? target)
+    {
+        if (target is not null)
+        {
+            _openIn = target.PipelineId;
+            this.Show();
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ChangePipelineAsync(CustomerPipelineTarget? target)
+    {
+        if (target is null || this.OpenDeal is not { } deal || !this.MayWrite())
+        {
+            return;
+        }
+
+        // The deal goes to the first step of the other pipeline with the move there is.
+        _ = await this.WriteDealAsync(client => client.MoveDealAsync(deal.DealId, deal.Version, target.StageId), deal.Version)
+            .ConfigureAwait(true);
+    }
+
     // A colleague closed the deal under an editor, or the right to edit went: what was typed is kept, and said.
     private void DropLostEditor(CustomerDeal? deal)
     {
@@ -587,9 +678,6 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.HasFoldedLine = this.FoldedName.Length > 0;
     }
 
-    // The number without the sign, then the word of the currency: said once.
-    private string Spoken(long amount) => _loc.Format("CareAmountSpokenFormat", CustomerCareText.Amount(amount));
-
     private void ShowBought()
     {
         int won = _deals.Count(static d => d.Outcome == DealOutcome.Won);
@@ -599,29 +687,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             : _loc.Format("CareBoughtFormat", won);
     }
 
-    // Only for what the agent typed: a stored amount the field was filled with suggests nothing.
-    private void ShowSuggestions()
-    {
-        bool typed = this.AmountInput != _filledAmount && this.AmountInput != _pickedAmount;
-        List<CustomerAmountRow> rows = [.. (typed ? CustomerCareText.Suggestions(this.AmountInput) : [])
-            .Select(v => new CustomerAmountRow(v, CustomerCareText.Money(v), this.Spoken(v)))];
+    private void ShowSuggestions() => _offers.Show(this.AmountInput, _filledAmount);
 
-        // Unchanged suggestions keep their buttons, and with them the keyboard focus.
-        if (!rows.SequenceEqual(this.AmountSuggestions))
-        {
-            this.AmountSuggestions.ReplaceAll(rows);
-        }
-    }
-
-    partial void OnAmountInputChanged(string value)
-    {
-        if (value != _pickedAmount)
-        {
-            _pickedAmount = string.Empty;
-        }
-
-        this.ShowSuggestions();
-    }
+    partial void OnAmountInputChanged(string value) => this.ShowSuggestions();
 
     private void ShowHistory()
     {
@@ -643,7 +711,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
                 string.Join(" · ", detail.Where(static t => t.Length > 0)),
                 reopens && deal.LostReason != DealLostReason.Merged ? deal : null,
                 won ? amount : string.Empty,
-                won && deal.Amount is { } bought ? this.Spoken(bought) : string.Empty));
+                won && deal.Amount is { } bought ? _offers.Spoken(bought) : string.Empty));
         }
 
         foreach (CustomerTask task in _finished)
@@ -696,7 +764,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.IsEditingNeed = false;
         this.IsWinning = false;
         this.IsLosing = false;
-        _pickedAmount = string.Empty;
+        _offers.Forget();
     }
 
     // Says why nothing happens while an earlier write for this customer is under way.
@@ -717,7 +785,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     }
 
     // One write at a time for a customer. A refusal keeps what was typed and takes the deal the server answered with.
-    private async Task<bool> WriteDealAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write, long sent = 0, Action? saved = null)
+    private async Task<bool> WriteDealAsync(
+        Func<ICustomerCareClient, Task<CustomerDealWrite>> write, long sent = 0, Action? saved = null, string? conflict = null)
     {
         int generation = _generation;
         Guid contact = _contactId;
@@ -758,7 +827,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         if (!ok)
         {
-            this.SetNotice(RefusalKey(answer.Status));
+            this.SetNotice(answer.Status == OpStatus.Conflict && conflict is not null ? conflict : RefusalKey(answer.Status));
         }
         else if (_noticeKey == "CareBusy")
         {
@@ -825,8 +894,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     {
         if (row is not null)
         {
-            _pickedAmount = CustomerCareText.Amount(row.Value);
-            this.AmountInput = _pickedAmount;
+            this.AmountInput = _offers.Pick(row);
         }
     }
 
@@ -850,11 +918,32 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task OpenNewDealAsync()
+    private async Task OpenNewDealAsync()
     {
         Guid contact = _contactId;
         Guid conversation = _conversationId;
-        return this.WriteDealAsync(client => client.OpenDealAsync(contact, conversation));
+        // With one pipeline the server's default is it.
+        Guid pipeline = _stages.Active.Count > 1 ? this.OpeningPipeline()?.PipelineId ?? Guid.Empty : Guid.Empty;
+        OpStatus status = OpStatus.Ok;
+        _ = await this.WriteDealAsync(async client =>
+        {
+            CustomerDealWrite answer = await client.OpenDealAsync(contact, conversation, pipeline).ConfigureAwait(true);
+            status = answer.Status;
+            return answer;
+        }).ConfigureAwait(true);
+        if (pipeline == Guid.Empty || status is not (OpStatus.Forbidden or OpStatus.NotFound))
+        {
+            return;
+        }
+
+        // Archived or withdrawn meanwhile answers like a customer who is gone: the pipelines say which it was.
+        await _stages.ReadAsync().ConfigureAwait(true);
+        if (contact == _contactId && (!_stages.IsListed(pipeline) || _stages.Pipeline(pipeline) is not { CanUse: true, IsArchived: false }))
+        {
+            _openIn = Guid.Empty;
+            this.SetNotice("CarePipelineGone");
+            this.Show();
+        }
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -968,9 +1057,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         this.CloseEditors();
-        DealLostReason[] reasons =
-            [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
-        this.Reasons.ReplaceAll(reasons.Select(r => new CustomerChoice(r, CustomerCareText.Reason(r, _loc))));
+        this.Reasons.ReplaceAll(_offers.Reasons());
         _edited = (this.OpenDeal.DealId, this.OpenDeal.Version);
         this.IsLosing = true;
         this.Show();
@@ -989,7 +1076,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             if (why == DealLostReason.NotNow && _room.DetailsDrawer.IsCareExpanded)
             {
-                this.TaskForm.Open(this.CanChooseMember, preset: this.TaskForm.MorningIn(NotNowFollowUpDays));
+                this.TaskForm.Open(this.CanChooseMember, preset: this.TaskForm.MorningIn(CustomerAmountOffers.NotNowFollowUpDays));
             }
         }
     }
@@ -1034,6 +1121,6 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task ReopenAsync(CustomerHistoryRow? row)
         => row?.Deal is { } deal
-            ? this.WriteDealAsync(client => client.ReopenDealAsync(deal.DealId, deal.Version))
+            ? this.WriteDealAsync(client => client.ReopenDealAsync(deal.DealId, deal.Version), conflict: "CustomerAlreadyInCare")
             : Task.CompletedTask;
 }

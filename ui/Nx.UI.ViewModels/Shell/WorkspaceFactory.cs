@@ -28,6 +28,7 @@ public sealed class WorkspaceFactory
     private readonly Action<string, Guid, Guid, string, string> _dueTask;
     private readonly PictureBudget _pictures;
     private readonly Action<string, bool?> _customerViewChosen;
+    private readonly Action<string, Guid, bool> _customerPipelineChosen;
 
     /// <summary>Initializes a new <see cref="WorkspaceFactory"/>.</summary>
     /// <param name="dispatcher">The UI dispatcher.</param>
@@ -44,6 +45,7 @@ public sealed class WorkspaceFactory
     /// <param name="dueTask">Invoked with scope key, room id, customer name and kind when a customer task became due.</param>
     /// <param name="pictures">The limit on picture bytes that every workspace shares.</param>
     /// <param name="customerViewChosen">Invoked with scope key and the view chosen in the customers section: the board, the list, or all customers for none.</param>
+    /// <param name="customerPipelineChosen">Invoked with scope key, the pipeline chosen there and whether the list shows it alone.</param>
     public WorkspaceFactory(
         IUIDispatcher dispatcher,
         LocalizationService localization,
@@ -58,8 +60,11 @@ public sealed class WorkspaceFactory
         Action<string, Guid, string> dueReminder,
         Action<string, Guid, Guid, string, string> dueTask,
         PictureBudget pictures,
-        Action<string, bool?> customerViewChosen)
+        Action<string, bool?> customerViewChosen,
+        Action<string, Guid, bool> customerPipelineChosen)
     {
+        ArgumentNullException.ThrowIfNull(customerPipelineChosen);
+        _customerPipelineChosen = customerPipelineChosen;
         ArgumentNullException.ThrowIfNull(customerViewChosen);
         _customerViewChosen = customerViewChosen;
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -120,6 +125,7 @@ public sealed class WorkspaceFactory
             (roomId, contactId, customer, kind) => _dueTask(scopeKey, roomId, contactId, customer, kind),
             _pictures);
         workspace.Customers.ViewChosen += board => _customerViewChosen(scopeKey, board);
+        workspace.Customers.PipelineChosen += (pipeline, listsOne) => _customerPipelineChosen(scopeKey, pipeline, listsOne);
         workspace.ApplyPreferences(preferences);
         workspace.SetCompactLayout(isCompactLayout);
         return workspace;

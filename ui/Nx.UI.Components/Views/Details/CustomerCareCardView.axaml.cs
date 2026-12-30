@@ -1,12 +1,17 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Threading;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views.Customers;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 
 namespace Nx.UI.Components.Views.Details;
 
@@ -20,6 +25,10 @@ public partial class CustomerCareCardView : UserControl
     {
         this.InitializeComponent();
         this.CareTaskPopup.Opened += this.PlaceTaskForm;
+        this.CarePipelineButton.Click += (_, _) => this.ShowPipelineMenu(
+            this.CarePipelineButton, static care => care.PipelineTargets, static care => care.ChangePipelineCommand);
+        this.CareOpenPipelineButton.Click += (_, _) => this.ShowPipelineMenu(
+            this.CareOpenPipelineButton, static care => care.OpenTargets, static care => care.ChooseOpenPipelineCommand);
         AmountBoxBehavior.Attach(this.CareNeedAmountBox, this.RefuseAmount);
         AmountBoxBehavior.Attach(this.CareWonAmountBox, this.RefuseAmount);
 
@@ -28,6 +37,31 @@ public partial class CustomerCareCardView : UserControl
         this.CareAddNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
         this.CareNeedSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareNeedAmountBox));
         this.CareWonSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareWonAmountBox));
+    }
+
+    /// <summary>The menu last opened to name a pipeline.</summary>
+    public ContextMenu? PipelineMenu { get; private set; }
+
+    private void ShowPipelineMenu(
+        Control anchor,
+        Func<CustomerCareViewModel, IEnumerable<CustomerPipelineTarget>> targets,
+        Func<CustomerCareViewModel, ICommand> command)
+    {
+        if (this.DataContext is not WorkspaceViewModel { CustomerCare: { } care })
+        {
+            return;
+        }
+
+        List<MenuItem> entries = [.. targets(care).Select(t => new MenuItem
+        {
+            Header = PipelineMenus.Text(t.Name),
+            Command = command(care),
+            CommandParameter = t,
+        })];
+        if (entries.Count > 0)
+        {
+            this.PipelineMenu = PipelineMenus.Open(anchor, entries, this.PipelineMenu);
+        }
     }
 
     // Posted: the field is shown, or takes the picked amount, only after the click has run its command.

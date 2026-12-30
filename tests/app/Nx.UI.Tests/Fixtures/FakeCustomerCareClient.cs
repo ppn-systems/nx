@@ -18,17 +18,54 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 {
     public static readonly Guid New = Guid.Parse("01930000-0000-7000-8000-00000000d001");
     public static readonly Guid Quoting = Guid.Parse("01930000-0000-7000-8000-00000000d002");
+    public static readonly Guid Sales = Guid.Parse("01930000-0000-7000-8000-00000000d101");
 
     private Action<CustomerDeal>? _deal;
     private Action<Guid, CustomerTask?>? _task;
     private Action<CustomerTask>? _due;
-    private Action<IReadOnlyList<CustomerDealStage>>? _stages;
+    private Action? _pipelines;
 
     public List<CustomerDealStage> Stages { get; } =
     [
         new(New, "Mới", 0xFF3B82F6, 0, false),
         new(Quoting, "Báo giá", 0xFF22C55E, 1, false),
     ];
+
+    /// <summary>
+    /// The pipelines besides the default one, which holds <see cref="Stages"/> and is there unless a test names it here.
+    /// </summary>
+    public List<CustomerPipeline> Others { get; } = [];
+
+    /// <summary>The answer a read of the pipelines gets.</summary>
+    public OpStatus PipelinesStatus { get; set; } = OpStatus.Ok;
+
+    /// <summary>Holds the next read of the pipelines; it answers with what was set when it was asked.</summary>
+    public TaskCompletionSource? HoldPipelines { get; set; }
+
+    public int PipelineReads { get; private set; }
+
+    /// <summary>Every write of pipelines and steps, in order.</summary>
+    public List<string> Shapes { get; } = [];
+
+    /// <summary>The answer the next writes of pipelines and steps get, one each; then <see cref="OpStatus.Ok"/>.</summary>
+    public Queue<OpStatus> ShapeAnswers { get; } = new();
+
+    /// <summary>Changes what the fake lists when a write of pipelines is answered.</summary>
+    public Action? OnShape { get; set; }
+
+    public List<CustomerListEntry> Won { get; } = [];
+
+    public List<CustomerListEntry> Lost { get; } = [];
+
+    public Func<CustomerClosedRequest, CustomerClosedKey?, CustomerClosedPage>? ClosedPage { get; set; }
+
+    public List<(CustomerClosedRequest Request, CustomerClosedKey? After)> ClosedRequests { get; } = [];
+
+    /// <summary>The totals of one pipeline, where they differ from <see cref="Totals"/>.</summary>
+    public Dictionary<Guid, CustomerTotals> PipelineTotals { get; } = [];
+
+    /// <summary>The answers of the next writes of deals, one each; then <see cref="Refusal"/>.</summary>
+    public Queue<OpStatus> Refusals { get; } = new();
 
     public List<CustomerDeal> Deals { get; } = [];
 
@@ -66,7 +103,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public List<(CustomerListRequest Request, CustomerListKey? After)> Requests { get; } = [];
 
-    public List<(bool Mine, DateTimeOffset EndOfDayUtc)> TotalsRequests { get; } = [];
+    public List<(bool Mine, DateTimeOffset EndOfDayUtc, Guid PipelineId)> TotalsRequests { get; } = [];
 
     public Dictionary<Guid, string> Names { get; } = [];
 
@@ -97,10 +134,10 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return answer;
     }
 
-    public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+    public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, Guid pipelineId, CancellationToken ct = default)
     {
-        this.TotalsRequests.Add((mine, endOfDayUtc));
-        CustomerTotals answer = this.Totals;
+        this.TotalsRequests.Add((mine, endOfDayUtc, pipelineId));
+        CustomerTotals answer = this.PipelineTotals.GetValueOrDefault(pipelineId) ?? this.Totals;
         if (this.HoldTotals is not { } hold)
         {
             return Task.FromResult(answer);
@@ -129,10 +166,65 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public void PushDue(CustomerTask task) => _due!(task);
 
-    public void PushStages(params CustomerDealStage[] stages) => _stages!(stages);
+    /// <summary>The default pipeline now holds these steps, and the push says that something changed.</summary>
+    public void PushStages(params CustomerDealStage[] stages)
+    {
+        this.Stages.Clear();
+        this.Stages.AddRange(stages);
+        this.PushPipelines();
+    }
 
-    public Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
-        => Task.FromResult<(OpStatus, IReadOnlyList<CustomerDealStage>)>((OpStatus.Ok, [.. this.Stages]));
+    public void PushPipelines() => _pipelines?.Invoke();
+
+    public CustomerPipeline Default => new(Sales, "Bán hàng", 0, false, Guid.Empty, true, true, [.. this.Stages]);
+
+    public async Task<(OpStatus Status, IReadOnlyList<CustomerPipeline> Pipelines)> LoadPipelinesAsync(CancellationToken ct = default)
+    {
+        this.PipelineReads++;
+        (OpStatus, IReadOnlyList<CustomerPipeline>) answer = this.PipelinesStatus == OpStatus.Ok
+            ? (OpStatus.Ok, this.Others.Exists(static p => p.PipelineId == Sales) ? [.. this.Others] : [this.Default, .. this.Others])
+            : (this.PipelinesStatus, []);
+        if (this.HoldPipelines is { } hold)
+        {
+            this.HoldPipelines = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return answer;
+    }
+
+    public Task<OpStatus> SavePipelineAsync(Guid pipelineId, string name, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"pipeline {pipelineId} {name}"));
+
+    public Task<OpStatus> ArchivePipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"archive pipeline {pipelineId} {archived} {moveToStageId}"));
+
+    public Task<OpStatus> ReorderPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"order pipelines {string.Join(' ', pipelineIds)}"));
+
+    public Task<OpStatus> SaveStageAsync(Guid pipelineId, Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"stage {pipelineId} {stageId} {name} {colorArgb:X8}"));
+
+    public Task<OpStatus> ArchiveStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"archive stage {stageId} {archived} {moveToStageId}"));
+
+    public Task<OpStatus> ReorderStagesAsync(IReadOnlyList<Guid> stageIds, CancellationToken ct = default)
+        => Task.FromResult(this.Shape($"order stages {string.Join(' ', stageIds)}"));
+
+    public Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+    {
+        this.ClosedRequests.Add((request, after));
+        return Task.FromResult(this.ClosedPage?.Invoke(request, after)
+            ?? new(OpStatus.Ok, [.. request.Outcome == DealOutcome.Won ? this.Won : this.Lost], null));
+    }
+
+    private OpStatus Shape(string call)
+    {
+        this.Shapes.Add(call);
+        OpStatus status = this.ShapeAnswers.Count > 0 ? this.ShapeAnswers.Dequeue() : OpStatus.Ok;
+        this.OnShape?.Invoke();
+        return status;
+    }
 
     public async Task<CustomerDeals> LoadDealsAsync(Guid contactId, CancellationToken ct = default)
     {
@@ -153,8 +245,12 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
             this.Tasks.FirstOrDefault(t => t.ContactId == contactId && t.DoneAtUtc is null),
             [.. this.Tasks.Where(t => t.ContactId == contactId && t.DoneAtUtc is not null)]));
 
-    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
-        => this.WriteAsync($"open {contactId} {conversationId}", () => new(Guid.CreateVersion7(), contactId, New, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1));
+    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
+        => this.WriteAsync(
+            pipelineId == Guid.Empty ? $"open {contactId} {conversationId}" : $"open {contactId} {conversationId} in {pipelineId}",
+            () => new(
+                Guid.CreateVersion7(), contactId, this.Others.Find(p => p.PipelineId == pipelineId)?.Stages[0].StageId ?? New,
+                string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1));
 
     public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
         => this.WriteAsync($"update {version} {need} {amount}", () => this.Find(dealId) with { Need = need, Amount = amount, Version = version + 1 });
@@ -234,9 +330,9 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return new Subscription(() => _deal -= onChanged);
     }
 
-    public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged)
+    public IDisposable SubscribePipelinesChanged(Action onChanged)
     {
-        _stages = onChanged;
+        _pipelines = onChanged;
         return new Subscription(static () => { });
     }
 
@@ -270,9 +366,10 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
             await hold.Task.ConfigureAwait(true);
         }
 
-        if (this.Refusal != OpStatus.Ok)
+        OpStatus refusal = this.Refusals.Count > 0 ? this.Refusals.Dequeue() : this.Refusal;
+        if (refusal != OpStatus.Ok)
         {
-            return new CustomerDealWrite(this.Refusal, this.Current);
+            return new CustomerDealWrite(refusal, this.Current);
         }
 
         CustomerDeal deal = apply();

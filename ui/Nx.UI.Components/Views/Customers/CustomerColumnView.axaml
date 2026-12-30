@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
@@ -19,6 +19,19 @@
         </Style>
         <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <!-- A wide list has room for the step with the name of its pipeline. -->
+        <Style Selector="StackPanel.stepName">
+            <Setter Property="MaxWidth" Value="120" />
+        </Style>
+        <Style Selector="StackPanel.stepName > TextBlock">
+            <Setter Property="MaxWidth" Value="108" />
+        </Style>
+        <Style Selector=":is(UserControl).wide StackPanel.stepName">
+            <Setter Property="MaxWidth" Value="372" />
+        </Style>
+        <Style Selector=":is(UserControl).wide StackPanel.stepName > TextBlock">
+            <Setter Property="MaxWidth" Value="360" />
         </Style>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="Transparent" />
@@ -90,11 +103,11 @@
                                     </Grid>
                                     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                         <Panel Classes="step">
-                                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" MaxWidth="120">
+                                        <StackPanel Classes="stepName" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
                                             <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                                                      Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                             <TextBlock x:Name="CustomerStep" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw"
-                                                       FontSize="12" MaxWidth="108" TextTrimming="CharacterEllipsis"
+                                                       FontSize="12" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
                                         </StackPanel>
                                         </Panel>

@@ -35,12 +35,39 @@ public sealed partial class ShowcaseWorkspaceSession
         Dictionary<Guid, ConversationRoomItem> rooms,
         Action<ConversationRoomItem> raise) : ICustomerCareClient
     {
-        private readonly List<CustomerDealStage> _stages =
+        private static readonly Guid s_sales = Guid.Parse("01930000-0000-7000-8000-00000000b001");
+        private static readonly Guid s_warranty = Guid.Parse("01930000-0000-7000-8000-00000000b002");
+        private static readonly Guid s_mine = Guid.Parse("01930000-0000-7000-8000-00000000b003");
+        private static readonly Guid s_resellers = Guid.Parse("01930000-0000-7000-8000-00000000b004");
+
+        // Two shared pipelines, one of the member's own, and one the member only looks at.
+        private readonly List<CustomerPipeline> _pipelines =
         [
-            new(Guid.Parse("01930000-0000-7000-8000-00000000a001"), "Mới", 0xFF64748B, 0, false),
-            new(Guid.Parse("01930000-0000-7000-8000-00000000a002"), "Tư vấn", 0xFF2563EB, 1, false),
-            new(Guid.Parse("01930000-0000-7000-8000-00000000a003"), "Báo giá", 0xFFB45309, 2, false),
+            new(s_sales, "Bán hàng", 0, false, Guid.Empty, true, true,
+            [
+                Step("a001", "Mới", 0xFF1E88E5, 0),
+                Step("a002", "Tư vấn", 0xFF3949AB, 1),
+                Step("a003", "Báo giá", 0xFFFB8C00, 2),
+            ]),
+            new(s_warranty, "Bảo hành", 1, false, Guid.Empty, false, true,
+            [
+                Step("a011", "Tiếp nhận", 0xFF00BFA5, 0),
+                Step("a012", "Đang sửa", 0xFF8E24AA, 1),
+            ]),
+            new(s_mine, "Khách quen", 0, false, me, false, true,
+            [
+                Step("a021", "Hỏi thăm", 0xFF43A047, 0),
+                Step("a022", "Mời mua lại", 0xFFD81B60, 1),
+            ]),
+            new(s_resellers, "Đại lý", 2, false, Guid.Empty, false, false,
+            [
+                Step("a031", "Đàm phán", 0xFFE53935, 0),
+                Step("a032", "Ký kết", 0xFF3949AB, 1),
+            ]),
         ];
+
+        private static CustomerDealStage Step(string tail, string name, uint color, int order)
+            => new(Guid.Parse("01930000-0000-7000-8000-00000000" + tail), name, color, order, false);
 
         private readonly List<CustomerDeal> _deals = [];
         private readonly List<CustomerTask> _tasks = [];
@@ -54,6 +81,10 @@ public sealed partial class ShowcaseWorkspaceSession
 
         private event Action<Guid, CustomerTask?>? TaskChanged;
 
+        private event Action? PipelinesChanged;
+
+        private IReadOnlyList<CustomerDealStage> Stages(int pipeline) => _pipelines[pipeline].Stages;
+
         public void Seed(DateTimeOffset now)
         {
             Guid lanAnh = Guid.Parse("01930000-0000-7000-8000-000000009001");
@@ -65,20 +96,29 @@ public sealed partial class ShowcaseWorkspaceSession
             this.Link(lanAnhRoom, lanAnh);
             this.Link(tuanKietRoom, tuanKiet);
 
-            _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói 150 nhân sự", 45_000_000, DealOutcome.Open, DealLostReason.None, null, 1));
-            _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói dùng thử", 5_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-40), 3));
-            _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói 80 nhân sự", 85_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-200), 2));
-            _deals.Add(new(Guid.CreateVersion7(), tuanKiet, _stages[1].StageId, "Ứng dụng điện thoại", null, DealOutcome.Lost, DealLostReason.NotNow, now.AddDays(-12), 2));
+            _deals.Add(new(Guid.CreateVersion7(), lanAnh, this.Stages(0)[2].StageId, "Gói 150 nhân sự", 45_000_000, DealOutcome.Open, DealLostReason.None, null, 1));
+            _deals.Add(new(Guid.CreateVersion7(), lanAnh, this.Stages(0)[2].StageId, "Gói dùng thử", 5_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-40), 3));
+            _deals.Add(new(Guid.CreateVersion7(), lanAnh, this.Stages(0)[2].StageId, "Gói 80 nhân sự", 85_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-200), 2));
+            _deals.Add(new(Guid.CreateVersion7(), tuanKiet, this.Stages(0)[1].StageId, "Ứng dụng điện thoại", null, DealOutcome.Lost, DealLostReason.NotNow, now.AddDays(-12), 2));
             _tasks.Add(new(Guid.CreateVersion7(), lanAnh, lanAnhRoom, FollowUpKind.Call, "Gửi báo giá", now.AddMinutes(90), 1, null) { MemberId = me });
             _tasks.Add(new(Guid.CreateVersion7(), tuanKiet, tuanKietRoom, FollowUpKind.Message, string.Empty, now.AddHours(-20), 1, null) { MemberId = me });
-            this.Seed("Cô Thu Hà", _stages[0].StageId, null, now.AddDays(-2), me);
-            this.Seed("Anh Minh Đức", _stages[1].StageId, 12_000_000, now.AddDays(3), s_colleague);
-            this.Seed("Chị Bích Ngọc", _stages[2].StageId, 80_000_000, null, me);
+            _ = this.Seed("Cô Thu Hà", this.Stages(0)[0].StageId, null, now.AddDays(-2), me);
+            _ = this.Seed("Anh Minh Đức", this.Stages(0)[1].StageId, 12_000_000, now.AddDays(3), s_colleague);
+            _ = this.Seed("Chị Bích Ngọc", this.Stages(0)[2].StageId, 80_000_000, null, me);
+            _ = this.Seed("Anh Hoàng Phúc", this.Stages(1)[0].StageId, null, now.AddHours(-3), s_colleague);
+            _ = this.Seed("Cô Mai Lan", this.Stages(2)[0].StageId, 6_000_000, now.AddDays(1), me);
+            _ = this.Seed("Đại lý Sao Mai", this.Stages(3)[0].StageId, 120_000_000, null, s_colleague);
+
+            // A customer who bought twice and once did not, all within the last 30 days, and one more in care.
+            Guid thanh = this.Seed("Chị Thanh Vân", this.Stages(1)[1].StageId, 1_500_000, null, me);
+            _deals.Add(new(Guid.CreateVersion7(), thanh, this.Stages(0)[2].StageId, "Máy lọc nước", 7_500_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-3), 2));
+            _deals.Add(new(Guid.CreateVersion7(), thanh, this.Stages(0)[2].StageId, "Lõi lọc", 900_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-21), 2));
+            _deals.Add(new(Guid.CreateVersion7(), thanh, this.Stages(0)[1].StageId, "Gói bảo trì", null, DealOutcome.Lost, DealLostReason.Price, now.AddDays(-9), 2));
             this.Mirror(lanAnh);
             this.Mirror(tuanKiet);
         }
 
-        private void Seed(string name, Guid stageId, long? amount, DateTimeOffset? due, Guid assignee)
+        private Guid Seed(string name, Guid stageId, long? amount, DateTimeOffset? due, Guid assignee)
         {
             Guid contactId = Guid.CreateVersion7();
             _others[contactId] = (name, assignee);
@@ -87,6 +127,8 @@ public sealed partial class ShowcaseWorkspaceSession
             {
                 _tasks.Add(new(Guid.CreateVersion7(), contactId, Guid.Empty, FollowUpKind.Call, string.Empty, at, 1, null) { MemberId = assignee });
             }
+
+            return contactId;
         }
 
         public Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default)
@@ -94,6 +136,7 @@ public sealed partial class ShowcaseWorkspaceSession
             DateTimeOffset now = time.GetUtcNow();
             List<CustomerListEntry> all = [.. this.InCare(request.Mine)
                 .Where(e => request.StageId == Guid.Empty || e.Deal?.StageId == request.StageId)
+                .Where(e => request.PipelineId == Guid.Empty || (e.Deal is { } open && this.PipelineOf(open.StageId) == request.PipelineId))
                 .Where(e => request.Filter switch
                 {
                     CustomerListFilter.Overdue => e.Task is { } task && task.DueAtUtc < now,
@@ -110,10 +153,11 @@ public sealed partial class ShowcaseWorkspaceSession
             return Task.FromResult(new CustomerListPage(OpStatus.Ok, after is null ? all : [], null));
         }
 
-        public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+        public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, Guid pipelineId, CancellationToken ct = default)
         {
             DateTimeOffset now = time.GetUtcNow();
-            List<CustomerListEntry> all = [.. this.InCare(mine)];
+            List<CustomerListEntry> all = [.. this.InCare(mine)
+                .Where(e => pipelineId == Guid.Empty || (e.Deal is { } open && this.PipelineOf(open.StageId) == pipelineId))];
             return Task.FromResult(new CustomerTotals(
                 OpStatus.Ok,
                 all.Count,
@@ -122,8 +166,30 @@ public sealed partial class ShowcaseWorkspaceSession
                 all.Count(static e => e.Task is null),
                 [.. all.Where(static e => e.Deal is not null)
                     .GroupBy(static e => e.Deal!.StageId)
-                    .Select(static g => new CustomerStageTotal(g.Key, g.Count(), g.Sum(static e => e.Deal!.Amount ?? 0)))]));
+                    .Select(static g => new CustomerStageTotal(g.Key, g.Count(), g.Sum(static e => e.Deal!.Amount ?? 0)))],
+                this.Closed(DealOutcome.Won, pipelineId, mine).Count(),
+                this.Closed(DealOutcome.Lost, pipelineId, mine).Count()));
         }
+
+        public Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+        {
+            List<CustomerListEntry> rows = [.. this.Closed(request.Outcome, request.PipelineId, request.Mine)
+                .OrderByDescending(static d => d.ClosedAtUtc)
+                .Select(d => this.Entry(d.ContactId, d, null))];
+            return Task.FromResult(new CustomerClosedPage(OpStatus.Ok, after is null ? rows : [], null));
+        }
+
+        // The deals closed in the last 30 days.
+        private IEnumerable<CustomerDeal> Closed(DealOutcome outcome, Guid pipelineId, bool mine)
+        {
+            DateTimeOffset since = time.GetUtcNow().AddDays(-30);
+            return _deals.Where(d => d.Outcome == outcome && d.ClosedAtUtc >= since
+                && (pipelineId == Guid.Empty || this.PipelineOf(d.StageId) == pipelineId)
+                && (!mine || this.Entry(d.ContactId, d, null).AssigneeIds.Contains(me)));
+        }
+
+        private Guid PipelineOf(Guid stageId)
+            => _pipelines.Find(p => p.Stages.Any(s => s.StageId == stageId))?.PipelineId ?? Guid.Empty;
 
         public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
@@ -137,42 +203,165 @@ public sealed partial class ShowcaseWorkspaceSession
             {
                 CustomerDeal? deal = _deals.Find(d => d.ContactId == contactId && d.Outcome == DealOutcome.Open);
                 CustomerTask? task = _tasks.Find(t => t.ContactId == contactId && t.DoneAtUtc is null);
-                ConversationRoomItem? room = rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId);
-                bool other = _others.TryGetValue(contactId, out (string Name, Guid AssigneeId) held);
-                IReadOnlyList<Guid> assignees = other ? [held.AssigneeId] : room?.AssigneeMemberIds ?? [];
-                if (mine && !assignees.Contains(me) && task?.MemberId != me)
+                CustomerListEntry entry = this.Entry(contactId, deal, task);
+                if (mine && !entry.AssigneeIds.Contains(me) && task?.MemberId != me)
                 {
                     continue;
                 }
 
-                // Without a task the order goes by the deal; a showcase has no change times, so by its identifier.
-                yield return new CustomerListEntry(
-                    other ? held.Name : room?.Title ?? string.Empty,
-                    room?.RoomId ?? Guid.Empty,
-                    room?.ExternalChannel ?? default,
-                    assignees,
-                    deal,
-                    task,
-                    new CustomerListKey(contactId, task is not null, task?.DueAtUtc.ToUnixTimeMilliseconds() ?? 0));
+                yield return entry;
             }
         }
 
-        public Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
-            => Task.FromResult<(OpStatus, IReadOnlyList<CustomerDealStage>)>((OpStatus.Ok, [.. _stages]));
+        // Without a task the order goes by the deal; a showcase has no change times, so by its identifier.
+        private CustomerListEntry Entry(Guid contactId, CustomerDeal? deal, CustomerTask? task)
+        {
+            ConversationRoomItem? room = rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId);
+            bool other = _others.TryGetValue(contactId, out (string Name, Guid AssigneeId) held);
+            return new CustomerListEntry(
+                other ? held.Name : room?.Title ?? string.Empty,
+                room?.RoomId ?? Guid.Empty,
+                room?.ExternalChannel ?? default,
+                other ? [held.AssigneeId] : room?.AssigneeMemberIds ?? [],
+                deal,
+                task,
+                new CustomerListKey(contactId, task is not null, task?.DueAtUtc.ToUnixTimeMilliseconds() ?? 0));
+        }
+
+        public Task<(OpStatus Status, IReadOnlyList<CustomerPipeline> Pipelines)> LoadPipelinesAsync(CancellationToken ct = default)
+            => Task.FromResult<(OpStatus, IReadOnlyList<CustomerPipeline>)>((OpStatus.Ok, [.. _pipelines]));
+
+        public Task<OpStatus> SavePipelineAsync(Guid pipelineId, string name, CancellationToken ct = default)
+        {
+            string wanted = name.Trim();
+            if (_pipelines.Exists(p => p.PipelineId != pipelineId && !p.IsArchived && string.Equals(p.Name, wanted, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Task.FromResult(OpStatus.Conflict);
+            }
+
+            Guid id = pipelineId == Guid.Empty ? Guid.CreateVersion7() : pipelineId;
+            if (pipelineId == Guid.Empty)
+            {
+                _pipelines.Add(new(id, wanted, _pipelines.Count(p => p.OwnerMemberId == me), false, me, false, true,
+                [
+                    new(Guid.CreateVersion7(), "Mới", 0xFF1E88E5, 0, false),
+                    new(Guid.CreateVersion7(), "Đang tư vấn", 0xFFFB8C00, 1, false),
+                    new(Guid.CreateVersion7(), "Chờ quyết định", 0xFF8E24AA, 2, false),
+                ]));
+            }
+            else
+            {
+                this.Change(id, p => p with { Name = wanted });
+            }
+
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public Task<OpStatus> ArchivePipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        {
+            CustomerDeal[] held = [.. _deals.Where(d => d.Outcome == DealOutcome.Open && this.PipelineOf(d.StageId) == pipelineId)];
+            if (archived && held.Length > 0 && moveToStageId == Guid.Empty)
+            {
+                return Task.FromResult(OpStatus.Conflict);
+            }
+
+            if (archived)
+            {
+                this.MoveAll(held, moveToStageId);
+            }
+
+            this.Change(pipelineId, p => p with { IsArchived = archived });
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public Task<OpStatus> ReorderPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
+        {
+            for (int i = 0; i < pipelineIds.Count; i++)
+            {
+                this.Change(pipelineIds[i], p => p with { SortOrder = i });
+            }
+
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public Task<OpStatus> SaveStageAsync(Guid pipelineId, Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
+        {
+            Guid id = stageId == Guid.Empty ? Guid.CreateVersion7() : stageId;
+            this.Change(pipelineId, p => p with
+            {
+                Stages = stageId == Guid.Empty
+                    ? [.. p.Stages, new(id, name.Trim(), colorArgb, p.Stages.Count, false)]
+                    : [.. p.Stages.Select(s => s.StageId == stageId ? s with { Name = name.Trim(), ColorArgb = colorArgb } : s)],
+            });
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public Task<OpStatus> ArchiveStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
+        {
+            CustomerDeal[] held = [.. _deals.Where(d => d.Outcome == DealOutcome.Open && d.StageId == stageId)];
+            if (archived && held.Length > 0 && moveToStageId == Guid.Empty)
+            {
+                return Task.FromResult(OpStatus.Conflict);
+            }
+
+            if (archived)
+            {
+                this.MoveAll(held, moveToStageId);
+            }
+
+            this.Change(this.PipelineOf(stageId), p => p with
+            {
+                Stages = [.. p.Stages.Select(s => s.StageId == stageId ? s with { IsArchived = archived } : s)],
+            });
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public Task<OpStatus> ReorderStagesAsync(IReadOnlyList<Guid> stageIds, CancellationToken ct = default)
+        {
+            this.Change(this.PipelineOf(stageIds[0]), p => p with
+            {
+                Stages = [.. p.Stages.Select(s => stageIds.Contains(s.StageId) ? s with { SortOrder = stageIds.ToList().IndexOf(s.StageId) } : s)],
+            });
+            this.PipelinesChanged?.Invoke();
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        private void Change(Guid pipelineId, Func<CustomerPipeline, CustomerPipeline> change)
+        {
+            int index = _pipelines.FindIndex(p => p.PipelineId == pipelineId);
+            if (index >= 0)
+            {
+                _pipelines[index] = change(_pipelines[index]);
+            }
+        }
+
+        private void MoveAll(IEnumerable<CustomerDeal> deals, Guid stageId)
+        {
+            foreach (CustomerDeal deal in deals)
+            {
+                _ = this.Write(deal.DealId, deal.Version, d => d with { StageId = stageId });
+            }
+        }
 
         public Task<CustomerDeals> LoadDealsAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(new CustomerDeals(
                 OpStatus.Ok,
                 [.. _deals.Where(d => d.ContactId == contactId).OrderBy(static d => d.Outcome != DealOutcome.Open).ThenByDescending(static d => d.ClosedAtUtc)]));
 
-        public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, CancellationToken ct = default)
+        public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
         {
             if (_deals.Find(d => d.ContactId == contactId && d.Outcome == DealOutcome.Open) is { } open)
             {
                 return Task.FromResult(new CustomerDealWrite(OpStatus.Conflict, open));
             }
 
-            CustomerDeal deal = new(Guid.CreateVersion7(), contactId, _stages[0].StageId, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1);
+            CustomerPipeline into = _pipelines.Find(p => p.PipelineId == pipelineId) ?? _pipelines.First(static p => p.IsDefault);
+            CustomerDeal deal = new(Guid.CreateVersion7(), contactId, into.Stages[0].StageId, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1);
             _deals.Add(deal);
             return Task.FromResult(this.Changed(deal));
         }
@@ -190,7 +379,17 @@ public sealed partial class ShowcaseWorkspaceSession
             => this.Write(dealId, version, d => d with { Outcome = DealOutcome.Lost, LostReason = reason, ClosedAtUtc = time.GetUtcNow() });
 
         public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
-            => this.Write(dealId, version, d => d with { Outcome = DealOutcome.Open, LostReason = DealLostReason.None, ClosedAtUtc = null });
+            => _deals.Find(d => d.DealId == dealId) is { } closed
+                && _deals.Find(d => d.ContactId == closed.ContactId && d.Outcome == DealOutcome.Open) is { } open
+                    ? Task.FromResult(new CustomerDealWrite(OpStatus.Conflict, open))
+                    // Reopening puts the deal on the first step of its pipeline.
+                    : this.Write(dealId, version, d => d with
+                    {
+                        StageId = _pipelines.Find(p => p.PipelineId == this.PipelineOf(d.StageId))!.Stages[0].StageId,
+                        Outcome = DealOutcome.Open,
+                        LostReason = DealLostReason.None,
+                        ClosedAtUtc = null,
+                    });
 
         public Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(new CustomerTasks(
@@ -254,8 +453,11 @@ public sealed partial class ShowcaseWorkspaceSession
             return new Subscription(() => this.DealChanged -= onChanged);
         }
 
-        // Never raised: the showcase has one organization whose steps nobody changes.
-        public IDisposable SubscribeStagesChanged(Action<IReadOnlyList<CustomerDealStage>> onChanged) => new Subscription(static () => { });
+        public IDisposable SubscribePipelinesChanged(Action onChanged)
+        {
+            this.PipelinesChanged += onChanged;
+            return new Subscription(() => this.PipelinesChanged -= onChanged);
+        }
 
         public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)
         {

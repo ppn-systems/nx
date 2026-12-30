@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
@@ -32,6 +32,14 @@
                       Foreground="{DynamicResource Nx.TextPrimary}">
                 <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" MaxWidth="200" AutomationProperties.AccessibilityView="Raw" />
             </CheckBox>
+        </DataTemplate>
+        <!-- A step under the name of its pipeline: the heading takes a line of its own. -->
+        <DataTemplate x:Key="BookStepChip" x:DataType="customers:CustomerBookChoiceViewModel">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{Binding GroupText}" IsVisible="{Binding HasGroup}" Width="{Binding $parent[ItemsControl].Bounds.Width}"
+                           TextWrapping="Wrap" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}" />
+                <ContentControl HorizontalAlignment="Left" Content="{Binding}" ContentTemplate="{StaticResource BookChip}" />
+            </StackPanel>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="BookWrap">
             <WrapPanel />
@@ -171,7 +179,8 @@
                                     <StackPanel Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Classes="title" Text="{Binding CustomerBook.StepTitle}" />
-                                            <ItemsControl x:Name="BookStepChoices" Classes="chips" ItemsSource="{Binding CustomerBook.StepChoices}" />
+                                            <ItemsControl x:Name="BookStepChoices" Classes="chips" ItemsSource="{Binding CustomerBook.StepChoices}"
+                                                          ItemTemplate="{StaticResource BookStepChip}" />
                                         </StackPanel>
                                         <StackPanel>
                                             <TextBlock Classes="title" Text="{Binding CustomerBook.ChargeTitle}" />
@@ -311,7 +320,7 @@
                                                Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
                                 </Grid>
                                 <TextBlock Grid.Column="1" Classes="cell phone" Text="{Binding Phone}" AutomationProperties.AccessibilityView="Raw" />
-                                <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding StepName}">
                                     <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasStep}"
                                              Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                     <TextBlock Classes="cell" MaxWidth="96" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw" />
