@@ -45,7 +45,7 @@ public sealed class ReleaseDecisionTests
     public void Evaluate_OffersNothingWithoutAnArtifactForThisProcessor()
     {
         ReleaseChannelManifest manifest = Manifest("2.0.0", "1.6.0", "win-arm64");
-        ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X64, installer: false);
+        ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X64);
 
         AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(manifest, artifact, "1.5.0", protocolMismatch: true, canAutoInstall: false);
 
@@ -57,51 +57,37 @@ public sealed class ReleaseDecisionTests
     }
 
     [Theory]
-    [InlineData(Architecture.X64, false, "win-x64")]
-    [InlineData(Architecture.Arm64, false, "win-arm64")]
-    [InlineData(Architecture.X64, true, "win-x64-install")]
-    [InlineData(Architecture.Arm64, true, "win-arm64-install")]
-    public void SelectWindowsArtifact_TakesTheOneForTheProcessor(Architecture architecture, bool installer, string expected)
+    [InlineData(Architecture.X64, "win-x64")]
+    [InlineData(Architecture.Arm64, "win-arm64")]
+    public void SelectWindowsArtifact_TakesTheArchiveForTheProcessor_NeverAnInstaller(Architecture architecture, string expected)
     {
-        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-arm64", "win-x64-install", "win-arm64-install");
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64-install", "win-arm64-install", "win-x64", "win-arm64");
 
-        Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, architecture, installer));
+        Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, architecture));
     }
 
-    [Theory]
-    [InlineData(false, "win-x64")]
-    [InlineData(true, "win-x64-install")]
-    public void SelectWindowsArtifact_GivesArm64TheX64BuildWhenItHasNone(bool installer, string expected)
+    [Fact]
+    public void SelectWindowsArtifact_GivesArm64TheX64BuildWhenItHasNone()
     {
-        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-x64-install");
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64");
 
-        Assert.Same(manifest.Artifacts[expected], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.Arm64, installer));
+        Assert.Same(manifest.Artifacts["win-x64"], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.Arm64));
     }
 
     [Fact]
     public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramTheX86Build()
     {
-        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-x86", "win-arm64", "win-x64-install", "win-x86-install");
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-x86", "win-arm64");
 
-        Assert.Same(manifest.Artifacts["win-x86"], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: false));
+        Assert.Same(manifest.Artifacts["win-x86"], ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86));
     }
 
     [Fact]
-    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNoInstallerToDownload()
+    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNothingElse()
     {
-        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x86", "win-x64-install", "win-x86-install");
+        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-arm64");
 
-        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer: true));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SelectWindowsArtifact_GivesAThirtyTwoBitProgramNothingElse(bool installer)
-    {
-        ReleaseChannelManifest manifest = Manifest("2.0.0", "", "win-x64", "win-arm64", "win-x64-install", "win-arm64-install");
-
-        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86, installer));
+        Assert.Null(ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X86));
     }
 
     [Theory]
