@@ -375,6 +375,15 @@ else
             {
                 FilterWithoutRecord(false);
             }
+
+            // The accounts are what is left, and they stay when the right comes back.
+            _accountsChosen = true;
+            StateHasChanged();
+            if (!_screen.HasLoaded && !_screen.IsLoading)
+            {
+                await LoadAccountsAsync();
+                StateHasChanged();
+            }
         }
         else
         {

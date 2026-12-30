@@ -14,6 +14,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
+using Nx.Web.Layout;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
@@ -198,6 +199,96 @@ public sealed class StaffPageTests : CrmHarness
 
         Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "member-facts").ConfigureAwait(true));
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "member-record-actions").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheAccountPage_DropsThePickerWithItsRows_WhenTheRightGoes()
+    {
+        Guid without = Guid.CreateVersion7();
+        DomRenderer page = await this.OpenAsync<Member>(
+            [Read, Manage, Directory], "members/" + without, accounts: [Account(without, "Lan")],
+            parameters: new() { [nameof(Member.MemberIdText)] = without.ToString() }).ConfigureAwait(true);
+        await page.ClickAsync(await ByClassAsync(page, "act-record-link").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "rp-results").ConfigureAwait(true));
+        this.Session.StaffRecords.ClearReceivedCalls();
+
+        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
+        await this.PushAsync(page, [Read, Manage, Directory]).ConfigureAwait(true);
+
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "rp-results").ConfigureAwait(true));
+        Assert.DoesNotContain(this.Session.StaffRecords.ReceivedCalls(), static c => c.GetMethodInfo().Name == "ListAsync");
+    }
+
+    [Fact]
+    public async Task TheAccountPage_OffersARetryForAFailedLookup_AndThenLeadsToTheRecord()
+    {
+        int asked = 0;
+        DomRenderer page = await this.OpenAsync<Member>(
+            [Read, Directory], "members/" + s_account, parameters: new() { [nameof(Member.MemberIdText)] = s_account.ToString() },
+            arrange: () => _ = this.Session.StaffRecords.FindByAccountsAsync(default!, default).ReturnsForAnyArgs(_ => Task.FromResult<(OpStatus, IReadOnlyList<StaffAccountRecord>)>(
+                ++asked == 1 ? (OpStatus.Fault, []) : (OpStatus.Ok, [new StaffAccountRecord(s_account, this._staff.Records.Single().RecordId)]))))
+            .ConfigureAwait(true);
+        DomNode notice = await page.ByIdAsync("staff-lookup-failed").ConfigureAwait(true);
+
+        await page.ClickAsync(notice.All().Single(static n => n.Handlers.ContainsKey("onclick"))).ConfigureAwait(true);
+
+        Assert.Contains("members/records/" + this._staff.Records.Single().RecordId + "/sign-in", this.Navigation.Visited);
+    }
+
+    [Fact]
+    public async Task TheAccounts_ForgetTheirRecords_WhenTheRightGoes()
+    {
+        DomRenderer page = await this.OpenAsync<Members>([Read, Directory], "members?view=accounts").ConfigureAwait(true);
+        this.Session.StaffRecords.ClearReceivedCalls();
+
+        await this.PushAsync(page, [Directory]).ConfigureAwait(true);
+        await this.PushAsync(page, [Read, Directory]).ConfigureAwait(true);
+
+        _ = Assert.Single(this.Session.StaffRecords.ReceivedCalls(), static c => c.GetMethodInfo().Name == "FindByAccountsAsync");
+    }
+
+    [Fact]
+    public async Task TheEmployees_GiveWayToTheLoadedAccounts_WhenTheRightGoes()
+    {
+        DomRenderer page = await this.OpenAsync<Members>([Read, Directory, Administer], "members").ConfigureAwait(true);
+
+        await this.PushAsync(page, [Directory, Administer]).ConfigureAwait(true);
+
+        Assert.Contains("Lan", (await page.ByIdAsync("members-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        await this.PushAsync(page, [Read, Directory, Administer]).ConfigureAwait(true);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARecordAddressWithoutTheRight_IsLeftForAPageThePersonMayOpen()
+    {
+        string address = "members/records/" + Guid.CreateVersion7();
+        await this.SignInAsync([Directory], address).ConfigureAwait(true);
+
+        _ = await this.RenderAsync<MainLayout>().ConfigureAwait(true);
+
+        Assert.Contains("members", this.Navigation.Visited);
+    }
+
+    [Theory]
+    [InlineData("act-export", "Dsr_Export_Staff")]
+    [InlineData("act-erase", "Dsr_Erase_Effect_Staff")]
+    public async Task TheDataDialogs_SayWhatBecomesOfAnEmploymentRecord(string action, string sentence)
+    {
+        DomRenderer page = await this.OpenAsync<Members>(EveryNode.ButStaffRecords, "members").ConfigureAwait(true);
+
+        await page.ClickAsync(await ByClassAsync(page, action).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Contains(sentence, await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+    }
+
+    private static async Task<DomNode> ByClassAsync(DomRenderer page, string name)
+        => (await page.NodesAsync().ConfigureAwait(true)).First(n => n.HasClass(name));
+
+    private async Task PushAsync(DomRenderer page, string[] nodes)
+    {
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushPermissions!(nodes)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
     }
 
     [Theory]

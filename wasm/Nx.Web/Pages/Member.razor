@@ -5,6 +5,14 @@
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Common
 
+@if (Reads && _records?.HasFailures == true)
+{
+    <div id="staff-lookup-failed" class="notice notice--warning" role="alert">
+        <span>@L["Staff_LookupFailed"]</span>
+        <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+    </div>
+}
+
 @if (_shows)
 {
     <MemberAccountView @key="_memberId" MemberId="_memberId" FocusDevices="_devices" Extra="@(OffersRecord ? Choices : null)" />
@@ -53,6 +61,8 @@ else
     private bool OffersRecord => Reads && Session.Can(AdminPermissions.StaffRecordManage)
         && _records?.StateOf(_memberId) == StaffAccountState.None;
 
+    protected override void OnInitialized() => Session.Changed += OnAccessChanged;
+
     protected override async Task OnParametersSetAsync()
     {
         // The old address of the devices page leads to the devices part of this one.
@@ -67,8 +77,7 @@ else
         _records = new StaffAccountRecords(() => Session.StaffRecords, Session.Can);
         if (Reads)
         {
-            _create = new StaffCreateFlow(() => Session.StaffRecords, Session.Can);
-            _pick = new StaffRecordPicker(() => Session.StaffRecords, Session.Can, Time);
+            CreateForms();
             await LookUpAsync();
         }
         else
@@ -93,15 +102,62 @@ else
         }
 
         _looking = false;
-        if (Reads && records.StateOf(id) == StaffAccountState.Linked)
+        if (LeadToRecord(records, id))
         {
-            Nav.NavigateTo(StaffAddresses.Record(records.RecordOf(id), StaffAddresses.SignInTab, _devices ? "?at=devices" : string.Empty), replace: true);
             return;
         }
 
         // Without the right to the directory no account is asked for.
         _shows = !Reads || Session.Can(AdminPermissions.MemberRead);
     }
+
+    private bool LeadToRecord(StaffAccountRecords records, Guid id)
+    {
+        if (!Reads || records.StateOf(id) != StaffAccountState.Linked)
+        {
+            return false;
+        }
+
+        Nav.NavigateTo(StaffAddresses.Record(records.RecordOf(id), StaffAddresses.SignInTab, _devices ? "?at=devices" : string.Empty), replace: true);
+        return true;
+    }
+
+    private void CreateForms()
+    {
+        _create ??= new StaffCreateFlow(() => Session.StaffRecords, Session.Can);
+        _pick ??= new StaffRecordPicker(() => Session.StaffRecords, Session.Can, Time);
+    }
+
+    private async Task RetryAsync()
+    {
+        StaffAccountRecords records = _records!;
+        Guid id = _memberId;
+        await records.RetryAsync();
+        if (!_gone && records == _records && id == _memberId)
+        {
+            _ = LeadToRecord(records, id);
+        }
+    }
+
+    // What the right to records showed goes with it, the open forms too. Gaining it asks again and keeps the view.
+    private void OnAccessChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!Reads)
+        {
+            _records?.Clear();
+            _create?.Close();
+            _pick?.Close();
+            _looking = false;
+            _shows = true;
+        }
+        else if (_records is not null && !_looking)
+        {
+            CreateForms();
+            await _records.EnsureAsync([_memberId]);
+        }
+
+        StateHasChanged();
+    });
 
     protected override async Task ReloadAsync()
     {
@@ -119,6 +175,7 @@ else
     protected override void Dispose(bool disposing)
     {
         _gone = true;
+        Session.Changed -= OnAccessChanged;
         _records?.Clear();
         _create?.Close();
         _pick?.Close();
