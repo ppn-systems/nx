@@ -76,6 +76,8 @@ case "$1" in
     case "$cid" in *$'\n'*) exit 1 ;; esac
     case "$3" in
       *State.StartedAt*) echo "2026-01-02T03:04:05.000000000Z" ;;
+      *Config.Image*)
+        case "$cid" in cid-postgres) echo postgres:17-alpine ;; *) echo "ghcr.io/ppn-systems/nx-${cid#cid-}:2.0.0" ;; esac ;;
       *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
       *State.Status*)
         if [ "$cid" = cid-migrate-init ]; then echo exited
@@ -982,6 +984,31 @@ case_probe_asks_sidecar_and_opens_host_port() {
   pass $n
 }
 
+# The compose file gives the port to the kernel, so .env must hold what the Host would read, and nothing else.
+case_ws_port_is_written_as_the_host_reads_it() {
+  local n=ws_port_is_written_as_the_host_reads_it raw expected i=0
+  while IFS='|' read -r raw expected; do
+    i=$((i + 1)); new_case ${n}_$i
+    printf 'NX_WS_PORT=%s\n' "$raw" >> "$C/.env.fragment"
+    run_deploy NX_GATE_ROW=1
+    [ "$RC" = 0 ] || { fail $n "value $i: exit $RC"; return; }
+    [ "$(grep '^NX_WS_PORT=' "$C/.env")" = "NX_WS_PORT='$expected'" ] || { fail $n "value $i: $(grep '^NX_WS_PORT=' "$C/.env")"; return; }
+  done <<'VALUES'
+6123|6123
+ 6123 |6123
++6123|6123
+006123|6123
+70000|
+0|
+abc|
+VALUES
+  new_case ${n}_rollback
+  printf "NX_WS_PORT='07123'\n" >> "$C/.env.previous"
+  run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
+  [ "$(grep '^NX_WS_PORT=' "$C/.env")" = "NX_WS_PORT='7123'" ] || { fail $n "the rollback kept the value as it was"; return; }
+  pass $n
+}
+
 # The port comes from the .env of the release that is judged: the new one, then the restored one.
 case_closed_host_port_fails() {
   local n=closed_host_port_fails; new_case $n
@@ -1173,6 +1200,44 @@ case_no_public_key_fails_nothing() {
   run_deploy STUB_HOST_LOG_FAIL=1
   [ "$RC" = 0 ] || { fail $n "unreadable log: exit $RC"; return; }
   check $n "success line" has '^Deployed version 2\.0\.0: healthy\.$' "$C/out" || return
+  pass $n
+}
+
+# A first start that ends in an exception, then more lines from the starts after it than any tail of the script shows.
+crash_log() {
+  { echo 'System.Net.Sockets.SocketException (98): Address already in use'; seq -f 'later line %g' 1 500; } > "$C/host.log"
+}
+
+case_restarted_service_shows_its_first_start() {
+  local n=restarted_service_shows_its_first_start; new_case $n; : > "$C/.env.previous"; crash_log
+  run_deploy STUB_SCENARIO=crash_at_third_probe NX_GATE_ATTEMPTS=4
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "the exception is not shown" has '^System\.Net\.Sockets\.SocketException \(98\): Address already in use$' "$C/err" || return
+  check $n "the log is not read from the deploy on" has '^logs --since [0-9]+ cid-host$' "$C/docker.log" || return
+  check $n "the output has no bound" has '^later line 199$' "$C/err" || return
+  [ "$(count '^later line 200$' "$C/err")" = 0 ] || { fail $n "more than 200 lines"; return; }
+  [ "$(count '^logs .*cid-sidecar' "$C/docker.log")" = 0 ] || { fail $n "the log of a service without a restart was read"; return; }
+  pass $n
+}
+
+case_restarted_logs_are_read_before_the_rollback() {
+  local n=restarted_logs_are_read_before_the_rollback; new_case $n; crash_log
+  run_deploy STUB_SCENARIO=restart_count_nonzero NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  local read second
+  read="$(last_line '^logs --since [0-9]+ cid-host$' "$C/docker.log")"
+  second="$(last_line ' up -d --remove-orphans' "$C/docker.log")"
+  [ -n "$read" ] && [ "$read" -lt "$second" ] || { fail $n "log not read before the rollback"; return; }
+  [ "$(count '^logs --since [0-9]+ cid-host$' "$C/docker.log")" = 1 ] || { fail $n "a healthy rollback printed it again"; return; }
+  pass $n
+}
+
+case_restarted_third_party_service_is_named_and_its_log_is_not_read() {
+  local n=restarted_third_party_service_is_named_and_its_log_is_not_read; new_case $n; : > "$C/.env.previous"; crash_log
+  run_deploy STUB_SCENARIO=restarts_in_first_deploy NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "postgres is not named" has '^postgres was restarted since the deploy\. .*docker logs cid-postgres$' "$C/err" || return
+  [ "$(count '^logs .*cid-postgres' "$C/docker.log")" = 0 ] || { fail $n "the log of postgres was read"; return; }
   pass $n
 }
 
