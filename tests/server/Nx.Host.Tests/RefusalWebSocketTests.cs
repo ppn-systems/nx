@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -45,6 +46,10 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
     private const ushort ForbiddenMutationOpCode = 0xF054;
     private const ushort ThrowingOpCode = 0xF055;
     private const ushort ReplyOpCode = 0xF056;
+    private const ushort LimitedOpCode = 0xF057;
+
+    // One a second and two at once: of requests sent beside each other, all but the first few are refused.
+    private const int LimitedBurst = 2;
 
     // A client that waits for its own timeout takes this long; a refusal has to be far quicker.
     private const int RequestTimeoutMs = 10_000;
@@ -252,6 +257,67 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task RequestsOverTheRateLimit_AreEachRefused_WithoutWaitingForTheTimeout()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            // Too few to be locked out: these are the refusals a member meets who only sends too fast.
+            RequestRejectedException?[] outcomes = await SendLimitedAsync(session, count: 6).ConfigureAwait(true);
+
+            RequestRejectedException[] refused = [.. outcomes.OfType<RequestRejectedException>()];
+            Assert.True(refused.Length >= 2, $"Refused {refused.Length} of {outcomes.Length}.");
+            Assert.All(refused, static rejection => Assert.Equal(ProtocolReason.RATE_LIMITED, rejection.Reason));
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AFlood_IsLockedOut_AndEveryRequestOfItIsStillAnswered()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            RequestRejectedException?[] outcomes = await SendLimitedAsync(session, count: 40).ConfigureAwait(true);
+            Assert.All(outcomes.OfType<RequestRejectedException>(), static rejection => Assert.Equal(ProtocolReason.RATE_LIMITED, rejection.Reason));
+
+            // A soft refusal asks for about a second here; only the hard lockout asks for longer.
+            RequestRejectedException?[] afterwards = await SendLimitedAsync(session, count: 1).ConfigureAwait(true);
+            RequestRejectedException locked = Assert.IsType<RequestRejectedException>(Assert.Single(afterwards));
+            Assert.True(locked.RetryAfter > TimeSpan.FromSeconds(5), $"Asked to wait {locked.RetryAfter}.");
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    // Sends beside each other. Each outcome is null for a reply or the refusal; a request that gets neither throws.
+    private static async Task<RequestRejectedException?[]> SendLimitedAsync(SocketSession session, int count)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        RequestRejectedException?[] outcomes = await Task.WhenAll(Enumerable.Range(0, count).Select(async _ =>
+        {
+            using PacketScope<LimitedRequest> request = PacketFactory<LimitedRequest>.Acquire();
+            try
+            {
+                using Reply reply = await session.RequestAsync<Reply>(request.Value, RequestTimeoutMs).ConfigureAwait(false);
+                return null;
+            }
+            catch (RequestRejectedException rejection)
+            {
+                return rejection;
+            }
+        })).ConfigureAwait(false);
+
+        Assert.True(elapsed.Elapsed < s_refusalBudget, $"Answered after {elapsed.Elapsed}.");
+        return outcomes;
+    }
+
     private static async Task AssertTypedRefusalAsync<TRequest>(SocketSession session, ProtocolReason reason, OpStatus status)
         where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
     {
@@ -373,6 +439,17 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
     [Packet]
     [GenerateFormatter]
     [SerializePackable(SerializeLayout.Explicit)]
+    public sealed partial class LimitedRequest : PacketBase<LimitedRequest>, IPacketStaticOpcode
+    {
+        public static ushort StaticOpCode => LimitedOpCode;
+
+        [SerializeOrder(0)]
+        public ulong Nonce { get; set; }
+    }
+
+    [Packet]
+    [GenerateFormatter]
+    [SerializePackable(SerializeLayout.Explicit)]
     public sealed partial class Reply : PacketBase<Reply>, IPacketStaticOpcode
     {
         public static ushort StaticOpCode => ReplyOpCode;
@@ -437,6 +514,16 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
             _ = Interlocked.Increment(ref _reached);
             await Task.Yield();
             throw new InvalidOperationException(Sentinel, new ArgumentException(Sentinel));
+        }
+
+        [PacketOpcode(LimitedOpCode)]
+        [PacketPermission(PermissionLevel.NONE)]
+        [PacketEncryption(true)]
+        [PacketRateLimit(1, LimitedBurst)]
+        public ValueTask HandleLimitedAsync(IPacketContext<LimitedRequest> context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            return this.Reached(context);
         }
 
         // A refused request must not get this far: the reply would end the caller's wait with a success.
