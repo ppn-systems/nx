@@ -1,0 +1,277 @@
+@inherits ReconnectingPage
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Microsoft.JSInterop
+@using Nx.Socket.Identity
+
+@* One person: a record, or an account that has none yet. *@
+
+@if (Reads && _screen is not null)
+{
+    <NavigationLock ConfirmExternalNavigation="LeavingLosesForm" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+
+    @if (AccountWithoutPerson)
+    {
+        @if (_screen.State == StaffRecordState.Failed)
+        {
+            <div id="staff-lookup-failed" class="notice notice--warning" role="alert">
+                <span>@L["Staff_LookupFailed"]</span>
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
+            </div>
+        }
+        <MemberAccountView @key="AccountId" MemberId="AccountId" FocusDevices="Devices" />
+    }
+    else
+    {
+        <div class="page-header">
+            <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
+            <div class="page-header__actions">
+                <a class="btn btn--secondary staff-back" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
+                @if (_screen.CanManage && _screen.Record is { } shown)
+                {
+                    <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
+                        <button type="button" class="menu__item act-merge" @onclick="MergeAsync">@L["Merge_Title"]</button>
+                        @if (shown.RecordId != Guid.Empty && shown.AccountMemberId != Guid.Empty)
+                        {
+                            <button type="button" class="menu__item menu__item--danger act-unlink" @onclick="_screen.AskUnlink">@L["Staff_Unlink"]</button>
+                        }
+                    </ActionMenu>
+                }
+            </div>
+        </div>
+
+        @if ((RecordId == Guid.Empty && AccountId == Guid.Empty) || _screen.State == StaffRecordState.NotFound)
+        {
+            <div id="staff-not-found" class="card">
+                <p>@L["Staff_NotFound"]</p>
+            </div>
+        }
+        else if (_screen.Record is not { } record)
+        {
+            <div class="table-wrap">
+                <ListState IsLoading="_screen.State == StaffRecordState.Loading && _screen.ErrorKey is null" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+            </div>
+        }
+        else
+        {
+            @if (_screen.ErrorKey is not null)
+            {
+                <div class="notice notice--warning" role="alert">
+                    <span>@L[_screen.ErrorKey]</span>
+                    <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
+                </div>
+            }
+            @if (StaffMissing.Items(record.Missing).Count > 0)
+            {
+                <div id="staff-missing-data" class="notice notice--warning" role="status">
+                    <span>@L["Staff_MissingData"]</span>
+                    @foreach (StaffMissing.Item item in StaffMissing.Items(record.Missing))
+                    {
+                        @if (item.Tab is null)
+                        {
+                            <span>@L[item.LabelKey]</span>
+                        }
+                        else
+                        {
+                            <a href="@TabAddress(item.Tab)">@L[item.LabelKey]</a>
+                        }
+                    }
+                </div>
+            }
+
+            <div id="staff-tabs" class="segmented segmented--page segmented--wrap" role="group" aria-label="@L["Staff_Record"]">
+                @foreach (StaffRecordTabs.Tab tab in StaffRecordTabs.All)
+                {
+                    <button id="@("staff-tab-" + tab.Id)" type="button" aria-pressed="@(tab == Current ? "true" : "false")" @onclick="() => Nav.NavigateTo(TabAddress(tab.Key))">@L[tab.LabelKey]</button>
+                }
+            </div>
+
+            <DynamicComponent @key="Current.Id" Type="Current.Component" Parameters="TabParameters" />
+
+            @if (_screen.IsConfirmingUnlink)
+            {
+                <ConfirmDialog MessageId="staff-unlink-message" Message="@L["Staff_Unlink_Body"]" ErrorKey="@_screen.ActionErrorKey"
+                               ConfirmId="staff-unlink-confirm" ConfirmText="@L["Staff_Unlink"]" IsBusy="_screen.IsBusy"
+                               OnConfirm="() => _screen.UnlinkAsync()" OnCancel="_screen.CancelUnlink" />
+            }
+            <PersonMergeDialog Flow="_merge!" />
+        }
+    }
+}
+
+@code {
+    /// <summary>The record to show, or empty when the page is opened for an account.</summary>
+    [Parameter] public Guid RecordId { get; set; }
+
+    /// <summary>The account to show, or empty when the page is opened for a record.</summary>
+    [Parameter] public Guid AccountId { get; set; }
+
+    [Parameter] public string? TabKey { get; set; }
+
+    private StaffRecordScreen? _screen;
+    private PersonMerge? _merge;
+    private (Guid Record, Guid Account) _shown;
+    private bool _gone;
+
+    private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
+
+    // The old address of the devices page is the devices part of the sign-in tab.
+    private bool Devices => TabKey == "sessions" || Nav.Uri.Contains("at=devices", StringComparison.Ordinal);
+
+    private StaffRecordTabs.Tab Current => StaffRecordTabs.Find(TabKey == "sessions" ? StaffAddresses.SignInTab : TabKey);
+
+    // An account nobody answers for: erased, or not visible to this caller. It is shown as an account.
+    private bool AccountWithoutPerson => AccountId != Guid.Empty && _screen!.Record is null
+        && _screen.State is StaffRecordState.NotFound or StaffRecordState.Failed;
+
+    // The filters of the list travel with the person, so that the way back keeps them.
+    private string ListQuery => StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString();
+
+    private Dictionary<string, object> TabParameters => new() { ["Screen"] = _screen! };
+
+    private bool LeavingLosesForm => Session.State == AdminState.SignedIn && Reads && _screen?.IsEditing == true;
+
+    protected override string BusyKey => "staff-record";
+
+    protected override bool HasUnfinishedWork => _screen?.IsEditing == true || _screen?.IsBusy == true || _merge?.IsOpen == true;
+
+    private string TabAddress(string tab) => AccountId != Guid.Empty
+        ? StaffAddresses.Account(AccountId, tab, ListQuery)
+        : StaffAddresses.Record(RecordId, tab, ListQuery);
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _screen.Changed += OnScreenChanged;
+        Session.Changed += OnAccessChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_shown == (RecordId, AccountId))
+        {
+            return;
+        }
+
+        _shown = (RecordId, AccountId);
+        _screen!.Forget();
+        _merge!.Close();
+        await ReloadAsync();
+    }
+
+    protected override async Task ReloadAsync()
+    {
+        if (RecordId != Guid.Empty)
+        {
+            await _screen!.LoadAsync(RecordId);
+        }
+        else if (AccountId != Guid.Empty)
+        {
+            await _screen!.LoadAccountAsync(AccountId);
+        }
+    }
+
+    private void OnScreenChanged() => _ = InvokeAsync(() =>
+    {
+        FollowAccount();
+        StateHasChanged();
+    });
+
+    // An account that has a record, or has just got one, is shown at the record's address.
+    private void FollowAccount()
+    {
+        if (_gone || AccountId == Guid.Empty || _screen is not { IsBusy: false, IsEditing: false } screen || screen.AccountId != AccountId)
+        {
+            return;
+        }
+
+        if (screen.Redirect != Guid.Empty)
+        {
+            string tab = TabKey is null or "sessions" ? StaffAddresses.SignInTab : TabKey;
+            Nav.NavigateTo(StaffAddresses.Record(screen.Redirect, tab, Devices ? "?at=devices" : ListQuery), replace: true);
+        }
+        else if (screen.Record is { } record && record.RecordId != Guid.Empty)
+        {
+            Nav.NavigateTo(StaffAddresses.Record(record.RecordId, TabKey ?? StaffAddresses.PersonalTab, ListQuery), replace: true);
+        }
+    }
+
+    private Task MergeAsync()
+    {
+        if (_screen?.Record is not { } record)
+        {
+            return Task.CompletedTask;
+        }
+
+        _screen.Cancel();
+        return _merge!.OpenAsync(new MergeSide(
+            record.RecordId,
+            record.AccountMemberId,
+            record.Personal.Name,
+            record.Work.EmployeeCode,
+            record.Work.Position,
+            _screen.AccountEmail.Length > 0 ? _screen.AccountEmail : record.Personal.Email,
+            record.RecordId == Guid.Empty ? null : record));
+    }
+
+    // Without the right nothing stays in memory, and nothing is asked for.
+    private void OnAccessChanged() => _ = InvokeAsync(() =>
+    {
+        if (!Reads)
+        {
+            _screen?.Forget();
+            _merge?.Close();
+            _shown = default;
+        }
+        else
+        {
+            _screen?.FollowRights();
+        }
+
+        StateHasChanged();
+    });
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (!LeavingLosesForm)
+        {
+            return;
+        }
+
+        string target = Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).AbsoluteUri);
+        if (target.Split('#')[0] == Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0])
+        {
+            return;
+        }
+
+        if (await Js.InvokeAsync<bool>("confirm", L["Staff_Leave"].Value))
+        {
+            _screen!.Cancel();
+        }
+        else
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _gone = true;
+            Session.Changed -= OnAccessChanged;
+            _merge?.Close();
+            if (_screen is not null)
+            {
+                _screen.Changed -= OnScreenChanged;
+                _screen.Forget();
+            }
+        }
+
+        base.Dispose(disposing);
+    }
+}

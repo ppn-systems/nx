@@ -40,6 +40,11 @@
             <StaffPresent Present="@form.Present?.Phone" Typed="@form.Draft.Phone" />
         </div>
         <div class="field">
+            <label class="field__label" for="sp-email">@L["Person_ContactEmail"]</label>
+            <input id="sp-email" type="email" maxlength="254" value="@form.Draft.Email" @oninput="e => Set(d => d with { Email = Text(e) })" />
+            <StaffPresent Present="@form.Present?.Email" Typed="@form.Draft.Email" />
+        </div>
+        <div class="field">
             <label class="field__label" for="sp-emergency-name">@L["Staff_EmergencyName"]</label>
             <input id="sp-emergency-name" type="text" maxlength="128" value="@form.Draft.EmergencyName" @oninput="e => Set(d => d with { EmergencyName = Text(e) })" />
             <StaffPresent Present="@form.Present?.EmergencyName" Typed="@form.Draft.EmergencyName" />
@@ -74,10 +79,15 @@ else if (Screen.Record?.Personal is { } personal)
             <StaffFact Label="@L["Staff_Nationality"]" Value="@personal.Nationality" />
             <StaffFact Label="@L["Staff_Residence"]" Value="@personal.Residence" />
             <StaffFact Label="@L["Staff_Phone"]" Value="@personal.Phone" />
+            <StaffFact Id="person-contact-email" Label="@L["Person_ContactEmail"]" Value="@personal.Email" />
             <StaffFact Label="@L["Staff_EmergencyName"]" Value="@personal.EmergencyName" />
             <StaffFact Label="@L["Staff_EmergencyRelation"]" Value="@personal.EmergencyRelation" />
             <StaffFact Label="@L["Staff_EmergencyPhone"]" Value="@personal.EmergencyPhone" />
         </dl>
+        @if (Screen.AccountEmail.Length > 0 && !string.Equals(Screen.AccountEmail, personal.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            <p id="person-email-note" class="field__help">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[personal.Email.Length == 0 ? "Person_EmailFromAccount" : "Person_EmailDiffers"].Value, Screen.AccountEmail)</p>
+        }
         @if (Screen.CanManage)
         {
             <div class="cluster">

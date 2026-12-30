@@ -25,7 +25,6 @@ Nx.Contracts.Identity.Roles.RoleGrantWire | 0:Slug:String | 1:ExpiresAtUnixMs:In
 Nx.Contracts.Identity.Sessions.DeviceSessionWire | 0:DeviceSessionId:Guid | 1:DeviceName:String | 2:CreatedAtUnixMs:Int64 | 3:LastSeenAtUnixMs:Int64 | 4:IsCurrent:Boolean
 Nx.Contracts.Identity.Sessions.SessionPrincipalWire | 0:OrganizationId:Guid | 1:MemberId:Guid | 2:DeviceSessionId:Guid | 3:DisplayName:String | 4:EffectivePermissions:String[] | 5:IsOrganizationAdmin:Boolean | 6:OrganizationName:String | 7:OrganizationLogoObjectId:Guid
 Nx.Contracts.Identity.StaffRecords.PersonRowWire | 0:RecordId:Guid | 1:AccountMemberId:Guid | 2:Name:String | 3:AccountName:String | 4:AccountEmail:String | 5:ContactEmail:String | 6:EmployeeCode:String | 7:Position:String | 8:Department:String | 9:LeavingDate:Int32 | 10:ContractExpiry:Int32 | 11:Missing:StaffMissingFields
-Nx.Contracts.Identity.StaffRecords.StaffAccountRecordWire | 0:AccountMemberId:Guid | 1:RecordId:Guid
 Nx.Contracts.Identity.StaffRecords.StaffContractWire | 0:RowId:Guid | 1:ContractRowId:Guid | 2:Type:StaffContractType | 3:Number:String | 4:SigningDate:Int32 | 5:Expiry:Int32
 Nx.Contracts.Identity.StaffRecords.StaffEventWire | 0:RowId:Guid | 1:Kind:StaffEventKind | 2:Date:Int32 | 3:Text:String
 Nx.Contracts.Identity.StaffRecords.StaffFileWire | 0:FileId:Guid | 1:Kind:StaffFileKind | 2:Name:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:CreatedAtUnixMs:Int64 | 6:UploaderName:String | 7:ContractRowId:Guid | 8:EventRowId:Guid | 9:Version:Int64
@@ -34,7 +33,6 @@ Nx.Contracts.Identity.StaffRecords.StaffPapersWire | 0:Kind:StaffPaperKind | 1:H
 Nx.Contracts.Identity.StaffRecords.StaffPayInsuranceWire | 0:SocialInsurance:StaffSocialInsurance | 1:SocialInsuranceSince:Int32 | 2:HasTaxCode:Boolean | 3:Bank:String | 4:HasAccountNumber:Boolean
 Nx.Contracts.Identity.StaffRecords.StaffPayWire | 0:RowId:Guid | 1:EffectiveDate:Int32 | 2:HasSalary:Boolean | 3:PayGrade:String
 Nx.Contracts.Identity.StaffRecords.StaffPersonalWire | 0:Name:String | 1:Gender:MemberGender | 2:BirthDate:Int32 | 3:Nationality:String | 4:Residence:String | 5:Phone:String | 6:EmergencyName:String | 7:EmergencyRelation:String | 8:EmergencyPhone:String | 9:Email:String
-Nx.Contracts.Identity.StaffRecords.StaffRecordRowWire | 0:RecordId:Guid | 1:Name:String | 2:EmployeeCode:String | 3:Position:String | 4:Department:String | 5:StartDate:Int32 | 6:LeavingDate:Int32 | 7:IsLinked:Boolean | 8:ContractExpiry:Int32 | 9:Missing:StaffMissingFields
 Nx.Contracts.Identity.StaffRecords.StaffSalaryWire | 0:RowId:Guid | 1:Amount:Int64 | 2:Readable:Boolean
 Nx.Contracts.Identity.StaffRecords.StaffWorkWire | 0:EmployeeCode:String | 1:Position:String | 2:Department:String | 3:StartDate:Int32 | 4:Qualification:String | 5:SkillGrade:String | 6:ManagerRecordId:Guid | 7:ManagerName:String
 Nx.Contracts.Identity.StaffRecords.StaffYearWire | 0:RowId:Guid | 1:Year:Int32 | 2:DaysOffTenths:Int32 | 3:OvertimeTenths:Int32

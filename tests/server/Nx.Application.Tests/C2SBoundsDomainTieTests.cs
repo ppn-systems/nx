@@ -143,8 +143,6 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("GiveSignIn.DisplayName", GiveSignIn.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
         rows.Add("GiveSignIn.Password", GiveSignIn.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);
         rows.Add("GiveSignIn.RoleGrants", GiveSignIn.MaxRoleGrants, RoleAuthorizationPolicy.MaxRolesPerMember, false);
-        rows.Add("FindStaffRecordsByAccount.AccountMemberIds", FindStaffRecordsByAccount.MaxAccountMemberIds, StaffRecordPolicy.MaxAccountLookup, false);
-        rows.Add("ListStaffRecords.Search", ListStaffRecords.MaxSearch, StaffRecordPolicy.MaxText, true);
         rows.Add("SaveStaffContract.Number", SaveStaffContract.MaxNumber, StaffRecordPolicy.MaxCode, true);
         rows.Add("SaveStaffEventEntry.Text", SaveStaffEventEntry.MaxText, StaffRecordPolicy.MaxLongText, true);
         rows.Add("SaveStaffLeaving.Reason", SaveStaffLeaving.MaxReason, StaffRecordPolicy.MaxLongText, true);

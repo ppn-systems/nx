@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
@@ -21,18 +23,25 @@ public sealed class StaffRecordScreen
 {
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
+    private readonly Func<bool> _isAdmin;
+    private readonly TimeProvider _time;
     private readonly LoadSequence _loads = new();
+    private (Guid AccountId, Guid NewRecordId)? _manager;
+    private Guid _newRecordId;
     private int _generation;
 
     /// <summary>Initializes the screen.</summary>
-    public StaffRecordScreen(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, TimeProvider time)
+    public StaffRecordScreen(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, TimeProvider time)
     {
+        ArgumentNullException.ThrowIfNull(isAdmin);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _client = client;
         _can = can;
-        this.Managers = new StaffRecordPicker(client, can, time);
+        _isAdmin = isAdmin;
+        _time = time;
+        this.Managers = new PeopleListScreen(client, can, time);
     }
 
     /// <summary>Raised after any state change.</summary>
@@ -41,7 +50,16 @@ public sealed class StaffRecordScreen
     /// <summary>Gets the record asked for.</summary>
     public Guid RecordId { get; private set; }
 
-    /// <summary>Gets the record, or null.</summary>
+    /// <summary>Gets the account the page was opened for, or empty.</summary>
+    public Guid AccountId { get; private set; }
+
+    /// <summary>Gets the record of the account the page was opened for, when it has one already; else empty.</summary>
+    public Guid Redirect { get; private set; }
+
+    /// <summary>Gets the e-mail of the person's account, or empty when there is none or the caller does not see it.</summary>
+    public string AccountEmail { get; private set; } = string.Empty;
+
+    /// <summary>Gets the record, or null. For an account that has none, one with an empty id and nothing filled in.</summary>
     public StaffRecordSnapshot? Record { get; private set; }
 
     /// <summary>Gets what the page has to show.</summary>
@@ -60,10 +78,23 @@ public sealed class StaffRecordScreen
     public StaffSectionForm<StaffWork>? Work { get; private set; }
 
     /// <summary>Gets the search that picks the direct manager.</summary>
-    public StaffRecordPicker Managers { get; }
+    public PeopleListScreen Managers { get; }
+
+    /// <summary>Gets a value indicating whether the manager is being picked.</summary>
+    public bool IsPickingManager { get; private set; }
+
+    /// <summary>Gets the form that gives a sign-in, or null.</summary>
+    public SignInForm? SignIn { get; private set; }
+
+    /// <summary>Gets a value indicating whether the account just shown was made by an earlier send of this page.</summary>
+    public bool FirstPasswordCounts { get; private set; }
 
     /// <summary>Gets a value indicating whether a form is open.</summary>
-    public bool IsEditing => this.Personal is not null || this.Work is not null;
+    public bool IsEditing => this.Personal is not null || this.Work is not null || this.SignIn is not null;
+
+    /// <summary>Gets a value indicating whether a sign-in may be given: a record without an account, and both rights.</summary>
+    public bool CanGiveSignIn => this.CanManage && _can(AdminPermissions.MemberCreate) && _isAdmin()
+        && this.Record is { } record && record.RecordId != Guid.Empty && record.AccountMemberId == Guid.Empty;
 
     /// <summary>Gets a value indicating whether a write is in flight.</summary>
     public bool IsBusy { get; private set; }
@@ -89,6 +120,8 @@ public sealed class StaffRecordScreen
             this.RecordId = recordId;
         }
 
+        int generation = _generation;
+
         await _loads.RunAsync(
             static _ => { },
             k => this.ErrorKey = k,
@@ -104,6 +137,10 @@ public sealed class StaffRecordScreen
                 {
                     this.Record = record;
                     this.State = StaffRecordState.Ready;
+                    if (record.AccountMemberId == Guid.Empty)
+                    {
+                        this.AccountEmail = string.Empty;
+                    }
                 }
                 else if (status == OpStatus.NotFound)
                 {
@@ -124,6 +161,241 @@ public sealed class StaffRecordScreen
         }
 
         this.Changed?.Invoke();
+        if (generation == _generation && this.Record is { } shown && shown.AccountMemberId != Guid.Empty)
+        {
+            await this.LoadAccountEmailAsync(client, recordId, generation, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Reads the person of an account. One who has a record is named in <see cref="Redirect"/>; one without is shown with
+    /// nothing filled in, and no record is made by looking.
+    /// </summary>
+    public async Task LoadAccountAsync(Guid accountId, CancellationToken ct = default)
+    {
+        IStaffRecordSocketClient? client = _client();
+        if (client is null || !_can(AdminPermissions.StaffRecordRead))
+        {
+            return;
+        }
+
+        if (accountId != this.AccountId)
+        {
+            this.Forget();
+            this.AccountId = accountId;
+        }
+        else if (this.Record is { } made && made.RecordId != Guid.Empty)
+        {
+            await this.LoadAsync(made.RecordId, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await _loads.RunAsync(
+            static _ => { },
+            k => this.ErrorKey = k,
+            async ticket =>
+            {
+                (OpStatus status, PeoplePage? page) = await client
+                    .ListPeopleAsync(new PeopleQuery(AccountMemberId: accountId), ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
+                if (status != OpStatus.Ok || page is null)
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(status);
+                }
+                else if (page.People.Count == 0)
+                {
+                    this.Record = null;
+                    this.Cancel();
+                    this.State = StaffRecordState.NotFound;
+                }
+                else if (page.People[0] is { } row && row.RecordId != Guid.Empty)
+                {
+                    this.Redirect = row.RecordId;
+                }
+                else
+                {
+                    PersonRow person = page.People[0];
+                    this.Record = WithoutRecord(person, page.Protection);
+                    this.AccountEmail = person.AccountEmail;
+                    this.State = StaffRecordState.Ready;
+                }
+            },
+            ct).ConfigureAwait(false);
+        if (this.Record is null && this.ErrorKey is not null && this.State == StaffRecordState.Loading)
+        {
+            this.State = StaffRecordState.Failed;
+        }
+
+        this.Changed?.Invoke();
+    }
+
+    /// <summary>Opens the search for a direct manager.</summary>
+    public Task OpenManagersAsync(CancellationToken ct = default)
+    {
+        this.IsPickingManager = true;
+        this.Managers.Clear();
+        return this.Managers.ShowAsync(new StaffListFilter(StaffEmploymentFilter.All), ct);
+    }
+
+    /// <summary>Closes the search.</summary>
+    public void CloseManagers()
+    {
+        this.IsPickingManager = false;
+        this.Managers.Clear();
+    }
+
+    /// <summary>Returns whether <paramref name="row"/> is the person shown, who is nobody's own manager.</summary>
+    public bool IsShown(PersonRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return this.Record is { } record
+            && ((row.RecordId != Guid.Empty && row.RecordId == record.RecordId)
+                || (row.AccountMemberId != Guid.Empty && row.AccountMemberId == record.AccountMemberId));
+    }
+
+    /// <summary>
+    /// Puts <paramref name="row"/> into the work form as the direct manager. A person without a record gets one when the
+    /// form is saved, and not before.
+    /// </summary>
+    public void PickManager(PersonRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (this.Work is not { } form || this.IsShown(row))
+        {
+            return;
+        }
+
+        Guid id = row.RecordId;
+        _manager = null;
+        if (id == Guid.Empty)
+        {
+            id = Guid.CreateVersion7();
+            _manager = (row.AccountMemberId, id);
+        }
+
+        form.Draft = form.Draft with { ManagerRecordId = id, ManagerName = row.Name };
+        this.CloseManagers();
+    }
+
+    /// <summary>Opens the form that gives a sign-in, with the name and the contact e-mail of the record.</summary>
+    public void OpenSignIn()
+    {
+        if (this.CanGiveSignIn && this.Record is { } record)
+        {
+            this.Cancel();
+            this.FirstPasswordCounts = false;
+            this.SignIn = new SignInForm { Name = record.Personal.Name, Email = record.Personal.Email };
+        }
+    }
+
+    /// <summary>
+    /// Gives the sign-in. For a person who has left it asks first; <paramref name="leftConfirmed"/> answers that question.
+    /// </summary>
+    /// <returns>True once the account is there.</returns>
+    public async Task<bool> GiveSignInAsync(bool leftConfirmed = false, CancellationToken ct = default)
+    {
+        IStaffRecordSocketClient? client = _client();
+        if (client is null || this.IsBusy || this.SignIn is not { } form || this.Record is not { } record)
+        {
+            return false;
+        }
+
+        form.IsConfirmingLeft = false;
+        form.MinPasswordLength = 0;
+        string name = form.Name.Trim();
+        string email = form.Email.Trim();
+        string password = form.Password;
+        form.ErrorKey = !this.CanGiveSignIn ? "Person_Error_NeedsAdmin" : PersonInput.RefusalOfSignIn(name, email, password);
+        if (form.ErrorKey is not null)
+        {
+            if (!this.CanGiveSignIn)
+            {
+                form.Password = string.Empty;
+            }
+
+            return false;
+        }
+
+        if (!leftConfirmed && StaffMarks.HasLeft(record.Leaving.Date, StaffDates.Today(_time)))
+        {
+            form.IsConfirmingLeft = true;
+            return false;
+        }
+
+        int generation = _generation;
+        this.IsBusy = true;
+        form.Password = string.Empty;
+        this.Changed?.Invoke();
+        try
+        {
+            SignInGrant grant = new(
+                email,
+                name,
+                password,
+                form.MustChangePassword,
+                _can(AdminPermissions.RoleRead) ? [.. form.RoleSlugs.Select(RoleGrantWire.Permanent)] : []);
+            SignInGiving.Outcome given = await SignInGiving
+                .GiveAsync(client, record.RecordId, record.Version, grant, ct).ConfigureAwait(false);
+            if (generation != _generation)
+            {
+                return false;
+            }
+
+            if (given.ErrorKey is null)
+            {
+                this.SignIn = null;
+                this.FirstPasswordCounts = given.FirstPasswordCounts;
+            }
+            else
+            {
+                form.ErrorKey = given.ErrorKey;
+                form.MinPasswordLength = given.MinPasswordLength;
+            }
+
+            // Read again, so that the next send names the version that is there.
+            await this.LoadAsync(record.RecordId, ct).ConfigureAwait(false);
+            return generation == _generation && given.ErrorKey is null;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            if (generation == _generation)
+            {
+                form.ErrorKey = ScreenErrors.ForException(ex);
+            }
+
+            return false;
+        }
+        finally
+        {
+            if (generation == _generation)
+            {
+                this.IsBusy = false;
+                this.Changed?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>Closes the question about a person who has left.</summary>
+    public void CancelLeftQuestion()
+    {
+        if (this.SignIn is { } form)
+        {
+            form.IsConfirmingLeft = false;
+        }
+    }
+
+    /// <summary>Follows the rights: a password that may not be used any more goes.</summary>
+    public void FollowRights()
+    {
+        if (this.SignIn is { } form && !this.CanGiveSignIn && form.Password.Length > 0)
+        {
+            form.Password = string.Empty;
+            form.ErrorKey = "Person_Error_NeedsAdmin";
+        }
     }
 
     /// <summary>Opens the form of the personal section.</summary>
@@ -151,8 +423,10 @@ public sealed class StaffRecordScreen
     {
         this.Personal = null;
         this.Work = null;
+        this.SignIn = null;
+        _manager = null;
         this.ActionErrorKey = null;
-        this.Managers.Close();
+        this.CloseManagers();
     }
 
     /// <summary>Saves the open form.</summary>
@@ -163,6 +437,13 @@ public sealed class StaffRecordScreen
             if (personal.Draft.Name.Trim().Length == 0)
             {
                 this.ActionErrorKey = "Staff_Error_Name";
+                return Task.CompletedTask;
+            }
+
+            string contact = personal.Draft.Email.Trim();
+            if (contact.Length > 0 && !PersonInput.IsEmail(contact))
+            {
+                this.ActionErrorKey = "Person_Error_Email";
                 return Task.CompletedTask;
             }
 
@@ -277,6 +558,11 @@ public sealed class StaffRecordScreen
         _generation++;
         _ = _loads.Begin();
         this.RecordId = Guid.Empty;
+        this.AccountId = Guid.Empty;
+        this.Redirect = Guid.Empty;
+        this.AccountEmail = string.Empty;
+        this.FirstPasswordCounts = false;
+        _newRecordId = Guid.Empty;
         this.Record = null;
         this.State = StaffRecordState.Loading;
         this.ErrorKey = null;
@@ -302,13 +588,75 @@ public sealed class StaffRecordScreen
 
         int generation = _generation;
         Guid id = record.RecordId;
-        T typed = clean(form.Draft);
         this.IsBusy = true;
         this.ActionErrorKey = null;
         this.Changed?.Invoke();
         try
         {
-            OpStatus status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+            if (form is StaffSectionForm<StaffWork> work && !await this.EnsureManagerAsync(client, work, generation, ct).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            T typed = clean(form.Draft);
+            OpStatus status;
+            if (id != Guid.Empty)
+            {
+                status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                // The first save of an account without a record makes one; looking and cancelling never do.
+                if (_newRecordId == Guid.Empty)
+                {
+                    _newRecordId = Guid.CreateVersion7();
+                }
+
+                (OpStatus ensured, Guid made) = await client.EnsureRecordAsync(record.AccountMemberId, _newRecordId, ct).ConfigureAwait(false);
+                if (generation != _generation)
+                {
+                    return;
+                }
+
+                (OpStatus read, StaffRecordSnapshot? present) = ensured == OpStatus.Ok
+                    ? await client.GetAsync(made, ct).ConfigureAwait(false)
+                    : (ensured, null);
+                if (generation != _generation)
+                {
+                    return;
+                }
+
+                if (read != OpStatus.Ok || present is null)
+                {
+                    this.ActionErrorKey = ScreenErrors.ForStatus(read == OpStatus.Ok ? OpStatus.Fault : read);
+                    return;
+                }
+
+                id = made;
+                this.RecordId = made;
+                this.Record = present;
+                T there = clean(section(present));
+                if (there.Equals(typed))
+                {
+                    status = OpStatus.Ok;
+                }
+                else if (there.Equals(clean(form.Opened)))
+                {
+                    form.Opened = section(present);
+                    form.Version = present.Version;
+                    status = await send(client, id, form.Version, typed, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    // Somebody else made the record and filled it in meanwhile: nothing of theirs is overwritten.
+                    form.Present = section(present);
+                    form.Opened = section(present);
+                    form.Version = present.Version;
+                    this.ActionErrorKey = "Staff_Error_Stale";
+                    return;
+                }
+            }
+
             for (int attempt = 0; status == OpStatus.Stale && generation == _generation; attempt++)
             {
                 (OpStatus read, StaffRecordSnapshot? present) = await client.GetAsync(id, ct).ConfigureAwait(false);
@@ -376,6 +724,73 @@ public sealed class StaffRecordScreen
         }
     }
 
+    // The manager picked from somebody without a record gets one now, as part of saving the form.
+    private async Task<bool> EnsureManagerAsync(
+        IStaffRecordSocketClient client,
+        StaffSectionForm<StaffWork> form,
+        int generation,
+        CancellationToken ct)
+    {
+        if (_manager is not { } manager || form.Draft.ManagerRecordId != manager.NewRecordId)
+        {
+            return true;
+        }
+
+        (OpStatus status, Guid record) = await client.EnsureRecordAsync(manager.AccountId, manager.NewRecordId, ct).ConfigureAwait(false);
+        if (generation != _generation)
+        {
+            return false;
+        }
+
+        if (status != OpStatus.Ok)
+        {
+            this.ActionErrorKey = ScreenErrors.ForStatus(status);
+            return false;
+        }
+
+        form.Draft = form.Draft with { ManagerRecordId = record };
+        _manager = null;
+        return true;
+    }
+
+    private async Task LoadAccountEmailAsync(IStaffRecordSocketClient client, Guid recordId, int generation, CancellationToken ct)
+    {
+        try
+        {
+            (OpStatus status, PeoplePage? page) = await client.ListPeopleAsync(new PeopleQuery(RecordId: recordId), ct).ConfigureAwait(false);
+            if (generation == _generation && status == OpStatus.Ok && page is { People.Count: > 0 })
+            {
+                this.AccountEmail = page.People[0].AccountEmail;
+                this.Changed?.Invoke();
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            // The record is shown; only the note about the second e-mail is left out.
+        }
+    }
+
+    // An account without a record, shown as a record with nothing filled in.
+    private static StaffRecordSnapshot WithoutRecord(PersonRow person, StaffProtectionState protection)
+        => new(
+            Guid.Empty,
+            0,
+            protection,
+            person.AccountMemberId,
+            person.AccountName.Length > 0 ? person.AccountName : person.Name,
+            RemovableAsMistake: false,
+            RetentionOver: false,
+            new StaffPersonal(person.Name),
+            new StaffPapers(default, false, 0, string.Empty, 0),
+            new StaffWork(),
+            new StaffPayInsurance(default, 0, false, string.Empty, false),
+            new StaffLeaving(),
+            [],
+            [],
+            [],
+            [],
+            Enum.GetValues<StaffMissingFields>().Aggregate(StaffMissingFields.None, static (all, one) => all | one));
+
     private static StaffPersonal Clean(StaffPersonal p) => p with
     {
         Name = p.Name.Trim(),
@@ -385,6 +800,7 @@ public sealed class StaffRecordScreen
         EmergencyName = p.EmergencyName.Trim(),
         EmergencyRelation = p.EmergencyRelation.Trim(),
         EmergencyPhone = p.EmergencyPhone.Trim(),
+        Email = p.Email.Trim().ToLowerInvariant(),
     };
 
     // The manager's name is read only: it says nothing about what is stored.
@@ -404,7 +820,7 @@ public sealed class StaffRecordScreen
             {
                 (stored.Nationality, typed.Nationality), (stored.Residence, typed.Residence), (stored.Phone, typed.Phone),
                 (stored.EmergencyName, typed.EmergencyName), (stored.EmergencyRelation, typed.EmergencyRelation),
-                (stored.EmergencyPhone, typed.EmergencyPhone),
+                (stored.EmergencyPhone, typed.EmergencyPhone), (stored.Email, typed.Email),
             }.Any(static f => Emptied(f.Item1, f.Item2))
             || (stored.BirthDate != 0 && typed.BirthDate == 0)
             || (stored.Gender != MemberGender.Unspecified && typed.Gender == MemberGender.Unspecified);

@@ -13,7 +13,7 @@
 {
     <div class="page-header">
         <h1>@Heading</h1>
-        <div class="page-header__actions"><a class="btn btn--secondary" href="@AccountChecks.Address(AccountCheck.All, Session.Can(AdminPermissions.StaffRecordRead))">@L["Member_Back"]</a></div>
+        <div class="page-header__actions"><a class="btn btn--secondary" href="@AccountChecks.Address(AccountCheck.All)">@L["Member_Back"]</a></div>
     </div>
 }
 
@@ -60,7 +60,7 @@
             <section class="card">
                 <dl id="member-facts" class="facts">
                     <div>
-                        <dt>@L["Members_Email"]</dt>
+                        <dt>@L[Embedded ? "Person_SignInEmail" : "Members_Email"]</dt>
                         <dd id="member-email">@member.Email</dd>
                     </div>
                     @if (directory.IsAdminList)

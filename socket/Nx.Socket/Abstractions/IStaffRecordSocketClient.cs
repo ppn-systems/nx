@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -17,23 +16,14 @@ namespace Nx.Socket.Abstractions;
 /// </summary>
 public interface IStaffRecordSocketClient
 {
-    /// <summary>Lists one page; the page is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
-    Task<(OpStatus Status, StaffRecordPage? Page)> ListAsync(StaffRecordQuery query, CancellationToken ct = default);
-
     /// <summary>Reads one record; it is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
     Task<(OpStatus Status, StaffRecordSnapshot? Record)> GetAsync(Guid recordId, CancellationToken ct = default);
 
     /// <summary>
-    /// Names the records of accounts, at most <see cref="Nx.Contracts.Identity.StaffRecords.C2S.FindStaffRecordsByAccount.MaxAccountMemberIds"/>
-    /// at once; an account with no record is left out.
+    /// Creates a record under an id the caller made, with a contact e-mail or none; sending it twice makes one, and the
+    /// same id with another name or e-mail is <see cref="OpStatus.Conflict"/>.
     /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<StaffAccountRecord> Records)> FindByAccountsAsync(Guid[] accountMemberIds, CancellationToken ct = default);
-
-    /// <summary>Creates a record under an id the caller made; sending it twice makes one.</summary>
-    Task<OpStatus> CreateAsync(Guid recordId, string name, CancellationToken ct = default);
-
-    /// <summary>Creates a record with a contact e-mail; the same id with another name or e-mail is <see cref="OpStatus.Conflict"/>.</summary>
-    Task<OpStatus> CreateWithEmailAsync(Guid recordId, string name, string email, CancellationToken ct = default);
+    Task<OpStatus> CreateAsync(Guid recordId, string name, string email, CancellationToken ct = default);
 
     /// <summary>Lists one page of people; the page is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
     Task<(OpStatus Status, PeoplePage? Page)> ListPeopleAsync(PeopleQuery query, CancellationToken ct = default);

@@ -13,47 +13,29 @@
 
 <div class="page-header">
     <h1>@L["Members_Title"]</h1>
-    @if (ShowsAccounts && _screen.CanProvision)
+    @if (_screen.CanProvision || ManagesStaff)
     {
         <div class="page-header__actions">
-            <button id="members-import" class="btn btn--secondary" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
-            <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
-        </div>
-    }
-    @if (!ShowsAccounts && ManagesRecords)
-    {
-        <div class="page-header__actions">
-            <button id="staff-add" class="btn btn--primary" type="button" @onclick="() => _create.Open()">@L["Staff_Add"]</button>
+            @if (_screen.CanProvision)
+            {
+                <button id="members-import" class="btn btn--secondary" type="button" @onclick="_screen.Import.Open">@L["Import_Open"]</button>
+            }
+            <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenAdd">@L["Members_Add"]</button>
         </div>
     }
 </div>
 
-@if (ReadsRecords && Session.Can(AdminPermissions.MemberRead))
+@if (ReadsStaff)
 {
-    <div id="members-views" class="segmented segmented--page" role="group" aria-label="@L["Staff_Views"]">
-        <button id="members-view-staff" type="button" aria-pressed="@(ShowsAccounts ? "false" : "true")" @onclick='() => Nav.NavigateTo("members")'>@L["Staff_Tab_Employees"]</button>
-        <button id="members-view-accounts" type="button" aria-pressed="@(ShowsAccounts ? "true" : "false")" @onclick="() => Nav.NavigateTo(AccountChecks.Address(AccountCheck.All, true))">@L["Staff_Tab_Accounts"]</button>
-    </div>
-}
-
-@if (!ShowsAccounts)
-{
-    <StaffList @ref="_staffList" />
+    <PeopleList People="_people" Accounts="_screen" RowActions="RowActions" />
 }
 else
 {
-@if (!ReadsRecords && _screen.HasStaffRecordRole)
+@if (_screen.HasStaffRecordRole)
 {
     <div id="staff-available" class="notice notice--info" role="status">
         <span>@L["Staff_NowAvailable"]</span>
         <button type="button" class="btn btn--secondary btn--sm" @onclick="() => Nav.NavigateTo(Nav.Uri, forceLoad: true)">@L["Staff_ReloadPage"]</button>
-    </div>
-}
-@if (ReadsRecords && _records.HasFailures)
-{
-    <div id="staff-lookup-failed" class="notice notice--warning" role="alert">
-        <span>@L["Staff_LookupFailed"]</span>
-        <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _records.RetryAsync()">@L["State_Retry"]</button>
     </div>
 }
 
@@ -88,13 +70,6 @@ else
             </select>
         </div>
     }
-    @if (ReadsRecords && _screen.IsAdminList)
-    {
-        <label class="check">
-            <input id="members-no-record" type="checkbox" checked="@_onlyWithoutRecord" @onchange="e => FilterWithoutRecord(e.Value is true)" />
-            <span>@L["Staff_Filter_NoRecord"]</span>
-        </label>
-    }
     @if (_screen.Bulk.CanSelect && _screen.Bulk.SelectableCount > 0)
     {
         <label class="check">
@@ -103,11 +78,6 @@ else
         </label>
     }
 </div>
-
-@if (ReadsRecords && _onlyWithoutRecord && (_records.HasFailures || _records.IsLoading))
-{
-    <p id="members-record-incomplete" class="field__help" role="status">@L["Staff_FilterIncomplete"]</p>
-}
 
 <div class="table-wrap">
     <table class="grid" id="members-table">
@@ -125,10 +95,6 @@ else
                     <th>@L["Members_RolesColumn"]</th>
                     <th>@L["Members_LastSeen"]</th>
                     <th>@L["Members_Devices"]</th>
-                }
-                @if (ReadsRecords)
-                {
-                    <th>@L["Staff_Record"]</th>
                 }
                 <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
             </tr>
@@ -165,59 +131,7 @@ else
                         <td class="cell-date" data-label="@L["Members_LastSeen"]">@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
                         <td class="cell-num" data-label="@L["Members_Devices"]">@member.ActiveSessionCount</td>
                     }
-                    @if (ReadsRecords)
-                    {
-                        <td class="member-record" data-label="@L["Staff_Record"]">
-                            @if (!member.IsErased && _records.StateOf(member.MemberId) == StaffAccountState.Linked)
-                            {
-                                <a class="act-record" href="@StaffAddresses.Record(_records.RecordOf(member.MemberId))">@L["Staff_OpenRecord"]</a>
-                            }
-                            else if (!member.IsErased && _records.StateOf(member.MemberId) == StaffAccountState.None)
-                            {
-                                <span class="badge badge--neutral">@L["Staff_NoRecord"]</span>
-                            }
-                        </td>
-                    }
-                    <td class="actions">
-                        @if (_screen.CanEdit(member))
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.Edit.Open(member)">@L["Common_Edit"]</button>
-                        }
-                        @if (HasMoreActions(member))
-                        {
-                            <ActionMenu Id="@("member-menu-" + member.MemberId.ToString("N"))" Label="@ActionsLabel(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)">
-                                @if (OffersRecord(member))
-                                {
-                                    <button type="button" class="menu__item act-record-link" @onclick="() => _pick.OpenAsync(member.DisplayName, member.MemberId)">@L["Staff_LinkExisting"]</button>
-                                    <button type="button" class="menu__item act-record-create" @onclick="() => _create.Open(member.DisplayName, member.MemberId)">@L["Staff_CreateNew"]</button>
-                                }
-                                @if (_screen.CanAssignRoles)
-                                {
-                                    <button type="button" class="menu__item act-roles" @onclick="() => _screen.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
-                                }
-                                @if (_screen.CanSeeDevices(member))
-                                {
-                                    <button type="button" class="menu__item act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
-                                }
-                                @if (_screen.CanEdit(member))
-                                {
-                                    <button type="button" class="menu__item act-reset" @onclick="() => _screen.Reset.Open(member)">@L["Members_Reset"]</button>
-                                }
-                                @if (_screen.CanExport(member))
-                                {
-                                    <button type="button" class="menu__item act-export" @onclick="() => _screen.Export.Open(member)">@L["Dsr_Action_Export"]</button>
-                                }
-                                @if (_screen.CanLock(member))
-                                {
-                                    <button type="button" class="@("menu__item act-lock" + (member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => _screen.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
-                                }
-                                @if (_screen.CanErase(member))
-                                {
-                                    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => _screen.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
-                                }
-                            </ActionMenu>
-                        }
-                    </td>
+                    <td class="actions">@RowActions(member)</td>
                 </tr>
             }
         </tbody>
@@ -232,81 +146,69 @@ else
     <MemberSearchStatus Search="_screen.Search" HideFailure="true" />
 }
 
+}
+
 <MemberBulkBar Bulk="_screen.Bulk" OnAction="_screen.Bulk.Open" OnClear="_screen.Bulk.Clear" />
 <MemberBulkDialog Bulk="_screen.Bulk" OnConfirm="ConfirmBulkAsync" OnClose="_screen.Bulk.Close" />
 <MemberImportDialog Import="_screen.Import" OnConfirm="ConfirmImportAsync" />
 
 <ProvisionMemberDialog Dialog="_screen.Provision" Screen="_screen" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
-<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" OnErased="ReloadAsync" />
-}
-
-@if (ReadsRecords)
-{
-    <StaffDialogs Create="_create" Pick="_pick" OnStateChanged="StateHasChanged" />
-}
+<PersonAddDialog Flow="_add" Roles="_screen.Roles" Offers="role => _screen.Offers(role, [])" OnSubmit="SubmitAddAsync" />
+<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" OnChanged="ReloadPeopleAsync" OnErased="ReloadAsync" />
 
 @code {
     private MembersScreen _screen = default!;
-    private StaffAccountRecords _records = default!;
-    private StaffCreateFlow _create = default!;
-    private StaffRecordPicker _pick = default!;
-    private StaffList? _staffList;
-    private bool _accountsChosen;
-    private bool _onlyWithoutRecord;
+    private PeopleListScreen _people = default!;
+    private PersonAddForm _add = default!;
+    private bool _reads;
+    private bool _administers;
+    private bool _running;
 
     [Inject] private TimeProvider Clock { get; set; } = default!;
 
-    private bool ReadsRecords => Session.Can(AdminPermissions.StaffRecordRead);
+    private bool ReadsStaff => AdminRights.ReadsStaff(Session.Can);
 
-    private bool ManagesRecords => ReadsRecords && Session.Can(AdminPermissions.StaffRecordManage);
+    private bool ManagesStaff => AdminRights.ManagesStaff(Session.Can);
 
-    // Without the right to records the page is the accounts; without the right to the directory it is the employees.
-    private bool ShowsAccounts => !ReadsRecords || (_accountsChosen && Session.Can(AdminPermissions.MemberRead));
+    // Who reads staff records needs the accounts only to act on them; everybody else is shown them.
+    private bool NeedsAccounts => !ReadsStaff || AdminRights.ListsAccounts(Session.Can) || _screen.CanProvision;
 
     protected override async Task ReloadAsync()
     {
-        if (!ShowsAccounts)
+        if (ReadsStaff)
         {
-            if (_staffList is not null)
-            {
-                await _staffList.ReloadAsync();
-            }
-
-            return;
+            await _people.LoadAsync();
         }
 
-        _records.Clear();
-        await LoadAccountsAsync();
+        if (NeedsAccounts)
+        {
+            await _screen.LoadAsync();
+        }
     }
 
-    private async Task LoadAccountsAsync()
-    {
-        await _screen.LoadAsync();
-        await LoadRecordsAsync();
-    }
-
-    private Task LoadRecordsAsync()
-        => ReadsRecords && ShowsAccounts ? _records.EnsureAsync(_screen.LoadedIds) : Task.CompletedTask;
+    private Task ReloadPeopleAsync() => ReadsStaff ? _people.LoadAsync() : Task.CompletedTask;
 
     // A reload would replace the rows under an open run or result.
     protected override bool CanReload => !_screen.Bulk.IsOpen && !_screen.Import.IsOpen;
 
-    private bool LeavingLosesWork => Session.State == AdminState.SignedIn
-        && (_screen.Bulk.Runner.IsRunning || _screen.Import.Runner.IsRunning || _screen.Import.HasUnsaved);
+    private bool IsRunning => _screen.Bulk.Runner.IsRunning || _screen.Import.Runner.IsRunning;
+
+    private bool LeavingLosesWork => Session.State == AdminState.SignedIn && (IsRunning || _screen.Import.HasUnsaved);
 
     protected override async Task OnInitializedAsync()
     {
-        _records = new StaffAccountRecords(() => Session.StaffRecords, Session.Can);
-        _create = new StaffCreateFlow(() => Session.StaffRecords, Session.Can);
-        _pick = new StaffRecordPicker(() => Session.StaffRecords, Session.Can, Clock);
-        _records.Changed += OnRecordsChanged;
+        _people = new PeopleListScreen(() => Session.StaffRecords, Session.Can, Clock);
+        _add = new PersonAddForm(() => Session.StaffRecords, () => Session.Members, Session.Can, () => Session.IsOrganizationAdmin);
+        _people.Changed += OnPeopleChanged;
         CreateScreen();
-        Choose(Nav.ToBaseRelativePath(Nav.Uri));
+        _reads = ReadsStaff;
+        _administers = AdminRights.ListsAccounts(Session.Can);
+        ShowOnlyPeopleRows();
         Nav.LocationChanged += OnLocationChanged;
         Session.Changed += OnAccessChanged;
-        if (ShowsAccounts)
+        if (NeedsAccounts)
         {
-            await LoadAccountsAsync();
+            await _screen.LoadAsync();
         }
     }
 
@@ -316,25 +218,40 @@ else
         _screen.Changed += OnRunChanged;
         _screen.Bulk.Runner.Changed += OnRunChanged;
         _screen.Import.Runner.Changed += OnRunChanged;
-        _screen.Check = AccountChecks.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
+        if (!ReadsStaff)
+        {
+            _screen.Check = AccountChecks.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
+        }
     }
 
-    private void DropScreen()
+    // What "select all" and a bulk action cover are the people shown, so the accounts follow the rows of the list.
+    private void ShowOnlyPeopleRows()
     {
-        _screen.Changed -= OnRunChanged;
-        _screen.Search.Dispose();
-        _screen.Bulk.Runner.Changed -= OnRunChanged;
-        _screen.Import.Runner.Changed -= OnRunChanged;
-        _screen.Bulk.Abort();
-        _screen.Import.Abort();
+        if (ReadsStaff)
+        {
+            HashSet<Guid> shown = [.. _people.Rows.Select(static r => r.AccountMemberId)];
+            _screen.RowFilter = member => shown.Contains(member.MemberId);
+            _screen.Check = AccountCheck.All;
+            _screen.StatusFilter = null;
+            _screen.Query = string.Empty;
+        }
+        else
+        {
+            _screen.RowFilter = null;
+        }
+
+        _screen.Refilter();
     }
 
-    // Which of the two the address means, for somebody who has both: gaining the right never swaps the open view.
-    private void Choose(string relative) => _accountsChosen = !ReadsRecords || AccountChecks.MeansAccounts(relative);
+    private void OnPeopleChanged() => _ = InvokeAsync(() =>
+    {
+        ShowOnlyPeopleRows();
+        StateHasChanged();
+    });
 
     protected override string BusyKey => "members";
 
-    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _create.IsOpen || _pick.IsBusy;
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _add.IsOpen;
 
     private Task ConfirmBulkAsync() => _screen.Bulk.ConfirmAsync();
 
@@ -342,60 +259,60 @@ else
 
     private void OnRunChanged() => _ = InvokeAsync(async () =>
     {
+        bool finished = _running && !IsRunning;
+        _running = IsRunning;
         StateHasChanged();
-        await LoadRecordsAsync();
+        if (finished)
+        {
+            await ReloadPeopleAsync();
+        }
     });
 
-    private void OnRecordsChanged() => _ = InvokeAsync(() =>
-    {
-        _screen.Refilter();
-        StateHasChanged();
-    });
-
-    private void FilterWithoutRecord(bool only)
-    {
-        _onlyWithoutRecord = only;
-        // An erased account matches no such filter, and an unknown one is not "without".
-        _screen.RowFilter = only ? member => !member.IsErased && _records.StateOf(member.MemberId) == StaffAccountState.None : null;
-        _screen.Refilter();
-    }
-
-    private bool OffersRecord(MemberRow member)
-        => ManagesRecords && !member.IsErased && _records.StateOf(member.MemberId) == StaffAccountState.None;
-
-    // What the right to records showed goes with it; gaining it asks for the records of the rows shown.
+    // What a right showed goes with it, and what a new one opens is read.
     private void OnAccessChanged() => _ = InvokeAsync(async () =>
     {
-        if (!ReadsRecords)
+        bool reads = ReadsStaff;
+        bool administers = AdminRights.ListsAccounts(Session.Can);
+        if (!ManagesStaff)
         {
-            _records.Clear();
-            _create.Close();
-            _pick.Close();
-            if (_onlyWithoutRecord)
-            {
-                FilterWithoutRecord(false);
-            }
+            _add.Close();
+        }
 
-            // The accounts are what is left, and they stay when the right comes back.
-            _accountsChosen = true;
-            StateHasChanged();
-            if (!_screen.HasLoaded && !_screen.IsLoading)
-            {
-                await LoadAccountsAsync();
-                StateHasChanged();
-            }
-        }
-        else
+        _add.FollowRights();
+        bool changed = reads != _reads || administers != _administers;
+        bool lost = _reads && !reads;
+        _reads = reads;
+        _administers = administers;
+        if (!changed)
         {
-            await LoadRecordsAsync();
+            StateHasChanged();
+            return;
         }
+
+        if (lost)
+        {
+            _people.Clear();
+        }
+
+        ShowOnlyPeopleRows();
+        StateHasChanged();
+        if (lost && !_screen.HasLoaded && !_screen.IsLoading)
+        {
+            await _screen.LoadAsync();
+        }
+        else if (!lost)
+        {
+            await ReloadAsync();
+        }
+
+        StateHasChanged();
     });
 
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
-        // A change of the choice stays on the accounts, and so do their runs. The employees tab leaves them.
+        // A change of the filters stays on the list, and so do its runs.
         string target = Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).AbsoluteUri);
-        if (AccountChecks.IsListAddress(target) && (!ReadsRecords || AccountChecks.MeansAccounts(target)))
+        if (AccountChecks.IsListAddress(target))
         {
             return;
         }
@@ -419,42 +336,23 @@ else
         };
 
     // The address holds the choice: picking one navigates, and the location change applies it.
-    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountChecks.Address(AccountChecks.Parse(e.Value?.ToString()), ReadsRecords));
+    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountChecks.Address(AccountChecks.Parse(e.Value?.ToString())));
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         string relative = Nav.ToBaseRelativePath(e.Location);
-        if (AccountChecks.IsListAddress(relative))
+        if (AccountChecks.IsListAddress(relative) && !ReadsStaff)
         {
-            _ = InvokeAsync(async () =>
+            _ = InvokeAsync(() =>
             {
-                bool showed = ShowsAccounts;
-                Choose(relative);
-                if (ShowsAccounts)
-                {
-                    _screen.Check = AccountChecks.FromAddress(relative);
-                    StateHasChanged();
-                    if (!showed)
-                    {
-                        await LoadAccountsAsync();
-                    }
-                }
-                else if (showed)
-                {
-                    // Leaving the accounts ends what ran on them; coming back reads them again.
-                    DropScreen();
-                    CreateScreen();
-                    _records.Clear();
-                    _onlyWithoutRecord = false;
-                }
-
+                _screen.Check = AccountChecks.FromAddress(relative);
                 StateHasChanged();
             });
         }
     }
 
     private bool HasMoreActions(MemberRow member)
-        => OffersRecord(member) || _screen.CanAssignRoles || _screen.CanSeeDevices(member) || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
+        => _screen.CanAssignRoles || _screen.CanSeeDevices(member) || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
 
     private string ActionsLabel(string name) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name);
 
@@ -462,15 +360,34 @@ else
 
     private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
 
-    private void OpenProvision() => _screen.Provision.Open();
+    // Who keeps staff records adds a person; everybody else who may, an account.
+    private void OpenAdd()
+    {
+        if (ManagesStaff)
+        {
+            _add.Open();
+        }
+        else
+        {
+            _screen.Provision.Open();
+        }
+    }
+
+    private async Task SubmitAddAsync()
+    {
+        if (await _add.SubmitAsync() is { } added)
+        {
+            Toasts.Show(added.FirstPasswordCounts ? "Person_FirstPasswordCounts" : "Toast_PersonAdded");
+            Nav.NavigateTo(StaffAddresses.Person(added.RecordId, added.AccountId));
+        }
+    }
 
     private async Task SubmitProvisionAsync()
     {
-        bool provisioned = await _screen.Provision.SubmitAsync();
-        if (provisioned)
+        if (await _screen.Provision.SubmitAsync())
         {
             Toasts.Show("Toast_MemberProvisioned");
-            await LoadRecordsAsync();
+            await ReloadPeopleAsync();
         }
     }
 
@@ -489,13 +406,53 @@ else
         {
             Nav.LocationChanged -= OnLocationChanged;
             Session.Changed -= OnAccessChanged;
-            _records.Changed -= OnRecordsChanged;
-            _records.Clear();
-            _create.Close();
-            _pick.Close();
-            DropScreen();
+            _people.Changed -= OnPeopleChanged;
+            _people.Clear();
+            _add.Close();
+            _screen.Changed -= OnRunChanged;
+            _screen.Search.Dispose();
+            _screen.Bulk.Runner.Changed -= OnRunChanged;
+            _screen.Import.Runner.Changed -= OnRunChanged;
+            _screen.Bulk.Abort();
+            _screen.Import.Abort();
         }
 
         base.Dispose(disposing);
     }
+
+    private RenderFragment<MemberRow> RowActions => member => @<text>
+        @if (_screen.CanEdit(member))
+        {
+            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.Edit.Open(member)">@L["Common_Edit"]</button>
+        }
+        @if (HasMoreActions(member))
+        {
+            <ActionMenu Id="@("member-menu-" + member.MemberId.ToString("N"))" Label="@ActionsLabel(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)">
+                @if (_screen.CanAssignRoles)
+                {
+                    <button type="button" class="menu__item act-roles" @onclick="() => _screen.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
+                }
+                @if (_screen.CanSeeDevices(member))
+                {
+                    <button type="button" class="menu__item act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
+                }
+                @if (_screen.CanEdit(member))
+                {
+                    <button type="button" class="menu__item act-reset" @onclick="() => _screen.Reset.Open(member)">@L["Members_Reset"]</button>
+                }
+                @if (_screen.CanExport(member))
+                {
+                    <button type="button" class="menu__item act-export" @onclick="() => _screen.Export.Open(member)">@L["Dsr_Action_Export"]</button>
+                }
+                @if (_screen.CanLock(member))
+                {
+                    <button type="button" class="@("menu__item act-lock" + (member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => _screen.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                }
+                @if (_screen.CanErase(member))
+                {
+                    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => _screen.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
+                }
+            </ActionMenu>
+        }
+    </text>;
 }

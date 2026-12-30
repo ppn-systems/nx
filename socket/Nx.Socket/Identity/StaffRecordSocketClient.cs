@@ -23,25 +23,6 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
     public StaffRecordSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, StaffRecordPage? Page)> ListAsync(StaffRecordQuery query, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        try
-        {
-            return await _channel.RequestPooledAsync<ListStaffRecords, ListStaffRecordsReply, (OpStatus, StaffRecordPage?)>(
-                req => Populate(req, query),
-                ToPage,
-                ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<(OpStatus Status, StaffRecordSnapshot? Record)> GetAsync(Guid recordId, CancellationToken ct = default)
     {
         try
@@ -59,35 +40,7 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<StaffAccountRecord> Records)> FindByAccountsAsync(Guid[] accountMemberIds, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(accountMemberIds);
-        try
-        {
-            return await _channel.RequestPooledAsync<FindStaffRecordsByAccount, FindStaffRecordsByAccountReply, (OpStatus, IReadOnlyList<StaffAccountRecord>)>(
-                req => req.AccountMemberIds = accountMemberIds,
-                static reply => (reply.Status, [.. reply.Records.Select(static r => new StaffAccountRecord(r.AccountMemberId, r.RecordId))]),
-                ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), []);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> CreateAsync(Guid recordId, string name, CancellationToken ct = default)
-        => _channel.SendMutationAsync<CreateStaffRecord>(
-            req =>
-            {
-                req.RecordId = recordId;
-                req.Name = Text(name);
-            },
-            ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> CreateWithEmailAsync(Guid recordId, string name, string email, CancellationToken ct = default)
+    public Task<OpStatus> CreateAsync(Guid recordId, string name, string email, CancellationToken ct = default)
         => _channel.SendMutationAsync<CreateStaffRecord>(
             req =>
             {
@@ -428,17 +381,6 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
     public Task<OpStatus> SetRetentionAsync(int months, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetStaffRetention>(req => req.Months = months, ct);
 
-    internal static void Populate(ListStaffRecords req, StaffRecordQuery query)
-    {
-        req.Search = Text(query.Search);
-        req.Employment = query.Employment;
-        req.MissingOnly = query.MissingOnly;
-        req.ContractExpiringDays = query.ContractExpiringDays;
-        req.RetentionOverOnly = query.RetentionOverOnly;
-        req.AfterName = query.AfterName ?? string.Empty;
-        req.AfterRecordId = query.AfterRecordId;
-    }
-
     /// <inheritdoc />
     public async Task<(OpStatus Status, StaffFileList? List)> ListFilesAsync(Guid recordId, CancellationToken ct = default)
     {
@@ -630,26 +572,6 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
         req.AccountNumberAction = edit.AccountNumber.Action;
         req.AccountNumber = Text(edit.AccountNumber.Value);
     }
-
-    internal static (OpStatus Status, StaffRecordPage? Page) ToPage(ListStaffRecordsReply reply)
-        => reply.Status != OpStatus.Ok
-            ? (reply.Status, null)
-            : (reply.Status, new StaffRecordPage(
-                reply.Protection,
-                [.. reply.Records.Select(static r => new StaffRecordRow(
-                    r.RecordId,
-                    r.Name,
-                    r.EmployeeCode,
-                    r.Position,
-                    r.Department,
-                    r.StartDate,
-                    r.LeavingDate,
-                    r.IsLinked,
-                    r.ContractExpiry,
-                    r.Missing))],
-                reply.HasMore,
-                reply.NextName,
-                reply.NextRecordId));
 
     internal static (OpStatus Status, StaffRecordSnapshot? Record) ToRecord(GetStaffRecordReply reply)
     {
