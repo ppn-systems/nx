@@ -6,8 +6,6 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Nx Admin</value></data>
   <data name="Nav_Overview" xml:space="preserve"><value>Overview</value></data>
-  <data name="Overview_Title" xml:space="preserve"><value>Overview</value></data>
-  <data name="Overview_InOrder" xml:space="preserve"><value>Everything is in order</value></data>
   <data name="Overview_Attention" xml:space="preserve"><value>Something needs your attention</value></data>
   <data name="Overview_Checking" xml:space="preserve"><value>Checking…</value></data>
   <data name="Overview_Incomplete" xml:space="preserve"><value>Not everything could be checked</value></data>
@@ -17,14 +15,7 @@
   <data name="Overview_Item_Blocked" xml:space="preserve"><value>Data requests that are blocked: {0}</value></data>
   <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Sign-in lockouts in the last 24 hours: {0}</value></data>
   <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Channel accounts that are down or have no connection service: {0}</value></data>
-  <data name="Overview_Channels" xml:space="preserve"><value>Channel accounts</value></data>
-  <data name="Overview_Members" xml:space="preserve"><value>Employees</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed</value></data>
-  <data name="Overview_ActiveSessions" xml:space="preserve"><value>Signed-in devices</value></data>
-  <data name="Overview_OpenRequests" xml:space="preserve"><value>Open</value></data>
-  <data name="Overview_SignIns" xml:space="preserve"><value>Sign-ins in the last 7 days</value></data>
-  <data name="Overview_FailedSignIns" xml:space="preserve"><value>Failed sign-ins</value></data>
-  <data name="Overview_Lockouts" xml:space="preserve"><value>Lockouts</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Latest administrative actions</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>No recent administrative action was found.</value></data>
   <data name="Overview_OlderRequests" xml:space="preserve"><value>Older requests were not checked. See</value></data>
@@ -88,7 +79,6 @@
   <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Common_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Members_Title" xml:space="preserve"><value>Employees</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Search by name or email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Name</value></data>
   <data name="Members_Email" xml:space="preserve"><value>Email</value></data>
@@ -104,7 +94,6 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Add</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Roles of {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Tick the roles the member is to hold. A time-limited role keeps its end date.</value></data>
-  <data name="Roles_Title" xml:space="preserve"><value>Roles</value></data>
   <data name="Roles_New" xml:space="preserve"><value>Create role</value></data>
   <data name="Roles_Slug" xml:space="preserve"><value>Role code</value></data>
   <data name="Roles_DisplayName" xml:space="preserve"><value>Display name</value></data>
@@ -426,7 +415,6 @@
   <data name="Import_Problem_RoleForbidden" xml:space="preserve"><value>You may not give the role “{0}”</value></data>
   <data name="Import_Problem_TooManyRoles" xml:space="preserve"><value>Too many roles</value></data>
   <data name="Import_Reason_Forbidden" xml:space="preserve"><value>You may not create an account with these roles</value></data>
-  <data name="Sessions_Title" xml:space="preserve"><value>My devices</value></data>
   <data name="Sessions_MemberTitle" xml:space="preserve"><value>Signed-in devices</value></data>
   <data name="Sessions_Device" xml:space="preserve"><value>Device</value></data>
   <data name="Sessions_SignedIn" xml:space="preserve"><value>Signed in</value></data>
@@ -434,7 +422,6 @@
   <data name="Sessions_ThisDevice" xml:space="preserve"><value>This device</value></data>
   <data name="Sessions_Revoke" xml:space="preserve"><value>Sign out device</value></data>
   <data name="Sessions_Empty" xml:space="preserve"><value>No devices are signed in.</value></data>
-  <data name="Audit_Title" xml:space="preserve"><value>Activity log</value></data>
   <data name="Audit_Actor" xml:space="preserve"><value>Actor</value></data>
   <data name="Audit_Action" xml:space="preserve"><value>Action</value></data>
   <data name="Audit_Target" xml:space="preserve"><value>Affected member</value></data>
@@ -541,7 +528,6 @@
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Account created.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
-  <data name="Availability_Title" xml:space="preserve"><value>Who can receive customers</value></data>
   <data name="Availability_NowOnly" xml:space="preserve"><value>This is how things stand now, not a duty schedule by hour or day.</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
@@ -591,11 +577,10 @@
   <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Nobody on this list can receive a new customer now.</value></data>
   <data name="Routing_SeeAvailability" xml:space="preserve"><value>See who can receive customers</value></data>
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Who can receive customers could not be read.</value></data>
-  <data name="Nav_Channels" xml:space="preserve"><value>Channels</value></data>
+  <data name="Nav_Channels" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Channel accounts that need attention</value></data>
   <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} channel account(s) need attention. Messages with customers through them may not be sent or received.</value></data>
   <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>View channel accounts</value></data>
-  <data name="Channels_Title" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Account</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Status</value></data>
@@ -772,8 +757,7 @@
   <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook rejected the token. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>No Page token is stored. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page token cannot be read. Paste a new Page token.</value></data>
-  <data name="Nav_Units" xml:space="preserve"><value>Units</value></data>
-  <data name="Units_Title" xml:space="preserve"><value>Organization units</value></data>
+  <data name="Nav_Units" xml:space="preserve"><value>Staff groups</value></data>
   <data name="Units_New" xml:space="preserve"><value>New unit</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>New unit</value></data>
   <data name="Units_EditTitle" xml:space="preserve"><value>Rename unit</value></data>
@@ -812,9 +796,8 @@
   <data name="Audit_Sentence_32" xml:space="preserve"><value>renamed the unit {0}</value></data>
   <data name="Audit_Sentence_33" xml:space="preserve"><value>deleted the unit {0}</value></data>
   <data name="Audit_Sentence_34" xml:space="preserve"><value>changed the members of the unit {0}</value></data>
-  <data name="Nav_DataRequests" xml:space="preserve"><value>Data requests</value></data>
+  <data name="Nav_DataRequests" xml:space="preserve"><value>Personal data</value></data>
   <data name="ErasedMemberName" xml:space="preserve"><value>Deleted user</value></data>
-  <data name="Dsr_Title" xml:space="preserve"><value>Personal data requests</value></data>
   <data name="Dsr_Col_Kind" xml:space="preserve"><value>Request</value></data>
   <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data of</value></data>
   <data name="Dsr_Col_Requested" xml:space="preserve"><value>Requested at</value></data>
@@ -870,8 +853,7 @@
   <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold, or to keep an owner in the organization</value></data>
   <data name="Audit_Name_41" xml:space="preserve"><value>Erasure requested</value></data>
   <data name="Audit_Sentence_41" xml:space="preserve"><value>requested the erasure of personal data</value></data>
-  <data name="Nav_Settings" xml:space="preserve"><value>Organization settings</value></data>
-  <data name="Settings_Title" xml:space="preserve"><value>Organization settings</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Settings_ChatReceipts_Label" xml:space="preserve"><value>Show typing indicators and read receipts</value></data>
   <data name="Settings_ChatReceipts_Hint" xml:space="preserve"><value>Applies to the whole organization. When off, members no longer see who is typing or who has seen a message. Each member's own unread counts keep working.</value></data>
   <data name="Toast_SettingsSaved" xml:space="preserve"><value>Settings saved</value></data>
@@ -891,11 +873,6 @@
   <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Anonymise: the person's name and user id are removed from the group messages. Message text and attachments stay. This cannot be undone.</value></data>
   <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Group sender request</value></data>
   <data name="Trust_Title" xml:space="preserve"><value>Confirm server</value></data>
-  <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>The configuration does not pin the server public key (Server:PublicKeyHex). Compare the code below with your administrator before trusting it.</value></data>
-  <data name="Trust_Description" xml:space="preserve"><value>This browser connects to '{0}' for the first time. Make sure it is your organization's server before continuing.</value></data>
-  <data name="Trust_HostLabel" xml:space="preserve"><value>SERVER NAME</value></data>
-  <data name="Trust_FingerprintLabel" xml:space="preserve"><value>SECURITY VERIFICATION CODE</value></data>
-  <data name="Trust_Risk" xml:space="preserve"><value>Once confirmed, this browser remembers the server key and only connects while the key stays the same.</value></data>
   <data name="Trust_Confirm" xml:space="preserve"><value>Trust &amp; Continue</value></data>
   <data name="Trust_Decline" xml:space="preserve"><value>Cancel</value></data>
   <data name="Trust_DeclinedMessage" xml:space="preserve"><value>You declined this server. No connection was opened.</value></data>
@@ -935,14 +912,14 @@
   <data name="Audit_Sentence_47" xml:space="preserve"><value>asked to withdraw a friend request</value></data>
   <data name="Audit_Sentence_48" xml:space="preserve"><value>was refused a lookup or friend action by a limit</value></data>
   <data name="Nav_Area_People" xml:space="preserve"><value>People</value></data>
-  <data name="Nav_Area_Organization" xml:space="preserve"><value>Organi&#xAD;zation</value></data>
-  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Oversight</value></data>
+  <data name="Nav_Area_Organization" xml:space="preserve"><value>Company</value></data>
+  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Log</value></data>
   <data name="Account_Menu" xml:space="preserve"><value>Account</value></data>
   <data name="Action_More" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="Language_Vi" xml:space="preserve"><value>Tiếng Việt</value></data>
   <data name="Language_En" xml:space="preserve"><value>English</value></data>
   <data name="Auth_Headline" xml:space="preserve"><value>Run your organization</value></data>
-  <data name="Auth_Subline" xml:space="preserve"><value>Accounts, roles, channels and the audit log, in one place.</value></data>
+  <data name="Auth_Subline" xml:space="preserve"><value>Customers, staff and messaging channels, in one place.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>was given a session token again during a rotation</value></data>
   <data name="Audit_Detail_state" xml:space="preserve"><value>State</value></data>
   <data name="Audit_Name_29" xml:space="preserve"><value>Message removed by a moderator</value></data>
@@ -984,7 +961,6 @@
   <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>deleted a quick reply</value></data>
   <data name="Nav_Tags" xml:space="preserve"><value>Customer tags</value></data>
   <data name="Nav_QuickReplies" xml:space="preserve"><value>Quick replies</value></data>
-  <data name="Tags_Title" xml:space="preserve"><value>Customer tags</value></data>
   <data name="Tags_Intro" xml:space="preserve"><value>Tags help the team sort conversations with customers.</value></data>
   <data name="Tags_Count" xml:space="preserve"><value>{0} of {1} tags in use.</value></data>
   <data name="Tags_New" xml:space="preserve"><value>New tag</value></data>
@@ -1020,7 +996,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
-  <data name="QuickReplies_Title" xml:space="preserve"><value>Shared quick replies</value></data>
   <data name="QuickReplies_Intro" xml:space="preserve"><value>Prepared answers for the whole team. Personal ones are not shown here.</value></data>
   <data name="QuickReplies_Count" xml:space="preserve"><value>{0} of {1} shared replies.</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
@@ -1062,7 +1037,6 @@
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Quick reply saved</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
   <data name="Nav_Rooms" xml:space="preserve"><value>Chat rooms</value></data>
-  <data name="Rooms_Title" xml:space="preserve"><value>Chat rooms</value></data>
   <data name="Rooms_Intro" xml:space="preserve"><value>Manage the rooms of your school: owners, members and closing rooms no longer used. This page shows no messages and no direct messages.</value></data>
   <data name="Rooms_Back" xml:space="preserve"><value>Back to the list</value></data>
   <data name="Rooms_Search" xml:space="preserve"><value>Search by room name</value></data>
@@ -1186,7 +1160,6 @@
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Changed meanwhile</value></data>
   <data name="Nav_Proxies" xml:space="preserve"><value>Proxies</value></data>
-  <data name="Proxy_Title" xml:space="preserve"><value>Proxies</value></data>
   <data name="Proxy_Intro" xml:space="preserve"><value>A proxy is a relay you have bought, so that a messaging account goes out from another address. It is optional. Add the proxy here, then choose it for an account on the Channel accounts page.</value></data>
   <data name="Proxy_New" xml:space="preserve"><value>Add proxy</value></data>
   <data name="Proxy_EditTitle" xml:space="preserve"><value>Edit proxy</value></data>
@@ -1329,7 +1302,6 @@
   <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Days a sign-in lasts at most</value></data>
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Devices per person</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Figures</value></data>
-  <data name="Stats_Title" xml:space="preserve"><value>Customer-care statistics</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone or typed in the page's own inbox are in the totals but count for no member. On a Facebook Page, automatic replies and messages sent by other apps are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>You may not see the statistics. Ask an administrator for the permission “See customer-care statistics”.</value></data>
   <data name="Stats_Period" xml:space="preserve"><value>Period</value></data>
@@ -1389,7 +1361,6 @@
   <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>See conversation counts, customer waiting times and each member’s reply workload.</value></data>
   <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Shows figures about each employee at work.</value></data>
   <data name="Nav_Storage" xml:space="preserve"><value>Storage</value></data>
-  <data name="Storage_Title" xml:space="preserve"><value>Storage</value></data>
   <data name="Storage_UsedOfLimit" xml:space="preserve"><value>{0} of the {1} limit is used.</value></data>
   <data name="Storage_UsedNoLimit" xml:space="preserve"><value>{0} is used. No limit is set.</value></data>
   <data name="Storage_NoLimit" xml:space="preserve"><value>No storage limit is set.</value></data>
@@ -1433,7 +1404,6 @@
   <data name="Audit_Sentence_68" xml:space="preserve"><value>changed the organization's storage limit</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Storage limit (0 is no limit)</value></data>
   <data name="Nav_Announcements" xml:space="preserve"><value>Announcements</value></data>
-  <data name="Announcements_Title" xml:space="preserve"><value>Announcements</value></data>
   <data name="Announcements_Intro" xml:space="preserve"><value>A message to every member of the organization. It stays at the top of the app until the member closes it or it ends.</value></data>
   <data name="Announcements_New" xml:space="preserve"><value>New announcement</value></data>
   <data name="Announcements_EditTitle" xml:space="preserve"><value>Edit announcement</value></data>
@@ -1490,8 +1460,7 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>changed an announcement</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Announcement ended or withdrawn</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>ended or withdrew an announcement</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Pipelines</value></data>
-  <data name="DealStages_Title" xml:space="preserve"><value>Pipelines</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Sales steps</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Ordered and Not bought are always there.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>{0} of {1} steps in use.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>New step</value></data>
@@ -1533,7 +1502,7 @@
   <data name="Dsr_Kind_ContactExport" xml:space="preserve">
     <value>Customer data export</value>
   </data>
-  <data name="Nav_Area_Crm" xml:space="preserve"><value>CRM</value></data>
+  <data name="Nav_Area_Crm" xml:space="preserve"><value>Customers</value></data>
   <data name="Nav_Customers" xml:space="preserve"><value>Customers</value></data>
   <data name="Nav_Tasks" xml:space="preserve"><value>Tasks</value></data>
   <data name="Crm_View" xml:space="preserve"><value>View</value></data>
@@ -1923,6 +1892,31 @@
   <data name="Tags_Empty_Hint" xml:space="preserve"><value>Tags group customers so they are easy to find.</value></data>
   <data name="Unit_Characters" xml:space="preserve"><value>characters</value></data>
   <data name="Unit_Days" xml:space="preserve"><value>days</value></data>
+  <data name="Overview_InOrder_Both" xml:space="preserve"><value>Channels and system are fine</value></data>
+  <data name="Overview_InOrder_Channels" xml:space="preserve"><value>Channels are fine</value></data>
+  <data name="Overview_InOrder_System" xml:space="preserve"><value>System is fine</value></data>
+  <data name="Overview_Pending" xml:space="preserve"><value>Personal data requests waiting: {0}</value></data>
+  <data name="Overview_Care" xml:space="preserve"><value>Customers right now</value></data>
+  <data name="Overview_Care_ReadAt" xml:space="preserve"><value>read at {0}</value></data>
+  <data name="Overview_Care_Reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="Overview_Team" xml:space="preserve"><value>Channels and employees</value></data>
+  <data name="Overview_Team_Both" xml:space="preserve"><value>Active channels: {0}. Active employees: {1}.</value></data>
+  <data name="Overview_Team_Channels" xml:space="preserve"><value>Active channels: {0}</value></data>
+  <data name="Overview_Team_Members" xml:space="preserve"><value>Active employees: {0}</value></data>
+  <data name="Overview_Team_Connecting" xml:space="preserve"><value>Channels connecting: {0}</value></data>
+  <data name="Overview_Team_Degraded" xml:space="preserve"><value>Channels with an unstable connection: {0}</value></data>
+  <data name="Overview_Team_Disabled" xml:space="preserve"><value>Channels turned off: {0}</value></data>
+  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed: {0}</value></data>
+  <data name="Overview_Start" xml:space="preserve"><value>Get started</value></data>
+  <data name="Overview_Start_Channel" xml:space="preserve"><value>Connect the first channel account</value></data>
+  <data name="Overview_Start_Member" xml:space="preserve"><value>Add employees</value></data>
+  <data name="Nav_Area_Channels" xml:space="preserve"><value>Channels</value></data>
+  <data name="Auth_Forgot" xml:space="preserve"><value>Forgot your password? Ask another administrator to reset it.</value></data>
+  <data name="Trust_FirstTitle" xml:space="preserve"><value>First check of the server</value></data>
+  <data name="Trust_Ask" xml:space="preserve"><value>Ask your administrator for the code of the server {0}, and continue only if it is exactly the code below.</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>There is no such page</value></data>
+  <data name="NotFound_ToOverview" xml:space="preserve"><value>Go to the overview</value></data>
+  <data name="NotFound_ToStart" xml:space="preserve"><value>Go to the first page</value></data>
   <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Contracts</value></data>
   <data name="Staff_Tab_Pay" xml:space="preserve"><value>Pay and insurance</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>History</value></data>

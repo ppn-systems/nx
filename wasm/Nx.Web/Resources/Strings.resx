@@ -6,8 +6,6 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Quản trị Nx</value></data>
   <data name="Nav_Overview" xml:space="preserve"><value>Tổng quan</value></data>
-  <data name="Overview_Title" xml:space="preserve"><value>Tổng quan</value></data>
-  <data name="Overview_InOrder" xml:space="preserve"><value>Mọi thứ đang ổn</value></data>
   <data name="Overview_Attention" xml:space="preserve"><value>Có việc cần bạn xem</value></data>
   <data name="Overview_Checking" xml:space="preserve"><value>Đang kiểm tra…</value></data>
   <data name="Overview_Incomplete" xml:space="preserve"><value>Chưa kiểm tra được hết</value></data>
@@ -17,14 +15,7 @@
   <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
   <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
   <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>{0} tài khoản kênh mất kết nối hoặc không có dịch vụ kết nối</value></data>
-  <data name="Overview_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
-  <data name="Overview_Members" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
-  <data name="Overview_ActiveSessions" xml:space="preserve"><value>Thiết bị đang đăng nhập</value></data>
-  <data name="Overview_OpenRequests" xml:space="preserve"><value>Đang chờ xử lý</value></data>
-  <data name="Overview_SignIns" xml:space="preserve"><value>Đăng nhập trong 7 ngày qua</value></data>
-  <data name="Overview_FailedSignIns" xml:space="preserve"><value>Lần sai mật khẩu</value></data>
-  <data name="Overview_Lockouts" xml:space="preserve"><value>Lần bị tạm khóa</value></data>
   <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
   <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
   <data name="Overview_OlderRequests" xml:space="preserve"><value>Chưa kiểm tra các yêu cầu cũ hơn. Xem tại</value></data>
@@ -88,7 +79,6 @@
   <data name="Common_Save" xml:space="preserve"><value>Lưu</value></data>
   <data name="Common_Delete" xml:space="preserve"><value>Xóa</value></data>
   <data name="Common_Close" xml:space="preserve"><value>Đóng</value></data>
-  <data name="Members_Title" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Tìm theo tên hoặc email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Tên</value></data>
   <data name="Members_Email" xml:space="preserve"><value>Email</value></data>
@@ -104,7 +94,6 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Thêm</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Vai trò của {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Đánh dấu các vai trò thành viên được giữ. Vai trò có thời hạn vẫn giữ nguyên thời hạn.</value></data>
-  <data name="Roles_Title" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Roles_New" xml:space="preserve"><value>Tạo vai trò</value></data>
   <data name="Roles_Slug" xml:space="preserve"><value>Mã vai trò</value></data>
   <data name="Roles_DisplayName" xml:space="preserve"><value>Tên hiển thị</value></data>
@@ -426,7 +415,6 @@
   <data name="Import_Problem_RoleForbidden" xml:space="preserve"><value>Bạn không được giao vai trò “{0}”</value></data>
   <data name="Import_Problem_TooManyRoles" xml:space="preserve"><value>Quá nhiều vai trò</value></data>
   <data name="Import_Reason_Forbidden" xml:space="preserve"><value>Bạn không được tạo tài khoản với vai trò này</value></data>
-  <data name="Sessions_Title" xml:space="preserve"><value>Thiết bị của tôi</value></data>
   <data name="Sessions_MemberTitle" xml:space="preserve"><value>Thiết bị đăng nhập</value></data>
   <data name="Sessions_Device" xml:space="preserve"><value>Thiết bị</value></data>
   <data name="Sessions_SignedIn" xml:space="preserve"><value>Đăng nhập lúc</value></data>
@@ -434,7 +422,6 @@
   <data name="Sessions_ThisDevice" xml:space="preserve"><value>Thiết bị này</value></data>
   <data name="Sessions_Revoke" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
   <data name="Sessions_Empty" xml:space="preserve"><value>Không có thiết bị nào đang đăng nhập.</value></data>
-  <data name="Audit_Title" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
   <data name="Audit_Actor" xml:space="preserve"><value>Người thực hiện</value></data>
   <data name="Audit_Action" xml:space="preserve"><value>Hành động</value></data>
   <data name="Audit_Target" xml:space="preserve"><value>Thành viên bị tác động</value></data>
@@ -541,7 +528,6 @@
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Đã tạo tài khoản.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Trực nhận khách</value></data>
-  <data name="Availability_Title" xml:space="preserve"><value>Ai đang nhận khách</value></data>
   <data name="Availability_NowOnly" xml:space="preserve"><value>Đây là tình trạng ngay lúc này, không phải lịch trực theo giờ hay theo ngày.</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Cập nhật</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>người có thể nhận khách mới ngay bây giờ</value></data>
@@ -591,11 +577,10 @@
   <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Hiện không ai trong danh sách này có thể nhận khách mới.</value></data>
   <data name="Routing_SeeAvailability" xml:space="preserve"><value>Xem ai đang nhận khách</value></data>
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Chưa biết được ai đang nhận khách.</value></data>
-  <data name="Nav_Channels" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Nav_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản kênh cần xử lý</value></data>
   <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý. Tin nhắn với khách qua các tài khoản này có thể không gửi hoặc không nhận được.</value></data>
   <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>Xem tài khoản kênh</value></data>
-  <data name="Channels_Title" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
@@ -772,8 +757,7 @@
   <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook từ chối token. Dán token Trang mới.</value></data>
   <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>Chưa có token Trang. Dán token Trang mới.</value></data>
   <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>Không đọc được token Trang đã lưu. Dán token Trang mới.</value></data>
-  <data name="Nav_Units" xml:space="preserve"><value>Nhóm tổ chức</value></data>
-  <data name="Units_Title" xml:space="preserve"><value>Nhóm tổ chức</value></data>
+  <data name="Nav_Units" xml:space="preserve"><value>Nhóm nhân viên</value></data>
   <data name="Units_New" xml:space="preserve"><value>Thêm nhóm</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>Thêm nhóm</value></data>
   <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm</value></data>
@@ -812,9 +796,8 @@
   <data name="Audit_Sentence_32" xml:space="preserve"><value>đã đổi tên nhóm {0}</value></data>
   <data name="Audit_Sentence_33" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
   <data name="Audit_Sentence_34" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
-  <data name="Nav_DataRequests" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
+  <data name="Nav_DataRequests" xml:space="preserve"><value>Dữ liệu cá nhân</value></data>
   <data name="ErasedMemberName" xml:space="preserve"><value>Người dùng đã xóa</value></data>
-  <data name="Dsr_Title" xml:space="preserve"><value>Yêu cầu dữ liệu cá nhân</value></data>
   <data name="Dsr_Col_Kind" xml:space="preserve"><value>Loại yêu cầu</value></data>
   <data name="Dsr_Col_Subject" xml:space="preserve"><value>Dữ liệu của</value></data>
   <data name="Dsr_Col_Requested" xml:space="preserve"><value>Ngày yêu cầu</value></data>
@@ -870,8 +853,7 @@
   <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xóa dữ liệu bị chặn do tạm giữ pháp lý, hoặc để tổ chức vẫn còn chủ sở hữu</value></data>
   <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xóa dữ liệu</value></data>
   <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xóa dữ liệu cá nhân</value></data>
-  <data name="Nav_Settings" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
-  <data name="Settings_Title" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Cài đặt</value></data>
   <data name="Settings_ChatReceipts_Label" xml:space="preserve"><value>Hiển thị trạng thái đang nhập và đã xem</value></data>
   <data name="Settings_ChatReceipts_Hint" xml:space="preserve"><value>Áp dụng cho toàn bộ tổ chức: khi tắt, thành viên không còn thấy ai đang nhập hoặc ai đã xem tin nhắn. Tin chưa đọc của từng người vẫn được cập nhật bình thường.</value></data>
   <data name="Toast_SettingsSaved" xml:space="preserve"><value>Đã lưu cài đặt</value></data>
@@ -891,11 +873,6 @@
   <data name="Dsr_GroupSender_Effect" xml:space="preserve"><value>Ẩn danh: tên và mã người dùng của người này bị gỡ khỏi các tin nhắn trong nhóm. Nội dung tin nhắn và tệp đính kèm được giữ nguyên. Thao tác này không thể hoàn tác.</value></data>
   <data name="Dsr_GroupSender_Open" xml:space="preserve"><value>Yêu cầu về người gửi trong nhóm</value></data>
   <data name="Trust_Title" xml:space="preserve"><value>Xác nhận máy chủ</value></data>
-  <data name="Trust_NoPinnedKeyWarning" xml:space="preserve"><value>Cấu hình chưa ghim khóa công khai của máy chủ (Server:PublicKeyHex). Hãy đối chiếu mã bên dưới với quản trị viên trước khi tin cậy.</value></data>
-  <data name="Trust_Description" xml:space="preserve"><value>Đây là lần đầu trình duyệt này kết nối đến máy chủ '{0}'. Vui lòng kiểm tra đúng tên máy chủ của tổ chức trước khi tiếp tục.</value></data>
-  <data name="Trust_HostLabel" xml:space="preserve"><value>TÊN MÁY CHỦ</value></data>
-  <data name="Trust_FingerprintLabel" xml:space="preserve"><value>MÃ ĐỐI CHIẾU BẢO MẬT</value></data>
-  <data name="Trust_Risk" xml:space="preserve"><value>Sau khi xác nhận, trình duyệt sẽ ghi nhớ khóa của máy chủ này và chỉ kết nối khi khóa không đổi.</value></data>
   <data name="Trust_Confirm" xml:space="preserve"><value>Tin cậy &amp; Tiếp tục</value></data>
   <data name="Trust_Decline" xml:space="preserve"><value>Hủy</value></data>
   <data name="Trust_DeclinedMessage" xml:space="preserve"><value>Bạn đã từ chối máy chủ này. Không có kết nối nào được mở.</value></data>
@@ -936,13 +913,13 @@
   <data name="Audit_Sentence_48" xml:space="preserve"><value>bị từ chối một thao tác tìm người hoặc kết bạn do giới hạn</value></data>
   <data name="Nav_Area_People" xml:space="preserve"><value>Nhân sự</value></data>
   <data name="Nav_Area_Organization" xml:space="preserve"><value>Tổ chức</value></data>
-  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Giám sát</value></data>
+  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Nhật ký</value></data>
   <data name="Account_Menu" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Action_More" xml:space="preserve"><value>Thao tác khác cho {0}</value></data>
   <data name="Language_Vi" xml:space="preserve"><value>Tiếng Việt</value></data>
   <data name="Language_En" xml:space="preserve"><value>English</value></data>
-  <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
-  <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
+  <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
+  <data name="Auth_Subline" xml:space="preserve"><value>Khách hàng, nhân viên và kênh nhắn tin, ở cùng một nơi.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã đăng nhập trong lúc đổi mã</value></data>
   <data name="Audit_Detail_state" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Audit_Name_29" xml:space="preserve"><value>Gỡ tin nhắn của người khác</value></data>
@@ -984,7 +961,6 @@
   <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>đã xóa một mẫu trả lời nhanh</value></data>
   <data name="Nav_Tags" xml:space="preserve"><value>Thẻ khách hàng</value></data>
   <data name="Nav_QuickReplies" xml:space="preserve"><value>Trả lời nhanh</value></data>
-  <data name="Tags_Title" xml:space="preserve"><value>Thẻ khách hàng</value></data>
   <data name="Tags_Intro" xml:space="preserve"><value>Thẻ giúp đội tư vấn phân loại hội thoại với khách.</value></data>
   <data name="Tags_Count" xml:space="preserve"><value>Đang dùng {0}/{1} thẻ.</value></data>
   <data name="Tags_New" xml:space="preserve"><value>Thêm thẻ</value></data>
@@ -1020,7 +996,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Đã lưu thẻ; thẻ này đang được lưu trữ</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Đã lưu trữ thẻ</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Đã đưa thẻ vào dùng lại</value></data>
-  <data name="QuickReplies_Title" xml:space="preserve"><value>Trả lời nhanh dùng chung</value></data>
   <data name="QuickReplies_Intro" xml:space="preserve"><value>Câu trả lời soạn sẵn cho cả đội. Câu riêng của từng người không hiện ở đây.</value></data>
   <data name="QuickReplies_Count" xml:space="preserve"><value>Có {0}/{1} câu dùng chung.</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>Thêm câu trả lời</value></data>
@@ -1062,7 +1037,6 @@
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Đã lưu câu trả lời</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Đã xóa câu trả lời</value></data>
   <data name="Nav_Rooms" xml:space="preserve"><value>Nhóm chat</value></data>
-  <data name="Rooms_Title" xml:space="preserve"><value>Nhóm chat</value></data>
   <data name="Rooms_Intro" xml:space="preserve"><value>Quản lý các nhóm của trường: trưởng nhóm, thành viên, đóng nhóm không còn dùng. Trang này không xem được tin nhắn và không có tin nhắn riêng.</value></data>
   <data name="Rooms_Back" xml:space="preserve"><value>Về danh sách</value></data>
   <data name="Rooms_Search" xml:space="preserve"><value>Tìm theo tên nhóm</value></data>
@@ -1186,7 +1160,6 @@
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Không thực hiện được: tổ chức phải còn ít nhất một chủ sở hữu.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Vai trò vừa được người khác thay đổi</value></data>
   <data name="Nav_Proxies" xml:space="preserve"><value>Proxy</value></data>
-  <data name="Proxy_Title" xml:space="preserve"><value>Proxy</value></data>
   <data name="Proxy_Intro" xml:space="preserve"><value>Proxy là máy trung gian bạn đã mua để tài khoản nhắn tin đi ra bằng địa chỉ khác. Không bắt buộc. Thêm proxy ở đây, rồi chọn nó cho từng tài khoản ở trang Tài khoản kênh.</value></data>
   <data name="Proxy_New" xml:space="preserve"><value>Thêm proxy</value></data>
   <data name="Proxy_EditTitle" xml:space="preserve"><value>Sửa proxy</value></data>
@@ -1329,7 +1302,6 @@
   <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Số ngày tối đa của một lần đăng nhập</value></data>
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Số thiết bị mỗi người</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Số liệu</value></data>
-  <data name="Stats_Title" xml:space="preserve"><value>Thống kê chăm sóc khách hàng</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại hoặc gõ thẳng trong hộp thư riêng của trang được tính vào tổng nhưng không tính cho nhân viên nào. Trên Facebook Page, tin trả lời tự động và tin do ứng dụng khác gửi thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>Bạn không có quyền xem thống kê. Hãy nhờ quản trị viên cấp quyền “Xem thống kê chăm sóc khách hàng”.</value></data>
   <data name="Stats_Period" xml:space="preserve"><value>Khoảng thời gian</value></data>
@@ -1389,7 +1361,6 @@
   <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>Xem số hội thoại, thời gian khách chờ và khối lượng trả lời của từng nhân viên.</value></data>
   <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Cho thấy số liệu làm việc của từng nhân viên.</value></data>
   <data name="Nav_Storage" xml:space="preserve"><value>Dung lượng</value></data>
-  <data name="Storage_Title" xml:space="preserve"><value>Dung lượng</value></data>
   <data name="Storage_UsedOfLimit" xml:space="preserve"><value>Đã dùng {0} trong giới hạn {1}.</value></data>
   <data name="Storage_UsedNoLimit" xml:space="preserve"><value>Đã dùng {0}. Chưa đặt giới hạn.</value></data>
   <data name="Storage_NoLimit" xml:space="preserve"><value>Chưa đặt giới hạn dung lượng.</value></data>
@@ -1433,7 +1404,6 @@
   <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
   <data name="Nav_Announcements" xml:space="preserve"><value>Thông báo</value></data>
-  <data name="Announcements_Title" xml:space="preserve"><value>Thông báo</value></data>
   <data name="Announcements_Intro" xml:space="preserve"><value>Thông báo đến mọi thành viên trong tổ chức. Thông báo hiện ở đầu ứng dụng cho đến khi thành viên đóng lại hoặc hết hạn.</value></data>
   <data name="Announcements_New" xml:space="preserve"><value>Thông báo mới</value></data>
   <data name="Announcements_EditTitle" xml:space="preserve"><value>Sửa thông báo</value></data>
@@ -1490,8 +1460,7 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>đã sửa một thông báo</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Kết thúc hoặc thu hồi thông báo</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>đã kết thúc hoặc thu hồi một thông báo</value></data>
-  <data name="Nav_DealStages" xml:space="preserve"><value>Quy trình</value></data>
-  <data name="DealStages_Title" xml:space="preserve"><value>Quy trình</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Bước bán hàng</value></data>
   <data name="DealStages_Fixed" xml:space="preserve"><value>Có đơn và Không mua luôn có sẵn.</value></data>
   <data name="DealStages_Count" xml:space="preserve"><value>Đang dùng {0}/{1} bước.</value></data>
   <data name="DealStages_New" xml:space="preserve"><value>Thêm bước</value></data>
@@ -1533,7 +1502,7 @@
   <data name="Dsr_Kind_ContactExport" xml:space="preserve">
     <value>Xuất dữ liệu khách hàng</value>
   </data>
-  <data name="Nav_Area_Crm" xml:space="preserve"><value>CRM</value></data>
+  <data name="Nav_Area_Crm" xml:space="preserve"><value>Khách</value></data>
   <data name="Nav_Customers" xml:space="preserve"><value>Khách hàng</value></data>
   <data name="Nav_Tasks" xml:space="preserve"><value>Việc cần làm</value></data>
   <data name="Crm_View" xml:space="preserve"><value>Cách xem</value></data>
@@ -1923,6 +1892,31 @@
   <data name="Tags_Empty_Hint" xml:space="preserve"><value>Thẻ giúp chia khách hàng thành nhóm để dễ tìm.</value></data>
   <data name="Unit_Characters" xml:space="preserve"><value>ký tự</value></data>
   <data name="Unit_Days" xml:space="preserve"><value>ngày</value></data>
+  <data name="Overview_InOrder_Both" xml:space="preserve"><value>Kênh và hệ thống đang ổn</value></data>
+  <data name="Overview_InOrder_Channels" xml:space="preserve"><value>Kênh đang ổn</value></data>
+  <data name="Overview_InOrder_System" xml:space="preserve"><value>Hệ thống đang ổn</value></data>
+  <data name="Overview_Pending" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang chờ</value></data>
+  <data name="Overview_Care" xml:space="preserve"><value>Khách hàng lúc này</value></data>
+  <data name="Overview_Care_ReadAt" xml:space="preserve"><value>lúc {0}</value></data>
+  <data name="Overview_Care_Reload" xml:space="preserve"><value>Tải lại</value></data>
+  <data name="Overview_Team" xml:space="preserve"><value>Kênh và nhân viên</value></data>
+  <data name="Overview_Team_Both" xml:space="preserve"><value>{0} kênh và {1} nhân viên đang hoạt động</value></data>
+  <data name="Overview_Team_Channels" xml:space="preserve"><value>{0} kênh đang hoạt động</value></data>
+  <data name="Overview_Team_Members" xml:space="preserve"><value>{0} nhân viên đang hoạt động</value></data>
+  <data name="Overview_Team_Connecting" xml:space="preserve"><value>{0} kênh đang kết nối</value></data>
+  <data name="Overview_Team_Degraded" xml:space="preserve"><value>{0} kênh kết nối chập chờn</value></data>
+  <data name="Overview_Team_Disabled" xml:space="preserve"><value>{0} kênh đang tắt</value></data>
+  <data name="Overview_Team_NotYetIn" xml:space="preserve"><value>{0} người chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
+  <data name="Overview_Start" xml:space="preserve"><value>Bắt đầu</value></data>
+  <data name="Overview_Start_Channel" xml:space="preserve"><value>Kết nối tài khoản kênh đầu tiên</value></data>
+  <data name="Overview_Start_Member" xml:space="preserve"><value>Thêm nhân viên</value></data>
+  <data name="Nav_Area_Channels" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Auth_Forgot" xml:space="preserve"><value>Quên mật khẩu? Nhờ một quản trị viên khác đặt lại.</value></data>
+  <data name="Trust_FirstTitle" xml:space="preserve"><value>Kiểm tra máy chủ lần đầu</value></data>
+  <data name="Trust_Ask" xml:space="preserve"><value>Hỏi quản trị viên mã của máy chủ {0}, và chỉ tiếp tục khi mã đó giống hệt mã dưới đây.</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>Không có trang này</value></data>
+  <data name="NotFound_ToOverview" xml:space="preserve"><value>Về trang Tổng quan</value></data>
+  <data name="NotFound_ToStart" xml:space="preserve"><value>Về trang đầu</value></data>
   <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Hợp đồng</value></data>
   <data name="Staff_Tab_Pay" xml:space="preserve"><value>Lương và bảo hiểm</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>Quá trình</value></data>

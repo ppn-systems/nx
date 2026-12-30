@@ -7,7 +7,7 @@
 @using Nx.Web.ViewModels.Text
 
 <div class="page-header">
-    <h1>@L["Overview_Title"]</h1>
+    <h1>@L["Nav_Overview"]</h1>
 </div>
 
 <div class="stack">
@@ -18,7 +18,7 @@
         @switch (_screen.Verdict)
         {
             case OverviewVerdict.InOrder:
-                <p class="verdict verdict--ok">@L["Overview_InOrder"]</p>
+                <p class="verdict verdict--ok">@L[_screen.InOrderKey]</p>
                 break;
             case OverviewVerdict.Checking:
                 <p class="verdict">@L["Overview_Checking"]</p>
@@ -42,6 +42,11 @@
                 break;
         }
 
+        @if (_screen.Requests is { IsShown: true, Data: { Pending.Value: > 0 } open })
+        {
+            <p id="overview-pending" class="verdict-quiet"><a href="data-requests">@string.Format(CultureInfo.CurrentCulture, L["Overview_Pending"].Value, open.Pending.Text)</a></p>
+        }
+
         @if (_screen.OlderRequestsNotChecked)
         {
             <p id="overview-older-requests" class="muted">@L["Overview_OlderRequests"] <a href="data-requests">@L["Nav_DataRequests"]</a></p>
@@ -59,83 +64,92 @@
     <p class="muted">@L["Overview_Nothing"]</p>
 }
 
-@if (_screen.ShowsChannels)
+@if (_screen.ShowsStart)
 {
-    <section id="overview-channels" class="card">
-        <h2><a href="channels">@L["Overview_Channels"]</a></h2>
-        @if (_screen.ChannelFigures is { } channels)
+    <section id="overview-start" class="card">
+        <h2>@L["Overview_Start"]</h2>
+        <ul class="verdict-list">
+            <li><a id="overview-start-channel" href="channels">@L["Overview_Start_Channel"]</a></li>
+            @if (_screen.OffersAddEmployees)
+            {
+                <li><a id="overview-start-member" href="members">@L["Overview_Start_Member"]</a></li>
+            }
+        </ul>
+    </section>
+}
+
+@if (_screen.Care.IsShown)
+{
+    <section id="overview-care" class="card">
+        <div class="card__head">
+            <h2><a href="statistics">@L["Overview_Care"]</a></h2>
+            @if (_screen.Care.Data is { } read)
+            {
+                <span class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Care_ReadAt"].Value, TimeZoneInfo.ConvertTime(read.ReadAt, Time.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))</span>
+            }
+            <button id="overview-care-reload" type="button" class="btn btn--secondary btn--icon" aria-label="@L["Overview_Care_Reload"]" title="@L["Overview_Care_Reload"]" disabled="@_screen.Care.IsLoading" @onclick="() => _screen.Care.LoadAsync()">↻</button>
+        </div>
+        @if (_screen.Care.Data is { } care)
         {
             <dl class="figures">
-                <OverviewFigure Label="@L["Channels_State_Active"]" Value="@Number(channels.Active)" />
-                <OverviewFigure Label="@L["Channels_State_NeedsRelogin"]" Value="@Number(channels.NeedsRelogin)" />
-                <OverviewFigure Label="@L["Channels_State_Degraded"]" Value="@Number(channels.Degraded)" />
-                <OverviewFigure Label="@L["Channels_State_Connecting"]" Value="@Number(channels.Connecting)" />
-                <OverviewFigure Label="@L["Channels_State_Disabled"]" Value="@Number(channels.Disabled)" />
-                <OverviewFigure Label="@L["Channels_State_Unserved"]" Value="@Number(channels.Unserved)" />
+                <OverviewFigure Label="@L["Stats_Waiting"]" Value="@Number(care.Waiting)" IsWarning="care.Waiting > 0" />
+                <OverviewFigure Label="@L["Stats_Unassigned"]" Value="@Number(care.Unassigned)" />
+                <OverviewFigure Label="@L["Stats_Open"]" Value="@Number(care.Open)" />
+                <OverviewFigure Label="@L["Stats_Longest"]" Value="@(care.LongestWait is { } longest ? CareDurationFormat.Format(longest, key => L[key].Value) : "—")" IsWarning="care.LongestWait is not null" />
             </dl>
         }
-        <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" OnRetry="() => Channels.LoadAsync()" />
+        <OverviewStatus HasData="_screen.Care.Data is not null" IsLoading="_screen.Care.IsLoading" ErrorKey="@_screen.Care.ErrorKey" OnRetry="() => _screen.Care.LoadAsync()" />
     </section>
 }
 
-@if (_screen.Storage.IsShown)
+@if (_screen.ShowsChannels || _screen.Members.IsShown)
 {
-    <section id="overview-storage" class="card">
-        <h2><a href="storage">@L["Nav_Storage"]</a></h2>
-        @if (_screen.Storage.Data is { } storage)
-        {
-            <p>@(storage.LimitBytes > 0
-                    ? string.Format(CultureInfo.CurrentCulture, L["Storage_UsedOfLimit"].Value, ByteText.Format(storage.UsedBytes), ByteText.Format(storage.LimitBytes))
-                    : string.Format(CultureInfo.CurrentCulture, L["Storage_UsedNoLimit"].Value, ByteText.Format(storage.UsedBytes)))</p>
-        }
-        <OverviewStatus HasData="_screen.Storage.Data is not null" IsLoading="_screen.Storage.IsLoading" ErrorKey="@_screen.Storage.ErrorKey" OnRetry="() => _screen.Storage.LoadAsync()" />
-    </section>
-}
-
-@if (_screen.Members.IsShown)
-{
+    ChannelFigures? channels = _screen.ChannelFigures;
+    MemberFigures? members = _screen.Members.IsShown ? _screen.Members.Data : null;
     <section id="overview-members" class="card">
-        <h2><a href="@AccountChecks.Address(AccountCheck.All)">@L["Overview_Members"]</a></h2>
-        @if (_screen.Members.Data is { } members)
+        <h2>@L["Overview_Team"]</h2>
+        @if (channels is not null && members is not null)
         {
-            <dl class="figures">
-                <OverviewFigure Label="@L["Members_Status_Active"]" Value="@members.Active.Text" />
-                <OverviewFigure Label="@L["Members_Status_Invited"]" Value="@members.Invited.Text" />
-                <OverviewFigure Label="@L["Members_Status_Disabled"]" Value="@members.Disabled.Text" />
-                <OverviewFigure Label="@L["Overview_NotYetIn"]" Value="@members.NotYetIn.Text" Href="@AccountChecks.Address(AccountCheck.NotYetIn)" />
-                <OverviewFigure Label="@L["Overview_ActiveSessions"]" Value="@members.ActiveSessions.Text" />
-            </dl>
+            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Both"].Value, channels.Active, members.Active.Text)</p>
         }
-        <OverviewStatus HasData="_screen.Members.Data is not null" IsLoading="_screen.Members.IsLoading" ErrorKey="@_screen.Members.ErrorKey" OnRetry="() => _screen.Members.LoadAsync()" />
-    </section>
-}
+        else if (channels is not null)
+        {
+            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Channels"].Value, channels.Active)</p>
+        }
+        else if (members is not null)
+        {
+            <p class="team-line">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Members"].Value, members.Active.Text)</p>
+        }
 
-@if (_screen.Requests.IsShown)
-{
-    <section id="overview-requests" class="card">
-        <h2><a href="data-requests">@L["Nav_DataRequests"]</a></h2>
-        @if (_screen.Requests.Data is { } requests)
+        @if (channels is { Connecting: > 0 })
         {
-            <dl class="figures">
-                <OverviewFigure Label="@L["Overview_OpenRequests"]" Value="@requests.Open.Text" />
-            </dl>
+            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Connecting"].Value, channels.Connecting)</p>
         }
-        <OverviewStatus HasData="_screen.Requests.Data is not null" IsLoading="_screen.Requests.IsLoading" ErrorKey="@_screen.Requests.ErrorKey" OnRetry="() => _screen.Requests.LoadAsync()" />
-    </section>
-}
 
-@if (_screen.SignIns.IsShown)
-{
-    <section id="overview-signins" class="card">
-        <h2><a href="audit">@L["Overview_SignIns"]</a></h2>
-        @if (_screen.SignIns.Data is { } signIns)
+        @if (channels is { DegradedForShort: > 0 })
         {
-            <dl class="figures">
-                <OverviewFigure Label="@L["Overview_FailedSignIns"]" Value="@signIns.FailedSevenDays.Text" />
-                <OverviewFigure Label="@L["Overview_Lockouts"]" Value="@signIns.LockoutsSevenDays.Text" />
-            </dl>
+            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Degraded"].Value, channels.DegradedForShort)</p>
         }
-        <OverviewStatus HasData="_screen.SignIns.Data is not null" IsLoading="_screen.SignIns.IsLoading" ErrorKey="@_screen.SignIns.ErrorKey" OnRetry="() => _screen.SignIns.LoadAsync()" />
+
+        @if (channels is { Disabled: > 0 })
+        {
+            <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_Disabled"].Value, channels.Disabled)</p>
+        }
+
+        @if (members is not null && members.NotYetIn.Text != "0")
+        {
+            <p><a id="overview-not-yet-in" href="@AccountChecks.Address(AccountCheck.NotYetIn)">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_NotYetIn"].Value, members.NotYetIn.Text)</a></p>
+        }
+
+        @if (_screen.ShowsChannels)
+        {
+            <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" OnRetry="() => Channels.LoadAsync()" />
+        }
+
+        @if (_screen.Members.IsShown)
+        {
+            <OverviewStatus HasData="_screen.Members.Data is not null" IsLoading="_screen.Members.IsLoading" ErrorKey="@_screen.Members.ErrorKey" OnRetry="() => _screen.Members.LoadAsync()" />
+        }
     </section>
 }
 
@@ -177,7 +191,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, Channels, Session.Can, Time);
+        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, () => Session.CareReports, Channels, Session.Can, Time);
         _screen.Changed += OnDataChanged;
         Channels.Changed += OnDataChanged;
         Session.Changed += OnRightsMayHaveChanged;

@@ -1,8 +1,16 @@
+@inject AdminSession Session
+@inject IStringLocalizer<Strings> L
 <Router AppAssembly="@typeof(App).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
     </Found>
     <NotFound>
-        <LayoutView Layout="@typeof(MainLayout)" />
+        <LayoutView Layout="@typeof(MainLayout)">
+            @{ NavItem home = NavItem.For(Session.Can)[0]; }
+            <div class="page-header">
+                <h1>@L["NotFound_Title"]</h1>
+            </div>
+            <p><a id="not-found-home" class="btn btn--primary" href="@home.Href">@L[home.Href == "overview" ? "NotFound_ToOverview" : "NotFound_ToStart"]</a></p>
+        </LayoutView>
     </NotFound>
 </Router>

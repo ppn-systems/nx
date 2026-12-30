@@ -13,19 +13,21 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
-/// State of <c>/overview</c>: a verdict, figures and the latest administrative actions, built from existing list
-/// requests only. Channel accounts come from the shell's <see cref="ChannelAccountsScreen"/>. Nothing polls.
+/// State of <c>/overview</c>: what needs attention, the customers of this moment, channels and employees, and the latest
+/// administrative actions, built from existing requests only. Channel accounts come from the shell's
+/// <see cref="ChannelAccountsScreen"/>. Nothing polls.
 /// </summary>
 public sealed class OverviewScreen
 {
     /// <summary>Number of actions in the activity panel.</summary>
-    public const int ActivitySize = 10;
+    public const int ActivitySize = 3;
 
     /// <summary>Audit pages read at most to fill the activity panel; sign-ins share the log with the actions.</summary>
     public const int ActivityPages = 3;
@@ -54,6 +56,7 @@ public sealed class OverviewScreen
     private readonly Func<IComplianceSocketClient?> _compliance;
     private readonly Func<IMemberSocketClient?> _members;
     private readonly Func<IStorageSocketClient?> _storage;
+    private readonly Func<ICareReportSocketClient?> _reports;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
 
@@ -61,13 +64,15 @@ public sealed class OverviewScreen
     /// <param name="compliance">Accessor of the live compliance client.</param>
     /// <param name="members">Accessor of the live member client.</param>
     /// <param name="storage">Accessor of the live storage client.</param>
+    /// <param name="reports">Accessor of the live customer-care figures client.</param>
     /// <param name="channels">The shell's channel-account list.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
-    /// <param name="time">Time source for the 24-hour and seven-day windows.</param>
+    /// <param name="time">Time source for the 24-hour window and for the day of the figures.</param>
     public OverviewScreen(
         Func<IComplianceSocketClient?> compliance,
         Func<IMemberSocketClient?> members,
         Func<IStorageSocketClient?> storage,
+        Func<ICareReportSocketClient?> reports,
         ChannelAccountsScreen channels,
         Func<string, bool> can,
         TimeProvider time)
@@ -75,12 +80,14 @@ public sealed class OverviewScreen
         ArgumentNullException.ThrowIfNull(compliance);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(channels);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _compliance = compliance;
         _members = members;
         _storage = storage;
+        _reports = reports;
         this.Channels = channels;
         _can = can;
         _time = time;
@@ -100,6 +107,10 @@ public sealed class OverviewScreen
         this.Storage = new(
             () => _can(AdminPermissions.SettingsManage),
             ct => _storage() is { } client ? LoadStorageAsync(client, ct) : null,
+            this.RaiseChanged);
+        this.Care = new(
+            () => _can(AdminPermissions.ReportRead),
+            ct => _reports() is { } client ? this.LoadCareAsync(client, ct) : null,
             this.RaiseChanged);
         this.Activity = new(
             () => CanSeeAudit(_can),
@@ -121,7 +132,28 @@ public sealed class OverviewScreen
     /// <summary>Gets a value indicating whether the page has any block to show.</summary>
     public bool HasBlocks
         => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown
-            || this.Storage.IsShown;
+            || this.Storage.IsShown || this.Care.IsShown;
+
+    /// <summary>
+    /// Gets the key of the line shown when nothing needs attention. It names only what was checked: channels, the system
+    /// (data requests, sign-ins, storage) or both.
+    /// </summary>
+    public string InOrderKey
+        => !this.ShowsChannels ? "Overview_InOrder_System"
+            : this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown ? "Overview_InOrder_Both"
+            : "Overview_InOrder_Channels";
+
+    /// <summary>Gets a value indicating whether this is a first day: the channel list is loaded and empty.</summary>
+    public bool ShowsStart => this.ShowsChannels && this.Channels.HasLoaded && this.Channels.Rows.Count == 0;
+
+    /// <summary>
+    /// Gets a value indicating whether adding employees is a first step still to do: the member may add them, and there is
+    /// nobody but one account, or the accounts cannot be counted by this member.
+    /// </summary>
+    public bool OffersAddEmployees
+        => _can(AdminPermissions.MemberRead) && _can(AdminPermissions.MemberCreate)
+            && (!this.Members.IsShown
+                || (this.Members.Data is { } members && members.Active.Value + members.Invited.Value + members.Disabled.Value <= 1));
 
     /// <summary>Gets a value indicating whether older data-subject requests exist that the verdict did not look at.</summary>
     public bool OlderRequestsNotChecked => this.Requests.IsShown && this.Requests.Data is { OlderNotChecked: true };
@@ -138,11 +170,17 @@ public sealed class OverviewScreen
     /// <summary>Gets the data-subject request figures.</summary>
     public OverviewBlock<RequestFigures> Requests { get; }
 
-    /// <summary>Gets the failed sign-in and lockout figures.</summary>
+    /// <summary>Gets the lockout figures.</summary>
     public OverviewBlock<SignInFigures> SignIns { get; }
 
     /// <summary>Gets the storage use against the limit.</summary>
     public OverviewBlock<StorageLevel> Storage { get; }
+
+    /// <summary>
+    /// Gets the customers of this moment. It loads and fails on its own: it is no part of the verdict or of the right to
+    /// open the page.
+    /// </summary>
+    public OverviewBlock<CareNow> Care { get; }
 
     /// <summary>Gets the latest administrative actions.</summary>
     public OverviewBlock<AdminActivity> Activity { get; }
@@ -161,10 +199,9 @@ public sealed class OverviewScreen
             return new ChannelFigures(
                 this.Channels.Rows.Count(static r => r.State == ChannelAccountState.Active && !r.IsUnserved),
                 Count(ChannelAccountState.Connecting),
-                Count(ChannelAccountState.Degraded),
                 Count(ChannelAccountState.NeedsRelogin),
                 Count(ChannelAccountState.Disabled),
-                this.Channels.Rows.Count(static r => r.IsUnserved));
+                this.Channels.Rows.Count(r => r.State == ChannelAccountState.Degraded && !this.Channels.NeedsAttention(r)));
         }
     }
 
@@ -238,17 +275,20 @@ public sealed class OverviewScreen
     }
 
     /// <summary>
-    /// Loads every block the member may see, each on its own. A channel request already running is not repeated:
-    /// the shell starts one after a reconnect.
+    /// Loads every block the member may see, each on its own, the latest actions last. A channel request already running
+    /// is not repeated: the shell starts one after a reconnect.
     /// </summary>
-    public Task LoadAsync(CancellationToken ct = default)
-        => Task.WhenAll(
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        Task care = this.Care.LoadAsync(ct);
+        await Task.WhenAll(
             this.Channels.CanManage ? this.Channels.RefreshAsync() : Task.CompletedTask,
             this.Members.LoadAsync(ct),
             this.Requests.LoadAsync(ct),
             this.SignIns.LoadAsync(ct),
-            this.Storage.LoadAsync(ct),
-            this.Activity.LoadAsync(ct));
+            this.Storage.LoadAsync(ct)).ConfigureAwait(false);
+        await Task.WhenAll(this.Activity.LoadAsync(ct), care).ConfigureAwait(false);
+    }
 
     /// <summary>Loads again whatever the verdict could not check.</summary>
     public Task RetryVerdictAsync(CancellationToken ct = default)
@@ -267,6 +307,7 @@ public sealed class OverviewScreen
             this.Requests.SyncRightAsync(ct),
             this.SignIns.SyncRightAsync(ct),
             this.Storage.SyncRightAsync(ct),
+            this.Care.SyncRightAsync(ct),
             this.Activity.SyncRightAsync(ct));
 
     private static bool CanSeeRequests(Func<string, bool> can)
@@ -313,8 +354,7 @@ public sealed class OverviewScreen
             Count(static m => m.Status == MemberStatus.Active),
             Count(static m => m.Status == MemberStatus.Invited),
             Count(static m => m.Status == MemberStatus.Disabled),
-            Count(static m => AccountChecks.IsNotYetIn(m.Status, m.LastSeenAtUnixMs, m.MustChangePassword)),
-            new OverviewCount(members.Sum(static m => m.ActiveSessionCount), capped)));
+            Count(static m => AccountChecks.IsNotYetIn(m.Status, m.LastSeenAtUnixMs, m.MustChangePassword))));
     }
 
     private static async Task<(OpStatus Status, RequestFigures? Data)> LoadRequestsAsync(IComplianceSocketClient client, CancellationToken ct)
@@ -338,41 +378,38 @@ public sealed class OverviewScreen
 
         OverviewCount Count(Func<DataSubjectRequestSnapshot, bool> match) => new(items.Count(match), older);
         return (OpStatus.Ok, new RequestFigures(
-            Count(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running),
             Count(static i => i.Status == DataSubjectRequestStatus.Failed),
             Count(static i => i.Status == DataSubjectRequestStatus.Blocked),
             Count(static i => i.IsOverdue),
-            older));
+            older,
+            Count(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running && !i.IsOverdue)));
     }
 
-    // Two requests, not three: the 24-hour lockouts are the newest rows of the seven-day page.
+    // The figures of this moment do not depend on the period; today is the smallest one to ask for.
+    private async Task<(OpStatus Status, CareNow? Data)> LoadCareAsync(ICareReportSocketClient client, CancellationToken ct)
+    {
+        DateOnly today = CareDays.Today(_time);
+        (long from, long to, int offset) = CareDays.Bounds(_time, today, today);
+        CareReportOutcome outcome = await client.GetCareReportAsync(from, to, offset, Guid.Empty, ct).ConfigureAwait(false);
+        if (outcome.Status != OpStatus.Ok || outcome.Report is not { } report)
+        {
+            return (outcome.Status == OpStatus.Ok ? OpStatus.Unavailable : outcome.Status, null);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        TimeSpan? longest = report.LongestWaitSinceAtUnixMs > 0
+            ? TimeSpan.FromMilliseconds(Math.Max(0, now.ToUnixTimeMilliseconds() - report.LongestWaitSinceAtUnixMs))
+            : null;
+        return (OpStatus.Ok, new CareNow(report.WaitingNow, report.UnassignedNow, report.OpenNow, longest, now));
+    }
+
     private async Task<(OpStatus Status, SignInFigures? Data)> LoadSignInsAsync(IComplianceSocketClient client, CancellationToken ct)
     {
-        DateTimeOffset now = _time.GetUtcNow();
-        long weekAgo = now.AddDays(-7).ToUnixTimeMilliseconds();
-        long dayAgo = now.AddDays(-1).ToUnixTimeMilliseconds();
-
-        (OpStatus failedStatus, IReadOnlyList<AuditEntrySnapshot> failed, bool moreFailed) = await client
-            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed, FromUnixMs = weekAgo, Limit = PageSize }, ct)
+        long dayAgo = _time.GetUtcNow().AddDays(-1).ToUnixTimeMilliseconds();
+        (OpStatus status, IReadOnlyList<AuditEntrySnapshot> locked, bool more) = await client
+            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.SignInLockedOut, FromUnixMs = dayAgo, Limit = PageSize }, ct)
             .ConfigureAwait(false);
-        if (failedStatus != OpStatus.Ok)
-        {
-            return (failedStatus, null);
-        }
-
-        (OpStatus lockStatus, IReadOnlyList<AuditEntrySnapshot> locked, bool moreLocked) = await client
-            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.SignInLockedOut, FromUnixMs = weekAgo, Limit = PageSize }, ct)
-            .ConfigureAwait(false);
-        if (lockStatus != OpStatus.Ok)
-        {
-            return (lockStatus, null);
-        }
-
-        int lastDay = locked.Count(e => e.CreatedAtUnixMs >= dayAgo);
-        return (OpStatus.Ok, new SignInFigures(
-            new OverviewCount(failed.Count, moreFailed),
-            new OverviewCount(locked.Count, moreLocked),
-            new OverviewCount(lastDay, moreLocked && lastDay == locked.Count)));
+        return status == OpStatus.Ok ? (status, new SignInFigures(new OverviewCount(locked.Count, more))) : (status, null);
     }
 
     private static async Task<(OpStatus Status, AdminActivity? Data)> LoadActivityAsync(IComplianceSocketClient client, CancellationToken ct)

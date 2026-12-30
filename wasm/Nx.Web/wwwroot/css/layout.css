@@ -75,11 +75,16 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     .strip a:hover, .tabs button:hover { background: transparent; }
     .tabs { column-gap: var(--space-4); row-gap: 0; border-bottom: 1px solid var(--border-subtle); }
     .areas { reading-order: 4; position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; gap: 0; padding: 6px 4px max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border-subtle); background: var(--surface-1); }
-    .area { flex: 1 1 0; justify-content: flex-start; min-height: 49px; color: var(--text-secondary); }
+    .area { flex: 1 1 auto; justify-content: flex-start; min-height: 49px; color: var(--text-secondary); }
     .area__glyph { width: 48px; height: 28px; }
+    .area .nav__badge { left: calc(50% + 6px); }
     .area[aria-current] { color: var(--link); font-weight: 600; }
     .area[aria-current] .area__glyph { background: var(--accent-soft); }
     .content { padding-top: var(--space-4); }
+    /* The strip names the page: its title stays for the screen reader, and takes focus as before. */
+    .content--named > .page-header > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .content--named > .page-header:has(> h1:only-child) { margin: 0; }
+    .content--named > .page-header > .page-header__actions { margin-left: auto; }
     /* The title and the add button share a line. */
     .page-header:has(> .page-header__actions > .btn--add:only-child) { flex-wrap: nowrap; align-items: flex-start; }
     .page-header__actions > .btn--add:only-child { white-space: nowrap; }
@@ -102,10 +107,14 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
 .is-branded .auth__hero .brand-mark { background: var(--brand-tile); margin-left: 0; padding: 10px; width: 88px; height: 88px; box-shadow: none; }
 .auth__headline { margin: 0 0 var(--space-3); font-size: clamp(1.75rem, 2.8vw, 2.5rem); font-weight: 600; line-height: 1.3; max-width: 18ch; text-wrap: balance; }
 .auth__subline { margin: 0; color: var(--hero-muted); font-size: var(--text-md); max-width: 44ch; text-wrap: balance; }
+.auth__name { display: none; }
 .auth__panel { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); min-width: 0; padding: var(--space-5); }
 /* The form stands in the middle of what is left under the preferences. */
 .auth__panel > .card { width: min(420px, 100%); margin-top: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+/* The server this browser talks to stands at the very bottom. */
 .auth__panel > :last-child { margin-bottom: auto; }
+.auth__panel > .auth__server { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: var(--space-2); margin: auto 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.auth__forgot { margin: var(--space-4) 0 0; color: var(--text-secondary); text-align: center; text-wrap: balance; }
 .auth__preferences { display: flex; flex-wrap: wrap; align-self: stretch; justify-content: flex-end; gap: var(--space-2); }
 .auth__preferences > * { margin: 0; padding: 0; }
 /* The words on the segments say what they are; the labels stay for a screen reader. */
@@ -120,17 +129,20 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
 .auth .btn--sm { vertical-align: middle; }
 .auth__fingerprint { display: block; padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-page); font-size: var(--text-md); font-weight: 600; letter-spacing: 0.04em; }
 
+/* A phone: a strip with the logo and the name, at most 96 px, then the form at once; the choices come after it. */
 @media (max-width: 899.98px) {
     .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-    .auth__hero { gap: var(--space-2); padding: var(--space-5); padding-top: max(var(--space-4), env(safe-area-inset-top)); }
-    .auth__hero::before { width: 60%; top: -60%; right: -14%; }
-    .auth__hero::after { display: none; }
-    .auth__hero .brand-mark { width: 72px; height: 72px; margin: 0 0 0 -8px; }
-    .is-branded .auth__hero .brand-mark { width: 64px; height: 64px; margin: 0; padding: 8px; }
-    .auth__headline { font-size: var(--text-xl); max-width: none; margin-bottom: var(--space-1); }
-    .auth__subline { font-size: var(--text-sm); }
+    .auth__hero { flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); padding-top: max(var(--space-4), env(safe-area-inset-top)); }
+    .auth__hero::before { width: 40%; top: -90%; right: -10%; }
+    .auth__hero::after, .auth__words, .auth__product { display: none; }
+    .auth__hero .brand-mark { width: 56px; height: 56px; margin: 0 0 0 -8px; }
+    .is-branded .auth__hero .brand-mark { width: 56px; height: 56px; margin: 0; padding: 8px; }
+    .auth__name { display: block; margin: 0; font-size: var(--text-lg); font-weight: 600; }
+    /* Read and Tab follow what is seen where the browser can. */
+    .auth__panel { reading-flow: flex-visual; }
     .auth__panel > .card { margin-top: 0; }
-    .auth__preferences { justify-content: center; }
+    .auth__preferences { order: 1; justify-content: center; }
+    .auth__panel > :not(.card, .auth__preferences) { order: 2; }
 }
 
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--text-xs); }

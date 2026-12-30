@@ -108,9 +108,9 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
             Row("fresh", ChannelAccountState.Degraded, TimeSpan.FromMinutes(9)),
             Row("active", ChannelAccountState.Active, null)).ConfigureAwait(true);
         ISocketSession session = Substitute.For<ISocketSession>();
-        OverviewScreen screen = new(() => session.Compliance, () => session.Members, () => session.Storage, channels, node => node == AdminPermissions.ChannelAccountManage, this._time);
+        OverviewScreen screen = new(() => session.Compliance, () => session.Members, () => session.Storage, () => session.CareReports, channels, node => node == AdminPermissions.ChannelAccountManage, this._time);
 
-        Assert.Equal(new ChannelFigures(1, 0, 2, 1, 0, 1), screen.ChannelFigures);
+        Assert.Equal(new ChannelFigures(1, 0, 1, 0, DegradedForShort: 1), screen.ChannelFigures);
         Assert.Equal(
             [("Overview_Item_Relogin", "1"), ("Overview_Item_ChannelDown", "2")],
             screen.Attention.Select(static i => (i.TextKey, i.Count.Text)));
@@ -136,7 +136,7 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         Assert.Contains("Channels_Unserved_Help", page, StringComparison.Ordinal);
         Assert.Contains("Channels_DownSince", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Channels_LastConnected", page, StringComparison.Ordinal);
-        Assert.Contains("Channels_State_Unserved", overview, StringComparison.Ordinal);
+        Assert.Contains("Overview_Item_ChannelDown", overview, StringComparison.Ordinal);
     }
 
     [Fact]
