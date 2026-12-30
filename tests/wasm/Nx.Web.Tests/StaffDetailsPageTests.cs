@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -109,22 +110,35 @@ public sealed class StaffDetailsPageTests : CrmHarness
         _ = this.Session.StaffRecords.DidNotReceiveWithAnyArgs().EnsureRecordAsync(default, default, default);
     }
 
-    [Fact]
-    public async Task APersonWithoutAnAccount_HasTheSameControls_AndDisappearsFromTheList()
+    [Theory]
+    [MemberData(nameof(Callers))]
+    public async Task APersonWithoutAnAccount_HasTheSameControls(string[] nodes, bool admin)
     {
-        this.SignsInAsAdmin = true;
-        DomRenderer page = await this.OpenAsync([Read, Manage, Reveal], "personal", linked: false).ConfigureAwait(true);
+        ArgumentNullException.ThrowIfNull(nodes);
+        this.SignsInAsAdmin = admin;
+        DomRenderer page = await this.OpenAsync(nodes, "personal", linked: false).ConfigureAwait(true);
 
         foreach (string tab in new[] { "personal", "contracts", "pay", "history" })
         {
             await this.GoAsync(page, tab).ConfigureAwait(true);
-            foreach ((string _, string control, string _) in s_controls.Where(c => c.Tab == tab))
+            foreach ((string _, string control, string needs) in s_controls.Where(c => c.Tab == tab))
             {
-                Assert.True(await HasAsync(page, control).ConfigureAwait(true), control + " on " + tab);
+                bool expected = needs == "manage" ? nodes.Contains(Manage) : nodes.Contains(Reveal);
+                Assert.True(expected == await HasAsync(page, control).ConfigureAwait(true), control + " on " + tab);
             }
         }
 
         await this.GoAsync(page, "personal").ConfigureAwait(true);
+        Assert.Equal(nodes.Contains(Manage) && admin, await HasAsync(page, "staff-delete-ask").ConfigureAwait(true));
+        Assert.Equal(nodes.Contains(Manage) && !admin, await HasAsync(page, "staff-delete-admin").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeletingAPersonWithoutAnAccount_SaysTheyDisappear()
+    {
+        this.SignsInAsAdmin = true;
+        DomRenderer page = await this.OpenAsync([Read, Manage], "personal", linked: false).ConfigureAwait(true);
+
         await page.ClickAsync(await page.ByIdAsync("staff-delete-ask").ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Contains("Staff_Delete_Gone", (await page.ByIdAsync("staff-delete-effect").ConfigureAwait(true)).Text, StringComparison.Ordinal);
@@ -142,6 +156,28 @@ public sealed class StaffDetailsPageTests : CrmHarness
         await this.PushAsync(page, [Read]).ConfigureAwait(true);
         Assert.False(await HasAsync(page, "reveal-IdNumber").ConfigureAwait(true));
         Assert.False(await HasAsync(page, "staff-papers-edit").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARankGainedAndLost_WhileThePageIsOpen_ChangesWhoMayDelete()
+    {
+        Action<bool>? rank = null;
+        DomRenderer page = await this.OpenAsync(
+            [Read, Manage], "personal",
+            signingIn: () => _ = this.Session.Roles.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(callback => rank = callback)))
+            .ConfigureAwait(true);
+        Assert.False(await HasAsync(page, "staff-delete-ask").ConfigureAwait(true));
+
+        await page.Dispatcher.InvokeAsync(() => rank!(true)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+        Assert.True(await HasAsync(page, "staff-delete-ask").ConfigureAwait(true));
+        await page.ClickAsync(await page.ByIdAsync("staff-delete-ask").ConfigureAwait(true)).ConfigureAwait(true);
+
+        await page.Dispatcher.InvokeAsync(() => rank!(false)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+        Assert.False(await HasAsync(page, "staff-delete-ask").ConfigureAwait(true));
+        Assert.False(await HasAsync(page, "staff-delete-confirm").ConfigureAwait(true));
+        Assert.True(await HasAsync(page, "staff-delete-admin").ConfigureAwait(true));
     }
 
     [Theory]
@@ -275,6 +311,10 @@ public sealed class StaffDetailsPageTests : CrmHarness
 
         PersonPage person = (await page.ComponentAsync<PersonPage>().ConfigureAwait(true))!;
         Assert.True(Unfinished(person));
+        NavigationLock guard = (await page.ComponentAsync<NavigationLock>().ConfigureAwait(true))!;
+        LocationChangingContext leaving = new() { TargetLocation = "overview", CancellationToken = CancellationToken.None };
+        await page.Dispatcher.InvokeAsync(() => guard.OnBeforeInternalNavigation.InvokeAsync(leaving)).ConfigureAwait(true);
+        Assert.Contains(this.Js.Calls, static c => c.Identifier == "confirm");
         await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
         Assert.False(await HasAsync(page, "staff-save").ConfigureAwait(true));
@@ -361,12 +401,11 @@ public sealed class StaffDetailsPageTests : CrmHarness
     }
 
     [Theory]
-    [InlineData(new[] { Read }, false, false)]
-    [InlineData(new[] { Read, Manage }, false, false)]
-    [InlineData(new[] { Read, Manage }, true, true)]
-    public async Task TheTerm_IsShownToReaders_AndChangedByManagingAdministratorsOnly(string[] nodes, bool admin, bool changes)
+    [MemberData(nameof(Callers))]
+    public async Task TheTerm_IsShownToReaders_AndChangedByManagingAdministratorsOnly(string[] nodes, bool admin)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        bool changes = admin && nodes.Contains(Manage);
         this.SignsInAsAdmin = admin;
         await this.SignInAsync(nodes, "members").ConfigureAwait(true);
         this.Fake(nodes);
@@ -426,9 +465,9 @@ public sealed class StaffDetailsPageTests : CrmHarness
     }
 
     private async Task<DomRenderer> OpenAsync(
-        string[] nodes, string tab, Guid account = default, bool linked = true, bool locked = false, Action? arrange = null)
+        string[] nodes, string tab, Guid account = default, bool linked = true, bool locked = false, Action? arrange = null, Action? signingIn = null)
     {
-        await this.SignInAsync(nodes, "members").ConfigureAwait(true);
+        await this.SignInAsync(nodes, "members", _ => signingIn?.Invoke()).ConfigureAwait(true);
         this.Fake(nodes, locked, linked);
         if (account != Guid.Empty)
         {

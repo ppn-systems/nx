@@ -308,6 +308,27 @@ public sealed class StaffDetailsScreenTests
     }
 
     [Fact]
+    public async Task AnAddedAnnexWhoseAnswerWasLost_IsOneRow()
+    {
+        Guid id = this._staff.Add("Lan").RecordId;
+        StaffRecordScreen screen = await this.OpenAsync(id).ConfigureAwait(true);
+        this.Fill(screen, StaffRowKind.Contract, default, "HĐ-1");
+        await screen.SaveRowAsync().ConfigureAwait(true);
+        this.Lose();
+
+        screen.AddAnnex(screen.Record!.Contracts.Single().RowId);
+        StaffContractForm annex = Assert.IsType<StaffContractForm>(screen.Row);
+        (annex.Number, annex.SigningDate) = ("PL-1", 20260201);
+        await screen.SaveRowAsync().ConfigureAwait(true);
+        if (screen.Row is not null)
+        {
+            await screen.SaveRowAsync().ConfigureAwait(true);
+        }
+
+        Assert.Equal(2, this._staff[id].Contracts.Count);
+    }
+
+    [Fact]
     public async Task DeletingAContract_TakesItsAnnexes_AndTheQuestionNamesThem()
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
