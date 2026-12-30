@@ -23,6 +23,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Settings.C2S;
+using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
@@ -130,6 +131,29 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
         rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
+        rows.Add("CreateStaffRecord.Name", CreateStaffRecord.MaxName, StaffRecordPolicy.MaxName, true);
+        rows.Add("ListStaffRecords.Search", ListStaffRecords.MaxSearch, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffContract.Number", SaveStaffContract.MaxNumber, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffEventEntry.Text", SaveStaffEventEntry.MaxText, StaffRecordPolicy.MaxLongText, true);
+        rows.Add("SaveStaffLeaving.Reason", SaveStaffLeaving.MaxReason, StaffRecordPolicy.MaxLongText, true);
+        rows.Add("SaveStaffPapers.IdNumber", SaveStaffPapers.MaxIdNumber, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffPapers.IssuePlace", SaveStaffPapers.MaxIssuePlace, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPay.PayGrade", SaveStaffPay.MaxPayGrade, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPayInsurance.TaxCode", SaveStaffPayInsurance.MaxTaxCode, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffPayInsurance.Bank", SaveStaffPayInsurance.MaxBank, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPayInsurance.AccountNumber", SaveStaffPayInsurance.MaxAccountNumber, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffPersonal.Name", SaveStaffPersonal.MaxName, StaffRecordPolicy.MaxName, true);
+        rows.Add("SaveStaffPersonal.Nationality", SaveStaffPersonal.MaxNationality, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPersonal.Residence", SaveStaffPersonal.MaxResidence, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPersonal.Phone", SaveStaffPersonal.MaxPhone, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffPersonal.EmergencyName", SaveStaffPersonal.MaxEmergencyName, StaffRecordPolicy.MaxName, true);
+        rows.Add("SaveStaffPersonal.EmergencyRelation", SaveStaffPersonal.MaxEmergencyRelation, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffPersonal.EmergencyPhone", SaveStaffPersonal.MaxEmergencyPhone, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffWork.EmployeeCode", SaveStaffWork.MaxEmployeeCode, StaffRecordPolicy.MaxCode, true);
+        rows.Add("SaveStaffWork.Position", SaveStaffWork.MaxPosition, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffWork.Department", SaveStaffWork.MaxDepartment, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffWork.Qualification", SaveStaffWork.MaxQualification, StaffRecordPolicy.MaxText, true);
+        rows.Add("SaveStaffWork.SkillGrade", SaveStaffWork.MaxSkillGrade, StaffRecordPolicy.MaxText, true);
 
         return rows;
     }
