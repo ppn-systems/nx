@@ -33,6 +33,8 @@ using Nx.Server.TestDoubles;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
+using PeopleCursor = Nx.Socket.Identity.PeopleCursor;
+using PeoplePage = Nx.Socket.Identity.PeoplePage;
 
 namespace Nx.Host.Tests;
 

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -27,7 +26,6 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Nx.Application.Tests;
 
@@ -41,13 +39,10 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     private const string PersonName = "Nguyễn Thị Đặng";
 
     private readonly PostgresTestDatabase _postgres = new();
-    private readonly ITestOutputHelper _output;
     private readonly ListLogger _log = new();
 
     private NpgsqlDataSource _admin = null!;
     private NpgsqlDataSource _runtime = null!;
-
-    public StaffRecordServiceIntegrationTests(ITestOutputHelper output) => _output = output;
 
     public async Task InitializeAsync()
     {
