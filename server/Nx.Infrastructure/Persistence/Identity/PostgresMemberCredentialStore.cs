@@ -118,7 +118,9 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
     }
 
     internal static bool IsTakenEmail(PostgresException ex)
-        => ex.SqlState == PostgresErrorCodes.UniqueViolation && ex.ConstraintName == "ux_member_org_email";
+        => ex.SqlState == PostgresErrorCodes.UniqueViolation
+            && ex.TableName == "member"
+            && ex.ConstraintName?.EndsWith("_email", StringComparison.Ordinal) == true;
 
     /// <summary>
     /// Inserts a member with its roles and audit row in the caller's transaction, which holds the permission lock.
