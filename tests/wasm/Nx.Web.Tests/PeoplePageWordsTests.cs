@@ -3,9 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -35,13 +33,12 @@ public sealed partial class PeoplePageWordsTests
     [InlineData("Strings.en.resx")]
     public void NoTextOfThesePages_SpeaksOfARecordOrALink(string file)
     {
-        string portal = Path.Combine(Root(), "wasm", "Nx.Web");
-        Dictionary<string, string> texts = XDocument.Load(Path.Combine(portal, "Resources", file)).Root!.Elements("data")
+        Dictionary<string, string> texts = XDocument.Parse(PortalAssets.ReadSource("Resources/" + file).TrimStart('\uFEFF')).Root!.Elements("data")
             .ToDictionary(static d => (string)d.Attribute("name")!, static d => (string)d.Element("value")!, StringComparer.Ordinal);
         string[] shown =
         [
             .. s_pages
-                .SelectMany(page => KeyPattern().Matches(File.ReadAllText(Path.Combine(portal, page))).Select(static m => m.Groups[1].Value))
+                .SelectMany(page => KeyPattern().Matches(PortalAssets.ReadSource(page)).Select(static m => m.Groups[1].Value))
                 .Concat(texts.Keys.Where(static k => AuditPattern().IsMatch(k)))
                 .Where(k => texts.ContainsKey(k) && !s_named.Contains(k))
                 .Distinct(StringComparer.Ordinal),
@@ -50,8 +47,6 @@ public sealed partial class PeoplePageWordsTests
         Assert.True(shown.Length > 50);
         Assert.Empty(shown.Where(k => ForbiddenPattern().IsMatch(texts[k])).Select(k => k + ": " + texts[k]));
     }
-
-    private static string Root([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(here, "..", "..", "..", ".."));
 
     [GeneratedRegex("\"([A-Z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)\"")]
     private static partial Regex KeyPattern();
