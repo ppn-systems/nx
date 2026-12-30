@@ -328,6 +328,81 @@ async function qrFailureReasons(page, pg) {
     await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
 }
 
+// A server abroad (708): a sign-in without a proxy is confirmed first, and a refusal says to try a proxy.
+async function abroadFlow(browser, host, base, pg, watch) {
+    await host.restart({ NX_SERVER_COUNTRY: 'us' });
+    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    watch(page);
+    const shoot = async name => {
+        const dir = process.env.NX_SMOKE_SHOTS;
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        await page.emulateMedia({ colorScheme: 'light' });
+        for (const width of [1440, 360]) {
+            await page.setViewportSize({ width, height: 800 });
+            await sleep(300);
+            await page.screenshot({ path: join(dir, `abroad-${name}-${width}.png`) });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`abroad ${name} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+        await page.setViewportSize({ width: 1280, height: 800 });
+    };
+    const start = page.locator('#qr-login-start');
+    const notice = 'Máy chủ đang ở nước ngoài (US). Zalo có thể từ chối đăng nhập từ đây. Nên dùng proxy đặt tại Việt Nam.';
+    const advice = 'Máy chủ đang ở nước ngoài (US). Hãy thử lại qua một proxy đặt tại Việt Nam.';
+    const confirmAndFail = async (label, reason) => {
+        await page.check('#qr-login-ack');
+        await page.locator('#qr-login-abroad').waitFor();
+        check(`abroad ${label}: the notice names the platform and the country`, (await page.locator('#qr-login-abroad').innerText()).includes(notice));
+        check(`abroad ${label}: start is disabled until the confirmation is ticked`, await start.isDisabled());
+        await shoot(label);
+        await page.check('#qr-login-abroad-ack');
+        check(`abroad ${label}: the tick enables start`, await start.isEnabled());
+        const before = commandCount(pg);
+        await start.click();
+        await waitForNewCommand(pg, before);
+        emulateConnector(pg, { status: 'FAILED', reason }, 3);
+        await page.locator('#qr-login-abroad-advice').waitFor({ timeout: 15000 });
+        check(`abroad ${label}: a refusal adds the advice`, (await page.locator('#qr-login-abroad-advice').innerText()).trim() === advice);
+    };
+
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await page.goto(`${base}/channels`);
+    await page.locator('#channels-add-ZaloPersonal').click({ timeout: 60000 });
+    await confirmAndFail('new', 'provider_refused');
+    check('abroad new: the notice linked to the proxy page is not on the refusal', (await page.locator('#qr-login-status a[href="proxies"]').count()) === 0);
+    await shoot('refused');
+    const sent = commandCount(pg);
+    await page.click('#qr-login-retry');
+    await page.locator('#qr-login-abroad').waitFor();
+    check('abroad new: retry goes back to the first step with the ticks kept and sends nothing',
+        (await page.isChecked('#qr-login-ack')) && (await page.isChecked('#qr-login-abroad-ack')) && (await start.isEnabled()) && commandCount(pg) === sent);
+    await page.click('#qr-login-close');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+
+    psql(pg, 'nx_admin_smoke',
+        "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+        `SELECT o.id, gen_random_uuid(), 1, 'Zalo Abroad', 'abroad-uid', 4, 'session_expired', m.id ` +
+        `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+    await page.reload();
+    await page.locator('tr:has(td.channel-name:has-text("Zalo Abroad")) .act-relogin').click({ timeout: 60000 });
+    await page.locator('#qr-login-abroad-assign').waitFor();
+    check('abroad existing: the dialog says where a proxy is assigned',
+        (await page.locator('#qr-login-abroad-assign').innerText()).includes('chọn “Đổi proxy” ở tài khoản'));
+    await confirmAndFail('existing', 'login_failed');
+    const again = commandCount(pg);
+    await page.click('#qr-login-retry');
+    await waitForNewCommand(pg, again);
+    check('abroad existing: retry starts a new sign-in at once', true);
+    await page.click('#qr-login-close');
+    await page.waitForSelector('.backdrop', { state: 'detached' });
+    await context.close();
+}
+
 // ------------------------------------------------------------------- Proxies (521)
 
 const PROXY_PASSWORD = 'Smoke-Proxy-Pass-9';
@@ -742,9 +817,17 @@ async function startHost(pg, sidecarUrl) {
         "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='nx_runtime') THEN " +
         "CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_smoke' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app; END IF; END $$;");
     const runtime = `Host=127.0.0.1;Port=${pg.port};Database=nx_admin_smoke;Username=nx_runtime;Password=nx_runtime_smoke`;
-    const host = await runHostOnce(dll, { ...baseEnv, NX_AUTO_MIGRATE: 'false', NX_POSTGRES_CONNECTION_STRING: runtime }, true);
+    const serving = { ...baseEnv, NX_AUTO_MIGRATE: 'false', NX_POSTGRES_CONNECTION_STRING: runtime };
+    let host = await runHostOnce(dll, serving, true);
+    // Same port and identity key, so the portal reconnects to it as to the same server.
+    const restart = async extra => {
+        const gone = new Promise(done => host.child.once('exit', done));
+        host.child.kill();
+        await gone;
+        host = await runHostOnce(dll, { ...serving, ...extra }, true);
+    };
     // The portal CSP allows ws://localhost:* only, so the page and the socket both use "localhost".
-    return { wsUrl: `ws://localhost:${port}/ws/`, publicKey: host.publicKey };
+    return { wsUrl: `ws://localhost:${port}/ws/`, publicKey: host.publicKey, restart };
 }
 
 function runHostOnce(dll, env, keepRunning = false) {
@@ -759,7 +842,7 @@ function runHostOnce(dll, env, keepRunning = false) {
                 clearTimeout(timer);
                 if (keepRunning) {
                     cleanups.push(() => child.kill());
-                    done({ publicKey: match[1] });
+                    done({ publicKey: match[1], child });
                 } else {
                     child.kill();
                     child.once('exit', () => done({ publicKey: match[1] }));
@@ -3865,6 +3948,7 @@ async function main() {
             psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
         }
 
+        await abroadFlow(browser, host, site.base, pg, watch);
         await logoFlow(browser, site, settings, store, elsewhere, watch);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
