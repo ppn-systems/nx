@@ -232,4 +232,19 @@ public enum AuditAction : byte
 
     /// <summary>Customers were added from a file (the row carries the number added only).</summary>
     CustomersImported = 79,
+
+    /// <summary>A staff record was created.</summary>
+    StaffRecordCreated = 82,
+
+    /// <summary>A staff record was changed (the row names fields or the kind of row, never a value).</summary>
+    StaffRecordChanged = 83,
+
+    /// <summary>A protected value of a staff record was opened (the row says which, never the value).</summary>
+    StaffValueRevealed = 84,
+
+    /// <summary>A staff record was deleted.</summary>
+    StaffRecordDeleted = 85,
+
+    /// <summary>The retention term of staff records was set, changed or removed.</summary>
+    StaffRetentionChanged = 86,
 }

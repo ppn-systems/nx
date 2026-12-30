@@ -47,6 +47,42 @@ public sealed class RoleAuthority
 
     /// <summary>Returns whether the caller can put <paramref name="entry"/> into a role.</summary>
     public bool CanGrant(string entry)
+        => this.IsStandingOwner || (!PermissionCatalog.IsOwnerOnly(entry) && this.Holds(entry));
+
+    /// <summary>Returns whether <paramref name="role"/> or a parent of it carries a node only an owner grants.</summary>
+    public bool IsOwnerOnlyRole(OrganizationRoleDefinitionWire role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        return RoleCompiler.Closure(role.Slug, _roles).Any(static r => r.Permissions.Any(PermissionCatalog.IsOwnerOnly));
+    }
+
+    /// <summary>Returns whether the caller holds everything <paramref name="role"/> and its parents grant, and may grant it.</summary>
+    public bool CanGrantRole(OrganizationRoleDefinitionWire role)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        return (this.IsStandingOwner || !this.IsOwnerOnlyRole(role))
+            && this.HoldsAll(RoleCompiler.Closure(role.Slug, _roles));
+    }
+
+    /// <summary>Returns whether an account may keep or get exactly <paramref name="slugs"/> from the caller.</summary>
+    public bool CanGive(IReadOnlyList<string> slugs)
+    {
+        ArgumentNullException.ThrowIfNull(slugs);
+        return this.CanActOn(slugs)
+            && (this.IsStandingOwner || !_roles.Any(r => slugs.Contains(r.Slug) && this.IsOwnerOnlyRole(r)));
+    }
+
+    /// <summary>Returns whether an account holding <paramref name="slugs"/> can be changed by the caller.</summary>
+    public bool CanActOn(IReadOnlyList<string> slugs)
+    {
+        ArgumentNullException.ThrowIfNull(slugs);
+        return this.Priority is null
+            || (this.Outranks(this.HighestPriority(slugs) ?? 0)
+                && this.HoldsAll(slugs.SelectMany(s => RoleCompiler.Closure(s, _roles))));
+    }
+
+    // Whether the caller holds what the entry stands for, whoever may grant it.
+    private bool Holds(string entry)
     {
         if (this.IsStandingOwner)
         {
@@ -63,24 +99,8 @@ public sealed class RoleAuthority
         return nodes.Count == 0 ? _can(entry) : nodes.TrueForAll(n => _can(n));
     }
 
-    /// <summary>Returns whether the caller holds everything <paramref name="role"/> and its parents grant.</summary>
-    public bool CanGrantRole(OrganizationRoleDefinitionWire role)
-    {
-        ArgumentNullException.ThrowIfNull(role);
-        return this.HoldsAll(RoleCompiler.Closure(role.Slug, _roles));
-    }
-
-    /// <summary>Returns whether an account holding <paramref name="slugs"/> can be changed by the caller.</summary>
-    public bool CanActOn(IReadOnlyList<string> slugs)
-    {
-        ArgumentNullException.ThrowIfNull(slugs);
-        return this.Priority is null
-            || (this.Outranks(this.HighestPriority(slugs) ?? 0)
-                && this.HoldsAll(slugs.SelectMany(s => RoleCompiler.Closure(s, _roles))));
-    }
-
     private bool HoldsAll(IEnumerable<OrganizationRoleDefinitionWire> parts)
-        => parts.All(r => r.Permissions.All(this.CanGrant));
+        => parts.All(r => r.Permissions.All(this.Holds));
 
     // The server ranks a member by the assigned roles themselves, not by what those inherit.
     private short? HighestPriority(IReadOnlyList<string> slugs)

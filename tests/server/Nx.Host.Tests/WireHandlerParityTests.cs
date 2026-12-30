@@ -168,6 +168,11 @@ public sealed class WireHandlerParityTests
         ["OmnichannelFriendRequestHandlers.HandleSendChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleUndoChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleGetChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
+        ["StaffRecordHandlers.HandleListStaffRecordsAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
+        ["StaffRecordHandlers.HandleFindStaffRecordsByAccountAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
+        ["StaffRecordHandlers.HandleGetStaffRecordAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
+        ["StaffRecordHandlers.HandleRevealStaffValueAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read and staff.record.reveal.",
+        ["StaffRecordHandlers.HandleGetStaffRetentionAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
     };
 
     [Fact]

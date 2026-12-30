@@ -85,6 +85,21 @@ The server keeps, beside a contact's name and phone, what a member records about
 - **Export** (`compliance.export` with `omnichannel.conversation.assign`): the customers of the search and filters set, at most 10,000, saved by the browser as a CSV file with **full phone numbers**, name, channels, step, tags, person in charge, times bought, last purchase, last message and date added; no amount. The confirmation says the file holds personal data. Before the first number leaves the server an audit entry records who, when, how many and which kinds of filter, never a name, a number or the search text. The server keeps no copy. The saved file is in the member's hands and outside Nx's access control, erasure and retention.
 - Neither file, nor a line or a row of one, is written to browser storage or a log; leaving the page, locking, signing out or losing the right drops it and stops the work.
 
+## Staff records
+
+A record about an employee that the organization keeps beside the account, or without one: personal details, emergency contact, identity paper, work, pay and insurance, leaving, contracts, pay history, training, discipline, accidents, occupational disease, and days off and overtime by year. It holds what the labour management book of Article 3(2) of Decree 145/2020 asks for; the organization is the controller.
+
+- **Access:** three permission nodes, `staff.record.read`, `.manage` and `.reveal`, that no system role but Owner has and only an owner can grant. Deleting a record and setting the retention term also take an administrator's rank.
+- **Protected values:** the ID or passport number, tax code, bank account number and every salary are encrypted with `NX_STAFF_RECORD_KEY` and shown one at a time, each opening written to the audit log first. The proof of an opening goes when the audit log's retention removes it. The key lies on the same server as the data: it protects a database dump, not a host that has been taken over.
+- **Sensitive data:** accidents and occupational disease are health data.
+- **Logs and audit:** ids, field names and dates only; no name, number or text.
+- **Retention:** a term in months after leaving, per organization, not set by default. Nx proposes no number and deletes nothing by itself; a person deletes a record once the term is over, or one made by mistake. A legal hold stops deletion and the emptying of values. A record deleted here comes back with an older backup.
+- **Erasure:** erasing the account cuts the link and keeps the record, so an erased account may leave an employment record behind, which without a term stays without limit. Once a leaving date is set, phone and emergency contact are emptied at erasure. Tax code and bank account number stay, encrypted.
+- **Export:** the member's export holds nothing of the record; its manifest says one may exist and the employer shows it on request.
+- **Passwords:** an administrator who set an account's first password can still know it when the owner grants that account these nodes. Grant them only to an account whose holder has set their own password.
+
+For counsel to confirm: whether the tax code and bank account number of a former employee may be kept after their account is erased, and how long the legal minimum of a record must be kept.
+
 ## Export of one customer's data
 
 A member with `compliance.export` asks for it from the customer's details in the app and, like a member export, downloads it on the portal's data-requests page (the requester only). It is refused for an erased contact and allowed under a legal hold. A contact merged into another is exported as that one, with everything merged into it.

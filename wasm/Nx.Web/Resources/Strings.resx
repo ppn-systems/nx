@@ -259,7 +259,7 @@
   <data name="Roles_Error_Name" xml:space="preserve"><value>Hãy nhập mã và tên vai trò.</value></data>
   <data name="Roles_Error_SystemName" xml:space="preserve"><value>Tên này trùng với tên một vai trò hệ thống. Hãy đặt tên khác.</value></data>
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>Mã vai trò này đã được dùng.</value></data>
-  <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có.</value></data>
+  <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có. Quyền hồ sơ nhân viên chỉ chủ sở hữu cấp hoặc thay đổi được.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>Không xóa được vì còn vai trò khác kế thừa vai trò này.</value></data>
   <data name="Roles_Error_Limit" xml:space="preserve"><value>Tổ chức đã có đủ số vai trò tự tạo cho phép. Hãy xóa bớt trước khi thêm mới.</value></data>
   <data name="Roles_Warn_NoApp" xml:space="preserve"><value>Vai trò này không có quyền sử dụng ứng dụng: người chỉ giữ vai trò này sẽ không chat được.</value></data>
@@ -1682,4 +1682,31 @@
   <data name="Crm_Error_NewCustomer" xml:space="preserve"><value>Hãy xem lại số điện thoại, email và ngày sinh</value></data>
   <data name="Toast_CustomerAdded" xml:space="preserve"><value>Đã thêm khách</value></data>
   <data name="Toast_CustomerSaved" xml:space="preserve"><value>Đã lưu thông tin khách</value></data>
+  <data name="Perm_Name_staff_record_read" xml:space="preserve"><value>Xem hồ sơ nhân viên</value></data>
+  <data name="Perm_Text_staff_record_read" xml:space="preserve"><value>Xem hồ sơ nhân viên, trừ số giấy tờ, mã số thuế, số tài khoản và lương.</value></data>
+  <data name="Perm_Risk_staff_record_read" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Hồ sơ chứa dữ liệu cá nhân và sức khỏe; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
+  <data name="Perm_Name_staff_record_manage" xml:space="preserve"><value>Sửa hồ sơ nhân viên</value></data>
+  <data name="Perm_Text_staff_record_manage" xml:space="preserve"><value>Tạo, sửa và xóa hồ sơ nhân viên. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
+  <data name="Perm_Risk_staff_record_manage" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Người này thay đổi được hồ sơ của mọi người; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
+  <data name="Perm_Name_staff_record_reveal" xml:space="preserve"><value>Mở giá trị được bảo vệ</value></data>
+  <data name="Perm_Text_staff_record_reveal" xml:space="preserve"><value>Xem số CCCD hoặc hộ chiếu, mã số thuế, số tài khoản và lương, mỗi lần mở đều ghi nhật ký. Chỉ có tác dụng cùng quyền xem hồ sơ.</value></data>
+  <data name="Perm_Risk_staff_record_reveal" xml:space="preserve"><value>Chỉ chủ sở hữu cấp được. Người này đọc được lương và số giấy tờ; chỉ cấp cho tài khoản mà người giữ đã tự đặt mật khẩu.</value></data>
+  <data name="Audit_Name_82" xml:space="preserve"><value>Tạo hồ sơ nhân viên</value></data>
+  <data name="Audit_Sentence_82" xml:space="preserve"><value>đã tạo một hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_83" xml:space="preserve"><value>Sửa hồ sơ nhân viên</value></data>
+  <data name="Audit_Sentence_83" xml:space="preserve"><value>đã sửa một hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_84" xml:space="preserve"><value>Mở giá trị được bảo vệ</value></data>
+  <data name="Audit_Sentence_84" xml:space="preserve"><value>đã mở một giá trị được bảo vệ trong hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_85" xml:space="preserve"><value>Xóa hồ sơ nhân viên</value></data>
+  <data name="Audit_Sentence_85" xml:space="preserve"><value>đã xóa một hồ sơ nhân viên</value></data>
+  <data name="Audit_Name_86" xml:space="preserve"><value>Đổi thời hạn lưu hồ sơ</value></data>
+  <data name="Audit_Sentence_86" xml:space="preserve"><value>đã đổi thời hạn lưu hồ sơ nhân viên</value></data>
+  <data name="Roles_Blocked_OwnerOnly" xml:space="preserve"><value>Chỉ chủ sở hữu cấp hoặc thay đổi được quyền này.</value></data>
+  <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>Vai trò này có quyền hồ sơ nhân viên nên chỉ chủ sở hữu cấp hoặc thay đổi được.</value></data>
+  <data name="Bulk_Skip_OwnerOnly" xml:space="preserve"><value>Vai trò của tài khoản này chỉ chủ sở hữu cấp hoặc thay đổi được</value></data>
+  <data name="Audit_Detail_row" xml:space="preserve"><value>Loại mục</value></data>
+  <data name="Audit_Detail_change" xml:space="preserve"><value>Thay đổi</value></data>
+  <data name="Audit_Detail_value" xml:space="preserve"><value>Giá trị đã mở</value></data>
+  <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Ngày nghỉ việc</value></data>
+  <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Thời hạn lưu (tháng)</value></data>
 </root>
