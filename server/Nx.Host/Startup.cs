@@ -214,13 +214,7 @@ internal static class Startup
             .WithPath(normalizedPath)
             .Bind();
 
-#pragma warning disable NALIX040 // Default BufferPoolManager is used until custom pool tuning is needed.
-#pragma warning disable NALIX041 // ConnectionHub is passed via UseConnectionHub(connectionHub) above.
-#pragma warning disable NALIX044 // Nx uses WebSocket-only transport; TCP listener is intentionally omitted.
         return builder.Build();
-#pragma warning restore NALIX044
-#pragma warning restore NALIX041
-#pragma warning restore NALIX040
     }
 
     internal static string GetServerPublicKeyHex()

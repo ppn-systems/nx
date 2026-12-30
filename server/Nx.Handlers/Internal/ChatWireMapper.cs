@@ -79,6 +79,12 @@ internal static class ChatWireMapper
     public static LabelId[] ToLabelIds(Guid[]? ids)
         => ToTypedIds(ids, static g => new LabelId(g));
 
+    public static MessageId[] ToMessageIds(Guid[]? ids)
+        => ToTypedIds(ids, static g => new MessageId(g));
+
+    /// <summary>Copies ids that the reply or the packet they come from does not own.</summary>
+    public static Guid[] CopyIds(IReadOnlyList<Guid> ids) => [.. ids];
+
     private static TId[] ToTypedIds<TId>(Guid[]? ids, Func<Guid, TId> factory)
     {
         if (ids is null || ids.Length == 0)
@@ -261,6 +267,26 @@ internal static class ChatWireMapper
             ViewerMask = poll.HasViewerMask ? poll.ViewerMask : 0,
             HasViewerMask = poll.HasViewerMask,
         };
+    }
+
+    public static MessageWire[] ToWireMessageList(MessageRecord? record)
+        => record is null ? [] : [ToWireMessage(record)];
+
+    public static PollWire[] ToWirePollList(PollRecord? poll)
+        => poll is null ? [] : [ToWirePoll(poll)];
+
+    /// <summary>Splits polls into the parallel arrays of a reply.</summary>
+    public static (Guid[] MessageIds, PollWire[] Polls) ToWirePollAnswers(IReadOnlyList<(MessageId MessageId, PollRecord Poll)> answers)
+    {
+        Guid[] messageIds = new Guid[answers.Count];
+        PollWire[] polls = new PollWire[answers.Count];
+        for (int i = 0; i < answers.Count; i++)
+        {
+            messageIds[i] = answers[i].MessageId.Value;
+            polls[i] = ToWirePoll(answers[i].Poll);
+        }
+
+        return (messageIds, polls);
     }
 
     private static ReactionWire[] ToWireReactions(IReadOnlyList<MessageReactionSummary> reactions)

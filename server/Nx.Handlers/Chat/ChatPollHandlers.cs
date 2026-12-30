@@ -56,7 +56,7 @@ public sealed class ChatPollHandlers
             static (reply, result) =>
             {
                 reply.Status = result.Status;
-                reply.Messages = result.Message is { } message ? [ChatWireMapper.ToWireMessage(message)] : [];
+                reply.Messages = ChatWireMapper.ToWireMessageList(result.Message);
             },
             static (reply, _) =>
             {
@@ -87,7 +87,7 @@ public sealed class ChatPollHandlers
             static (reply, result) =>
             {
                 reply.Status = result.Status;
-                reply.Polls = result.Poll is { } poll ? [ChatWireMapper.ToWirePoll(poll)] : [];
+                reply.Polls = ChatWireMapper.ToWirePollList(result.Poll);
             },
             static (reply, _) =>
             {
@@ -128,12 +128,7 @@ public sealed class ChatPollHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         RoomId roomId = new(context.Packet.RoomId);
-        Guid[] ids = context.Packet.MessageIds;
-        MessageId[] messageIds = new MessageId[ids.Length];
-        for (int i = 0; i < ids.Length; i++)
-        {
-            messageIds[i] = new MessageId(ids[i]);
-        }
+        MessageId[] messageIds = ChatWireMapper.ToMessageIds(context.Packet.MessageIds);
 
         return PacketReplies.ExecuteAuthenticatedReplyAsync<GetPolls, GetPollsReply, (IRoomPollService Polls, RoomId RoomId, MessageId[] MessageIds), PollListResult>(
             context,
@@ -142,14 +137,7 @@ public sealed class ChatPollHandlers
             static (rc, state, ct) => state.Polls.GetPollsAsync(rc, state.RoomId, state.MessageIds, ct),
             static (reply, result) =>
             {
-                Guid[] answered = new Guid[result.Polls.Count];
-                PollWire[] polls = new PollWire[result.Polls.Count];
-                for (int i = 0; i < answered.Length; i++)
-                {
-                    answered[i] = result.Polls[i].MessageId.Value;
-                    polls[i] = ChatWireMapper.ToWirePoll(result.Polls[i].Poll);
-                }
-
+                (Guid[] answered, PollWire[] polls) = ChatWireMapper.ToWirePollAnswers(result.Polls);
                 reply.Status = result.Status;
                 reply.MessageIds = answered;
                 reply.Polls = polls;
