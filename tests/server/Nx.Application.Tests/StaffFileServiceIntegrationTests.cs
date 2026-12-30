@@ -525,6 +525,12 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         _ = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}', leaving_date = {(left ? "current_date" : "NULL")} WHERE id = '{record}'").ConfigureAwait(true);
 
+        // Another organization's leaver with a CV, who is not being erased.
+        Organization other = await this.SeedAsync().ConfigureAwait(true);
+        Guid foreign = await this.RecordAsync(other).ConfigureAwait(true);
+        Guid kept = await this.AddAsync(other, foreign, StaffFileKind.Cv).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE staff_record SET member_id = '{other.Member}', leaving_date = current_date WHERE id = '{foreign}'").ConfigureAwait(true);
+
         await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE staff_record SET leaving_date = current_date WHERE id = '{record}'").ConfigureAwait(true);
@@ -532,8 +538,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         // Erasing who uploaded takes nothing.
         await this.EraseAsync(organization, organization.Actor, record).ConfigureAwait(true);
 
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file f JOIN storage_object o ON o.id = f.object_id WHERE f.id = '{kept}' AND o.status = 2").ConfigureAwait(true));
         long gone = left ? 2 : 0;
-        Assert.Equal(3 - gone, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(3 - gone, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file WHERE record_id = '{record}'").ConfigureAwait(true));
         Assert.Equal(gone, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
         Assert.Equal(gone, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = 94 AND actor_member_id = '{organization.Actor}' AND target_member_id IS NULL AND target_id = '{record}'").ConfigureAwait(true));
         StaffFileListOutcome list = await this.Service().ListAsync(this.Caller(organization, "owner"), record).ConfigureAwait(true);
