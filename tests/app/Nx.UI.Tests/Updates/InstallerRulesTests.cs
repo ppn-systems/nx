@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -90,6 +91,64 @@ public sealed class InstallerRulesTests
         string self = from == "installed" ? at.InstallerPath : from == "setup" ? at.SetupInstallerPath : Path.Combine("downloads", "setup.exe");
 
         Assert.Equal(expected, StartupRoute.Decide(InstallCommand.Parse(line.Split(' ')), at, self, elevated));
+    }
+
+    // The window of an uninstaller leaves either setup folder, so that nothing of it keeps the folder.
+    [Fact]
+    public void Route_RelocatesAnUninstallerFromTheOtherSetupFolderToo()
+    {
+        InstallLocations at = new(s_brand, "pf", "lad", "pf86");
+
+        Assert.Equal(StartupKind.Relocate, StartupRoute.Decide(new InstallCommand(InstallOperation.Uninstall), at, at.OtherSetupInstallerPath, elevated: false));
+        Assert.Null(new InstallLocations(s_brand, "pf", "lad").OtherSetupDirectory);
+    }
+
+    [Theory]
+    [InlineData(6, 3, 9600, true)]
+    [InlineData(10, 0, 10240, true)]
+    [InlineData(10, 0, 10586, true)]
+    [InlineData(10, 0, 14392, true)]
+    [InlineData(10, 0, 14393, false)]
+    [InlineData(10, 0, 17763, false)]
+    [InlineData(10, 0, 22631, false)]
+    public void Floor_RefusesEveryInstallBelowBuild14393AndNeverAnUninstall(int major, int minor, int build, bool refused)
+    {
+        Version windows = new(major, minor, build);
+
+        Assert.Equal(refused, WindowsFloor.Refuses(InstallOperation.Install, windows));
+        Assert.Equal(refused, WindowsFloor.Refuses(InstallOperation.ApplyStaged, windows));
+        Assert.False(WindowsFloor.Refuses(InstallOperation.Uninstall, windows));
+    }
+
+    [Theory]
+    [InlineData(true, "Máy này dùng Windows quá cũ nên không cài được Acme. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.")]
+    [InlineData(false, "This computer's Windows is too old for Acme. Windows 10 version 1607 or later is needed. Update Windows or use another computer.")]
+    public void Floor_IsSaidInTheWordsDecided(bool vietnamese, string expected) =>
+        Assert.Equal(expected, new SetupStrings(vietnamese, "Acme").TooOld());
+
+    [Theory]
+    [InlineData(InstallOperation.ApplyStaged, "tell,wait 7,start")]
+    [InlineData(InstallOperation.Install, "tell")]
+    public async Task RefusedSetup_SaysWhy_AndAnUpdateStartsTheAppAgain(InstallOperation operation, string steps)
+    {
+        List<string> done = [];
+
+        int result = await WindowStartup.TellAndStartAgainAsync(
+            new InstallCommand(operation) { WaitPid = 7 },
+            "too old",
+            _ => done.Add("tell"),
+            pid =>
+            {
+                done.Add($"wait {pid}");
+                return Task.CompletedTask;
+            },
+            () =>
+            {
+                done.Add("start");
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+
+        Assert.Equal((1, steps), (result, string.Join(',', done)));
     }
 
     // Fixed here and in scripts/build-windows-msi.ps1: another value would leave earlier installations behind.
@@ -346,6 +405,46 @@ public sealed class InstallerRulesTests
         Assert.Equal(["0.0.7", "0.0.6"], offered.Select(static r => r.Version));
         Assert.Contains("per_page=100", handler.Asked, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void GitHubReleases_GiveAThirtyTwoBitInstallerTheX86ArchiveAndNoOther()
+    {
+        string digest = "sha256:" + new string('a', 64);
+        GitHubReleaseItem Item(string tag, params string[] targets) => new()
+        {
+            TagName = tag,
+            Assets = [.. targets.Select(t => new GitHubReleaseAsset
+            {
+                Name = $"{s_brand.AssemblyName}-{tag}-windows-{t}.zip",
+                BrowserDownloadUrl = $"https://github.com/a/{tag}/{t}",
+                Size = 10,
+                Digest = digest,
+            })],
+        };
+        string json = JsonSerializer.Serialize(new[] { Item("v2.0.0", "x64", "arm64"), Item("v1.0.0", "x64", "x86") });
+
+        IReadOnlyList<ReleasePackage> offered = GitHubReleasesApiCatalog.ParseAvailableReleases(json, s_brand.AssemblyName, Architecture.X86);
+
+        ReleasePackage only = Assert.Single(offered);
+        Assert.Equal(("1.0.0", "https://github.com/a/v1.0.0/x86"), (only.Version, only.Artifact.Url));
+        Assert.Empty(GitHubReleasesApiCatalog.ParseAvailableReleases(
+            JsonSerializer.Serialize(new[] { Item("v2.0.0", "x64", "arm64") }), s_brand.AssemblyName, Architecture.X86));
+    }
+
+    // Each edition sees its own entry in its own view and the other edition's in the other one.
+    [Theory]
+    [InlineData(InstallOperation.Install, true, false, true, true)]
+    [InlineData(InstallOperation.ApplyStaged, true, false, true, true)]
+    [InlineData(InstallOperation.Uninstall, true, false, true, false)]
+    [InlineData(InstallOperation.Install, true, false, false, false)]
+    [InlineData(InstallOperation.Install, true, true, false, false)]
+    [InlineData(InstallOperation.Install, true, true, true, false)]
+    // A 32-bit Windows has one view: its own entry is found in both.
+    [InlineData(InstallOperation.Install, false, true, true, false)]
+    [InlineData(InstallOperation.ApplyStaged, false, true, true, false)]
+    [InlineData(InstallOperation.Install, false, false, true, false)]
+    public void Editions_NeverStandBesideEachOther(InstallOperation operation, bool windows64, bool own, bool other, bool refused) =>
+        Assert.Equal(refused, EditionRule.Refuses(operation, windows64, own, other));
 
     [Fact]
     public async Task Catalogs_WithNothingPublished_SayThatThereIsNoPackage()

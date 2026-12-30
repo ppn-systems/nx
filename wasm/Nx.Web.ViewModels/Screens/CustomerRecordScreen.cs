@@ -49,7 +49,8 @@ public sealed class CustomerRecordScreen : IDisposable
     private readonly ClientSubscription<IFollowUpSocketClient> _followUpPush;
     private readonly ClientSubscription<IChannelContactSocketClient> _contactPush;
     private List<DealSnapshot> _deals = [];
-    private IReadOnlyList<DealStageSnapshot> _stages = [];
+    private readonly ITimer _gather;
+    private bool _gathering;
     private IReadOnlyList<TagSnapshot> _tags = [];
     private IReadOnlyList<Guid> _tagIds = [];
     private IReadOnlyList<FollowUpSnapshot> _finished = [];
@@ -63,16 +64,19 @@ public sealed class CustomerRecordScreen : IDisposable
     public CustomerRecordScreen(
         Func<CrmClients?> clients,
         CrmNames names,
+        CrmPipelines pipelines,
         Func<string, bool> can,
         TimeProvider time,
         Func<Guid, Guid>? knownConversation = null)
     {
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _clients = clients;
         this.Names = names;
+        this.Pipelines = pipelines;
         _can = can;
         _time = time;
         _knownConversation = knownConversation;
@@ -80,6 +84,7 @@ public sealed class CustomerRecordScreen : IDisposable
         _stagePush = new(client => client.SubscribeDealStagesChanged(this.OnStagesChanged));
         _followUpPush = new(client => client.SubscribeFollowUpChanged(this.OnFollowUpChanged));
         _contactPush = new(client => client.SubscribeChannelContactChanged(this.OnContactChanged));
+        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Raised after a change that did not come from a call of the page.</summary>
@@ -87,6 +92,9 @@ public sealed class CustomerRecordScreen : IDisposable
 
     /// <summary>Gets the names of the members in charge.</summary>
     public CrmNames Names { get; }
+
+    /// <summary>Gets the pipelines and their steps.</summary>
+    public CrmPipelines Pipelines { get; }
 
     /// <summary>Gets the customer shown.</summary>
     public Guid ContactId { get; private set; }
@@ -138,9 +146,32 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Gets the open task, or null.</summary>
     public FollowUpSnapshot? OpenTask { get; private set; }
 
-    /// <summary>Gets the steps the open deal can stand on: those in use, and its own when that is archived.</summary>
+    /// <summary>Gets the pipeline the open deal is in, or null.</summary>
+    public DealPipelineSnapshot? DealPipeline => this.Deal is { } deal ? this.Pipelines.OfStage(deal.StageId) : null;
+
+    /// <summary>
+    /// Gets the steps the open deal can stand on: those in use of its pipeline, and its own when that is archived.
+    /// </summary>
     public IReadOnlyList<DealStageSnapshot> Steps
-        => [.. _stages.Where(s => !s.IsArchived || s.StageId == this.Deal?.StageId).OrderBy(static s => s.SortOrder)];
+        => this.DealPipeline is { } pipeline
+            ? [.. pipeline.Stages.Where(s => !s.IsArchived || s.StageId == this.Deal?.StageId).OrderBy(static s => s.SortOrder)]
+            : [];
+
+    /// <summary>Gets the pipelines a new deal can be started in.</summary>
+    public IReadOnlyList<DealPipelineSnapshot> StartChoices
+        => [.. this.Pipelines.Active.Where(static p => p.CanUse)];
+
+    /// <summary>Gets the pipeline chosen for a new deal while it is being asked for; null while not asked.</summary>
+    public Guid? Starting { get; private set; }
+
+    /// <summary>Gets the move to another pipeline being asked for, or null.</summary>
+    public CrmMoveDraft? Moving { get; private set; }
+
+    /// <summary>Gets the localization key of why the move dialog or the start dialog was refused, or null.</summary>
+    public string? DialogErrorKey { get; private set; }
+
+    /// <summary>Gets a value indicating whether the deal can move to another pipeline.</summary>
+    public bool CanMoveAway => this.CanHandle && this.Deal is { } deal && this.Pipelines.Targets(deal.StageId).Count > 0;
 
     /// <summary>Gets a value indicating whether a write is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
@@ -174,7 +205,7 @@ public sealed class CustomerRecordScreen : IDisposable
     public CrmTaskDraft? TaskDraft { get; private set; }
 
     /// <summary>Returns the name of a step, or a dash.</summary>
-    public string StepName(Guid stageId) => _stages.FirstOrDefault(s => s.StageId == stageId)?.Name ?? "—";
+    public string StepName(Guid stageId) => this.Pipelines.Stage(stageId)?.Name ?? "—";
 
     /// <summary>Shows the whole phone number.</summary>
     public void ShowPhone() => this.IsPhoneShown = true;
@@ -221,14 +252,76 @@ public sealed class CustomerRecordScreen : IDisposable
     public Task ReloadAsync(CancellationToken ct = default)
         => this.ContactId == Guid.Empty ? Task.CompletedTask : this.LoadAsync(this.ContactId, ct);
 
-    /// <summary>Starts a deal at the first step.</summary>
-    public Task<bool> OpenDealAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Starts a deal at the first step. With several pipelines to use it only asks which one, offering
+    /// <paramref name="lastSeen"/> first when that is usable and the default otherwise.
+    /// </summary>
+    public Task<bool> OpenDealAsync(Guid lastSeen = default, CancellationToken ct = default)
     {
-        Guid contact = this.ContactId;
-        Guid conversation = _conversationId;
-        return this.Deal is not null || conversation == Guid.Empty
-            ? Task.FromResult(false)
-            : this.WriteDealAsync(client => client.OpenDealAsync(contact, conversation, ct: ct), ct);
+        if (this.Deal is not null || _conversationId == Guid.Empty)
+        {
+            return Task.FromResult(false);
+        }
+
+        IReadOnlyList<DealPipelineSnapshot> usable = this.StartChoices;
+        if (usable.Count > 1)
+        {
+            this.Starting = (usable.FirstOrDefault(p => p.PipelineId == lastSeen)
+                ?? usable.FirstOrDefault(static p => p.IsDefault) ?? usable[0]).PipelineId;
+            this.DialogErrorKey = null;
+            return Task.FromResult(false);
+        }
+
+        return this.OpenInAsync(usable.Count == 1 && this.Pipelines.Several ? usable[0].PipelineId : Guid.Empty, ct);
+    }
+
+    /// <summary>Takes the pipeline chosen in the dialog.</summary>
+    public void ChooseStart(Guid pipelineId) => this.Starting = pipelineId;
+
+    /// <summary>Starts the deal in the chosen pipeline.</summary>
+    public Task<bool> ConfirmStartAsync(CancellationToken ct = default)
+        => this.Starting is { } chosen && this.StartChoices.Any(p => p.PipelineId == chosen)
+            ? this.OpenInAsync(chosen, ct)
+            : Task.FromResult(false);
+
+    /// <summary>Asks for the pipeline and step the deal is to move to.</summary>
+    public void AskMoveAway()
+    {
+        if (this.CanMoveAway && this.Deal is { } deal)
+        {
+            this.Moving = new CrmMoveDraft(this.Name, deal);
+            this.DialogErrorKey = null;
+        }
+    }
+
+    /// <summary>Closes the move dialog or the start dialog; nothing is sent.</summary>
+    public void CancelDialog()
+    {
+        this.Moving = null;
+        this.Starting = null;
+        this.DialogErrorKey = null;
+    }
+
+    /// <summary>Moves the deal to the chosen pipeline.</summary>
+    public async Task<bool> ConfirmMoveAsync(CancellationToken ct = default)
+    {
+        if (this.Moving is not { } draft || this.Pipelines.Choice(draft) is not { } chosen)
+        {
+            return false;
+        }
+
+        DealSnapshot deal = draft.Deal;
+        bool moved = await this.WriteDealAsync(
+            client => client.MoveDealStageAsync(deal.DealId, deal.Version, chosen.Stage.StageId, ct),
+            ct,
+            CrmText.TargetRefusalKey,
+            k => this.DialogErrorKey = k).ConfigureAwait(false);
+        if (moved)
+        {
+            this.CancelDialog();
+        }
+
+        return moved;
     }
 
     /// <summary>Moves the open deal to another step.</summary>
@@ -479,7 +572,8 @@ public sealed class CustomerRecordScreen : IDisposable
         _edited = null;
         _conversationId = Guid.Empty;
         _deals = [];
-        _stages = [];
+        this.Pipelines.Clear();
+        this.CancelDialog();
         _tags = [];
         _tagIds = [];
         _finished = [];
@@ -490,6 +584,7 @@ public sealed class CustomerRecordScreen : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _gather.Dispose();
         _dealPush.Dispose();
         _stagePush.Dispose();
         _followUpPush.Dispose();
@@ -516,8 +611,8 @@ public sealed class CustomerRecordScreen : IDisposable
 
         ContactDealsOutcome deals = await clients.Deals.GetContactDealsAsync(contactId, ct).ConfigureAwait(false);
         GetFollowUpsOutcome tasks = await clients.FollowUps.GetFollowUpsAsync(contactId, ct).ConfigureAwait(false);
-        ListDealStagesOutcome stages = await clients.Deals.ListDealStagesAsync(true, ct).ConfigureAwait(false);
-        OpStatus refused = deals.Status != OpStatus.Ok ? deals.Status : tasks.Status != OpStatus.Ok ? tasks.Status : stages.Status;
+        ListDealPipelinesOutcome pipelines = await clients.Deals.ListDealPipelinesAsync(true, ct).ConfigureAwait(false);
+        OpStatus refused = deals.Status != OpStatus.Ok ? deals.Status : tasks.Status != OpStatus.Ok ? tasks.Status : pipelines.Status;
         if (refused != OpStatus.Ok)
         {
             if (_sequence.IsCurrent(ticket))
@@ -563,8 +658,10 @@ public sealed class CustomerRecordScreen : IDisposable
             }
         }
 
+        IEnumerable<Guid> people = tasks.Open is { } open ? assignees.Append(open.MemberId) : assignees;
         await this.Names.ReadAsync(
-            tasks.Open is { } open ? assignees.Append(open.MemberId) : assignees, ct).ConfigureAwait(false);
+            people.Concat(pipelines.Pipelines.Select(static p => p.OwnerMemberId).Where(id => id != this.Pipelines.Me)), ct)
+            .ConfigureAwait(false);
         if (!_sequence.IsCurrent(ticket))
         {
             return;
@@ -575,7 +672,8 @@ public sealed class CustomerRecordScreen : IDisposable
         _deals = [.. deals.Deals];
         _finished = tasks.Finished;
         this.OpenTask = tasks.Open;
-        _stages = stages.Stages;
+        this.Pipelines.Apply(pipelines.Pipelines);
+        this.KeepStartUsable();
         _conversationId = conversation;
         this.Channel = channel;
         this.AssigneeMemberIds = assignees;
@@ -606,6 +704,24 @@ public sealed class CustomerRecordScreen : IDisposable
         return Guid.Empty;
     }
 
+    // The pipeline chosen in the start dialog can leave use while the dialog is open: it says so and stands on another,
+    // and with none left it closes and the page says so.
+    private void KeepStartUsable()
+    {
+        IReadOnlyList<DealPipelineSnapshot> usable = this.StartChoices;
+        if (this.Starting is not { } chosen || usable.Any(p => p.PipelineId == chosen))
+        {
+            return;
+        }
+
+        this.Starting = usable.Count == 0 ? null : (usable.FirstOrDefault(static p => p.IsDefault) ?? usable[0]).PipelineId;
+        this.DialogErrorKey = usable.Count == 0 ? null : CrmText.TargetError;
+        if (usable.Count == 0)
+        {
+            this.ActionErrorKey = CrmText.TargetError;
+        }
+    }
+
     private bool Closing(bool written)
     {
         if (written)
@@ -617,8 +733,44 @@ public sealed class CustomerRecordScreen : IDisposable
         return written;
     }
 
-    private async Task<bool> WriteDealAsync(Func<IDealSocketClient, Task<DealWriteOutcome>> send, CancellationToken ct)
+    private async Task<bool> OpenInAsync(Guid pipelineId, CancellationToken ct)
     {
+        Guid contact = this.ContactId;
+        Guid conversation = _conversationId;
+        bool asked = this.Starting is not null;
+        bool opened = await this.WriteDealAsync(
+            client => client.OpenDealAsync(contact, conversation, pipelineId, ct),
+            ct,
+            CrmText.TargetRefusalKey,
+            asked ? k => this.DialogErrorKey = k : null).ConfigureAwait(false);
+        if (opened)
+        {
+            this.CancelDialog();
+        }
+
+        return opened;
+    }
+
+    private async Task<bool> WriteDealAsync(
+        Func<IDealSocketClient, Task<DealWriteOutcome>> send,
+        CancellationToken ct,
+        Func<OpStatus, string>? refusal = null,
+        Action<string?>? error = null)
+    {
+        string? last = null;
+        void report(string? k)
+        {
+            last = k;
+            if (error is null)
+            {
+                this.ActionErrorKey = k;
+            }
+            else
+            {
+                error(k);
+            }
+        }
+
         CrmClients? clients = _clients();
         if (!this.CanHandle || clients is null || this.IsBusy)
         {
@@ -634,9 +786,9 @@ public sealed class CustomerRecordScreen : IDisposable
                 answered = outcome.Deal;
                 return outcome.Status;
             },
-            k => this.ActionErrorKey = k,
+            report,
             ct,
-            CrmText.RefusalKey,
+            refusal ?? CrmText.RefusalKey,
             this.RaiseChanged).ConfigureAwait(false);
         if (generation != _generation)
         {
@@ -648,8 +800,19 @@ public sealed class CustomerRecordScreen : IDisposable
             this.Apply(answered);
         }
 
+        if (answered is not null && this.Pipelines.IsNewStage(answered.StageId))
+        {
+            this.Gathered();
+        }
+
+        // A target that was archived or taken away: the pipelines are read again.
+        if (!written && last == CrmText.TargetError)
+        {
+            await this.ReloadAsync(ct).ConfigureAwait(false);
+        }
+
         // A refused write was made from something that is no longer so.
-        if (!written && this.ActionErrorKey == "Crm_Error_Stale")
+        if (!written && last == "Crm_Error_Stale")
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
             if (this.Deal is null)
@@ -660,6 +823,19 @@ public sealed class CustomerRecordScreen : IDisposable
             else if (_edited is not null)
             {
                 _edited = this.Deal;
+            }
+
+            if (this.Moving is { } moving)
+            {
+                if (this.Deal is { } present)
+                {
+                    moving.Deal = present;
+                }
+                else
+                {
+                    this.ActionErrorKey = last;
+                    this.CancelDialog();
+                }
             }
         }
 
@@ -728,6 +904,10 @@ public sealed class CustomerRecordScreen : IDisposable
             _pushes++;
             this.Apply(deal);
             this.RaiseChanged();
+            if (this.Pipelines.IsNewStage(deal.StageId))
+            {
+                this.Gathered();
+            }
         }
     }
 
@@ -748,15 +928,29 @@ public sealed class CustomerRecordScreen : IDisposable
         }
     }
 
-    // Archiving a step moves its open deals, with no push for each: they are read again.
+    // The event is only a signal. Archiving moves open deals with no push for each, so the record is read again.
     private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)
     {
         _pushes++;
-        _stages = stages;
-        this.RaiseChanged();
-        if (this.Deal is { } deal && stages.Any(s => s.StageId == deal.StageId && s.IsArchived) && !this.IsLoading)
+        this.Gathered();
+    }
+
+    // One timer for a burst of changes; a read under way reads once more by itself.
+    private void Gathered()
+    {
+        if (!_gathering && !_disposed && !this.IsLoading)
         {
-            _ = this.ReadOnAsync();
+            _gathering = true;
+            _ = _gather.Change(CustomerListScreen.Gather, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private async Task FlushAsync()
+    {
+        _gathering = false;
+        if (!_disposed && this.ContactId != Guid.Empty)
+        {
+            await this.ReadOnAsync().ConfigureAwait(false);
         }
     }
 

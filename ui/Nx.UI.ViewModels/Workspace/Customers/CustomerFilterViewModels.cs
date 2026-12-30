@@ -54,4 +54,7 @@ public sealed partial class CustomerStepOptionViewModel : ObservableObject
 
     /// <summary>True for the chosen one.</summary>
     public bool IsSelected { get; }
+
+    /// <summary>The pipeline named above this step, when the steps of several are offered; empty otherwise.</summary>
+    public string GroupText { get; init; } = string.Empty;
 }

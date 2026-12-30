@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -75,6 +76,36 @@ internal static class IdentityComposition
         s_staffRecordKeyUnusable(logger, null);
         return null;
     }
+
+    private static readonly Action<ILogger, Exception?> s_storageEncryptionUnreadable = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2243, "StorageEncryptedAtRestUnreadable"),
+        "NX_STORAGE_ENCRYPTED_AT_REST is neither true, 1, false, 0 nor empty, and counts as no: staff files are not taken in.");
+
+    /// <summary>
+    /// Whether the operator stated that the object store encrypts what it keeps: <c>true</c> or <c>1</c>, whatever the case
+    /// and the surrounding spaces. Anything else is no; a word that is not a no either is warned about once, by name only.
+    /// </summary>
+    internal static bool ResolveStorageEncryptedAtRest(string? value, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        string word = value?.Trim() ?? string.Empty;
+        if (word.Equals("true", StringComparison.OrdinalIgnoreCase) || word == "1")
+        {
+            return true;
+        }
+
+        if (word.Length > 0 && word != "0" && !word.Equals("false", StringComparison.OrdinalIgnoreCase))
+        {
+            s_storageEncryptionUnreadable(logger, null);
+        }
+
+        return false;
+    }
+
+    /// <summary>Creates the staff file service over PostgreSQL and the storage service.</summary>
+    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStorageService storage, bool storeEncrypts)
+        => new StaffFileService(new PostgresStaffFileStore(dataSource), storage, storeEncrypts, TimeProvider.System);
 
     /// <summary>Creates the staff record service over PostgreSQL.</summary>
     internal static IStaffRecordService CreateStaffRecordService(

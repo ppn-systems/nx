@@ -108,7 +108,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | Audit log: `.audit-filters`, `.segmented--wrap`, `.btn[aria-pressed]`, `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | Quick ranges and ready questions, active filters that can be removed, a member search that ignores accents, one heading per day, a name that filters by its person, a state mark, labelled detail. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected says why in its cell | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
 | `BulkProgress`, `.progress-figure`, `.progress` | A run of many requests in a dialog: the big figure "done / all" over a native `<progress>` | `<BulkProgress Runner="…" />` |
-| `.board` > `.board__col` > `.crm-card` (`CustomerCard`), `.board-steps` | The customers in care, one column per step; `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
+| `.board` > `.board__col` > `.crm-card` (`CustomerCard`, `CustomerClosedCard`), `.board-steps` | The customers in care of one pipeline, one column per step, and last the two `.board__col--closed` columns of the deals won or lost in the last 30 days (`.board__period`); `js/board.js` lets Firefox start the drag. Below 700 px one column shows and `.board-steps` chooses it. A card also moves through its "…" menu, and a drop on a closing column opens a dialog before anything is sent | `<div class="board"><section class="board__col" data-stage="…">…</section></div>` |
 | `.book-bar`, `.book-filters`, `table.grid.book` (`CustomerBookView`), `.birthday` | The table of all customers: one search box and one filter button above it, sortable heads. On a narrow screen each row is a card and empty cells (`.cell-empty`) are left out. `.birthday` holds day, month and an optional year | `<table class="grid book"><tbody><tr><td data-label="…"><span>…</span></td></tr></tbody></table>` |
 | `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
@@ -135,12 +135,20 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 The top bar holds the brand, the areas and the account menu (name, own devices, language, theme, sign out). Areas group the pages and are
 defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
-administration page), CRM (customers, tasks, figures, steps), people (members, roles, groups), channels, organization (settings), oversight
+administration page), CRM (customers, tasks, figures, pipelines at `deal-stages`), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
 strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
 bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.
 
 Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area class (`.area--{key}`) and by page link `href`.
+
+## The CRM's pages
+
+The customers page shows a board or a list of one pipeline; with several, a chooser picks it and its id is in the
+address (`?pipeline=`), never its name. The list also offers every pipeline; the board always shows one, the default
+when the address names none. The tasks page never filters by pipeline. `deal-stages` lists the pipelines and the steps
+of the chosen one; what may be changed follows what the server says (`CanChange`). A record shows the pipeline and step
+of its deal and can move it to another pipeline. A change event of the pipelines is only a signal to read them again.
 
 ## Adding a page
 

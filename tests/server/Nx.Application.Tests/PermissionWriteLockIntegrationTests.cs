@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Xunit;
+using Nx.Server.TestDoubles;
 
 namespace Nx.Application.Tests;
 
@@ -48,7 +49,7 @@ public sealed class PermissionWriteLockIntegrationTests : IAsyncLifetime
     [Fact]
     public Task ErasureScrub_WaitsForThePermissionLockBeforeAnyMemberRow()
         => this.AssertWaitsAsync(() => new PostgresDataSubjectErasureStore(_harness.Runtime)
-            .ScrubMemberAsync(_organization, _member, _harness.Now, (byte)SessionRevokeReason.MemberErased));
+            .ScrubMemberAsync(_organization, _member, _harness.Now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted));
 
     [Fact]
     public Task MemberProvisioning_WaitsForThePermissionLock()

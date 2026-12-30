@@ -65,6 +65,15 @@
             <h2 id="record-care">@L["Crm_Care"]</h2>
             @if (_screen.Deal is { } deal)
             {
+                @if (_screen.Pipelines.Several && _screen.DealPipeline is { } pipeline)
+                {
+                    <dl class="facts">
+                        <div>
+                            <dt>@L["Crm_Pipeline"]</dt>
+                            <dd id="record-pipeline">@CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)</dd>
+                        </div>
+                    </dl>
+                }
                 <div class="field">
                     <label class="field__label" for="record-step">@L["Crm_Step"]</label>
                     @if (_screen.CanHandle)
@@ -138,13 +147,17 @@
                             <button id="record-edit" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Need)">@L["Common_Edit"]</button>
                             <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CrmEditor.Won)">@L["Crm_Won"]</button>
                             <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Lost)">@L["Crm_Lost"]</button>
+                            @if (_screen.CanMoveAway)
+                            {
+                                <button id="record-move-pipeline" type="button" class="btn btn--secondary" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
+                            }
                         </div>
                     }
                 }
             }
             else if (_screen.CanStart)
             {
-                <div><button id="record-start" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync()">@L["Crm_Start"]</button></div>
+                <div><button id="record-start" type="button" class="btn btn--primary" disabled="@_screen.IsBusy" @onclick="() => _screen.OpenDealAsync(View.BoardPipelineId)">@L["Crm_Start"]</button></div>
             }
             else
             {
@@ -286,6 +299,39 @@
     </div>
 }
 
+@if (_screen.Moving is { } moving && _screen.CanHandle)
+{
+    <CustomerMoveDialog Draft="moving" Pipelines="_screen.Pipelines" Names="_screen.Names" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="MovePipelineAsync" OnCancel="_screen.CancelDialog" />
+}
+
+@if (_screen.Starting is { } starting && _screen.CanHandle)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--sm" role="dialog" aria-modal="true" aria-labelledby="start-title" @onsubmit="() => _screen.ConfirmStartAsync()" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="start-title">@L["Crm_Start"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="start-pipeline">@L["Crm_Pipeline"]</label>
+                    <select id="start-pipeline" value="@starting" @onchange="ChooseStart">
+                        @foreach (DealPipelineSnapshot choice in _screen.StartChoices)
+                        {
+                            <option @key="choice.PipelineId" value="@choice.PipelineId">@CrmPipelineText.Name(L, choice, _screen.Pipelines, _screen.Names)</option>
+                        }
+                    </select>
+                </div>
+                @if (_screen.DialogErrorKey is not null)
+                {
+                    <p id="start-error" class="error" role="alert">@L[_screen.DialogErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button id="start-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CancelDialog">@L["Common_Cancel"]</button>
+                <button id="start-confirm" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Crm_Confirm"]</button>
+            </div>
+        </form>
+    </div>
+}
+
 @code {
     private readonly HashSet<Guid> _opened = [];
     private static readonly DealLostReason[] Reasons =
@@ -298,7 +344,9 @@
 
     protected override string BusyKey => "customer-record";
 
-    protected override bool HasUnfinishedWork => _screen.Editor != CrmEditor.None || _screen.TaskDraft is not null || _screen.IsBusy;
+    protected override bool HasUnfinishedWork
+        => _screen.Editor != CrmEditor.None || _screen.TaskDraft is not null || _screen.Moving is not null
+            || _screen.Starting is not null || _screen.IsBusy;
 
     protected override Task ReloadAsync() => _screen.LoadAsync(ContactId);
 
@@ -312,7 +360,8 @@
     {
         base.OnInitialized();
         _screen = new CustomerRecordScreen(
-            () => Session.Crm, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time,
+            () => Session.Crm, new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId),
+            Session.Can, Time,
             id => View.Opened.ContactId == id ? View.Opened.ConversationId : Guid.Empty);
         _screen.Changed += OnScreenChanged;
         _members = new MemberSearch(() => Session.Members, Time);
@@ -341,6 +390,22 @@
         if (Guid.TryParse(args.Value as string, out Guid stage))
         {
             _ = await _screen.MoveAsync(stage);
+        }
+    }
+
+    private void ChooseStart(ChangeEventArgs args)
+    {
+        if (Guid.TryParse(args.Value as string, out Guid pipeline))
+        {
+            _screen.ChooseStart(pipeline);
+        }
+    }
+
+    private async Task MovePipelineAsync()
+    {
+        if (await _screen.ConfirmMoveAsync())
+        {
+            Toasts.Show("Toast_DealMoved");
         }
     }
 

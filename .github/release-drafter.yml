@@ -167,9 +167,9 @@ template: |
 
   ## Downloads
 
-  - **Windows:** the file that ends in `-windows-x64.msi`
+  - **Windows:** the file that ends in `-windows.msi`, one for 32-bit and 64-bit alike. It needs Windows 10 version 1607 or later.
   - **Android:** the file that ends in `-android.apk`
 
-  `SHA256SUMS.txt` lists the digest of every file.
+  The `.zip` files are not for people: the app and its setup download them. `SHA256SUMS.txt` lists the digest of every file.
 
   **Full Changelog:** https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG

@@ -306,7 +306,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(this.Data.An.Deal! with { StageId = Advise.StageId, Version = 2 })).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(() => this.Data.PushContact!(new ChannelContactSnapshot(this.Data.An.ContactId, "Chị An", CrmData.Phone))).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(() => this.Data.PushTask!(new FollowUpChange(this.Data.An.ContactId, null))).ConfigureAwait(true);
-        await page.Dispatcher.InvokeAsync(() => this.Data.Stages.Push!([New, Advise with { Name = "Đang tư vấn" }, Quote])).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => this.Data.Stages.Change(New, Advise with { Name = "Đang tư vấn" }, Quote)).ConfigureAwait(true);
 
         Assert.Equal(Advise.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
         Assert.Contains("Đang tư vấn", (await page.ByIdAsync("record-step").ConfigureAwait(true)).Text, StringComparison.Ordinal);

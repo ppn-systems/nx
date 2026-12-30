@@ -5,10 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens;
 
 namespace Nx.Web.Tests;
 
@@ -30,7 +32,7 @@ internal sealed class DealStagesFake
     {
         this.Client = client;
         this.Returns(OpStatus.Ok, stages);
-        _ = client.SubscribeDealStagesChanged(Arg.Do<Action<IReadOnlyList<DealStageSnapshot>>>(cb => this.Push = cb)).Returns(this.Subscription);
+        _ = client.SubscribeDealStagesChanged(Arg.Do<Action<IReadOnlyList<DealStageSnapshot>>>(cb => this.Signal = cb)).Returns(this.Subscription);
         _ = client.UpsertDealStageAsync(default, default!, default, default).ReturnsForAnyArgs(Task.FromResult(new UpsertDealStageOutcome(OpStatus.Ok, Guid.CreateVersion7())));
         _ = client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = client.ReorderDealStagesAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
@@ -38,11 +40,36 @@ internal sealed class DealStagesFake
 
     public IDealSocketClient Client { get; }
 
-    public Action<IReadOnlyList<DealStageSnapshot>>? Push { get; private set; }
+    /// <summary>Gets the callback of whoever listens for changed steps.</summary>
+    public Action<IReadOnlyList<DealStageSnapshot>>? Signal { get; private set; }
+
+    /// <summary>Gets or sets the clock of the screens listening: a signal is read after it has moved.</summary>
+    public FakeTimeProvider Time { get; set; } = new();
 
     public IDisposable Subscription { get; } = Substitute.For<IDisposable>();
 
+    /// <summary>The one pipeline of an organization that made no other.</summary>
+    public static DealPipelineSnapshot Sales(IReadOnlyList<DealStageSnapshot> stages)
+        => new(PipelineId, "Bán hàng", 0, false, Guid.Empty, true, [], true, true, true, stages);
+
     public void Returns(OpStatus status, params DealStageSnapshot[] stages)
-        => _ = this.Client.ListDealStagesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ListDealStagesOutcome(status, stages)));
+        => this.ReturnsPipelines(status, Sales(stages));
+
+    public void ReturnsPipelines(OpStatus status, params DealPipelineSnapshot[] pipelines)
+        => _ = this.Client.ListDealPipelinesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListDealPipelinesOutcome(status, status == OpStatus.Ok ? pipelines : [])));
+
+    /// <summary>The server's steps changed: the event is sent and the screen reads again.</summary>
+    public void Change(params DealStageSnapshot[] stages)
+    {
+        this.Returns(OpStatus.Ok, stages);
+        this.Announce();
+    }
+
+    /// <summary>Sends the event and lets the gathered read start.</summary>
+    public void Announce()
+    {
+        this.Signal!([]);
+        this.Time.Advance(CustomerListScreen.Gather);
+    }
 }

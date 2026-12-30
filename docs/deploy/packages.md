@@ -56,15 +56,75 @@ Prerelease hay không được quyết định một lần cho cả release và 
 
 Mỗi lần **Apps** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
-- `<Brand>-<version>-windows-x64.msi`: MSI nhỏ, chỉ đặt `<Brand>-Install.exe` vào `%ProgramFiles%\<Brand> Setup` sau khi người dùng chấp nhận điều khoản tiếng Anh, rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps.
-- `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị. Cài hay cập nhật không xong thì bản cũ được khôi phục; nếu khôi phục không đủ tệp, bộ cài báo thư mục giữ bản sao (`%ProgramFiles%\<Brand>.backup`) và lần cài sau khôi phục tiếp. Mỗi lúc chỉ một lượt cài hoặc gỡ chạy trên máy. Chưa có máy nào kiểm tra hộp xin quyền quản trị và SmartScreen.
-- `<Brand>-<version>-windows-x64.zip`: gói mà bộ cài đặt và bản cập nhật trong app tải về, kèm `<Brand>-Install.exe`.
-- Cài âm thầm từ dấu nhắc đã nâng quyền: `<Brand>-Install.exe --install --silent [--version <phiên bản>]` và `<Brand>-Install.exe --uninstall --silent`. `msiexec /qn` một mình chỉ đặt bộ cài đặt, không cài app; nếu máy còn MSI đầy đủ cũ thì MSI mới gỡ app đó, nên phải chạy tiếp lệnh cài âm thầm.
+- `<Brand>-<version>-windows.msi`: **file Windows duy nhất cho người dùng tải**, 32-bit và 64-bit dùng chung. MSI là gói 32-bit mang cả hai bộ cài đặt; trên Windows chạy được x64 nó đặt bộ x64, còn lại đặt bộ x86 (`VersionNT64`). Sau khi người dùng chấp nhận điều khoản tiếng Anh, MSI đặt `<Brand>-Install.exe` vào `%ProgramFiles(x86)%\<Brand> Setup` (trên Windows 32-bit là `%ProgramFiles%\<Brand> Setup`) rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps. Windows cũ hơn Windows 10 1607 (build 14393) thì MSI dừng trước khi đổi gì và hiện thông báo tiếng Việt và tiếng Anh; sửa chữa và gỡ bản đã cài thì không bị chặn.
+- `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. Không phát hành riêng file này (xem mục 32-bit). App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị. Cài hay cập nhật không xong thì bản cũ được khôi phục; nếu khôi phục không đủ tệp, bộ cài báo thư mục giữ bản sao (`%ProgramFiles%\<Brand>.backup`) và lần cài sau khôi phục tiếp. Mỗi lúc chỉ một lượt cài hoặc gỡ chạy trên máy. Chưa có máy nào kiểm tra hộp xin quyền quản trị và SmartScreen.
+- `<Brand>-<version>-windows-x64.zip` và `-windows-x86.zip`: gói mà bộ cài đặt và bản cập nhật trong app tải về, kèm `<Brand>-Install.exe`. Không dành cho người dùng.
+- Cài âm thầm (cho IT), từ dấu nhắc đã nâng quyền, hai lệnh:
+
+  ```powershell
+  msiexec /i <Brand>-<version>-windows.msi /qn
+  & "${env:ProgramFiles(x86)}\<Brand> Setup\<Brand>-Install.exe" --install --silent   # Windows 32-bit: $env:ProgramFiles
+  ```
+
+  Thêm `--version <phiên bản>` để chọn phiên bản. Gỡ: `<Brand>-Install.exe --uninstall --silent`. `msiexec /qn` một mình chỉ đặt bộ cài đặt, không cài app; nếu máy còn MSI đầy đủ cũ thì MSI mới gỡ app đó, nên phải chạy tiếp lệnh cài âm thầm.
+- Build lại một phiên bản đã phát hành: sau khi đưa MSI mới lên, `publish` xóa `<Brand>-<version>-windows-x64.msi` và `<Brand>-<version>-Install.exe` cũ của đúng phiên bản đó khỏi release và khỏi `SHA256SUMS.txt`, và cảnh báo nếu lời release còn nhắc tên chúng (sửa lời bằng tay).
 - Cài đè lên bản cài theo người dùng ở `%LocalAppData%\Programs\<Brand>` thì bản cũ được gỡ.
 - Gỡ cài đặt giữ lại dữ liệu ở `%LocalAppData%\<Company>\<Product>`, trừ khi người dùng đánh dấu ô xóa dữ liệu.
 - Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và đưa lên chính release đó để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 - Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.
+
+### Windows 32-bit
+
+Cả hai bản cần Windows 10 phiên bản 1607 (build 14393) trở lên.
+
+Người dùng Windows 32-bit tải cùng file `<Brand>-<version>-windows.msi` như mọi người. `<Brand>-<version>-windows-x86.zip` (khóa `win-x86` trong manifest) là gói mà bộ cài đặt x86 và bản cập nhật trong app x86 tải về. Bộ cài đặt x86 chỉ đến máy qua MSI, đặt trong thư mục chỉ quản trị viên ghi được.
+
+Không có bộ cài x86 rời vì .NET nạp `kernel32.dll` nằm cạnh bộ cài trước khi code của bộ cài chạy (issue #948): một file cùng tên trong thư mục Downloads sẽ chạy bên trong nó. **Không gửi riêng file `<Brand>-Install.exe` bản x86 cho ai**, kể cả file lấy từ zip hay từ máy đã cài. Giải nén zip x86 không phải là cách cài đặt.
+
+Bộ cài x86 còn nạp thư viện được chỉ định trong biến môi trường (`CORECLR_PROFILER_PATH`, `DOTNET_GCPath`): một chương trình đang chạy bằng quyền người dùng có thể lợi dụng điều này để lấy quyền quản trị khi thành viên chấp nhận hộp xin quyền. Bản x64 không bị. Chủ sở hữu đã chấp nhận rủi ro này cho bản 32-bit ngày 30/12/2026 (issue #949), đến khi bản x86 dùng được Native AOT.
+
+Bộ cài x86 chỉ xin quyền quản trị cho file nằm trong thư mục cài đặt hoặc thư mục của MSI; chạy từ nơi khác thì nó dùng bộ cài đã cài, và nếu chưa có thì không xin quyền mà bảo cài từ MSI.
+
+App (cả hai bản) cập nhật bằng bộ cài nằm cạnh nó hoặc trong thư mục của MSI; nếu không có, app báo thiếu tệp cài đặt, không tải bộ cài nào, và người dùng cài lại từ MSI. Chương trình 32-bit chỉ nhận bản x86. Một máy chỉ cài một bản: trên Windows 64-bit, bộ cài của bản kia từ chối và yêu cầu gỡ bản đang cài. Đổi bản gồm ba bước: gỡ bản đang cài (việc gỡ cũng gỡ MSI mới và bộ cài nó đặt), mở lại file MSI vừa tải, rồi cài đặt. App nằm ở `Program Files (x86)\<Brand>`.
+
+Bản x86 chạy trên CoreCLR (tự chứa, đã trim và ReadyToRun), không phải Native AOT, vì Native AOT cho x86 chưa an toàn (dotnet/runtime#138481). Bản x64 vẫn là Native AOT. .NET 10 hỗ trợ x86 trên Windows 11 và Windows 10 Enterprise/IoT 1607, 1809, 21H2; Windows 10 bản phổ thông 22H2 không được nêu tên.
+
+**Build x86 lỗi thì cả đợt phát hành bị giữ lại**, kể cả bản x64 và APK.
+
+`packages.yml` và CI dùng chung hai script, việc ký số nằm giữa: `scripts/publish-windows.ps1` (publish và kiểm tra các hàm Windows được gọi đều có ở build 14393) rồi `scripts/pack-windows.ps1` (chỉ đóng gói file đã đưa vào, không build lại; hai bộ cài được để ở `for-msi/`, release không lấy), rồi `scripts/pack-windows-msi.ps1` dựng một MSI từ hai bộ cài đó, ký sau cùng. Chạy trên Windows:
+
+```powershell
+foreach ($arch in 'x64', 'x86') { ./scripts/publish-windows.ps1 -Arch $arch -Version 1.2.3 -OutDir out }
+foreach ($arch in 'x64', 'x86') { ./scripts/pack-windows.ps1 -Arch $arch -Version 1.2.3 -OutDir out }
+./scripts/pack-windows-msi.ps1 -Version 1.2.3 -OutDir out
+```
+
+Kiểm tra báo một hàm mới hơn build 14393 hoặc không có trong dữ liệu Windows thì chỉ thêm vào `scripts/check-windows-imports.exceptions.txt` khi có lý do chắc chắn là app không gọi nó trên Windows cũ, và ghi lý do đó.
+
+**Những điều không có kiểm tra nào chứng minh.** Runner của CI là Windows Server 64-bit không có hộp xin quyền quản trị: driver, không gian địa chỉ 2 GB, phông chữ, registry chỉ có một view của Windows 32-bit và những gì hộp xin quyền chuyển sang tiến trình mới đều chưa được thử. Kiểm tra hàm Windows không chứng minh app chạy trên 1607, cũng không thấy được những gì Skia và ANGLE tìm lúc chạy. **Trước khi công bố bản 32-bit, một người phải thử trên máy Windows 10 32-bit thật**: chữ hiện ra, đăng nhập được, mở được ảnh, khởi động lại vẫn còn đăng nhập, và cài được một bản cập nhật.
+
+### Hỗ trợ người dùng khi cài trên Windows
+
+Trước hết xin ba thứ: **ảnh chụp lỗi**, **cửa sổ `winver`** (bấm Win+R, gõ `winver`), và dòng **System type** (Settings → System → About).
+
+| Người dùng thấy | Nghĩa là | Cách xử lý |
+|:--|:--|:--|
+| «Máy này dùng Windows quá cũ nên không cài được …. Cần Windows 10 phiên bản 1607 trở lên. Hãy cập nhật Windows hoặc dùng máy khác.» | Windows cũ hơn build 14393. MSI và bộ cài không đổi gì trên máy. | Cập nhật Windows, hoặc dùng máy khác. |
+| Cửa sổ xanh «Windows protected your PC» | Các file chưa được ký số, SmartScreen chưa biết chúng. | Kiểm tra file tải từ đúng trang Release, rồi bấm *More info* → *Run anyway*. |
+| Smart App Control chặn file, không có nút cho chạy (Windows 11) | Các file chưa được ký số. | Không có cách bỏ qua cho riêng một file: dùng máy khác, hoặc người quản máy tự quyết định tắt Smart App Control. |
+| Bộ cài: «Không kết nối được máy chủ tải về. Kiểm tra mạng rồi thử lại.» | Bộ cài không tải được bản phát hành từ GitHub. | Kiểm tra mạng, proxy, tường lửa có chặn `github.com` không, rồi bấm *Thử lại*. |
+| Bộ cài: «Máy đã cài … bản khác. …» | Máy đang có bản 32-bit và đang cài bản 64-bit, hoặc ngược lại. | Gỡ bản đang cài, mở lại file MSI, cài đặt. |
+| App báo thiếu tệp cài đặt khi cập nhật | Không còn `<Brand>-Install.exe` cạnh app hay trong thư mục của MSI. | Tải file `-windows.msi` mới nhất và cài lại; dữ liệu được giữ. |
+| App mở ra cửa sổ trống | Phần vẽ đồ họa của máy không dùng được. | Chạy app với `--drawing=software` (thêm vào cuối dòng *Target* của lối tắt). |
+
+### Những điều chưa được kiểm tra về MSI
+
+- Việc chọn bản trên Windows 32-bit thật và Windows 10 on ARM dựa vào mô tả `VersionNT64` của Microsoft; runner của CI là 64-bit.
+- Thông báo Windows quá cũ được thử trên Windows mới với số build bị đổi, không phải trên Windows 7 hay 8.1. Windows Installer 5.0 có từ Windows 7; hệ cũ hơn hiện lời của chính nó.
+- Ai chạy `Install.exe` của bản cũ hay file zip trên Windows 7, 8.1, hoặc file x64 trên Windows 32-bit vẫn thấy lỗi của Windows, vì không có code nào của ta chạy. Vì vậy lời release chỉ nhắc file MSI.
+- Windows 10 on ARM không được hứa hỗ trợ: .NET không liệt kê nó.
+- Bộ cài của v0.1.1 nằm cạnh app chỉ đọc registry 64-bit: nếu nó chạy bản cập nhật sau khi MSI mới được cài mà chưa chạy bộ cài mới, nó gỡ sản phẩm MSI mới và thư mục của nó. App, dữ liệu và bản cập nhật không bị ảnh hưởng; bộ cài mới nằm cạnh app sau lần cập nhật đó.
 
 ## File APK cho Android
 

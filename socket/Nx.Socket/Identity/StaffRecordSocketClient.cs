@@ -286,6 +286,144 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
         req.AfterRecordId = query.AfterRecordId;
     }
 
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, StaffFileList? List)> ListFilesAsync(Guid recordId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<ListStaffFiles, ListStaffFilesReply, (OpStatus, StaffFileList?)>(
+                req => req.RecordId = recordId,
+                ToFiles,
+                ct,
+                RequestRetryMode.Idempotent).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), null);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<StaffFileUpload> RequestFileUploadAsync(Guid recordId, string contentType, long sizeBytes, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<RequestStaffFileUpload, RequestStaffFileUploadReply, StaffFileUpload>(
+                req =>
+                {
+                    req.RecordId = recordId;
+                    req.ContentType = Text(contentType);
+                    req.SizeBytes = sizeBytes;
+                },
+                static reply => new StaffFileUpload(
+                    reply.Status,
+                    reply.ObjectId,
+                    reply.Url ?? string.Empty,
+                    reply.ContentType ?? string.Empty,
+                    reply.Headers.ToDictionary(static h => h.Name, static h => h.Value, StringComparer.Ordinal)),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return new StaffFileUpload(RequestRejectionMapper.ToStatus(ex), Guid.Empty, string.Empty, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal));
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid FileId)> CompleteFileUploadAsync(Guid recordId, Guid objectId, StaffFileEdit file, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        try
+        {
+            return await _channel.RequestPooledAsync<CompleteStaffFileUpload, CompleteStaffFileUploadReply, (OpStatus, Guid)>(
+                req =>
+                {
+                    req.RecordId = recordId;
+                    req.ObjectId = objectId;
+                    req.Kind = file.Kind;
+                    req.Name = Text(file.Name);
+                    req.ContractRowId = file.ContractRowId;
+                    req.EventRowId = file.EventRowId;
+                },
+                static reply => (reply.Status, reply.FileId),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<StaffFileLink> OpenFileAsync(Guid fileId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<OpenStaffFile, OpenStaffFileReply, StaffFileLink>(
+                req => req.FileId = fileId,
+                static reply => new StaffFileLink(reply.Status, reply.Url ?? string.Empty),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return new StaffFileLink(RequestRejectionMapper.ToStatus(ex), string.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<StaffFileLink> DownloadFileAsync(Guid fileId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<DownloadStaffFile, DownloadStaffFileReply, StaffFileLink>(
+                req => req.FileId = fileId,
+                static reply => new StaffFileLink(reply.Status, reply.Url ?? string.Empty),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return new StaffFileLink(RequestRejectionMapper.ToStatus(ex), string.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ChangeFileAsync(Guid fileId, long version, StaffFileEdit file, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return _channel.SendMutationAsync<ChangeStaffFile>(
+            req =>
+            {
+                req.FileId = fileId;
+                req.Version = version;
+                req.Kind = file.Kind;
+                req.Name = Text(file.Name);
+                req.ContractRowId = file.ContractRowId;
+                req.EventRowId = file.EventRowId;
+            },
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteFileAsync(Guid fileId, CancellationToken ct = default)
+        => _channel.SendMutationAsync<DeleteStaffFile>(req => req.FileId = fileId, ct);
+
+    internal static (OpStatus Status, StaffFileList? List) ToFiles(ListStaffFilesReply reply)
+        => reply.Status != OpStatus.Ok
+            ? (reply.Status, null)
+            : (reply.Status, new StaffFileList(
+                reply.StoreEncrypts,
+                [.. reply.Files.Select(static f => new StaffFile(
+                    f.FileId,
+                    f.Kind,
+                    f.Name,
+                    f.ContentType,
+                    f.SizeBytes,
+                    f.CreatedAtUnixMs,
+                    f.UploaderName,
+                    f.ContractRowId,
+                    f.EventRowId,
+                    f.Version))]));
+
     internal static void Populate(SaveStaffPersonal req, Guid recordId, long version, StaffPersonal personal)
     {
         req.RecordId = recordId;

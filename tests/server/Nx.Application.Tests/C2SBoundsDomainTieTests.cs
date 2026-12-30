@@ -23,6 +23,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Settings.C2S;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
@@ -131,6 +132,9 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);
         rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
         rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
+        rows.Add("ChangeStaffFile.Name", ChangeStaffFile.MaxName, StaffFileLimits.MaxName, true);
+        rows.Add("CompleteStaffFileUpload.Name", CompleteStaffFileUpload.MaxName, StaffFileLimits.MaxName, true);
+        rows.Add("RequestStaffFileUpload.ContentType", RequestStaffFileUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
         rows.Add("CreateStaffRecord.Name", CreateStaffRecord.MaxName, StaffRecordPolicy.MaxName, true);
         rows.Add("FindStaffRecordsByAccount.AccountMemberIds", FindStaffRecordsByAccount.MaxAccountMemberIds, StaffRecordPolicy.MaxAccountLookup, false);
         rows.Add("ListStaffRecords.Search", ListStaffRecords.MaxSearch, StaffRecordPolicy.MaxText, true);

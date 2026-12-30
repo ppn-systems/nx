@@ -80,6 +80,12 @@ internal sealed class HostOptions
     /// <summary>Base64 of the 32-byte master key protecting the values of staff records (<c>NX_STAFF_RECORD_KEY</c>); never logged.</summary>
     public string? StaffRecordKey { get; init; }
 
+    /// <summary>
+    /// What the operator states about the object store (<c>NX_STORAGE_ENCRYPTED_AT_REST</c>), as written. Only a statement
+    /// that it encrypts what it keeps lets staff files be uploaded.
+    /// </summary>
+    public string? StorageEncryptedAtRest { get; init; }
+
     /// <summary>Base64 of the 32-byte master key protecting egress proxy credentials (<c>NX_CHANNEL_PROXY_KEY</c>); never logged.</summary>
     public string? ChannelProxyKey { get; init; }
 
@@ -167,6 +173,7 @@ internal sealed class HostOptions
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             ChannelProxyKey = ReadOptional("NX_CHANNEL_PROXY_KEY"),
             StaffRecordKey = ReadOptional("NX_STAFF_RECORD_KEY"),
+            StorageEncryptedAtRest = ReadOptional("NX_STORAGE_ENCRYPTED_AT_REST"),
             ServerCountry = ReadOptional("NX_SERVER_COUNTRY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),

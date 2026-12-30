@@ -232,7 +232,7 @@ internal sealed class CrmData
         this.Conversations = session.Conversations;
         this.Tags = session.Tags;
         this.Members = session.Members;
-        this.Stages = new DealStagesFake(this.Deals, New, Advise, Quote, Old);
+        this.Stages = new DealStagesFake(this.Deals, New, Advise, Quote, Old) { Time = (FakeTimeProvider)time };
         _ = session.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => this.PushPermissions = cb))
             .Returns(Substitute.For<IDisposable>());
 
@@ -245,7 +245,9 @@ internal sealed class CrmData
             call => Task.FromResult(this.Page(call.ArgAt<CustomerListQuery>(0))));
         _ = session.CustomerBook.GetDetailsAsync(default, default).ReturnsForAnyArgs(
             Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, new CustomerDetailsSnapshot(0, 0, 0, 0, string.Empty, default))));
-        _ = this.Customers.GetCustomerTotalsAsync(default, default, default).ReturnsForAnyArgs(
+        _ = this.Customers.ListClosedDealsAsync(default!, default, default).ReturnsForAnyArgs(
+            call => Task.FromResult(this.ClosedPage(call.ArgAt<ClosedDealQuery>(0))));
+        _ = this.Customers.GetCustomerTotalsAsync(default, default, default, default).ReturnsForAnyArgs(
             _ => Task.FromResult(new CustomerTotalsOutcome(
                 OpStatus.Ok, 3, 1, 1, 0, [new CustomerStageTotalSnapshot(New.StageId, 4, 1_500_000), new CustomerStageTotalSnapshot(Advise.StageId, 1, 0)], 0, 0, 0)));
 
@@ -311,6 +313,9 @@ internal sealed class CrmData
 
     public List<CustomerSnapshot> Rows { get; set; }
 
+    /// <summary>Gets the rows of the two closing columns; the deal of a row is the closed one.</summary>
+    public List<CustomerSnapshot> ClosedRows { get; } = [];
+
     public OpStatus ListStatus { get; set; } = OpStatus.Ok;
 
     public ChannelContactSnapshot Contact { get; set; }
@@ -361,6 +366,40 @@ internal sealed class CrmData
             ? deal with { StageId = stageId, Version = 2 }
             : null;
 
+    /// <summary>Makes a second shared pipeline, whose first two steps are named like those of the first.</summary>
+    public DealPipelineSnapshot AddSupport(bool canUse = true)
+    {
+        Guid id = Guid.CreateVersion7();
+        DealPipelineSnapshot support = new(
+            id, "Chăm sóc lại", 1, false, Guid.Empty, true, [], false, canUse, true,
+            [New with { StageId = Guid.CreateVersion7(), PipelineId = id }, Advise with { StageId = Guid.CreateVersion7(), PipelineId = id }]);
+        this.Use(DealStagesFake.Sales([New, Advise, Quote, Old]), support);
+        return support;
+    }
+
+    /// <summary>Lists these pipelines and lets the list of customers tell them apart.</summary>
+    public void Use(params DealPipelineSnapshot[] pipelines)
+    {
+        this.Stages.ReturnsPipelines(OpStatus.Ok, pipelines);
+        foreach (DealPipelineSnapshot pipeline in pipelines)
+        {
+            this.StepsOf[pipeline.PipelineId] = [.. pipeline.Stages.Select(static s => s.StageId)];
+        }
+    }
+
+    public Dictionary<Guid, Guid[]> StepsOf { get; } = [];
+
+    /// <summary>Adds a customer whose open deal stands on <paramref name="stage"/>.</summary>
+    public CustomerSnapshot AddCustomer(string name, DealStageSnapshot? stage, long taskInMs = 60 * 60_000L)
+    {
+        CustomerSnapshot row = this.Row(name, stage, this.FollowUpOf(Me, taskInMs, FollowUpKind.Call, string.Empty));
+        this.Rows = [.. this.Rows, row];
+        return row;
+    }
+
+    private ClosedDealListOutcome ClosedPage(ClosedDealQuery? query)
+        => new(OpStatus.Ok, [.. this.ClosedRows.Where(r => r.Deal?.Outcome == query?.Outcome)], null);
+
     private CustomerListOutcome Page(CustomerListQuery? query)
     {
         if (this.ListStatus != OpStatus.Ok || query is null)
@@ -370,6 +409,7 @@ internal sealed class CrmData
 
         List<CustomerSnapshot> rows = [.. this.Rows
             .Where(r => query.StageId == Guid.Empty || r.Deal?.StageId == query.StageId)
+            .Where(r => !this.StepsOf.TryGetValue(query.PipelineId, out Guid[]? steps) || (r.Deal is { } deal && steps.Contains(deal.StageId)))
             .Where(r => !query.Mine || r.FollowUp?.MemberId == Me)];
         return new CustomerListOutcome(OpStatus.Ok, rows, null);
     }

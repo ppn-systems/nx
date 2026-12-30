@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -12,6 +12,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;
@@ -29,6 +30,7 @@ public sealed class WorkspaceFactoryTests
     {
         List<bool> captures = [];
         List<(string ScopeKey, bool? Board)> chosen = [];
+        List<(string ScopeKey, Guid Pipeline, bool ListsOne)> pipelines = [];
         WorkspaceFactory factory = new(
             new SynchronousUIDispatcher(),
             new LocalizationService(),
@@ -47,7 +49,8 @@ public sealed class WorkspaceFactoryTests
             static (_, _, _) => { },
             static (_, _, _, _, _) => { },
             new PictureBudget(),
-            (scopeKey, board) => chosen.Add((scopeKey, board)));
+            (scopeKey, board) => chosen.Add((scopeKey, board)),
+            (scopeKey, pipeline, listsOne) => pipelines.Add((scopeKey, pipeline, listsOne)));
         ShowcaseWorkspaceSession session = new(_time);
         UserPreferences preferences = new() { CustomerBoardChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
         WorkspaceViewModel workspace = factory.Create(session, preferences, isCompactLayout: true);
@@ -64,6 +67,11 @@ public sealed class WorkspaceFactoryTests
             Assert.Empty(chosen);
             workspace.Customers.ShowListCommand.Execute(null);
             Assert.Equal((session.Account.ScopeKey, false), Assert.Single(chosen));
+
+            // A pipeline the member chooses is reported for the account.
+            Assert.Empty(pipelines);
+            workspace.Customers.ChoosePipelineCommand.Execute(new CustomerPipelineChoice(Guid.Parse("01930000-0000-7000-8000-00000000d102"), "Bảo hành", "", "", false, ""));
+            Assert.Equal(session.Account.ScopeKey, Assert.Single(pipelines).ScopeKey);
 
             // All customers is reported with neither.
             workspace.Customers.ShowBookCommand.Execute(null);

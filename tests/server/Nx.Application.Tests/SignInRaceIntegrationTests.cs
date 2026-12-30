@@ -234,7 +234,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
             case Change.Erasure:
             default:
                 _ = await s.Stores.DataSubjects.Erasure
-                    .ScrubMemberAsync(s.Organization, s.Member, now, (byte)SessionRevokeReason.MemberErased)
+                    .ScrubMemberAsync(s.Organization, s.Member, now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)
                     .ConfigureAwait(false);
                 break;
         }

@@ -1,0 +1,66 @@
+# What check-windows-imports.cs would fail on, and why each is safe on Windows 10 1607 (build 14393).
+#
+#   module!function reason
+#
+# "#*" is every import by ordinal of a module. "*" is every function of a module and is for libraries that are not
+# part of Windows only: a Windows function is named one by one, so that a new one is seen.
+
+# Newer than the floor.
+user32.dll!SetProcessDpiAwarenessContext Windows 10 1703: Avalonia asks for it only where the system has it
+
+# Ordinals: the data names no ordinal. These two modules export by fixed ordinal and have since Windows NT.
+oleaut32.dll!#* OLE Automation, fixed ordinals
+ws2_32.dll!#* Windows Sockets 2, fixed ordinals
+
+# The native API, which the data lacks. Each is older than Windows 10.
+ntdll.dll!NtCreateFile in ntdll.dll since Windows NT
+ntdll.dll!NtDeviceIoControlFile in ntdll.dll since Windows NT
+ntdll.dll!NtQueryDirectoryFile in ntdll.dll since Windows NT
+ntdll.dll!NtQueryInformationFile in ntdll.dll since Windows NT
+ntdll.dll!NtQueryInformationProcess in ntdll.dll since Windows NT
+ntdll.dll!NtQuerySystemInformation in ntdll.dll since Windows NT
+ntdll.dll!NtSetInformationThread in ntdll.dll since Windows NT
+ntdll.dll!RtlGetVersion in ntdll.dll since Windows NT
+
+# WinRT activation, which the data lists under the api-ms-win-core-winrt sets.
+combase.dll!RoActivateInstance Windows 8
+combase.dll!RoGetActivationFactory Windows 8
+combase.dll!RoInitialize Windows 8
+
+# Normalization.
+normaliz.dll!IsNormalizedString Windows Vista
+normaliz.dll!NormalizeString Windows Vista
+
+# The security provider functions, which the data lists under secur32.dll.
+sspicli.dll!AcceptSecurityContext exported by sspicli.dll since Windows 7
+sspicli.dll!AcquireCredentialsHandleW exported by sspicli.dll since Windows 7
+sspicli.dll!ApplyControlToken exported by sspicli.dll since Windows 7
+sspicli.dll!CompleteAuthToken exported by sspicli.dll since Windows 7
+sspicli.dll!DecryptMessage exported by sspicli.dll since Windows 7
+sspicli.dll!DeleteSecurityContext exported by sspicli.dll since Windows 7
+sspicli.dll!EncryptMessage exported by sspicli.dll since Windows 7
+sspicli.dll!EnumerateSecurityPackagesW exported by sspicli.dll since Windows 7
+sspicli.dll!FreeContextBuffer exported by sspicli.dll since Windows 7
+sspicli.dll!FreeCredentialsHandle exported by sspicli.dll since Windows 7
+sspicli.dll!InitializeSecurityContextW exported by sspicli.dll since Windows 7
+sspicli.dll!LsaFreeReturnBuffer exported by sspicli.dll since Windows 7
+sspicli.dll!LsaGetLogonSessionData exported by sspicli.dll since Windows 7
+sspicli.dll!QueryContextAttributesW exported by sspicli.dll since Windows 7
+sspicli.dll!SetCredentialsAttributesW exported by sspicli.dll since Windows 7
+sspicli.dll!SspiEncodeStringsAsAuthIdentity exported by sspicli.dll since Windows 7
+sspicli.dll!SspiFreeAuthIdentity exported by sspicli.dll since Windows 7
+
+# Per-monitor DPI, which the data lists under api-ms-win-shcore-scaling.
+shcore.dll!GetDpiForMonitor Windows 8.1
+shcore.dll!SetProcessDpiAwareness Windows 8.1
+
+# Other parts of Windows that the data does not cover.
+d3d12.dll!D3D12SerializeRootSignature Windows 10, described by another metadata file of the package
+mscoree.dll!_CorDllMain the stub of every managed library; the .NET runtime loads them without it
+
+# Not Windows. Loaded only when a program asks for them, which it does on Linux or macOS, or when a driver brings them.
+libglib-2.0.so.0.dll!* GLib of the Linux secret store
+libsecret-1.so.0.dll!* the Linux secret store
+libobjc.dll!* macOS
+libegl.dll!* OpenGL ES, asked for only where one is installed
+vulkan-1.dll!* Vulkan, brought by a graphics driver

@@ -456,11 +456,28 @@ public sealed class MachineInstallerTests : IDisposable
         Assert.DoesNotContain("uninstall msi {SETUP}", _machine.Calls);
     }
 
+    // The MSI is a 32-bit package, so a 64-bit installer finds its code in the other view only.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Install_KeepsTheMsiWhoseCodeIsInEitherRegistryView(bool otherView)
+    {
+        _ = _machine.Publish("1.0.0");
+        _machine.Related.AddRange(["{OLD}", "{SETUP}"]);
+        _machine.SetupProduct = otherView ? null : "{SETUP}";
+        _machine.OtherViewSetupProduct = otherView ? "{SETUP}" : null;
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
+
+        Assert.Equal(["uninstall msi {OLD}"], _machine.Calls.Where(static c => c.StartsWith("uninstall msi", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task Uninstall_RemovesBothFoldersEveryEntryAndTheMsi_AndLeavesTheData()
     {
         _machine.Installed();
         _ = _machine.Write(_machine.Locations.SetupInstallerPath, "msi installer");
+        _ = _machine.Write(_machine.Locations.OtherSetupInstallerPath!, "msi installer");
         string data = _machine.Write(Path.Combine(_machine.Locations.UserDataDirectory, "chat.db"), "data");
         _machine.Related.Add("{SETUP}");
         _machine.SetupProduct = "{SETUP}";
@@ -475,6 +492,7 @@ public sealed class MachineInstallerTests : IDisposable
         _ = Assert.Single(_machine.Calls, static c => c.StartsWith("remove machine entry", StringComparison.Ordinal));
         Assert.False(Directory.Exists(_machine.Locations.InstallDirectory));
         Assert.False(Directory.Exists(_machine.Locations.SetupDirectory));
+        Assert.False(Directory.Exists(_machine.Locations.OtherSetupDirectory));
         Assert.False(Directory.Exists(_machine.Locations.WorkDirectory));
         Assert.True(File.Exists(data));
         Assert.Contains("remove shortcuts allUsers=True", _machine.Calls);

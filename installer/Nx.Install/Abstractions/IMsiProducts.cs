@@ -12,8 +12,12 @@ public interface IMsiProducts
     /// <summary>Product codes installed with <paramref name="upgradeCode"/>.</summary>
     IReadOnlyList<string> FindRelated(Guid upgradeCode);
 
-    /// <summary>The product code the small MSI wrote down, which tells it apart from the earlier MSI that held the app.</summary>
-    string? GetSetupProductCode(string brandSlug);
+    /// <summary>
+    /// The product code the small MSI wrote down, which tells it apart from the earlier MSI that held the app.
+    /// <paramref name="otherView"/> reads the registry view of the other bitness: the MSI is a 32-bit package, and
+    /// an earlier one was 64-bit.
+    /// </summary>
+    string? GetSetupProductCode(string brandSlug, bool otherView);
 
     /// <summary>Removes a product quietly.</summary>
     void Uninstall(string productCode);

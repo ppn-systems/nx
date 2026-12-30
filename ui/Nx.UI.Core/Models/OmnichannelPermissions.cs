@@ -21,6 +21,9 @@ public static class OmnichannelPermissions
     /// <summary>Manage the tag catalog.</summary>
     public const string Assign = "omnichannel.conversation.assign";
 
+    /// <summary>Make and change pipelines of one's own.</summary>
+    public const string OwnPipeline = "omnichannel.pipeline.own";
+
     /// <summary>Manage organization-shared quick replies.</summary>
     public const string QuickReplyManage = "omnichannel.quick_reply.manage";
 
@@ -46,7 +49,8 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
         OmnichannelPermissions.Handle,
         OmnichannelPermissions.Assign,
         OmnichannelPermissions.QuickReplyManage,
-        OmnichannelPermissions.FriendRequestSend);
+        OmnichannelPermissions.FriendRequestSend,
+        OmnichannelPermissions.OwnPipeline);
 
     /// <summary>Gets a value indicating whether conversations, tags and quick replies may be read.</summary>
     public bool CanRead => this.Has(OmnichannelPermissions.Read);
@@ -56,6 +60,9 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
 
     /// <summary>Gets a value indicating whether the tag catalog may be managed.</summary>
     public bool CanAssign => this.Has(OmnichannelPermissions.Assign);
+
+    /// <summary>Gets a value indicating whether pipelines of one's own may be made and changed.</summary>
+    public bool CanOwnPipelines => this.Has(OmnichannelPermissions.OwnPipeline);
 
     /// <summary>Gets a value indicating whether organization-shared quick replies may be managed.</summary>
     public bool CanManageSharedQuickReplies => this.Has(OmnichannelPermissions.QuickReplyManage);

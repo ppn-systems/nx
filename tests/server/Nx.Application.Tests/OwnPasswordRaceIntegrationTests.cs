@@ -240,7 +240,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
             case Change.Erasure:
             default:
                 _ = await _stores!.DataSubjects.Erasure
-                    .ScrubMemberAsync(s.Organization, s.Member, now, (byte)SessionRevokeReason.MemberErased)
+                    .ScrubMemberAsync(s.Organization, s.Member, now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted)
                     .ConfigureAwait(false);
                 break;
         }

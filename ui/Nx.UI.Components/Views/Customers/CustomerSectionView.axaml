@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
@@ -131,6 +131,17 @@
             <Grid x:Name="CustomerWork" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto,Auto" IsVisible="{Binding !Customers.IsBook}">
                 <!-- One line of filters: the chips scroll, the button stays. -->
                 <Border Grid.Row="0" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="10,6,8,6">
+                    <StackPanel Spacing="6">
+                    <!-- Which pipeline is shown, when there is something to choose. -->
+                    <Button x:Name="CustomerPipelineButton" Classes="quiet" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                            IsVisible="{Binding Customers.Chooser.IsVisible}"
+                            AutomationProperties.Name="{Binding Customers.Chooser.ButtonName}" ToolTip.Tip="{Binding Customers.Chooser.Title}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Name="CustomerPipelineTitle" Text="{Binding Customers.Chooser.Title}" TextTrimming="CharacterEllipsis"
+                                       FontWeight="SemiBold" AutomationProperties.AccessibilityView="Raw" />
+                            <PathIcon Grid.Column="1" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="9" Height="9" />
+                        </Grid>
+                    </Button>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                         <ScrollViewer x:Name="CustomerChipScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                             <ItemsControl x:Name="CustomerChips" ItemsSource="{Binding Customers.Chips}">
@@ -183,6 +194,10 @@
                                                 <ItemsControl x:Name="CustomerSteps" ItemsSource="{Binding Customers.Steps}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="customers:CustomerStepOptionViewModel">
+                                                            <StackPanel>
+                                                            <TextBlock Classes="group" Text="{Binding GroupText}" Margin="10,6,10,2" FontSize="11.5"
+                                                                       TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}"
+                                                                       IsVisible="{Binding GroupText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                             <Button Classes="quiet" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch"
                                                                     Background="Transparent"
                                                                     Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseStepCommand}"
@@ -204,6 +219,7 @@
                                                                               IsVisible="{Binding IsSelected}" Foreground="{DynamicResource Nx.Accent}" />
                                                                 </Grid>
                                                             </Button>
+                                                            </StackPanel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
@@ -219,6 +235,7 @@
                             </Button.Flyout>
                         </Button>
                     </Grid>
+                    </StackPanel>
                 </Border>
 
                 <!-- What an action taken on a row has to say. -->
@@ -237,31 +254,38 @@
 
                 <Panel Grid.Row="2">
                     <customerViews:CustomerColumnView x:Name="CustomerListColumn" DataContext="{Binding Customers.List}"
+                                                      Classes.wide="{Binding !$parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
                                                       IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.IsList}"
                                                       AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ListName}" />
 
                     <ScrollViewer x:Name="CustomerBoard" IsVisible="{Binding Customers.ShowsColumns}"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Customers.Columns}">
+                        <ItemsControl x:Name="CustomerBoardColumns" ItemsSource="{Binding Customers.BoardColumns}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <controls:SharedColumnsPanel Margin="6,4" SharedWidth="{Binding $parent[ScrollViewer].Viewport.Width}" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="customers:CustomerColumnViewModel">
+                            <ItemsControl.DataTemplates>
+                                <DataTemplate DataType="customers:CustomerColumnViewModel">
                                     <Border Background="{DynamicResource Nx.Surface}" CornerRadius="{DynamicResource Nx.Radius}">
                                         <customerViews:CustomerColumnView Classes="board" ShowsStep="True" />
                                     </Border>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
+                                <!-- The closing columns do not look like steps: what is in them is over. -->
+                                <DataTemplate DataType="customers:CustomerClosedColumnViewModel">
+                                    <Border Classes="closing" Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.Radius}">
+                                        <customerViews:CustomerClosedColumnView />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.DataTemplates>
                         </ItemsControl>
                     </ScrollViewer>
 
                     <!-- A phone shows one step at a time, the steps in one scrolling line above. -->
                     <Grid x:Name="CustomerOneStep" RowDefinitions="Auto,*" IsVisible="{Binding Customers.ShowsOneStep}">
                         <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="8,4,8,0">
-                            <ItemsControl x:Name="CustomerStepLine" ItemsSource="{Binding Customers.Columns}"
+                            <ItemsControl x:Name="CustomerStepLine" ItemsSource="{Binding Customers.BoardColumns}"
                                           AutomationProperties.Name="{Binding Customers.StepsName}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -269,7 +293,7 @@
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="customers:CustomerColumnViewModel">
+                                    <DataTemplate x:DataType="customers:CustomerBoardColumnViewModel">
                                         <Button Classes="chip" Classes.selected="{Binding IsSelected}"
                                                 Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseColumnCommand}"
                                                 CommandParameter="{Binding}">
@@ -283,7 +307,7 @@
                                                 </MultiBinding>
                                             </AutomationProperties.Name>
                                             <StackPanel Orientation="Horizontal" Spacing="5">
-                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding !!ColorArgb}"
                                                          Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                                 <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
                                                 <TextBlock Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw" />
@@ -294,7 +318,11 @@
                             </ItemsControl>
                         </ScrollViewer>
                         <customerViews:CustomerColumnView x:Name="CustomerStepColumn" Grid.Row="1" Classes="board" ShowsStep="True"
-                                                          DataContext="{Binding Customers.SelectedColumn}" />
+                                                          DataContext="{Binding Customers.SelectedStepColumn}"
+                                                          IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedStepColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <customerViews:CustomerClosedColumnView x:Name="CustomerStepClosedColumn" Grid.Row="1"
+                                                                DataContext="{Binding Customers.SelectedClosedColumn}"
+                                                                IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedClosedColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Grid>
                 </Panel>
 
@@ -323,8 +351,10 @@
                 <!-- Customers with a task and no deal stand on no step; the list has them. -->
                 <Button x:Name="CustomerNoStepButton" Grid.Row="3" Classes="quiet" Margin="12,2,12,6" HorizontalAlignment="Left"
                         Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}"
-                        IsVisible="{Binding Customers.HasNoStepLine}" Command="{Binding Customers.ShowListCommand}"
-                        Content="{Binding Customers.NoStepText}" AutomationProperties.Name="{Binding Customers.NoStepText}" />
+                        IsVisible="{Binding Customers.HasNoStepLine}" Command="{Binding Customers.ShowQuietLineCommand}"
+                        AutomationProperties.Name="{Binding Customers.NoStepText}">
+                    <TextBlock Text="{Binding Customers.NoStepText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                </Button>
             </Grid>
 
             <!-- All customers. Built when it is first chosen. -->
@@ -387,6 +417,16 @@
                         </ScrollViewer>
                     </Border>
                 </Border>
+            </DataTemplate>
+        </controls:KeptPart>
+        <controls:KeptPart x:Name="CustomerClosePart" IsShown="{Binding Customers.Closing.IsOpen}">
+            <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                <customerViews:CustomerCloseDealView IsVisible="{Binding Customers.Closing.IsOpen}" />
+            </DataTemplate>
+        </controls:KeptPart>
+        <controls:KeptPart x:Name="CustomerPipelinesPart" IsShown="{Binding Customers.Pipelines.IsOpen}">
+            <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                <customerViews:CustomerPipelinesView IsVisible="{Binding Customers.Pipelines.IsOpen}" />
             </DataTemplate>
         </controls:KeptPart>
         <controls:KeptPart IsShown="{Binding CustomerBook.Add.IsOpen}">
