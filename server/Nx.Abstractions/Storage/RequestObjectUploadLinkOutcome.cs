@@ -9,7 +9,7 @@ namespace Nx.Abstractions.Storage;
 /// <summary>
 /// Result of requesting a finished upload link.
 /// </summary>
-public sealed class RequestObjectUploadLinkOutcome
+public sealed record RequestObjectUploadLinkOutcome
 {
     /// <summary>Operation status.</summary>
     public OpStatus Status { get; init; }

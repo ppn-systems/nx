@@ -8,7 +8,7 @@ namespace Nx.Abstractions.Storage;
 /// <summary>
 /// Result of requesting a finished download link.
 /// </summary>
-public sealed class RequestObjectDownloadLinkOutcome
+public sealed record RequestObjectDownloadLinkOutcome
 {
     /// <summary>Operation status.</summary>
     public OpStatus Status { get; init; }

@@ -20,14 +20,24 @@ public interface IStorageLinkIssuer
     Task<StorageLink?> IssueAsync(StoragePresignTicket ticket, CancellationToken ct);
 }
 
-/// <summary>A finished link to the object store. Not a record: its URL must not appear in a generated text form.</summary>
-/// <param name="url">The signed URL.</param>
-/// <param name="headers">The signed headers to send besides the content type and length.</param>
-public sealed class StorageLink(string url, IReadOnlyDictionary<string, string> headers)
+/// <summary>A finished link to the object store.</summary>
+public sealed record StorageLink
 {
+    /// <summary>Initializes a new <see cref="StorageLink"/>.</summary>
+    /// <param name="url">The signed URL.</param>
+    /// <param name="headers">The signed headers to send besides the content type and length.</param>
+    public StorageLink(string url, IReadOnlyDictionary<string, string> headers)
+    {
+        this.Url = url;
+        this.Headers = headers;
+    }
+
     /// <summary>Gets the signed URL.</summary>
-    public string Url { get; } = url;
+    public string Url { get; }
 
     /// <summary>Gets the signed headers to send besides the content type and length.</summary>
-    public IReadOnlyDictionary<string, string> Headers { get; } = headers;
+    public IReadOnlyDictionary<string, string> Headers { get; }
+
+    /// <summary>The type's name only: the URL is a credential and must not appear in a generated text form.</summary>
+    public override string ToString() => nameof(StorageLink);
 }

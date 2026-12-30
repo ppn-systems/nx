@@ -3,7 +3,6 @@
 
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -17,8 +16,7 @@ public sealed class TransferScriptTests
     private const string Origin = "https://store.example.com";
     private const string Link = "https://store.example.com/bucket/key?X-Amz-Signature=secret";
 
-    [SuppressMessage("Performance", "CA1812", Justification = "Made by the JSON serializer.")]
-    private sealed record Sent(string Method, string Url, Dictionary<string, string> Headers, string? Body, bool? WithCredentials, string? Redirect, string? Cache, string? Credentials, bool Aborted);
+    private readonly record struct Sent(string Method, string Url, Dictionary<string, string> Headers, string? Body, bool? WithCredentials, string? Redirect, string? Cache, string? Credentials, bool Aborted);
 
     private sealed record Run(string[] Results, Sent[] Requests, string[] Console, int Timers);
 
