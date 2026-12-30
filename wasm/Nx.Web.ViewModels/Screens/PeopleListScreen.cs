@@ -84,13 +84,6 @@ public sealed class PeopleListScreen
         return this.LoadAsync(ct);
     }
 
-    /// <summary>Sets the text the next first page is searched by.</summary>
-    internal void SetSearchNow(string text)
-    {
-        _typed++;
-        this.Search = text;
-    }
-
     /// <summary>Searches for <paramref name="text"/> once typing pauses.</summary>
     public async Task SetSearchAsync(string? text, CancellationToken ct = default)
     {
