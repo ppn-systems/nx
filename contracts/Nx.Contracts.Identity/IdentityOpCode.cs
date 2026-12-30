@@ -258,6 +258,30 @@ public static class IdentityOpCode
     /// <summary>Reply with the accounts that have a record.</summary>
     public const ushort FindStaffRecordsByAccountReply = 0x10A5;
 
+    /// <summary>Request listing the people of the organization.</summary>
+    public const ushort ListPeople = 0x10A6;
+
+    /// <summary>Reply with one page of people.</summary>
+    public const ushort ListPeopleReply = 0x10A7;
+
+    /// <summary>Request making the record of an account.</summary>
+    public const ushort EnsureStaffRecord = 0x10A8;
+
+    /// <summary>Reply naming the record.</summary>
+    public const ushort EnsureStaffRecordReply = 0x10A9;
+
+    /// <summary>Request giving a person with a record an account.</summary>
+    public const ushort GiveSignIn = 0x10AA;
+
+    /// <summary>Reply naming the account.</summary>
+    public const ushort GiveSignInReply = 0x10AB;
+
+    /// <summary>Request making one of two records.</summary>
+    public const ushort MergeStaffRecords = 0x10AC;
+
+    /// <summary>Reply naming the record that stays.</summary>
+    public const ushort MergeStaffRecordsReply = 0x10AD;
+
     /// <summary>Request listing the files of a staff record.</summary>
     public const ushort ListStaffFiles = 0x10C0;
 

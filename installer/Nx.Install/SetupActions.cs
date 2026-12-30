@@ -23,9 +23,12 @@ internal sealed class SetupActions(
     IUninstallRegistry registry,
     IProcessController processes,
     UserCleanup cleanup,
-    Func<string, IWorkerProcess?> startWorker,
+    Func<string, bool, IWorkerProcess?> startWorker,
     Func<IReadOnlyList<string>, int, Box, int> menu) : IWizardActions
 {
+    // Set once the app was installed or updated: from then on the installer beside the app is the one to elevate.
+    private bool _placed;
+
     public int ChooseFromMenu(IReadOnlyList<string> items, int selected, Box anchor) => menu(items, selected, anchor);
 
     public Task<IReadOnlyList<ReleasePackage>> LoadReleasesAsync(bool reload, CancellationToken cancellationToken)
@@ -44,7 +47,7 @@ internal sealed class SetupActions(
     {
         await WorkerChannel.RunElevatedAsync(
             command,
-            startWorker,
+            arguments => startWorker(arguments, _placed),
             progress,
             token => processes.LaunchAsync(locations.ApplicationPath, verify: true, token),
             cancellationToken).ConfigureAwait(false);
@@ -55,6 +58,7 @@ internal sealed class SetupActions(
         }
         else
         {
+            _placed = true;
             cleanup.AfterInstall(command);
         }
     }

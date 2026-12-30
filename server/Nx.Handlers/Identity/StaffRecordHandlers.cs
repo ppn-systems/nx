@@ -3,10 +3,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nalix.Codec.DataFrames;
+using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -24,6 +27,8 @@ namespace Nx.Handlers.Identity;
 [PacketHandler("Nx.Identity.StaffRecords")]
 public sealed class StaffRecordHandlers
 {
+    private static readonly ProvisionMemberOutcome s_badRoles = new(OpStatus.Invalid, default);
+
     private readonly IStaffRecordService _service;
     private readonly ConnectionRegistry _registry;
 
@@ -160,11 +165,121 @@ public sealed class StaffRecordHandlers
 
         Guid recordId = context.Packet.RecordId;
         string name = context.Packet.Name;
+        string email = context.Packet.Email;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (Service: _service, RecordId: recordId, Name: name),
-            static (rc, state, ct) => state.Service.CreateAsync(rc, state.RecordId, state.Name, ct));
+            (Service: _service, RecordId: recordId, Name: name, Email: email),
+            static (rc, state, ct) => state.Service.CreateAsync(rc, state.RecordId, state.Name, state.Email, ct));
+    }
+
+    /// <summary>Opcode <c>0x10A6</c>. Lists people.</summary>
+    [PacketOpcode(IdentityOpCode.ListPeople)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(60, 60)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleListPeopleAsync(IPacketContext<ListPeople> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        PeopleQuery query = StaffRecordWireMapper.ToQuery(context.Packet);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPeople, ListPeopleReply, (IStaffRecordService Service, PeopleQuery Query), PeopleOutcome>(
+            context,
+            _registry,
+            (_service, query),
+            static (rc, state, ct) => state.Service.ListPeopleAsync(rc, state.Query, ct),
+            static (reply, outcome) => StaffRecordWireMapper.Fill(reply, outcome),
+            static (reply, _) => StaffRecordWireMapper.Fill(reply, PeopleOutcome.Refused(OpStatus.Unauthorized)));
+    }
+
+    /// <summary>Opcode <c>0x10A8</c>. Names the record of an account, making it when there is none.</summary>
+    [PacketOpcode(IdentityOpCode.EnsureStaffRecord)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 60)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleEnsureStaffRecordAsync(IPacketContext<EnsureStaffRecord> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        Guid account = context.Packet.AccountMemberId;
+        Guid recordId = context.Packet.RecordId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<EnsureStaffRecord, EnsureStaffRecordReply, (IStaffRecordService Service, Guid Account, Guid RecordId), (OpStatus Status, Guid RecordId)>(
+            context,
+            _registry,
+            (_service, account, recordId),
+            static (rc, state, ct) => state.Service.EnsureAsync(rc, state.Account, state.RecordId, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RecordId = res.RecordId;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RecordId = Guid.Empty;
+            });
+    }
+
+    /// <summary>Opcode <c>0x10AA</c>. Gives a person with a record an account, at the level of <c>ProvisionMember</c>.</summary>
+    [PacketOpcode(IdentityOpCode.GiveSignIn)]
+    [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 60)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationMemberCreate)]
+    public ValueTask HandleGiveSignInAsync(IPacketContext<GiveSignIn> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        GiveSignIn packet = context.Packet;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GiveSignIn, GiveSignInReply, (IStaffRecordService Service, GiveSignIn Packet), ProvisionMemberOutcome>(
+            context,
+            _registry,
+            (_service, packet),
+            static (rc, state, ct) => GiveSignInAsync(state.Service, rc, state.Packet, ct),
+            static (reply, outcome) =>
+            {
+                reply.Status = outcome.Status;
+                reply.MemberId = outcome.MemberId.Value;
+                reply.MinPasswordLength = outcome.MinPasswordLength;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.MemberId = Guid.Empty;
+                reply.MinPasswordLength = 0;
+            });
+    }
+
+    /// <summary>Opcode <c>0x10AC</c>. Makes one of two records.</summary>
+    [PacketOpcode(IdentityOpCode.MergeStaffRecords)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 60)]
+    [PacketTimeout(5_000)]
+    public ValueTask HandleMergeStaffRecordsAsync(IPacketContext<MergeStaffRecords> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        MergeStaffRecords p = context.Packet;
+        (Guid FirstId, long FirstVersion, Guid SecondId, long SecondVersion) pair = (p.FirstRecordId, p.FirstVersion, p.SecondRecordId, p.SecondVersion);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<MergeStaffRecords, MergeStaffRecordsReply, (IStaffRecordService Service, (Guid FirstId, long FirstVersion, Guid SecondId, long SecondVersion) Pair), (OpStatus Status, Guid RecordId)>(
+            context,
+            _registry,
+            (_service, pair),
+            static (rc, state, ct) => state.Service.MergeAsync(rc, state.Pair.FirstId, state.Pair.FirstVersion, state.Pair.SecondId, state.Pair.SecondVersion, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RecordId = res.RecordId;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.RecordId = Guid.Empty;
+            });
     }
 
     /// <summary>Opcode <c>0x1086</c>. Saves the personal section.</summary>
@@ -394,4 +509,33 @@ public sealed class StaffRecordHandlers
             _registry,
             (Service: _service, RecordId: recordId, Version: version, Command: command),
             static (rc, state, ct) => state.Service.WriteAsync(rc, state.RecordId, state.Version, state.Command, ct));
+
+    private static Task<ProvisionMemberOutcome> GiveSignInAsync(
+        IStaffRecordService service,
+        RequestContext context,
+        GiveSignIn packet,
+        CancellationToken ct)
+        => TryToCommand(packet, out ProvisionMemberCommand? command)
+            ? service.GiveSignInAsync(context, packet.RecordId, packet.Version, command, ct)
+            : Task.FromResult(s_badRoles);
+
+    private static bool TryToCommand(GiveSignIn packet, [NotNullWhen(true)] out ProvisionMemberCommand? command)
+    {
+        if (!IdentityWireMapper.TryToRoleGrants(packet.RoleGrants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        {
+            command = null;
+            return false;
+        }
+
+        command = new ProvisionMemberCommand
+        {
+            Email = packet.Email,
+            DisplayName = packet.DisplayName,
+            InitialPassword = packet.Password,
+            MustChangePassword = packet.MustChangePassword,
+            RoleSlugs = slugs,
+            RoleExpiresAtUtc = expiresAtUtc ?? [],
+        };
+        return true;
+    }
 }

@@ -28,6 +28,12 @@ public sealed record AuditLogQuery
     /// <summary>Keyset cursor: only entries with an id lower than this (older, UUIDv7).</summary>
     public Guid? BeforeId { get; init; }
 
+    /// <summary>
+    /// Whether rows about staff records keep their target id and detail, and the rows that only tie an account to a record
+    /// are listed. Off unless the reader may read staff records.
+    /// </summary>
+    public bool ShowStaffRecords { get; init; }
+
     /// <summary>Maximum rows to return.</summary>
     public int Limit { get; init; }
 }

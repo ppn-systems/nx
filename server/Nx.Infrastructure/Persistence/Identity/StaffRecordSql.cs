@@ -27,33 +27,141 @@ internal static class StaffRecordSql
                                    AND p.salary IS NOT NULL AND p.effective_date <= d.today) THEN 1024 ELSE 0 END)
         """;
 
+    // The contract that counts is the one signed last, annexes aside; on one day the later expiry, none counting as latest.
+    private const string ContractExpiryExpression = """
+        (SELECT c.expiry FROM staff_contract c
+         WHERE c.organization_id = $1 AND c.record_id = r.id AND c.contract_id IS NULL
+         ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST, c.id DESC
+         LIMIT 1)
+        """;
+
+    // Whether the retention term after leaving_date has passed; $4 is today.
+    private const string TermOverExpression = """
+        (leaving_date + make_interval(months => (
+             SELECT months FROM staff_retention WHERE organization_id = $1)))::date < $4::date
+        """;
+
+    // $2 as a LIKE pattern, folded like the columns and with its own wildcards escaped.
+    private const string SearchPattern = """
+        '%' || replace(replace(replace(lower(nx_unaccent($2::text)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
+        """;
+
     // $2 search ('' = all), $3 working only, $4 today, $5 left only, $6 after name, $7 after id (null = first page),
     // $8 missing only, $9 expiring within days (0 = off), $10 retention over only, $11 rows to read.
-    // The contract that counts is the one signed last, annexes aside; on one day the later expiry, none counting as latest.
     internal const string List = $"""
         SELECT id, name, name_folded, employee_code, position, department, start_date, leaving_date, linked, contract_expiry, missing
         FROM (
             SELECT r.id, r.name, r.name_folded, r.employee_code, r.position, r.department, r.start_date, r.leaving_date,
                    r.member_id IS NOT NULL AS linked,
-                   (SELECT c.expiry FROM staff_contract c
-                    WHERE c.organization_id = $1 AND c.record_id = r.id AND c.contract_id IS NULL
-                    ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST, c.id DESC
-                    LIMIT 1) AS contract_expiry,
+                   {ContractExpiryExpression} AS contract_expiry,
                    {MissingExpression} AS missing
             FROM staff_record r
             CROSS JOIN (SELECT $4::date AS today) d
             WHERE r.organization_id = $1
-              AND ($2::text = '' OR r.search_folded LIKE '%' || replace(replace(replace(lower(nx_unaccent($2::text)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+              AND ($2::text = '' OR r.search_folded LIKE {SearchPattern})
               AND (NOT $3::boolean OR r.leaving_date IS NULL OR r.leaving_date > $4::date)
               AND (NOT $5::boolean OR r.leaving_date <= $4::date)
               AND ($7::uuid IS NULL OR (r.name_folded, r.id) > ($6::text, $7::uuid))
         ) listed
         WHERE (NOT $8::boolean OR missing <> 0)
           AND ($9::int = 0 OR (contract_expiry <= $4::date + $9::int AND (leaving_date IS NULL OR leaving_date > $4::date)))
-          AND (NOT $10::boolean OR (leaving_date + make_interval(months => (
-                  SELECT months FROM staff_retention WHERE organization_id = $1)))::date < $4::date)
+          AND (NOT $10::boolean OR {TermOverExpression})
         ORDER BY name_folded, id
         LIMIT $11;
+        """;
+
+    // The sign-in choice of $13 on the account m, with exactly the rules of the portal; $14 is now, $20 the priority of the
+    // administrator tier. Times are compared to the millisecond, as the portal receives them. Without an account m is null
+    // and only "all" and "no sign-in" keep the row.
+    private const string SignInExpression = $"""
+        ($13::smallint = {PeopleSignInFilterAll}
+         OR ($13::smallint = {PeopleSignInFilterNoSignIn} AND m.id IS NULL)
+         OR ($13::smallint = {PeopleSignInFilterLocked} AND m.status = {MemberStatusDisabled})
+         OR ($13::smallint = {PeopleSignInFilterNotYetIn} AND m.status <> {MemberStatusDisabled}
+             AND (m.must_change_password
+                  OR GREATEST(m.last_seen_at, (SELECT max(s.last_seen_at) FROM device_session s
+                                               WHERE s.organization_id = $1 AND s.member_id = m.id)) IS NULL))
+         OR ($13::smallint IN ({PeopleSignInFilterUnseen30Days}, {PeopleSignInFilterUnseen90Days}) AND m.status <> {MemberStatusDisabled}
+             AND NOT EXISTS (SELECT 1 FROM device_session s
+                             WHERE s.organization_id = $1 AND s.member_id = m.id AND s.revoked_at IS NULL
+                               AND s.idle_expires_at > $14 AND s.absolute_expires_at > $14)
+             AND date_trunc('milliseconds', GREATEST(m.last_seen_at, (SELECT max(s.last_seen_at) FROM device_session s
+                                                                      WHERE s.organization_id = $1 AND s.member_id = m.id)))
+                 < date_trunc('milliseconds', $14::timestamptz)
+                   - make_interval(hours => CASE WHEN $13::smallint = {PeopleSignInFilterUnseen30Days} THEN 720 ELSE 2160 END))
+         OR ($13::smallint = {PeopleSignInFilterRoleEnding} AND EXISTS (
+                 SELECT 1 FROM member_role mr
+                 WHERE mr.organization_id = $1 AND mr.member_id = m.id
+                   AND date_trunc('milliseconds', mr.expires_at) > date_trunc('milliseconds', $14::timestamptz)
+                   AND date_trunc('milliseconds', mr.expires_at) <= date_trunc('milliseconds', $14::timestamptz) + make_interval(hours => 168)))
+         OR ($13::smallint = {PeopleSignInFilterElevated} AND EXISTS (
+                 SELECT 1 FROM member_role mr
+                 JOIN organization_role o ON o.organization_id = $1 AND o.id = mr.role_id
+                 WHERE mr.organization_id = $1 AND mr.member_id = m.id
+                   AND (mr.expires_at IS NULL OR mr.expires_at > $14) AND o.priority >= $20)))
+        """;
+
+    // One page of people by name: the records, with their account, and the accounts without one. Each leg takes the cursor
+    // and its own limit. At one name and id a record comes before an account.
+    // $2 search, $3 working only, $4 today, $5 left only, $6 after name, $7 after record, $8 after account (both null on the
+    // first page), $9 missing only, $10 expiring days, $11 retention over only, $12 rows to read, $13 sign-in choice,
+    // $14 now, $15 accounts without a record too, $16 only active ones, $17 the caller sees e-mails, $18 one record,
+    // $19 one account, $20 administrator priority.
+    internal const string ListPeople = $"""
+        WITH page AS (
+            (SELECT 0 AS leg, r.id AS record_id, m.id AS member_id, r.name_folded AS sort_name, r.id AS sort_id
+             FROM staff_record r
+             CROSS JOIN (SELECT $4::date AS today) d
+             LEFT JOIN member m ON m.organization_id = $1 AND m.id = r.member_id AND m.erased_at IS NULL
+             WHERE r.organization_id = $1
+               AND ($18::uuid IS NULL OR r.id = $18)
+               AND ($19::uuid IS NULL OR r.member_id = $19)
+               AND ($2::text = '' OR r.search_folded LIKE {SearchPattern}
+                    OR lower(nx_unaccent(r.email)) LIKE {SearchPattern}
+                    OR m.name_search LIKE {SearchPattern}
+                    OR ($17::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
+               AND (NOT $3::boolean OR r.leaving_date IS NULL OR r.leaving_date > $4::date)
+               AND (NOT $5::boolean OR r.leaving_date <= $4::date)
+               AND (NOT $9::boolean OR {MissingExpression} <> 0)
+               AND ($10::int = 0 OR ({ContractExpiryExpression} <= $4::date + $10::int
+                                     AND (r.leaving_date IS NULL OR r.leaving_date > $4::date)))
+               AND (NOT $11::boolean OR {TermOverExpression})
+               AND {SignInExpression}
+               AND (COALESCE($7::uuid, $8::uuid) IS NULL OR (r.name_folded, r.id) > ($6::text, COALESCE($7::uuid, $8::uuid)))
+             ORDER BY r.name_folded, r.id
+             LIMIT $12)
+            UNION ALL
+            (SELECT 1, NULL::uuid, m.id, m.name_search, m.id
+             FROM member m
+             WHERE m.organization_id = $1 AND m.erased_at IS NULL AND $15::boolean
+               AND $18::uuid IS NULL
+               AND ($19::uuid IS NULL OR m.id = $19)
+               AND NOT EXISTS (SELECT 1 FROM staff_record x WHERE x.organization_id = $1 AND x.member_id = m.id)
+               AND (NOT $16::boolean OR m.status = {MemberStatusActive})
+               AND NOT $5::boolean AND NOT $11::boolean AND $10::int = 0
+               AND ($2::text = '' OR m.name_search LIKE {SearchPattern}
+                    OR ($17::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
+               AND {SignInExpression}
+               AND (COALESCE($7::uuid, $8::uuid) IS NULL
+                    OR CASE WHEN $7::uuid IS NOT NULL THEN (m.name_search, m.id) >= ($6::text, $7::uuid)
+                            ELSE (m.name_search, m.id) > ($6::text, $8::uuid) END)
+             ORDER BY m.name_search, m.id
+             LIMIT $12)
+            ORDER BY sort_name, sort_id, leg
+            LIMIT $12
+        )
+        SELECT p.record_id, p.member_id, COALESCE(r.name, m.display_name), p.sort_name,
+               CASE WHEN r.id IS NULL THEN '' ELSE COALESCE(m.display_name, '') END,
+               CASE WHEN $17::boolean THEN COALESCE(m.email_normalized, '') ELSE '' END,
+               COALESCE(r.email, ''), COALESCE(r.employee_code, ''), COALESCE(r.position, ''), COALESCE(r.department, ''),
+               r.leaving_date,
+               {ContractExpiryExpression} AS contract_expiry,
+               CASE WHEN r.id IS NULL THEN NULL ELSE {MissingExpression} END AS missing
+        FROM page p
+        CROSS JOIN (SELECT $4::date AS today) d
+        LEFT JOIN staff_record r ON r.organization_id = $1 AND r.id = p.record_id
+        LEFT JOIN member m ON m.organization_id = $1 AND m.id = p.member_id
+        ORDER BY p.sort_name, p.sort_id, p.leg;
         """;
 
     // $3 today.
@@ -84,7 +192,8 @@ internal static class StaffRecordSql
                COALESCE((SELECT x.name FROM staff_record x WHERE x.organization_id = $1 AND x.id = r.manager_record_id), ''),
                (SELECT o.legal_hold FROM organization o WHERE o.id = $1),
                COALESCE((SELECT t.months FROM staff_retention t WHERE t.organization_id = $1), 0),
-               (SELECT k.check_value FROM staff_key_check k WHERE k.organization_id = $1)
+               (SELECT k.check_value FROM staff_key_check k WHERE k.organization_id = $1),
+               r.email
         FROM staff_record r
         WHERE r.organization_id = $1 AND r.id = $2;
         """;
@@ -131,11 +240,44 @@ internal static class StaffRecordSql
         SELECT member_id, version FROM staff_record WHERE organization_id = $1 AND id = $2 FOR UPDATE;
         """;
 
-    // $3 name, $4 now.
+    // $3 name, $4 now, $5 contact e-mail.
     internal const string Insert = """
-        INSERT INTO staff_record (organization_id, id, name, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $4)
+        INSERT INTO staff_record (organization_id, id, name, created_at, updated_at, email)
+        VALUES ($1, $2, $3, $4, $4, $5)
         ON CONFLICT (organization_id, id) DO NOTHING;
+        """;
+
+    internal const string SelectNameAndEmail = """
+        SELECT name, email FROM staff_record WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // $2 account. An erased account counts as gone. The lock makes two who ensure its record, an erasure and a new link
+    // wait for each other.
+    internal const string LockAccountForRecord = """
+        SELECT erased_at IS NOT NULL, display_name FROM member WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE;
+        """;
+
+    // $2 account.
+    internal const string SelectByAccount = """
+        SELECT id FROM staff_record WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    // $3 account, $4 name, $5 now.
+    internal const string InsertForAccount = """
+        INSERT INTO staff_record (organization_id, id, member_id, name, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $5)
+        ON CONFLICT (organization_id, id) DO NOTHING;
+        """;
+
+    // $3 account, $4 now.
+    internal const string LinkAccount = """
+        UPDATE staff_record SET member_id = $3, version = version + 1, updated_at = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // $2 record: whether another record names it as its manager.
+    internal const string IsManager = """
+        SELECT EXISTS (SELECT 1 FROM staff_record WHERE organization_id = $1 AND manager_record_id = $2);
         """;
 
     // $3.. every column, $34 now.
@@ -172,7 +314,8 @@ internal static class StaffRecordSql
             leaving_reason = $31,
             removable_as_mistake = $32,
             version = $33,
-            updated_at = $34
+            updated_at = $34,
+            email = $35
         WHERE organization_id = $1 AND id = $2;
         """;
 

@@ -87,6 +87,159 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
             ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> CreateWithEmailAsync(Guid recordId, string name, string email, CancellationToken ct = default)
+        => _channel.SendMutationAsync<CreateStaffRecord>(
+            req =>
+            {
+                req.RecordId = recordId;
+                req.Name = Text(name);
+                req.Email = Text(email);
+            },
+            ct);
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, PeoplePage? Page)> ListPeopleAsync(PeopleQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        try
+        {
+            return await _channel.RequestPooledAsync<ListPeople, ListPeopleReply, (OpStatus, PeoplePage?)>(
+                req => Populate(req, query),
+                ToPeople,
+                ct,
+                RequestRetryMode.Idempotent).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), null);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RecordId)> EnsureRecordAsync(Guid accountMemberId, Guid recordId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<EnsureStaffRecord, EnsureStaffRecordReply, (OpStatus, Guid)>(
+                req =>
+                {
+                    req.AccountMemberId = accountMemberId;
+                    req.RecordId = recordId;
+                },
+                static reply => (reply.Status, reply.RecordId),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<SignInGranted> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(grant);
+
+        try
+        {
+            // No retry: a second try would meet the account the first one made.
+            return await _channel.RequestPooledAsync<GiveSignIn, GiveSignInReply, SignInGranted>(
+                req => Populate(req, recordId, version, grant),
+                static reply => new SignInGranted(reply.Status, reply.MemberId, reply.MinPasswordLength),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return new SignInGranted(RequestRejectionMapper.ToStatus(ex), Guid.Empty, 0);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RecordId)> MergeAsync(
+        Guid firstRecordId,
+        long firstVersion,
+        Guid secondRecordId,
+        long secondVersion,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<MergeStaffRecords, MergeStaffRecordsReply, (OpStatus, Guid)>(
+                req =>
+                {
+                    req.FirstRecordId = firstRecordId;
+                    req.FirstVersion = firstVersion;
+                    req.SecondRecordId = secondRecordId;
+                    req.SecondVersion = secondVersion;
+                },
+                static reply => (reply.Status, reply.RecordId),
+                ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsRefusal(ex))
+        {
+            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
+        }
+    }
+
+    internal static void Populate(ListPeople req, PeopleQuery query)
+    {
+        req.Search = Text(query.Search);
+        req.Employment = query.Employment;
+        req.MissingOnly = query.MissingOnly;
+        req.ContractExpiringDays = query.ContractExpiringDays;
+        req.RetentionOverOnly = query.RetentionOverOnly;
+        req.SignIn = query.SignIn;
+        req.RecordId = query.RecordId;
+        req.AccountMemberId = query.AccountMemberId;
+        req.AfterName = query.After?.Name ?? string.Empty;
+        req.AfterRecordId = query.After?.RecordId ?? Guid.Empty;
+        req.AfterAccountId = query.After?.AccountId ?? Guid.Empty;
+    }
+
+    internal static void Populate(GiveSignIn req, Guid recordId, long version, SignInGrant grant)
+    {
+        req.RecordId = recordId;
+        req.Version = version;
+        req.Email = Text(grant.Email);
+        req.DisplayName = Text(grant.DisplayName);
+        req.Password = grant.Password ?? string.Empty;
+        req.MustChangePassword = grant.MustChangePassword;
+        req.RoleGrants = [.. grant.RoleGrants];
+    }
+
+    internal static (OpStatus Status, PeoplePage? Page) ToPeople(ListPeopleReply reply)
+    {
+        if (reply.Status != OpStatus.Ok)
+        {
+            return (reply.Status, null);
+        }
+
+        Dictionary<Guid, AdminMemberSnapshot> accounts = MemberSocketClient.CopyAdminMembers(reply.Accounts).ToDictionary(static a => a.MemberId);
+        PersonRow[] people =
+        [
+            .. reply.People.Select(p => new PersonRow(
+                p.RecordId,
+                p.AccountMemberId,
+                p.Name,
+                p.AccountName,
+                p.AccountEmail,
+                p.ContactEmail,
+                p.EmployeeCode,
+                p.Position,
+                p.Department,
+                p.LeavingDate,
+                p.ContractExpiry,
+                p.Missing,
+                accounts.GetValueOrDefault(p.AccountMemberId))),
+        ];
+        return (reply.Status, new PeoplePage(
+            reply.Protection,
+            people,
+            reply.HasMore ? new PeopleCursor(reply.NextName, reply.NextRecordId, reply.NextAccountId) : null));
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SavePersonalAsync(Guid recordId, long version, StaffPersonal personal, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(personal);
@@ -437,6 +590,7 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
         req.EmergencyName = Text(personal.EmergencyName);
         req.EmergencyRelation = Text(personal.EmergencyRelation);
         req.EmergencyPhone = Text(personal.EmergencyPhone);
+        req.Email = Text(personal.Email);
     }
 
     internal static void Populate(SaveStaffPapers req, Guid recordId, long version, StaffPapersEdit papers)
@@ -525,7 +679,8 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
                 personal.Phone,
                 personal.EmergencyName,
                 personal.EmergencyRelation,
-                personal.EmergencyPhone),
+                personal.EmergencyPhone,
+                personal.Email),
             new StaffPapers(papers.Kind, papers.HasIdNumber, papers.IssueDate, papers.IssuePlace, papers.Expiry),
             new StaffWork(
                 work.EmployeeCode,
