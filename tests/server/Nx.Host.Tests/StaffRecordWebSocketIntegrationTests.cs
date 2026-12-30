@@ -254,7 +254,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(static m => m.GetCustomAttribute<PacketOpcodeAttribute>() is not null)];
 
-        Assert.Equal(23, handlers.Length);
+        Assert.Equal(21, handlers.Length);
         Assert.All(handlers, static m => Assert.True(m.GetCustomAttribute<PacketEncryptionAttribute>()?.IsEncrypted, m.Name));
     }
 
