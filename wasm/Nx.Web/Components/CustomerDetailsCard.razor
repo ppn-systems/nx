@@ -1,0 +1,99 @@
+@inherits CrmPage
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Omnichannel
+
+@if (_screen.Details is { } details)
+{
+    <section id="record-details" class="card stack stack--sm" aria-labelledby="record-details-title">
+        <h2 id="record-details-title">@L["Crm_Details"]</h2>
+        @if (_screen.Form is { } form && _screen.CanEdit)
+        {
+            <form id="record-details-form" class="stack stack--sm" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off" novalidate>
+                <CustomerDetailFields Prefix="record-details" Form="form" />
+                @if (_screen.ActionErrorKey is not null)
+                {
+                    <p id="record-details-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
+                }
+                <div class="cluster">
+                    <button id="record-details-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+                    <button id="record-details-cancel" type="button" class="btn btn--secondary" @onclick="_screen.Cancel">@L["Common_Cancel"]</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <dl class="facts">
+                <div><dt>@L["Crm_Birthday"]</dt><dd id="record-birthday">@Shown(CustomerForm.Birthday(details))</dd></div>
+                <div><dt>@L["Crm_Email"]</dt><dd id="record-email">@Shown(details.Email)</dd></div>
+                <div><dt>@L["Crm_Gender"]</dt><dd id="record-gender">@(details.Gender == default ? "—" : L[CustomerDetailFields.GenderKey(details.Gender)].Value)</dd></div>
+            </dl>
+            @if (_screen.CanEdit)
+            {
+                <div><button id="record-details-edit" type="button" class="btn btn--secondary" @onclick="_screen.Edit">@L["Common_Edit"]</button></div>
+            }
+        }
+    </section>
+}
+else if (_screen.ErrorKey is not null)
+{
+    <ListState ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+}
+
+@code {
+    private CustomerDetailsScreen _screen = default!;
+
+    [Parameter, EditorRequired] public Guid ContactId { get; set; }
+
+    protected override string BusyKey => "customer-details";
+
+    protected override bool HasUnfinishedWork => _screen.Form is not null || _screen.IsBusy;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync(ContactId);
+
+    protected override void Forget()
+    {
+        _screen.Clear();
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _screen = new CustomerDetailsScreen(() => Session.CustomerBook, Session.Can);
+    }
+
+    protected override Task OnParametersSetAsync()
+        => ContactId == _screen.ContactId ? Task.CompletedTask : _screen.LoadAsync(ContactId);
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        // What was typed is dropped with the right to send it.
+        if (_screen.Form is not null && !_screen.CanEdit)
+        {
+            _screen.Cancel();
+        }
+
+        return base.OnAfterRenderAsync(firstRender);
+    }
+
+    private static string Shown(string value) => value.Length > 0 ? value : "—";
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveAsync())
+        {
+            Toasts.Show("Toast_CustomerSaved");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Clear();
+        }
+
+        base.Dispose(disposing);
+    }
+}

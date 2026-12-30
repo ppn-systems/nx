@@ -1780,7 +1780,7 @@ async function dealStagesFlow(page, context, pg, base) {
 
 // The CRM on the web (prompt 701). The portal writes no customer, so they are written through the database.
 const CRM_PHONE = '0912345123';
-const CRM_SECRETS = ['Zyx', CRM_PHONE, 'zyx-note', 'zyx-need'];
+const CRM_SECRETS = ['Zyx', CRM_PHONE, 'zyx-note', 'zyx-need', '0900000001', '0900000777', 'zyx.hand@example.com'];
 
 function seedCustomers(pg) {
     insertAccount(pg, 'Trang CRM', 'crm-smoke', 1);
@@ -1860,6 +1860,164 @@ async function customerFound(page) {
         }
         return found;
     }, CRM_SECRETS);
+}
+
+// The table of all customers (prompt 704). Twenty made-up customers, long names among them.
+const BOOK_NAMES = [
+    'An', 'Bảo Châu', 'Cẩm Tú', 'Đặng Thị Hoàng Yến Phương Thảo Nguyên', 'Gia Hân', 'Hải Đăng', 'Khánh Ly', 'Lê Nguyễn Trần Phạm Quỳnh Anh Thư',
+    'Mỹ Duyên', 'Ngọc Bích', 'Oanh', 'Phúc Khang', 'Quốc Bảo', 'Rạng Đông', 'Song Thư', 'Trường Giang', 'Uyên Nhi', 'Văn Toàn', 'Xuân Mai', 'Yên Bình'];
+
+function seedBook(pg) {
+    const values = BOOK_NAMES.map((name, i) => `(${i + 1}, 'Zyx ${name}')`).join(', ');
+    psql(pg, 'nx_admin_smoke', `
+        INSERT INTO omni_tag (organization_id, id, name)
+        SELECT m.organization_id, gen_random_uuid(), 'Sổ khách thử' FROM member m WHERE m.email_normalized = '${OWNER_EMAIL}';
+        WITH o AS (SELECT m.organization_id, m.id AS member_id, a.id AS account_id
+                   FROM member m JOIN omni_channel_account a ON a.organization_id = m.organization_id AND a.external_account_uid = 'crm-smoke'
+                   WHERE m.email_normalized = '${OWNER_EMAIL}'),
+             v(n, name) AS (VALUES ${values}),
+             c AS (INSERT INTO omni_contact (organization_id, id, display_name, phone, birth_day, birth_month, last_message_at)
+                   SELECT o.organization_id, gen_random_uuid(), v.name, CASE WHEN v.n % 5 = 0 THEN NULL ELSE '09000000' || lpad(v.n::text, 2, '0') END,
+                          CASE WHEN v.n % 3 = 0 THEN v.n ELSE 0 END, CASE WHEN v.n % 3 = 0 THEN 4 ELSE 0 END, now() - make_interval(days => v.n::int)
+                   FROM o, v
+                   RETURNING organization_id, id, display_name, last_message_at),
+             t AS (INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_message_at, assignee_member_ids)
+                   SELECT c.organization_id, gen_random_uuid(), o.account_id, c.id, 'crm-book-' || v.n, 1, c.last_message_at,
+                          CASE WHEN v.n % 2 = 0 THEN ARRAY[o.member_id] ELSE ARRAY[]::uuid[] END
+                   FROM c JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
+                   RETURNING organization_id, id, contact_id, provider_thread_id),
+             g AS (INSERT INTO omni_conversation_tag (organization_id, conversation_id, tag_id)
+                   SELECT t.organization_id, t.id, g.id FROM t JOIN omni_tag g ON g.organization_id = t.organization_id AND g.name = 'Sổ khách thử'
+                   WHERE t.provider_thread_id LIKE '%4')
+        INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, outcome, opened_at, changed_at, closed_at)
+        SELECT c.organization_id, gen_random_uuid(), c.id, s.id, o.account_id, 1, now() - interval '40 days', now(), now() - make_interval(days => v.n::int)
+        FROM c JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
+        CROSS JOIN LATERAL generate_series(1, CASE WHEN v.n % 4 = 1 THEN 2 ELSE 1 END)
+        JOIN LATERAL (SELECT id FROM omni_deal_stage WHERE organization_id = c.organization_id AND NOT archived ORDER BY sort_order LIMIT 1) s ON true
+        WHERE v.n % 4 IN (1, 2)`);
+}
+
+function removeBookTag(pg) {
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM omni_conversation_tag WHERE tag_id IN (SELECT id FROM omni_tag WHERE name = 'Sổ khách thử');
+        DELETE FROM omni_tag WHERE name = 'Sổ khách thử'`);
+}
+
+async function openBook(page) {
+    await page.click('nav a[href="customers"]');
+    await page.click('#crm-view-book');
+    await page.waitForSelector('#book-table tbody tr', { timeout: 30000 });
+}
+
+async function bookFlow(page, pg) {
+    seedBook(pg);
+    const names = () => page.locator('#book-table tbody td.cell-name a').allInnerTexts();
+    const shows = count => page.waitForFunction(n => document.querySelectorAll('#book-table tbody tr').length === n
+        && document.querySelector('#book-table').getAttribute('aria-busy') === 'false', count, { timeout: 15000 });
+    const known = () => Number(psqlScalar(pg, 'nx_admin_smoke', "SELECT count(*) FROM omni_contact WHERE display_name LIKE 'Zyx %'"));
+
+    await openBook(page);
+    await shows(known());
+    check('the book lists every customer and says how many', (await page.locator('#book-count').innerText()).includes(String(known())));
+    check('the view of all customers is in the address', page.url().endsWith('/customers?view=all'), page.url());
+    check('the book shows no amount and no whole phone number', !(await page.locator('#book-table').innerText()).includes('₫')
+        && !(await page.locator('#book-table').innerText()).includes('0900000001'));
+
+    await page.fill('#book-search', 'Zyx Đặng');
+    await shows(1);
+    check('the search finds the customer, and its text is not in the address', (await names())[0].startsWith('Zyx Đặng') && page.url().endsWith('/customers?view=all'), page.url());
+    await page.fill('#book-search', '');
+    await shows(known());
+
+    await page.click('#book-filter');
+    await page.selectOption('#book-bought', 'Bought');
+    const bought = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(DISTINCT contact_id) FROM omni_deal WHERE outcome = 1'));
+    await shows(bought);
+    check('a filter narrows the book, is counted and is in the address', (await page.locator('#book-filter-count').innerText()).trim() === '1' && page.url().includes('bought=yes'), page.url());
+
+    await page.click('#book-sort-Name');
+    await page.waitForSelector('th[aria-sort="ascending"] #book-sort-Name', { timeout: 15000 });
+    await shows(bought);
+    check('a head orders the book and says which way', (await names())[0] === 'Zyx An' && page.url().includes('order=name'), (await names())[0]);
+    await page.click('#book-clear');
+    await shows(known());
+
+    await page.click('#book-add');
+    await page.fill('#book-add-name', 'Zyx Thêm Tay');
+    await page.fill('#book-add-phone', '0900000777');
+    await page.click('#book-add-more');
+    await page.fill('#book-add-email', 'zyx.hand@example.com');
+    await page.click('#book-add-save');
+    await page.waitForSelector('#record-email:has-text("zyx.hand@example.com")', { timeout: 30000 });
+    const added = () => psqlScalar(pg, 'nx_admin_smoke', "SELECT birth_day || '/' || birth_month || '/' || birth_year FROM omni_contact WHERE display_name = 'Zyx Thêm Tay'");
+    check('a customer is added by hand and their record opens', added() === '0/0/0' && page.url().includes('/customers/'), added());
+
+    await openBook(page);
+    await page.click('#book-add');
+    await page.fill('#book-add-name', 'Zyx Trùng Số');
+    await page.fill('#book-add-phone', '0900000001');
+    await page.click('#book-add-save');
+    await page.waitForSelector('#book-add-holder', { timeout: 15000 });
+    check('a number in use is said, with a link to its customer', psqlScalar(pg, 'nx_admin_smoke', "SELECT count(*) FROM omni_contact WHERE display_name = 'Zyx Trùng Số'") === '0');
+    await page.click('#book-add-form [data-dialog-cancel]');
+    await closed(page);
+
+    await page.locator('#book-table a:text-is("Zyx Thêm Tay")').click();
+    await page.click('#record-details-edit', { timeout: 30000 });
+    await page.fill('#record-details-day', '5');
+    await page.fill('#record-details-month', '9');
+    await page.click('#record-details-save');
+    await page.waitForSelector('#record-birthday', { timeout: 15000 });
+    check('a birthday is kept without a year', (await page.locator('#record-birthday').innerText()).trim() === '05/09' && added() === '5/9/0', added());
+    await page.reload();
+    await page.waitForSelector('#record-birthday', { timeout: 60000 });
+    check('a reload of the record keeps the birthday', (await page.locator('#record-birthday').innerText()).trim() === '05/09');
+
+    await openBook(page);
+    await page.click('#book-sort-Name');
+    await page.waitForSelector('th[aria-sort="ascending"] #book-sort-Name', { timeout: 15000 });
+    await page.reload();
+    await page.waitForSelector('#book-table tbody tr', { timeout: 60000 });
+    check('a reload keeps the view and its order', (await page.locator('th[aria-sort="ascending"] #book-sort-Name').count()) === 1
+        && (await names())[0] === 'Zyx An', page.url());
+}
+
+async function bookShots(browser, base, watch) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(dir, { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1440, 360]) {
+            const context = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 }, deviceScaleFactor: 2 });
+            const page = await context.newPage();
+            watch(page);
+            await signIn(page, base);
+            await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+            const shoot = async (name, fullPage) => {
+                await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(600);
+                check(`book ${name} ${colorScheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `book-${name}-${colorScheme}-${width}.png`), fullPage });
+            };
+            await page.goto(`${base}/customers?view=all`);
+            await page.waitForSelector('#book-table tbody tr', { timeout: 60000 });
+            await shoot('table', width !== 360);
+            await page.click('#book-filter');
+            await page.waitForSelector('#book-tags');
+            await shoot('filters', false);
+            await page.click('#book-filter');
+            await page.click('#book-add');
+            await page.click('#book-add-more');
+            await page.waitForSelector('#book-add-gender');
+            await shoot('add', false);
+            await page.click('#book-add-form [data-dialog-cancel]');
+            await page.locator('#book-table a:text-is("Zyx Thêm Tay")').click();
+            await page.waitForSelector('#record-birthday');
+            await shoot('record', width !== 360);
+            await context.close();
+        }
+    }
 }
 
 async function crmShots(browser, base, watch) {
@@ -1977,11 +2135,14 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('at 360 px the customers page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.setViewportSize({ width: 1280, height: 800 });
 
+    await bookFlow(page, pg);
     check('no customer data in any browser store, the title or the address', (await customerFound(page)).length === 0,
         (await customerFound(page)).join('; '));
     page.off('console', listen);
     check('no customer data on the console', !logged.some(text => CRM_SECRETS.some(secret => text.includes(secret))));
     await crmShots(browser, base, watch);
+    await bookShots(browser, base, watch);
+    removeBookTag(pg);
 
     seedReader(pg);
     const context = await browser.newContext({ locale: 'vi-VN' });

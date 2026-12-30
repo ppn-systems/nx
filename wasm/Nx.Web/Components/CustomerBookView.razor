@@ -1,0 +1,202 @@
+@inherits CrmPage
+@inject CrmViewState View
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Omnichannel.Customers
+@using Nx.Socket.Omnichannel
+
+<div class="toolbar book-bar">
+    <div class="field field--search">
+        <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
+               value="@_screen.Text" @oninput="e => _screen.SetText(e.Value as string)" />
+    </div>
+    <button id="book-filter" type="button" class="btn btn--secondary" aria-expanded="@(_filtering ? "true" : "false")" @onclick="() => _filtering = !_filtering">
+        @L["Book_Filter"]
+        @if (_screen.Address.FilterCount > 0)
+        {
+            <span id="book-filter-count" class="badge badge--info">@_screen.Address.FilterCount</span>
+        }
+    </button>
+    <p id="book-count" class="muted book-bar__count" role="status">@Count</p>
+    @if (_add.CanAdd)
+    {
+        <button id="book-add" type="button" class="btn btn--primary" @onclick="_add.Open">@L["Book_Add"]</button>
+    }
+</div>
+
+@if (_filtering)
+{
+    <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
+}
+
+@if (_screen.IsLoaded && _screen.Customers.Count > 0)
+{
+    <div class="table-wrap">
+        <table class="grid book" id="book-table" aria-busy="@(_screen.IsLoading ? "true" : "false")">
+            <thead>
+                <tr>
+                    <th aria-sort="@Sort(CustomerBookOrder.Name)">@Head(CustomerBookOrder.Name, "Crm_Customer")</th>
+                    <th>@L["Crm_Phone"]</th>
+                    <th>@L["Crm_Channel"]</th>
+                    <th>@L["Crm_Step"]</th>
+                    <th>@L["Crm_Tags"]</th>
+                    <th>@L["Crm_Assignee"]</th>
+                    <th aria-sort="@Sort(CustomerBookOrder.TimesBought)">@Head(CustomerBookOrder.TimesBought, "Book_TimesBought")</th>
+                    <th aria-sort="@Sort(CustomerBookOrder.LastPurchase)">@Head(CustomerBookOrder.LastPurchase, "Book_LastPurchase")</th>
+                    <th aria-sort="@Sort(CustomerBookOrder.LastMessage)">@Head(CustomerBookOrder.LastMessage, "Book_LastMessage")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (CustomerBookEntry row in _screen.Customers)
+                {
+                    string channels = string.Join(", ", row.ChannelKinds.Select(k => L[ChannelPresentationTable.For(k).KindLabelKey].Value).Distinct());
+                    string step = _screen.StageName(row.StageId) ?? string.Empty;
+                    IReadOnlyList<TagSnapshot> tags = _screen.TagsOf(row);
+                    string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : string.Empty;
+                    <tr @key="row.ContactId">
+                        <td class="cell-name"><a href="@($"customers/{row.ContactId}")" @onclick="() => View.Opened = (row.ContactId, row.ConversationId)">@(row.DisplayName.Length > 0 ? row.DisplayName : L["Book_NoName"].Value)</a></td>
+                        <td data-label="@L["Crm_Phone"]" class="@CellClass("cell-date", row.MaskedPhone)"><span>@Shown(row.MaskedPhone)</span></td>
+                        <td data-label="@L["Crm_Channel"]" class="@CellClass(null, channels)"><span>@Shown(channels)</span></td>
+                        <td data-label="@L["Crm_Step"]" class="@CellClass(null, step)"><span>@Shown(step)</span></td>
+                        <td data-label="@L["Crm_Tags"]" class="@CellClass(null, tags.Count > 0 ? "tags" : string.Empty)">
+                            <span>
+                                @if (tags.Count == 0)
+                                {
+                                    @("—")
+                                }
+                                @foreach (TagSnapshot tag in tags)
+                                {
+                                    <span @key="tag.TagId" class="badge badge--neutral">@tag.Name</span>
+                                }
+                            </span>
+                        </td>
+                        <td data-label="@L["Crm_Assignee"]" class="@CellClass(null, people)"><span>@Shown(people)</span></td>
+                        <td data-label="@L["Book_TimesBought"]" class="@CellClass("cell-num", row.TimesBought > 0 ? "times" : string.Empty)"><span>@row.TimesBought</span></td>
+                        <td data-label="@L["Book_LastPurchase"]" class="@CellClass("cell-date", Day(row.LastPurchaseAtUnixMs))"><span>@Shown(Day(row.LastPurchaseAtUnixMs))</span></td>
+                        <td data-label="@L["Book_LastMessage"]" class="@CellClass("cell-date", Day(row.LastMessageAtUnixMs))"><span>@Shown(Day(row.LastMessageAtUnixMs))</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]" />
+
+@if (_screen.MoreErrorKey is not null)
+{
+    <p id="book-error" class="error" role="alert">@L[_screen.MoreErrorKey]</p>
+}
+@if (_screen.HasMore)
+{
+    <p><button id="book-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+}
+
+@if (_add.IsOpen && _add.CanAdd)
+{
+    <CustomerAddDialog Screen="_add" OnAdded="Added" OnCancel="_add.Close" />
+}
+
+@code {
+    private CustomerBookScreen _screen = default!;
+    private CustomerAddScreen _add = default!;
+    private MemberSearch _members = default!;
+    private string? _asked;
+    private bool _filtering;
+
+    [Parameter, EditorRequired] public CustomerBookAddress Address { get; set; } = new();
+
+    protected override string BusyKey => "customer-add";
+
+    protected override bool HasUnfinishedWork => _add.IsOpen;
+
+    protected override Task ReloadAsync() => _screen.ReloadAsync();
+
+    protected override void Forget()
+    {
+        _screen.Clear();
+        _add.Close();
+        _members.Close();
+        _filtering = false;
+        View.Opened = default;
+        StateHasChanged();
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        _screen.Changed += OnScreenChanged;
+        _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
+        _members = new MemberSearch(() => Session.Members, Time);
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        string asked = Address.ToAddress();
+        if (asked == _asked)
+        {
+            return Task.CompletedTask;
+        }
+
+        _asked = asked;
+        return _screen.LoadAsync(Address);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        // What was typed is dropped with the right to send it.
+        if (_add.IsOpen && !_add.CanAdd)
+        {
+            _add.Close();
+        }
+
+        return base.OnAfterRenderAsync(firstRender);
+    }
+
+    private string Count
+        => _screen.Total is not { } total
+            ? string.Empty
+            : string.Format(CultureInfo.CurrentCulture, L["Book_Count"].Value, CrmText.Amount(total) + (_screen.TotalIsMore ? "+" : string.Empty));
+
+    private RenderFragment Head(CustomerBookOrder order, string key)
+        => @<button type="button" class="book-sort" id="@("book-sort-" + order)" @onclick="() => Ask(_screen.Address.OrderedBy(order))">@L[key]</button>;
+
+    private string? Sort(CustomerBookOrder order)
+        => _screen.Address.Order != order ? null : _screen.Address.Ascending ? "ascending" : "descending";
+
+    // An empty cell is left out of the card a narrow screen shows.
+    private const string EmptyClass = "cell-empty";
+
+    private static string CellClass(string? style, string value)
+        => value.Length > 0 ? style ?? string.Empty : style is null ? EmptyClass : style + " " + EmptyClass;
+
+    private static string Shown(string value) => value.Length > 0 ? value : "—";
+
+    private string Day(long unixMs) => unixMs == 0 ? string.Empty : CrmText.Date(unixMs, Time);
+
+    private void Ask(CustomerBookAddress address) => Nav.NavigateTo(address.ToAddress());
+
+    private void Added(Guid contactId)
+    {
+        Toasts.Show("Toast_CustomerAdded");
+        Nav.NavigateTo($"customers/{contactId}");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+            _add.Close();
+            _members.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

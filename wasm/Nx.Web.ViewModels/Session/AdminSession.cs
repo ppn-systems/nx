@@ -217,6 +217,15 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the customer-list client of the live connection, or null.</summary>
     public ICustomerSocketClient? Customers => _session?.Customers;
 
+    /// <summary>Gets the client of the book of all customers on the live connection, or null.</summary>
+    public ICustomerBookClient? CustomerBook => _session?.CustomerBook;
+
+    /// <summary>Gets the clients of the table of all customers, or null while not connected.</summary>
+    public CustomerBookClients? Book
+        => _session is { } live
+            ? new CustomerBookClients(live.CustomerBook, live.Deals, live.Tags, live.ChannelAccounts, live.ChannelContacts, live.Conversations)
+            : null;
+
     /// <summary>Gets the task client of the live connection, or null.</summary>
     public IFollowUpSocketClient? FollowUps => _session?.FollowUps;
 

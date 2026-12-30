@@ -117,7 +117,7 @@ Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo
 
 ## Customers on the admin portal
 
-The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. It shows no message or conversation content. Nothing about a customer is written to browser storage, a page title or an address, and it is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
+The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. The table of all customers shows the book above: the phone number only as the server masks it, and a customer's record shows birthday, e-mail address and gender, which a member with `omnichannel.conversation.handle` may change. It shows no message or conversation content. Nothing about a customer is written to browser storage or a page title, and an address holds only ids and filter choices, never a name, a phone number or what was searched for. It all is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
 
 ## Figures about employees at work
 
