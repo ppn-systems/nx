@@ -1,0 +1,109 @@
+@implements IHandleEvent
+@implements IDisposable
+@inject IStringLocalizer<Strings> L
+
+@if (Picker.IsOpen)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="rp-title">
+            <div class="dialog__header"><h2 id="rp-title">@L[TitleKey]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="rp-search">@L["Staff_Search"]</label>
+                    <input id="rp-search" type="search" autocomplete="off" value="@Picker.List.Search" @oninput="e => Picker.List.SetSearchAsync(e.Value?.ToString())" />
+                </div>
+                <ul class="task-list" id="rp-results">
+                    @foreach (var row in Picker.List.Rows.Where(r => Exclude?.Invoke(r.RecordId) != true))
+                    {
+                        <li @key="row.RecordId" class="task-row">
+                            <div class="task-row__text">
+                                <span>@row.Name</span>
+                                <span class="field__help">@string.Join(" · ", new[] { row.EmployeeCode, row.Position, row.Department }.Where(static v => v.Length > 0))</span>
+                                @if (row.IsLinked && !PicksRecord)
+                                {
+                                    <span class="field__help">@L["Staff_HasAccount"]</span>
+                                }
+                            </div>
+                            <button type="button" class="btn btn--secondary btn--sm act-pick-record" disabled="@((row.IsLinked && !PicksRecord) || Picker.IsBusy)" aria-busy="@(Picker.IsBusy ? "true" : "false")" @onclick="() => ChooseAsync(row)">@L[PicksRecord ? "Staff_Choose" : "Staff_Link"]</button>
+                        </li>
+                    }
+                </ul>
+                <ListState IsLoading="Picker.List.IsLoading" ErrorKey="@Picker.List.ErrorKey" OnRetry="() => Picker.List.LoadAsync()"
+                           IsEmpty="Picker.List.HasLoaded && Picker.List.Rows.Count == 0" EmptyText="@L["Staff_NoMatch"]" />
+                @if (Picker.List.HasMore)
+                {
+                    <div class="pager"><button type="button" class="btn btn--secondary" disabled="@Picker.List.IsLoadingMore" @onclick="() => Picker.List.LoadMoreAsync()">@L["Search_LoadMore"]</button></div>
+                }
+                @if (Picker.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Picker.ErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Picker.Close">@L["Common_Cancel"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private StaffListScreen? _listened;
+
+    [Parameter, EditorRequired] public StaffRecordPicker Picker { get; set; } = default!;
+
+    [Parameter] public EventCallback<Guid> OnLinked { get; set; }
+
+    [Parameter] public EventCallback OnStateChanged { get; set; }
+
+    [Parameter] public string TitleKey { get; set; } = "Staff_LinkExisting";
+
+    /// <summary>Records left out of the list.</summary>
+    [Parameter] public Func<Guid, bool>? Exclude { get; set; }
+
+    /// <summary>With it the dialog picks a record, as the direct manager, and links nothing.</summary>
+    [Parameter] public EventCallback<Nx.Socket.Identity.StaffRecordRow> OnPick { get; set; }
+
+    private bool PicksRecord => OnPick.HasDelegate;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_listened, Picker.List))
+        {
+            Dispose();
+            _listened = Picker.List;
+            _listened.Changed += OnChanged;
+        }
+    }
+
+    async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg)
+    {
+        Task handled = callback.InvokeAsync(arg);
+        await OnStateChanged.InvokeAsync();
+        StateHasChanged();
+        await handled;
+        await OnStateChanged.InvokeAsync();
+        StateHasChanged();
+    }
+
+    private async Task ChooseAsync(Nx.Socket.Identity.StaffRecordRow row)
+    {
+        if (PicksRecord)
+        {
+            await OnPick.InvokeAsync(row);
+        }
+        else if (await Picker.LinkAsync(row))
+        {
+            await OnLinked.InvokeAsync(row.RecordId);
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (_listened is not null)
+        {
+            _listened.Changed -= OnChanged;
+        }
+    }
+}

@@ -60,7 +60,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Channels)] = static (_, fixture) => fixture.Accounts.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty),
         [typeof(DealStages)] = static (page, _) => Field<DealStagesScreen>(page, "_screen").OpenCreate(),
         [typeof(DataRequests)] = static (page, _) => Field<DataRequestsScreen>(page, "_screen").GroupSender.Open([]),
-        [typeof(Member)] = static (page, _) => Field<MemberPageScreen>(page, "_page").OpenEndAll(),
+        [typeof(MemberAccountView)] = static (page, _) => Field<MemberPageScreen>(page, "_page").OpenEndAll(),
         [typeof(Members)] = static (page, _) => Field<MembersScreen>(page, "_screen").Provision.Open(),
         [typeof(Proxies)] = static (page, _) => Field<EgressProxiesScreen>(page, "_screen").OpenCreate(),
         [typeof(QuickReplies)] = static (page, _) => Field<QuickRepliesScreen>(page, "_screen").OpenCreate(),
@@ -68,6 +68,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Rooms)] = static (page, _) => Field<RoomsScreen>(page, "_screen").Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, "Phong")),
         [typeof(Sessions)] = static (page, _) => Field<SessionsScreen>(page, "_screen").RequestRevoke(new DeviceSessionSnapshot(s_id, "Phone", 1, 2, false)),
         [typeof(Settings)] = static (page, _) => SetField(page, "_name", "Truong moi"),
+        [typeof(StaffRecord)] = static (page, _) => Field<StaffRecordScreen>(page, "_screen").EditPersonal(),
         [typeof(Storage)] = static (page, _) => Field<StorageScreen>(page, "_screen").LimitInput = "5",
         [typeof(Tags)] = static (page, _) => Field<TagsScreen>(page, "_screen").OpenCreate(),
         [typeof(Tasks)] = static (page, _) => SetField(page, "_moving", Guid.CreateVersion7()),
@@ -223,9 +224,13 @@ public sealed class PageBusyTests : IAsyncLifetime
         {
             values[nameof(UnitMembers.UnitId)] = s_id;
         }
-        else if (page == typeof(Member))
+        else if (page == typeof(MemberAccountView))
         {
-            values[nameof(Member.MemberIdText)] = s_id.ToString();
+            values[nameof(MemberAccountView.MemberId)] = s_id;
+        }
+        else if (page == typeof(StaffRecord))
+        {
+            values[nameof(StaffRecord.RecordIdText)] = s_id.ToString();
         }
         else if (page == typeof(CustomerRecord))
         {
@@ -257,6 +262,10 @@ public sealed class PageBusyTests : IAsyncLifetime
         IReadOnlyList<DeviceSessionSnapshot> devices = [new(Guid.CreateVersion7(), "Phone", 1, 2, false)];
         _ = session.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, devices)));
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, Array.Empty<OrganizationRoleDefinitionWire>())));
+        StaffRecordSnapshot record = new(
+            s_id, 1, default, Guid.Empty, string.Empty, false, false, new StaffPersonal("An"), null!, new StaffWork(), null!, null!,
+            [], [], [], [], default);
+        _ = session.StaffRecords.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, (StaffRecordSnapshot?)record)));
         _ = session.CustomerBook.GetDetailsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, new CustomerDetailsSnapshot(0, 0, 0, 0, string.Empty, default))));
         _ = session.CustomerBook.ListAsync(Arg.Any<CustomerBookFilter>(), Arg.Any<CustomerBookPageKey?>(), Arg.Any<CancellationToken>())

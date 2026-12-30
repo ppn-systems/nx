@@ -196,6 +196,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the compliance client of the live connection, or null when not connected.</summary>
     public IComplianceSocketClient? Compliance => _session?.Compliance;
 
+    /// <summary>Gets the staff-record client of the live connection, or null when not connected.</summary>
+    public IStaffRecordSocketClient? StaffRecords => _session?.StaffRecords;
+
     /// <summary>Gets the organization-unit client of the live connection, or null when not connected.</summary>
     public IOrganizationUnitSocketClient? Units => _session?.Units;
 

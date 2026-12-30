@@ -1709,4 +1709,103 @@
   <data name="Audit_Detail_value" xml:space="preserve"><value>Giá trị đã mở</value></data>
   <data name="Audit_Detail_leavingDate" xml:space="preserve"><value>Ngày nghỉ việc</value></data>
   <data name="Audit_Detail_termMonths" xml:space="preserve"><value>Thời hạn lưu (tháng)</value></data>
+  <data name="Staff_Account" xml:space="preserve"><value>Tài khoản</value></data>
+  <data name="Staff_AccountSearch" xml:space="preserve"><value>Tìm tài khoản</value></data>
+  <data name="Staff_AccountSearchLimit" xml:space="preserve"><value>Tìm kiếm này không thấy tài khoản bị khóa và tài khoản chưa từng đăng nhập.</value></data>
+  <data name="Staff_Account_NotVisible" xml:space="preserve"><value>Bạn không xem được tài khoản này.</value></data>
+  <data name="Staff_Add" xml:space="preserve"><value>Tạo hồ sơ</value></data>
+  <data name="Staff_Back" xml:space="preserve"><value>Về danh sách nhân viên</value></data>
+  <data name="Staff_BirthDate" xml:space="preserve"><value>Ngày sinh</value></data>
+  <data name="Staff_Choose" xml:space="preserve"><value>Chọn</value></data>
+  <data name="Staff_Code" xml:space="preserve"><value>Mã nhân viên</value></data>
+  <data name="Staff_ContractExpiry" xml:space="preserve"><value>Hợp đồng hết hạn</value></data>
+  <data name="Staff_CreateNew" xml:space="preserve"><value>Tạo hồ sơ mới</value></data>
+  <data name="Staff_Create_Anyway" xml:space="preserve"><value>Vẫn tạo hồ sơ mới</value></data>
+  <data name="Staff_Create_Matches" xml:space="preserve"><value>Đã có hồ sơ trùng tên. Kiểm tra trước khi tạo thêm.</value></data>
+  <data name="Staff_Create_MoreMatches" xml:space="preserve"><value>Còn hồ sơ trùng tên khác chưa hiện.</value></data>
+  <data name="Staff_Create_Submit" xml:space="preserve"><value>Tạo hồ sơ</value></data>
+  <data name="Staff_Create_Title" xml:space="preserve"><value>Tạo hồ sơ nhân viên</value></data>
+  <data name="Staff_Department" xml:space="preserve"><value>Phòng ban</value></data>
+  <data name="Staff_EmergencyName" xml:space="preserve"><value>Người liên hệ khẩn cấp</value></data>
+  <data name="Staff_EmergencyPhone" xml:space="preserve"><value>Điện thoại người liên hệ</value></data>
+  <data name="Staff_EmergencyRelation" xml:space="preserve"><value>Quan hệ với người liên hệ</value></data>
+  <data name="Staff_Empty" xml:space="preserve"><value>Chưa có hồ sơ nhân viên nào.</value></data>
+  <data name="Staff_Error_AccountTaken" xml:space="preserve"><value>Tài khoản này đã có hồ sơ.</value></data>
+  <data name="Staff_Error_CodeOrHold" xml:space="preserve"><value>Không lưu được: mã này đã có người dùng, hoặc đang có lệnh tạm giữ pháp lý nên không được để trống trường đã có.</value></data>
+  <data name="Staff_Error_CodeTaken" xml:space="preserve"><value>Mã nhân viên này đã có người dùng.</value></data>
+  <data name="Staff_Error_Hold" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý: không được để trống trường đã có.</value></data>
+  <data name="Staff_Error_HoldUnlink" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý: không gỡ liên kết được.</value></data>
+  <data name="Staff_Error_LinkGone" xml:space="preserve"><value>Không còn hồ sơ hoặc tài khoản này.</value></data>
+  <data name="Staff_Error_Name" xml:space="preserve"><value>Nhập họ tên.</value></data>
+  <data name="Staff_Error_RecordTaken" xml:space="preserve"><value>Hồ sơ này đã gắn với một tài khoản khác.</value></data>
+  <data name="Staff_Error_SaveGone" xml:space="preserve"><value>Hồ sơ không còn, nên chưa lưu được.</value></data>
+  <data name="Staff_Error_Stale" xml:space="preserve"><value>Hồ sơ vừa được người khác sửa. Xem giá trị hiện tại cạnh từng trường rồi lưu lại.</value></data>
+  <data name="Staff_FilterIncomplete" xml:space="preserve"><value>Chưa tra được hết hồ sơ, nên danh sách lọc còn thiếu.</value></data>
+  <data name="Staff_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Staff_Filter_AnyContract" xml:space="preserve"><value>Mọi hợp đồng</value></data>
+  <data name="Staff_Filter_Contract" xml:space="preserve"><value>Thời hạn hợp đồng</value></data>
+  <data name="Staff_Filter_Contract30" xml:space="preserve"><value>Hết hạn hoặc sắp hết trong 30 ngày</value></data>
+  <data name="Staff_Filter_Contract60" xml:space="preserve"><value>Hết hạn hoặc sắp hết trong 60 ngày</value></data>
+  <data name="Staff_Filter_Left" xml:space="preserve"><value>Đã nghỉ</value></data>
+  <data name="Staff_Filter_Missing" xml:space="preserve"><value>Thiếu thông tin</value></data>
+  <data name="Staff_Filter_NoRecord" xml:space="preserve"><value>Chưa có hồ sơ</value></data>
+  <data name="Staff_Filter_Work" xml:space="preserve"><value>Tình trạng làm việc</value></data>
+  <data name="Staff_Filter_Working" xml:space="preserve"><value>Đang làm việc</value></data>
+  <data name="Staff_Gender" xml:space="preserve"><value>Giới tính</value></data>
+  <data name="Staff_Gender_Female" xml:space="preserve"><value>Nữ</value></data>
+  <data name="Staff_Gender_Male" xml:space="preserve"><value>Nam</value></data>
+  <data name="Staff_HasAccount" xml:space="preserve"><value>Đã gắn tài khoản</value></data>
+  <data name="Staff_HasRecord" xml:space="preserve"><value>Đã có hồ sơ</value></data>
+  <data name="Staff_Leave" xml:space="preserve"><value>Thay đổi chưa lưu sẽ mất. Rời trang này?</value></data>
+  <data name="Staff_Link" xml:space="preserve"><value>Gắn</value></data>
+  <data name="Staff_LinkAccount" xml:space="preserve"><value>Gắn tài khoản</value></data>
+  <data name="Staff_LinkAgain" xml:space="preserve"><value>Gắn lại</value></data>
+  <data name="Staff_LinkExisting" xml:space="preserve"><value>Gắn vào hồ sơ đã có</value></data>
+  <data name="Staff_LinkRefused" xml:space="preserve"><value>Đã tạo hồ sơ nhưng chưa gắn được tài khoản.</value></data>
+  <data name="Staff_LookupFailed" xml:space="preserve"><value>Chưa tra được hồ sơ của một số tài khoản.</value></data>
+  <data name="Staff_Manager" xml:space="preserve"><value>Quản lý trực tiếp</value></data>
+  <data name="Staff_Manager_Clear" xml:space="preserve"><value>Bỏ chọn</value></data>
+  <data name="Staff_Manager_Pick" xml:space="preserve"><value>Chọn quản lý</value></data>
+  <data name="Staff_Mark_Expired" xml:space="preserve"><value>đã hết hạn</value></data>
+  <data name="Staff_Mark_Expiring" xml:space="preserve"><value>sắp hết hạn</value></data>
+  <data name="Staff_Mark_Left" xml:space="preserve"><value>đã nghỉ</value></data>
+  <data name="Staff_Mark_Missing" xml:space="preserve"><value>thiếu thông tin</value></data>
+  <data name="Staff_Mark_NoAccount" xml:space="preserve"><value>chưa có tài khoản</value></data>
+  <data name="Staff_Marks" xml:space="preserve"><value>Cần chú ý</value></data>
+  <data name="Staff_MissingData" xml:space="preserve"><value>Còn thiếu:</value></data>
+  <data name="Staff_Missing_Contract" xml:space="preserve"><value>Hợp đồng lao động</value></data>
+  <data name="Staff_Missing_IdNumber" xml:space="preserve"><value>Số căn cước hoặc hộ chiếu</value></data>
+  <data name="Staff_Missing_Salary" xml:space="preserve"><value>Lương</value></data>
+  <data name="Staff_Missing_SocialInsurance" xml:space="preserve"><value>Bảo hiểm xã hội</value></data>
+  <data name="Staff_Name" xml:space="preserve"><value>Họ và tên</value></data>
+  <data name="Staff_Nationality" xml:space="preserve"><value>Quốc tịch</value></data>
+  <data name="Staff_NoAccount" xml:space="preserve"><value>Hồ sơ này chưa gắn tài khoản.</value></data>
+  <data name="Staff_NoMatch" xml:space="preserve"><value>Không có kết quả.</value></data>
+  <data name="Staff_NoRecord" xml:space="preserve"><value>Chưa có hồ sơ</value></data>
+  <data name="Staff_NotEntered" xml:space="preserve"><value>Chưa nhập</value></data>
+  <data name="Staff_NotFound" xml:space="preserve"><value>Không tìm thấy hồ sơ.</value></data>
+  <data name="Staff_NowAvailable" xml:space="preserve"><value>Hồ sơ nhân viên đã dùng được. Tải lại trang để mở.</value></data>
+  <data name="Staff_OpenRecord" xml:space="preserve"><value>Mở hồ sơ</value></data>
+  <data name="Staff_Phone" xml:space="preserve"><value>Điện thoại</value></data>
+  <data name="Staff_Position" xml:space="preserve"><value>Chức danh</value></data>
+  <data name="Staff_Present" xml:space="preserve"><value>Hiện tại:</value></data>
+  <data name="Staff_Qualification" xml:space="preserve"><value>Trình độ</value></data>
+  <data name="Staff_Record" xml:space="preserve"><value>Hồ sơ</value></data>
+  <data name="Staff_ReloadPage" xml:space="preserve"><value>Tải lại trang</value></data>
+  <data name="Staff_Residence" xml:space="preserve"><value>Nơi cư trú</value></data>
+  <data name="Staff_RoleNeedsOwner" xml:space="preserve"><value>Chỉ chủ sở hữu tổ chức mới lưu được vai trò xem hồ sơ nhân viên.</value></data>
+  <data name="Staff_Save" xml:space="preserve"><value>Lưu</value></data>
+  <data name="Staff_Search" xml:space="preserve"><value>Tìm theo tên hoặc mã</value></data>
+  <data name="Staff_SkillGrade" xml:space="preserve"><value>Bậc tay nghề</value></data>
+  <data name="Staff_StartDate" xml:space="preserve"><value>Ngày vào làm</value></data>
+  <data name="Staff_Tab_Accounts" xml:space="preserve"><value>Tài khoản</value></data>
+  <data name="Staff_Tab_Employees" xml:space="preserve"><value>Nhân viên</value></data>
+  <data name="Staff_Tab_Personal" xml:space="preserve"><value>Thông tin cá nhân</value></data>
+  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Đăng nhập và thiết bị</value></data>
+  <data name="Staff_Tab_Work" xml:space="preserve"><value>Công việc</value></data>
+  <data name="Staff_Unlink" xml:space="preserve"><value>Gỡ liên kết</value></data>
+  <data name="Staff_Unlink_Body" xml:space="preserve"><value>Gỡ liên kết tài khoản khỏi hồ sơ này? Hồ sơ và tài khoản đều được giữ lại.</value></data>
+  <data name="Staff_Views" xml:space="preserve"><value>Chọn danh sách</value></data>
+  <data name="Dsr_Erase_Effect_Staff" xml:space="preserve"><value>Hồ sơ lao động, nếu có, không bị xóa cùng tài khoản: liên kết bị gỡ; số điện thoại và người liên hệ khẩn cấp được xóa khi người đó đã nghỉ việc.</value></data>
+  <data name="Dsr_Export_Staff" xml:space="preserve"><value>Hồ sơ lao động, nếu có, không nằm trong tệp xuất; tổ chức cho xem khi được yêu cầu.</value></data>
 </root>

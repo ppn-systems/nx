@@ -666,7 +666,7 @@ async function accountCheck(page) {
     await page.waitForSelector('#members-table tbody tr', { timeout: 60000 });
     check('a reload keeps the choice and its rows', (await page.inputValue('#members-check')) === 'not-yet-in' && (await names()) === listed, await names());
     await page.selectOption('#members-check', '');
-    await page.waitForFunction(() => !location.search);
+    await page.waitForFunction(() => !location.search.includes('check='));
     const all = await names();
     check('every account is more than the accounts not yet in', all !== listed && all.length > listed.length, all);
     await page.goBack();
@@ -698,7 +698,7 @@ async function otherShots(browser, base, dir, watch) {
             await signIn(page, base);
             await page.waitForSelector('#overview-verdict', { timeout: 60000 });
             if (!provisioned) {
-                await page.goto(`${base}/members`);
+                await page.goto(`${base}/members?view=accounts`);
                 await page.click('#members-add');
                 await page.fill('#pv-name', 'Giám sát Lan');
                 await page.fill('#pv-email', email);
@@ -730,7 +730,7 @@ async function otherShots(browser, base, dir, watch) {
             await page.locator('td.unit-name a').first().click();
             await page.waitForSelector('#unit-members-assigned', { state: 'attached' });
             await snap('unit-members');
-            await page.goto(`${base}/members`);
+            await page.goto(`${base}/members?view=accounts`);
             await page.waitForSelector('#members-table');
             await page.fill('#members-filter', 'khong co ai');
             await snap('members-no-match');
@@ -1199,10 +1199,146 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ------------------------------------------------------------ Staff records (715). Invented names and numbers only.
+
+async function staffShots(page, label) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(dir, { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1280, 360]) {
+            await page.emulateMedia({ colorScheme });
+            await page.setViewportSize({ width, height: 800 });
+            await sleep(300);
+            await page.screenshot({ path: join(dir, `staff-${label}-${colorScheme}-${width}.png`), fullPage: true });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`staff ${label} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+async function staffRecords(browser, base, watch) {
+    const memberName = 'Lê Văn Thử';
+    const own = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1280, height: 800 } });
+    const page = await own.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await openAccounts(page);
+    await page.click('#members-add');
+    await page.fill('#pv-name', memberName);
+    await page.fill('#pv-email', 'le.van.thu@acme.test');
+    await page.fill('#pv-password', 'Smoke-Member-Pass-2!');
+    await page.locator('.dialog button[type="submit"]').click();
+    await page.locator(`td.member-name a:text-is("${memberName}")`).waitFor({ timeout: 30000 });
+    await page.click('nav a[href="members"]');
+    await page.click('#staff-add');
+    await page.fill('#sc-name', 'Trần Thị Thử');
+    await page.click('#sc-submit');
+    await page.waitForSelector('#staff-no-account', { timeout: 30000 });
+    const recordUrl = page.url();
+    check('a record is made without an account', /\/members\/records\/[0-9a-f-]{36}\/sign-in$/.test(recordUrl), recordUrl);
+
+    await page.click('#staff-tab-personal');
+    await page.click('#staff-edit');
+    await page.fill('#sp-phone', '0900000000');
+    await page.fill('#sp-birth', '1990-01-02');
+    await page.click('#staff-save');
+    await page.waitForSelector('#staff-edit', { timeout: 30000 });
+    await page.click('#staff-tab-work');
+    await page.click('#staff-edit');
+    await page.fill('#sw-code', 'NV-THU-01');
+    await page.fill('#sw-position', 'Giáo viên');
+    await page.click('#staff-save');
+    await page.waitForSelector('#staff-edit', { timeout: 30000 });
+    await page.reload();
+    await page.waitForSelector('#staff-edit', { timeout: 60000 });
+    check('a reload on the record shows what was saved', (await page.innerText('main')).includes('NV-THU-01'));
+    await page.click('#staff-tab-personal');
+    check('the saved phone number is there', (await page.innerText('main')).includes('0900000000'));
+    await staffShots(page, 'record');
+
+    await page.click('#staff-tab-sign-in');
+    await page.click('#staff-link-account');
+    await page.locator('#ap-results li', { hasText: memberName }).locator('.act-pick-account').click();
+    await page.waitForSelector('#staff-unlink', { timeout: 30000 });
+    await page.waitForSelector('#member-facts', { timeout: 30000 });
+    check('a record is linked to an account and shows it', (await page.innerText('#member-email')).includes('@acme.test'));
+    await page.click('#staff-unlink');
+    await page.click('#staff-unlink-confirm');
+    await page.waitForSelector('#staff-link-account', { timeout: 30000 });
+    check('unlinking leaves the record', page.url() === recordUrl, page.url());
+
+    await openAccounts(page);
+    const row = page.locator(`tr:has(td.member-name a:text-is("${memberName}"))`);
+    await row.locator('td.member-record .badge').waitFor({ timeout: 30000 });
+    await openRowMenu(row);
+    await row.locator('.act-record-create').click();
+    await page.click('#sc-submit');
+    await page.waitForSelector('#staff-unlink', { timeout: 30000 });
+    check('a record is made for an account and linked', /\/sign-in$/.test(page.url()), page.url());
+
+    await page.click('nav a[href="members"]');
+    await page.waitForFunction(() => document.querySelectorAll('#staff-table tbody tr').length === 2);
+    check('the list holds the two records', true);
+    await page.fill('#staff-search', 'tran thi');
+    await page.waitForFunction(() => document.querySelectorAll('#staff-table tbody tr').length === 1);
+    check('the search finds a name typed without accents', true);
+    await page.fill('#staff-search', '');
+    await page.waitForFunction(() => document.querySelectorAll('#staff-table tbody tr').length === 2);
+    await staffShots(page, 'list');
+
+    // An administrator who holds none of the staff nodes sees the page as it was.
+    await openAccounts(page);
+    await page.click('#members-add');
+    await page.fill('#pv-name', 'Quản trị Thử');
+    await page.fill('#pv-email', 'quan.tri.thu@acme.test');
+    await page.fill('#pv-password', 'Smoke-Admin-Pass-1!');
+    await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
+    await page.locator('.dialog label:has-text("Quản trị viên") input').check();
+    await page.locator('.dialog button[type="submit"]').click();
+    await page.locator('td.member-name a:text-is("Quản trị Thử")').waitFor({ timeout: 30000 });
+    const context = await browser.newContext({ locale: 'vi-VN' });
+    const admin = await context.newPage();
+    watch(admin);
+    await admin.goto(`${base}/login`);
+    await admin.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await admin.locator('#login-organization').count()) { await admin.fill('#login-organization', ORGANIZATION); }
+    await admin.fill('#login-email', 'quan.tri.thu@acme.test');
+    await admin.fill('#login-password', 'Smoke-Admin-Pass-1!');
+    await admin.click('#login-submit');
+    await admin.waitForSelector('#pn-accept, .areas', { timeout: 60000 });
+    if (await admin.locator('#pn-accept').count()) {
+        await admin.check('#pn-accept');
+        await admin.click('#pn-continue');
+    }
+    await admin.waitForSelector('.areas', { timeout: 60000 });
+    await follow(admin, admin.locator('.areas a[href="members"]'));
+    await admin.waitForSelector('#members-table tbody tr', { timeout: 30000 });
+    check('an administrator without the nodes sees no staff record control',
+        (await admin.locator('#members-views, #staff-add, td.member-record, .act-record-create').count()) === 0);
+    await context.close();
+    await own.close();
+}
+
+// The owner holds the staff record nodes, so "members" opens the employees: the account steps take the other tab.
+async function openAccounts(page) {
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-view-accounts, #members-table');
+    if (await page.locator('#members-view-accounts').count()) {
+        await page.click('#members-view-accounts');
+        await page.waitForSelector('#members-table');
+    }
+}
+
 // A member lands on the overview; the member steps start from the list.
 async function openMembers(page) {
     await page.waitForSelector('#overview-verdict', { timeout: 60000 });
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
 }
 
@@ -1224,7 +1360,7 @@ async function roleShots(page, dir, name) {
         check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
     };
     // The strip shows the pages of the current area only: go to people first.
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.click('nav a[href="roles"]');
     await page.waitForSelector('#roles-table .act-view');
     await page.locator('tr:has(td.role-slug:text-is("admin")) button.act-view').click();
@@ -1311,7 +1447,7 @@ async function bulkAndImport(page, base, browser) {
             && r.querySelector('td.member-status')?.textContent.trim() === text)),
         [names, status], { timeout: 30000 });
 
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-import');
     check('the selection bar is absent without a selection', (await page.locator('#bulk-bar').count()) === 0);
 
@@ -1394,7 +1530,7 @@ async function bulkAndImport(page, base, browser) {
 // Screenshots of the screens of the two flows above, at the current size and theme.
 async function bulkShots(page, dir, name) {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-select-all');
     await page.check('#members-select-all');
     await sleep(300);
@@ -1437,7 +1573,7 @@ function liveDevices(pg, email) {
 }
 
 async function openMemberPage(page, name) {
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.click(`td.member-name a:text-is("${name}")`);
     await page.waitForSelector('#member-facts', { timeout: 30000 });
 }
@@ -1507,7 +1643,7 @@ async function memberPage(page, pg, base) {
     await page.click('#member-actions .act-lock');
     await page.click('#lock-confirm');
     await page.waitForFunction(() => /Đã khóa/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -1575,7 +1711,7 @@ async function lockTable(pg, table) {
 }
 
 async function keyboardDialogs(page, pg) {
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-add');
 
     // A form dialog: first field, Tab, Escape, Cancel.
@@ -1714,7 +1850,7 @@ async function keyboardDialogs(page, pg) {
         await closed(page);
         await expectFocus(page, `${opener}: Escape returns focus to the opener`, opener);
     }
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -1903,7 +2039,7 @@ async function catalogFlow(page, context, base) {
     await page.waitForSelector('#quick-replies-table tbody tr', { state: 'detached', timeout: 15000 });
     check('delete asks first and removes the reply', true);
     await other.close();
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -2025,7 +2161,7 @@ async function dealStagesFlow(page, context, pg, base) {
         DELETE FROM omni_deal;
         DELETE FROM omni_contact WHERE display_name = 'Khách thử';
         DELETE FROM omni_channel_account WHERE external_account_uid = 'deal-smoke'`);
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -2494,7 +2630,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     await context.close();
 
     removeCustomers(pg);
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -2619,7 +2755,7 @@ async function roomsFlow(page, pg) {
     check('a closed channel can be reopened', true);
     await shoot('rooms-panel');
     await page.click('#rooms-back');
-    await page.click('nav a[href="members"]');
+    await openAccounts(page);
     await page.waitForSelector('#members-table');
 }
 
@@ -2869,7 +3005,7 @@ async function themeShots(page, base, theme) {
             await sleep(700);
             await shoot(route, width);
         }
-        await page.goto(`${base}/members`);
+        await page.goto(`${base}/members?view=accounts`);
         await page.waitForSelector('#members-add', { timeout: 60000 });
         await page.click('#members-add');
         await page.waitForSelector('.dialog');
@@ -3050,7 +3186,7 @@ async function main() {
         check('the member figures count the owner as active with a signed-in device',
             /(^|\n)Hoạt động\s+1/.test(figures) && /Thiết bị đang đăng nhập\s+[1-9]/.test(figures), figures);
         await openMembers(page);
-        check('members page lists the owner', page.url().endsWith('/members'));
+        check('members page lists the owner', page.url().endsWith('/members?view=accounts'), page.url());
 
         await page.click('nav a[href="roles"]');
         await page.waitForSelector('#roles-new');
@@ -3085,7 +3221,7 @@ async function main() {
         // ---- Member administration (prompt 29): provision, lock, status cell, audit log, devices.
         {
             const memberName = 'Smoke Member';
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await page.waitForSelector('#members-add');
             await page.click('#members-add');
             await page.fill('#pv-name', memberName);
@@ -3150,7 +3286,7 @@ async function main() {
             check('the audit table renders data as text only', unsafe === 0);
             await auditFlow(page, site.base, memberName, watch);
 
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await memberRow.waitFor({ timeout: 30000 });
             await openRowMenu(memberRow);
             await memberRow.locator('.act-devices').click();
@@ -3193,7 +3329,7 @@ async function main() {
             await reloginItem.click();
             await page.waitForSelector('#channels-table');
             check('the verdict item opens /channels', page.url().endsWith('/channels'));
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await page.waitForSelector('#members-table');
             check('the relogin notice is visible on /members too', await page.locator('#relogin-notice').isVisible());
 
@@ -3412,7 +3548,7 @@ async function main() {
             const hygiene = await page.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }).toLowerCase());
             check('no QR image and no Zalo data in localStorage or sessionStorage', !hygiene.includes('data:image') && !hygiene.includes('zalo'));
 
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await page.waitForSelector('#members-table');
             await openRowMenu(page.locator('tr:has(td.member-name a:text-is("Smoke Member"))'));
             await page.click('tr:has(td.member-name a:text-is("Smoke Member")) .act-devices');
@@ -3513,7 +3649,7 @@ async function main() {
             await page.selectOption('#sr-devices', '0');
             await page.click('#sr-save');
             await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await page.waitForSelector('#members-table');
         }
 
@@ -3542,7 +3678,7 @@ async function main() {
             await page.waitForSelector('#storage-warning', { state: 'detached', timeout: 15000 });
             check('an emptied limit is no limit', true);
             clearStorage(pg);
-            await page.click('nav a[href="members"]');
+            await openAccounts(page);
             await page.waitForSelector('#members-table');
         }
 
@@ -3638,7 +3774,7 @@ async function main() {
         await popup.waitForLoadState('load');
         check('(c2) #legal-privacy opens the static page in a new tab', new URL(popup.url()).pathname === '/privacy/', popup.url());
         check('(c2) the new tab is a full page load of the static page (no Blazor)', await popup.evaluate(() => typeof window.Blazor === 'undefined'));
-        check('(c2) the portal tab was not navigated', restored.url().endsWith('/members'), restored.url());
+        check('(c2) the portal tab was not navigated', restored.url().endsWith('/members?view=accounts'), restored.url());
         await popup.close();
 
         // ---- (d) offline reload renders the shell with the banner.
@@ -3809,7 +3945,7 @@ async function main() {
                     for (const route of ['overview', 'members', 'roles', 'settings', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
-                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : route === 'settings' ? '#settings-chat-receipts' : `#${route}-table`, { timeout: 30000 });
+                        await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : route === 'settings' ? '#settings-chat-receipts' : route === 'members' ? '#staff-table' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -3950,6 +4086,8 @@ async function main() {
 
         await abroadFlow(browser, host, site.base, pg, watch);
         await logoFlow(browser, site, settings, store, elsewhere, watch);
+
+        await staffRecords(browser, site.base, watch);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

@@ -76,6 +76,12 @@ public static class AdminPermissions
     /// <summary>List the organization's channels and manage their members and whether they are open (explicit-only; never messages).</summary>
     public const string ChatRoomAdminister = "chat.room.administer";
 
+    /// <summary>Read staff records (explicit-only; never implied by a wildcard on the server).</summary>
+    public const string StaffRecordRead = "staff.record.read";
+
+    /// <summary>Create, change and link staff records; works only together with <see cref="StaffRecordRead"/>.</summary>
+    public const string StaffRecordManage = "staff.record.manage";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage, UnitManage, ConversationRead];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage, UnitManage, ConversationRead, StaffRecordRead];
 }
