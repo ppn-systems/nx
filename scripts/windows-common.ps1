@@ -167,11 +167,15 @@ function Write-StartReport {
         Show 'picture of the screen' {
             $path = Join-Path $Diagnostics "failed-start-screen-$($Run.Id).png"
             $bitmap = [System.Drawing.Bitmap]::new([Nx.Win]::GetSystemMetrics(0), [Nx.Win]::GetSystemMetrics(1))
-            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-            $graphics.CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
-            $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-            $graphics.Dispose()
-            $bitmap.Dispose()
+            $graphics = $null
+            try {
+                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                $graphics.CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
+                $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+                if ($graphics) { $graphics.Dispose() }
+                $bitmap.Dispose()
+            }
             $path
         }
     }

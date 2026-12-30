@@ -468,13 +468,20 @@ public static string CurrentDirectory(IntPtr process)
 # The processes whose current directory is the folder or one below it.
 function Get-ProcessesIn {
     param([string]$Folder)
+    $unread = @()
     foreach ($process in Get-Process) {
-        # A process of Windows that may not be looked into holds no folder of an app.
-        try { $current = [Setup.Holders]::CurrentDirectory($process.Handle).TrimEnd('\') } catch { continue }
+        # Some processes of Windows may not be looked into; they are counted, so that naming nobody says how far it saw.
+        try { $current = [Setup.Holders]::CurrentDirectory($process.Handle).TrimEnd('\') } catch {
+            $unread += $process.ProcessName
+            continue
+        }
         if ($current -eq $Folder -or $current.StartsWith("$Folder\", [System.StringComparison]::OrdinalIgnoreCase)) {
             $command = (Get-CimInstance Win32_Process -Filter "ProcessId = $($process.Id)" -ErrorAction SilentlyContinue).CommandLine
             "process $($process.Id) ($($process.ProcessName)) has $current as its current directory: $command"
         }
+    }
+    if ($unread.Count -gt 0) {
+        Write-Host "  current directory not read of $($unread.Count): $(($unread | Sort-Object -Unique) -join ', ')"
     }
 }
 
@@ -499,6 +506,9 @@ function Complete-Restart {
         for ($try = 0; (Test-Path -LiteralPath $path) -and $try -lt 5; $try++) {
             Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
             if (Test-Path -LiteralPath $path) { Start-Sleep -Seconds 1 }
+        }
+        if (Test-Path -LiteralPath $path) {
+            Write-Host "::warning::$path could not be removed as the restart would; it stays listed, and later steps run beside it"
         }
     }
     $Paths = @($Paths | Where-Object { -not (Test-Path -LiteralPath $_) })
