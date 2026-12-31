@@ -143,14 +143,14 @@
             <!-- Message bubbles -->
             <SolidColorBrush x:Key="Nx.BubbleOther" Color="#FFFFFF" />
             <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#DCE1E8" />
-            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#E5EFFF" />
-            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#C8DCFA" />
+            <SolidColorBrush x:Key="Nx.BubbleMine" Color="#D4E5FF" />
+            <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#B7D0F7" />
             <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#14171B" />
             <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#516787" />
             <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#0068FF" />
             <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#005AE0" />
             <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#0068FF" />
-            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#D4E5FF" />
+            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#EAF2FF" />
             <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#F2F4F7" />
             <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#E3EEFF" />
             <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#D4E4FF" />

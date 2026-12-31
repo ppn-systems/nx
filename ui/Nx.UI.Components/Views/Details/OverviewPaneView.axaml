@@ -13,6 +13,30 @@
             <!-- Sales care of a single customer: one line, the rest is in the customers section -->
             <details:CustomerCareLineView IsVisible="{Binding CustomerCare.IsVisible}" />
 
+            <!-- The labels of the conversation on a phone, whose header has no room for them. -->
+            <Button x:Name="DetailsLabelsRow"
+                    IsVisible="{Binding Navigation.IsCompactLayout}"
+                    AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}"
+                    MinHeight="48"
+                    Padding="14,0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Center"
+                    CornerRadius="0"
+                    Background="{DynamicResource Nx.SidebarBg}">
+                <Grid ColumnDefinitions="Auto,12,*,Auto">
+                    <PathIcon Data="{DynamicResource Nx.Icon.LabelTag}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Grid.Column="2" Text="{Binding L.HeaderLabelTagTooltip}" FontSize="14" VerticalAlignment="Center"
+                               AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronDown}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                </Grid>
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <views:QuickLabelsPanelView />
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
             <!-- Omnichannel CRM Cards (Customer Channels & Multi-Agent Assignee) -->
             <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}" Spacing="5">
                 <!-- Card 2: every linked conversation of this customer -->

@@ -256,6 +256,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(HasActiveQuoteReply))]
     [NotifyPropertyChangedFor(nameof(OffersContactCard))]
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
+    [NotifyPropertyChangedFor(nameof(ComposerAccessibleName))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(SendUnavailableText))]
@@ -411,7 +412,15 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 ? _loc.ComposerFormatWatermark
                 : (_room.IsOmnichannelRoom
                     ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
-                    : _loc.Format("ComposerPublicPlaceholder", _room.ActiveRoomTitle).Trim()));
+                    : (_navigation.IsCompactLayout
+                        ? _loc.Get("ComposerPhonePlaceholder")
+                        : this.PublicPlaceholder())));
+
+    /// <summary>What a screen reader calls the composer: the placeholder of a phone does not name the room.</summary>
+    public string ComposerAccessibleName
+        => !this.IsInternalNoteMode && !_room.IsOmnichannelRoom ? this.PublicPlaceholder() : this.ComposerWatermark;
+
+    private string PublicPlaceholder() => _loc.Format("ComposerPublicPlaceholder", _room.ActiveRoomTitle).Trim();
 
     /// <summary>Localized send button label.</summary>
     public string SendButtonLabel
@@ -488,6 +497,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     internal void NotifyLocaleChanged()
     {
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
+        this.OnPropertyChanged(nameof(this.ComposerAccessibleName));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.SendUnavailableText));
         this.OnPropertyChanged(nameof(this.PostingRestrictedText));
@@ -559,6 +569,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.HasActiveQuoteReply));
         this.OnPropertyChanged(nameof(this.OffersContactCard));
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
+        this.OnPropertyChanged(nameof(this.ComposerAccessibleName));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
         this.OnPropertyChanged(nameof(this.TextLimitText));
@@ -610,6 +621,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
                 this.Panels.NotifyLayoutChanged();
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
+                this.OnPropertyChanged(nameof(this.ComposerAccessibleName));
                 break;
             // The app may be ended from here on without a further word.
             case nameof(WorkspaceNavigationViewModel.IsInView) when !_navigation.IsInView:
@@ -633,6 +645,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         if (e.PropertyName == nameof(ComposerFormattingViewModel.IsFormattingToolbarOpen))
         {
             this.OnPropertyChanged(nameof(this.ComposerWatermark));
+            this.OnPropertyChanged(nameof(this.ComposerAccessibleName));
         }
     }
 
@@ -651,13 +664,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Sets omnichannel composer mode to Internal Agent Note.</summary>
     [RelayCommand]
     private void SetInternalNoteMode() => this.ActiveComposerMode = ComposerMode.InternalNote;
-
-    /// <summary>Toggles between Public Customer Reply and Internal Agent Note in mobile omnichannel view.</summary>
-    [RelayCommand]
-    private void ToggleOmnichannelComposerMode()
-        => this.ActiveComposerMode = this.ActiveComposerMode == ComposerMode.PublicReply
-            ? ComposerMode.InternalNote
-            : ComposerMode.PublicReply;
 
     /// <summary>Cancels the active inline quote-reply target.</summary>
     [RelayCommand]
@@ -867,6 +873,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             }
 
             this.Autocomplete.Pick(senderId, mentionToken);
+            // The name is written and picked: a list left open would cover the conversation and offer it again.
+            this.Autocomplete.CloseSuggestions();
         }
 
         this.FocusComposerRequested?.Invoke();

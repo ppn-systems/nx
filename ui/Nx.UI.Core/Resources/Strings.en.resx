@@ -2742,9 +2742,6 @@
   <data name="FormatClearButton" xml:space="preserve">
     <value>Clear formatting</value>
   </data>
-  <data name="ToggleReplyModeButton" xml:space="preserve">
-    <value>Switch between customer reply and internal note</value>
-  </data>
   <data name="ScreenshotOptionsButton" xml:space="preserve">
     <value>Screenshot options</value>
   </data>
@@ -4010,5 +4007,14 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>"{0}" still holds customers. Where should they go?</value>
+  </data>
+  <data name="ComposerPhonePlaceholder" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="ReplyModeCustomer" xml:space="preserve">
+    <value>Reply to customer</value>
+  </data>
+  <data name="ReplyModeSelected" xml:space="preserve">
+    <value>Selected</value>
   </data>
 </root>
