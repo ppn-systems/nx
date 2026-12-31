@@ -10,7 +10,7 @@
                 HorizontalContentAlignment="Stretch"
                 Background="Transparent">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <PathIcon Data="{DynamicResource Nx.Icon.Sliders}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                <PathIcon Classes="row-icon" Data="{DynamicResource Nx.Icon.Sliders}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                 <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding L.NotifyLevelRowTitle}" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding Room.RoomActions.NotifyLevel.CurrentLevelText}" Classes="detail-value" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />

@@ -25,6 +25,9 @@
             <Setter Property="Width" Value="28" />
             <Setter Property="Height" Value="28" />
         </Style>
+        <Style Selector="StackPanel.row-line">
+            <Setter Property="Spacing" Value="8" />
+        </Style>
         <Style Selector="Button.notify-row">
             <Setter Property="Padding" Value="14,11" />
         </Style>
@@ -99,15 +102,29 @@
         <Style Selector=":is(UserControl).touch Button.detail-row TextBlock.detail-value">
             <Setter Property="FontSize" Value="13" />
         </Style>
+        <!-- One left edge and one text column for every row with an icon. -->
+        <Style Selector=":is(UserControl).touch PathIcon.row-icon">
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="MinHeight" Value="18" />
+        </Style>
+        <Style Selector=":is(UserControl).touch StackPanel.row-line">
+            <Setter Property="Spacing" Value="10" />
+        </Style>
         <Style Selector=":is(UserControl).touch Button.notify-row">
             <Setter Property="Padding" Value="14,4" />
         </Style>
         <Style Selector=":is(UserControl).touch Grid.detail-line">
             <Setter Property="MinHeight" Value="48" />
+            <!-- The border a button has around its row. -->
+            <Setter Property="Margin" Value="1,0" />
         </Style>
         <Style Selector=":is(UserControl).touch Grid.detail-line CheckBox">
             <Setter Property="MinWidth" Value="44" />
             <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <!-- The theme keeps the box at the top of its 32: a taller control has it in the middle. -->
+        <Style Selector=":is(UserControl).touch Grid.detail-line CheckBox /template/ Grid > Grid">
+            <Setter Property="Height" Value="44" />
         </Style>
         <Style Selector=":is(UserControl).touch Grid.detail-line ToggleSwitch">
             <Setter Property="MinWidth" Value="44" />

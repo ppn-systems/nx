@@ -133,31 +133,34 @@
                         <Border Classes="msg-meta-box"
                                 Classes.picture="{Binding ShowsPhotoAlone}"
                                 IsVisible="{Binding ShowTimestamp}">
-                            <StackPanel Classes="msg-meta"
-                                        Classes.att-only="{Binding IsAttachmentOnlyBubble}"
-                                        Orientation="Horizontal"
-                                        Spacing="5">
-                                <controls:LazyPart IsShown="{Binding IsPinned}">
-                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
-                                                  Width="10"
-                                                  Height="10" />
-                                    </DataTemplate>
-                                </controls:LazyPart>
-                                <controls:LazyPart IsShown="{Binding IsStarred}">
-                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                        <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
-                                                  Width="10"
-                                                  Height="10" />
-                                    </DataTemplate>
-                                </controls:LazyPart>
-                                <controls:LazyPart IsShown="{Binding IsEdited}">
-                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                        <TextBlock Text="{Binding EditedText}" Classes="meta-small" />
-                                    </DataTemplate>
-                                </controls:LazyPart>
-                                <TextBlock Text="{Binding TimestampText}" Classes="meta-small" />
-                            </StackPanel>
+                            <!-- On a picture the pill is dark in both themes, so its ticks take the dark theme's colours. -->
+                            <ThemeVariantScope>
+                                <StackPanel Classes="msg-meta"
+                                            Classes.att-only="{Binding IsAttachmentOnlyBubble}"
+                                            Orientation="Horizontal"
+                                            Spacing="5">
+                                    <controls:LazyPart IsShown="{Binding IsPinned}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
+                                                      Width="10"
+                                                      Height="10" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <controls:LazyPart IsShown="{Binding IsStarred}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
+                                                      Width="10"
+                                                      Height="10" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <controls:LazyPart IsShown="{Binding IsEdited}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <TextBlock Text="{Binding EditedText}" Classes="meta-small" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <TextBlock Text="{Binding TimestampText}" Classes="meta-small" />
+                                </StackPanel>
+                            </ThemeVariantScope>
                         </Border>
                     </parts:BubblePanel>
                 </Border>

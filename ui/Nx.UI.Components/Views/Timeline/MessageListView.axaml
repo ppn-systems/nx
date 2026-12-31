@@ -95,6 +95,9 @@
                     <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusPill}" />
                     <Setter Property="Padding" Value="8,2" />
                 </Style>
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture ThemeVariantScope">
+                    <Setter Property="RequestedThemeVariant" Value="Dark" />
+                </Style>
                 <Style Selector="ListBox.compact Border.msg-meta-box.picture TextBlock">
                     <Setter Property="FontSize" Value="12" />
                     <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />

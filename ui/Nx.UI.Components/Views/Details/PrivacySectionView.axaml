@@ -20,7 +20,7 @@
                         Padding="0,4"
                         Background="Transparent">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <PathIcon Classes="row-icon" Data="{DynamicResource Nx.Icon.Clock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding L.DisappearingMessagesLabel}" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Text="{Binding Room.RoomActions.DisappearingText}" Classes="detail-value" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
@@ -44,7 +44,7 @@
                       ColumnSpacing="10"
                       IsVisible="{Binding Room.RoomActions.SharingBlocked.IsApplicable}"
                       ToolTip.Tip="{Binding L.SharingBlockedHelp}">
-                    <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <PathIcon Classes="row-icon" Data="{DynamicResource Nx.Icon.Lock}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                     <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L.SharingBlockedLabel}" Classes="detail-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SharingBlockedSubtitle}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
