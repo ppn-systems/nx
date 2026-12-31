@@ -5,6 +5,7 @@
 @if (Screen.Personal is { } form)
 {
     <form id="staff-personal-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <h2>@L["Staff_Tab_Personal"]</h2>
         <div class="field">
             <label class="field__label" for="sp-name">@L["Staff_Name"]</label>
             <input id="sp-name" type="text" maxlength="128" value="@form.Draft.Name" @oninput="e => Set(d => d with { Name = Text(e) })" />
@@ -72,6 +73,19 @@
 else if (Screen.Record?.Personal is { } personal)
 {
     <section class="card stack">
+        <div class="card__head">
+            <h2>@L["Staff_Tab_Personal"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditPersonal">@L["Common_Edit"]</button>
+            }
+        </div>
+        @if (IsEmpty(personal))
+        {
+            <p class="section-none">@L["Staff_SectionEmpty"]</p>
+        }
+        else
+        {
         <dl class="facts">
             <StaffFact Label="@L["Staff_Name"]" Value="@personal.Name" />
             <StaffFact Label="@L["Staff_Gender"]" Value="@(personal.Gender == MemberGender.Unspecified ? string.Empty : Gender(personal.Gender))" />
@@ -84,15 +98,10 @@ else if (Screen.Record?.Personal is { } personal)
             <StaffFact Label="@L["Staff_EmergencyRelation"]" Value="@personal.EmergencyRelation" />
             <StaffFact Label="@L["Staff_EmergencyPhone"]" Value="@personal.EmergencyPhone" />
         </dl>
+        }
         @if (Screen.AccountEmail.Length > 0 && !string.Equals(Screen.AccountEmail, personal.Email, StringComparison.OrdinalIgnoreCase))
         {
             <p id="person-email-note" class="field__help">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[personal.Email.Length == 0 ? "Person_EmailFromAccount" : "Person_EmailDiffers"].Value, Screen.AccountEmail)</p>
-        }
-        @if (Screen.CanManage)
-        {
-            <div class="cluster">
-                <button id="staff-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditPersonal">@L["Common_Edit"]</button>
-            </div>
         }
     </section>
 }
@@ -103,6 +112,11 @@ else if (Screen.Record?.Personal is { } personal)
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    // The name is the heading of the page; a section with nothing else is one line.
+    private static bool IsEmpty(StaffPersonal p)
+        => p.Gender == MemberGender.Unspecified && p.BirthDate == 0 && p.Nationality.Length + p.Residence.Length + p.Phone.Length
+            + p.Email.Length + p.EmergencyName.Length + p.EmergencyRelation.Length + p.EmergencyPhone.Length == 0;
 
     private string Gender(MemberGender gender) => gender switch
     {
