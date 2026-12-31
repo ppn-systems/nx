@@ -4,6 +4,7 @@
 @if (Screen.Work is { } form)
 {
     <form id="staff-work-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <h2>@L["Staff_Tab_Work"]</h2>
         <div class="field">
             <label class="field__label" for="sw-code">@L["Staff_Code"]</label>
             <input id="sw-code" type="text" maxlength="32" value="@form.Draft.EmployeeCode" @oninput="e => Set(d => d with { EmployeeCode = Text(e) })" />
@@ -67,6 +68,19 @@
 else if (Screen.Record?.Work is { } work)
 {
     <section class="card stack">
+        <div class="card__head">
+            <h2>@L["Staff_Tab_Work"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
+            }
+        </div>
+        @if (IsEmpty(work))
+        {
+            <p class="section-none">@L["Staff_SectionEmpty"]</p>
+        }
+        else
+        {
         <dl class="facts">
             <StaffFact Label="@L["Staff_Code"]" Value="@work.EmployeeCode" />
             <StaffFact Label="@L["Staff_Position"]" Value="@work.Position" />
@@ -76,11 +90,6 @@ else if (Screen.Record?.Work is { } work)
             <StaffFact Label="@L["Staff_SkillGrade"]" Value="@work.SkillGrade" />
             <StaffFact Label="@L["Staff_Manager"]" Value="@(work.ManagerRecordId == Guid.Empty ? string.Empty : work.ManagerName)" />
         </dl>
-        @if (Screen.CanManage)
-        {
-            <div class="cluster">
-                <button id="staff-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
-            </div>
         }
     </section>
 }
@@ -89,6 +98,10 @@ else if (Screen.Record?.Work is { } work)
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private static bool IsEmpty(StaffWork w)
+        => w.StartDate == 0 && w.ManagerRecordId == Guid.Empty
+            && w.EmployeeCode.Length + w.Position.Length + w.Department.Length + w.Qualification.Length + w.SkillGrade.Length == 0;
 
     private void Set(Func<StaffWork, StaffWork> change)
     {

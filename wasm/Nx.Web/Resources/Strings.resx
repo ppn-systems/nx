@@ -389,7 +389,7 @@
   <data name="Bulk_Stopped_Right" xml:space="preserve"><value>Bạn không còn quyền thực hiện việc này</value></data>
   <data name="Bulk_Stopped_Offline" xml:space="preserve"><value>Mất kết nối quá lâu</value></data>
   <data name="Bulk_Stopped_Session" xml:space="preserve"><value>Phiên đăng nhập đã hết</value></data>
-  <data name="Import_Open" xml:space="preserve"><value>Tạo từ tệp</value></data>
+  <data name="Import_Open" xml:space="preserve"><value>Nhập từ tệp</value></data>
   <data name="Import_Title" xml:space="preserve"><value>Tạo tài khoản từ tệp CSV</value></data>
   <data name="Import_Help" xml:space="preserve"><value>Tệp CSV dạng UTF-8, dòng đầu là tên cột: họ tên, email và (không bắt buộc) vai trò. Nhiều vai trò cách nhau bằng dấu |. Tối đa {0} dòng. Tệp chỉ được đọc trong trình duyệt, không gửi đi đâu.</value></data>
   <data name="Import_File" xml:space="preserve"><value>Chọn tệp</value></data>
@@ -2162,7 +2162,7 @@
   <data name="StaffFile_NotTaking" xml:space="preserve"><value>Máy chủ này chưa nhận tệp của nhân viên, vì nơi lưu tệp chưa được xác nhận là có mã hóa. Hãy báo người vận hành.</value></data>
   <data name="StaffFile_AddressUnknown" xml:space="preserve"><value>Chưa đọc được cấu hình nơi chuyển tệp. Hãy tải lại trang khi có mạng.</value></data>
   <data name="StaffFile_NotSetUp" xml:space="preserve"><value>Cổng quản trị này chưa được cài đặt nơi chuyển tệp. Hãy báo người vận hành.</value></data>
-  <data name="StaffFile_Missing" xml:space="preserve"><value>Còn thiếu: {0}.</value></data>
+  <data name="StaffFile_Missing" xml:space="preserve"><value>Giấy tờ chưa có: {0}.</value></data>
   <data name="StaffFile_Kind_Contract" xml:space="preserve"><value>Hợp đồng và phụ lục</value></data>
   <data name="StaffFile_Kind_IdFront" xml:space="preserve"><value>CCCD mặt trước hoặc hộ chiếu</value></data>
   <data name="StaffFile_Kind_IdBack" xml:space="preserve"><value>CCCD mặt sau</value></data>
@@ -2246,4 +2246,12 @@
   <data name="Audit_PollLimit_group_limit" xml:space="preserve"><value>Hết lượt của nhóm</value></data>
   <data name="Audit_PollLimit_minute_limit" xml:space="preserve"><value>Hết lượt trong một phút</value></data>
   <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Hết lượt trong ngày</value></data>
+  <data name="Members_ListActions" xml:space="preserve"><value>Thao tác khác cho danh sách</value></data>
+  <data name="Members_NotYetInShort" xml:space="preserve"><value>Chưa đăng nhập</value></data>
+  <data name="Members_Unseen" xml:space="preserve"><value>Lâu không thấy</value></data>
+  <data name="Bulk_LeftOut" xml:space="preserve"><value>Không chọn được {0} người: {1}.</value></data>
+  <data name="Staff_SectionEmpty" xml:space="preserve"><value>Chưa nhập gì.</value></data>
+  <data name="Staff_NotLeft" xml:space="preserve"><value>Chưa ghi nghỉ việc.</value></data>
+  <data name="Member_AccountTitle" xml:space="preserve"><value>Tài khoản</value></data>
+  <data name="Members_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
 </root>

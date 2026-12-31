@@ -5,6 +5,7 @@
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              x:Class="Nx.UI.Components.Views.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
@@ -363,6 +364,7 @@
                             VerticalOffset="4"
                             FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                         <Border Width="210"
+                                behaviors:MenuBehavior.ClosesOnChoice="True"
                                 Margin="4"
                                 Classes.touch="{Binding Navigation.IsCompactLayout}"
                                 Background="{DynamicResource Nx.SidebarBg}"
@@ -602,6 +604,7 @@
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                             <Border Width="210"
+                                    behaviors:MenuBehavior.ClosesOnChoice="True"
                                     Classes.touch="{Binding Navigation.IsCompactLayout}"
                                     Background="{DynamicResource Nx.SidebarBg}"
                                     BorderBrush="{DynamicResource Nx.BorderStrong}"

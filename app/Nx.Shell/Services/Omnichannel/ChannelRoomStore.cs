@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -32,16 +33,21 @@ internal sealed class ChannelRoomStore
     private long _removalCount;
     private long _pushCount;
     private bool _closed;
+    private readonly WaitingChannelMessages _waiting;
 
     /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
-    public ChannelRoomStore(ILocalWorkspaceStore store)
+    public ChannelRoomStore(ILocalWorkspaceStore store, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
+        _waiting = new WaitingChannelMessages(time ?? TimeProvider.System);
     }
 
     /// <summary>Raised after a room was replaced by a push (the sender decides when).</summary>
     internal event Action<ConversationRoomItem>? RoomChanged;
+
+    /// <summary>Called after <see cref="RoomChanged"/>'s listeners were told, so that what waited for the room follows.</summary>
+    internal Action<Guid>? AfterRoomChanged { get; set; }
 
     /// <summary>Gets the live room dictionary for enumeration; callers may write the same dictionary while looping.</summary>
     internal IEnumerable<KeyValuePair<Guid, ConversationRoomItem>> Entries => _rooms;
@@ -71,6 +77,7 @@ internal sealed class ChannelRoomStore
         {
             _taken[roomId] = Interlocked.Increment(ref _removalCount);
             _ = _tallies.Remove(roomId);
+            _waiting.Forget(roomId);
             return _rooms.TryRemove(roomId, out _);
         }
     }
@@ -237,6 +244,79 @@ internal sealed class ChannelRoomStore
         {
             _ = _rooms.TryRemove(roomId, out _);
             _ = _tallies.Remove(roomId);
+            _waiting.Forget(roomId);
+        }
+    }
+
+    /// <summary>
+    /// Looks up the room of a pushed message and, while it is not held, keeps and counts the message in the same step, so
+    /// that no list can add the room in between. Nothing is kept while no room is taken in.
+    /// </summary>
+    internal bool TryGetOrHold(ChannelMessageSnapshot push, bool countsAsUnread, [NotNullWhen(true)] out ConversationRoomItem? room)
+    {
+        lock (_gate)
+        {
+            if (_rooms.TryGetValue(push.ConversationId, out room))
+            {
+                return true;
+            }
+
+            if (!_closed)
+            {
+                _waiting.Hold(push);
+            }
+
+            if (countsAsUnread)
+            {
+                _ = this.TallyOf(push.ConversationId).Note(push.Seq);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Takes a newer state of a message that waits; returns false when it does not wait.</summary>
+    internal bool TryMergeWaiting(ChannelMessageSnapshot push)
+    {
+        lock (_gate)
+        {
+            return _waiting.TryMerge(push);
+        }
+    }
+
+    /// <summary>Whether messages wait for the conversation.</summary>
+    internal bool HasWaiting(Guid roomId)
+    {
+        lock (_gate)
+        {
+            return _waiting.Has(roomId);
+        }
+    }
+
+    /// <summary>The conversations that messages wait for.</summary>
+    internal IReadOnlyList<Guid> WaitingRoomIds()
+    {
+        lock (_gate)
+        {
+            return _waiting.ConversationIds;
+        }
+    }
+
+    /// <summary>What waited for a held room, in order of sequence; empty while the room is not held.</summary>
+    internal IReadOnlyList<WaitingChannelMessages.Released> TakeWaiting(Guid roomId)
+    {
+        lock (_gate)
+        {
+            return _rooms.ContainsKey(roomId) ? _waiting.Take(roomId) : [];
+        }
+    }
+
+    /// <summary>Forgets every message that waits.</summary>
+    internal void ForgetWaiting()
+    {
+        lock (_gate)
+        {
+            _waiting.Clear();
         }
     }
 
@@ -249,6 +329,7 @@ internal sealed class ChannelRoomStore
             _rooms.Clear();
             _tallies.Clear();
             _taken.Clear();
+            _waiting.Clear();
         }
     }
 
@@ -268,11 +349,16 @@ internal sealed class ChannelRoomStore
         {
             _rooms.Clear();
             _tallies.Clear();
+            _waiting.Clear();
         }
     }
 
     /// <summary>Raises <see cref="RoomChanged"/> on the calling thread.</summary>
-    internal void RaiseRoomChanged(ConversationRoomItem room) => this.RoomChanged?.Invoke(room);
+    internal void RaiseRoomChanged(ConversationRoomItem room)
+    {
+        this.RoomChanged?.Invoke(room);
+        this.AfterRoomChanged?.Invoke(room.RoomId);
+    }
 
     /// <summary>Applies <paramref name="update"/> to a known room and writes it through to the local store.</summary>
     internal async Task UpdateAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)

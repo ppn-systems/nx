@@ -40,6 +40,8 @@ ORGANIZATION = "nxcheck"
 EMAIL = "owner@nxcheck.example"
 GROUP = "phongthu"
 MESSAGE = "xinchao646"
+# The placeholder of the message box on a phone: it does not name the room.
+COMPOSER = "Tin nhắn"
 
 step = 0
 # Texts that never leave the script: the password, which can land in a box that shows it.
@@ -161,7 +163,7 @@ def hide_keyboard():
 
 
 def focus(description):
-    """Taps a text box until the keyboard opens: the first tap after a menu only closes the menu."""
+    """Taps a text box until the keyboard opens."""
     end = time.time() + TIMEOUT
     while True:
         node = find(f"the text box '{description}'", box(description))[0]
@@ -281,11 +283,14 @@ def make_group():
     tap_at(999, 224)
     tap("Tạo nhóm")
     find("the dialog for a new group", named("Tạo nhóm mới"))
+    # A menu that stayed would lie over the box of the group's name; a tap would only close it and hide the fault.
+    time.sleep(2)
+    if any("Nhắn tin riêng mới" in (n[1], n[2]) for n in nodes()):
+        snap("menu-over-the-dialog")
+        raise Stop("the plus menu stayed open over the dialog for a new group")
     fill("Nhập tên nhóm", GROUP)
     snap("group-named")
-    # The menu that opened the dialog has an entry of the same words; the dialog's button is the lower one.
-    button = max(find("the button 'Tạo nhóm'", named("Tạo nhóm")), key=lambda n: n[4])
-    tap_at(button[3], button[4])
+    tap("Tạo nhóm")
     end = time.time() + TIMEOUT
     while any(n[1] == "Tạo nhóm mới" for n in nodes()):
         if time.time() > end:
@@ -304,7 +309,7 @@ def taken_by_the_host(n):
 
 
 def open_group():
-    composer = box("@, Tin nhắn")
+    composer = box(COMPOSER)
     first = find("the group", lambda n: composer(n) or on_screen(GROUP)(n))
     if not any(composer(n) for n in first):
         tap_at(first[0][3], first[0][4])
@@ -312,10 +317,10 @@ def open_group():
 
 
 def send_message():
-    closed = find("the message box", box("@, Tin nhắn"))[0]
-    focus("@, Tin nhắn")
+    closed = find("the message box", box(COMPOSER))[0]
+    focus(COMPOSER)
     adb("shell", "input", "text", MESSAGE)
-    raised = find("the message box above the keyboard", lambda n: box("@, Tin nhắn")(n) and n[4] < closed[4])
+    raised = find("the message box above the keyboard", lambda n: box(COMPOSER)(n) and n[4] < closed[4])
     time.sleep(2)
     snap("message-box-above-the-keyboard")
     if not raised or not keyboard():
@@ -376,7 +381,7 @@ class Server:
         # The password goes through the environment, so that no command line holds it.
         subprocess.run(
             ["docker", "run", "-d", "--name", DATABASE_CONTAINER, "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=nx",
-             "-p", f"127.0.0.1:{DATABASE_PORT}:5432", "postgres:17-alpine"],
+             "-p", f"127.0.0.1:{DATABASE_PORT}:5432", "postgres:18-alpine"],
             check=True, capture_output=True, env={**os.environ, "POSTGRES_PASSWORD": self.database_password})
         self._wait("PostgreSQL", lambda: subprocess.run(
             ["docker", "exec", DATABASE_CONTAINER, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"],

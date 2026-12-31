@@ -180,7 +180,7 @@ public sealed class ChannelRoomStateBehaviourTests
     }
 
     [Fact]
-    public async Task MessagePush_UnknownRoom_IsIgnored_KnownRoom_UsesCachedNames()
+    public async Task MessagePush_UnknownRoom_WaitsForIt_KnownRoom_UsesCachedNames()
     {
         SessionHarness h = new(s_read) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
         await using (h.ConfigureAwait(true))
@@ -194,9 +194,8 @@ public sealed class ChannelRoomStateBehaviourTests
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
             h.PushChannelMessage(ChannelSnapshots.Msg(s_room, 2, SessionHarness.Other, MessageDirection.Outbound));
 
-            ChatMessageItem item = Assert.Single(received);
-            Assert.Equal("Lan", item.SenderName);
-            Assert.Equal(2, item.RoomSeq);
+            Assert.Equal([1L, 2L], received.Select(static m => m.RoomSeq));
+            Assert.Equal("Lan", received[^1].SenderName);
         }
     }
 

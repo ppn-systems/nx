@@ -25,17 +25,12 @@ internal sealed class OmnichannelPushMapper(
     /// <summary>The room a conversation push produced and whether its tag list changed.</summary>
     internal readonly record struct ConversationPushResult(ConversationRoomItem Room, bool TagsChanged);
 
-    /// <summary>Maps a pushed message; returns false while its conversation is unknown.</summary>
+    /// <summary>Maps a pushed message; while its conversation is unknown it is kept and false is returned.</summary>
     public bool TryMapMessage(ChannelMessageSnapshot push, [NotNullWhen(true)] out ChatMessageItem? item)
     {
-        if (!channelRooms.TryGet(push.ConversationId, out ConversationRoomItem? room))
+        // The conversation event that follows adds the room, counts what is noted here and releases the message.
+        if (!channelRooms.TryGetOrHold(push, OmnichannelModelMapper.IsFromCustomer(push), out ConversationRoomItem? room))
         {
-            // The conversation event that follows adds the room, and counts what is noted here.
-            if (OmnichannelModelMapper.IsFromCustomer(push))
-            {
-                _ = channelRooms.NoteCustomerMessage(push.ConversationId, push.Seq);
-            }
-
             item = null;
             return false;
         }

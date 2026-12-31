@@ -6,7 +6,19 @@
 @if (Screen.Record is { } record)
 {
     <section class="card stack">
-        <h2>@L["Staff_Events"]</h2>
+        <div class="card__head">
+            <h2>@L["Staff_Events"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-event-add" type="button" class="btn btn--secondary btn--sm" disabled="@(record.Events.Count >= StaffLimits.MaxEvents)" @onclick="() => Screen.EditEvent()">@L["Staff_Event_Add"]</button>
+            }
+        </div>
+        @if (record.Events.Count == 0)
+        {
+            <p class="section-none">@L["Staff_Events_Empty"]</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table class="grid" id="staff-events">
                 <thead>
@@ -38,23 +50,28 @@
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="record.Events.Count == 0" EmptyText="@L["Staff_Events_Empty"]" />
         </div>
-        @if (Screen.CanManage)
+        }
+        @if (Screen.CanManage && record.Events.Count >= StaffLimits.MaxEvents)
         {
-            bool full = record.Events.Count >= StaffLimits.MaxEvents;
-            @if (full)
-            {
-                <p class="field__help">@L["Staff_Limit_Events"]</p>
-            }
-            <div class="cluster">
-                <button id="staff-event-add" type="button" class="btn btn--secondary" disabled="@full" @onclick="() => Screen.EditEvent()">@L["Staff_Event_Add"]</button>
-            </div>
+            <p class="field__help">@L["Staff_Limit_Events"]</p>
         }
     </section>
 
     <section class="card stack">
-        <h2>@L["Staff_Years"]</h2>
+        <div class="card__head">
+            <h2>@L["Staff_Years"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-year-add" type="button" class="btn btn--secondary btn--sm" disabled="@(record.Years.Count >= StaffLimits.MaxYears)" @onclick="() => Screen.EditYear()">@L["Staff_Year_Add"]</button>
+            }
+        </div>
+        @if (record.Years.Count == 0)
+        {
+            <p class="section-none">@L["Staff_Years_Empty"]</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table class="grid" id="staff-years">
                 <thead>
@@ -86,18 +103,11 @@
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="record.Years.Count == 0" EmptyText="@L["Staff_Years_Empty"]" />
         </div>
-        @if (Screen.CanManage)
+        }
+        @if (Screen.CanManage && record.Years.Count >= StaffLimits.MaxYears)
         {
-            bool full = record.Years.Count >= StaffLimits.MaxYears;
-            @if (full)
-            {
-                <p class="field__help">@L["Staff_Limit_Years"]</p>
-            }
-            <div class="cluster">
-                <button id="staff-year-add" type="button" class="btn btn--secondary" disabled="@full" @onclick="() => Screen.EditYear()">@L["Staff_Year_Add"]</button>
-            </div>
+            <p class="field__help">@L["Staff_Limit_Years"]</p>
         }
     </section>
 
@@ -136,16 +146,23 @@
     else
     {
         <section id="staff-leaving" class="card stack">
-            <h2>@L["Staff_Leaving"]</h2>
+            <div class="card__head">
+                <h2>@L["Staff_Leaving"]</h2>
+                @if (Screen.CanManage)
+                {
+                    <button id="staff-leaving-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditLeaving">@L[record.Leaving.Date == 0 ? "Staff_Leaving_Record" : "Staff_Leaving_Correct"]</button>
+                }
+            </div>
+            @if (record.Leaving.Date == 0 && record.Leaving.Reason.Length == 0)
+            {
+                <p class="section-none">@L["Staff_NotLeft"]</p>
+            }
+            else
+            {
             <dl class="facts">
                 <StaffFact Id="staff-leaving-date" Label="@L["Staff_LeavingDate"]" Value="@StaffDates.Show(record.Leaving.Date)" />
                 <StaffFact Label="@L["Staff_LeavingReason"]" Value="@record.Leaving.Reason" />
             </dl>
-            @if (Screen.CanManage)
-            {
-                <div class="cluster">
-                    <button id="staff-leaving-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditLeaving">@L[record.Leaving.Date == 0 ? "Staff_Leaving_Record" : "Staff_Leaving_Correct"]</button>
-                </div>
             }
         </section>
     }
