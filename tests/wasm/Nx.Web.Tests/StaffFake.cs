@@ -53,6 +53,7 @@ internal sealed partial class StaffFake
         _ = client.SaveWorkAsync(default, default, default!, default).ReturnsForAnyArgs(call => Task.FromResult(
             this.Save(call.ArgAt<Guid>(0), call.ArgAt<long>(1), r => r with { Work = call.ArgAt<StaffWork>(2) })));
         this.Details(client);
+        this.Reminders(client);
     }
 
     public IStaffRecordSocketClient Client { get; }

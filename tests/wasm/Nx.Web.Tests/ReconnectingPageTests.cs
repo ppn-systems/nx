@@ -226,6 +226,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         _ = services.AddSingleton(js ?? Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<IComponentActivator>(activator);
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, new FakeTimeProvider()));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));
         // The page's browser services are internal to the portal; the container can still build them.
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);

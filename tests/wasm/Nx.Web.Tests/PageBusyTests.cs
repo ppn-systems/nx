@@ -334,6 +334,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton(time);
             _ = services.AddSingleton<IJSRuntime>(this.Js);
             _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+            _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, time));
             _ = services.AddSingleton(this.Accounts);
             _ = services.AddSingleton<CrmViewState>();
             _ = services.AddSingleton(Substitute.For<IFileTransfer>());

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject AdminSession Session
 @inject ChannelAccountsScreen Channels
+@inject StaffReminderWatch Reminders
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
@@ -77,6 +78,10 @@
                                 {
                                     <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
                                 }
+                                @if (area.Key == "people" && Reminders.Count > 0)
+                                {
+                                    <span class="nav__badge" aria-label="@L["Nav_StaffReminders_Badge"]">@Reminders.Count</span>
+                                }
                             </a>
                         }
                     </nav>
@@ -93,6 +98,10 @@
                                 @if (areas.Length == 1 && item.Href == "channels" && Channels.AttentionCount > 0)
                                 {
                                     <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
+                                }
+                                @if (item.Href == "staff-reminders" && Reminders.Count > 0)
+                                {
+                                    <span class="nav__badge" aria-label="@L["Nav_StaffReminders_Badge"]">@Reminders.Count</span>
                                 }
                             </a>
                         }
@@ -124,6 +133,13 @@
                         <a href="channels">@L["Layout_ChannelNotice_Action"]</a>
                     </div>
                 }
+                @if (Reminders.Over > 0 && path != "overview" && path != "staff-reminders")
+                {
+                    <div id="reminder-notice" class="notice notice--warning" role="alert">
+                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReminderNotice"].Value, Reminders.Over)</span>
+                        <a href="staff-reminders">@L["Layout_ReminderNotice_Action"]</a>
+                    </div>
+                }
                 @Body
             </main>
             <ToastHost />
@@ -139,6 +155,7 @@
     {
         Session.Changed += OnChanged;
         Channels.Changed += OnChannelsChanged;
+        Reminders.Changed += OnChannelsChanged;
         Nav.LocationChanged += OnLocationChanged;
         if (Session.ConfigStatus == ServerConfigStatus.Unavailable)
         {
@@ -151,7 +168,7 @@
             await Session.StartAsync();
         }
 
-        await Channels.SyncAsync();
+        await Task.WhenAll(Channels.SyncAsync(), Reminders.SyncAsync());
         Redirect();
     }
 
@@ -160,7 +177,7 @@
         _ = InvokeAsync(async () =>
         {
             Redirect();
-            await Channels.SyncAsync();
+            await Task.WhenAll(Channels.SyncAsync(), Reminders.SyncAsync());
             StateHasChanged();
         });
     }
@@ -216,6 +233,10 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn && relative == "staff-reminders" && !Session.Can(AdminPermissions.StaffRecordRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
         else if (Session.State == AdminState.SignedIn && StaffAddresses.IsRecord(relative) && !Session.Can(AdminPermissions.StaffRecordRead))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
@@ -241,6 +262,7 @@
     {
         Session.Changed -= OnChanged;
         Channels.Changed -= OnChannelsChanged;
+        Reminders.Changed -= OnChannelsChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }
 }

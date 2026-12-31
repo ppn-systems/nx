@@ -4,6 +4,7 @@
 @inject ToastService Toasts
 @inject IJSRuntime Js
 @inject TimeProvider Time
+@inject StaffReminderWatch Reminders
 @inject IStringLocalizer<Strings> L
 @inject PortraitLoader Portraits
 @using Nx.Contracts.Identity.Members
@@ -209,7 +210,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _people = new PeopleListScreen(() => Session.StaffRecords, Session.Can, Clock);
-        _retention = new StaffRetention(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin);
+        _retention = new StaffRetention(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, () => _ = Reminders.RefreshAsync());
         _add = new PersonAddForm(() => Session.StaffRecords, () => Session.Members, Session.Can, () => Session.IsOrganizationAdmin);
         _people.Changed += OnPeopleChanged;
         _retention.Changed += OnRunChanged;

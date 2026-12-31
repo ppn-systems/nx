@@ -148,3 +148,21 @@ public sealed record PeopleOutcome(
     /// <summary>A refusal.</summary>
     public static PeopleOutcome Refused(OpStatus status) => new(status, StaffProtectionState.Unknown, [], [], false);
 }
+
+/// <summary>Which reminders to list, as asked; the cursor is empty for the first page.</summary>
+public sealed record StaffReminderQuery(
+    StaffReminderKind Kind,
+    bool HiddenOnly,
+    int AfterDueDate,
+    Guid AfterRecordId,
+    StaffReminderKind AfterKind);
+
+/// <summary>One reminder and the day it would come back if the caller hid it now, null when they cannot.</summary>
+public sealed record StaffReminderItem(StaffReminderRow Row, DateOnly? ReturnsOn);
+
+/// <summary>A page of reminders.</summary>
+public sealed record StaffReminderListOutcome(OpStatus Status, DateOnly Today, IReadOnlyList<StaffReminderItem> Rows, bool HasMore)
+{
+    /// <summary>Nothing but why.</summary>
+    public static StaffReminderListOutcome Refused(OpStatus status) => new(status, default, [], false);
+}

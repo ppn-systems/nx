@@ -177,7 +177,7 @@ sign-in pages). The number of channel accounts that need a new sign-in sits on t
 
 Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`, and the pages of an area stand in the order of its array there:
 overview (the landing page of a member who may open an administration page), customers (customers, tasks, figures, sales
-steps at `deal-stages`), people (employees, roles, staff groups), channels (channel accounts, availability, customer tags,
+steps at `deal-stages`), people (employees, reminders of what is due for them at `staff-reminders`, roles, staff groups), channels (channel accounts, availability, customer tags,
 quick replies, proxies), company (settings, announcements, chat rooms, storage), log (activity log, personal data). An area
 is shown only when the member may open one of its pages and links to the first such page. Every area name fits one line of
 the bottom bar at 360 px.

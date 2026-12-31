@@ -704,6 +704,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(Substitute.For<INavigationInterception>());
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time) { Platforms = this._platforms });
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

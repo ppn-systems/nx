@@ -174,6 +174,8 @@ public sealed class WireHandlerParityTests
         ["StaffFileHandlers.HandleCompleteStaffFileUploadAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and manage.",
         ["StaffFileHandlers.HandleOpenStaffFileAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and reveal.",
         ["StaffFileHandlers.HandleDownloadStaffFileAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and reveal.",
+        ["StaffRecordHandlers.HandleCountStaffRemindersAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
+        ["StaffRecordHandlers.HandleListStaffRemindersAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
         ["StaffRecordHandlers.HandleGetStaffRecordAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
         ["StaffRecordHandlers.HandleRevealStaffValueAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read and staff.record.reveal.",
         ["StaffRecordHandlers.HandleGetStaffRetentionAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",

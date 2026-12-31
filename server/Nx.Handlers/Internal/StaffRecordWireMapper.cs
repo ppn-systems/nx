@@ -4,6 +4,7 @@
 using System;
 using System.Linq;
 using Nx.Abstractions.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
@@ -150,6 +151,47 @@ internal static class StaffRecordWireMapper
                 OvertimeTenths = row.OvertimeTenths,
             }),
         ];
+    }
+
+    public static void Fill(CountStaffRemindersReply reply, OpStatus status, DateOnly today, StaffReminderCounts? counts)
+    {
+        reply.Status = status;
+        reply.Today = counts is null ? 0 : StaffRecordPolicy.ToWireDate(today);
+        reply.Silence = counts?.Silence ?? StaffReminderSilence.None;
+        reply.Counts = counts is null ? [] :
+        [
+            .. counts.Kinds.Select(static count => new StaffReminderCountWire
+            {
+                Kind = count.Kind,
+                Due = count.Due,
+                Over = count.Over,
+                Hidden = count.Hidden,
+            }),
+        ];
+    }
+
+    public static StaffReminderQuery ToQuery(ListStaffReminders p)
+        => new(p.Kind, p.HiddenOnly, p.AfterDueDate, p.AfterRecordId, p.AfterKind);
+
+    public static void Fill(ListStaffRemindersReply reply, StaffReminderListOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.Today = outcome.Status == OpStatus.Ok ? StaffRecordPolicy.ToWireDate(outcome.Today) : 0;
+        reply.Rows =
+        [
+            .. outcome.Rows.Select(static item => new StaffReminderRowWire
+            {
+                RecordId = item.Row.RecordId,
+                Name = item.Row.Name,
+                EmployeeCode = item.Row.EmployeeCode,
+                Kind = item.Row.Kind,
+                Probation = item.Row.Probation,
+                DueDate = StaffRecordPolicy.ToWireDate(item.Row.Due),
+                HiddenUntil = StaffRecordPolicy.ToWireDate(item.Row.HiddenUntil),
+                ReturnsOn = StaffRecordPolicy.ToWireDate(item.ReturnsOn),
+            }),
+        ];
+        reply.HasMore = outcome.HasMore;
     }
 
     public static void Fill(RevealStaffValueReply reply, StaffRevealOutcome outcome)

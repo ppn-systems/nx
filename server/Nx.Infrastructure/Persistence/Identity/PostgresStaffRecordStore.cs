@@ -21,7 +21,7 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// PostgreSQL <see cref="IStaffRecordStore"/> under forced RLS. A write locks the linked member, then the record, decides
 /// and writes in one transaction. A <see cref="PostgresException"/> quotes row values, so only its SQLSTATE leaves here.
 /// </summary>
-public sealed class PostgresStaffRecordStore : IStaffRecordStore
+public sealed partial class PostgresStaffRecordStore : IStaffRecordStore
 {
     // What a person without a record lacks: every field of the legal minimum.
     private static readonly StaffMissingFields s_everyField = Enum.GetValues<StaffMissingFields>().Aggregate(static (all, field) => all | field);

@@ -16,10 +16,11 @@ public sealed class StaffRetention
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly Func<bool> _isAdmin;
+    private readonly Action? _written;
     private int _generation;
 
     /// <summary>Initializes with nothing read.</summary>
-    public StaffRetention(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin)
+    public StaffRetention(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, Action? written = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -27,6 +28,7 @@ public sealed class StaffRetention
         _client = client;
         _can = can;
         _isAdmin = isAdmin;
+        _written = written;
     }
 
     /// <summary>Raised after any state change.</summary>
@@ -143,6 +145,7 @@ public sealed class StaffRetention
         }
         finally
         {
+            _written?.Invoke();
             if (generation == _generation)
             {
                 this.IsBusy = false;

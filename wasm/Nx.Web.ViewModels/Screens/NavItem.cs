@@ -34,6 +34,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("members", "Nav_Members"));
         }
 
+        if (can(AdminPermissions.StaffRecordRead))
+        {
+            items.Add(new NavItem("staff-reminders", "Nav_StaffReminders"));
+        }
+
         if (can(AdminPermissions.RoleRead))
         {
             items.Add(new NavItem("roles", "Nav_Roles"));

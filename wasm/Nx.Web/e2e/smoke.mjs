@@ -657,7 +657,7 @@ async function phoneFlow(browser, base, watch) {
     await page.click('#account-menu');
     await follow(page, page.locator('#account-popover a[href="sessions"]'));
     await look();
-    const expected = ['overview', 'members', 'roles', 'units', 'settings', 'announcements', 'channels', 'proxies', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
+    const expected = ['overview', 'members', 'staff-reminders', 'roles', 'units', 'settings', 'announcements', 'channels', 'proxies', 'availability', 'tags', 'quick-replies', 'audit', 'data-requests', 'sessions'];
     check('on a phone the menu reaches every page', expected.every(route => reached.has(route)), [...reached].join(' '));
     check('on a phone no page scrolls sideways', sideways.length === 0, sideways.join('; '));
     check('on a phone every target is at least 44 px', small.length === 0, [...new Set(small)].join('; '));
@@ -1718,6 +1718,126 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.locator('#people-retention').uncheck();
     await page.waitForSelector('#people-table tbody tr');
     check('a deleted record leaves the list', !(await page.innerText('#people-table')).includes(name));
+    await own.close();
+}
+
+// Pictures of what is due, on the sto brand, light and dark, at a desktop and a phone size.
+async function reminderPictures(page, label) {
+    // NX_SMOKE_REMINDER_SHOTS takes these pictures alone, without the long pass over every screen.
+    const dir = process.env.NX_SMOKE_REMINDER_SHOTS ?? process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(join(dir, 'reminders'), { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const [width, height] of [[1366, 768], [390, 844]]) {
+            await page.emulateMedia({ colorScheme });
+            await page.setViewportSize({ width, height });
+            await sleep(400);
+            await page.screenshot({ path: join(dir, 'reminders', `${label}-${colorScheme}-${width}x${height}.png`) });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`reminders ${label} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize({ width: 1366, height: 768 });
+}
+
+// What is due (prompt 716): a contract entered on the tab of a person is told by the number of the menu, the notice and
+// the overview, and hiding it takes all three away without a reload.
+async function staffRemindersFlow(browser, base, watch, pg) {
+    const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    // What earlier steps left behind would be counted too.
+    psql(pg, 'nx_admin_smoke', 'DELETE FROM staff_contract; UPDATE staff_record SET paper_expiry = NULL, leaving_date = NULL;');
+    const own = await browser.newContext({
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, serviceWorkers: process.env.NX_SMOKE_REMINDER_SHOTS || process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    });
+    const page = await own.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict .verdict--ok, #overview-verdict .verdict-list', { timeout: 60000 });
+    const badge = page.locator('.areas a.area--people .nav__badge');
+    const contractLine = page.locator('#overview-verdict a[href="staff-reminders"]');
+    check('with nothing due there is no number and no line', (await badge.count()) === 0 && (await contractLine.count()) === 0);
+    await reminderPictures(page, 'overview-without');
+
+    const addPerson = async name => {
+        await openAccounts(page);
+        await page.click('#members-add');
+        await page.fill('#pa-name', name);
+        await page.click('#pa-submit');
+        await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+    };
+    const tab = async id => {
+        await page.click(`#staff-tab-${id}`);
+        await page.waitForSelector(`#staff-tab-${id}[aria-pressed="true"]`);
+    };
+    const addContract = async (number, signed, expiry) => {
+        await tab('contracts');
+        await page.click('#staff-contract-add');
+        await page.selectOption('#sr-type', 'FixedTerm');
+        await page.fill('#sr-number', number);
+        await page.fill('#sr-signed', signed);
+        await page.fill('#sr-expiry', expiry);
+        await page.click('#sr-save');
+        await page.waitForSelector('#sr-save', { state: 'detached', timeout: 30000 });
+    };
+    const counted = count => page.waitForFunction(
+        expected => (document.querySelector('.areas a.area--people .nav__badge')?.textContent.trim() ?? '') === expected,
+        count === 0 ? '' : String(count), { timeout: 30000 });
+
+    await addPerson('Phạm Thị Nhắc');
+    await addContract('HD-NHAC-01', day(-400), day(-3));
+    await counted(1);
+    check('a contract that ended is told by the number and the notice', (await page.locator('#reminder-notice').count()) === 1);
+    await reminderPictures(page, 'notice-and-number');
+
+    await page.click('#staff-tab-personal');
+    await page.click('#staff-papers-edit');
+    await page.selectOption('#sd-kind', 'IdCard');
+    await page.fill('#sd-expiry', day(12));
+    await page.click('#staff-save');
+    await page.waitForSelector('#staff-save', { state: 'detached', timeout: 30000 });
+    await counted(2);
+
+    await follow(page, page.locator('.areas a[href="overview"]'));
+    await contractLine.first().waitFor({ timeout: 30000 });
+    check('the overview has a line for each kind that is due', (await contractLine.count()) === 2);
+    await reminderPictures(page, 'overview-with');
+
+    await follow(page, page.locator('.areas a.area--people'));
+    await follow(page, page.locator('.strip a[href="staff-reminders"]'));
+    const rows = page.locator('#reminders-table tbody tr');
+    await rows.first().waitFor({ timeout: 30000 });
+    check('the reminders page does not repeat itself in a notice, and counts nothing hidden',
+        (await page.locator('#reminder-notice').count()) === 0 && (await page.locator('#reminders-hidden-count').count()) === 0);
+    check('the reminders page lists both, the one that ended first',
+        (await rows.count()) === 2 && (await rows.first().innerText()).includes('đã qua 3 ngày'), await page.innerText('#reminders-table'));
+    await reminderPictures(page, 'page');
+
+    await page.locator('#reminders-table tr[data-kind="Contract"] .act-hide').click();
+    await counted(1);
+    await page.waitForSelector('#reminders-hidden-count', { timeout: 30000 });
+    await follow(page, page.locator('.strip a[href="members"]'));
+    await page.waitForSelector('#people-table tbody tr');
+    check('a hidden item raises no notice elsewhere', (await page.locator('#reminder-notice').count()) === 0);
+    await follow(page, page.locator('.strip a[href="staff-reminders"]'));
+    await rows.first().waitFor({ timeout: 30000 });
+    check('a hidden item leaves the list', (await rows.count()) === 1);
+    await follow(page, page.locator('.areas a[href="overview"]'));
+    await page.waitForFunction(() => document.querySelectorAll('#overview-verdict a[href="staff-reminders"]').length === 1, null, { timeout: 30000 });
+    check('hiding takes the number, the notice and the line without a reload', true);
+
+    // A newer contract takes the place of the one that ended, and the number falls without a reload.
+    await addPerson('Vũ Văn Mới');
+    await addContract('HD-CU-02', day(-400), day(-3));
+    await counted(2);
+    await addContract('HD-MOI-02', day(-2), day(400));
+    await counted(1);
+    check('a newer contract saved on the tab lowers the number', (await page.locator('#reminder-notice').count()) === 0);
+    await checkNothingKept(page, 'the reminders');
+    check('the address, title and storage hold no name of the reminders',
+        !(await everythingShown(page)).includes('Phạm Thị Nhắc'));
     await own.close();
 }
 
@@ -5601,6 +5721,8 @@ async function main() {
         const detailsSite = process.env.NX_SMOKE_SHOTS ? await serve(brandedCopy(root)) : site;
         await staffRecordDetails(browser, detailsSite.base, watch, pg, host, consoleLines);
         await staffFiles(browser, detailsSite, store, watch, pg, host, consoleLines);
+        const remindersBase = process.env.NX_SMOKE_REMINDER_SHOTS && !process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : detailsSite.base;
+        await staffRemindersFlow(browser, remindersBase, watch, pg);
         await memberPictures(browser, detailsSite.base, store, watch, pg, consoleLines);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));

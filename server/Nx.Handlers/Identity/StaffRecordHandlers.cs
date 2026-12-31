@@ -23,9 +23,9 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Identity;
 
-/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10A2</c>). StaffRecordService decides who may do what.</summary>
+/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10AD</c> and the reminders at <c>0x10D0</c>). StaffRecordService decides who may do what.</summary>
 [PacketHandler("Nx.Identity.StaffRecords")]
-public sealed class StaffRecordHandlers
+public sealed partial class StaffRecordHandlers
 {
     private static readonly ProvisionMemberOutcome s_badRoles = new(OpStatus.Invalid, default);
 

@@ -52,6 +52,7 @@ public abstract class CrmHarness : IAsyncLifetime
     private readonly List<AdminSession> _created = [];
     private readonly List<IAsyncDisposable> _scopes = [];
     private readonly List<ChannelAccountsScreen> _channels = [];
+    private readonly List<StaffReminderWatch> _reminders = [];
 
     internal InMemoryVault Vault => this._vault;
 
@@ -83,6 +84,7 @@ public abstract class CrmHarness : IAsyncLifetime
         }
 
         this._channels.ForEach(static screen => screen.Dispose());
+        this._reminders.ForEach(static watch => watch.Dispose());
         foreach (AdminSession admin in this._created)
         {
             await admin.DisposeAsync().ConfigureAwait(false);
@@ -177,6 +179,9 @@ public abstract class CrmHarness : IAsyncLifetime
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);
+        StaffReminderWatch reminders = StaffReminderWatch.For(this.Admin, this.Time);
+        this._reminders.Add(reminders);
+        _ = services.AddSingleton(reminders);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.FileSaver", throwOnError: true)!);
