@@ -348,6 +348,47 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(12, seen.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(LibrarySort.Newest)]
+    [InlineData(LibrarySort.Biggest)]
+    public async Task EveryFilter_ReturnsItsOwnFiles(LibrarySort sort)
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        _ = await this.SeedAsync().ConfigureAwait(true);
+        FileLibraryService service = this.Service();
+        RequestContext reader = Caller(a, "reader");
+
+        async Task Expect(LibraryListFilter filter, params Guid[] ids)
+        {
+            LibraryListOutcome page = await service.ListAsync(reader, filter with { Sort = sort }).ConfigureAwait(true);
+            Assert.Equal(ids.Order(), page.Items.Select(static r => r.ObjectId).Order());
+        }
+
+        LibraryListFilter all = Filter();
+        await Expect(all with { Place = LibraryPlace.Channel }, a.Public, a.Private, a.Forward).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.Direct }, a.Direct).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.Customer }, a.Customer, a.GroupMember).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.Profile }, a.Avatar, a.Sealed).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.StaffRecord }, a.Staff).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.DataExport }, a.Export).ConfigureAwait(true);
+        await Expect(all with { Place = LibraryPlace.Unused }, a.NoPlace, a.Unused).ConfigureAwait(true);
+        Guid[] byActor = [a.Public, a.Private, a.Direct, a.Forward, a.NoPlace, a.Unused, a.Avatar, a.Sealed];
+        await Expect(all with { SenderId = a.Actor }, byActor).ConfigureAwait(true);
+        await Expect(all with { RoomId = a.PublicRoom }, a.Public, a.Forward).ConfigureAwait(true);
+        await Expect(all with { RoomId = a.PrivateRoom }, a.Private).ConfigureAwait(true);
+        await Expect(all with { RoomId = a.PublicRoom, SenderId = a.Actor }, a.Public, a.Forward).ConfigureAwait(true);
+        await Expect(all with { RoomId = a.PublicRoom, SenderId = Guid.CreateVersion7() }).ConfigureAwait(true);
+        await Expect(all with { MinSizeBytes = 101 }).ConfigureAwait(true);
+        await Expect(all with { FromUtc = DateTimeOffset.UtcNow.AddDays(1) }).ConfigureAwait(true);
+        await Expect(all with { Kind = LibraryFileKind.Document }).ConfigureAwait(true);
+
+        // A declared type that says something else moves the file to that kind and opens nothing.
+        await this.ExecAsync($"UPDATE storage_object SET content_type = 'application/pdf' WHERE id = '{a.Direct}'").ConfigureAwait(true);
+        await Expect(all with { Kind = LibraryFileKind.Document }, a.Direct).ConfigureAwait(true);
+        LibraryFileRow forged = (await this.RowsAsync(service, reader).ConfigureAwait(true))[a.Direct];
+        Assert.Equal((false, string.Empty, string.Empty), (forged.MayOpen, forged.FileName, forged.ContentType));
+    }
+
     [Fact]
     public async Task TheHoursLimit_CountsBothConnectionsOfAMember_AndIsAuditedOnce()
     {
@@ -550,6 +591,8 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
               VALUES ('{o}', '{l.GroupConversation}', 1, gen_random_uuid(), 1, '{l.GroupMember}', 'group-file', 'image/png', 100, 1, 'provider-1', 'Group Person');
             -- The copy is stored after the message of the 1-1 room, so the figures count the bytes there.
             UPDATE storage_object SET created_at = now() + interval '1 second' WHERE id = '{l.Forward}';
+            -- Media a customer sent has no uploader.
+            UPDATE storage_object SET uploader_id = NULL WHERE id IN ('{l.Customer}', '{l.GroupMember}');
             SET session_replication_role = DEFAULT;
             """);
         await this.ExecAsync(sql.ToString()).ConfigureAwait(false);
