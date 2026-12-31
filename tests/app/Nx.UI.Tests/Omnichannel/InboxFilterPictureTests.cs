@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -59,18 +60,31 @@ public sealed class InboxFilterPictureTests
                     ViewPictures.Save(window, $"{device}-line");
 
                     Button button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "InboxFilterButton");
-                    button.Flyout!.ShowAt(button);
+                    // A computer opens the flyout; a phone's press opens the sheet the workspace hosts.
+                    if (button.Flyout is null)
+                    {
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+                    else
+                    {
+                        button.Flyout.ShowAt(button);
+                    }
+
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel");
 
                     inbox.ChargeChoices[1].SelectCommand.Execute(null);
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel-chosen");
-                    ((Control)((Flyout)button.Flyout).Content!).FindControl<ScrollViewer>("InboxFilterScroll")!.ScrollToEnd();
+                    InboxFilterPanelView panel = button.Flyout is Flyout flyout
+                        ? (InboxFilterPanelView)flyout.Content!
+                        : view.GetVisualDescendants().OfType<InboxFilterPanelView>().Single(static p => p.IsEffectivelyVisible);
+                    panel.FindControl<ScrollViewer>("InboxFilterScroll")!.ScrollToEnd();
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel-end");
 
-                    button.Flyout.Hide();
+                    button.Flyout?.Hide();
+                    vm.FilterSheet.CloseCommand.Execute(null);
                     Settle();
                     Assert.True(inbox.HasChoices);
                     Assert.InRange(vm.ConversationList.Conversations.Count, 1, all - 1);

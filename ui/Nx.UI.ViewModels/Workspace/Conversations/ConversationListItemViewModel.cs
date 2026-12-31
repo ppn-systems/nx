@@ -110,6 +110,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(UnreadBadgeText))]
     [NotifyPropertyChangedFor(nameof(HasUnread))]
     [NotifyPropertyChangedFor(nameof(ShowsUnreadDot))]
+    [NotifyPropertyChangedFor(nameof(IsUnread))]
     public partial int UnreadCount { get; set; }
 
     /// <summary>Direct mention count.</summary>
@@ -134,7 +135,11 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>True when the conversation is manually marked unread.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsUnreadDot))]
+    [NotifyPropertyChangedFor(nameof(IsUnread))]
     public partial bool IsMarkedUnread { get; set; }
+
+    /// <summary>True when the row has something unread: its title and preview stand out.</summary>
+    public bool IsUnread => this.HasUnread || this.IsMarkedUnread;
 
     /// <summary>True when the unread dot shows: a manual marker without a numeric badge.</summary>
     public bool ShowsUnreadDot => this.IsMarkedUnread && !this.HasUnread;
@@ -155,6 +160,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>True when the customer's open deal stands on a known step; the row shows a dot in its colour.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMarks))]
     public partial bool HasStage { get; set; }
 
     /// <summary>Colour of the step.</summary>
@@ -167,6 +173,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>True when the customer's task is due today or overdue; the row shows a bell.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMarks))]
     public partial bool HasTaskBell { get; set; }
 
     /// <summary>True when the task is overdue; the bell is red.</summary>
@@ -176,6 +183,17 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Says when the task is due, for the tooltip and a screen reader.</summary>
     [ObservableProperty]
     public partial string TaskDueText { get; set; } = string.Empty;
+
+    /// <summary>Name of the step, written on the third line of a phone's row.</summary>
+    [ObservableProperty]
+    public partial string StageName { get; set; } = string.Empty;
+
+    /// <summary>When the task is due, written on the third line of a phone's row.</summary>
+    [ObservableProperty]
+    public partial string TaskDueLine { get; set; } = string.Empty;
+
+    /// <summary>True when the row has a step or a due task.</summary>
+    public bool HasMarks => this.HasStage || this.HasTaskBell;
 
     /// <summary>True for a group conversation; the row shows a neutral group icon.</summary>
     public bool IsGroup { get; init; }

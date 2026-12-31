@@ -136,7 +136,7 @@ public sealed class RowNameHeadlessTests
                 row.ContextMenu!.Open(row);
                 Pump();
                 Assert.Equal(
-                    [vm.L.QuickActionPinLabel, vm.L.QuickActionUnpinLabel, vm.L.MarkUnreadMenuLabel, vm.L.MarkReadMenuLabel],
+                    [vm.L.QuickActionPinLabel, vm.L.QuickActionUnpinLabel, vm.L.MarkUnreadMenuLabel, vm.L.MarkReadMenuLabel, vm.L.QuickActionMuteLabel, vm.L.QuickActionUnmuteLabel],
                     row.ContextMenu.Items.OfType<MenuItem>().Select(m => AutomationTree.Peer(m).GetName()));
                 row.ContextMenu.Close();
 

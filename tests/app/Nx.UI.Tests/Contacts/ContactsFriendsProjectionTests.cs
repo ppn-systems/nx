@@ -48,6 +48,27 @@ public sealed class ContactsFriendsProjectionTests
         Assert.False(vm.Friends.HasNoFilteredFriends);
     }
 
+    [Theory]
+    [InlineData(29, false)]
+    [InlineData(30, true)]
+    public async Task TheLetterIndex_ComesWithAboutThirtyFriends(int count, bool shown)
+    {
+        ContactsViewModel vm = await this.CreateAsync([.. Enumerable.Range(0, count).Select(i => Friend(i, $"Bạn {i:D2}"))]).ConfigureAwait(true);
+
+        Assert.Equal(shown, vm.Friends.ShowsAlphabetIndex);
+    }
+
+    [Fact]
+    public async Task AnEmptyList_AndASearchThatFindsNobody_AreToldApart()
+    {
+        ContactsViewModel none = await this.CreateAsync([]).ConfigureAwait(true);
+        ContactsViewModel some = await this.CreateAsync(MixedFriends()).ConfigureAwait(true);
+        await this.ApplyQueryAsync(some, "khong co ai").ConfigureAwait(true);
+
+        Assert.Equal((true, false), (none.Friends.HasNoFriends, none.Friends.IsNothingFound));
+        Assert.Equal((false, true), (some.Friends.HasNoFriends, some.Friends.IsNothingFound));
+    }
+
     [Fact]
     public async Task Friends_Descending_ReversesOrder()
     {

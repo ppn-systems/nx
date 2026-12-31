@@ -9,6 +9,31 @@
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <StyleInclude Source="avares://Nx.UI.Components/Themes/FilterPanelStyles.axaml" />
+        <Style Selector="Border#InboxFilterPanel">
+            <Setter Property="Width" Value="264" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="10,4,4,8" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+        </Style>
+        <Style Selector="ScrollViewer#InboxFilterScroll">
+            <Setter Property="MaxHeight" Value="520" />
+        </Style>
+        <!-- In the sheet the sheet is the box, and it has its own button that takes every choice away. -->
+        <Style Selector="views|InboxFilterPanelView.sheet Border#InboxFilterPanel">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="views|InboxFilterPanelView.sheet ScrollViewer#InboxFilterScroll">
+            <Setter Property="MaxHeight" Value="Infinity" />
+        </Style>
+        <Style Selector="views|InboxFilterPanelView.sheet Panel#InboxClearHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </UserControl.Styles>
 
     <UserControl.DataTemplates>
@@ -28,11 +53,8 @@
         </DataTemplate>
     </UserControl.DataTemplates>
 
-    <Border x:Name="InboxFilterPanel" Width="264" Margin="4" Padding="10,4,4,8"
-            Classes.touch="{Binding Navigation.IsCompactLayout}"
-            Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
-            CornerRadius="{DynamicResource Nx.Radius}">
-        <ScrollViewer x:Name="InboxFilterScroll" MaxHeight="520" VerticalScrollBarVisibility="Auto">
+    <Border x:Name="InboxFilterPanel" Classes.touch="{Binding Navigation.IsCompactLayout}">
+        <ScrollViewer x:Name="InboxFilterScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,6,0">
                 <TextBlock Classes="title" Text="{Binding L.InboxPhoneTitle}" />
                 <ItemsControl x:Name="InboxPhoneChoices" ItemsSource="{Binding ConversationList.Inbox.PhoneChoices}">
@@ -120,11 +142,13 @@
                                         PlaceholderText="{Binding L.InboxDatesTo}" AutomationProperties.Name="{Binding L.InboxDatesTo}" />
                 </Grid>
 
-                <Button x:Name="InboxClearButton" Classes="chip" HorizontalAlignment="Right" Margin="0,8,0,0"
-                        Command="{Binding ConversationList.Inbox.ClearCommand}" IsVisible="{Binding ConversationList.Inbox.HasChoices}"
-                        AutomationProperties.Name="{Binding L.InboxFilterClear}">
-                    <TextBlock Text="{Binding L.InboxFilterClear}" AutomationProperties.AccessibilityView="Raw" />
-                </Button>
+                <Panel x:Name="InboxClearHost">
+                    <Button x:Name="InboxClearButton" Classes="chip" HorizontalAlignment="Right" Margin="0,8,0,0"
+                            Command="{Binding ConversationList.Inbox.ClearCommand}" IsVisible="{Binding ConversationList.Inbox.HasChoices}"
+                            AutomationProperties.Name="{Binding L.InboxFilterClear}">
+                        <TextBlock Text="{Binding L.InboxFilterClear}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                </Panel>
             </StackPanel>
         </ScrollViewer>
     </Border>
