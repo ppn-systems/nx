@@ -36,8 +36,11 @@ internal sealed class BrowserLibrary : ILibraryScript, IDisposable
 
     public async Task UnwatchAsync()
     {
+        // Taken before the await: a watch that starts meanwhile has a listener of its own.
+        DotNetObjectReference<Listener>? old = _listener;
+        _listener = null;
         await _js.InvokeVoidAsync("nxLibrary.unwatch").ConfigureAwait(false);
-        this.Dispose();
+        old?.Dispose();
     }
 
     public async Task<bool> PaintAsync(int key, Guid file)

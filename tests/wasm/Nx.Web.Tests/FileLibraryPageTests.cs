@@ -254,6 +254,47 @@ public sealed class FileLibraryPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task ARightThatComesBack_ReadsAndWatchesAgain()
+    {
+        LibraryFileSnapshot file = LibraryData.File();
+        _first = [file];
+        DomRenderer page = await this.OpenAsync([Right, AdminPermissions.MemberRead]).ConfigureAwait(true);
+
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);
+        Assert.Null(this.LibraryScript.Watched);
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushPermissions!([Right])).ConfigureAwait(true);
+
+        Assert.Equal("files-page", this.LibraryScript.Watched);
+        _ = await CardAsync(page, file).ConfigureAwait(true);
+        _ = this.Client.Received(2).GetFiguresAsync(Arg.Any<System.Threading.CancellationToken>());
+        _ = this.LibraryScript.Show(file.ObjectId);
+        this.Time.Advance(TimeSpan.FromSeconds(1));
+        _ = Assert.Single(this.LibraryScript.Loads);
+    }
+
+    [Fact]
+    public async Task RetryAfterARefusal_WatchesAgain_SoSmallPicturesLoad()
+    {
+        LibraryFileSnapshot file = LibraryData.File();
+        _first = [file];
+        bool refused = true;
+        _links = (ids, intent) => Task.FromResult(refused ? new LibraryLinksSnapshot(OpStatus.Forbidden, []) : LibraryData.Links(ids, intent));
+        DomRenderer page = await this.OpenAsync([Right]).ConfigureAwait(true);
+        _ = this.LibraryScript.Show(file.ObjectId);
+        await page.Dispatcher.InvokeAsync(() => this.Time.Advance(TimeSpan.FromSeconds(1))).ConfigureAwait(true);
+        Assert.Null(this.LibraryScript.Watched);
+
+        refused = false;
+        await page.ClickAsync(await page.FindAsync(static n => n.Tag == "button" && n.Text.Trim() == "State_Retry").ConfigureAwait(true)
+            ?? throw new InvalidOperationException()).ConfigureAwait(true);
+
+        Assert.Equal("files-page", this.LibraryScript.Watched);
+        _ = this.LibraryScript.Show(file.ObjectId);
+        this.Time.Advance(TimeSpan.FromSeconds(1));
+        _ = Assert.Single(this.LibraryScript.Loads);
+    }
+
+    [Fact]
     public async Task LosingTheRight_TheShellLeavesThePage_SoARightThatComesBackStartsANewOne()
     {
         await this.SignInAsync([Right, AdminPermissions.MemberRead], "files").ConfigureAwait(true);

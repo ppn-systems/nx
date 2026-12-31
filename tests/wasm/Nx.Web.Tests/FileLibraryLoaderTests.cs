@@ -158,6 +158,23 @@ public sealed class FileLibraryLoaderTests : IDisposable
     }
 
     [Fact]
+    public async Task APressAfterFailures_AsksForTheCardsThatFailedAgain()
+    {
+        _script.Answer = static _ => (LibraryPicture.Failed, 0);
+        await this.WatchAsync().ConfigureAwait(true);
+        _ = _script.Show(_files[0], _files[1], _files[2]);
+        this.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(_loader.IsStoreFailing);
+
+        _script.Answer = static _ => (LibraryPicture.Drawn, 1000);
+        _loader.Continue();
+        this.Advance(LibraryTileLoader.Gap);
+
+        Assert.Equal([3, 3], _packets);
+        Assert.Equal(6, _script.Loads.Count);
+    }
+
+    [Fact]
     public async Task AStorageThatKeepsFailing_IsLeftAlone_UntilAPress()
     {
         _script.Answer = static _ => (LibraryPicture.Failed, 0);

@@ -85,6 +85,9 @@
 @code {
     private FileLibraryScreen? _screen;
 
+    // The right was lost: nothing watches the cards until it is back.
+    private bool _lost;
+
     protected override async Task OnInitializedAsync()
     {
         if (!Session.Can(AdminPermissions.FileLibraryRead))
@@ -109,19 +112,33 @@
         await base.OnAfterRenderAsync(firstRender);
         if (firstRender && _screen is { } screen)
         {
-            await Loader.WatchAsync("files-page", screen.LoadsByItself, () => _ = InvokeAsync(() => screen.LoadMoreAsync(false)));
+            await WatchAsync(screen);
         }
     }
 
     protected override async Task ReloadAsync()
     {
-        if (_screen is { } screen)
+        if (_screen is { CanRead: true } screen)
         {
-            Loader.Refresh();
+            // A refusal and a lost right both ended the watch.
+            bool again = _lost || screen.IsRefused;
+            _lost = false;
             _ = screen.LoadFiguresAsync();
-            await screen.ShowAsync(screen.Filter);
+            Task loading = screen.ShowAsync(screen.Filter);
+            if (again)
+            {
+                await WatchAsync(screen);
+            }
+
+            await loading;
+
+            // After the list: what had stopped tries again, for the files that are listed now.
+            Loader.Refresh();
         }
     }
+
+    private Task WatchAsync(FileLibraryScreen screen)
+        => Loader.WatchAsync("files-page", screen.LoadsByItself, () => _ = InvokeAsync(() => screen.LoadMoreAsync(false)));
 
     // A reload would close the file that is open.
     protected override bool CanReload => _screen?.Selected is null;
@@ -148,15 +165,22 @@
 
     private void OnAccessChanged()
     {
-        if (!Session.Can(AdminPermissions.FileLibraryRead))
+        bool can = Session.Can(AdminPermissions.FileLibraryRead);
+        _ = InvokeAsync(async () =>
         {
-            _ = InvokeAsync(() =>
+            if (!can)
             {
+                _lost = true;
                 _screen?.Forget();
                 Loader.Leave();
-                StateHasChanged();
-            });
-        }
+            }
+            else if (_lost)
+            {
+                await ReloadAsync();
+            }
+
+            StateHasChanged();
+        });
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -166,10 +190,10 @@
         {
             _ = InvokeAsync(async () =>
             {
-                Loader.Refresh();
                 Task loading = screen.ShowAsync(LibraryFilter.FromAddress(relative));
                 StateHasChanged();
                 await loading;
+                Loader.Refresh();
                 StateHasChanged();
             });
         }

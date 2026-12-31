@@ -156,6 +156,12 @@ public sealed class LibraryTileLoader : IDisposable
         _storeFailures = 0;
         this.IsStoreFailing = false;
         this.IsLimitReached = false;
+        foreach (Item item in _items.Values.Where(static i => i.Step == Step.Done && !i.IsDrawn))
+        {
+            item.Step = Step.Waiting;
+            item.RetryAt = null;
+        }
+
         this.Changed?.Invoke();
         this.Pump();
     }
@@ -333,6 +339,7 @@ public sealed class LibraryTileLoader : IDisposable
             return;
         }
 
+        item.IsDrawn = drawn;
         item.Step = drawn ? Step.Done : Step.Waiting;
         if (!drawn)
         {
@@ -496,6 +503,7 @@ public sealed class LibraryTileLoader : IDisposable
         switch (result)
         {
             case LibraryPicture.Drawn:
+                item.IsDrawn = true;
                 _storeFailures = 0;
                 break;
             case LibraryPicture.Unreadable:
@@ -540,5 +548,7 @@ public sealed class LibraryTileLoader : IDisposable
         public DateTimeOffset? RetryAt { get; set; }
 
         public Step Step { get; set; } = Step.New;
+
+        public bool IsDrawn { get; set; }
     }
 }
