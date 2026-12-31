@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -136,7 +137,9 @@ internal sealed class MessageForwarder : IDisposable
     /// missing, and a file does not go along from a customer conversation.
     /// </summary>
     internal static bool IsOffered(ChatMessageItem message, bool sharingBlocked, bool isPlaceholder)
-        => !sharingBlocked && message.Poll is null && message.ChannelPoll is null && !isPlaceholder;
+        => !sharingBlocked && message.Poll is null && message.ChannelPoll is null && !isPlaceholder
+            // Nothing is left to send of a message that was only the file an administrator removed.
+            && (message.RemovedFile == RemovedFileKind.None || !string.IsNullOrWhiteSpace(message.Body));
 
     private bool IsPlaceholder(ChatMessageItem message)
         => MessageBodyDisplay.IsPlaceholder(message.Body, _cache.FindRoom(message.RoomId)?.ExternalChannel);

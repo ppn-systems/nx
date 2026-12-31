@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -192,7 +193,8 @@ public sealed partial class InMemoryChatStore
             record.ExpiresAt,
             record.AttachmentObjectId is not null,
             record.Body,
-            _polls.ContainsKey((record.OrganizationId, record.Id)));
+            _polls.ContainsKey((record.OrganizationId, record.Id)),
+            record.RemovedFile != RemovedFileKind.None);
 
     private bool TryFindForMutation(
         OrganizationId organizationId,

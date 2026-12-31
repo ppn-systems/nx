@@ -35,4 +35,5 @@ public sealed record ChatMessageSnapshot(
     long ExpiresAtUnixMs = 0,
     bool SenderErased = false,
     IReadOnlyList<ChatReactionSnapshot>? Reactions = null,
-    ChatPollSnapshot? Poll = null);
+    ChatPollSnapshot? Poll = null,
+    RemovedFileKind RemovedFile = RemovedFileKind.None);

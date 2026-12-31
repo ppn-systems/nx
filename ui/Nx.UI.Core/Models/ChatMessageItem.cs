@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Messages;
 
 namespace Nx.UI.Core.Models;
 
@@ -90,6 +91,17 @@ public sealed record ChatMessageItem
 
     /// <summary>Optional image or file attachment preview.</summary>
     public ChatAttachmentPreview? Attachment { get; init; }
+
+    /// <summary>
+    /// What an administrator removed from the message. The row then carries no <see cref="Attachment"/>, and no body
+    /// that was only generated from the file name.
+    /// </summary>
+    public RemovedFileKind RemovedFile { get; init; }
+
+    /// <summary>
+    /// The stored object of the removed file, or <see cref="Guid.Empty"/>. It only says which copy on the device to drop.
+    /// </summary>
+    public Guid RemovedFileObjectId { get; init; }
 
     /// <summary>Whether the current user is mentioned directly or via <c>@all</c>.</summary>
     public bool MentionsMe { get; init; }

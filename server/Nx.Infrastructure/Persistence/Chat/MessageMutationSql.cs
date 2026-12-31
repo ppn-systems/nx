@@ -38,7 +38,8 @@ internal static class MessageMutationSql
 {
     internal const string LockMessageForMutation = """
         SELECT seq, sender_id, kind, body, recalled_at, expires_at, created_at, attachment_object_id,
-               EXISTS (SELECT 1 FROM poll p WHERE p.organization_id = message.organization_id AND p.message_id = message.id)
+               EXISTS (SELECT 1 FROM poll p WHERE p.organization_id = message.organization_id AND p.message_id = message.id),
+               attachment_removed_at IS NOT NULL
         FROM message
         WHERE organization_id = $1 AND room_id = $2 AND id = $3
         FOR UPDATE;

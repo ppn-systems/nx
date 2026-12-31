@@ -17,12 +17,24 @@ namespace Nx.Shell.Services.Session;
 /// The local store as the session's collaborators see it. While customer conversations are withheld it gives none back
 /// and takes none in, so that an answer that was under way cannot put one back.
 /// </summary>
-internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time, bool isClosedAtStart = false) : ILocalWorkspaceStore
+internal sealed class CustomerStoreGate : ILocalWorkspaceStore
 {
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private volatile ILocalWorkspaceStore _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
+    private volatile ILocalWorkspaceStore _inner;
     private readonly ConcurrentDictionary<Guid, bool> _rooms = new();
     private volatile bool _withheld;
+    private readonly bool _isClosedAtStart;
+
+    public CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time, bool isClosedAtStart = false)
+    {
+        _isClosedAtStart = isClosedAtStart;
+        _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
+        _inner.FilesReleased += this.Forward;
+    }
+
+    public event Action<ReleasedFiles>? FilesReleased;
+
+    private void Forward(ReleasedFiles files) => this.FilesReleased?.Invoke(files);
 
     public bool IsWithheld => _withheld;
 
@@ -37,6 +49,8 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     /// </summary>
     public void Open(ILocalWorkspaceStore store)
     {
+        _inner.FilesReleased -= this.Forward;
+        store.FilesReleased += this.Forward;
         _inner = store;
         _ = _opened.TrySetResult();
     }
@@ -157,7 +171,7 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     // Asked once per session and kept: an empty answer from before the store is open would lose the stored names.
     public async Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default)
     {
-        if (isClosedAtStart)
+        if (_isClosedAtStart)
         {
             await _opened.Task.WaitAsync(ct).ConfigureAwait(false);
         }

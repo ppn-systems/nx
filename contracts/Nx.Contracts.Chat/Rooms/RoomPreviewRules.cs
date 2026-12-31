@@ -4,6 +4,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using Nx.Contracts.Chat.Messages;
 
 namespace Nx.Contracts.Chat.Rooms;
 
@@ -46,6 +47,30 @@ public static class RoomPreviewRules
             length += next;
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="body"/> is text that was made from the name of the attached file and not written by a
+    /// member: the name itself, or words that end in the name in brackets.
+    /// </summary>
+    /// <param name="body">The message body.</param>
+    /// <param name="fileName">Original file name.</param>
+    public static bool IsGeneratedAttachmentText(string? body, string? fileName)
+    {
+        if (string.IsNullOrEmpty(body) || string.IsNullOrEmpty(fileName))
+        {
+            return false;
+        }
+
+        string trimmed = body.Trim();
+        return string.Equals(trimmed, fileName, StringComparison.OrdinalIgnoreCase)
+            || trimmed.EndsWith("(" + fileName + ")", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>What the removal of a file of this content type takes away.</summary>
+    /// <param name="contentType">MIME content type.</param>
+    /// <returns>Never <see cref="RemovedFileKind.None"/>.</returns>
+    public static RemovedFileKind KindOfRemoved(string? contentType)
+        => contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true ? RemovedFileKind.Picture : RemovedFileKind.File;
 
     /// <summary>The kind of an attachment, from its content type and file name.</summary>
     /// <param name="contentType">MIME content type.</param>

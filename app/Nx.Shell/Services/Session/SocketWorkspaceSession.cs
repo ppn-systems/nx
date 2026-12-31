@@ -85,6 +85,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _openLocalData = openLocalData;
         _store = new CustomerStoreGate(localStore, account.ScopeKey, _time, openLocalData is not null);
         _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
+        _store.FilesReleased += _objectTransfer.Release;
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts, _store, this);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
