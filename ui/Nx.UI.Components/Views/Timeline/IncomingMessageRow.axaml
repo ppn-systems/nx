@@ -130,38 +130,35 @@
                         </controls:LazyPart>
 
                         <!-- Metadata Row -->
-                        <StackPanel Classes="msg-meta"
-                                    Classes.att-only="{Binding IsAttachmentOnlyBubble}"
-                                    Orientation="Horizontal"
-                                    Spacing="5"
-                                    IsVisible="{Binding ShowTimestamp}">
-                            <controls:LazyPart IsShown="{Binding IsPinned}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
-                                              Width="10"
-                                              Height="10"
-                                              Foreground="{DynamicResource Nx.Link}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <controls:LazyPart IsShown="{Binding IsStarred}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Star}"
-                                              Width="10"
-                                              Height="10"
-                                              Foreground="{DynamicResource Nx.Warning}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <controls:LazyPart IsShown="{Binding IsEdited}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <TextBlock Text="{Binding EditedText}"
-                                               FontSize="10.5"
-                                               Foreground="{DynamicResource Nx.TextMuted}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <TextBlock Text="{Binding TimestampText}"
-                                       FontSize="10.5"
-                                       Foreground="{DynamicResource Nx.TextMuted}" />
-                        </StackPanel>
+                        <Border Classes="msg-meta-box"
+                                Classes.picture="{Binding ShowsPhotoAlone}"
+                                IsVisible="{Binding ShowTimestamp}">
+                            <StackPanel Classes="msg-meta"
+                                        Classes.att-only="{Binding IsAttachmentOnlyBubble}"
+                                        Orientation="Horizontal"
+                                        Spacing="5">
+                                <controls:LazyPart IsShown="{Binding IsPinned}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
+                                                  Width="10"
+                                                  Height="10" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
+                                <controls:LazyPart IsShown="{Binding IsStarred}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
+                                                  Width="10"
+                                                  Height="10" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
+                                <controls:LazyPart IsShown="{Binding IsEdited}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <TextBlock Text="{Binding EditedText}" Classes="meta-small" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
+                                <TextBlock Text="{Binding TimestampText}" Classes="meta-small" />
+                            </StackPanel>
+                        </Border>
                     </parts:BubblePanel>
                 </Border>
 

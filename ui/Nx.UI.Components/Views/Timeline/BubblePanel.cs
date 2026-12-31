@@ -19,10 +19,31 @@ public sealed class BubblePanel : Panel
     /// <summary>The least room between the last word and the time.</summary>
     private const double MetaGap = 12;
 
+    /// <summary>Set on the line with the time: it lies on the picture before it and takes no height of its own.</summary>
+    public static readonly AttachedProperty<bool> OnPictureProperty =
+        AvaloniaProperty.RegisterAttached<BubblePanel, Control, bool>("OnPicture");
+
+    /// <summary>The distance of a line on a picture from the picture's right and lower edges.</summary>
+    private const double PictureInset = 6;
+
     private bool _metaBesideText;
 
     // Another text can end elsewhere and still measure the same, and then nothing would ask this panel to measure again.
-    static BubblePanel() => AffectsParentMeasure<BubblePanel>(RichMessageTextControl.SpansProperty);
+    static BubblePanel() => AffectsParentMeasure<BubblePanel>(RichMessageTextControl.SpansProperty, OnPictureProperty);
+
+    /// <summary>Gets <see cref="OnPictureProperty"/>.</summary>
+    public static bool GetOnPicture(Control element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.GetValue(OnPictureProperty);
+    }
+
+    /// <summary>Sets <see cref="OnPictureProperty"/>.</summary>
+    public static void SetOnPicture(Control element, bool value)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        _ = element.SetValue(OnPictureProperty, value);
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
@@ -50,6 +71,11 @@ public sealed class BubblePanel : Panel
                 }
             }
 
+            if (i == this.Children.Count - 1 && last is not null && GetOnPicture(child))
+            {
+                break;
+            }
+
             width = Math.Max(width, child.DesiredSize.Width);
             height += child.DesiredSize.Height + (last is null ? 0 : Spacing);
             last = child;
@@ -63,6 +89,7 @@ public sealed class BubblePanel : Panel
     {
         double top = 0;
         bool first = true;
+        double lastWidth = 0;
         for (int i = 0; i < this.Children.Count; i++)
         {
             Control child = this.Children[i];
@@ -78,7 +105,15 @@ public sealed class BubblePanel : Panel
                 continue;
             }
 
+            if (!first && i == this.Children.Count - 1 && GetOnPicture(child))
+            {
+                child.Arrange(new Rect(
+                    Math.Max(0, lastWidth - desired.Width - PictureInset), top - desired.Height - PictureInset, desired.Width, desired.Height));
+                continue;
+            }
+
             top += first ? 0 : Spacing;
+            lastWidth = desired.Width;
             child.Arrange(new Rect(0, top, finalSize.Width, desired.Height));
             top += desired.Height;
             first = false;

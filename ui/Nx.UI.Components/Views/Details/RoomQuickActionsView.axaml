@@ -11,35 +11,53 @@
             <!-- Search in Chat -->
             <Button x:Name="QuickActionSearchButton"
                     Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                    AutomationProperties.Name="{Binding L.QuickActionSearchMessagesLabel}"
                     IsVisible="{Binding !Room.IsOverseeReadOnly}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
-                    <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionSearchShortLabel" />
+                                    <Binding Path="L.QuickActionSearchMessagesLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                 </StackPanel>
             </Button>
 
             <!-- View Profile (1-1 DM only) -->
             <Button Command="{Binding HeaderEditOrProfileCommand}"
+                    AutomationProperties.Name="{Binding L.QuickActionViewProfileLabel}"
                     IsVisible="{Binding Room.IsDirectRoom}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
-                    <TextBlock Text="{Binding L.QuickActionViewProfileLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionProfileShortLabel" />
+                                    <Binding Path="L.QuickActionViewProfileLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                 </StackPanel>
             </Button>
 
@@ -49,7 +67,7 @@
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
@@ -59,15 +77,31 @@
                     </MultiBinding>
                 </AutomationProperties.Name>
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <Grid>
                             <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !Room.IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding Room.IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.Accent}" />
                         </Grid>
                     </Border>
                     <Grid>
-                        <TextBlock Text="{Binding L.QuickActionMuteLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.IsActiveRoomMuted}" Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionMuteShortLabel" />
+                                    <Binding Path="L.QuickActionMuteLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.IsActiveRoomMuted}" Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.Accent}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionUnmuteShortLabel" />
+                                    <Binding Path="L.QuickActionUnmuteLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Grid>
                 </StackPanel>
             </Button>
@@ -78,7 +112,7 @@
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
@@ -88,71 +122,113 @@
                     </MultiBinding>
                 </AutomationProperties.Name>
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <Grid>
-                        <TextBlock Text="{Binding L.QuickActionPinLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBlock Text="{Binding L.QuickActionUnpinLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.RoomActions.IsPinned}" Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionPinShortLabel" />
+                                    <Binding Path="L.QuickActionPinLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                        <TextBlock AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.RoomActions.IsPinned}" Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.Accent}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionUnpinShortLabel" />
+                                    <Binding Path="L.QuickActionUnpinLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Grid>
                 </StackPanel>
             </Button>
 
             <!-- Add members (Group only) -->
             <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                    AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                     IsVisible="{Binding Room.IsGroupOrChannel}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
-                    <TextBlock Text="{Binding L.QuickActionAddMembersLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionAddShortLabel" />
+                                    <Binding Path="L.QuickActionAddMembersLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                 </StackPanel>
             </Button>
 
             <!-- Manage group (Group Owner/Admin only) -->
             <Button Command="{Binding Room.DetailsDrawer.OpenManageGroupCommand}"
+                    AutomationProperties.Name="{Binding L.QuickActionManageGroupLabel}"
                     IsVisible="{Binding Room.CanManageActiveRoom}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
-                    <TextBlock Text="{Binding L.QuickActionManageGroupLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionManageShortLabel" />
+                                    <Binding Path="L.QuickActionManageGroupLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                 </StackPanel>
             </Button>
 
             <!-- Create group (1-1 DM only) -->
             <Button Command="{Binding CreateGroupWithPeerCommand}"
+                    AutomationProperties.Name="{Binding L.QuickActionCreateGroupLabel}"
                     IsVisible="{Binding Room.IsDirectRoom}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     VerticalAlignment="Top"
-                    Padding="2,6"
+                    Classes="quick"
                     Background="Transparent">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                    <Border Classes="quick-circle" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
-                    <TextBlock Text="{Binding L.QuickActionCreateGroupLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Classes="quick-label" TextAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" >
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="Navigation.IsCompactLayout" />
+                                    <Binding Path="L.QuickActionCreateGroupShortLabel" />
+                                    <Binding Path="L.QuickActionCreateGroupLabel" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                 </StackPanel>
             </Button>
         </UniformGrid>
         <TextBlock x:Name="MuteStateText"
                    Text="{Binding Room.ActiveRoomMuteText}"
                    IsVisible="{Binding Room.IsActiveRoomMuted}"
-                   FontSize="11.5"
                    TextAlignment="Center"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextSecondary}" />

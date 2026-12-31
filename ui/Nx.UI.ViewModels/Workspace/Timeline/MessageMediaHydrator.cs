@@ -40,6 +40,9 @@ public sealed class MessageMediaHydrator
         _dispatcher = dispatcher;
     }
 
+    /// <summary>Told on the UI dispatcher, with the room and the message, that a picture could not be downloaded.</summary>
+    public Action<Guid, Guid>? DownloadFailed { get; set; }
+
     /// <summary>Lets the downloads that failed be tried once more: the connection came back.</summary>
     public void ForgetFailures()
     {
@@ -84,6 +87,11 @@ public sealed class MessageMediaHydrator
             if (!cached && !mayDownload)
             {
                 _ = _pending.TryRemove(messageId, out _);
+                if (_failedObjects.ContainsKey(objectId))
+                {
+                    this.DownloadFailed?.Invoke(roomId, messageId);
+                }
+
                 continue;
             }
 
@@ -139,6 +147,7 @@ public sealed class MessageMediaHydrator
                 {
                     // Only a failed download is remembered. A disk-only miss is not: a later download shows the image.
                     this.RememberFailure(objectId, connection);
+                    this.TellFailure(roomId, messageId);
                 }
             }
             finally
@@ -156,6 +165,7 @@ public sealed class MessageMediaHydrator
             if (!fromDisk || allowNetworkDownload)
             {
                 this.RememberFailure(objectId, connection);
+                this.TellFailure(roomId, messageId);
             }
         }
         finally
@@ -166,6 +176,8 @@ public sealed class MessageMediaHydrator
             }
         }
     }
+
+    private void TellFailure(Guid roomId, Guid messageId) => _dispatcher.Post(() => this.DownloadFailed?.Invoke(roomId, messageId));
 
     private void RememberFailure(Guid objectId, int connection)
     {

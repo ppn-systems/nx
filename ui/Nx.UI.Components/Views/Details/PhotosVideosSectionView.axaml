@@ -46,9 +46,9 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <Button Command="{Binding Room.DetailsDrawer.OpenPhotosVideosCommand}"
+                            Classes="media-all"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Padding="0,7"
                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />

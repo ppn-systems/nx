@@ -1510,9 +1510,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized mobile composer tool grid label for Text Formatting.</summary>
     public string MobileToolFormat => this.Get(nameof(this.MobileToolFormat));
 
-    /// <summary>Localized mobile room details header title.</summary>
-    public string MobileDetailsInfoHeader => this.Get(nameof(this.MobileDetailsInfoHeader));
-
     /// <summary>Localized quick action label for viewing a peer profile.</summary>
     public string QuickActionViewProfileLabel => this.Get(nameof(this.QuickActionViewProfileLabel));
 
@@ -2631,4 +2628,34 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>PipelineConfirmArchive</c>.</summary>
     public string PipelineConfirmArchive => this.Get(nameof(this.PipelineConfirmArchive));
+
+    /// <summary>Localized text for <c>QuickActionSearchShortLabel</c>.</summary>
+    public string QuickActionSearchShortLabel => this.Get(nameof(this.QuickActionSearchShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionProfileShortLabel</c>.</summary>
+    public string QuickActionProfileShortLabel => this.Get(nameof(this.QuickActionProfileShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionMuteShortLabel</c>.</summary>
+    public string QuickActionMuteShortLabel => this.Get(nameof(this.QuickActionMuteShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionUnmuteShortLabel</c>.</summary>
+    public string QuickActionUnmuteShortLabel => this.Get(nameof(this.QuickActionUnmuteShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionPinShortLabel</c>.</summary>
+    public string QuickActionPinShortLabel => this.Get(nameof(this.QuickActionPinShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionUnpinShortLabel</c>.</summary>
+    public string QuickActionUnpinShortLabel => this.Get(nameof(this.QuickActionUnpinShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionAddShortLabel</c>.</summary>
+    public string QuickActionAddShortLabel => this.Get(nameof(this.QuickActionAddShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionManageShortLabel</c>.</summary>
+    public string QuickActionManageShortLabel => this.Get(nameof(this.QuickActionManageShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionCreateGroupShortLabel</c>.</summary>
+    public string QuickActionCreateGroupShortLabel => this.Get(nameof(this.QuickActionCreateGroupShortLabel));
+
+    /// <summary>Localized text for <c>AssigneeRemoveConfirmButton</c>.</summary>
+    public string AssigneeRemoveConfirmButton => this.Get(nameof(this.AssigneeRemoveConfirmButton));
 }

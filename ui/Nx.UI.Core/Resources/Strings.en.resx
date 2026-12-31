@@ -1863,9 +1863,6 @@
   <data name="MobileToolFormat" xml:space="preserve">
     <value>Format</value>
   </data>
-  <data name="MobileDetailsInfoHeader" xml:space="preserve">
-    <value>Info</value>
-  </data>
   <data name="QuickActionViewProfileLabel" xml:space="preserve">
     <value>View profile</value>
   </data>
@@ -4001,5 +3998,41 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>"{0}" still holds customers. Where should they go?</value>
+  </data>
+  <data name="QuickActionSearchShortLabel" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="QuickActionProfileShortLabel" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="QuickActionMuteShortLabel" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="QuickActionUnmuteShortLabel" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="QuickActionPinShortLabel" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="QuickActionUnpinShortLabel" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="QuickActionAddShortLabel" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="QuickActionManageShortLabel" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="QuickActionCreateGroupShortLabel" xml:space="preserve">
+    <value>New group</value>
+  </data>
+  <data name="MembersRowFormat" xml:space="preserve">
+    <value>Members ({0})</value>
+  </data>
+  <data name="AssigneeRemoveQuestionFormat" xml:space="preserve">
+    <value>Remove {0} from this conversation?</value>
+  </data>
+  <data name="AssigneeRemoveConfirmButton" xml:space="preserve">
+    <value>Remove</value>
   </data>
 </root>

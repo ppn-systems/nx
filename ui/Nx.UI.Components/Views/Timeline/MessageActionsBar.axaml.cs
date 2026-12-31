@@ -2,10 +2,13 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views.Timeline;
@@ -37,13 +40,22 @@ public sealed partial class MessageActionsBar : StackPanel
 
     /// <summary>
     /// Opens the menu at <paramref name="anchor"/> with what the hover buttons offer a pointer, with targets large
-    /// enough for a finger when <paramref name="byFinger"/> is set; false when the message has no actions.
+    /// enough for a finger when <paramref name="byFinger"/> is set; in a narrow layout the sheet opens instead. False
+    /// when the message has no actions.
     /// </summary>
     public bool ShowBubbleMenu(Control anchor, bool byFinger)
     {
-        if (this.DataContext is not MessageEntryViewModel { HasMessageActions: true })
+        if (this.DataContext is not MessageEntryViewModel { HasMessageActions: true } row)
         {
             return false;
+        }
+
+        // A narrow layout has a sheet, which the workspace hosts over everything, in place of a menu beside the bubble.
+        if (anchor.GetVisualAncestors().OfType<Control>().Select(static c => c.DataContext).OfType<WorkspaceViewModel>().FirstOrDefault()
+            is { Navigation.IsCompactLayout: true } workspace)
+        {
+            workspace.MessageTimeline.ActionSheet.Open(row);
+            return true;
         }
 
         FlyoutBase menu = MoreButton.Flyout!;

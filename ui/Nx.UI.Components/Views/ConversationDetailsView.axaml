@@ -5,7 +5,176 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
+             Classes.touch="{Binding Navigation.IsCompactLayout}"
              Background="{DynamicResource Nx.SidebarBg}">
+    <!-- The base values of what a narrow layout changes, then those changes: a finger needs rows of 48 and 16 px text. -->
+    <UserControl.Styles>
+        <Style Selector="Button.detail-row TextBlock">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.detail-row TextBlock.detail-value">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.detail-row">
+            <Setter Property="Padding" Value="8,7" />
+        </Style>
+        <Style Selector="Button.detail-row.tall">
+            <Setter Property="Padding" Value="8,8" />
+        </Style>
+        <Style Selector="Button.link-jump">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+        </Style>
+        <Style Selector="Button.notify-row">
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+        <Style Selector="TextBlock.detail-label">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.media-all">
+            <Setter Property="Padding" Value="0,7" />
+        </Style>
+        <Style Selector="TextBlock.media-meta">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Border#IdentityCard">
+            <Setter Property="Padding" Value="14,14,14,12" />
+        </Style>
+        <Style Selector="Button.quick">
+            <Setter Property="Padding" Value="2,6" />
+        </Style>
+        <Style Selector="Border.quick-circle">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style Selector="TextBlock.quick-label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock#MuteStateText">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector="TextBlock.merge-label">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.merge-meta">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Button.assign-action">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.assign-action TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector="TextBlock.assignee-name">
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="TextBlock.assign-error">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+
+        <Style Selector=":is(UserControl).touch Button#DetailsHeaderBackButton">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button#DetailsHeaderEditButton">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch :is(controls|SectionHeaderButton)">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="4,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row TextBlock.detail-value">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.notify-row">
+            <Setter Property="Padding" Value="14,4" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line">
+            <Setter Property="MinHeight" Value="48" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line CheckBox">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line ToggleSwitch">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.detail-label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.link-jump">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.media-all">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.media-meta">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Border#IdentityCard">
+            <Setter Property="Padding" Value="8,14,8,12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.quick">
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="MinWidth" Value="48" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Border.quick-circle">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.quick-label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock#MuteStateText">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.merge-button">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.merge-label">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.merge-meta">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.assign-action">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.assign-action TextBlock">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.assignee-name">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.assign-error">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Styles>
     <Grid RowDefinitions="58,*">
         <!-- Dynamic Details Header Bar with Optional Back Button -->
         <Border Grid.Row="0"
@@ -36,12 +205,19 @@
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <controls:RoomInfoButton Grid.Column="2"
-                                         IsVisible="{Binding Navigation.IsCompactLayout}"
+                                         x:Name="DetailsHeaderEditButton"
                                          Width="34"
                                          Height="34"
                                          Padding="0"
                                          CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                          Background="Transparent">
+                    <controls:RoomInfoButton.IsVisible>
+                        <!-- The narrow layout's one pencil: the card under the header has none there. -->
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Navigation.IsCompactLayout" />
+                            <Binding Path="Room.CanEditActiveRoomInfo" />
+                        </MultiBinding>
+                    </controls:RoomInfoButton.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                               Width="16"
                               Height="16"

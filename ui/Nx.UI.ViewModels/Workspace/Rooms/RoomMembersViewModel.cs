@@ -77,9 +77,19 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     [ObservableProperty]
     public partial string CountText { get; set; } = string.Empty;
 
+    /// <summary>The one row of the narrow layout: what it opens and how many are in it.</summary>
+    [ObservableProperty]
+    public partial string RowText { get; set; } = string.Empty;
+
     /// <summary>Sets the count label from the room's member count and the loaded member list size.</summary>
     public void ShowCount(int roomMemberCount, int loadedMemberCount)
-        => this.CountText = _loc.FormatMemberCount(Math.Max(roomMemberCount, loadedMemberCount));
+        => this.ShowTotal(Math.Max(roomMemberCount, loadedMemberCount));
+
+    private void ShowTotal(int count)
+    {
+        this.CountText = _loc.FormatMemberCount(count);
+        this.RowText = _loc.Format("MembersRowFormat", count);
+    }
 
     /// <summary>
     /// Draws the rows on screen again, after a name or a preference changed. An empty list clears them. Nothing is drawn
@@ -169,7 +179,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             return false;
         }
 
-        this.CountText = _loc.FormatMemberCount(members.Count);
+        this.ShowTotal(members.Count);
         this.Counted?.Invoke(roomId, members.Count);
         return true;
     }

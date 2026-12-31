@@ -130,6 +130,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
+        this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
@@ -486,7 +487,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         // Every change of the rows passes here, so the shared media panel follows them all.
         this.SharedMedia.Follow(room.RoomId);
 
-        _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
+        _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher) { DownloadFailed = this.OnPictureDownloadFailed };
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady, _letGo);
         this.RowsBuilt?.Invoke();
         this.ScheduleTrim();
@@ -529,6 +530,22 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             Coverage = _cache.FindCoverage(room.RoomId),
             LoadGap = gap => _ = this.History.LoadGapAsync(gap, forward: true),
         };
+    }
+
+    private void OnPictureDownloadFailed(Guid roomId, Guid messageId)
+    {
+        if (_disposed || _entriesRoomId != roomId)
+        {
+            return;
+        }
+
+        foreach (MessageEntryViewModel row in this.TimelineEntries.OfType<MessageEntryViewModel>())
+        {
+            if (row.MessageId == messageId && row is { Card: { } card, AttachmentImageBytes: null })
+            {
+                card.IsPictureFailed = true;
+            }
+        }
     }
 
     private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
@@ -945,6 +962,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Message Details modal.</summary>
     public MessageDetailsModalViewModel MessageDetails { get; }
+
+    /// <summary>The sheet of actions on one message of a narrow layout.</summary>
+    public MessageActionSheetViewModel ActionSheet { get; }
 
     /// <summary>In-chat search of the details drawer.</summary>
     public RoomInChatSearchViewModel InChatSearch { get; }
