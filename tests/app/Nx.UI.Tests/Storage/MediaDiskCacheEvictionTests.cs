@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Tests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Storage;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
