@@ -6,6 +6,9 @@
 Usage: python3 -I scripts/test-in-parts.py [--without-integration] [--results <folder>] <project.csproj> ...
        python3 -I scripts/test-in-parts.py --weigh <.trx file, --results folder or job log> ...
 
+With NX_SELECTED_TESTS set, "all", "none" or project files (scripts/ci-select.py), only those of the given projects run,
+each of them whole.
+
 At most as many test processes run at once as the machine has cores, the longest first (on Windows the projects of
 WHOLE_ON_WINDOWS run whole). A project of PARTS runs in
 several processes: its classes are read from the built assembly and dealt by the seconds in test-seconds.json, the
@@ -417,6 +420,16 @@ def main(arguments):
             projects.append(argument)
     if not projects or len(set(projects)) != len(projects):
         sys.exit(usage)
+    # Taken out of the environment: the tests run this script themselves.
+    selected = os.environ.pop("NX_SELECTED_TESTS", "all")
+    if selected != "all":
+        names = [] if selected == "none" else selected.split()
+        if not selected.strip() or not all(os.path.isfile(name) for name in names):
+            sys.exit(f"::error::NX_SELECTED_TESTS is not all, none or project files: '{selected}'")
+        print(f"Not selected for this change: {' '.join(p for p in projects if p not in names) or 'nothing'}", flush=True)
+        projects = [project for project in projects if project in names]
+        if not projects:
+            return 0
     return run(projects, without_integration, results)
 
 

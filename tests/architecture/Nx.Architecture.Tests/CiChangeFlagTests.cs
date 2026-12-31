@@ -6,10 +6,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -22,7 +22,6 @@ public sealed partial class CiChangeFlagTests
 {
     private const string Bake = "tests/deploy/satellite-smoke.hcl";
     private static readonly string[] s_publishedFolders = ["server", "satellites"];
-    private static readonly string[] s_sides = ["client", "server"];
     private static readonly string[] s_linkingItems = ["Compile", "Content", "None", "EmbeddedResource", "AvaloniaResource"];
 
     /// <summary>A change that can break a publish runs the image build of what it can break.</summary>
@@ -135,7 +134,7 @@ public sealed partial class CiChangeFlagTests
     [InlineData("wasm/Nx.Web/deploy/render-legal-pages.sh", true, false, true)]
     [InlineData("tests/wasm/Nx.Web.Tests/A.cs", true, false, false)]
     [InlineData("tests/architecture/Nx.Architecture.Tests/A.cs", true, false, false)]
-    [InlineData("tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj", true, true, true)]
+    [InlineData("tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj", true, false, false)]
     [InlineData("contracts/Nx.Contracts.Common/A.cs", true, true, true)]
     [InlineData("server/Nx.Domain/A.cs", true, true, true)]
     [InlineData("socket/Nx.Socket/A.cs", true, true, true)]
@@ -146,11 +145,11 @@ public sealed partial class CiChangeFlagTests
     [InlineData("ui/Nx.UI.Core/.editorconfig", true, true, true)]
     [InlineData("server/Directory.Build.props", true, true, true)]
     [InlineData(".github/workflows/ci.yml", true, true, true)]
-    [InlineData("scripts/release.sh", true, true, true)]
+    [InlineData("scripts/release.sh", true, false, true)]
     [InlineData("app/Nx.Android/A.cs", true, true, false)]
     [InlineData("brands/nx/android/a.png", true, true, false)]
     [InlineData("tests/socket/Nx.Socket.Tests/StalledServer.cs", true, true, false)]
-    [InlineData("tests/contracts/Nx.Contracts.Tests/c2s-bounds.v1.txt", true, true, true)]
+    [InlineData("tests/contracts/Nx.Contracts.Tests/c2s-bounds.v1.txt", true, true, false)]
     [InlineData("deploy/postgres/runtime-role.sql", true, false, true)]
     [InlineData("deploy/docker/db-backup.Dockerfile", true, false, true)]
     [InlineData("deploy/backup/backup.sh", true, false, true)]
@@ -160,11 +159,12 @@ public sealed partial class CiChangeFlagTests
     [InlineData("docs/assets/logo.png", true, true, false)]
     [InlineData("docs/assets/logo.ico", true, true, false)]
     [InlineData("docs/assets/logo-transparent.png", false, false, false)]
+    [InlineData("docs/deploy/secrets-and-variables.md", true, false, false)]
     [InlineData("docs/a.md", false, false, false)]
-    [InlineData(".github/workflows/deploy.yml", false, false, false)]
+    [InlineData(".github/workflows/deploy.yml", true, false, true)]
     [InlineData(".github/workflows/ios.yml", true, false, false)]
-    [InlineData("scripts/ios.sh", true, false, false)]
-    [InlineData("scripts/ios.test.sh", true, false, false)]
+    [InlineData("scripts/ios.sh", true, false, true)]
+    [InlineData("scripts/ios.test.sh", true, false, true)]
     public async Task APullRequestRunsTheTestsItCanBreak(string path, bool code, bool client, bool server)
     {
         if (OperatingSystem.IsWindows())
@@ -197,7 +197,7 @@ public sealed partial class CiChangeFlagTests
         Dictionary<string, string> flags = await DetectAsync(eventName, "docs/a.md").ConfigureAwait(true);
 
         Assert.All(
-            ["code", "client", "server", "android", "smoke", "satellite_smoke", "android_apk", "installer"],
+            ["code", "client", "server", "android", "smoke", "satellite_smoke", "android_apk", "installer", "windows_client"],
             name => Assert.Equal((name, "true"), (name, flags[name])));
         Assert.Equal(windowsAll, flags["windows_all"]);
         // The emulator job publishes the Android head, so no head is compiled on its own.
@@ -205,72 +205,192 @@ public sealed partial class CiChangeFlagTests
     }
 
     /// <summary>
-    /// Skipping a test that a change can break looks like success. So every folder a test project reaches, through its
-    /// references and the files it links, sets the flags of the jobs that run the project, and a folder of production
-    /// code runs no side's tests that do not reach it.
+    /// A shell test of the satellites job runs for what it reads, and a pull request tests the client on Windows only
+    /// for what Windows alone can break.
     /// </summary>
-    [Fact]
-    public async Task EveryFolderATestProjectReachesRunsItsJobs()
+    [Theory]
+    [InlineData("ui/Nx.UI.Storage/A.cs", true, ",")]
+    [InlineData("app/Nx.Shell/Services/Storage/A.cs", true, ",")]
+    [InlineData("app/Nx.Shell/ShellApplication.cs", true, ",")]
+    [InlineData("socket/Nx.Socket/A.cs", true, ",")]
+    [InlineData("installer/Nx.Install/A.cs", true, ",")]
+    [InlineData("tests/app/Nx.UI.Tests/Updates/A.cs", true, ",")]
+    [InlineData("Directory.Build.props", true, ",remote-deploy,resolve-features,release,ios,deploy,")]
+    [InlineData("ui/Nx.UI.Components/A.axaml", false, ",")]
+    [InlineData("installer/msi/Package.wxs", false, ",")]
+    [InlineData("deploy/remote-deploy.sh", false, ",remote-deploy,resolve-features,deploy,")]
+    [InlineData(".github/workflows/deploy.yml", false, ",remote-deploy,")]
+    [InlineData(".github/workflows/deploy-admin.yml", false, ",deploy,")]
+    [InlineData("scripts/release.sh", false, ",release,")]
+    [InlineData("scripts/ios.sh", false, ",ios,")]
+    [InlineData("tests/deploy/run.sh", false, ",deploy,")]
+    [InlineData("docs/deploy/secrets-and-variables.md", false, ",")]
+    public async Task AChangeRunsTheShellAndWindowsTestsItCanBreak(string path, bool windows, string shell)
     {
         if (OperatingSystem.IsWindows())
         {
             return;
         }
 
-        Dictionary<string, HashSet<string>> jobs = JobFlags(RepositoryLayout.ReadText(".github/workflows/ci.yml"));
-        Assert.All(
-            Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "tests"), "*.csproj", SearchOption.AllDirectories)
-                .Where(static path => File.ReadAllText(path).Contains("\"Microsoft.NET.Test.Sdk\"", StringComparison.Ordinal))
-                .Select(RepositoryLayout.Relative),
-            project => Assert.Contains(project, jobs.Keys));
+        Dictionary<string, string> flags = await DetectAsync("pull_request", path).ConfigureAwait(true);
 
-        Assert.Empty(await UncoveredAsync(RepositoryLayout.Root, jobs).ConfigureAwait(true));
+        Assert.Equal((path, windows, shell), (path, flags["windows_client"] == "true", flags["shell"]));
     }
 
-    [Fact]
-    public async Task AReferenceNoRuleCoversIsReported()
+    /// <summary>An error of the selection, here a project file it cannot read, runs everything.</summary>
+    [Theory]
+    [InlineData("server/Nx.Host/Nx.Host.csproj", "<Project><ItemGroup><ProjectReference Include=\"..\\Gone\\Gone.csproj\" /></ItemGroup></Project>")]
+    [InlineData("server/Nx.Host/Nx.Host.csproj", "not a project file")]
+    [InlineData("scripts/ci-select.py", "raise SystemExit(1)")]
+    [InlineData("scripts/ci-select.py", "print('tests=none')")]
+    [InlineData("scripts/ci-select.py", "print('shell=,')")]
+    public async Task ABrokenSelectionRunsEverything(string path, string content)
     {
         if (OperatingSystem.IsWindows())
         {
             return;
         }
 
-        string root = Directory.CreateTempSubdirectory("nx-closure-").FullName;
+        Dictionary<string, string> flags = await DetectAsync("pull_request", path, content).ConfigureAwait(true);
+
+        Assert.Equal(("all", "true", "true", "true", ""), (flags["tests"], flags["client"], flags["server"], flags["windows_client"], flags["analyze"]));
+    }
+
+    /// <summary>
+    /// A change in the folder of a test project selects it, and starts each job that runs it on a pull request, so that
+    /// none is skipped. <c>test-in-parts.py</c> takes whole projects from the selection: none loses a class.
+    /// </summary>
+    [Fact]
+    public async Task ASelectedProjectRunsInAJobThatItsChangeStarts()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
+        Dictionary<string, HashSet<string>> jobs = JobFlags(workflow);
+        foreach (string project in Projects().Where(static p => RepositoryLayout.ReadText(p).Contains("\"Microsoft.NET.Test.Sdk\"", StringComparison.Ordinal)))
+        {
+            Dictionary<string, string> flags = await DetectAsync("pull_request", $"{project[..project.LastIndexOf('/')]}/A.cs").ConfigureAwait(true);
+
+            Assert.Contains(project, flags["tests"].Split(' '));
+            Assert.All(jobs[project], flag => Assert.Equal((project, flag, "true"), (project, flag, flags[flag])));
+        }
+
+        Assert.All(
+            JobStart().Split(workflow).Where(static job => job.Contains("test-in-parts.py", StringComparison.Ordinal) && JobCondition().Match(job).Groups["flag"].Value != "windows_all"),
+            static job => Assert.Contains("\n      NX_SELECTED_TESTS: ${{ needs.changes.outputs.tests }}\n", job, StringComparison.Ordinal));
+    }
+
+    /// <summary>A selection that names nothing CI knows is an error, not a run without tests.</summary>
+    [Theory]
+    [InlineData("tests/b/B.csproj", 0)]
+    [InlineData("", 1)]
+    [InlineData("tests/gone/Gone.csproj", 1)]
+    public async Task TheTestScriptTakesTheSelection(string selected, int code)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string folder = Directory.CreateTempSubdirectory("nx-selected-").FullName;
         try
         {
-            _ = Directory.CreateDirectory(Path.Combine(root, "tests", "x"));
-            _ = Directory.CreateDirectory(Path.Combine(root, "wasm", "W"));
-            await File.WriteAllTextAsync(Path.Combine(root, "wasm", "W", "W.csproj"), "<Project />").ConfigureAwait(true);
-            await File.WriteAllTextAsync(
-                Path.Combine(root, "tests", "x", "X.csproj"),
-                """
-                <Project>
-                  <ItemGroup>
-                    <ProjectReference Include="..\..\wasm\W\W.csproj" />
-                    <ProjectReference Include="..\..\gone\G.csproj" />
-                    <Content Include="..\..\docs\guide.png" />
-                    <None Include="$(Elsewhere)\a.txt" />
-                  </ItemGroup>
-                </Project>
-                """).ConfigureAwait(true);
+            _ = Directory.CreateDirectory(Path.Combine(folder, "tests", "b"));
+            await File.WriteAllTextAsync(Path.Combine(folder, "tests", "b", "B.csproj"), "<Project />").ConfigureAwait(true);
+            ProcessStartInfo start = new("python3", ["-I", Path.Combine(RepositoryLayout.Root, "scripts", "test-in-parts.py"), "tests/a/A.csproj"])
+            {
+                WorkingDirectory = folder,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            start.Environment["NX_SELECTED_TESTS"] = selected;
+            using Process python = Process.Start(start)!;
+            Task<string> output = python.StandardOutput.ReadToEndAsync();
+            _ = await python.StandardError.ReadToEndAsync().ConfigureAwait(true);
+            await python.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(1)).ConfigureAwait(true);
 
-            List<string> problems = await UncoveredAsync(
-                root,
-                new(StringComparer.Ordinal) { ["tests/x/X.csproj"] = ["client"] }).ConfigureAwait(true);
-
-            Assert.Equal(
-                [
-                    "docs/guide.png: client is not set, although tests/x/X.csproj reaches it",
-                    "tests/x/X.csproj: cannot resolve $(Elsewhere)\\a.txt",
-                    "tests/x/X.csproj: cannot resolve ..\\..\\gone\\G.csproj",
-                    "wasm/W/A.cs: client is not set, although tests/x/X.csproj reaches it",
-                ],
-                problems);
+            Assert.Equal((selected, code), (selected, python.ExitCode));
+            Assert.Equal(code == 0, (await output.ConfigureAwait(true)).Contains("Not selected for this change: tests/a/A.csproj", StringComparison.Ordinal));
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>The script reads project files itself, so it has to find what MSBuild evaluates for every project.</summary>
+    [Fact]
+    public async Task TheGraphOfTheSelectionIsTheOneMsBuildEvaluates()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using JsonDocument graph = JsonDocument.Parse(await ScriptAsync([], "--graph").ConfigureAwait(true));
+        string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+        using SemaphoreSlim cores = new(Environment.ProcessorCount);
+        Assert.Equal(Projects().Order(StringComparer.Ordinal), graph.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal));
+        await Task.WhenAll(graph.RootElement.EnumerateObject().Select(async project =>
+        {
+            await cores.WaitAsync().ConfigureAwait(false);
+            string answer;
+            try
+            {
+                answer = await RunAsync(RepositoryLayout.Root, "\"$@\"", new Dictionary<string, string>(), dotnet, "msbuild", project.Name, "-nologo", "-getProperty:ApplicationIcon", "-getItem:ProjectReference," + string.Join(',', s_linkingItems)).ConfigureAwait(false);
+            }
+            finally
+            {
+                _ = cores.Release();
+            }
+
+            using JsonDocument evaluated = JsonDocument.Parse(answer);
+            string folder = project.Name[..(project.Name.LastIndexOf('/') + 1)];
+            ILookup<bool, string> items = evaluated.RootElement.GetProperty("Items").EnumerateObject()
+                .SelectMany(static kind => kind.Value.EnumerateArray().Select(item => (Reference: kind.Name == "ProjectReference", Path: RepositoryLayout.Relative(item.GetProperty("FullPath").GetString()!))))
+                .ToLookup(static item => item.Reference, static item => item.Path);
+            // The one property that is a file of the build.
+            string icon = evaluated.RootElement.GetProperty("Properties").GetProperty("ApplicationIcon").GetString()!.Replace('\\', '/');
+            IEnumerable<string> properties = icon.Length == 0 ? [] : [RepositoryLayout.Relative(Path.GetFullPath(icon, Path.Combine(RepositoryLayout.Root, folder)))];
+            string[] taken = [.. items[false].Concat(properties).Where(path => !path.StartsWith(folder, StringComparison.Ordinal) && !path.StartsWith("artifacts/", StringComparison.Ordinal) && !path.StartsWith("..", StringComparison.Ordinal))];
+            string[] links = [.. project.Value.GetProperty("links").EnumerateArray().Select(static link => link.GetString()!)];
+            static bool Covers(string link, string path) => link.EndsWith('/') ? path.StartsWith(link, StringComparison.Ordinal) : path == link;
+
+            Assert.Equal(
+                items[true].Order(StringComparer.Ordinal),
+                project.Value.GetProperty("references").EnumerateArray().Select(static reference => reference.GetString()!));
+            Assert.All(taken, path => Assert.True(links.Any(link => Covers(link, path)), $"{project.Name}: the script does not see {path}"));
+            // An import is no item, nor is the folder of brands that comes with one.
+            Assert.All(
+                links.Where(static link => !link.EndsWith(".props", StringComparison.Ordinal) && !link.EndsWith(".targets", StringComparison.Ordinal) && !link.StartsWith("brands/", StringComparison.Ordinal)),
+                link => Assert.True(taken.Any(path => Covers(link, path)), $"{project.Name}: MSBuild takes nothing from {link}"));
+        })).ConfigureAwait(true);
+    }
+
+    /// <summary>Every file falls under a rule, a new folder runs everything, and no declared read names what is gone.</summary>
+    [Fact]
+    public async Task EveryFileHasARuleAndEveryDeclaredReadAFile()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string[] files = [.. CommittableFiles.All(), "new-folder/a.txt", "tests/new-folder/A.cs", "gone/Gone.csproj"];
+        Dictionary<string, string> rules = (await ScriptAsync(files, "--explain", "--ignore", "^docs/|\\.md$").ConfigureAwait(true))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static line => line.Split('\t'))
+            .ToDictionary(static line => line[0], static line => line[1], StringComparer.Ordinal);
+
+        Assert.Equal(files.Order(StringComparer.Ordinal), rules.Keys.Order(StringComparer.Ordinal));
+        Assert.All(files[^3..], file => Assert.Equal((file, "everything"), (file, rules[file])));
+        Assert.All(
+            Projects().SelectMany(static project => DeclaredRead().Matches(RepositoryLayout.ReadText(project))
+                .Select(m => RepositoryLayout.Relative(Path.GetFullPath(Path.Combine(RepositoryLayout.Root, project, "..", m.Groups["path"].Value.Replace('\\', '/')))))),
+            read => Assert.Contains(files, file => file == read || file.StartsWith(read.TrimEnd('/') + "/", StringComparison.Ordinal)));
     }
 
     /// <summary>A job output or a reader of it under another name is empty, and an empty flag skips its jobs.</summary>
@@ -322,6 +442,27 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal(native.Order(StringComparer.Ordinal), published.Order(StringComparer.Ordinal));
     }
 
+    private static List<string> Projects()
+        => [.. CommittableFiles.All().Where(static file => file.EndsWith(".csproj", StringComparison.Ordinal))];
+
+    private static async Task<string> ScriptAsync(string[] files, params string[] arguments)
+    {
+        string list = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllLinesAsync(list, files).ConfigureAwait(false);
+            return await RunAsync(
+                RepositoryLayout.Root,
+                "python3 -I scripts/ci-select.py \"${@:2}\" < \"$1\"",
+                new Dictionary<string, string>(),
+                [list, .. arguments]).ConfigureAwait(false);
+        }
+        finally
+        {
+            File.Delete(list);
+        }
+    }
+
     private static string[] Words(string text, char separator)
         => [.. text.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(static w => w.Trim('"'))];
 
@@ -337,13 +478,20 @@ public sealed partial class CiChangeFlagTests
     }
 
     /// <summary>
-    /// Puts into a folder what the step's script calls: the script file of the proof, and a <c>gh</c> that stands before
-    /// the real one on the <c>PATH</c>. Returns that <c>PATH</c>.
+    /// Puts into a folder what the step's script calls: the script files of the proof and of the selection, and a
+    /// <c>gh</c> that stands before the real one on the <c>PATH</c>. Returns that <c>PATH</c>.
     /// </summary>
     internal static string Equip(string folder, string gh)
     {
         _ = Directory.CreateDirectory(Path.Combine(folder, "scripts"));
-        File.Copy(Path.Combine(RepositoryLayout.Root, "scripts", "ci-proof.py"), Path.Combine(folder, "scripts", "ci-proof.py"), overwrite: true);
+        foreach (string script in new[] { "ci-proof.py", "ci-select.py" })
+        {
+            // What a test has put there itself, a broken one, stays.
+            if (!File.Exists(Path.Combine(folder, "scripts", script)))
+            {
+                File.Copy(Path.Combine(RepositoryLayout.Root, "scripts", script), Path.Combine(folder, "scripts", script));
+            }
+        }
 
         string bin = Directory.CreateDirectory(Path.Combine(folder, "bin")).FullName;
         string stub = Path.Combine(bin, "gh");
@@ -387,15 +535,23 @@ public sealed partial class CiChangeFlagTests
             .Select(static line => line.Split('=', 2))
             .ToDictionary(static pair => pair[0], static pair => pair[1], StringComparer.Ordinal);
 
-    /// <summary>Runs the workflow's own script in a repository whose merge changes one file.</summary>
-    private static async Task<Dictionary<string, string>> DetectAsync(string eventName, string path)
+    /// <summary>Runs the workflow's own script where the project files of this repository are and a merge changes one file.</summary>
+    private static async Task<Dictionary<string, string>> DetectAsync(string eventName, string path, string content = "")
     {
         string folder = Directory.CreateTempSubdirectory("nx-flags-").FullName;
         try
         {
+            foreach (string file in CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets"))
+            {
+                string copy = Path.Combine(folder, file);
+                _ = Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(Path.Combine(RepositoryLayout.Root, file), copy);
+            }
+
             const string git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false";
-            string setup = $"set -e\ngit init -q -b main .\n{git} commit -q --allow-empty -m base\n{git} checkout -q -b work\n"
-                + "mkdir -p \"$(dirname \"$1\")\"\necho x > \"$1\"\ngit add -- \"$1\"\n"
+            // A file that is there already stays readable: it only gets one more line, unless the test gives its content.
+            string setup = $"set -e\ngit init -q -b main .\ngit add -A\n{git} commit -q -m base\n{git} checkout -q -b work\n"
+                + "mkdir -p \"$(dirname \"$1\")\"\nif [ -n \"$2\" ]; then printf '%s\\n' \"$2\" > \"$1\"; else echo >> \"$1\"; fi\ngit add -- \"$1\"\n"
                 + $"{git} commit -q -m change\n{git} checkout -q main\n{git} merge -q --no-ff work -m merge\n";
             Dictionary<string, string> environment = new(StringComparer.Ordinal)
             {
@@ -404,7 +560,7 @@ public sealed partial class CiChangeFlagTests
                 ["GITHUB_REPOSITORY"] = "o/r",
                 ["NX_PROOF_WAIT_SECONDS"] = "0",
             };
-            _ = await RunAsync(folder, setup, environment, path).ConfigureAwait(false);
+            _ = await RunAsync(folder, setup, environment, path, content).ConfigureAwait(false);
             // GitHub answers nothing here, and no test may ask the real one.
             environment["PATH"] = Equip(folder, "#!/bin/sh\nexit 1\n");
             _ = await RunAsync(folder, DetectScript(), environment).ConfigureAwait(false);
@@ -424,7 +580,8 @@ public sealed partial class CiChangeFlagTests
         foreach (string job in JobStart().Split(workflow))
         {
             string flag = JobCondition().Match(job).Groups["flag"].Value;
-            if (flag is "" or "windows_all")
+            // The Windows jobs have rules of their own.
+            if (flag is "" or "windows_all" or "windows_client")
             {
                 continue;
             }
@@ -443,175 +600,6 @@ public sealed partial class CiChangeFlagTests
         Assert.NotEmpty(flags);
         return flags;
     }
-
-    /// <summary>What the rules of the script miss, or run for nothing, in the folders the test projects reach.</summary>
-    private static async Task<List<string>> UncoveredAsync(string root, Dictionary<string, HashSet<string>> jobs)
-    {
-        SortedSet<string> problems = new(StringComparer.Ordinal);
-        Dictionary<string, List<string>> reached = new(StringComparer.Ordinal);
-        foreach (string project in jobs.Keys)
-        {
-            foreach (string path in Reach(root, project, problems))
-            {
-                if (!reached.TryGetValue(path, out List<string>? by))
-                {
-                    reached[path] = by = [];
-                }
-
-                by.Add(project);
-            }
-        }
-
-        using SemaphoreSlim cores = new(Environment.ProcessorCount);
-        await Task.WhenAll(reached.Select(async entry =>
-        {
-            await cores.WaitAsync().ConfigureAwait(false);
-            Dictionary<string, string> set;
-            try
-            {
-                set = await DetectAsync("pull_request", entry.Key).ConfigureAwait(false);
-            }
-            finally
-            {
-                _ = cores.Release();
-            }
-
-            lock (problems)
-            {
-                foreach (string project in entry.Value)
-                {
-                    foreach (string flag in jobs[project].Where(flag => set[flag] != "true"))
-                    {
-                        _ = problems.Add($"{entry.Key}: {flag} is not set, although {project} reaches it");
-                    }
-                }
-
-                // For the folders of production code: a test project reads files of another's folder, and a linked or
-                // imported file may run more by its own name, as any .props does.
-                if (entry.Key.EndsWith("/A.cs", StringComparison.Ordinal) && !entry.Key.StartsWith("tests/", StringComparison.Ordinal))
-                {
-                    foreach (string flag in s_sides.Where(flag => set[flag] == "true" && !entry.Value.Any(p => jobs[p].Contains(flag))))
-                    {
-                        _ = problems.Add($"{entry.Key}: {flag} is set, although no test of that side reaches it");
-                    }
-                }
-            }
-        })).ConfigureAwait(false);
-
-        return [.. problems];
-    }
-
-    /// <summary>
-    /// A file for each folder of a project and of the projects it references, and the files that they link and import.
-    /// </summary>
-    private static HashSet<string> Reach(string root, string project, SortedSet<string> problems)
-    {
-        ILookup<string, string> brand = BrandValues(root);
-        HashSet<string> reached = new(StringComparer.Ordinal);
-        HashSet<string> read = new(StringComparer.Ordinal);
-        Queue<(string File, string Project)> files = new([(project, project)]);
-
-        while (files.TryDequeue(out (string File, string Project) at))
-        {
-            if (!read.Add(at.File))
-            {
-                continue;
-            }
-
-            if (at.File == at.Project)
-            {
-                _ = reached.Add($"{Folder(at.File)}/A.cs");
-            }
-
-            foreach (XElement element in XDocument.Load(Path.Combine(root, at.File)).Descendants())
-            {
-                bool reference = element.Name.LocalName == "ProjectReference";
-                bool import = element.Name.LocalName == "Import";
-                string? value = element.Attribute(import ? "Project" : "Include")?.Value;
-                if (value is null || !(reference || import || s_linkingItems.Contains(element.Name.LocalName)))
-                {
-                    continue;
-                }
-
-                // Written into the build's own output, and the search for the Directory.Build.props above.
-                if (value == "$(_ClientBrandGeneratedFile)" || value.StartsWith("$([MSBuild]::GetPathOfFileAbove(", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                // An item's path starts at the project's folder, an import's at the folder of the file that imports.
-                foreach (string? path in Resolve(root, Folder(import ? at.File : at.Project), Folder(at.File), value, brand))
-                {
-                    if (path is null || (reference && !File.Exists(Path.Combine(root, path))))
-                    {
-                        _ = problems.Add($"{at.Project}: cannot resolve {value}");
-                    }
-                    else if (reference)
-                    {
-                        files.Enqueue((path, path));
-                    }
-                    else
-                    {
-                        _ = reached.Add(path);
-                        if (import && File.Exists(Path.Combine(root, path)))
-                        {
-                            files.Enqueue((path, at.Project));
-                        }
-                    }
-                }
-            }
-        }
-
-        return reached;
-    }
-
-    /// <summary>
-    /// A path of an MSBuild file from the root; null for one that cannot be read. <c>$(Brand…)</c> stands for
-    /// <c>brands/</c> and for the values <c>Brand.props</c> gives it for <c>nx</c>.
-    /// </summary>
-    private static IEnumerable<string?> Resolve(string root, string from, string thisFolder, string value, ILookup<string, string> brand)
-    {
-        value = value.Replace("$(MSBuildThisFileDirectory)", Path.Combine(root, thisFolder) + "/", StringComparison.Ordinal)
-            .Replace("$(BrandSlug)", "nx", StringComparison.Ordinal);
-        Match property = BrandProperty().Match(value);
-        if (property.Success)
-        {
-            yield return "brands/A.cs";
-            foreach (string of in brand[property.Groups["name"].Value])
-            {
-                string one = value.Replace(property.Value, of, StringComparison.Ordinal);
-                foreach (string? path in Resolve(root, from, "brands", one, brand))
-                {
-                    yield return path;
-                }
-            }
-
-            yield break;
-        }
-
-        if (value.Contains("$(", StringComparison.Ordinal))
-        {
-            yield return null;
-            yield break;
-        }
-
-        string full = Path.GetFullPath(Path.Combine(root, from, value.Replace('\\', '/').Replace("*", "x", StringComparison.Ordinal)));
-        string relative = Path.GetRelativePath(root, full).Replace('\\', '/');
-        yield return relative.StartsWith("..", StringComparison.Ordinal) ? null : relative;
-    }
-
-    private static ILookup<string, string> BrandValues(string root)
-    {
-        string props = Path.Combine(root, "brands", "Brand.props");
-        return (File.Exists(props) ? XDocument.Load(props).Descendants("PropertyGroup") : [])
-            .Where(static group => group.Attribute("Condition")?.Value.Contains("!= 'nx'", StringComparison.Ordinal) != true)
-            .SelectMany(static group => group.Elements())
-            .Where(static element => element.Name.LocalName.StartsWith("Brand", StringComparison.Ordinal) && !element.Value.Contains("$(Brand", StringComparison.Ordinal))
-            .ToLookup(static element => element.Name.LocalName, static element => element.Value, StringComparer.Ordinal);
-    }
-
-    private static string Folder(string path)
-        => path[..Math.Max(path.LastIndexOf('/'), 0)];
 
     // The indented lines after `run: |`, blank ones among them.
     [GeneratedRegex(@"(?<=\n        run: \|\n)(?:(?: {10}.*| *)\n)+", RegexOptions.CultureInvariant)]
@@ -641,6 +629,6 @@ public sealed partial class CiChangeFlagTests
     [GeneratedRegex(@"tests/\S+\.csproj", RegexOptions.CultureInvariant)]
     private static partial Regex TestProject();
 
-    [GeneratedRegex(@"\$\((?<name>Brand\w+)\)", RegexOptions.CultureInvariant)]
-    private static partial Regex BrandProperty();
+    [GeneratedRegex(@"<ReadsAtRunTime Include=""(?<path>[^""]+)""", RegexOptions.CultureInvariant)]
+    private static partial Regex DeclaredRead();
 }

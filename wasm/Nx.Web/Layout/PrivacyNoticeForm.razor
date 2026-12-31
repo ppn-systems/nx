@@ -1,21 +1,31 @@
 @using Nx.Contracts.Common
 @inject AdminSession Session
+@inject NavigationManager Nav
+@inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
 <AuthPage>
     <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
         <p class="auth__product">@L["App_Title"]</p>
         <h1>@L["PrivacyNotice_Title"]</h1>
-        <p class="muted" id="pn-version">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["PrivacyNotice_Version"].Value, Session.PrivacyNoticeVersion)</p>
-        <p id="pn-body">@L["PrivacyNotice_Body"]</p>
-        <label class="check">
-            <input id="pn-accept" type="checkbox" @bind="_accepted" />
-            <span>@L["PrivacyNotice_Accept"]</span>
-        </label>
-        @if (_failed)
+        @if (Session.CanShowPrivacyNotice)
         {
-            <p class="error" role="alert">@L["PrivacyNotice_Error"]</p>
+            <p class="muted" id="pn-version">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["PrivacyNotice_Version"].Value, Session.PrivacyNoticeVersion)</p>
+            <p id="pn-body">@L["PrivacyNotice_Body"]</p>
+            <label class="check">
+                <input id="pn-accept" type="checkbox" @bind="_accepted" />
+                <span>@L["PrivacyNotice_Accept"]</span>
+            </label>
+            @if (_failed)
+            {
+                <p class="error" role="alert">@L["PrivacyNotice_Error"]</p>
+            }
+            <button id="pn-continue" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@(!_accepted || _busy)" aria-busy="@(_busy ? "true" : "false")">@L["PrivacyNotice_Continue"]</button>
         }
-        <button id="pn-continue" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@(!_accepted || _busy)" aria-busy="@(_busy ? "true" : "false")">@L["PrivacyNotice_Continue"]</button>
+        else
+        {
+            <p id="pn-outdated" role="alert">@L["PrivacyNotice_Outdated"]</p>
+            <button id="pn-reload" type="button" class="btn btn--primary btn--block" disabled="@_busy" @onclick="Reload">@L["PrivacyNotice_Reload"]</button>
+        }
         <button id="pn-sign-out" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="DeclineAsync">@L["Layout_SignOut"]</button>
     </form>
 </AuthPage>
@@ -24,6 +34,17 @@
     private bool _accepted;
     private bool _busy;
     private bool _failed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A newer build may be deployed: update.js fetches it and reloads, past the service worker's copy.
+        if (firstRender && !Session.CanShowPrivacyNotice)
+        {
+            await Js.InvokeVoidAsync("nxUpdate.check");
+        }
+    }
+
+    private void Reload() => Nav.Refresh(forceReload: true);
 
     private async Task SubmitAsync()
     {

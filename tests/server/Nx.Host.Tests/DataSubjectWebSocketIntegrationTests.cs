@@ -19,6 +19,7 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
+using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
@@ -290,13 +291,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     public void ProductionComposition_WiresServiceAndWorker()
     {
         // Cheap guard: the real composition root must pass the service factory and start the worker, or production drops the opcodes and jobs.
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        string composition = Path.Combine(dir!.FullName, "server", "Nx.Host", "Composition");
+        string composition = RepositoryFiles.PathOf("server/Nx.Host/Composition");
         string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
         string hostWorkers = File.ReadAllText(Path.Combine(composition, "HostWorkers.cs"));
         string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));

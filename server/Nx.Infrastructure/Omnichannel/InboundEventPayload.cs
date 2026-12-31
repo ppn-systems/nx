@@ -28,6 +28,10 @@ namespace Nx.Infrastructure.Omnichannel;
 /// <param name="SenderId">Groups only: provider user id of the sender.</param>
 /// <param name="SenderName">Groups only: display name of the sender.</param>
 /// <param name="Poll">The poll of a group the message is about, or <see langword="null"/>; <paramref name="Text"/> is then the question.</param>
+/// <param name="Friend">
+/// What the event tells about a friend request or friendship of a direct thread, or <see langword="null"/>. Only with it may
+/// <paramref name="MessageId"/> be empty; <paramref name="Text"/> is then the greeting.
+/// </param>
 public sealed record InboundEventPayload(
     int V,
     string ThreadId,
@@ -45,7 +49,8 @@ public sealed record InboundEventPayload(
     int GroupMemberCount = 0,
     string SenderId = "",
     string SenderName = "",
-    InboundEventPoll? Poll = null)
+    InboundEventPoll? Poll = null,
+    InboundEventFriend? Friend = null)
 {
     /// <summary>The only accepted schema version; no older payload used this number, so an old row is dead-lettered instead of misread.</summary>
     public const int CurrentVersion = 4;
@@ -55,6 +60,12 @@ public sealed record InboundEventPayload(
 /// <param name="ProviderPollId">Provider poll id.</param>
 /// <param name="Created">Whether the event creates the poll. Any other event carries no sender: that person would be a voter.</param>
 public sealed record InboundEventPoll(long ProviderPollId, bool Created);
+
+/// <summary>What an event tells about a friend request or friendship.</summary>
+/// <param name="Kind">1 requested, 2 withdrawn, 3 rejected, 4 became friends, 5 no longer friends.</param>
+/// <param name="Actor">Which side did it: 0 not told, 1 the person, 2 the connected account.</param>
+/// <param name="ControlId">The provider's id of the event, or empty.</param>
+public sealed record InboundEventFriend(int Kind, int Actor = 0, string ControlId = "");
 
 /// <summary>One attachment carried by <see cref="InboundEventPayload"/>.</summary>
 /// <param name="Type">Provider attachment type; kept even when re-hosting failed.</param>

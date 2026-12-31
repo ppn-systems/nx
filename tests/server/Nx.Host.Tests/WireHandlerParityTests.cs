@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
+using Nx.Contracts.Tests;
 using Nx.Handlers.Security;
 using Xunit;
 
@@ -82,7 +83,7 @@ public sealed class WireHandlerParityTests
     [Fact]
     public void EveryHandlerClass_IsRegisteredInHostComposition()
     {
-        string hostRoot = Path.Combine(FindRepoRoot(), "server", "Nx.Host");
+        string hostRoot = RepositoryFiles.PathOf("server/Nx.Host");
         string startup = File.ReadAllText(Path.Combine(hostRoot, "Startup.cs"))
             + File.ReadAllText(Path.Combine(hostRoot, "Composition", "HandlerRegistration.cs"));
         IReadOnlyList<Type> handlerClasses = GetHandlerClasses();
@@ -255,7 +256,7 @@ public sealed class WireHandlerParityTests
             .Select(static x => (x.Method, x.Attribute!.OpCode))];
 
     private static IReadOnlyList<string> ReadHandlerSources()
-        => [.. Directory.GetFiles(Path.Combine(FindRepoRoot(), "server", "Nx.Handlers"), "*.cs", SearchOption.AllDirectories)
+        => [.. Directory.GetFiles(RepositoryFiles.PathOf("server/Nx.Handlers"), "*.cs", SearchOption.AllDirectories)
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(static f => File.ReadAllText(f))];
 
@@ -279,20 +280,4 @@ public sealed class WireHandlerParityTests
     }
 
     private static bool IsIdentifierChar(char c) => char.IsLetterOrDigit(c) || c == '_';
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "contracts")) && File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate repository root from test base directory.");
-    }
 }

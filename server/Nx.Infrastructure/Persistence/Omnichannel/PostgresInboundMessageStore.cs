@@ -19,7 +19,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// PostgreSQL implementation of <see cref="IInboundMessageStore"/> for applying inbound provider messages, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresInboundMessageStore : IInboundMessageStore
+public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
 {
     private const int MaxApplyAttempts = 4;
 
@@ -304,7 +304,10 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             // Only a customer who starts a direct conversation now: not a group, and not history that is being imported.
-            (DealRecord? openedDeal, string? dealFailure) = live && newConversation && input.Kind == ChannelConversationKind.Direct
+            // A conversation that so far holds only friend request cards is started by this message.
+            bool starts = newConversation
+                || (live && lastSeq > 0 && conversation.NobodyWroteIn && await HoldsOnlyCardsAsync(session, organizationId, conversationId, seq, ct).ConfigureAwait(false));
+            (DealRecord? openedDeal, string? dealFailure) = live && starts && input.Kind == ChannelConversationKind.Direct
                 ? await TryOpenDealAsync(session, organizationId, contactId, input.ChannelAccountId, now, ct).ConfigureAwait(false)
                 : (null, null);
 
@@ -405,22 +408,30 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
     }
 
-    private static async Task<LockedConversation?> LockConversationAsync(
+    private static Task<LockedConversation?> LockConversationAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         InboundMessageInput input,
         CancellationToken ct)
+        => LockConversationAsync(session, organizationId, input.ChannelAccountId, input.ProviderThreadId, ct);
+
+    private static async Task<LockedConversation?> LockConversationAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.LockConversationByThread, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
-        Add(cmd, input.ChannelAccountId);
-        Add(cmd, input.ProviderThreadId);
+        Add(cmd, channelAccountId);
+        Add(cmd, providerThreadId);
 
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
             return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3), await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false))
+                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3), await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false), reader.GetBoolean(5))
                 : null;
         }
     }
@@ -442,7 +453,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         OrganizationId organizationId,
         InboundMessageInput input,
         DateTimeOffset now,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool unnamed = false)
     {
         NpgsqlBatchCommand first = session.CreateFirstCommand(InboundMessageSql.FindIdentityContact);
         Add(first, organizationId.Value);
@@ -454,7 +466,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         }
 
         // The thread id stands in for a customer's name on the first insert only; a group without a title stays unnamed.
-        string firstName = input.Kind == ChannelConversationKind.Direct && string.IsNullOrWhiteSpace(input.DisplayName)
+        string firstName = !unnamed && input.Kind == ChannelConversationKind.Direct && string.IsNullOrWhiteSpace(input.DisplayName)
             ? input.ProviderThreadId
             : input.DisplayName;
         Guid contactId = Guid.CreateVersion7();
@@ -522,7 +534,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
 
-    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees);
+    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees, bool NobodyWroteIn);
 
     private static NpgsqlBatchCommand AddTo(NpgsqlBatch batch, string commandText)
     {
