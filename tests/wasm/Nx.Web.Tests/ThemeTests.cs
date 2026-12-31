@@ -2,8 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -24,18 +22,7 @@ public sealed partial class ThemeTests
 
     private static Page Run(string script, string? stored, bool blocked, params object[] steps)
     {
-        string harness = Path.GetFullPath(Path.Combine(
-            PortalAssets.WwwrootPath(string.Empty), "..", "..", "..", "tests", "wasm", "Nx.Web.Tests", "Js", "theme-harness.js"));
-        ProcessStartInfo start = new("node") { RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add(harness);
-        start.ArgumentList.Add(PortalAssets.WwwrootPath(script));
-        start.ArgumentList.Add(JsonSerializer.Serialize(new { stored, blocked, steps }));
-
-        using Process node = Process.Start(start)!;
-        string output = node.StandardOutput.ReadToEnd();
-        string error = node.StandardError.ReadToEnd();
-        node.WaitForExit();
-        Assert.True(node.ExitCode == 0, error);
+        string output = NodeScript.Run("theme-harness.js", script, JsonSerializer.Serialize(new { stored, blocked, steps }));
         using JsonDocument state = JsonDocument.Parse(output);
         JsonElement root = state.RootElement;
         return new Page(
