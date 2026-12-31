@@ -174,7 +174,9 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         FileLibraryService service = this.Service();
         RequestContext caller = Caller(a, who);
 
+        await this.ExecAsync($"UPDATE room SET closed_at = now() WHERE id = '{a.PrivateRoom}'").ConfigureAwait(true);
         LibraryFileRow row = (await this.RowsAsync(service, caller).ConfigureAwait(true))[a.Private];
+        Assert.False(row.PlaceIsArchived);
         Assert.Equal(named ? "private-channel" : string.Empty, row.PlaceName);
         Assert.Equal(named ? a.PrivateRoom : Guid.Empty, row.PlaceId);
         Assert.Equal(string.Empty, row.FileName);
@@ -454,6 +456,30 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         _links.Fails = false;
 
         Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AGivenFile_StaysCounted_WhenALaterRequestForItFails()
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        Guid[] many = await this.SeedManyAsync(a).ConfigureAwait(true);
+        FileLibraryService service = this.Service();
+        RequestContext reader = Caller(a, "reader");
+        Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
+        _links.Fails = true;
+        Assert.Equal(OpStatus.Unavailable, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
+        _links.Fails = false;
+
+        int given = 0;
+        for (int i = 0; i < FileLibraryService.HourLimit; i += FileLibraryService.MaxLinks)
+        {
+            Guid[] batch = [.. many.Skip(i).Take(FileLibraryService.MaxLinks)];
+            LibraryLinksOutcome outcome = await service.GetLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
+            given += outcome.Links.Count(static l => l.Status == OpStatus.Ok);
+        }
+
+        // The first file still takes one place of the hour.
+        Assert.Equal(FileLibraryService.HourLimit - 1, given);
     }
 
     [Fact]
