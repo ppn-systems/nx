@@ -11,8 +11,11 @@ namespace Nx.UI.Core.Models;
 /// </summary>
 public sealed record ContactsSnapshot
 {
-    /// <summary>Empty contacts snapshot.</summary>
-    public static ContactsSnapshot Empty { get; } = new();
+    /// <summary>What a read that was not answered gives: it says nothing about the member's contacts.</summary>
+    public static ContactsSnapshot Empty { get; } = new() { IsAnswered = false };
+
+    /// <summary>False when the server refused the read; an answered one may still list nobody.</summary>
+    public bool IsAnswered { get; init; } = true;
 
     /// <summary>Whether non-friend colleagues may send 1-1 direct messages to the caller.</summary>
     public bool AllowStrangerMessages { get; init; } = true;

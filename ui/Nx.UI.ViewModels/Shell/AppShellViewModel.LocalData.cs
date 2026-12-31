@@ -162,8 +162,18 @@ public sealed partial class AppShellViewModel
             this.Forget(account);
             _restored[session] = isLookedAt ? _memberActions : account.AllowedAt;
             int? allowedAt = this.ScreenAllowance(session);
+            int actions = _memberActions;
             await this.AttachAsync(session, allowedAt).ConfigureAwait(true);
-            await this.GoBackAsync(scopeKey).ConfigureAwait(true);
+
+            // Back to the room it closed on, unless the member chose something else while nothing was stored to show.
+            if (actions == _memberActions)
+            {
+                await this.GoBackAsync(scopeKey).ConfigureAwait(true);
+            }
+            else
+            {
+                _ = _leftAt.Remove(scopeKey);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

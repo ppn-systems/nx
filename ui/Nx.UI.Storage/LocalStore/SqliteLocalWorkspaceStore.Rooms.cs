@@ -136,13 +136,20 @@ public sealed partial class SqliteLocalWorkspaceStore
                 _ = keep.Add(Id(roomId));
             }
 
+            // No list from the server says who is a stranger, so the flag the store has for a room stays. The pass after an
+            // answered contacts read changes it, by writing the one room.
             List<string> existing = [];
-            using (SqliteCommand list = this.Command("SELECT room_id FROM rooms", tx))
+            HashSet<string> strangers = new(StringComparer.Ordinal);
+            using (SqliteCommand list = this.Command("SELECT room_id, instr(payload, '\"IsStranger\":true') FROM rooms", tx))
             using (SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
                 {
                     existing.Add(reader.GetString(0));
+                    if (reader.GetInt64(1) > 0)
+                    {
+                        _ = strangers.Add(reader.GetString(0));
+                    }
                 }
             }
 
@@ -154,7 +161,33 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.UpsertRoomsCoreAsync(fresh, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync(
+                    [.. fresh.Select(r => strangers.Contains(Id(r.RoomId)) ? r with { IsStranger = true } : r)],
+                    tx,
+                    workerCt)
+                .ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(friendMemberIds);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            List<ConversationRoomItem> changed = [];
+            foreach (ConversationRoomItem room in await this.ReadRoomsAsync(workerCt).ConfigureAwait(false))
+            {
+                if (StrangerFlag.Changed(room, friendMemberIds) is { } marked)
+                {
+                    changed.Add(marked);
+                }
+            }
+
+            await this.UpsertRoomsCoreAsync(changed, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }

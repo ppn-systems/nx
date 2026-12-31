@@ -36,6 +36,13 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Call before asking the server for the room list; the result writes that list.</summary>
     IRoomListReplacement BeginRoomListReplacement();
 
+    /// <summary>
+    /// Marks each stored internal direct chat as a stranger's or not, by whether its peer is among
+    /// <paramref name="friendMemberIds"/>. In one transaction, only that flag of a stored room is written: no room is added,
+    /// and nothing else of one changes.
+    /// </summary>
+    Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default);
+
     /// <summary>Upserts one room.</summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
 

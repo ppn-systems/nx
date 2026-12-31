@@ -140,7 +140,7 @@ public sealed class WorkspaceRefreshOrderTests
         }
         else
         {
-            contacts.SetResult(ContactsSnapshot.Empty);
+            contacts.SetResult(new ContactsSnapshot());
         }
 
         // Slow labels do not hold the list once the contacts have ended.

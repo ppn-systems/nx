@@ -571,6 +571,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// </summary>
     public Task InitializeAsync(CancellationToken ct = default) => _loader.InitializeAsync(ct);
 
+    // The two parts of the first load, for the shell to show the stored rooms between them.
+    internal Task<bool> LoadStoredAsync(CancellationToken ct = default) => _loader.LoadStoredAsync(ct);
+
+    internal Task LoadServerAsync(bool renderedFromCache, CancellationToken ct = default) => _loader.LoadServerAsync(renderedFromCache, ct);
+
     /// <summary>Clears cached room timelines and performs a fresh synchronization from the active session.</summary>
     public async Task SyncWorkspaceAsync(CancellationToken ct = default)
     {

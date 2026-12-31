@@ -49,6 +49,12 @@ internal sealed class ContactConversations
 
     public void SyncStrangerFlags()
     {
+        // The flags the store brought stand until the contacts have answered.
+        if (!_contacts.IsKnown)
+        {
+            return;
+        }
+
         List<ConversationRoomItem> rooms = [.. _cache.Rooms];
         bool changed = false;
         for (int i = 0; i < rooms.Count; i++)
@@ -117,7 +123,9 @@ internal sealed class ContactConversations
             return false;
         }
 
-        bool isStranger = room.PeerMemberId != Guid.Empty && !_contacts.IsFriend(room.PeerMemberId);
+        bool isStranger = _contacts.IsKnown
+            ? room.PeerMemberId != Guid.Empty && !_contacts.IsFriend(room.PeerMemberId)
+            : _cache.FindRoom(room.RoomId)?.IsStranger == true;
         room = room with { IsStranger = isStranger };
 
         if (_cache.FindRoom(room.RoomId) is null)
