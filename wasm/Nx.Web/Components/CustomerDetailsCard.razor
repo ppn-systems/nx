@@ -5,8 +5,8 @@
 
 @if (_screen.Details is { } details)
 {
-    <section id="record-details" class="card stack stack--sm" aria-labelledby="record-details-title">
-        <h2 id="record-details-title">@L["Crm_Details"]</h2>
+    <Fold Kind="customer.details" Title="@L["Crm_Details"]" Id="record-details" TitleId="record-details-title" Class="stack stack--sm"
+          Needs="_screen.Form is not null && _screen.CanEdit" Actions="@(_screen.CanEdit && _screen.Form is null ? EditButton : null)">
         @if (_screen.Form is { } form && _screen.CanEdit)
         {
             <form id="record-details-form" class="stack stack--sm" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off" novalidate>
@@ -28,12 +28,8 @@
                 <div><dt>@L["Crm_Email"]</dt><dd id="record-email">@Shown(details.Email)</dd></div>
                 <div><dt>@L["Crm_Gender"]</dt><dd id="record-gender">@(details.Gender == default ? "—" : L[CustomerDetailFields.GenderKey(details.Gender)].Value)</dd></div>
             </dl>
-            @if (_screen.CanEdit)
-            {
-                <div><button id="record-details-edit" type="button" class="btn btn--secondary" @onclick="_screen.Edit">@L["Common_Edit"]</button></div>
-            }
         }
-    </section>
+    </Fold>
 }
 else if (_screen.ErrorKey is not null)
 {
@@ -50,6 +46,8 @@ else if (_screen.ErrorKey is not null)
     protected override bool HasUnfinishedWork => _screen.Form is not null || _screen.IsBusy;
 
     protected override Task ReloadAsync() => _screen.LoadAsync(ContactId);
+
+    private RenderFragment EditButton => @<button id="record-details-edit" type="button" class="btn btn--secondary btn--sm" @onclick="_screen.Edit">@L["Common_Edit"]</button>;
 
     protected override void Forget()
     {

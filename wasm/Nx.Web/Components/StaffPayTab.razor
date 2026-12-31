@@ -44,16 +44,18 @@
     }
     else
     {
-        <section id="staff-insurance" class="card stack">
-            <div class="card__head">
-                <h2>@L["Staff_Insurance"]</h2>
+        bool empty = record.PayInsurance.SocialInsurance == StaffSocialInsurance.NotAnswered && record.PayInsurance.SocialInsuranceSince == 0 && !record.PayInsurance.HasTaxCode && record.PayInsurance.Bank.Length == 0 && !record.PayInsurance.HasAccountNumber;
+        <Fold Kind="staff.insurance" Id="staff-insurance" Title="@L["Staff_Insurance"]" Empty="empty" OnFold="Screen.Hide"
+              Needs="Screen.RevealRefused is StaffProtectedField.TaxCode or StaffProtectedField.AccountNumber && Screen.RevealErrorKey is not null">
+            <Actions>
                 @if (Screen.CanManage)
                 {
                     <button id="staff-insurance-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditPayInsurance">@L["Common_Edit"]</button>
                 }
-            </div>
+            </Actions>
+            <ChildContent>
             <StaffProtectionNote State="record.Protection" />
-            @if (record.PayInsurance.SocialInsurance == StaffSocialInsurance.NotAnswered && record.PayInsurance.SocialInsuranceSince == 0 && !record.PayInsurance.HasTaxCode && record.PayInsurance.Bank.Length == 0 && !record.PayInsurance.HasAccountNumber)
+            @if (empty)
             {
                 <p class="section-none">@L["Staff_SectionEmpty"]</p>
             }
@@ -71,17 +73,19 @@
             {
                 <p class="field__help">@L["Staff_RevealNote"]</p>
             }
-        </section>
+            </ChildContent>
+        </Fold>
     }
 
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_PayRows"]</h2>
+    <Fold Kind="staff.pay" Title="@L["Staff_PayRows"]" Empty="record.Pay.Count == 0" Count="record.Pay.Count" Rows="record.Pay.Count" OnFold="Screen.Hide"
+          Needs="Screen.RevealRefused == StaffProtectedField.Salary && Screen.RevealErrorKey is not null">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-pay-add" type="button" class="btn btn--secondary btn--sm" disabled="@Full(record)" @onclick="() => Screen.EditPay()">@L["Staff_Pay_Add"]</button>
             }
-        </div>
+        </Actions>
+        <Newest Context="take">
         @if (record.Pay.Count == 0)
         {
             <p class="section-none">@L["Staff_PayRows_Empty"]</p>
@@ -102,7 +106,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (StaffPayRow row in record.Pay.OrderByDescending(static r => r.EffectiveDate))
+                    @foreach (StaffPayRow row in record.Pay.OrderByDescending(static r => r.EffectiveDate).Take(take))
                     {
                         <tr @key="row.RowId">
                             <td class="cell-name">@StaffDates.Show(row.EffectiveDate)</td>
@@ -137,6 +141,8 @@
             </table>
         </div>
         }
+        </Newest>
+        <ChildContent>
         @if (Screen.Revealed?.Field == StaffProtectedField.Salary)
         {
             <div class="cluster"><button type="button" class="btn btn--link btn--sm act-hide" @onclick="Screen.Hide">@L["Staff_Hide"]</button></div>
@@ -158,7 +164,8 @@
         {
             <p class="field__help">@L["Staff_Limit_Pay"]</p>
         }
-    </section>
+        </ChildContent>
+    </Fold>
     <StaffRowDialog Screen="Screen" />
 }
 

@@ -24,6 +24,9 @@ internal sealed class ChannelFriendInviteSessionService
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, Guid, ChannelFriendInviteItem> _changed;
 
+    // Done when the state that arrived last has been raised.
+    private Task _lastTurn = Task.CompletedTask;
+
     public ChannelFriendInviteSessionService(IChannelFriendSocketClient socket, ILocalWorkspaceStore store, Action<Guid, Guid, ChannelFriendInviteItem> changed)
     {
         ArgumentNullException.ThrowIfNull(socket);
@@ -63,7 +66,26 @@ internal sealed class ChannelFriendInviteSessionService
         DateTimeOffset.FromUnixTimeMilliseconds(invite.RequestedAtUnixMs),
         invite.ClosedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(invite.ClosedAtUnixMs) : null);
 
+    // Writes can end in any order as far as their callers see, so each state is raised only after the one that arrived
+    // before it. The write still comes first: a room read after the card changed finds the same state.
     private async Task ApplyAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
+    {
+        TaskCompletionSource turn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task before = Interlocked.Exchange(ref _lastTurn, turn.Task);
+        Task kept = this.KeepAsync(roomId, messageId, invite);
+        try
+        {
+            await before.ConfigureAwait(false);
+            await kept.ConfigureAwait(false);
+            _changed(roomId, messageId, invite);
+        }
+        finally
+        {
+            turn.SetResult();
+        }
+    }
+
+    private async Task KeepAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
     {
         try
         {
@@ -73,7 +95,5 @@ internal sealed class ChannelFriendInviteSessionService
         {
             // The cache is best-effort; the card on screen still follows.
         }
-
-        _changed(roomId, messageId, invite);
     }
 }

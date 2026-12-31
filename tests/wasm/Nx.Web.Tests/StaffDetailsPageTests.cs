@@ -25,7 +25,7 @@ namespace Nx.Web.Tests;
 /// <summary>The tabs of a person on the real pages: who gets which control, and when an opened value leaves the page.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer.")]
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it rendered.")]
-public sealed class StaffDetailsPageTests : CrmHarness
+public sealed partial class StaffDetailsPageTests : CrmHarness
 {
     private const string Read = AdminPermissions.StaffRecordRead;
     private const string Manage = AdminPermissions.StaffRecordManage;
@@ -379,7 +379,11 @@ public sealed class StaffDetailsPageTests : CrmHarness
         DomRenderer page = await this.OpenAsync(
             [Read], "personal", arrange: () => this._staff[this._person] = this._staff[this._person] with { Missing = all }).ConfigureAwait(true);
 
+        // Four are named; the rest open in place.
         DomNode line = await page.ByIdAsync("staff-missing-data").ConfigureAwait(true);
+        Assert.Equal(4, line.All().Count(static n => n.Tag == "a"));
+        await page.ClickAsync(await page.ByIdAsync("staff-missing-more").ConfigureAwait(true)).ConfigureAwait(true);
+        line = await page.ByIdAsync("staff-missing-data").ConfigureAwait(true);
         List<DomNode> links = [.. line.All().Where(static n => n.Tag == "a")];
         Dictionary<string, string> tabs = links.ToDictionary(static n => n.Text.Trim(), static n => n.Attribute("href")!);
 
