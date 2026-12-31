@@ -319,6 +319,81 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
             await actions.HasUnknownActAsync(_tenant.Organization, poll.ConversationId, poll.Seq, s_now).ConfigureAwait(true));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACreate_AndTheMessageOfItsPollInEitherOrder_AreOneCardWithItsCreator(bool messageFirst)
+    {
+        ApplyInboundResult other = await this.ReceiveAsync(_tenant, created: true, thread: "81000000000000019").ConfigureAwait(true);
+        await this.ExecAsync($"DELETE FROM omni_poll WHERE conversation_id = '{other.ConversationId}'").ConfigureAwait(true);
+        await this.ExecAsync($"DELETE FROM omni_message WHERE conversation_id = '{other.ConversationId}'").ConfigureAwait(true);
+        MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
+        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        Guid request = Guid.CreateVersion7();
+        ChannelPollReservation reserved = await this.ReserveCreateAsync(member, other.ConversationId, request).ConfigureAwait(true);
+        Assert.Equal(ChannelPollReservationOutcome.Reserved, reserved.Outcome);
+        ChannelPollActionRecord row = (await actions.GetByClientRequestAsync(_tenant.Organization, member, request).ConfigureAwait(true))!;
+
+        ApplyInboundResult message = default!;
+        if (messageFirst)
+        {
+            message = await this.ReceiveAsync(_tenant, created: true, thread: "81000000000000019").ConfigureAwait(true);
+        }
+
+        Assert.True(await actions.FinishAsync(_tenant.Organization, row.Id, ChannelPollActionStatus.Done, PollId, s_now).ConfigureAwait(true));
+        if (!messageFirst)
+        {
+            message = await this.ReceiveAsync(_tenant, created: true, thread: "81000000000000019").ConfigureAwait(true);
+        }
+
+        Assert.Equal(member.Value, (await this.PollAsync(_tenant, message).ConfigureAwait(true)).CreatedByMemberId);
+    }
+
+    [Fact]
+    public async Task TheSweep_OverwritesTheQuestionAndOptionsOfACreateTheConnectorNeverRan()
+    {
+        ApplyInboundResult poll = await this.ReceiveAsync(_tenant, created: true).ConfigureAwait(true);
+        MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
+        _ = await this.ReserveCreateAsync(member, poll.ConversationId, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(1, await new PostgresOmniPollActionStore(_runtimeDataSource!)
+            .ExpireAsync(_tenant.Organization, null, s_now.AddMinutes(1), s_now.AddMinutes(3))
+            .ConfigureAwait(true));
+
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_connector_command WHERE result::text LIKE '%SECRET%'").ConfigureAwait(true));
+    }
+
+    private Task<ChannelPollReservation> ReserveCreateAsync(MemberId member, Guid conversation, Guid request)
+    {
+        Guid id = Guid.CreateVersion7();
+        return new PostgresOmniPollActionStore(_runtimeDataSource!).ReserveAsync(
+            new ChannelPollActionRecord
+            {
+                OrganizationId = _tenant.Organization,
+                Id = id,
+                ChannelAccountId = _tenant.Account,
+                ConversationId = conversation,
+                ClientRequestId = request,
+                Kind = ChannelPollActionKind.Create,
+                RequestedByMemberId = member,
+                CreatedAt = s_now,
+            },
+            new ConnectorCommandRecord
+            {
+                OrganizationId = _tenant.Organization,
+                Id = id,
+                ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelAccountId = _tenant.Account,
+                Kind = ConnectorCommandKind.CreateConversationPoll,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = member,
+                ResultJson = """{"question":"SECRET"}""",
+                ExpiresAt = s_now + ChannelPollActionPolicy.CommandLifetime,
+            },
+            AuditLogEntry.Create(_tenant.Organization, member, AuditAction.ChannelPollCreated, s_now),
+            expectedVersion: null);
+    }
+
     private async Task<MemberId> SeedMemberAsync()
     {
         MemberId member = MemberId.NewVersion7();
