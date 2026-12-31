@@ -105,7 +105,7 @@ internal static class PostgresHost
                     presence),
                 storageService: storage.Service,
                 storageUsageService: storage.Usage,
-                pictureLibraryService: storage.Pictures,
+                fileLibraryService: storage.Library,
                 omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
                     stores.Members,

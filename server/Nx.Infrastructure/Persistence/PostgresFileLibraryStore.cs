@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Storage;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -16,24 +15,24 @@ using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence;
 
-/// <summary>PostgreSQL implementation of <see cref="IPictureLibraryStore"/> with per-organization isolation and RLS.</summary>
-public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
+/// <summary>PostgreSQL implementation of <see cref="IFileLibraryStore"/> with per-organization isolation and RLS.</summary>
+public sealed class PostgresFileLibraryStore : IFileLibraryStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresPictureLibraryStore"/>.</summary>
-    public PostgresPictureLibraryStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresFileLibraryStore"/>.</summary>
+    public PostgresFileLibraryStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<PictureRow>?> ListAsync(
+    public async Task<IReadOnlyList<LibraryFileRow>?> ListAsync(
         OrganizationId organizationId,
-        PictureListFilter filter,
+        LibraryListFilter filter,
         DateTimeOffset nowUtc,
-        Func<IReadOnlyList<PictureRow>, AuditLogEntry> audit,
+        Func<IReadOnlyList<LibraryFileRow>, AuditLogEntry> audit,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -42,9 +41,9 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            bool biggest = filter.Sort == PictureSort.Biggest;
+            bool biggest = filter.Sort == LibrarySort.Biggest;
             object after;
-            Guid afterId = filter.AfterMessageId;
+            Guid afterId = filter.AfterObjectId;
             if (afterId == Guid.Empty)
             {
                 // Before any row: Npgsql sends the largest time as infinity.
@@ -57,7 +56,7 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
             }
             else
             {
-                using NpgsqlCommand cursor = new(PictureLibrarySql.GetCursorTime, db.Connection, db.Transaction);
+                using NpgsqlCommand cursor = new(FileLibrarySql.GetCursorTime, db.Connection, db.Transaction);
                 _ = cursor.Parameters.AddWithValue(organizationId.Value);
                 _ = cursor.Parameters.AddWithValue(afterId);
                 if (await cursor.ExecuteScalarAsync(ct).ConfigureAwait(false) is not DateTime time)
@@ -68,7 +67,7 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
                 after = time;
             }
 
-            List<PictureRow> rows = [];
+            List<LibraryFileRow> rows = [];
             using (NpgsqlCommand command = new(Statement(filter), db.Connection, db.Transaction))
             {
                 _ = command.Parameters.AddWithValue(organizationId.Value);
@@ -76,7 +75,8 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
                 _ = command.Parameters.AddWithValue(filter.FromUtc?.UtcDateTime ?? DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc));
                 _ = command.Parameters.AddWithValue(filter.ToUtc?.UtcDateTime ?? DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc));
                 _ = command.Parameters.AddWithValue(filter.MinSizeBytes);
-                _ = command.Parameters.AddWithValue(Kinds(filter.Place));
+                _ = command.Parameters.AddWithValue(Places(filter.Place));
+                _ = command.Parameters.AddWithValue(Kinds(filter.Kind));
                 _ = command.Parameters.AddWithValue(after);
                 _ = command.Parameters.AddWithValue(afterId);
                 _ = command.Parameters.AddWithValue(filter.Limit);
@@ -95,25 +95,28 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        rows.Add(new PictureRow
+                        rows.Add(new LibraryFileRow
                         {
-                            MessageId = reader.GetGuid(0),
-                            ObjectId = reader.GetGuid(1),
-                            RoomId = reader.GetGuid(2),
-                            Place = reader.GetBoolean(3) ? PicturePlace.Direct : PicturePlace.Channel,
-                            PlaceName = reader.GetString(4),
-                            PlaceIsArchived = reader.GetBoolean(5),
-                            PlaceIsDeleted = reader.GetBoolean(6),
-                            SenderId = reader.GetGuid(7),
-                            SenderName = reader.GetString(8),
-                            SenderIsErased = reader.GetBoolean(9),
-                            SentAtUtc = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
-                            SizeBytes = reader.GetInt64(11),
-                            Width = reader.GetInt32(12),
-                            Height = reader.GetInt32(13),
-                            ContentType = reader.GetString(14),
-                            HasText = reader.GetBoolean(15),
-                            IsAlsoElsewhere = reader.GetBoolean(16),
+                            ObjectId = reader.GetGuid(0),
+                            MessageId = Id(reader, 1),
+                            Place = (LibraryPlace)reader.GetInt32(2),
+                            Kind = (LibraryFileKind)reader.GetInt32(3),
+                            PlaceId = Id(reader, 4),
+                            PlaceName = reader.GetString(5),
+                            PlaceIsArchived = reader.GetBoolean(6),
+                            PlaceIsDeleted = reader.GetBoolean(7),
+                            SenderId = reader.GetBoolean(11) ? Guid.Empty : Id(reader, 8),
+                            SenderName = reader.GetString(9),
+                            SenderIsErased = reader.GetBoolean(10),
+                            SenderIsCustomer = reader.GetBoolean(11),
+                            CreatedAtUtc = await reader.GetFieldValueAsync<DateTimeOffset>(12, ct).ConfigureAwait(false),
+                            SizeBytes = reader.GetInt64(13),
+                            Width = reader.GetInt32(14),
+                            Height = reader.GetInt32(15),
+                            ContentType = reader.GetString(16),
+                            FileName = reader.GetString(17),
+                            HasText = reader.GetBoolean(18),
+                            IsAlsoElsewhere = reader.GetBoolean(19),
                         });
                     }
                 }
@@ -126,41 +129,42 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<PictureSource>> ReadForLinksAsync(
+    public async Task<IReadOnlyList<LibrarySource>> ReadForLinksAsync(
         OrganizationId organizationId,
-        IReadOnlyList<Guid> messageIds,
+        IReadOnlyList<Guid> objectIds,
         DateTimeOffset nowUtc,
-        Func<IReadOnlyList<PictureSource>, IReadOnlyList<AuditLogEntry>> audit,
+        Func<IReadOnlyList<LibrarySource>, IReadOnlyList<AuditLogEntry>> audit,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(messageIds);
+        ArgumentNullException.ThrowIfNull(objectIds);
         ArgumentNullException.ThrowIfNull(audit);
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            List<PictureSource> rows = [];
-            using (NpgsqlCommand command = new(PictureLibrarySql.ListForLinks, db.Connection, db.Transaction))
+            List<LibrarySource> rows = [];
+            using (NpgsqlCommand command = new(FileLibrarySql.ListForLinks, db.Connection, db.Transaction))
             {
                 _ = command.Parameters.AddWithValue(organizationId.Value);
                 _ = command.Parameters.AddWithValue(nowUtc.UtcDateTime);
-                _ = command.Parameters.AddWithValue(messageIds.ToArray());
+                _ = command.Parameters.AddWithValue(objectIds.ToArray());
                 NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        rows.Add(new PictureSource
+                        rows.Add(new LibrarySource
                         {
-                            MessageId = reader.GetGuid(0),
-                            RoomId = reader.GetGuid(1),
-                            SenderId = reader.GetGuid(2),
-                            SharingBlocked = reader.GetBoolean(3),
-                            ObjectId = new StorageObjectId(reader.GetGuid(4)),
-                            ObjectKey = reader.GetString(5),
-                            ContentType = reader.GetString(6),
-                            SizeBytes = reader.GetInt64(7),
-                            FileName = reader.GetString(8),
+                            ObjectId = new StorageObjectId(reader.GetGuid(0)),
+                            Place = (LibraryPlace)reader.GetInt32(1),
+                            MessageId = Id(reader, 2),
+                            PlaceId = Id(reader, 3),
+                            SenderId = Id(reader, 4),
+                            SharingBlocked = reader.GetBoolean(5),
+                            ObjectKey = reader.GetString(6),
+                            ContentType = reader.GetString(7),
+                            SizeBytes = reader.GetInt64(8),
+                            FileName = reader.GetString(9),
                         });
                     }
                 }
@@ -178,22 +182,21 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
     }
 
     /// <inheritdoc />
-    public async Task<PictureFigures> GetFiguresAsync(
+    public async Task<LibraryFigures> GetFiguresAsync(
         OrganizationId organizationId,
         DateTimeOffset nowUtc,
         int senders,
         int places,
         CancellationToken ct = default)
     {
-        PictureTotal channels = default;
-        PictureTotal direct = default;
-        List<PictureSenderSum> senderSums = [];
-        List<PicturePlaceSum> placeSums = [];
+        List<LibraryTotal> totals = [];
+        List<LibrarySenderSum> senderSums = [];
+        List<LibraryPlaceSum> placeSums = [];
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand command = new(PictureLibrarySql.GetFigures, db.Connection, db.Transaction);
+            using NpgsqlCommand command = new(FileLibrarySql.GetFigures, db.Connection, db.Transaction);
             _ = command.Parameters.AddWithValue(organizationId.Value);
             _ = command.Parameters.AddWithValue(nowUtc.UtcDateTime);
             _ = command.Parameters.AddWithValue(senders);
@@ -203,33 +206,27 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    int kind = reader.GetInt32(0);
-                    long count = reader.GetInt64(7);
-                    long bytes = reader.GetInt64(8);
-                    if (kind == 1)
+                    int row = reader.GetInt32(0);
+                    long count = reader.GetInt64(8);
+                    long bytes = reader.GetInt64(9);
+                    if (row == 1)
                     {
-                        if (reader.GetBoolean(2))
-                        {
-                            direct = new PictureTotal(count, bytes);
-                        }
-                        else
-                        {
-                            channels = new PictureTotal(count, bytes);
-                        }
+                        totals.Add(new LibraryTotal((LibraryPlace)reader.GetInt32(2), (LibraryFileKind)reader.GetInt32(3), count, bytes));
                     }
-                    else if (kind == 2)
+                    else if (row == 2)
                     {
-                        senderSums.Add(new PictureSenderSum(reader.GetGuid(1), reader.GetString(3), reader.GetBoolean(5), count, bytes));
+                        senderSums.Add(new LibrarySenderSum(
+                            reader.GetGuid(1), reader.GetString(4), reader.GetBoolean(6), reader.GetBoolean(7), count, bytes));
                     }
                     else
                     {
-                        placeSums.Add(new PicturePlaceSum(
+                        placeSums.Add(new LibraryPlaceSum(
                             reader.GetGuid(1),
-                            reader.GetBoolean(2) ? PicturePlace.Direct : PicturePlace.Channel,
-                            reader.GetString(3),
+                            (LibraryPlace)reader.GetInt32(2),
                             reader.GetString(4),
-                            reader.GetBoolean(5),
+                            reader.GetString(5),
                             reader.GetBoolean(6),
+                            reader.GetBoolean(7),
                             count,
                             bytes));
                     }
@@ -237,7 +234,7 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
             }
         }
 
-        return new PictureFigures(channels, direct, senderSums, placeSums);
+        return new LibraryFigures(totals, senderSums, placeSums);
     }
 
     /// <inheritdoc />
@@ -253,34 +250,63 @@ public sealed class PostgresPictureLibraryStore : IPictureLibraryStore
         }
     }
 
-    private static string Statement(PictureListFilter filter)
+    // The room and the sender have their own index; after them the place or the kind that only few files have.
+    private static string Statement(LibraryListFilter filter)
     {
-        bool biggest = filter.Sort == PictureSort.Biggest;
+        bool biggest = filter.Sort == LibrarySort.Biggest;
         if (filter.RoomId != Guid.Empty)
         {
             return filter.SenderId != Guid.Empty
-                ? (biggest ? PictureLibrarySql.ListBiggestOfRoomAndSender : PictureLibrarySql.ListNewestOfRoomAndSender)
-                : (biggest ? PictureLibrarySql.ListBiggestOfRoom : PictureLibrarySql.ListNewestOfRoom);
+                ? (biggest ? FileLibrarySql.ListBiggestOfRoomAndSender : FileLibrarySql.ListNewestOfRoomAndSender)
+                : (biggest ? FileLibrarySql.ListBiggestOfRoom : FileLibrarySql.ListNewestOfRoom);
         }
 
         if (filter.SenderId != Guid.Empty)
         {
-            return biggest ? PictureLibrarySql.ListBiggestOfSender : PictureLibrarySql.ListNewestOfSender;
+            return biggest ? FileLibrarySql.ListBiggestOfSender : FileLibrarySql.ListNewestOfSender;
         }
 
-        if (filter.Place == PicturePlace.Channel)
+        if (filter.Place == LibraryPlace.Channel)
         {
-            return biggest ? PictureLibrarySql.ListBiggestOfChannels : PictureLibrarySql.ListNewestOfChannels;
+            return biggest ? FileLibrarySql.ListBiggestOfChannels : FileLibrarySql.ListNewestOfChannels;
         }
 
-        return biggest ? PictureLibrarySql.ListBiggest : PictureLibrarySql.ListNewest;
+        if (filter.Place == LibraryPlace.Customer)
+        {
+            return biggest ? FileLibrarySql.ListBiggestOutsideRooms : FileLibrarySql.ListNewestOutsideRooms;
+        }
+
+        if (filter.Place is LibraryPlace.Profile or LibraryPlace.StaffRecord or LibraryPlace.DataExport)
+        {
+            return biggest ? FileLibrarySql.ListBiggestNotSent : FileLibrarySql.ListNewestNotSent;
+        }
+
+        if (filter.Kind is LibraryFileKind.Video or LibraryFileKind.Audio or LibraryFileKind.Document)
+        {
+            return biggest ? FileLibrarySql.ListBiggestNotPictures : FileLibrarySql.ListNewestNotPictures;
+        }
+
+        return biggest ? FileLibrarySql.ListBiggest : FileLibrarySql.ListNewest;
     }
 
-    private static short[] Kinds(PicturePlace place) => place switch
-    {
-        PicturePlace.Direct => [(short)RoomKind.Direct],
-        PicturePlace.Channel => [(short)RoomKind.PublicChannel, (short)RoomKind.PrivateChannel],
-        PicturePlace.Any => [(short)RoomKind.Direct, (short)RoomKind.PublicChannel, (short)RoomKind.PrivateChannel],
-        _ => throw new ArgumentOutOfRangeException(nameof(place), place, null),
-    };
+    private static int[] Places(LibraryPlace place)
+        => place != LibraryPlace.Any
+            ? [(int)place]
+            :
+            [
+                (int)LibraryPlace.Channel, (int)LibraryPlace.Direct, (int)LibraryPlace.Customer, (int)LibraryPlace.Profile,
+                (int)LibraryPlace.StaffRecord, (int)LibraryPlace.DataExport, (int)LibraryPlace.Unused,
+            ];
+
+    private static int[] Kinds(LibraryFileKind kind)
+        => kind != LibraryFileKind.Any
+            ? [(int)kind]
+            :
+            [
+                (int)LibraryFileKind.Picture, (int)LibraryFileKind.Video, (int)LibraryFileKind.Audio,
+                (int)LibraryFileKind.Document,
+            ];
+
+    private static Guid Id(NpgsqlDataReader reader, int column)
+        => reader.IsDBNull(column) ? Guid.Empty : reader.GetGuid(column);
 }

@@ -9,18 +9,18 @@ using Nx.Domain.Identifiers;
 namespace Nx.Application.Storage;
 
 /// <summary>What the limiter allows of one batch.</summary>
-/// <param name="Allowed">Messages whose links may be given.</param>
+/// <param name="Allowed">Files whose links may be given.</param>
 /// <param name="NewlyCounted">The part of them that was not counted before, to give back when nothing is given.</param>
 /// <param name="ReportLimit">The batch was refused something and the hour has no audit row of that yet.</param>
-internal sealed record PictureGrant(IReadOnlySet<Guid> Allowed, IReadOnlyList<Guid> NewlyCounted, bool ReportLimit);
+internal sealed record LibraryGrant(IReadOnlySet<Guid> Allowed, IReadOnlyList<Guid> NewlyCounted, bool ReportLimit);
 
 /// <summary>
-/// The most different pictures one member is given links to in any hour, over all their connections. Held in memory: an
+/// The most different files one member is given links to in any hour, over all their connections. Held in memory: an
 /// organization lives on one node, and a restart starts the hour again.
 /// </summary>
-internal sealed class PictureLinkLimiter
+internal sealed class LibraryLinkLimiter
 {
-    /// <summary>Different pictures in <see cref="s_window"/>.</summary>
+    /// <summary>Different files in <see cref="s_window"/>.</summary>
     public const int Limit = 1500;
 
     private static readonly TimeSpan s_window = TimeSpan.FromHours(1);
@@ -28,10 +28,10 @@ internal sealed class PictureLinkLimiter
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), Window> _windows = new();
     private readonly TimeProvider _time;
 
-    public PictureLinkLimiter(TimeProvider time) => _time = time;
+    public LibraryLinkLimiter(TimeProvider time) => _time = time;
 
-    /// <summary>Counts the pictures of <paramref name="messageIds"/> that still fit. One already counted costs nothing.</summary>
-    public PictureGrant Take(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> messageIds)
+    /// <summary>Counts the files of <paramref name="objectIds"/> that still fit. One already counted costs nothing.</summary>
+    public LibraryGrant Take(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> objectIds)
     {
         Window window = _windows.GetOrAdd((organizationId, memberId), static _ => new Window());
         DateTimeOffset now = _time.GetUtcNow();
@@ -41,9 +41,9 @@ internal sealed class PictureLinkLimiter
             HashSet<Guid> allowed = [];
             List<Guid> counted = [];
             bool refused = false;
-            for (int i = 0; i < messageIds.Count; i++)
+            for (int i = 0; i < objectIds.Count; i++)
             {
-                Guid id = messageIds[i];
+                Guid id = objectIds[i];
                 if (window.Given.ContainsKey(id))
                 {
                     _ = allowed.Add(id);
@@ -65,12 +65,12 @@ internal sealed class PictureLinkLimiter
                 window.ReportedAt = now;
             }
 
-            return new PictureGrant(allowed, counted, report);
+            return new LibraryGrant(allowed, counted, report);
         }
     }
 
     /// <summary>Takes back a grant that ended with nothing given, its audit row of the limit included.</summary>
-    public void GiveBack(OrganizationId organizationId, MemberId memberId, PictureGrant grant)
+    public void GiveBack(OrganizationId organizationId, MemberId memberId, LibraryGrant grant)
     {
         if (!_windows.TryGetValue((organizationId, memberId), out Window? window))
         {

@@ -85,7 +85,7 @@ public static class RoleAuthorizationPolicy
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="role"/> carries a staff-record node, directly or inherited, or lists a
-    /// picture-library node. Only a standing owner grants, changes or removes such a role, whatever the caller holds.
+    /// file-library node. Only a standing owner grants, changes or removes such a role, whatever the caller holds.
     /// </summary>
     public static bool IsOwnerOnlyRole(CompiledRole role)
     {

@@ -6,27 +6,27 @@ using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Storage;
 
-/// <summary>Pictures of one room.</summary>
+/// <summary>Files of one room or customer conversation.</summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class PicturePlaceWire
+public sealed partial class LibraryPlaceWire
 {
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
-    public static PicturePlaceWire Create() => new();
+    public static LibraryPlaceWire Create() => new();
 
-    /// <summary>Room.</summary>
+    /// <summary>Room or conversation.</summary>
     [SerializeOrder(0)]
-    public Guid RoomId { get; set; }
+    public Guid PlaceId { get; set; }
 
-    /// <summary>Kind of the room.</summary>
+    /// <summary>Kind of place.</summary>
     [SerializeOrder(1)]
-    public PicturePlace Place { get; set; }
+    public LibraryPlace Place { get; set; }
 
-    /// <summary>Channel name, or one person of a 1-1 conversation.</summary>
+    /// <summary>Name of the channel or conversation, or of one person of a 1-1 conversation.</summary>
     [SerializeOrder(2)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The other person of a 1-1 conversation; empty for a channel.</summary>
+    /// <summary>Name of the other person of a 1-1 conversation.</summary>
     [SerializeOrder(3)]
     public string OtherName { get; set; } = string.Empty;
 
@@ -38,11 +38,11 @@ public sealed partial class PicturePlaceWire
     [SerializeOrder(5)]
     public bool IsDeleted { get; set; }
 
-    /// <summary>Pictures.</summary>
+    /// <summary>Files.</summary>
     [SerializeOrder(6)]
     public long Count { get; set; }
 
-    /// <summary>Stored bytes.</summary>
+    /// <summary>Their stored bytes.</summary>
     [SerializeOrder(7)]
     public long SizeBytes { get; set; }
 }

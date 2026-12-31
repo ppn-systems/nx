@@ -28,8 +28,8 @@ internal sealed record PostgresStores
     /// <summary>Gets the storage sums and limit store.</summary>
     public required PostgresStorageUsageStore StorageUsage { get; init; }
 
-    /// <summary>Gets the picture library store.</summary>
-    public required PostgresPictureLibraryStore Pictures { get; init; }
+    /// <summary>Gets the file library store.</summary>
+    public required PostgresFileLibraryStore Library { get; init; }
 
     /// <summary>Gets the omnichannel stores.</summary>
     public required OmnichannelStores Omnichannel { get; init; }
@@ -85,7 +85,7 @@ internal sealed record PostgresStores
             Chat = chat,
             StorageObjects = storageObjects,
             StorageUsage = new PostgresStorageUsageStore(dataSource),
-            Pictures = new PostgresPictureLibraryStore(dataSource),
+            Library = new PostgresFileLibraryStore(dataSource),
             Omnichannel = omnichannel,
             Routing = routing,
             Tags = tags,

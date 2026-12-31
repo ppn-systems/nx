@@ -7,27 +7,27 @@ using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Storage;
 
-/// <summary>The answer for one picture of a link request.</summary>
+/// <summary>The answer for one file of a link request.</summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class PictureLinkWire
+public sealed partial class LibraryLinkWire
 {
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
-    public static PictureLinkWire Create() => new();
+    public static LibraryLinkWire Create() => new();
 
-    /// <summary>Message asked for.</summary>
+    /// <summary>Stored object asked for.</summary>
     [SerializeOrder(0)]
-    public Guid MessageId { get; set; }
+    public Guid ObjectId { get; set; }
 
-    /// <summary>Ok, NotFound, Forbidden (the room forbids sharing), RateLimited (the hour's limit) or Unavailable (try again).</summary>
+    /// <summary>Outcome for this file.</summary>
     [SerializeOrder(1)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Link to the original; a bearer credential.</summary>
+    /// <summary>Short-lived link to the original; empty unless the status is ok.</summary>
     [SerializeOrder(2)]
     public string Url { get; set; } = string.Empty;
 
-    /// <summary>Name of the file, only when opening or downloading.</summary>
+    /// <summary>File name, when opening or downloading.</summary>
     [SerializeOrder(3)]
     public string FileName { get; set; } = string.Empty;
 }

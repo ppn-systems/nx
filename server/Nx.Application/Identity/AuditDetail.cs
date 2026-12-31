@@ -254,17 +254,22 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
-    /// <summary>A shown page of the picture library: the filters as ids and numbers, how many rows, how many from 1-1.</summary>
-    public static string PictureList(PictureListFilter filter, int count, int fromDirect)
+    /// <summary>A shown page of the file library: the filters as ids and numbers, how many rows, how many from 1-1.</summary>
+    public static string FileList(LibraryListFilter filter, int count, int fromDirect)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter w = new(stream))
         {
             w.WriteStartObject();
             w.WriteNumber("sort", (byte)filter.Sort);
-            if (filter.Place != PicturePlace.Any)
+            if (filter.Place != LibraryPlace.Any)
             {
                 w.WriteNumber("placeKind", (byte)filter.Place);
+            }
+
+            if (filter.Kind != LibraryFileKind.Any)
+            {
+                w.WriteNumber("fileKind", (byte)filter.Kind);
             }
 
             if (filter.SenderId != Guid.Empty)
@@ -300,18 +305,18 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
-    /// <summary>The pictures of one sender whose links were given: message ids and their number.</summary>
-    public static string PictureLinks(IReadOnlyList<Guid> messageIds)
+    /// <summary>The files of one sender whose links for tiles were given: object ids and their number.</summary>
+    public static string FileLinks(IReadOnlyList<Guid> objectIds)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter w = new(stream))
         {
             w.WriteStartObject();
-            w.WriteNumber("count", messageIds.Count);
-            w.WriteStartArray("messageIds");
-            for (int i = 0; i < messageIds.Count; i++)
+            w.WriteNumber("count", objectIds.Count);
+            w.WriteStartArray("objectIds");
+            for (int i = 0; i < objectIds.Count; i++)
             {
-                w.WriteStringValue(messageIds[i]);
+                w.WriteStringValue(objectIds[i]);
             }
 
             w.WriteEndArray();
@@ -321,29 +326,38 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
-    /// <summary>One picture that was opened or downloaded.</summary>
-    public static string Picture(Guid messageId, Guid roomId)
+    /// <summary>One file that was opened or downloaded. An empty id is left out.</summary>
+    public static string LibraryFile(Guid objectId, Guid messageId, Guid placeId)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter w = new(stream))
         {
             w.WriteStartObject();
-            w.WriteString("messageId", messageId);
-            w.WriteString("roomId", roomId);
+            w.WriteString("objectId", objectId);
+            if (messageId != Guid.Empty)
+            {
+                w.WriteString("messageId", messageId);
+            }
+
+            if (placeId != Guid.Empty)
+            {
+                w.WriteString("roomId", placeId);
+            }
+
             w.WriteEndObject();
         }
 
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
-    /// <summary>The hour's limit of pictures was reached.</summary>
-    public static string PictureLimitReached(int limit)
+    /// <summary>The hour's limit of files was reached.</summary>
+    public static string FileLimitReached(int limit)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter w = new(stream))
         {
             w.WriteStartObject();
-            w.WriteNumber("pictureLimit", limit);
+            w.WriteNumber("fileLimit", limit);
             w.WriteEndObject();
         }
 

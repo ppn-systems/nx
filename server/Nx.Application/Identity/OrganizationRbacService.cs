@@ -171,7 +171,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return (false, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
         }
 
-        // The role as stored, not only as it would become: stripping an owner-only role is a change of who sees staff records or pictures.
+        // The role as stored, not only as it would become: stripping an owner-only role is a change of who sees staff records or the files.
         if (existing is not null
             && !RoleAuthorizationPolicy.IsStandingOwner(context.Permissions)
             && RoleAuthorizationPolicy.IsOwnerOnlyRole(RoleHierarchyCompiler.CompileCatalog(existingRoles)[existing.Slug]))

@@ -147,10 +147,10 @@ public static class Permissions
     public const string StaffRecordReveal = "staff.record.reveal";
 
     /// <summary>See the pictures members sent, 1-1 conversations included (never granted implicitly by wildcard or inheritance).</summary>
-    public const string CompliancePictureRead = "compliance.picture.read";
+    public const string ComplianceFileRead = "compliance.file.read";
 
-    /// <summary>Delete pictures in the library; works only with <see cref="CompliancePictureRead"/> (never granted implicitly).</summary>
-    public const string CompliancePictureDelete = "compliance.picture.delete";
+    /// <summary>Delete pictures in the library; works only with <see cref="ComplianceFileRead"/> (never granted implicitly).</summary>
+    public const string ComplianceFileDelete = "compliance.file.delete";
 
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [
@@ -197,8 +197,8 @@ public static class Permissions
             StaffRecordRead,
             StaffRecordManage,
             StaffRecordReveal,
-            CompliancePictureRead,
-            CompliancePictureDelete,
+            ComplianceFileRead,
+            ComplianceFileDelete,
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -215,15 +215,15 @@ public static class Permissions
             || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase)
             || IsStaffRecordNode(node)
-            || IsPictureNode(node);
+            || IsFileLibraryNode(node);
 
-    /// <summary>Returns true for the nodes of the picture library: only a standing owner grants them, and no role inherits them.</summary>
-    public static bool IsPictureNode(string node)
-        => string.Equals(node, CompliancePictureRead, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(node, CompliancePictureDelete, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Returns true for the nodes of the file library: only a standing owner grants them, and no role inherits them.</summary>
+    public static bool IsFileLibraryNode(string node)
+        => string.Equals(node, ComplianceFileRead, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, ComplianceFileDelete, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Returns true for the nodes only a standing owner grants.</summary>
-    public static bool IsOwnerOnlyNode(string node) => IsStaffRecordNode(node) || IsPictureNode(node);
+    public static bool IsOwnerOnlyNode(string node) => IsStaffRecordNode(node) || IsFileLibraryNode(node);
 
     /// <summary>Returns true for the nodes of staff records, which only a standing owner grants.</summary>
     public static bool IsStaffRecordNode(string node)

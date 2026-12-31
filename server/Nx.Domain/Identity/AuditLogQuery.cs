@@ -35,10 +35,10 @@ public sealed record AuditLogQuery
     public bool ShowStaffRecords { get; init; }
 
     /// <summary>
-    /// Whether the caller may see whose pictures a row of the picture library is about, and its detail. Set by the service from
+    /// Whether the caller may see whose files a row of the file library is about, and its detail. Set by the service from
     /// the caller's permissions, never from a request.
     /// </summary>
-    public bool ShowPictures { get; init; }
+    public bool ShowFileLibrary { get; init; }
 
     /// <summary>Maximum rows to return.</summary>
     public int Limit { get; init; }

@@ -9,21 +9,21 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Storage.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.RequestPictureLinks"/>. Each message is answered on its own.
+/// Reply to <see cref="C2S.RequestLibraryLinks"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestPictureLinksReply : PacketBase<RequestPictureLinksReply>, IPacketStaticOpcode
+public sealed partial class RequestLibraryLinksReply : PacketBase<RequestLibraryLinksReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestPictureLinksReply;
+    public static ushort StaticOpCode => StorageOpCode.RequestLibraryLinksReply;
 
     /// <summary>Operation status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>One answer for each message, in the order asked.</summary>
+    /// <summary>One answer for each file asked for.</summary>
     [SerializeOrder(1)]
-    public PictureLinkWire[] Links { get; set; } = [];
+    public LibraryLinkWire[] Links { get; set; } = [];
 }

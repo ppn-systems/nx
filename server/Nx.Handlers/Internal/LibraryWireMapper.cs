@@ -10,73 +10,81 @@ using Nx.Contracts.Storage.S2C;
 
 namespace Nx.Handlers.Internal;
 
-/// <summary>Copies the packets of the picture library in and out.</summary>
-internal static class PictureWireMapper
+/// <summary>Copies the packets of the file library in and out.</summary>
+internal static class LibraryWireMapper
 {
-    public static PictureListFilter ToFilter(ListPictures packet) => new()
+    public static LibraryListFilter ToFilter(ListLibraryFiles packet) => new()
     {
         Sort = packet.Sort,
         Place = packet.Place,
+        Kind = packet.Kind,
         SenderId = packet.SenderId,
         RoomId = packet.RoomId,
         FromUtc = ToTime(packet.FromUnixMs),
         ToUtc = ToTime(packet.ToUnixMs),
         MinSizeBytes = packet.MinSizeBytes,
-        AfterMessageId = packet.AfterMessageId,
+        AfterObjectId = packet.AfterObjectId,
         AfterSizeBytes = packet.AfterSizeBytes,
         Limit = packet.Limit,
     };
 
-    public static (IPictureLibraryService Service, Guid[] MessageIds, PictureLinkIntent Intent) ToLinkRequest(
-        IPictureLibraryService service,
-        RequestPictureLinks packet)
-        => (service, [.. packet.MessageIds], packet.Intent);
+    public static (IFileLibraryService Service, Guid[] ObjectIds, LibraryLinkIntent Intent) ToLinkRequest(
+        IFileLibraryService service,
+        RequestLibraryLinks packet)
+        => (service, [.. packet.ObjectIds], packet.Intent);
 
-    public static void Fill(ListPicturesReply reply, PictureListOutcome outcome)
+    public static void Fill(ListLibraryFilesReply reply, LibraryListOutcome outcome)
     {
         reply.Status = outcome.Status;
-        reply.Items = [.. outcome.Items.Select(static r => new PictureWire
+        reply.Items = [.. outcome.Items.Select(static r => new LibraryFileWire
         {
-            MessageId = r.MessageId,
             ObjectId = r.ObjectId,
-            RoomId = r.RoomId,
+            MessageId = r.MessageId,
             Place = r.Place,
+            Kind = r.Kind,
+            PlaceId = r.PlaceId,
             PlaceName = r.PlaceName,
             PlaceIsArchived = r.PlaceIsArchived,
             PlaceIsDeleted = r.PlaceIsDeleted,
             SenderId = r.SenderId,
             SenderName = r.SenderName,
             SenderIsErased = r.SenderIsErased,
-            SentAtUnixMs = r.SentAtUtc.ToUnixTimeMilliseconds(),
+            SenderIsCustomer = r.SenderIsCustomer,
+            CreatedAtUnixMs = r.CreatedAtUtc.ToUnixTimeMilliseconds(),
             SizeBytes = r.SizeBytes,
             Width = r.Width,
             Height = r.Height,
             ContentType = r.ContentType,
+            FileName = r.FileName,
             HasText = r.HasText,
             IsAlsoElsewhere = r.IsAlsoElsewhere,
         })];
         reply.HasMore = outcome.HasMore;
     }
 
-    public static void Fill(RequestPictureFiguresReply reply, PictureFiguresOutcome outcome)
+    public static void Fill(RequestLibraryFiguresReply reply, LibraryFiguresOutcome outcome)
     {
-        PictureFigures? figures = outcome.Figures;
+        LibraryFigures? figures = outcome.Figures;
         reply.Status = outcome.Status;
-        reply.ChannelCount = figures?.Channels.Count ?? 0;
-        reply.ChannelBytes = figures?.Channels.SizeBytes ?? 0;
-        reply.DirectCount = figures?.Direct.Count ?? 0;
-        reply.DirectBytes = figures?.Direct.SizeBytes ?? 0;
-        reply.Senders = figures is null ? [] : [.. figures.Senders.Select(static s => new PictureSenderWire
+        reply.Totals = figures is null ? [] : [.. figures.Totals.Select(static t => new LibraryTotalWire
         {
-            MemberId = s.MemberId,
+            Place = t.Place,
+            Kind = t.Kind,
+            Count = t.Count,
+            SizeBytes = t.SizeBytes,
+        })];
+        reply.Senders = figures is null ? [] : [.. figures.Senders.Select(static s => new LibrarySenderWire
+        {
+            SenderId = s.SenderId,
             Name = s.Name,
             IsErased = s.IsErased,
+            IsCustomer = s.IsCustomer,
             Count = s.Count,
             SizeBytes = s.SizeBytes,
         })];
-        reply.Places = figures is null ? [] : [.. figures.Places.Select(static p => new PicturePlaceWire
+        reply.Places = figures is null ? [] : [.. figures.Places.Select(static p => new LibraryPlaceWire
         {
-            RoomId = p.RoomId,
+            PlaceId = p.PlaceId,
             Place = p.Place,
             Name = p.Name,
             OtherName = p.OtherName,
@@ -88,12 +96,12 @@ internal static class PictureWireMapper
         reply.AsOfUnixMs = figures is null ? 0 : outcome.ReadAt.ToUnixTimeMilliseconds();
     }
 
-    public static void Fill(RequestPictureLinksReply reply, PictureLinksOutcome outcome)
+    public static void Fill(RequestLibraryLinksReply reply, LibraryLinksOutcome outcome)
     {
         reply.Status = outcome.Status;
-        reply.Links = [.. outcome.Links.Select(static l => new PictureLinkWire
+        reply.Links = [.. outcome.Links.Select(static l => new LibraryLinkWire
         {
-            MessageId = l.MessageId,
+            ObjectId = l.ObjectId,
             Status = l.Status,
             Url = l.Url,
             FileName = l.FileName,

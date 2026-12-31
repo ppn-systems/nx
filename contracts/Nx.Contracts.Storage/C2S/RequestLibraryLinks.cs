@@ -11,33 +11,33 @@ using Nx.Contracts.Common.Wire;
 namespace Nx.Contracts.Storage.C2S;
 
 /// <summary>
-/// Requests finished links to pictures. Opening and downloading take one message.
+/// Requests finished links to files. Opening and downloading take one file.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestPictureLinks : PacketBase<RequestPictureLinks>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class RequestLibraryLinks : PacketBase<RequestLibraryLinks>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Most messages of one request.</summary>
-    public const int MaxMessageIds = 12;
+    /// <summary>Most files of one request.</summary>
+    public const int MaxObjectIds = 12;
 
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestPictureLinks;
+    public static ushort StaticOpCode => StorageOpCode.RequestLibraryLinks;
 
-    /// <summary>Messages whose pictures are asked for.</summary>
+    /// <summary>Files asked for.</summary>
     [SerializeOrder(0)]
-    public Guid[] MessageIds { get; set; } = [];
+    public Guid[] ObjectIds { get; set; } = [];
 
     /// <summary>What the links are for.</summary>
     [SerializeOrder(1)]
-    public PictureLinkIntent Intent { get; set; }
+    public LibraryLinkIntent Intent { get; set; }
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
-        if (!WireBounds.Within(this.MessageIds, MaxMessageIds))
+        if (!WireBounds.Within(this.ObjectIds, MaxObjectIds))
         {
-            failureReason = nameof(this.MessageIds);
+            failureReason = nameof(this.ObjectIds);
             return false;
         }
 

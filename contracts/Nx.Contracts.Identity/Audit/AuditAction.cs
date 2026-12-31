@@ -281,18 +281,18 @@ public enum AuditAction : byte
     /// <summary>A poll act was refused by a limit or a pause (the row carries the refusal code).</summary>
     ChannelPollActionRefused = 99,
 
-    /// <summary>A page of the picture library was shown (the row carries the filters as ids and counts).</summary>
-    PictureListViewed = 103,
+    /// <summary>A page of the file library was shown (the row carries the filters as ids and counts).</summary>
+    FileListViewed = 103,
 
-    /// <summary>Links to the originals of one sender's pictures were given, or refused by the hour's limit.</summary>
-    PictureLinksGiven = 104,
+    /// <summary>Links to the originals of one sender's files were given, or refused by the hour's limit.</summary>
+    FileLinksGiven = 104,
 
-    /// <summary>A link to look at one picture was given.</summary>
-    PictureOpened = 105,
+    /// <summary>A link to look at one file of the library was given.</summary>
+    FileOpened = 105,
 
-    /// <summary>A link to save one picture was given.</summary>
-    PictureDownloaded = 106,
+    /// <summary>A link to save one file of the library was given.</summary>
+    FileDownloaded = 106,
 
-    /// <summary>The figures of the picture library were shown.</summary>
-    PictureFiguresViewed = 108,
+    /// <summary>The figures of the file library were shown.</summary>
+    FileFiguresViewed = 108,
 }

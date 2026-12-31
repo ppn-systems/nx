@@ -140,9 +140,9 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new StorageUsageHandlers(storageUsageService, registry));
         }
 
-        if (services.PictureLibrary is { } pictureLibraryService)
+        if (services.FileLibrary is { } fileLibraryService)
         {
-            _ = builder.MapHandlers(() => new PictureLibraryHandlers(pictureLibraryService, registry));
+            _ = builder.MapHandlers(() => new FileLibraryHandlers(fileLibraryService, registry));
         }
     }
 

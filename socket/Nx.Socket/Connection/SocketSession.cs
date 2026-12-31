@@ -153,7 +153,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Routing = new RoutingSocketClient(this);
         this.CareReports = new CareReportSocketClient(this);
         this.Storage = new StorageSocketClient(this);
-        this.Pictures = new PictureLibrarySocketClient(this);
+        this.Library = new FileLibrarySocketClient(this);
         this.PushDevices = new PushDeviceSocketClient(this);
     }
 
@@ -248,7 +248,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     public IStorageSocketClient Storage { get; }
 
     /// <inheritdoc />
-    public IPictureLibrarySocketClient Pictures { get; }
+    public IFileLibrarySocketClient Library { get; }
 
     /// <inheritdoc />
     public IPushDeviceSocketClient PushDevices { get; }

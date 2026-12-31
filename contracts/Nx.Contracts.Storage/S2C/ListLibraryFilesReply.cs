@@ -9,25 +9,25 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Storage.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.ListPictures"/>.
+/// Reply to <see cref="C2S.ListLibraryFiles"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListPicturesReply : PacketBase<ListPicturesReply>, IPacketStaticOpcode
+public sealed partial class ListLibraryFilesReply : PacketBase<ListLibraryFilesReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.ListPicturesReply;
+    public static ushort StaticOpCode => StorageOpCode.ListLibraryFilesReply;
 
     /// <summary>Operation status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>The page.</summary>
+    /// <summary>Files of the page.</summary>
     [SerializeOrder(1)]
-    public PictureWire[] Items { get; set; } = [];
+    public LibraryFileWire[] Items { get; set; } = [];
 
-    /// <summary>More rows follow.</summary>
+    /// <summary>Another page follows.</summary>
     [SerializeOrder(2)]
     public bool HasMore { get; set; }
 }

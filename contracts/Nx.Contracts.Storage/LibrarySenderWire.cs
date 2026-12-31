@@ -6,31 +6,35 @@ using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Storage;
 
-/// <summary>Pictures of one sender.</summary>
+/// <summary>Files of one sender.</summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class PictureSenderWire
+public sealed partial class LibrarySenderWire
 {
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
-    public static PictureSenderWire Create() => new();
+    public static LibrarySenderWire Create() => new();
 
-    /// <summary>Sender.</summary>
+    /// <summary>Member or customer.</summary>
     [SerializeOrder(0)]
-    public Guid MemberId { get; set; }
+    public Guid SenderId { get; set; }
 
-    /// <summary>Display name.</summary>
+    /// <summary>Name of the sender.</summary>
     [SerializeOrder(1)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>The sender was erased.</summary>
+    /// <summary>The member was erased.</summary>
     [SerializeOrder(2)]
     public bool IsErased { get; set; }
 
-    /// <summary>Pictures.</summary>
+    /// <summary>The sender is a customer.</summary>
     [SerializeOrder(3)]
+    public bool IsCustomer { get; set; }
+
+    /// <summary>Files.</summary>
+    [SerializeOrder(4)]
     public long Count { get; set; }
 
-    /// <summary>Stored bytes.</summary>
-    [SerializeOrder(4)]
+    /// <summary>Their stored bytes.</summary>
+    [SerializeOrder(5)]
     public long SizeBytes { get; set; }
 }

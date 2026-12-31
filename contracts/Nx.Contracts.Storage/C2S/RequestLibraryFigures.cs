@@ -8,13 +8,13 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Storage.C2S;
 
 /// <summary>
-/// Requests the figures of the pictures members sent.
+/// Requests the figures of the file library.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class RequestPictureFigures : PacketBase<RequestPictureFigures>, IPacketStaticOpcode
+public sealed partial class RequestLibraryFigures : PacketBase<RequestLibraryFigures>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => StorageOpCode.RequestPictureFigures;
+    public static ushort StaticOpCode => StorageOpCode.RequestLibraryFigures;
 }

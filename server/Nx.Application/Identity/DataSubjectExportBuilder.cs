@@ -465,19 +465,19 @@ public sealed class DataSubjectExportBuilder
             DataSubjectExportAuditEvent r = rows[i];
             // Rows about a staff record keep what was done and when: record id, file id and kind belong to the employer.
             bool staffRecord = r.TargetKind == (short)AuditTargetKind.StaffRecord;
-            // Rows of the picture library keep what was done, when and by whom. The filter and whose pictures were seen are for
-            // the picture right alone; the member's own name stays where the row is about them.
-            bool picture = r.Action is >= (short)AuditAction.PictureListViewed and <= (short)AuditAction.PictureFiguresViewed;
-            Guid? targetMember = picture && r.TargetMemberId != memberId ? null : r.TargetMemberId;
+            // Rows of the file library keep what was done, when and by whom. The filter and whose files were seen are for
+            // the file library right alone; the member's own name stays where the row is about them.
+            bool library = r.Action is >= (short)AuditAction.FileListViewed and <= (short)AuditAction.FileFiguresViewed;
+            Guid? targetMember = library && r.TargetMemberId != memberId ? null : r.TargetMemberId;
             w.WriteStartObject();
             w.WriteString("id", r.Id);
             w.WriteNumber("action", r.Action);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteNumber("targetKind", r.TargetKind);
-            WriteNullableGuid(w, "targetId", staffRecord || (picture && r.TargetId != memberId) ? null : r.TargetId);
+            WriteNullableGuid(w, "targetId", staffRecord || (library && r.TargetId != memberId) ? null : r.TargetId);
             WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
             WriteNullableGuid(w, "targetMemberId", targetMember);
-            w.WriteString("detailJson", staffRecord || picture ? null : r.DetailJson);
+            w.WriteString("detailJson", staffRecord || library ? null : r.DetailJson);
             EndRow(w);
         }
 

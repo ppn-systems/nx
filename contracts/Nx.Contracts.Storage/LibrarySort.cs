@@ -3,12 +3,12 @@
 
 namespace Nx.Contracts.Storage;
 
-/// <summary>Order of the picture library.</summary>
-public enum PictureSort : byte
+/// <summary>Order of the file library.</summary>
+public enum LibrarySort : byte
 {
-    /// <summary>Newest first.</summary>
+    /// <summary>Newest file first.</summary>
     Newest = 1,
 
-    /// <summary>Biggest first.</summary>
+    /// <summary>Biggest file first.</summary>
     Biggest = 2,
 }

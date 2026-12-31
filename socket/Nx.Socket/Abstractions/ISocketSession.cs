@@ -96,8 +96,8 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Object upload and download tickets.</summary>
     IStorageSocketClient Storage { get; }
 
-    /// <summary>The picture library.</summary>
-    IPictureLibrarySocketClient Pictures { get; }
+    /// <summary>The file library.</summary>
+    IFileLibrarySocketClient Library { get; }
 
     /// <summary>Push device registration.</summary>
     IPushDeviceSocketClient PushDevices { get; }

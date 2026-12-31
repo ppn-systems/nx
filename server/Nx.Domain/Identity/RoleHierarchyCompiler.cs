@@ -250,8 +250,8 @@ public static class RoleHierarchyCompiler
                 hasWildcardAll = true;
             }
 
-            // A picture-library node is never inherited: a role holds it only when it lists it itself.
-            foreach (string node in parent.ExactPermissions.Where(static n => !Permissions.IsPictureNode(n)))
+            // A file-library node is never inherited: a role holds it only when it lists it itself.
+            foreach (string node in parent.ExactPermissions.Where(static n => !Permissions.IsFileLibraryNode(n)))
             {
                 _ = exact.Add(node);
             }

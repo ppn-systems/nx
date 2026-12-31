@@ -14,15 +14,17 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel.Customers;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Storage;
 
 namespace Nx.Application.Storage;
 
 /// <summary>
-/// The pictures members sent, for whoever holds <see cref="Permissions.CompliancePictureRead"/>. Nothing is answered before
+/// The files of the organization, for whoever holds <see cref="Permissions.ComplianceFileRead"/>. Nothing is answered before
 /// its audit row is written, and audit rows hold ids and numbers only.
 /// </summary>
-public sealed class PictureLibraryService : IPictureLibraryService
+public sealed class FileLibraryService : IFileLibraryService
 {
     /// <summary>Rows of a page when the request names none.</summary>
     public const int PageSize = 50;
@@ -30,17 +32,17 @@ public sealed class PictureLibraryService : IPictureLibraryService
     /// <summary>Most rows of a page.</summary>
     public const int MaxPageSize = 100;
 
-    /// <summary>Most messages of one link request.</summary>
+    /// <summary>Most files of one link request.</summary>
     public const int MaxLinks = 12;
 
     /// <summary>Senders listed by the figures.</summary>
     public const int FigureSenders = 20;
 
-    /// <summary>Rooms listed by the figures.</summary>
+    /// <summary>Rooms and conversations listed by the figures.</summary>
     public const int FigurePlaces = 100;
 
-    /// <summary>Different pictures a member is given links to in an hour.</summary>
-    public const int HourLimit = PictureLinkLimiter.Limit;
+    /// <summary>Different files a member is given links to in an hour.</summary>
+    public const int HourLimit = LibraryLinkLimiter.Limit;
 
     // Links asked of the sidecar at the same time.
     private const int LinksAtOnce = 3;
@@ -48,14 +50,14 @@ public sealed class PictureLibraryService : IPictureLibraryService
     // Shared by all links of a request, shorter than the handler's limit with room for its database work.
     private static readonly TimeSpan s_linkLimit = TimeSpan.FromSeconds(3);
 
-    private readonly IPictureLibraryStore _store;
+    private readonly IFileLibraryStore _store;
     private readonly IStorageLinkIssuer? _links;
     private readonly TimeProvider _time;
-    private readonly PictureLinkLimiter _limiter;
-    private readonly StorageFiguresCache<PictureFigures> _figures;
+    private readonly LibraryLinkLimiter _limiter;
+    private readonly StorageFiguresCache<LibraryFigures> _figures;
 
-    /// <summary>Initializes a new <see cref="PictureLibraryService"/>.</summary>
-    public PictureLibraryService(IPictureLibraryStore store, IStorageLinkIssuer? links, TimeProvider time)
+    /// <summary>Initializes a new <see cref="FileLibraryService"/>.</summary>
+    public FileLibraryService(IFileLibraryStore store, IStorageLinkIssuer? links, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(time);
@@ -63,33 +65,34 @@ public sealed class PictureLibraryService : IPictureLibraryService
         _store = store;
         _links = links;
         _time = time;
-        _limiter = new PictureLinkLimiter(time);
-        _figures = new StorageFiguresCache<PictureFigures>(time);
+        _limiter = new LibraryLinkLimiter(time);
+        _figures = new StorageFiguresCache<LibraryFigures>(time);
     }
 
     /// <inheritdoc />
-    public async Task<PictureListOutcome> ListAsync(RequestContext context, PictureListFilter filter, CancellationToken ct = default)
+    public async Task<LibraryListOutcome> ListAsync(RequestContext context, LibraryListFilter filter, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
         OpStatus guard = Guard(context);
         if (guard != OpStatus.Ok)
         {
-            return PictureListOutcome.Refused(guard);
+            return LibraryListOutcome.Refused(guard);
         }
 
         if (!Enum.IsDefined(filter.Sort)
             || !Enum.IsDefined(filter.Place)
+            || !Enum.IsDefined(filter.Kind)
             || filter.MinSizeBytes < 0
             || filter.AfterSizeBytes < 0
             || filter.Limit < 0
             || (filter.FromUtc is { } from && filter.ToUtc is { } to && from >= to))
         {
-            return PictureListOutcome.Refused(OpStatus.Invalid);
+            return LibraryListOutcome.Refused(OpStatus.Invalid);
         }
 
         int limit = filter.Limit == 0 ? PageSize : Math.Min(filter.Limit, MaxPageSize);
         DateTimeOffset now = _time.GetUtcNow();
-        IReadOnlyList<PictureRow>? rows = await _store
+        IReadOnlyList<LibraryFileRow>? rows = await _store
             .ListAsync(
                 context.OrganizationId,
                 filter with { Limit = limit + 1 },
@@ -97,70 +100,70 @@ public sealed class PictureLibraryService : IPictureLibraryService
                 found =>
                 {
                     int shown = Math.Min(found.Count, limit);
-                    int direct = found.Take(shown).Count(static r => r.Place == PicturePlace.Direct);
-                    return Audit(context, AuditAction.PictureListViewed, AuditDetail.PictureList(filter, shown, direct), now);
+                    int direct = found.Take(shown).Count(static r => r.Place == LibraryPlace.Direct);
+                    return Audit(context, AuditAction.FileListViewed, AuditDetail.FileList(filter, shown, direct), now);
                 },
                 ct)
             .ConfigureAwait(false);
         if (rows is null)
         {
-            return PictureListOutcome.Refused(OpStatus.Invalid);
+            return LibraryListOutcome.Refused(OpStatus.Invalid);
         }
 
         return rows.Count > limit
-            ? new PictureListOutcome(OpStatus.Ok, [.. rows.Take(limit)], true)
-            : new PictureListOutcome(OpStatus.Ok, rows, false);
+            ? new LibraryListOutcome(OpStatus.Ok, [.. rows.Take(limit).Select(Masked)], true)
+            : new LibraryListOutcome(OpStatus.Ok, [.. rows.Select(Masked)], false);
     }
 
     /// <inheritdoc />
-    public async Task<PictureFiguresOutcome> GetFiguresAsync(RequestContext context, CancellationToken ct = default)
+    public async Task<LibraryFiguresOutcome> GetFiguresAsync(RequestContext context, CancellationToken ct = default)
     {
         // Before the cache: a figure already held is for the same right only.
         OpStatus guard = Guard(context);
         if (guard != OpStatus.Ok)
         {
-            return new PictureFiguresOutcome(guard, null, default);
+            return new LibraryFiguresOutcome(guard, null, default);
         }
 
         OrganizationId organizationId = context.OrganizationId;
-        FiguresSnapshot<PictureFigures> snapshot = await _figures
+        FiguresSnapshot<LibraryFigures> snapshot = await _figures
             .GetAsync(
                 organizationId,
                 token => _store.GetFiguresAsync(organizationId, _time.GetUtcNow(), FigureSenders, FigurePlaces, token),
                 ct)
             .ConfigureAwait(false);
         await _store
-            .RecordAsync(organizationId, Audit(context, AuditAction.PictureFiguresViewed, null, _time.GetUtcNow()), ct)
+            .RecordAsync(organizationId, Audit(context, AuditAction.FileFiguresViewed, null, _time.GetUtcNow()), ct)
             .ConfigureAwait(false);
-        return new PictureFiguresOutcome(OpStatus.Ok, snapshot.Sums, snapshot.ReadAt);
+        return new LibraryFiguresOutcome(OpStatus.Ok, Masked(snapshot.Sums), snapshot.ReadAt);
     }
 
     /// <inheritdoc />
-    public async Task<PictureLinksOutcome> GetLinksAsync(
+    public async Task<LibraryLinksOutcome> GetLinksAsync(
         RequestContext context,
-        IReadOnlyList<Guid> messageIds,
-        PictureLinkIntent intent,
+        IReadOnlyList<Guid> objectIds,
+        LibraryLinkIntent intent,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(messageIds);
+        ArgumentNullException.ThrowIfNull(objectIds);
         OpStatus guard = Guard(context);
         if (guard != OpStatus.Ok)
         {
-            return PictureLinksOutcome.Refused(guard);
+            return LibraryLinksOutcome.Refused(guard);
         }
 
         if (!Enum.IsDefined(intent)
-            || messageIds.Count == 0
-            || messageIds.Count > (intent == PictureLinkIntent.Tiles ? MaxLinks : 1))
+            || objectIds.Count == 0
+            || objectIds.Count > (intent == LibraryLinkIntent.Tiles ? MaxLinks : 1))
         {
-            return PictureLinksOutcome.Refused(OpStatus.Invalid);
+            return LibraryLinksOutcome.Refused(OpStatus.Invalid);
         }
 
-        Guid[] asked = [.. messageIds.Distinct()];
+        Guid[] asked = [.. objectIds.Distinct()];
         DateTimeOffset now = _time.GetUtcNow();
         Dictionary<Guid, OpStatus> answers = asked.ToDictionary(static id => id, static _ => OpStatus.NotFound);
-        List<PictureSource> given = [];
-        PictureGrant? grant = null;
+        List<LibrarySource> given = [];
+        LibraryGrant? grant = null;
         bool written = false;
         try
         {
@@ -171,12 +174,14 @@ public sealed class PictureLibraryService : IPictureLibraryService
                     now,
                     found =>
                     {
-                        List<PictureSource> allowed = [];
-                        foreach (PictureSource source in found)
+                        List<LibrarySource> allowed = [];
+                        foreach (LibrarySource source in found)
                         {
-                            if (intent == PictureLinkIntent.Download && source.SharingBlocked)
+                            // A staff record's file and an export are opened only by their own audited requests.
+                            if (source.Place is LibraryPlace.StaffRecord or LibraryPlace.DataExport
+                                || (intent == LibraryLinkIntent.Download && source.SharingBlocked))
                             {
-                                answers[source.MessageId] = OpStatus.Forbidden;
+                                answers[source.ObjectId.Value] = OpStatus.Forbidden;
                             }
                             else
                             {
@@ -184,16 +189,16 @@ public sealed class PictureLibraryService : IPictureLibraryService
                             }
                         }
 
-                        grant = _limiter.Take(context.OrganizationId, context.MemberId, [.. allowed.Select(static s => s.MessageId)]);
-                        foreach (PictureSource source in allowed)
+                        grant = _limiter.Take(context.OrganizationId, context.MemberId, [.. allowed.Select(static s => s.ObjectId.Value)]);
+                        foreach (LibrarySource source in allowed)
                         {
-                            if (grant.Allowed.Contains(source.MessageId))
+                            if (grant.Allowed.Contains(source.ObjectId.Value))
                             {
                                 given.Add(source);
                             }
                             else
                             {
-                                answers[source.MessageId] = OpStatus.RateLimited;
+                                answers[source.ObjectId.Value] = OpStatus.RateLimited;
                             }
                         }
 
@@ -212,14 +217,14 @@ public sealed class PictureLibraryService : IPictureLibraryService
         }
 
         Dictionary<Guid, StorageLink> links = await this.IssueAsync(context.OrganizationId, given, ct).ConfigureAwait(false);
-        bool named = intent != PictureLinkIntent.Tiles;
-        Dictionary<Guid, PictureSource> sources = given.ToDictionary(static s => s.MessageId);
-        return new PictureLinksOutcome(
+        bool named = intent != LibraryLinkIntent.Tiles;
+        Dictionary<Guid, LibrarySource> sources = given.ToDictionary(static s => s.ObjectId.Value);
+        return new LibraryLinksOutcome(
             OpStatus.Ok,
             [
                 .. asked.Select(id => links.TryGetValue(id, out StorageLink? link)
-                    ? new PictureLinkResult(id, OpStatus.Ok, link.Url, named ? sources[id].FileName : string.Empty)
-                    : new PictureLinkResult(id, sources.ContainsKey(id) ? OpStatus.Unavailable : answers[id], string.Empty, string.Empty)),
+                    ? new LibraryLinkResult(id, OpStatus.Ok, link.Url, named ? sources[id].FileName : string.Empty)
+                    : new LibraryLinkResult(id, sources.ContainsKey(id) ? OpStatus.Unavailable : answers[id], string.Empty, string.Empty)),
             ]);
     }
 
@@ -230,43 +235,47 @@ public sealed class PictureLibraryService : IPictureLibraryService
             return OpStatus.Unauthorized;
         }
 
-        return context.Permissions.HasPermission(Permissions.CompliancePictureRead) ? OpStatus.Ok : OpStatus.Forbidden;
+        return context.Permissions.HasPermission(Permissions.ComplianceFileRead) ? OpStatus.Ok : OpStatus.Forbidden;
     }
 
-    // One row for each sender of a tile batch, with the sender as target; one row for a picture opened or downloaded.
+    // One row for each sender of a tile batch, with the sender as target when it is a member; one row for a file opened or
+    // downloaded.
     private static List<AuditLogEntry> AuditLinks(
         RequestContext context,
-        PictureLinkIntent intent,
-        List<PictureSource> given,
+        LibraryLinkIntent intent,
+        List<LibrarySource> given,
         bool limitReached,
         DateTimeOffset now)
     {
         List<AuditLogEntry> rows = [];
-        if (intent == PictureLinkIntent.Tiles)
+        if (intent == LibraryLinkIntent.Tiles)
         {
-            foreach (IGrouping<Guid, PictureSource> sender in given.GroupBy(static s => s.SenderId))
+            foreach (IGrouping<Guid, LibrarySource> sender in given.GroupBy(static s => s.SenderId))
             {
                 rows.Add(Audit(
                     context,
-                    AuditAction.PictureLinksGiven,
-                    AuditDetail.PictureLinks([.. sender.Select(static s => s.MessageId)]),
+                    AuditAction.FileLinksGiven,
+                    AuditDetail.FileLinks([.. sender.Select(static s => s.ObjectId.Value)]),
                     now,
-                    new MemberId(sender.Key)));
+                    Member(sender.Key)));
             }
         }
         else
         {
-            AuditAction action = intent == PictureLinkIntent.Open ? AuditAction.PictureOpened : AuditAction.PictureDownloaded;
-            rows.AddRange(given.Select(s => Audit(context, action, AuditDetail.Picture(s.MessageId, s.RoomId), now, new MemberId(s.SenderId))));
+            AuditAction action = intent == LibraryLinkIntent.Open ? AuditAction.FileOpened : AuditAction.FileDownloaded;
+            rows.AddRange(given.Select(s => Audit(
+                context, action, AuditDetail.LibraryFile(s.ObjectId.Value, s.MessageId, s.PlaceId), now, Member(s.SenderId))));
         }
 
         if (limitReached)
         {
-            rows.Add(Audit(context, AuditAction.PictureLinksGiven, AuditDetail.PictureLimitReached(HourLimit), now));
+            rows.Add(Audit(context, AuditAction.FileLinksGiven, AuditDetail.FileLimitReached(HourLimit), now));
         }
 
         return rows;
     }
+
+    private static MemberId? Member(Guid id) => id == Guid.Empty ? null : new MemberId(id);
 
     private static AuditLogEntry Audit(
         RequestContext context,
@@ -276,10 +285,28 @@ public sealed class PictureLibraryService : IPictureLibraryService
         MemberId? sender = null)
         => AuditLogEntry.Create(context.OrganizationId, context.MemberId, action, now, targetMemberId: sender, detailJson: detail);
 
+    // A customer's shown name is often their phone number, which a list does not show whole.
+    private static string Shown(string name)
+        => VietnamesePhoneDetector.TryDetect(name, out string phone) ? CustomerBookRules.MaskPhone(phone) : name;
+
+    private static LibraryFileRow Masked(LibraryFileRow row)
+        => row with
+        {
+            PlaceName = row.Place == LibraryPlace.Customer ? Shown(row.PlaceName) : row.PlaceName,
+            SenderName = row.SenderIsCustomer ? Shown(row.SenderName) : row.SenderName,
+        };
+
+    private static LibraryFigures Masked(LibraryFigures figures)
+        => figures with
+        {
+            Senders = [.. figures.Senders.Select(static s => s.IsCustomer ? s with { Name = Shown(s.Name) } : s)],
+            Places = [.. figures.Places.Select(static p => p.Place == LibraryPlace.Customer ? p with { Name = Shown(p.Name) } : p)],
+        };
+
     // What is not ready when the shared limit ends has no entry: the caller may ask again.
     private async Task<Dictionary<Guid, StorageLink>> IssueAsync(
         OrganizationId organizationId,
-        List<PictureSource> sources,
+        List<LibrarySource> sources,
         CancellationToken ct)
     {
         Dictionary<Guid, StorageLink> links = [];
@@ -312,7 +339,7 @@ public sealed class PictureLibraryService : IPictureLibraryService
         {
             if (issued[i] is { } link)
             {
-                links[sources[i].MessageId] = link;
+                links[sources[i].ObjectId.Value] = link;
             }
         }
 
