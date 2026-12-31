@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -32,5 +33,13 @@ public interface IChannelAccountRealtimeNotifier
         MemberId requestedByMemberId,
         Guid commandId,
         ConversationHistoryFetchOutcome outcome,
+        CancellationToken ct);
+
+    /// <summary>Tells the member who asked how a provider read of a poll finished.</summary>
+    Task PublishChannelPollReadFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ChannelPollReadOutcome outcome,
         CancellationToken ct);
 }

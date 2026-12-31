@@ -57,6 +57,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ConversationMarkerSessionService _markers;
     private readonly InboxSessionService _inbox;
     private readonly ChannelAccountRegistry _channelAccounts;
+    private readonly ChannelPollSessionService _channelPolls;
     private readonly MemberDirectoryService _memberDirectory;
     private bool _disposed;
 
@@ -99,6 +100,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             message => this.MessageReceived?.Invoke(message),
             (roomId, messageId, poll) => this.PollChanged?.Invoke(roomId, messageId, poll));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
+        _channelPolls = new ChannelPollSessionService(
+            socket.ChannelMessages,
+            _store,
+            _time,
+            (roomId, messageId, poll) => this.ChannelPollChanged?.Invoke(roomId, messageId, poll));
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
@@ -148,6 +154,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(this.OnAnnouncementsPush));
         _canManageOrganizationProfile = GrantsOrganizationSettings(account.EffectivePermissions);
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
+        _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
+        _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
         this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
@@ -379,6 +387,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<Guid, Guid, PollItem>? PollChanged;
+
+    /// <inheritdoc />
+    public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
+
+    /// <inheritdoc />
+    public bool CanReadChannelPolls => _channelAccounts.CanReadPolls;
+
+    /// <inheritdoc />
+    public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _channelPolls.RefreshAsync(roomId, messageId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)

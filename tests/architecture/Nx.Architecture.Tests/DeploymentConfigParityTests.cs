@@ -236,6 +236,7 @@ public sealed partial class DeploymentConfigParityTests
     [Theory]
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]
+    [InlineData("NX_ZALO_LOG_CONTENT_SHAPES")]
     public void ZaloFeatureSwitch_IsForwardedToConnector_AndDefaultsToOff(string name)
     {
         string compose = Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
@@ -246,5 +247,18 @@ public sealed partial class DeploymentConfigParityTests
 
         string[] envExample = Read("deploy/.env.example").Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
         Assert.Contains(name + "=", envExample);
+    }
+
+    [Fact]
+    public void ChannelPollReadSwitch_IsForwardedToHost_AndDefaultsToOff()
+    {
+        string compose = Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
+        int start = compose.IndexOf("\n  host:\n", StringComparison.Ordinal);
+        int line = compose.IndexOf("NX_CHANNEL_POLL_READ_ENABLED: ${NX_CHANNEL_POLL_READ_ENABLED:-}\n", StringComparison.Ordinal);
+        Assert.True(start >= 0 && line > start, "Host gets the switch, empty unless the operator writes it");
+        Assert.DoesNotMatch(@"\n  [a-z][a-z0-9-]*:\n", compose[(start + 1)..line].Replace("\n  host:\n", "\n", StringComparison.Ordinal));
+
+        string[] envExample = Read("deploy/.env.example").Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
+        Assert.Contains("NX_CHANNEL_POLL_READ_ENABLED=", envExample);
     }
 }

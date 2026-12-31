@@ -1,0 +1,157 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Polls;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
+using Xunit;
+
+namespace Nx.UI.Tests.Session;
+
+/// <summary>The session reads a platform poll only when asked, waits a bounded time, and keeps the newer state.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold nothing; each store is disposed by its test.")]
+public sealed class ChannelPollSessionServiceTests
+{
+    private const string ScopeKey = "0123456789abcdef";
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-0000000000e1");
+    private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-0000000000e2");
+    private static readonly Guid s_command = Guid.Parse("01930000-0000-7000-8000-0000000000e3");
+
+    private static ChannelPollSnapshot Poll(int version, bool outdated = false, params int[] counts)
+        => new([.. counts.Select(static (c, i) => new ChannelPollOptionSnapshot($"Phương án {i}", c, false))], false, false, false, false, false, false, outdated, 0, 1_700_000_000_000, version);
+
+    private static StoredMessage Held(ChannelPollSnapshot poll)
+        => new(
+            new ChatMessageItem
+            {
+                MessageId = s_message,
+                RoomId = s_room,
+                RoomSeq = 1,
+                SenderId = Guid.Empty,
+                SenderName = "A",
+                Body = "Ăn gì?",
+                ChannelPoll = ChannelPollSessionService.Map(poll),
+                ChangeSeq = 7,
+            },
+            7,
+            0);
+
+    private static IChannelMessageSocketClient Socket(Guid command)
+    {
+        IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
+        _ = socket.RefreshChannelPollAsync(s_room, s_message, Arg.Any<CancellationToken>())
+            .Returns(new RefreshChannelPollOutcome(OpStatus.Ok, command, null));
+        return socket;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot(bool sqlite)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "nx-channel-poll-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(directory);
+        ILocalWorkspaceStore store = sqlite
+            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
+            : new InMemoryLocalWorkspaceStore(ScopeKey);
+        try
+        {
+            // Closed before the directory goes: Windows cannot delete an open database.
+            await using (store.ConfigureAwait(true))
+            {
+                await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
+                long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
+                List<ChannelPollItem> changes = [];
+                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) => changes.Add(poll));
+
+                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(3, false, 3, 2)));
+                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(1, false, 0, 1)));
+                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(3, true, 3, 2)));
+                // A snapshot read before all this comes in late.
+                await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
+
+                ChannelPollItem held = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).ChannelPoll!;
+                Assert.Equal([3, 2], held.Options.Select(static o => o.Votes));
+                Assert.True(held.IsOutdated);
+                Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
+                Assert.Equal(3, changes.Count);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AConversationTakenAway_StoresNothing()
+    {
+        InMemoryLocalWorkspaceStore inner = new(ScopeKey);
+        await inner.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
+        CustomerStoreGate gate = new(inner, ScopeKey, TimeProvider.System) { IsTaken = static id => id == s_room };
+        await using (gate.ConfigureAwait(true))
+        {
+            await gate.UpdateChannelPollAsync(s_room, s_message, ChannelPollSessionService.Map(Poll(3, false, 3, 2))).ConfigureAwait(true);
+
+            Assert.Equal(2, Assert.Single(await inner.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).ChannelPoll!.Version);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutAFinishPush_TheReadFailsAfter75Seconds()
+    {
+        FakeTimeProvider time = new();
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await using (store.ConfigureAwait(true))
+        {
+            ChannelPollSessionService service = new(Socket(s_command), store, time, static (_, _, _) => { });
+
+            ChannelPollRefresh answer = await service.RefreshAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+            time.Advance(TimeSpan.FromSeconds(74));
+            Assert.False(answer.Finished!.IsCompleted);
+            time.Advance(TimeSpan.FromSeconds(1));
+
+            Assert.False(await answer.Finished.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, ChannelPollReadOutcome.Ok)]
+    [InlineData(true, ChannelPollReadOutcome.Ok)]
+    [InlineData(false, ChannelPollReadOutcome.Failed)]
+    [InlineData(false, ChannelPollReadOutcome.Throttled)]
+    public async Task TheFinishPush_EndsTheRead_AlsoWhenItOvertakesTheReply(bool early, ChannelPollReadOutcome outcome)
+    {
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await using (store.ConfigureAwait(true))
+        {
+            ChannelPollSessionService service = new(Socket(s_command), store, new FakeTimeProvider(), static (_, _, _) => { });
+            if (early)
+            {
+                service.OnFinished(new ChannelPollReadFinishedSnapshot(s_command, outcome));
+            }
+
+            ChannelPollRefresh answer = await service.RefreshAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+            if (!early)
+            {
+                service.OnFinished(new ChannelPollReadFinishedSnapshot(s_command, outcome));
+            }
+
+            Assert.Equal(outcome == ChannelPollReadOutcome.Ok, await answer.Finished!.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+        }
+    }
+}

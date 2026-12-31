@@ -136,6 +136,34 @@ internal static class OmnichannelWireMapper
             SenderDisplayName = message.SenderDisplayName,
             ModSeq = message.ModSeq,
             FailureReason = message.FailureReason,
+            Poll = ToPollWire(message.RecalledAt is null ? message.Poll : null),
+        };
+    }
+
+    // The provider's poll and option ids stay on the server.
+    public static ChannelPollWire ToPollWire(ChannelPollRecord? poll)
+    {
+        if (poll is null)
+        {
+            return new ChannelPollWire();
+        }
+
+        return new ChannelPollWire
+        {
+            HasPoll = true,
+            Options = [.. poll.OptionTexts],
+            Counts = [.. poll.OptionCounts],
+            Chosen = [.. poll.OptionChosen],
+            OptionsCut = poll.OptionsCut,
+            Multiple = poll.IsMultiple,
+            Anonymous = poll.IsAnonymous,
+            ResultHidden = poll.IsResultHidden,
+            IsOwn = poll.IsOwn,
+            IsClosed = poll.IsClosed,
+            IsOutdated = poll.IsOutdated,
+            ClosesAtUnixMs = poll.ClosesAt?.ToUnixTimeMilliseconds() ?? 0,
+            RefreshedAtUnixMs = poll.RefreshedAt?.ToUnixTimeMilliseconds() ?? 0,
+            Version = poll.Version,
         };
     }
 

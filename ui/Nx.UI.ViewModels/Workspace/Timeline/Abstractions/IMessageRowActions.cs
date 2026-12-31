@@ -103,4 +103,10 @@ public interface IMessageRowActions
 
     /// <summary>The picture of the row came on screen, or left it.</summary>
     void PictureOnScreen(MessageEntryViewModel row, bool onScreen);
+
+    /// <summary>What the member did with the platform poll of the row, kept while its row is built again.</summary>
+    ChannelPollReadState ChannelPollRead(MessageEntryViewModel row);
+
+    /// <summary>Asks for the results of the platform poll of the row.</summary>
+    Task RefreshChannelPollAsync(MessageEntryViewModel row);
 }

@@ -642,6 +642,12 @@ public sealed class SettingsViewModelTests
             remove => _inner.PasswordChangeRequirementEnded -= value;
         }
 
+        public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged { add { } remove { } }
+
+        public bool CanReadChannelPolls => false;
+
+        public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => throw new NotSupportedException();
+
         public event Action<Guid, Guid, PollItem>? PollChanged
         {
             add => _inner.PollChanged += value;

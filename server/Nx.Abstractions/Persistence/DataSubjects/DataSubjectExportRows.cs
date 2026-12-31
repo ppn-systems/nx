@@ -168,7 +168,8 @@ public sealed record DataSubjectExportGroupMessage(
     Guid? AttachmentObjectId,
     string AttachmentFileName,
     string AttachmentContentType,
-    long AttachmentSizeBytes);
+    long AttachmentSizeBytes,
+    IReadOnlyList<string> PollOptions);
 
 /// <summary>One outbound @mention addressing a group sender: where it sits in a message. Never carries text or other people's ids.</summary>
 public sealed record DataSubjectExportGroupMention(
