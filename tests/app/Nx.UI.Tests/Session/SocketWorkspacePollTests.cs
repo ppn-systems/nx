@@ -17,6 +17,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -207,21 +208,7 @@ public sealed class SocketWorkspacePollTests
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
         => new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = ScopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            },
+            TestAccounts.Descriptor(s_me, scopeKey: ScopeKey),
             socket,
             localStore: store);
 
@@ -230,13 +217,8 @@ public sealed class SocketWorkspacePollTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatTimelinePush>? message = null;
         Action<ChatPollPush>? poll = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => message = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Polls.SubscribePollChanges(Arg.Do<Action<ChatPollPush>>(cb => poll = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => message = cb));
+        _ = socket.Polls.SubscribePollChanges(Arg.Do<Action<ChatPollPush>>(cb => poll = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         timeline = p => message!(p);

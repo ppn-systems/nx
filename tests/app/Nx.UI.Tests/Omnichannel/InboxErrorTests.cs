@@ -81,6 +81,12 @@ public sealed class InboxErrorTests
 
         TextBlock line = Assert.Single(h.ShownInConversation(h.Loc.Get(key)));
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line));
+        Assert.True(h.Vm.CustomerInfo.HasOmnichannelError);
+
+        // The same action succeeding takes its error away.
+        await h.SucceedAsync(writer).ConfigureAwait(true);
+
+        Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
     });
 
     [Fact]
@@ -116,26 +122,6 @@ public sealed class InboxErrorTests
 
         Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
         Assert.Empty(h.ShownInConversation(h.Loc.Get("OmnichannelErrorPin")));
-    });
-
-    [Theory]
-    [InlineData(Writer.Attachment)]
-    [InlineData(Writer.QuickReplySave)]
-    [InlineData(Writer.QuickReplyDelete)]
-    [InlineData(Writer.TagSave)]
-    [InlineData(Writer.Pin)]
-    [InlineData(Writer.Unread)]
-    [InlineData(Writer.Assignment)]
-    [InlineData(Writer.Contact)]
-    [InlineData(Writer.Load)]
-    public Task TheSameActionSucceeding_RemovesItsError(Writer writer) => RunAsync(writer, async h =>
-    {
-        await h.FailAsync(writer).ConfigureAwait(true);
-        Assert.True(h.Vm.CustomerInfo.HasOmnichannelError);
-
-        await h.SucceedAsync(writer).ConfigureAwait(true);
-
-        Assert.False(h.Vm.CustomerInfo.HasOmnichannelError);
     });
 
     [Fact]

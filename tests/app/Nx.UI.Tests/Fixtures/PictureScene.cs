@@ -55,20 +55,7 @@ internal sealed class PictureScene : IAsyncDisposable
             rooms.Add(room with { RoomId = ThirdRoomId, Title = "nữa", LastActivityAtUtc = Now.AddMinutes(-10) });
         }
         IWorkspaceSession session = this.Session;
-        _ = session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-            DisplayName = "Tôi",
-        });
+        _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")));
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));

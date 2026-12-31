@@ -4,21 +4,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Timeline;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -40,16 +34,16 @@ public sealed class HeadlessSearchOfferedTests
         {
             vm.SetCompactLayout(compact);
             TimelineHeaderView view = new() { DataContext = vm };
-            using IDisposable window = Show(view);
+            using IDisposable window = HeadlessViews.Show(view, 900, 800);
 
             _ = Assert.Single(ShownSearchButtons(view, vm));
 
             vm.Room.IsOverseeReadOnly = true;
-            Pump();
+            HeadlessViews.Pump();
             Assert.Empty(ShownSearchButtons(view, vm));
 
             vm.Room.IsOverseeReadOnly = false;
-            Pump();
+            HeadlessViews.Pump();
             _ = Assert.Single(ShownSearchButtons(view, vm));
             await Task.CompletedTask.ConfigureAwait(true);
         }).ConfigureAwait(true);
@@ -61,13 +55,13 @@ public sealed class HeadlessSearchOfferedTests
         await RunAsync(async vm =>
         {
             RoomQuickActionsView view = new() { DataContext = vm };
-            using IDisposable window = Show(view);
+            using IDisposable window = HeadlessViews.Show(view, 900, 800);
             Button action = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "QuickActionSearchButton");
 
             Assert.True(action.IsVisible);
 
             vm.Room.IsOverseeReadOnly = true;
-            Pump();
+            HeadlessViews.Pump();
             Assert.False(action.IsVisible);
             await Task.CompletedTask.ConfigureAwait(true);
         }).ConfigureAwait(true);
@@ -122,7 +116,7 @@ public sealed class HeadlessSearchOfferedTests
         {
             vm.L.Locale = culture == "en-US" ? AppLocale.English : AppLocale.Vietnamese;
             ConversationListView view = new() { DataContext = vm };
-            using IDisposable window = Show(view);
+            using IDisposable window = HeadlessViews.Show(view, 900, 800);
             SidebarMessageSearchViewModel search = vm.ConversationList.MessageSearch;
 
             // Words of an internal room, so that the search has something to find once it is asked.
@@ -179,60 +173,26 @@ public sealed class HeadlessSearchOfferedTests
     {
         time.Advance(SidebarMessageSearchViewModel.Debounce);
         await search.Settled.ConfigureAwait(true);
-        Pump();
-    }
-
-    private static IDisposable Show(Control view)
-    {
-        Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 800, Content = view });
-        window.Show();
-        Pump();
-        return new Closer(window);
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
+        HeadlessViews.Pump();
     }
 
     private static Task RunAsync(Func<WorkspaceViewModel, Task> body) => RunAsync((vm, _) => body(vm));
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, FakeTimeProvider, Task> body)
+    private static Task RunAsync(Func<WorkspaceViewModel, FakeTimeProvider, Task> body)
     {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
+        return HeadlessViews.InShowcaseAsync(
+            time,
+            async (vm, showcase) =>
             {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                showcase.SetOverseePermission(true);
-                await using (showcase.ConfigureAwait(true))
+                if (vm.Room.ActiveRoomId == Guid.Empty)
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        if (vm.Room.ActiveRoomId == Guid.Empty)
-                        {
-                            IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
-                            await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
-                        }
-
-                        await body(vm, time).ConfigureAwait(true);
-                    }
+                    IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                    await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
                 }
 
-                return true;
+                await body(vm, time).ConfigureAwait(true);
             },
-            CancellationToken.None).ConfigureAwait(true);
-    }
-
-    private sealed class Closer(Window window) : IDisposable
-    {
-        public void Dispose() => window.Close();
+            arrange: static showcase => showcase.SetOverseePermission(true));
     }
 }

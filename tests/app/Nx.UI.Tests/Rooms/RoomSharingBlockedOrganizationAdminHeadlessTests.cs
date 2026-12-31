@@ -6,8 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -52,12 +50,12 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                         window.Show();
                         try
                         {
-                            Pump();
+                            HeadlessViews.Pump();
                             ToggleSwitch toggle = view.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "SharingBlockedToggle");
                             Assert.True(toggle.IsEnabled);
 
                             showcase.SetOrganizationAdmin(false);
-                            Pump();
+                            HeadlessViews.Pump();
                             Assert.False(toggle.IsEnabled);
                         }
                         finally
@@ -70,14 +68,5 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
     }
 }
