@@ -91,6 +91,35 @@ public sealed class SenderPictureHeadlessTests
         });
 
     [Fact]
+    public async Task RowsThatMissThePictureTogether_DecodeItOnce()
+    {
+        using ManualResetEventSlim held = new();
+        await RunAsync(async () =>
+        {
+            (SenderAvatarView first, AvatarBadgeControl one) = Picture();
+            (SenderAvatarView second, AvatarBadgeControl other) = Picture();
+            int calls = 0;
+            one.Codec = other.Codec = (_, _) =>
+            {
+                _ = Interlocked.Increment(ref calls);
+                _ = held.Wait(TimeSpan.FromSeconds(30));
+                return Bitmap();
+            };
+            Window window = Show(new StackPanel { Children = { first, second } });
+            byte[] picture = Png(200, 200);
+
+            first.DataContext = Entry("An", SenderTarget.Member, picture);
+            second.DataContext = Entry("An", SenderTarget.Member, picture);
+            held.Set();
+            await PictureScene.UntilAsync(() => Pumped(one.HasAvatarImage && other.HasAvatarImage)).ConfigureAwait(true);
+
+            Assert.Equal(1, calls);
+            Assert.Same(one.AvatarBitmap, other.AvatarBitmap);
+            window.Close();
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task ASenderChangedWhileDecoding_NeverShowsTheFormerPicture()
     {
         using ManualResetEventSlim first = new();
