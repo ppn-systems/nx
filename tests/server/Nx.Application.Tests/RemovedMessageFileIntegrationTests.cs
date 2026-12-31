@@ -46,6 +46,7 @@ public sealed class RemovedMessageFileIntegrationTests : IAsyncLifetime
 
         PostgresMessageSearchStore search = new(_db.Runtime);
         Assert.Empty(await search.SearchRoomMessagesAsync(first, firstRoom, firstMembers[1], "gia", null, null, null, 10).ConfigureAwait(true));
+        Assert.Empty(await search.SearchMessagesAllRoomsAsync(first, firstMembers[1], "gia", null, null, null, 10).ConfigureAwait(true));
 
         MessageMutationResult edit = await new PostgresMessageMutationStore(_db.Runtime)
             .EditMessageAsync(first, firstRoom, new MessageId(firstMessage), firstMembers[0], "nội dung mới", _db.Now).ConfigureAwait(true);
@@ -60,6 +61,11 @@ public sealed class RemovedMessageFileIntegrationTests : IAsyncLifetime
         Assert.Equal((RemovedFileKind.None, body, fileName, contentType), (kept.RemovedFile, kept.Body, kept.AttachmentFileName, kept.AttachmentContentType));
         Assert.Equal(secondMessage, kept.Id.Value);
         Assert.NotEmpty(await search.SearchRoomMessagesAsync(second, secondRoom, secondMembers[1], "gia", null, null, null, 10).ConfigureAwait(true));
+
+        // Words a member wrote beside the file are still found after it is gone.
+        await _db.ExecAdminAsync($"UPDATE message SET body = 'ghi chú giả' WHERE id = '{firstMessage}'").ConfigureAwait(true);
+        Assert.NotEmpty(await search.SearchRoomMessagesAsync(first, firstRoom, firstMembers[1], "ghi chu", null, null, null, 10).ConfigureAwait(true));
+        Assert.NotEmpty(await search.SearchMessagesAllRoomsAsync(first, firstMembers[1], "ghi chu", null, null, null, 10).ConfigureAwait(true));
     }
 
     private async Task<(OrganizationId Organization, List<MemberId> Members, RoomId Room, Guid Message)> SendAsync(

@@ -12,6 +12,8 @@ internal static class MessageSearchSql
     // tsquery from it with the same folding as the indexed body: the parts of one typed word must follow each other, the last
     // one as a prefix, or be written together, and all words must match; a number typed with separators also matches its joined form. A query without
     // a letter or digit yields a NULL tsquery and so no rows.
+    // Text made from the name of a removed file (RoomPreviewRules.IsGeneratedAttachmentText) is shown to nobody, so it is
+    // not found by it; words a member wrote beside the file stay searchable.
     // Keyset paging is newest first on (created_at truncated to milliseconds, id); the wire cursor is millisecond precision.
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
@@ -29,7 +31,9 @@ internal static class MessageSearchSql
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $3 AND mh.message_id = m.id)
           AND ($4 = ''
-               OR m.search_tsv @@ (SELECT nx_search_query($4))
+               OR (m.search_tsv @@ (SELECT nx_search_query($4)) AND NOT (m.attachment_removed_at IS NOT NULL
+                      AND (lower(btrim(m.body, E' \t\r\n')) = lower(m.attachment_file_name)
+                           OR right(lower(btrim(m.body, E' \t\r\n')), length(m.attachment_file_name) + 2) = '(' || lower(m.attachment_file_name) || ')') IS TRUE))
                OR (m.attachment_removed_at IS NULL
                    AND lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'))
           AND ($5::uuid IS NULL OR m.sender_id = $5)
@@ -60,6 +64,10 @@ internal static class MessageSearchSql
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $2 AND mh.message_id = m.id)
           AND $3 <> ''
           AND m.search_tsv @@ (SELECT nx_search_query($3))
+          -- Text made from the name of a removed file is shown to nobody, so it is not found by it.
+          AND NOT (m.attachment_removed_at IS NOT NULL
+              AND (lower(btrim(m.body, E' \t\r\n')) = lower(m.attachment_file_name)
+                   OR right(lower(btrim(m.body, E' \t\r\n')), length(m.attachment_file_name) + 2) = '(' || lower(m.attachment_file_name) || ')') IS TRUE)
           AND ($4::uuid IS NULL OR m.sender_id = $4)
           AND ($5::timestamptz IS NULL OR m.created_at >= $5)
           AND ($6::timestamptz IS NULL OR m.created_at <= $6)
