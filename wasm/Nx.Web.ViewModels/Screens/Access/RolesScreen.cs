@@ -768,7 +768,7 @@ public sealed class RolesScreen
     {
         if (!draft.IsEdit && !draft.IsSlugTyped)
         {
-            draft.SetAutoSlug(RoleCode.Free(draft.DisplayName, _roles.Select(static r => r.Slug)));
+            draft.SetAutoSlug(RoleSlug.Free(draft.DisplayName, _roles.Select(static r => r.Slug)));
         }
     }
 

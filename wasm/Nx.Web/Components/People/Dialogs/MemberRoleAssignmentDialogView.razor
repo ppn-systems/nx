@@ -11,7 +11,7 @@
                     @foreach (var role in Roles.Where(r => Screen?.Offers(r, Held) != false))
                     {
                         <label class="check">
-                            <input type="checkbox" disabled="@(LockedByOwnerRole || (!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants))" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
+                            <input type="checkbox" disabled="@(LockedByOwnerRole || (!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= MemberProvisionDraft.MaxRoleGrants))" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
                             <span>@RoleText.Name(L, role)</span>
                             @if (Dialog.ExpiresAtUnixMs(role.Slug) is > 0 and var until)
                             {

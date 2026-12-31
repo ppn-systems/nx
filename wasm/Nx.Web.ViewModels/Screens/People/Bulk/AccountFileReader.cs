@@ -12,7 +12,7 @@ using Nx.Web.ViewModels.Text;
 namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>Reads the accounts file and names every problem at its line. The rules repeat the server's; it decides.</summary>
-public static class AccountFile
+public static class AccountFileReader
 {
     /// <summary>Most account lines of one file: about three minutes of requests at the pace of <see cref="BulkRunner"/>.</summary>
     public const int MaxLines = 500;
@@ -102,7 +102,7 @@ public static class AccountFile
             {
                 problems.Add(new ImportProblem("Import_Problem_NoName"));
             }
-            else if (name.Length > ProvisionDraft.MaxDisplayNameLength)
+            else if (name.Length > MemberProvisionDraft.MaxDisplayNameLength)
             {
                 problems.Add(new ImportProblem("Import_Problem_NameTooLong"));
             }
@@ -112,7 +112,7 @@ public static class AccountFile
             {
                 problems.Add(new ImportProblem("Import_Problem_NoEmail"));
             }
-            else if (normalized.Length > ProvisionDraft.MaxEmailLength)
+            else if (normalized.Length > MemberProvisionDraft.MaxEmailLength)
             {
                 problems.Add(new ImportProblem("Import_Problem_EmailTooLong"));
             }
@@ -153,7 +153,7 @@ public static class AccountFile
                 }
             }
 
-            if (slugs.Count > ProvisionDraft.MaxRoleGrants)
+            if (slugs.Count > MemberProvisionDraft.MaxRoleGrants)
             {
                 problems.Add(new ImportProblem("Import_Problem_TooManyRoles"));
             }

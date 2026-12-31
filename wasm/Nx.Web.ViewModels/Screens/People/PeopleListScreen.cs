@@ -218,7 +218,7 @@ public sealed class PeopleListScreen
         {
             PeopleSignInFilter choice = this.Filter.SignIn;
             return choice is PeopleSignInFilter.All or PeopleSignInFilter.NoSignIn
-                || (AdminRights.ListsAccounts(_can) && (choice != PeopleSignInFilter.Elevated || _can(AdminPermissions.RoleRead)))
+                || (AdminRights.CanListAccounts(_can) && (choice != PeopleSignInFilter.Elevated || _can(AdminPermissions.RoleRead)))
                 ? choice
                 : PeopleSignInFilter.All;
         }

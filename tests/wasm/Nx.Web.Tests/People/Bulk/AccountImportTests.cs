@@ -234,7 +234,7 @@ public sealed class AccountImportTests
         MembersScreen screen = await _fake.ScreenAsync().ConfigureAwait(true);
         screen.Import.Open();
 
-        await screen.Import.LoadFileAsync(new byte[AccountFile.MaxBytes + 1]).ConfigureAwait(true);
+        await screen.Import.LoadFileAsync(new byte[AccountFileReader.MaxBytes + 1]).ConfigureAwait(true);
         Assert.Equal("Import_File_TooBig", screen.Import.ErrorKey);
         _fake.ListStatus = OpStatus.Unavailable;
         await screen.Import.LoadFileAsync(Encoding.UTF8.GetBytes(File)).ConfigureAwait(true);

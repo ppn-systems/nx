@@ -8,15 +8,15 @@
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="pv-name">@L["Provision_Name"]</label>
-                    <input id="pv-name" type="text" maxlength="@ProvisionDraft.MaxDisplayNameLength" @bind="Dialog.Draft.DisplayName" @bind:event="oninput" />
+                    <input id="pv-name" type="text" maxlength="@MemberProvisionDraft.MaxDisplayNameLength" @bind="Dialog.Draft.DisplayName" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="pv-email">@L["Provision_Email"]</label>
-                    <input id="pv-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" @bind="Dialog.Draft.Email" @bind:event="oninput" />
+                    <input id="pv-email" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" @bind="Dialog.Draft.Email" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
-                    <input id="pv-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="Dialog.Draft.InitialPassword" @bind:event="oninput" />
+                    <input id="pv-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="Dialog.Draft.InitialPassword" @bind:event="oninput" />
                 </div>
                 <label class="check"><input type="checkbox" @bind="Dialog.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
                 @if (Roles.Count > 0)

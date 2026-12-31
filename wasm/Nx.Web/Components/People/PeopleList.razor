@@ -293,7 +293,7 @@
         return People.LoadAsync();
     }
 
-    private bool Admin => AdminRights.ListsAccounts(Session.Can);
+    private bool Admin => AdminRights.CanListAccounts(Session.Can);
 
     private bool Selects => Admin && Accounts.Bulk.CanSelect;
 
@@ -310,7 +310,7 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         string relative = Nav.ToBaseRelativePath(e.Location);
-        if (AccountChecks.IsListAddress(relative))
+        if (AccountCheckRules.IsListAddress(relative))
         {
             _ = InvokeAsync(() =>
             {

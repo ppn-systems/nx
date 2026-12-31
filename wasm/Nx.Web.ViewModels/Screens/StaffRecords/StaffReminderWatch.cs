@@ -72,10 +72,10 @@ public sealed class StaffReminderWatch : IDisposable
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether the member sees reminders at all.</summary>
-    public bool CanSee => AdminRights.ReadsStaff(_can);
+    public bool CanSee => AdminRights.CanReadStaffRecords(_can);
 
     /// <summary>Gets a value indicating whether the member decides on terms that are over.</summary>
-    public bool CanDecide => AdminRights.ManagesStaff(_can) && _isAdmin();
+    public bool CanDecide => AdminRights.CanManageStaffRecords(_can) && _isAdmin();
 
     /// <summary>Gets the number of the menu: everything due and not hidden; 0 also while it is not known.</summary>
     public int Count => this.Summary?.Kinds.Sum(static k => k.Due) ?? 0;
@@ -85,7 +85,7 @@ public sealed class StaffReminderWatch : IDisposable
 
     /// <summary>Gets how many items are over that this member can act on.</summary>
     public int Over => this.Summary?.Kinds
-        .Where(k => k.Kind == StaffReminderKind.Retention ? this.CanDecide : AdminRights.ManagesStaff(_can))
+        .Where(k => k.Kind == StaffReminderKind.Retention ? this.CanDecide : AdminRights.CanManageStaffRecords(_can))
         .Sum(static k => k.Over) ?? 0;
 
     /// <summary>Returns how many items of <paramref name="kind"/> are due and not hidden.</summary>
@@ -104,7 +104,7 @@ public sealed class StaffReminderWatch : IDisposable
             return Task.CompletedTask;
         }
 
-        (IStaffRecordSocketClient, bool, bool) key = (client, AdminRights.ManagesStaff(_can), _isAdmin());
+        (IStaffRecordSocketClient, bool, bool) key = (client, AdminRights.CanManageStaffRecords(_can), _isAdmin());
         if (_key == key)
         {
             return _running;

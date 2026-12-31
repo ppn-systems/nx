@@ -34,11 +34,11 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="si-email">@L["Person_SignInEmail"]</label>
-                    <input id="si-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" value="@form.Email" @oninput="e => form.Email = Text(e)" />
+                    <input id="si-email" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" value="@form.Email" @oninput="e => form.Email = Text(e)" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="si-password">@L["Provision_Password"]</label>
-                    <input id="si-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" value="@form.Password" @oninput="e => form.Password = Text(e)" />
+                    <input id="si-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" value="@form.Password" @oninput="e => form.Password = Text(e)" />
                 </div>
                 <label class="check"><input type="checkbox" checked="@form.MustChangePassword" @onchange="e => form.MustChangePassword = e.Value is true" /><span>@L["Provision_MustChange"]</span></label>
                 @if (_directory is { Roles.Count: > 0 } directory)

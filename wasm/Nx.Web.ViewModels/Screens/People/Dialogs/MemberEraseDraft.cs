@@ -9,10 +9,10 @@ namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 /// Typed-confirmation state of the erase-member dialog. The admin must type the member's e-mail (or the display name when
 /// the member has no e-mail) exactly, ignoring case and surrounding spaces. The typed text is never kept after the call.
 /// </summary>
-public sealed class EraseMemberDraft
+public sealed class MemberEraseDraft
 {
     /// <summary>Initializes the draft for a member whose e-mail (or fallback name) is <paramref name="expected"/>.</summary>
-    public EraseMemberDraft(string expected) => this.Expected = expected ?? string.Empty;
+    public MemberEraseDraft(string expected) => this.Expected = expected ?? string.Empty;
 
     /// <summary>Gets the text the admin has to type.</summary>
     public string Expected { get; }

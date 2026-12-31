@@ -166,16 +166,16 @@ public sealed class RolePlainTests
     [InlineData("***", "vai-tro")]
     [InlineData("   ", "")]
     public void TheCode_IsMadeFromTheNameWithoutAccents(string name, string code)
-        => Assert.Equal(code, RoleCode.From(name));
+        => Assert.Equal(code, RoleSlug.From(name));
 
     [Fact]
     public void ALongOrTakenCode_StaysWithinTheServersLimit_AndTakesTheNextNumber()
     {
-        string code = RoleCode.From(new string('a', 80));
+        string code = RoleSlug.From(new string('a', 80));
 
         Assert.True((code + "-99").Length <= RoleDraft.MaxSlugLength);
-        Assert.Equal("kho-3", RoleCode.Free("Kho", ["kho", "KHO-2"]));
-        Assert.Equal("kho", RoleCode.Free("Kho", ["kho-2"]));
+        Assert.Equal("kho-3", RoleSlug.Free("Kho", ["kho", "KHO-2"]));
+        Assert.Equal("kho", RoleSlug.Free("Kho", ["kho-2"]));
     }
 
     [Fact]

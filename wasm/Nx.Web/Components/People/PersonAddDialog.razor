@@ -18,13 +18,13 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="pa-email">@L["Members_Email"]</label>
-                    <input id="pa-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" disabled="@Flow.IsBusy" value="@Flow.Email" @oninput="e => Flow.Email = Text(e)" />
+                    <input id="pa-email" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" disabled="@Flow.IsBusy" value="@Flow.Email" @oninput="e => Flow.Email = Text(e)" />
                 </div>
                 @if (Flow.CanSignIn)
                 {
                     <div class="field">
                         <label class="field__label" for="pa-password">@L["Provision_Password"]</label>
-                        <input id="pa-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" disabled="@Flow.IsBusy" value="@Flow.Password" @oninput="e => Flow.Password = Text(e)" />
+                        <input id="pa-password" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" disabled="@Flow.IsBusy" value="@Flow.Password" @oninput="e => Flow.Password = Text(e)" />
                         <p class="field__help">@L["Person_PasswordHelp"]</p>
                     </div>
                     @if (WithSignIn)
@@ -113,7 +113,7 @@
 
     private bool WithSignIn => Flow.Password.Length > 0 || Flow.ChoseSignIn;
 
-    private bool ListsEverybody => AdminRights.ListsAccounts(Session.Can);
+    private bool ListsEverybody => AdminRights.CanListAccounts(Session.Can);
 
     private string SubmitKey => !Flow.CanSignIn ? "Person_Add"
         : WithSignIn ? "Person_AddWithSignIn"

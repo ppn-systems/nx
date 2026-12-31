@@ -150,13 +150,13 @@ public sealed class AccountImport
         }
 
         byte[] bytes = await reading.ConfigureAwait(false);
-        if (bytes.Length > AccountFile.MaxBytes)
+        if (bytes.Length > AccountFileReader.MaxBytes)
         {
             this.Reject("Import_File_TooBig");
             return;
         }
 
-        if (!AccountFile.TryDecode(bytes, out string text))
+        if (!AccountFileReader.TryDecode(bytes, out string text))
         {
             this.Reject("Import_File_Encoding");
             return;
@@ -175,7 +175,7 @@ public sealed class AccountImport
         }
 
         RoleAuthority authority = _screen.Authority();
-        string? error = AccountFile.Read(
+        string? error = AccountFileReader.Read(
             text,
             _screen.Members.Select(static m => m.Email),
             _screen.Roles,

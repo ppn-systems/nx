@@ -34,13 +34,13 @@
 <RevokeSessionDialog Screen="_screen" OnConfirm="RevokeAsync" />
 
 @code {
-    private SessionsScreen _screen = default!;
+    private DeviceSessionsScreen _screen = default!;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new SessionsScreen(() => Session.DeviceSessions, Session.MemberId, () => Session.SignOutAsync());
+        _screen = new DeviceSessionsScreen(() => Session.DeviceSessions, Session.MemberId, () => Session.SignOutAsync());
         await _screen.LoadAsync();
     }
 

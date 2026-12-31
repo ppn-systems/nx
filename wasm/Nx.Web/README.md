@@ -228,7 +228,7 @@ again.
 
 The role list shows name, what the role is for (made from its permission groups) and how many people hold it; the
 comparison is the second tab. A role is made, changed, copied or read on its own page (`roles/new`,
-`roles/new/{slug}`, `roles/role/{slug}`). The code is made from the name (`RoleCode`) and the rank follows the question
+`roles/new/{slug}`, `roles/role/{slug}`). The code is made from the name (`RoleSlug`) and the rank follows the question
 "Có quản lý tài khoản của người khác không?"; a save never changes the rank of a present role unless the answer changed.
 Code, rank, inherited roles and permission nodes are under "Nâng cao". Saving takes two presses: the first names what
 people gain and lose.

@@ -32,7 +32,7 @@ public sealed class MemberEraseDialog
     public MemberRow? Target { get; private set; }
 
     /// <summary>Gets the typed-confirmation draft of the erase dialog.</summary>
-    public EraseMemberDraft Draft { get; private set; } = new(string.Empty);
+    public MemberEraseDraft Draft { get; private set; } = new(string.Empty);
 
     /// <summary>Gets the localization key of the last erase error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -41,7 +41,7 @@ public sealed class MemberEraseDialog
     public void Open(MemberRow member)
     {
         ArgumentNullException.ThrowIfNull(member);
-        this.Draft = new EraseMemberDraft(member.Email.Length > 0 ? member.Email : member.DisplayName);
+        this.Draft = new MemberEraseDraft(member.Email.Length > 0 ? member.Email : member.DisplayName);
         this.ErrorKey = null;
         this.Target = member;
     }
@@ -51,7 +51,7 @@ public sealed class MemberEraseDialog
     {
         this.Target = null;
         this.Draft.Clear();
-        this.Draft = new EraseMemberDraft(string.Empty);
+        this.Draft = new MemberEraseDraft(string.Empty);
     }
 
     /// <summary>Queues the irreversible erasure. The typed confirmation is cleared right after the call, whatever the outcome.</summary>

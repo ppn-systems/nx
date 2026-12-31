@@ -114,7 +114,7 @@ public sealed class PersonAddForm
     /// <summary>Opens an empty form.</summary>
     public void Open()
     {
-        if (!AdminRights.ManagesStaff(_can))
+        if (!AdminRights.CanManageStaffRecords(_can))
         {
             return;
         }
@@ -177,7 +177,7 @@ public sealed class PersonAddForm
         string name = this.Name.Trim();
         string email = this.Email.Trim();
         string password = this.Password;
-        if (!this.IsOpen || this.IsBusy || client is null || !AdminRights.ManagesStaff(_can))
+        if (!this.IsOpen || this.IsBusy || client is null || !AdminRights.CanManageStaffRecords(_can))
         {
             return null;
         }

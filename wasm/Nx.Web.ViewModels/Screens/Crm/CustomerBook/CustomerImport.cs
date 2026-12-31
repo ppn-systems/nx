@@ -119,7 +119,7 @@ public sealed class CustomerImport
             return;
         }
 
-        if (!AccountFile.TryDecode(bytes, out string text))
+        if (!AccountFileReader.TryDecode(bytes, out string text))
         {
             this.Reject("Import_File_Encoding");
             return;

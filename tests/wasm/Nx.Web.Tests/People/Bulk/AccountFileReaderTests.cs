@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Nx.Web.Tests.People.Bulk;
 
-public sealed class AccountFileTests
+public sealed class AccountFileReaderTests
 {
     private static readonly OrganizationRoleDefinitionWire[] s_roles =
     [
@@ -78,23 +78,23 @@ public sealed class AccountFileTests
     [InlineData("ten dang nhap,email\nA,a@acme.vn", "Import_File_Header")]
     [InlineData("name,email\n\"A,a@acme.vn", "Import_File_Quote")]
     public void Read_WholeFileProblem(string text, string key)
-        => Assert.Equal(key, AccountFile.Read(text, [], s_roles, static _ => true, out _));
+        => Assert.Equal(key, AccountFileReader.Read(text, [], s_roles, static _ => true, out _));
 
     [Fact]
     public void Read_LineLimit()
     {
         static string File(int count) => "name,email\n" + string.Join('\n', Enumerable.Range(0, count).Select(static i => $"N{i},n{i}@acme.vn"));
 
-        Assert.Null(AccountFile.Read(File(AccountFile.MaxLines), [], s_roles, static _ => true, out _));
-        Assert.Equal("Import_File_TooManyLines", AccountFile.Read(File(AccountFile.MaxLines + 1), [], s_roles, static _ => true, out _));
+        Assert.Null(AccountFileReader.Read(File(AccountFileReader.MaxLines), [], s_roles, static _ => true, out _));
+        Assert.Equal("Import_File_TooManyLines", AccountFileReader.Read(File(AccountFileReader.MaxLines + 1), [], s_roles, static _ => true, out _));
     }
 
     [Fact]
     public void Decode_Utf8OnlyWithOrWithoutTheMark()
     {
-        Assert.True(AccountFile.TryDecode([0xEF, 0xBB, 0xBF, (byte)'a'], out string marked));
-        Assert.True(AccountFile.TryDecode(Encoding.UTF8.GetBytes("ệ"), out string plain));
-        Assert.False(AccountFile.TryDecode([(byte)'a', 0xEA, (byte)'b'], out _));
+        Assert.True(AccountFileReader.TryDecode([0xEF, 0xBB, 0xBF, (byte)'a'], out string marked));
+        Assert.True(AccountFileReader.TryDecode(Encoding.UTF8.GetBytes("ệ"), out string plain));
+        Assert.False(AccountFileReader.TryDecode([(byte)'a', 0xEA, (byte)'b'], out _));
         Assert.True(CsvText.TryRead(marked, out IReadOnlyList<CsvRecord> records));
         Assert.Equal("a", records[0].Cells[0]);
         Assert.Equal("ệ", plain);
@@ -129,7 +129,7 @@ public sealed class AccountFileTests
 
     private static IReadOnlyList<AccountImportLine> Read(string text)
     {
-        Assert.Null(AccountFile.Read(text, ["have@acme.vn"], s_roles, static slug => slug != "owner", out IReadOnlyList<AccountImportLine> lines));
+        Assert.Null(AccountFileReader.Read(text, ["have@acme.vn"], s_roles, static slug => slug != "owner", out IReadOnlyList<AccountImportLine> lines));
         return lines;
     }
 
