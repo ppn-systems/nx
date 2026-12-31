@@ -28,6 +28,56 @@ namespace Nx.Web.Tests;
 /// <summary>The overview: a verdict that never claims more than was checked, the customers of this moment, and one block per right.</summary>
 public sealed class OverviewScreenTests
 {
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public async Task Reminders_AreLinesOfTheVerdict_AndTheMissingTermOneOnlyForWhoDecides(bool admin, bool manages, bool told)
+    {
+        Fixture fixture = new(manages
+            ? [AdminPermissions.StaffRecordRead, AdminPermissions.StaffRecordManage]
+            : [AdminPermissions.StaffRecordRead])
+        { IsAdmin = admin };
+        fixture.SetReminders(
+            StaffReminderSilence.NoTerm,
+            new StaffReminderTally(StaffReminderKind.Contract, 2, 1, 0),
+            new StaffReminderTally(StaffReminderKind.Paper, 0, 0, 3));
+
+        await fixture.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(OverviewVerdict.Attention, fixture.Screen.Verdict);
+        Assert.Equal(
+            told ? [("Overview_Item_Contracts", "2"), ("Overview_Item_NoTerm", "1")] : [("Overview_Item_Contracts", "2")],
+            fixture.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text)));
+        Assert.All(fixture.Screen.Attention, static i => Assert.Equal("staff-reminders", i.Href));
+    }
+
+    [Fact]
+    public async Task Reminders_NotCheckedIsNotInOrder_AndALegalHoldIsNoLine()
+    {
+        Fixture fixture = new(AdminPermissions.StaffRecordRead);
+        fixture.SetReminders(StaffReminderSilence.LegalHold);
+        await fixture.Screen.LoadAsync().ConfigureAwait(true);
+        Assert.Equal((OverviewVerdict.InOrder, "Overview_InOrder_System"), (fixture.Screen.Verdict, fixture.Screen.InOrderKey));
+
+        TaskCompletionSource<(OpStatus, StaffReminderSummary?)> late = new();
+        _ = fixture.Session.StaffRecords.CountRemindersAsync(Arg.Any<CancellationToken>()).Returns(late.Task);
+        fixture.Offline = true;
+        await fixture.Reminders.SyncAsync().ConfigureAwait(true);
+        fixture.Offline = false;
+        Task loading = fixture.Screen.LoadAsync();
+        Assert.Equal(OverviewVerdict.Checking, fixture.Screen.Verdict);
+
+        late.SetResult((OpStatus.Unavailable, null));
+        await loading.ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.Incomplete, fixture.Screen.Verdict);
+        Assert.True(fixture.Screen.CanRetryVerdict);
+
+        fixture.SetReminders();
+        await fixture.Screen.RetryVerdictAsync().ConfigureAwait(true);
+        Assert.Equal(OverviewVerdict.InOrder, fixture.Screen.Verdict);
+    }
+
     private static readonly DateTimeOffset s_now = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
 
     private sealed class Fixture

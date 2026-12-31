@@ -168,11 +168,7 @@ public abstract class CrmHarness : IAsyncLifetime
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);
-        StaffReminderWatch reminders = new(
-            () => this.Admin.State == AdminState.SignedIn && !this.Admin.IsOffline ? this.Admin.StaffRecords : null,
-            this.Admin.Can,
-            () => this.Admin.IsOrganizationAdmin,
-            this.Time);
+        StaffReminderWatch reminders = StaffReminderWatch.For(this.Admin, this.Time);
         this._reminders.Add(reminders);
         _ = services.AddSingleton(reminders);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);

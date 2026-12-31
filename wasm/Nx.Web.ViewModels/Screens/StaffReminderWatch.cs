@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -45,6 +46,20 @@ public sealed class StaffReminderWatch : IDisposable
         _can = can;
         _isAdmin = isAdmin;
         _time = time;
+    }
+
+    /// <summary>
+    /// Returns the watch of <paramref name="session"/>. It asks only while the member is signed in and connected: not on a
+    /// temporary password, and not without a connection.
+    /// </summary>
+    public static StaffReminderWatch For(AdminSession session, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return new StaffReminderWatch(
+            () => session.State == AdminState.SignedIn && !session.IsOffline ? session.StaffRecords : null,
+            session.Can,
+            () => session.IsOrganizationAdmin,
+            time);
     }
 
     /// <summary>Raised after any state change.</summary>
