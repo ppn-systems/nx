@@ -37,10 +37,11 @@
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <!-- The theme centres the box 16 from the top of the row, so the first line of the words is put there too. -->
         <Style Selector="Border#PollCard CheckBox">
             <Setter Property="MinHeight" Value="44" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Padding" Value="8,0,0,0" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Padding" Value="8,7.5,0,6" />
         </Style>
         <Style Selector="Border#PollCard TextBlock.field-label">
             <Setter Property="FontSize" Value="12.5" />

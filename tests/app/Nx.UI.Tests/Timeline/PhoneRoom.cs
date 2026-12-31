@@ -67,6 +67,13 @@ internal static class PhoneRoom
             }));
         }
 
+        foreach (bool mine in s_directions)
+        {
+            all.Add(("poll", Message(mine) with { Body = "Trưa nay ăn gì?", Poll = Asked(["Phở bò", "Cơm tấm", "Bún chả"], [12_045, 312, 0], mine: 1) }));
+            all.Add(("pollLong", Message(mine) with { Body = prose, Poll = Asked([new string('a', 120), .. Enumerable.Range(2, 9).Select(static i => $"Phương án số {i} của buổi liên hoan")], [.. Enumerable.Repeat(1, 10)], mine: 3) with { Multiple = true, ClosesAtUtc = s_now.AddDays(1) } }));
+            all.Add(("pollEnded", Message(mine) with { Body = "Liên hoan ở đâu?", Poll = Asked(["Thứ Sáu, sau giờ làm", "Sáng thứ Bảy"], [4, 4], mine: 1) with { ClosedAtUtc = s_now } }));
+        }
+
         all.Add(("system", Message(mine: false) with { IsSystem = true, Body = "Nguyễn Thị Minh Khai đã thêm Trần Hoàng Phương Thảo vào phòng làm việc chung" }));
         all.Add(("failed", Message(mine: true) with
         {
@@ -78,6 +85,15 @@ internal static class PhoneRoom
         }));
         return [.. all.Where(e => kinds.Length == 0 || kinds.Contains(e.Kind)).Select(static (e, i) => e.Item with { RoomSeq = i + 1 })];
     }
+
+    private static PollItem Asked(string[] options, int[] counts, int mine) => new()
+    {
+        Options = options,
+        Counts = counts,
+        VoterCount = counts.Max(),
+        ViewerMask = mine,
+        Version = 1,
+    };
 
     /// <summary>A workspace that shows the room in the phone layout when <paramref name="compact"/> is set.</summary>
     /// <remarks>
@@ -94,8 +110,9 @@ internal static class PhoneRoom
         IWorkspaceSession? session = null,
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null,
         FakeTimeProvider? time = null,
-        Task<byte[]?>? download = null)
-        => OpenOnThisThreadAsync(UIThreadDispatcher(), messages, compact, session, shape, time, download);
+        Task<byte[]?>? download = null,
+        ConversationRoomItem? also = null)
+        => OpenOnThisThreadAsync(UIThreadDispatcher(), messages, compact, session, shape, time, download, also);
 
     /// <summary>The dispatcher of the thread this is called on, which must be the UI thread of the test.</summary>
     public static IUIDispatcher UIThreadDispatcher()
@@ -118,7 +135,8 @@ internal static class PhoneRoom
         IWorkspaceSession? session,
         Func<ConversationRoomItem, ConversationRoomItem>? shape,
         FakeTimeProvider? time,
-        Task<byte[]?>? download)
+        Task<byte[]?>? download,
+        ConversationRoomItem? also = null)
     {
         session ??= Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
@@ -149,7 +167,7 @@ internal static class PhoneRoom
         room = shape?.Invoke(room) ?? room;
         byte[] picture = Picture();
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(also is null ? [room] : [room, also]));
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. messages.Where(static m => !m.IsKept)]));
         // A message that was not sent is held on the device, not in the history.

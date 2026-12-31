@@ -93,7 +93,8 @@ public sealed class PollCardViewModel
             details.Add(string.Format(labels.Culture, labels.EndsAtFormat, end.ToLocalTime().ToString("g", labels.Culture)));
         }
 
-        this.DetailText = string.Join(" · ", details);
+        // The space before a dot does not break, so no line starts with one.
+        this.DetailText = string.Join("\u00A0· ", details);
         this.CanClose = rights.CanClosePoll;
         this.CloseText = labels.End;
         this.CloseName = labels.Close;
