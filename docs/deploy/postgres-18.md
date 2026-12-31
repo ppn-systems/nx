@@ -13,7 +13,7 @@ Dữ liệu của 17 nằm ở volume `nx_postgres_data` và **được giữ ng
 3. `... Stopping the services now: Nx is down until PostgreSQL 18 holds the data`. Từ đây Nx ngừng. Script dừng `host`, `sidecar`, connector, `fcm`, `db-backup`, sao chép lại, so sánh 17 với 18, rồi bật 18.
 4. `PostgreSQL 18 is running.` Sau đó thay container và qua health gate như thường lệ.
 
-Trong lúc Nx ngừng, output được ghi vào `<DEPLOY_PATH>/postgres-upgrade.log` và được in lại sau. Mất kết nối SSH giữa chừng không làm Nx ngừng mãi: script tự làm tiếp hoặc tự quay về 17 trên server. Nếu server khởi động lại hoặc script bị giết giữa chừng, **chạy lại deploy**: dịch vụ được bật lại trước tiên.
+Trong lúc Nx ngừng, output được ghi vào `<DEPLOY_PATH>/postgres-upgrade.log` và được in lại sau. Tệp này được xóa khi lần deploy kết thúc; nếu mất kết nối giữa chừng, nó được giữ lại để bạn đọc và lần deploy sau xóa. Mất kết nối SSH giữa chừng không làm Nx ngừng mãi: script tự làm tiếp hoặc tự quay về 17 trên server. Nếu server khởi động lại hoặc script bị giết giữa chừng, **chạy lại deploy**: dịch vụ được bật lại trước tiên.
 
 ## Mất bao lâu
 

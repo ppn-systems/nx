@@ -230,7 +230,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
 
 ### Lệnh diễn tập
 
-`backup.sh replay` và `check` chỉ kết nối tới host `postgres`, nên bản khôi phục được dựng bằng chính file compose, dưới **project riêng `nx-drill`** (volume và mạng riêng). Máy cách ly cần Docker, quyền pull image `ghcr.io/ppn-systems/nx-*`, và một thư mục chứa `docker-compose.yml`, `postgres/runtime-role.sql`, `postgres/upgrade.sh`, `nx.dump` và `erasure-journal/` (lấy như bước 4) và `nx-backup.key`. Máy này không được chạy sẵn stack `nx` (trùng subnet).
+`backup.sh replay` và `check` chỉ kết nối tới host `postgres`, nên bản khôi phục được dựng bằng chính file compose, dưới **project riêng `nx-drill`** (volume và mạng riêng). Máy cách ly cần Docker, quyền pull image `ghcr.io/ppn-systems/nx-*`, và một thư mục chứa `docker-compose.yml`, `postgres/runtime-role.sql`, `postgres/upgrade.sh`, `docker-compose.postgres17.yml`, `nx.dump` và `erasure-journal/` (lấy như bước 4) và `nx-backup.key`. Máy này không được chạy sẵn stack `nx` (trùng subnet).
 
 1. File môi trường chỉ dùng cho diễn tập. **Không** chép `.env` thật và không đặt `NX_BACKUP_*`, `NX_S3_*` thật: stack diễn tập không được chạm vào bucket nào. `<release>` là tag đang chạy lúc tạo dump hoặc mới hơn:
    ```bash

@@ -206,8 +206,8 @@ restore() {
   fi
   if ! diff /tmp/nx-old.txt /tmp/nx-new.txt > "$differ"; then
     echo "postgres upgrade: 17 and 18 differ:" >&3
-    # A line of rows is a table, a count and a hash: no row is quoted.
-    grep -E '^[<>]' "$differ" | head -n 20 | cut -c1-300 >&3
+    # A line of rows is a table, a count and a hash: no row is quoted. A role line holds a hash of its password.
+    grep -E '^[<>]' "$differ" | sed -E 's/^([<>] role [^ ]+).*/\1 (attributes or password)/' | head -n 20 | cut -c1-300 >&3
     rm -f /tmp/nx-old.txt /tmp/nx-new.txt "$differ"
     exit 1
   fi

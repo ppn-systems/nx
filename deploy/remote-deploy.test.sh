@@ -1319,7 +1319,13 @@ case_server_on_17_is_upgraded_in_order() {
   if has 'back unserved|^start ' "$C/docker.log"; then fail $n "went back"; return; fi
   if has 'STILL ON' "$C/out"; then fail $n "says it is on 17"; return; fi
   check $n "result is printed" has '^PostgreSQL 18 is running\.$' "$C/out" || return
+  upgrade_files_gone $n || return
   pass $n
+}
+
+# upgrade_files_gone <case>: neither file of the upgrade stays beside .env.
+upgrade_files_gone() {
+  [ ! -e "$C/postgres-upgrade.log" ] && [ ! -e "$C/.postgres-upgrade-reason" ] || { fail "$1" "the files of the upgrade stayed"; return 1; }
 }
 
 # refused_rehearsal <case> <reason pattern> <env...>: nothing is stopped, the deploy finishes on 17 and says so last.
@@ -1331,6 +1337,7 @@ refused_rehearsal() {
   check "$n" "the last line" grep -qE "^PostgreSQL: this server is STILL ON PostgreSQL 17: .*$reason" <<<"$(tail -n1 "$C/out")" || return 1
   check "$n" "the stack stays on 17" grep -q postgres17 <<<"$(grep ' up -d --remove-orphans' "$C/docker.log")" || return 1
   check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return 1
+  upgrade_files_gone "$n" || return 1
   pass "$n"
 }
 case_failed_rehearsal_finishes_on_17() {
@@ -1381,6 +1388,8 @@ case_failed_way_back_is_tried_again_and_keeps_the_writers() {
   [ "$(count ' back unserved$' "$C/docker.log")" = 2 ] || { fail $n "the exit trap did not try again"; return; }
   [ "$(wc -l < "$C/.postgres-upgrade-writers")" = 6 ] || { fail $n "writers file"; return; }
   check $n "message" has 'Going back to PostgreSQL 17 failed' "$C/out" || return
+  check $n "says that Nx may be down" has 'Nx may be down, and its database may be on PostgreSQL 17 or 18' "$C/err" || return
+  if has 'No container was replaced' "$C/err"; then fail $n "claims that nothing was replaced"; return; fi
   pass $n
 }
 

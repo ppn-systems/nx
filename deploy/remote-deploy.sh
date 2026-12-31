@@ -16,6 +16,7 @@ cleanup() {
   # Before anything else: an upgrade that was cut off (a lost connection, a signal) must not leave Nx down.
   if [ "${upgrade_open:-0}" = 1 ]; then
     trap '' HUP PIPE
+    upgrade_log_only=1
     back_to_17 >> "$upgrade_log" 2>&1 || true
   fi
   # Then: a lost connection ends the script at its next line of output, and .env must not be left naming
@@ -25,6 +26,9 @@ cleanup() {
   fi
   rm -f -- "$deploy_path/.env.fragment" "$deploy_path/.ghcr-login"
   docker logout ghcr.io >/dev/null 2>&1 || true
+  # The upgrade's files do not stay. The log does when nobody may have seen its content: the next deploy removes it.
+  rm -f -- "$deploy_path/.postgres-upgrade-reason"
+  [ "${upgrade_log_only:-0}" = 1 ] || rm -f -- "$deploy_path/postgres-upgrade.log"
   # The last line of the output, and of the summary of the workflow run.
   if [ -n "${postgres_note:-}" ]; then (trap '' PIPE; echo "$postgres_note") 2>/dev/null || true; fi
   return "$rc"
@@ -125,6 +129,7 @@ compose_base=("${compose_18[@]}")
 writers_file=.postgres-upgrade-writers
 # What happens while Nx is down is written here: the connection to the terminal may be gone.
 upgrade_log=postgres-upgrade.log
+upgrade_log_only=0
 upgrade_open=0
 postgres_state=""
 postgres_note=""
@@ -362,6 +367,7 @@ start_writers() {
 keep_output() {
   if (trap '' PIPE; echo "$1") 2>/dev/null && (trap '' PIPE; echo >&2); then return 0; fi
   trap '' HUP PIPE
+  upgrade_log_only=1
   exec >> "$upgrade_log" 2>&1
   echo "$1"
 }
@@ -427,6 +433,8 @@ use_18() {
 # Before the backup: which PostgreSQL holds the database, and that one runs.
 find_database() {
   local leftover state
+  # What an earlier upgrade left behind.
+  rm -f -- "$upgrade_log" .postgres-upgrade-reason
   leftover="$(compose_upgrade ps -a -q postgres-upgrade-init)" || return 1
   if [ -n "$leftover" ]; then compose_upgrade rm -sf postgres-upgrade-init || return 1; fi
   if ! state="$(upgrade_tool state)"; then
@@ -541,6 +549,11 @@ warn_old_backup() {
 abort_before_replace() {
   local running cid state=""
   running="$(rollback_tag_of .env.previous)"
+  # Only a way back that failed leaves this set: services are stopped, and either major may hold the database.
+  if [ "$upgrade_open" = 1 ]; then
+    echo "Deploy of $version failed while moving to PostgreSQL 18, and going back did not finish: Nx may be down, and its database may be on PostgreSQL 17 or 18. Run this deploy again (docs/deploy/postgres-18.md)." >&2
+    exit 1
+  fi
   if [ -z "$running" ]; then
     echo "Deploy of $version failed. No earlier version: there is nothing to keep serving." >&2
     exit 1

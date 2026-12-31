@@ -125,6 +125,44 @@ t_commit_needs_a_fresh_copy_and_a_stopped_17() {
   assert_eq "$(cat "$OLD/global/pg_control.moved-to-18")" CONTROL-17 "the control file is moved, not replaced"
 }
 
+# A slow disk must not fail a finished copy while the new server stops.
+t_copy_gives_the_new_server_time_to_stop() {
+  volumes; cluster_17
+  cat > "$SANDBOX/bin/docker-enforce-initdb.sh" <<'STUB'
+#!/usr/bin/env bash
+echo "PGCTLTIMEOUT=${PGCTLTIMEOUT:-unset}" >> "$SANDBOX/calls.log"
+STUB
+  cat > "$SANDBOX/bin/install" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+  chmod +x "$SANDBOX/bin/install"
+  # The hook is written to a directory of the image.
+  sed "s|/docker-entrypoint-initdb.d/|$SANDBOX/|g" "$UPGRADE" > "$SANDBOX/upgrade.sh"
+  UPGRADE="$SANDBOX/upgrade.sh" up copy final
+  assert_eq "$RC" 0 "copy: $ERR"
+  assert_contains "$(cat "$SANDBOX/calls.log")" "PGCTLTIMEOUT=900" "the time pg_ctl waits"
+}
+
+# The restore ends with a CHECKPOINT, so that stopping the new server has little left to write.
+t_restore_ends_with_a_checkpoint() {
+  volumes
+  local program
+  for program in pg_dumpall pg_dump pg_restore; do
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$SANDBOX/bin/$program"
+    chmod +x "$SANDBOX/bin/$program"
+  done
+  cat > "$SANDBOX/bin/psql" <<'STUB'
+#!/usr/bin/env bash
+echo "psql ${!#}" >> "$SANDBOX/calls.log"
+cat > /dev/null
+STUB
+  RC=0
+  env POSTGRES_PASSWORD=x bash "$UPGRADE" restore final > "$SANDBOX/out" 2>&1 3>&1 < /dev/null || RC=$?
+  assert_eq "$RC" 0 "restore: $(cat "$SANDBOX/out")"
+  assert_eq "$(grep '^psql ' "$SANDBOX/calls.log" | tail -n1)" "psql CHECKPOINT" "the last statement"
+}
+
 t_back_after_18_served_sets_its_data_aside() {
   volumes; upgraded; up back
   assert_eq "$RC" 0 "back: $ERR"
