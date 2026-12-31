@@ -4076,7 +4076,7 @@ async function crmFlow(browser, page, pg, base, watch) {
         && (await reader.locator('#crm-board .board__col--closed').count()) === 2);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });
-    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount), main select').count()) === 0);
+    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount):not(.fold__toggle):not(.act-fold-all), main select').count()) === 0);
     check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
     await context.close();
 
