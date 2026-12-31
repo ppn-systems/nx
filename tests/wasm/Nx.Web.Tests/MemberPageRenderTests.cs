@@ -172,6 +172,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, new FakeTimeProvider()));
         _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddPortraits();
         _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

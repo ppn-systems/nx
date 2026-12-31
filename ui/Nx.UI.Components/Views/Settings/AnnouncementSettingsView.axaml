@@ -10,7 +10,7 @@
                    Text="{Binding L.AnnouncementLoadFailed}"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.Danger}" />
-        <Button IsVisible="{Binding Announcements.HasLoadError, FallbackValue=False}"
+        <Button Classes="tap" IsVisible="{Binding Announcements.HasLoadError, FallbackValue=False}"
                 Command="{Binding Announcements.LoadCommand}"
                 Content="{Binding L.AnnouncementRetry}" />
         <TextBlock IsVisible="{Binding Announcements.IsEmpty, FallbackValue=False}"
@@ -33,8 +33,8 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <controls:RichMessageTextControl Spans="{Binding Spans}" IsVisible="{Binding HasBody}" />
-                            <TextBlock Text="{Binding EndsText}"
-                                       FontSize="12"
+                            <TextBlock TextWrapping="Wrap" Text="{Binding EndsText}"
+                                       Classes="row-hint"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                         </StackPanel>
                     </Border>

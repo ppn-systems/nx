@@ -61,6 +61,7 @@ public sealed class SettingsPageTests
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddPortraits();
         _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton(Substitute.For<INavigationInterception>());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());

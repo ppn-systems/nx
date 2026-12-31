@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -87,6 +87,10 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     /// <summary>Colleagues matching <see cref="SearchQuery"/>.</summary>
     public ObservableRangeList<DirectoryMemberItemViewModel> Colleagues { get; } = [];
 
+    /// <summary>True when a listed colleague can be sent a friend request, which is what the greeting goes with.</summary>
+    [ObservableProperty]
+    public partial bool HasSomeoneToAdd { get; set; }
+
     /// <summary>Rebuilds the visible colleague rows from the search results and current relationships.</summary>
     public void Refresh()
     {
@@ -111,6 +115,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         }
 
         this.Colleagues.ReplaceAll(rows);
+        this.HasSomeoneToAdd = rows.Exists(static row => row.CanAddFriend);
     }
 
     private async Task StartChatAsync(Guid memberId)

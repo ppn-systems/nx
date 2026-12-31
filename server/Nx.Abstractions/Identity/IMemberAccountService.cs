@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
@@ -40,6 +41,15 @@ public interface IMemberAccountService
     Task<MemberProfileOutcome> GetMemberProfileAsync(
         RequestContext context,
         MemberId? targetMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the pictures of <paramref name="memberIds"/> inside the caller's organization; whoever has none, is
+    /// erased, unknown or of another organization is absent.
+    /// </summary>
+    Task<MemberPicturesOutcome> GetMemberPicturesAsync(
+        RequestContext context,
+        IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default);
 
     /// <summary>Updates the authenticated caller's own profile.</summary>

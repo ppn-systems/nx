@@ -6,7 +6,7 @@
              ClipToBounds="False">
     <StackPanel Spacing="16">
         <TextBlock Text="{Binding L.SettingsPrivacyActivityHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -19,11 +19,11 @@
                 <Grid ColumnDefinitions="*,Auto" Margin="0,8">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsTypingIndicatorLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsTypingIndicatorLabel}" Grid.Column="1"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsTypingIndicatorLabel}" Grid.Column="1"
                                   IsChecked="{Binding SendTypingIndicator, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -33,15 +33,15 @@
 
                 <Grid ColumnDefinitions="*,12,Auto" Margin="0,8">
                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding L.SettingsAllowStrangerMessagesLabel}"
-                                   FontSize="13.5"
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsAllowStrangerMessagesLabel}"
+                                   Classes="row-title"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding L.SettingsAllowStrangerMessagesHint}"
-                                   FontSize="12"
+                                   Classes="row-hint"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsAllowStrangerMessagesLabel}" Grid.Column="2"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsAllowStrangerMessagesLabel}" Grid.Column="2"
                                   IsChecked="{Binding AllowStrangerMessages, Mode=TwoWay}"
                                   IsEnabled="{Binding IsStrangerMessagesKnown}"
                                   OnContent=""
@@ -49,7 +49,7 @@
                 </Grid>
                 <TextBlock Text="{Binding L.SaveFailedNotice}"
                            IsVisible="{Binding StrangerSaveFailed}"
-                           FontSize="12"
+                           Classes="row-hint"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.Danger}" />
             </StackPanel>

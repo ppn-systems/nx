@@ -90,7 +90,7 @@
 
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="8,4,8,4" />
 
-                                <Button Command="{Binding SignOutActiveScopeCommand}"
+                                <Button Command="{Binding AskSignOutCommand}" Click="OnSignOutClick"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="12,9"
@@ -334,7 +334,7 @@
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="6,2" />
 
                                 <!-- Sign Out -->
-                                <Button Command="{Binding SignOutActiveScopeCommand}"
+                                <Button Command="{Binding AskSignOutCommand}" Click="OnSignOutClick"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Left"
                                         Padding="35,8,10,8"

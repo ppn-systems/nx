@@ -57,6 +57,12 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 - A key mismatch is a hard stop with no override. A deep link, QR code or prefilled address is never trust.
 - Server addresses go through `ServerEndpointNormalizer`.
 
+## Phone and narrow window
+
+- `Navigation.IsCompactLayout` says the window is narrow, never that the device is a phone. What only a computer has (autostart, the sound, keyboard shortcuts) hides on `SettingsViewModel.IsPhone`, which only the single-view branch of `ShellApplication` sets.
+- Phone sizes are opt-in classes under `.phone` in `ControlStyles.axaml` (`tap`, `primary`, `secondary`, `field`, the text roles). A local attribute on the control beats them. `ControlStyles.axaml` is loaded by the client only, so a headless test that measures sizes adds it to its window.
+- The lock screen, the two rail menus and the settings menu of a phone run `AskSignOutCommand` before signing out. The closed-account, required-password and privacy-notice screens sign out without that question.
+
 ## Local data
 
 - **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Database, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step.

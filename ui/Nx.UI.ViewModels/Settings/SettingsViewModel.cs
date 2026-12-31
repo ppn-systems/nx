@@ -30,7 +30,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action? _onLockNowRequested;
     private readonly Action? _onTestNotificationRequested;
     private readonly Action? _onSwitchAccountRequested;
-    private readonly Func<Task>? _onSignOutRequested;
+    private readonly Action? _onSignOutRequested;
 
     private bool _isApplyingSnapshot;
     private DateTimeOffset? _lastSyncedAtUtc;
@@ -39,6 +39,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _lastEmail = string.Empty;
     private string _lastShownScopeKey = string.Empty;
     private bool _knowsItKeepsRunning;
+    private bool _isOpenedAtSection;
 
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel(
@@ -52,7 +53,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Action? onTestNotificationRequested = null,
         Func<string, string, bool, Task<(OpStatus Status, int MinPasswordLength)>>? onChangePasswordRequested = null,
         Action? onSwitchAccountRequested = null,
-        Func<Task>? onSignOutRequested = null,
+        Action? onSignOutRequested = null,
         IAppUpdateService? appUpdateService = null,
         IUIDispatcher? dispatcher = null)
     {
@@ -213,6 +214,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>True where the app has a tray icon; set by the head's shell.</summary>
     [ObservableProperty]
     public partial bool HasTray { get; set; }
+
+    /// <summary>
+    /// True on a phone, set by the head's shell and never from a width: a narrow desktop window keeps what a desktop
+    /// has. A phone shows no start with the system, sound or shortcut settings.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsPhone { get; set; }
 
     /// <summary>Whether to remember the last signed-in account.</summary>
     [ObservableProperty]
@@ -407,7 +415,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnIsCompactLayoutChanged(bool value) => this.TrackDevicesInView();
 
-    partial void OnIsMobileSectionDetailOpenChanged(bool value) => this.TrackDevicesInView();
+    partial void OnIsMobileSectionDetailOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            _isOpenedAtSection = false;
+        }
+
+        this.TrackDevicesInView();
+    }
 
     partial void OnDeviceSessionsChanged(DeviceSessionsViewModel? value) => this.TrackDevicesInView();
 
@@ -450,6 +466,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.Password.Reset();
         this.ActiveSection = section;
         this.IsMobileSectionDetailOpen = true;
+        _isOpenedAtSection = true;
         this.IsOpen = true;
         if (section == SettingsSection.Storage)
         {
@@ -463,15 +480,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         this.ActiveSection = section;
         this.IsMobileSectionDetailOpen = true;
+        _isOpenedAtSection = false;
         if (section == SettingsSection.Storage)
         {
             _ = this.Storage.RefreshAsync();
         }
     }
 
-    /// <summary>Navigates back to the mobile Settings category menu.</summary>
+    /// <summary>
+    /// Leaves a section of the compact layout: back to where it was opened from. A section opened from outside, as
+    /// from the personal page, closes Settings; one chosen in the category menu goes back to the menu.
+    /// </summary>
     [RelayCommand]
-    private void BackToMobileMenu() => this.IsMobileSectionDetailOpen = false;
+    private void BackToMobileMenu()
+    {
+        if (_isOpenedAtSection)
+        {
+            this.Close();
+        }
+        else
+        {
+            this.IsMobileSectionDetailOpen = false;
+        }
+    }
 
     /// <summary>Closes Settings and opens the server/account switcher.</summary>
     [RelayCommand]
@@ -481,16 +512,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onSwitchAccountRequested?.Invoke();
     }
 
-    /// <summary>Closes Settings and signs out of the active server scope.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SignOutFromMobileAsync()
-    {
-        this.Close();
-        if (_onSignOutRequested is not null)
-        {
-            await _onSignOutRequested().ConfigureAwait(true);
-        }
-    }
+    /// <summary>Asks whether to sign out of the active server scope; Settings stays until the member says yes.</summary>
+    [RelayCommand]
+    private void SignOutFromMobile() => _onSignOutRequested?.Invoke();
 
     /// <summary>Closes the Settings modal.</summary>
     [RelayCommand]

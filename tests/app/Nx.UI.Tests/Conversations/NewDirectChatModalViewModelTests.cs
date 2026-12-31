@@ -160,6 +160,22 @@ public sealed class NewDirectChatModalViewModelTests
     }
 
     [Fact]
+    public async Task Greeting_IsAskedOnlyWhileSomeoneListedCanBeAdded()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        Assert.True(h.Vm.HasSomeoneToAdd);
+
+        h.Relationship = (ContactRelationshipKind.Friend, null);
+        h.Vm.Refresh();
+        Assert.False(h.Vm.HasSomeoneToAdd);
+
+        h.Relationship = (ContactRelationshipKind.None, null);
+        h.Vm.Refresh();
+        Assert.True(h.Vm.HasSomeoneToAdd);
+    }
+
+    [Fact]
     public async Task AddFriend_PassesMemberIdAndCurrentGreeting()
     {
         Harness h = new();

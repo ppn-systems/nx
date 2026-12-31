@@ -338,6 +338,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton(this.Accounts);
             _ = services.AddSingleton<CrmViewState>();
             _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+            _ = services.AddPortraits();
             _ = services.AddSingleton(new StorageOptions());
             _ = services.AddSingleton(Bridge());
             _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

@@ -7,7 +7,8 @@
              xmlns:settings="clr-namespace:Nx.UI.Components.Views.Settings"
              x:Class="Nx.UI.Components.Views.SettingsModalView"
              x:DataType="vm:SettingsViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
+            Classes.page="{Binding IsCompactLayout}">
         <Border x:Name="SettingsDialogCard"
                 Classes.mobile="{Binding IsCompactLayout}"
                 Background="{DynamicResource Nx.Surface}"
@@ -61,6 +62,8 @@
                                     Padding="10,0,14,0">
                                 <Grid ColumnDefinitions="Auto,*">
                                     <Button x:Name="MobileSettingsDetailBackButton"
+                                            Classes="tap"
+                                            HorizontalContentAlignment="Center"
                                             Grid.Column="0"
                                             Command="{Binding BackToMobileMenuCommand}"
                                             AutomationProperties.Name="{Binding L.BackTooltip}"
@@ -85,6 +88,7 @@
                             <!-- Desktop Modal Close X -->
                             <Button Grid.Row="0"
                                     IsVisible="{Binding !IsCompactLayout}"
+                                    Classes="tap"
                                     Command="{Binding CloseCommand}"
                                     AutomationProperties.Name="{Binding L.CloseButton}"
                                     HorizontalAlignment="Right"

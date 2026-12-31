@@ -105,6 +105,33 @@ public sealed partial class LocalizationService
     /// <summary>Localized rail sign-out tooltip.</summary>
     public string RailSignOutTooltip => this.Get(nameof(this.RailSignOutTooltip));
 
+    /// <summary>Localized SignOutQuestionTitle.</summary>
+    public string SignOutQuestionTitle => this.Get(nameof(this.SignOutQuestionTitle));
+
+    /// <summary>Localized SignOutQuestionBody.</summary>
+    public string SignOutQuestionBody => this.Get(nameof(this.SignOutQuestionBody));
+
+    /// <summary>Localized SignOutQuestionConfirm.</summary>
+    public string SignOutQuestionConfirm => this.Get(nameof(this.SignOutQuestionConfirm));
+
+    /// <summary>Localized SignInBusyLabel.</summary>
+    public string SignInBusyLabel => this.Get(nameof(this.SignInBusyLabel));
+
+    /// <summary>Localized ConnectBusyLabel.</summary>
+    public string ConnectBusyLabel => this.Get(nameof(this.ConnectBusyLabel));
+
+    /// <summary>Localized ShowPasswordButton.</summary>
+    public string ShowPasswordButton => this.Get(nameof(this.ShowPasswordButton));
+
+    /// <summary>Localized SettingsRememberHeader.</summary>
+    public string SettingsRememberHeader => this.Get(nameof(this.SettingsRememberHeader));
+
+    /// <summary>Localized SettingsPhoneNotifLabel.</summary>
+    public string SettingsPhoneNotifLabel => this.Get(nameof(this.SettingsPhoneNotifLabel));
+
+    /// <summary>Localized SettingsPhoneNotifHint.</summary>
+    public string SettingsPhoneNotifHint => this.Get(nameof(this.SettingsPhoneNotifHint));
+
     /// <summary>Localized create-channel button tooltip.</summary>
     public string CreateChannelTooltip => this.Get(nameof(this.CreateChannelTooltip));
 

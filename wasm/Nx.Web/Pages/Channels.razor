@@ -65,7 +65,7 @@
                         <div class="manager-chip">
                             @if (row.ManagerMemberId != Guid.Empty && managerName is not null)
                             {
-                                <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(managerName)</span>
+                                <span class="avatar" aria-hidden="true">@PersonInitials.Of(managerName)</span>
                                 <span class="manager-chip__name" title="@managerName">@managerName</span>
                             }
                             else if (_picker.IsGone(row.ManagerMemberId))

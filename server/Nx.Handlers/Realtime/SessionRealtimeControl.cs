@@ -157,17 +157,15 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         }
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort push notification before forcing connection disconnect.")]
-    private async Task NotifyAndDisconnectAsync(
+    // Side by side: one device that does not read holds up no other. Every principal is cleared before the first wait.
+    private Task NotifyAndDisconnectAsync(
         OrganizationId organizationId,
         IReadOnlyList<IConnection> connections,
         DeviceSessionId sessionId,
         SessionRevokeReason reason,
         CancellationToken ct)
     {
+        List<Task> closing = new(connections.Count);
         for (int i = 0; i < connections.Count; i++)
         {
             IConnection connection = connections[i];
@@ -177,17 +175,33 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             }
 
             _registry.ClearPrincipal(connection.ConnectionId);
-
-            try
-            {
-                await SessionRevokedNotice.SendAsync(connection, sessionId, reason, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _failures.Report(RealtimeOperation.SessionRevoked, organizationId, ex);
-            }
-
-            connection.Disconnect(SessionRevokedNotice.CloseReason);
+            closing.Add(this.NotifyAndCloseAsync(organizationId, connection, sessionId, reason, ct));
         }
+
+        return Task.WhenAll(closing);
+    }
+
+    // The connection is closed whatever became of the notice: a cancelled write may have left a part of it on the wire.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort push notification before forcing connection disconnect.")]
+    private async Task NotifyAndCloseAsync(
+        OrganizationId organizationId,
+        IConnection connection,
+        DeviceSessionId sessionId,
+        SessionRevokeReason reason,
+        CancellationToken ct)
+    {
+        try
+        {
+            await SessionRevokedNotice.SendAsync(connection, sessionId, reason, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.SessionRevoked, organizationId, ex);
+        }
+
+        connection.Disconnect(SessionRevokedNotice.CloseReason);
     }
 }
