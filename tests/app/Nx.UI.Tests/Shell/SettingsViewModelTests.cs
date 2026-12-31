@@ -213,8 +213,7 @@ public sealed class SettingsViewModelTests
             await File.WriteAllTextAsync(tempPath, written.ToJsonString()).ConfigureAwait(true);
 
             Assert.Empty((await store.LoadAsync().ConfigureAwait(true)).CustomerBoardChoices);
-            // Outside a workspace: entering one saves what the screen holds, which before this load is the defaults.
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 await shell.Settings.LoadAsync().ConfigureAwait(true);

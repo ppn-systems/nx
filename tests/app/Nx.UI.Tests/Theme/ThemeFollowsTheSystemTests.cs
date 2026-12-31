@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -192,7 +193,8 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
         IPlatformSettings settings = Substitute.For<IPlatformSettings>();
         _ = settings.GetColorValues().Returns(values);
 
-        // The headless session drops the registration with the dispatch. The registry is not part of the public surface.
+        // Avalonia has no public way to stand in for the platform's colours: the registry and the handler are reached by
+        // name, and an upgrade that renames either fails here. The headless session drops the registration with the dispatch.
         Type registry = typeof(AvaloniaObject).Assembly.GetType("Avalonia.AvaloniaLocator", throwOnError: true)!;
         object current = registry.GetProperty("CurrentMutable")!.GetValue(null)!;
         object registration = registry.GetMethod("Bind")!.MakeGenericMethod(typeof(IPlatformSettings)).Invoke(current, null)!;
@@ -232,6 +234,125 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
 
             // Waits for the saves queued before it: the store does one thing at a time.
             _ = await store.LoadAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public Task AnAccountRememberedBeforeTheLoad_IsKept_AndReplacesNothingElse()
+        => RunAsync(async () =>
+        {
+            await this.SaveStoredAsync().ConfigureAwait(true);
+            JsonFileUserPreferencesStore store = new(_path);
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            await using (shell.ConfigureAwait(true))
+            {
+                // What a restored session does when it signs in before the file has answered.
+                shell.Settings.RememberShownAccount("0123456789abcdef");
+                Assert.Equal("fedcba9876543210", (await store.LoadAsync().ConfigureAwait(true)).LastShownScopeKey);
+
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+                UserPreferences after = await store.LoadAsync().ConfigureAwait(true);
+                Assert.Equal("0123456789abcdef", after.LastShownScopeKey);
+                AssertStoredSurvived(after);
+                Assert.Equal(ThemePreference.Dark, shell.ThemePreference);
+            }
+        });
+
+    [Fact]
+    public Task WhatIsChangedBeforeTheLoad_WinsOverTheFile_AndTheRestSurvives()
+        => RunAsync(async () =>
+        {
+            await this.SaveStoredAsync().ConfigureAwait(true);
+            JsonFileUserPreferencesStore store = new(_path);
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            await using (shell.ConfigureAwait(true))
+            {
+                shell.Settings.SelectLightThemeCommand.Execute(null);
+                shell.Settings.SendTypingIndicator = false;
+                shell.L.ToggleLocale();
+                shell.Settings.RecordLastSignIn("moi.example.com", "vi-du", "binh@example.com");
+                shell.Settings.ForgetShownAccount("fedcba9876543210");
+
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+                UserPreferences after = await store.LoadAsync().ConfigureAwait(true);
+                Assert.Equal(ThemePreference.Light, after.Theme);
+                Assert.False(after.SendTypingIndicator);
+                Assert.Equal(AppLocale.Vietnamese, after.Locale);
+                Assert.Equal("moi.example.com", after.LastServerHost);
+                Assert.Equal("binh@example.com", after.LastEmail);
+                Assert.Equal(string.Empty, after.LastShownScopeKey);
+                Assert.Equal(2, after.CustomerBoardChoices.Count);
+                Assert.True(after.LockOnIdle);
+                Assert.False(after.SendOnEnter);
+            }
+        });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{ damaged")]
+    public Task AMissingOrDamagedFile_IsAnAnswer_AfterWhichChangesAreSaved(string? content)
+        => RunAsync(async () =>
+        {
+            if (content is not null)
+            {
+                await File.WriteAllTextAsync(_path, content).ConfigureAwait(true);
+            }
+
+            await this.WithLoadedShellAsync(shell => shell.Settings.LockOnIdle = true).ConfigureAwait(true);
+
+            Assert.True((await new JsonFileUserPreferencesStore(_path).LoadAsync().ConfigureAwait(true)).LockOnIdle);
+        });
+
+    [Fact]
+    public Task ALoadThatChangesTheLanguage_SavesNothing()
+        => RunAsync(async () =>
+        {
+            CountingPreferencesStore store = new(new UserPreferences { Locale = AppLocale.English, LockOnIdle = true });
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            await using (shell.ConfigureAwait(true))
+            {
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+                Assert.Equal(0, store.Saves);
+            }
+        });
+
+    private Task SaveStoredAsync()
+        => new JsonFileUserPreferencesStore(_path).SaveAsync(new UserPreferences
+        {
+            Theme = ThemePreference.Dark,
+            Locale = AppLocale.English,
+            LockOnIdle = true,
+            SendOnEnter = false,
+            LastServerHost = "chat.example.com",
+            LastEmail = "an@example.com",
+            LastShownScopeKey = "fedcba9876543210",
+            CustomerBoardChoices = new Dictionary<string, bool> { ["0000000000000001"] = true, ["0000000000000002"] = true },
+        });
+
+    private static void AssertStoredSurvived(UserPreferences after)
+    {
+        Assert.Equal(ThemePreference.Dark, after.Theme);
+        Assert.Equal(AppLocale.English, after.Locale);
+        Assert.True(after.LockOnIdle);
+        Assert.False(after.SendOnEnter);
+        Assert.Equal("chat.example.com", after.LastServerHost);
+        Assert.Equal("an@example.com", after.LastEmail);
+        Assert.Equal(2, after.CustomerBoardChoices.Count);
+    }
+
+    private sealed class CountingPreferencesStore(UserPreferences stored) : IUserPreferencesStore
+    {
+        public int Saves { get; private set; }
+
+        public Task<UserPreferences> LoadAsync(CancellationToken ct = default) => Task.FromResult(stored);
+
+        public Task SaveAsync(UserPreferences preferences, CancellationToken ct = default)
+        {
+            this.Saves++;
+            return Task.CompletedTask;
         }
     }
 
