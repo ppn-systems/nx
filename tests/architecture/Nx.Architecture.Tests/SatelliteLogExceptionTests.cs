@@ -47,6 +47,11 @@ public sealed partial class SatelliteLogExceptionTests
             {
                 violations.Add($"{relative} (direct logger call or LoggerMessage.Define)");
             }
+
+            if (content.Contains("CA1873", StringComparison.Ordinal))
+            {
+                violations.Add($"{relative} (CA1873 suppression)");
+            }
         }
 
         Assert.True(declarations > 0, "No [LoggerMessage] declarations found under satellites/; the scan is broken.");

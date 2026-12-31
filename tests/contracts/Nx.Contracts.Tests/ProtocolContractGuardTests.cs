@@ -97,127 +97,29 @@ public sealed class ProtocolContractGuardTests
         Assert.True(duplicates.Length == 0, $"Opcode collision(s): {string.Join("; ", duplicates)}");
     }
 
-    [Fact]
-    public void SharedOpCode_StaysWithinSharedBandAndBindsEveryConstant()
+    [Theory]
+    [InlineData(typeof(SharedOpCode), SharedBandStart, SharedBandEnd)]
+    [InlineData(typeof(IdentityOpCode), IdentityBandStart, IdentityBandEnd)]
+    [InlineData(typeof(StorageOpCode), StorageBandStart, StorageBandEnd)]
+    [InlineData(typeof(ChatOpCode), ChatBandStart, ChatBandEnd)]
+    [InlineData(typeof(OmnichannelOpCode), OmnichannelBandStart, OmnichannelBandEnd)]
+    public void OpCodes_StayWithinTheirBandAndBindEveryConstant(Type opCodes, ushort bandStart, ushort bandEnd)
     {
-        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(SharedOpCode).Assembly)];
+        ArgumentNullException.ThrowIfNull(opCodes);
+        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(opCodes.Assembly)];
         Assert.NotEmpty(packets);
 
         foreach ((Type type, ushort opCode) in packets)
         {
             Assert.True(
-                opCode >= SharedBandStart && opCode <= SharedBandEnd,
-                $"{type.Name} uses 0x{opCode:X4}, outside 0x{SharedBandStart:X4}-0x{SharedBandEnd:X4}.");
+                opCode >= bandStart && opCode <= bandEnd,
+                $"{type.Name} uses 0x{opCode:X4}, outside 0x{bandStart:X4}-0x{bandEnd:X4}.");
         }
 
         HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
         ushort[] declared =
         [
-            .. typeof(SharedOpCode)
-                .GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
-                .Select(static f => (ushort)f.GetValue(null)!),
-        ];
-
-        Assert.NotEmpty(declared);
-        Assert.All(declared, op => Assert.Contains(op, used));
-    }
-
-    [Fact]
-    public void IdentityOpCode_StaysWithinIdentityBandAndBindsEveryConstant()
-    {
-        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(IdentityOpCode).Assembly)];
-        Assert.NotEmpty(packets);
-
-        foreach ((Type type, ushort opCode) in packets)
-        {
-            Assert.True(
-                opCode >= IdentityBandStart && opCode <= IdentityBandEnd,
-                $"{type.Name} uses 0x{opCode:X4}, outside 0x{IdentityBandStart:X4}-0x{IdentityBandEnd:X4}.");
-        }
-
-        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
-        ushort[] declared =
-        [
-            .. typeof(IdentityOpCode)
-                .GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
-                .Select(static f => (ushort)f.GetValue(null)!),
-        ];
-
-        Assert.NotEmpty(declared);
-        Assert.All(declared, op => Assert.Contains(op, used));
-    }
-
-    [Fact]
-    public void StorageOpCode_StaysWithinStorageBandAndBindsEveryConstant()
-    {
-        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(StorageOpCode).Assembly)];
-        Assert.NotEmpty(packets);
-
-        foreach ((Type type, ushort opCode) in packets)
-        {
-            Assert.True(
-                opCode >= StorageBandStart && opCode <= StorageBandEnd,
-                $"{type.Name} uses 0x{opCode:X4}, outside 0x{StorageBandStart:X4}-0x{StorageBandEnd:X4}.");
-        }
-
-        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
-        ushort[] declared =
-        [
-            .. typeof(StorageOpCode)
-                .GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
-                .Select(static f => (ushort)f.GetValue(null)!),
-        ];
-
-        Assert.NotEmpty(declared);
-        Assert.All(declared, op => Assert.Contains(op, used));
-    }
-
-    [Fact]
-    public void ChatOpCode_StaysWithinChatBandAndBindsEveryConstant()
-    {
-        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(ChatOpCode).Assembly)];
-        Assert.NotEmpty(packets);
-
-        foreach ((Type type, ushort opCode) in packets)
-        {
-            Assert.True(
-                opCode >= ChatBandStart && opCode <= ChatBandEnd,
-                $"{type.Name} uses 0x{opCode:X4}, outside 0x{ChatBandStart:X4}-0x{ChatBandEnd:X4}.");
-        }
-
-        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
-        ushort[] declared =
-        [
-            .. typeof(ChatOpCode)
-                .GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
-                .Select(static f => (ushort)f.GetValue(null)!),
-        ];
-
-        Assert.NotEmpty(declared);
-        Assert.All(declared, op => Assert.Contains(op, used));
-    }
-
-    [Fact]
-    public void OmnichannelOpCode_StaysWithinOmnichannelBandAndBindsEveryConstant()
-    {
-        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(OmnichannelOpCode).Assembly)];
-        Assert.NotEmpty(packets);
-
-        foreach ((Type type, ushort opCode) in packets)
-        {
-            Assert.True(
-                opCode >= OmnichannelBandStart && opCode <= OmnichannelBandEnd,
-                $"{type.Name} uses 0x{opCode:X4}, outside 0x{OmnichannelBandStart:X4}-0x{OmnichannelBandEnd:X4}.");
-        }
-
-        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
-        ushort[] declared =
-        [
-            .. typeof(OmnichannelOpCode)
+            .. opCodes
                 .GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
                 .Select(static f => (ushort)f.GetValue(null)!),
