@@ -35,12 +35,35 @@ public partial class CustomerCareCardView : UserControl
         // The editor opens with the caret in the need, and a picked suggestion goes back to its field.
         this.CareEditNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
         this.CareAddNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
+        // On a phone the next task is the first thing of the card.
+        this.CareRoot.Classes.CollectionChanged += (_, _) => this.PlaceTask();
+        this.CareTaskRow.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                this.PlaceTask();
+            }
+        };
         this.CareNeedSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareNeedAmountBox));
         this.CareWonSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareWonAmountBox));
     }
 
     /// <summary>The menu last opened to name a pipeline.</summary>
     public ContextMenu? PipelineMenu { get; private set; }
+
+    // Under the notice on a phone with a task to do; else under the deal, where the desktop has it.
+    private void PlaceTask()
+    {
+        Avalonia.Controls.Controls body = this.CareBody.Children;
+        bool first = this.CareRoot.Classes.Contains("touch") && this.CareTaskRow.IsVisible;
+        Control after = first ? this.CareNotice : this.CareOpenPipelineButton;
+        int at = body.IndexOf(this.CareTaskAnchor);
+        int to = body.IndexOf(after) + 1;
+        if (at != to && !(at >= 0 && at == to - 1))
+        {
+            body.Move(at, at < to ? to - 1 : to);
+        }
+    }
 
     private void ShowPipelineMenu(
         Control anchor,

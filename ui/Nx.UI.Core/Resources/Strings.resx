@@ -3345,6 +3345,12 @@
   <data name="CareTaskNoNext" xml:space="preserve">
     <value>Không cần việc mới</value>
   </data>
+  <data name="CareTaskDoneShort" xml:space="preserve">
+    <value>Xong</value>
+  </data>
+  <data name="CustomerCopyPhone" xml:space="preserve">
+    <value>Sao chép số điện thoại</value>
+  </data>
   <data name="CareTaskDoneOffer" xml:space="preserve">
     <value>Đã xong. Thêm việc tiếp theo?</value>
   </data>
@@ -3974,6 +3980,9 @@
   </data>
   <data name="PipelineRestore" xml:space="preserve">
     <value>Khôi phục</value>
+  </data>
+  <data name="PipelineStepOpenState" xml:space="preserve">
+    <value>Đang mở</value>
   </data>
   <data name="PipelineArchived" xml:space="preserve">
     <value>Đã lưu trữ</value>

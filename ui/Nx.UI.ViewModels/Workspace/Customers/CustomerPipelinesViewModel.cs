@@ -41,7 +41,16 @@ public sealed partial class CustomerPipelineLineViewModel : ObservableObject
     /// <summary>An archived one offers only its restoring.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(ShowsNameField))]
     public partial bool IsArchived { get; internal set; }
+
+    /// <summary>True for the step a phone shows whole.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsNameField))]
+    public partial bool IsOpen { get; internal set; }
+
+    /// <summary>True when an open step has a name to type.</summary>
+    public bool ShowsNameField => this.IsOpen && this.IsActive;
 
     /// <summary>True when it is not archived.</summary>
     public bool IsActive => !this.IsArchived;
@@ -338,6 +347,22 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         if (!target.SequenceEqual(lines))
         {
             lines.SynchronizeTo(target);
+        }
+    }
+
+    // One step at a time, so that the others stay one row each.
+    [RelayCommand]
+    private void ToggleStep(CustomerPipelineLineViewModel? line)
+    {
+        if (line is null)
+        {
+            return;
+        }
+
+        bool open = !line.IsOpen;
+        foreach (CustomerPipelineLineViewModel step in this.Steps)
+        {
+            step.IsOpen = open && ReferenceEquals(step, line);
         }
     }
 

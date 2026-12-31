@@ -624,7 +624,7 @@ public sealed class CiPushProofTests : IDisposable
         Dictionary<string, string> flags = await CiChangeFlagTests.FlagsAsync(output).ConfigureAwait(true);
         Assert.Equal("false", flags["windows_all"]);
         // Not jobs of their own: android_apk and mobile say which job compiles the head.
-        foreach (string other in new[] { "windows_all", "mobile_heads", "mobile", "android" })
+        foreach (string other in new[] { "windows_all", "mobile", "android" })
         {
             _ = flags.Remove(other);
         }
