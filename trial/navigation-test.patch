@@ -1,0 +1,49 @@
+diff --git a/tests/app/Nx.UI.Tests/Shell/BackHeadlessTests.cs b/tests/app/Nx.UI.Tests/Shell/BackHeadlessTests.cs
+index 5ec8c707..282ba681 100644
+--- a/tests/app/Nx.UI.Tests/Shell/BackHeadlessTests.cs
++++ b/tests/app/Nx.UI.Tests/Shell/BackHeadlessTests.cs
+@@ -542,6 +542,44 @@ public sealed class BackHeadlessTests
+             Assert.False(scene.Back());
+         });
+ 
++    [Fact]
++    public Task TrialRoutes()
++        => RunAsync(Phone, scene =>
++        {
++            Button Named(string name) => scene.Window.GetVisualDescendants().OfType<Button>().First(b => b.Name == name);
++            void Tap(string name)
++            {
++                Button b = Named(name);
++                Point at = b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), scene.Window)!.Value;
++                scene.Window.MouseDown(at, MouseButton.Left);
++                scene.Window.MouseUp(at, MouseButton.Left);
++                scene.Pump();
++            }
++
++            WorkspaceSection At() => scene.Vm.Navigation.ActiveSection;
++            Tap("MobileTabMeButton");
++            Tap("MobileMeContactsButton");
++            Assert.Equal(WorkspaceSection.Contacts, At());
++            Assert.Contains("active", Named("MobileTabMeButton").Classes);
++            Tap("MobileContactsBackButton");
++            Assert.Equal(WorkspaceSection.PersonalMe, At());
++            Tap("MobileMeContactsButton");
++            Tap("MobileTabMeButton");
++            Assert.Equal(WorkspaceSection.PersonalMe, At());
++            Tap("MobileMeContactsButton");
++            Assert.True(scene.Back());
++            Assert.Equal(WorkspaceSection.PersonalMe, At());
++            Assert.True(scene.Back());
++            Assert.False(scene.Back());
++
++            Tap("MobileListPlusButton");
++            Tap("MobilePlusContactsItem");
++            Assert.Equal(WorkspaceSection.Contacts, At());
++            Assert.Empty(scene.Popups());
++            Assert.True(scene.Back());
++            Assert.Equal(WorkspaceSection.InternalChat, At());
++        });
++
+     [Fact]
+     public Task AToolTip_IsNotALayer()
+         => RunAsync(Phone, scene =>

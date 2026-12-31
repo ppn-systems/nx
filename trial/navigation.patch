@@ -1,0 +1,463 @@
+diff --git a/ui/Nx.UI.Components/Themes/NavigationButtonStyles.axaml b/ui/Nx.UI.Components/Themes/NavigationButtonStyles.axaml
+index 8772b2e6..ded41391 100644
+--- a/ui/Nx.UI.Components/Themes/NavigationButtonStyles.axaml
++++ b/ui/Nx.UI.Components/Themes/NavigationButtonStyles.axaml
+@@ -32,6 +32,10 @@
+     <Style Selector="Button.tab-nav">
+         <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
+     </Style>
++    <!-- A tab lights up at the tap: a fade would start only when the page it opens has been built. -->
++    <Style Selector="Button.tab-nav /template/ ContentPresenter#PART_ContentPresenter">
++        <Setter Property="Transitions" Value="{x:Null}" />
++    </Style>
+     <Style Selector="Button.tab-nav.active">
+         <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+     </Style>
+diff --git a/ui/Nx.UI.Components/Views/AppShellView.Back.cs b/ui/Nx.UI.Components/Views/AppShellView.Back.cs
+index 27d83dea..bf7b23c2 100644
+--- a/ui/Nx.UI.Components/Views/AppShellView.Back.cs
++++ b/ui/Nx.UI.Components/Views/AppShellView.Back.cs
+@@ -125,6 +125,11 @@ public sealed partial class AppShellView
+             return true;
+         }
+ 
++        if (navigation is { IsCompactLayout: true, IsContactsSection: true })
++        {
++            return Press(workspace.BackFromContactsCommand);
++        }
++
+         return !navigation.IsInternalChatSection
+             && Press(workspace.SwitchSectionCommand, WorkspaceSection.InternalChat);
+     }
+diff --git a/ui/Nx.UI.Components/Views/Contacts/ContactsCompactHeaderView.axaml b/ui/Nx.UI.Components/Views/Contacts/ContactsCompactHeaderView.axaml
+index db4939a2..5f2c4882 100644
+--- a/ui/Nx.UI.Components/Views/Contacts/ContactsCompactHeaderView.axaml
++++ b/ui/Nx.UI.Components/Views/Contacts/ContactsCompactHeaderView.axaml
+@@ -57,13 +57,26 @@
+     <StackPanel
+                 IsVisible="{Binding Navigation.IsCompactLayout}"
+                 Background="{DynamicResource Nx.SidebarBg}">
+-        <Grid x:Name="MobileContactsHead" ColumnDefinitions="*,8,Auto,0,Auto" Margin="16,8,4,8" MinHeight="44">
++        <Grid x:Name="MobileContactsHead" ColumnDefinitions="Auto,*,8,Auto,0,Auto" Margin="4,8" MinHeight="44">
++            <Button x:Name="MobileContactsBackButton"
++                    Command="{Binding BackFromContactsCommand}"
++                    AutomationProperties.Name="{Binding L.BackTooltip}"
++                    Width="44"
++                    Height="44"
++                    HorizontalContentAlignment="Center"
++                    VerticalContentAlignment="Center"
++                    Padding="0"
++                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
++                    Background="Transparent"
++                    Foreground="{DynamicResource Nx.TextPrimary}">
++                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
++            </Button>
+             <!-- A tab without a search says where the member is. -->
+-            <TextBlock x:Name="MobileContactsTitle" Grid.Column="0" IsVisible="{Binding !Contacts.IsSearchableTab}"
++            <TextBlock x:Name="MobileContactsTitle" Grid.Column="1" IsVisible="{Binding !Contacts.IsSearchableTab}"
+                        Text="{Binding Contacts.ActiveTabTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                        AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold"
+                        Foreground="{DynamicResource Nx.TextPrimary}" />
+-            <Border Classes="field-frame" Grid.Column="0"
++            <Border Classes="field-frame" Grid.Column="1"
+                     x:Name="MobileContactsSearchBox"
+                     IsVisible="{Binding Contacts.IsSearchableTab}"
+                     Background="{DynamicResource Nx.Surface}"
+@@ -82,17 +95,17 @@
+                              Grid.Column="1"
+                              IsVisible="{Binding Contacts.IsFriendsTab}"
+                              Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
+-                             PlaceholderText="{Binding L.SearchPlaceholder}"
++                             PlaceholderText="{Binding L.ContactsSearchPlaceholder}"
+                              FontSize="14" />
+                     <TextBox Classes="search inline" x:Name="MobileContactsGroupsSearch"
+                              Grid.Column="1"
+                              IsVisible="{Binding Contacts.IsGroupsTab}"
+                              Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
+-                             PlaceholderText="{Binding L.SearchPlaceholder}"
++                             PlaceholderText="{Binding L.ContactsSearchPlaceholder}"
+                              FontSize="14" />
+                 </Grid>
+             </Border>
+-            <Button Grid.Column="2"
++            <Button Grid.Column="3"
+                     Command="{Binding CreateGroupModal.OpenCommand}"
+                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
+                     Width="44"
+@@ -105,7 +118,7 @@
+                     Foreground="{DynamicResource Nx.TextPrimary}">
+                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" />
+             </Button>
+-            <Button Grid.Column="4"
++            <Button Grid.Column="5"
+                     Command="{Binding NewDirectChatModal.OpenCommand}"
+                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
+                     Width="44"
+diff --git a/ui/Nx.UI.Components/Views/ConversationListView.axaml b/ui/Nx.UI.Components/Views/ConversationListView.axaml
+index c9bc0b48..782b101a 100644
+--- a/ui/Nx.UI.Components/Views/ConversationListView.axaml
++++ b/ui/Nx.UI.Components/Views/ConversationListView.axaml
+@@ -1,5 +1,6 @@
+ <UserControl xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
++             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+              xmlns:views="clr-namespace:Nx.UI.Components.Views"
+@@ -386,6 +387,24 @@
+                                         <TextBlock Text="{Binding L.CreateChannelTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                     </StackPanel>
+                                 </Button>
++                                <Border Height="1" Margin="8,2" Background="{DynamicResource Nx.Border}" />
++                                <Button x:Name="MobilePlusContactsItem" Classes="menuItem" Click="OnPlusContactsClick" Command="{Binding SwitchSectionCommand}"
++                                        CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
++                                        AutomationProperties.Name="{Binding Contacts.AccessibleName}"
++                                        Padding="10,9">
++                                    <Grid ColumnDefinitions="Auto,10,*,Auto">
++                                        <PathIcon Data="{DynamicResource Nx.Icon.ContactsBook}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
++                                        <TextBlock Grid.Column="2" Text="{Binding L.MobileTabContacts}" AutomationProperties.AccessibilityView="Raw"
++                                                   VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
++                                        <Border Grid.Column="3" Margin="10,0,0,0" IsVisible="{Binding Contacts.HasAnyPendingInvites}"
++                                                Background="{DynamicResource Nx.UnreadBadge}" CornerRadius="{DynamicResource Nx.RadiusPill}"
++                                                MinWidth="20" Height="20" Padding="5,0">
++                                            <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}" AutomationProperties.AccessibilityView="Raw"
++                                                       FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
++                                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
++                                        </Border>
++                                    </Grid>
++                                </Button>
+                             </StackPanel>
+                         </Border>
+                     </Flyout>
+diff --git a/ui/Nx.UI.Components/Views/ConversationListView.axaml.cs b/ui/Nx.UI.Components/Views/ConversationListView.axaml.cs
+index 334cf2d4..7fa4f62a 100644
+--- a/ui/Nx.UI.Components/Views/ConversationListView.axaml.cs
++++ b/ui/Nx.UI.Components/Views/ConversationListView.axaml.cs
+@@ -173,6 +173,10 @@ public sealed partial class ConversationListView : UserControl
+         Dispatcher.UIThread.Post(() => list.Offset = list.Offset.WithY(position), DispatcherPriority.Input);
+     }
+ 
++    // The list goes with the page the entry opens, and its menu would stay over that page. After the click: hidden
++    // earlier, the entry has lost its command.
++    private void OnPlusContactsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Dispatcher.UIThread.Post(() => MobileListPlusButton.Flyout?.Hide());
++
+     private void OnBrowsePropertyChanged(object? sender, PropertyChangedEventArgs e)
+     {
+         if (string.Equals(e.PropertyName, nameof(BrowseGroupsModalViewModel.IsOpen), StringComparison.Ordinal)
+diff --git a/ui/Nx.UI.Components/Views/MobileMeView.axaml b/ui/Nx.UI.Components/Views/MobileMeView.axaml
+index 4c880148..55dc4689 100644
+--- a/ui/Nx.UI.Components/Views/MobileMeView.axaml
++++ b/ui/Nx.UI.Components/Views/MobileMeView.axaml
+@@ -85,6 +85,63 @@
+                     </Button>
+                 </Border>
+ 
++                <!-- Contacts: the phone has no tab for them -->
++                <Border Background="{DynamicResource Nx.SidebarBg}">
++                    <Button x:Name="MobileMeContactsButton"
++                            Command="{Binding ActiveWorkspace.SwitchSectionCommand}"
++                            CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
++                            AutomationProperties.Name="{Binding ActiveWorkspace.Contacts.AccessibleName}"
++                            HorizontalAlignment="Stretch"
++                            HorizontalContentAlignment="Stretch"
++                            Padding="16,14"
++                            Background="Transparent">
++                        <Grid ColumnDefinitions="28,12,*,8,Auto,Auto">
++                            <PathIcon Grid.Column="0"
++                                      Data="{DynamicResource Nx.Icon.ContactsBook}"
++                                      Width="20"
++                                      Height="20"
++                                      VerticalAlignment="Center"
++                                      Foreground="{DynamicResource Nx.Accent}" />
++                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
++                                <TextBlock Text="{Binding L.MobileTabContacts}"
++                                           Classes="row-title"
++                                           AutomationProperties.AccessibilityView="Raw"
++                                           TextWrapping="Wrap"
++                                           FontWeight="Medium"
++                                           Foreground="{DynamicResource Nx.TextPrimary}" />
++                                <TextBlock Text="{Binding L.MobileMeContactsSubtitle}"
++                                           Classes="row-hint"
++                                           TextWrapping="Wrap"
++                                           Foreground="{DynamicResource Nx.TextMuted}" />
++                            </StackPanel>
++                            <Border x:Name="MobileMeContactsBadge"
++                                    Grid.Column="4"
++                                    IsVisible="{Binding ActiveWorkspace.Contacts.HasAnyPendingInvites, FallbackValue=False}"
++                                    Background="{DynamicResource Nx.UnreadBadge}"
++                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
++                                    MinWidth="22"
++                                    Height="22"
++                                    Padding="6,0"
++                                    Margin="0,0,8,0"
++                                    VerticalAlignment="Center">
++                                <TextBlock Text="{Binding ActiveWorkspace.Contacts.PendingTotalBadgeText}"
++                                           AutomationProperties.AccessibilityView="Raw"
++                                           FontSize="12"
++                                           FontWeight="Bold"
++                                           HorizontalAlignment="Center"
++                                           VerticalAlignment="Center"
++                                           Foreground="{DynamicResource Nx.TextOnDanger}" />
++                            </Border>
++                            <PathIcon Grid.Column="5"
++                                      Data="{DynamicResource Nx.Icon.ChevronRight}"
++                                      Width="15"
++                                      Height="15"
++                                      VerticalAlignment="Center"
++                                      Foreground="{DynamicResource Nx.TextMuted}" />
++                        </Grid>
++                    </Button>
++                </Border>
++
+                 <!-- Group 1: Workspaces & Conversation Labels -->
+                 <Border Background="{DynamicResource Nx.SidebarBg}">
+                     <StackPanel>
+diff --git a/ui/Nx.UI.Components/Views/Workspace/MobileTabBarView.axaml b/ui/Nx.UI.Components/Views/Workspace/MobileTabBarView.axaml
+index 49db503f..a94fc3e1 100644
+--- a/ui/Nx.UI.Components/Views/Workspace/MobileTabBarView.axaml
++++ b/ui/Nx.UI.Components/Views/Workspace/MobileTabBarView.axaml
+@@ -58,46 +58,8 @@
+                 </Grid>
+             </Button>
+ 
+-            <!-- 2. Contacts -->
+-            <Button x:Name="MobileTabContactsButton"
+-                    Command="{Binding SwitchSectionCommand}"
+-                    CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
+-                    Classes.active="{Binding Navigation.IsContactsSection}"
+-                    HorizontalAlignment="Stretch"
+-                    VerticalAlignment="Stretch"
+-                    HorizontalContentAlignment="Center"
+-                    VerticalContentAlignment="Center"
+-                    Padding="0,5"
+-                    CornerRadius="0"
+-                    Background="Transparent"
+-                    Classes="tab-nav">
+-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+-                    <StackPanel Spacing="3" HorizontalAlignment="Center">
+-                        <PathIcon Data="{DynamicResource Nx.Icon.ContactsBook}" Width="20" Height="20" HorizontalAlignment="Center" />
+-                        <TextBlock Text="{Binding L.MobileTabContacts}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+-                    </StackPanel>
+-                    <Border IsVisible="{Binding Contacts.HasAnyPendingInvites}"
+-                            Background="{DynamicResource Nx.UnreadBadge}"
+-                            BorderBrush="{DynamicResource Nx.RailBg}"
+-                            BorderThickness="1.5"
+-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+-                            MinWidth="21"
+-                            Height="19"
+-                            Padding="5,0"
+-                            HorizontalAlignment="Center"
+-                            VerticalAlignment="Top"
+-                            Margin="28,-4.5,0,0">
+-                        <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
+-                                   FontSize="10"
+-                                   FontWeight="Bold"
+-                                   HorizontalAlignment="Center"
+-                                   VerticalAlignment="Center"
+-                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
+-                    </Border>
+-                </Grid>
+-            </Button>
+-
+             <!-- 3. Omnichannel Support -->
++            <Panel x:Name="MobileTabSupport" IsVisible="{Binding Customers.IsAvailable}">
+             <Button x:Name="MobileTabSupportButton"
+                     Command="{Binding SwitchSectionCommand}"
+                     CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
+@@ -135,6 +97,7 @@
+                     </Border>
+                 </Grid>
+             </Button>
++            </Panel>
+ 
+             <!-- 4. Customers (CRM): there for whoever may read customer conversations -->
+             <Panel x:Name="MobileTabCustomers" IsVisible="{Binding Customers.IsAvailable}">
+@@ -184,7 +147,8 @@
+             <Button x:Name="MobileTabMeButton"
+                     Command="{Binding SwitchSectionCommand}"
+                     CommandParameter="{x:Static core:WorkspaceSection.PersonalMe}"
+-                    Classes.active="{Binding Navigation.IsPersonalMeSection}"
++                    AutomationProperties.Name="{Binding Contacts.MeTabAccessibleName}"
++                    Classes.active="{Binding Navigation.IsMeTab}"
+                     HorizontalAlignment="Stretch"
+                     VerticalAlignment="Stretch"
+                     HorizontalContentAlignment="Center"
+@@ -193,10 +157,31 @@
+                     CornerRadius="0"
+                     Background="Transparent"
+                     Classes="tab-nav">
+-                <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+-                    <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />
+-                    <TextBlock Text="{Binding L.MobileTabMe}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+-                </StackPanel>
++                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
++                    <StackPanel Spacing="3" HorizontalAlignment="Center">
++                        <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />
++                        <TextBlock Text="{Binding L.MobileTabMe}" AutomationProperties.AccessibilityView="Raw"
++                                   FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
++                    </StackPanel>
++                    <Border x:Name="MobileTabMeBadge" IsVisible="{Binding Contacts.HasAnyPendingInvites}"
++                            Background="{DynamicResource Nx.UnreadBadge}"
++                            BorderBrush="{DynamicResource Nx.RailBg}"
++                            BorderThickness="1.5"
++                            CornerRadius="{DynamicResource Nx.RadiusPill}"
++                            MinWidth="21"
++                            Height="19"
++                            Padding="5,0"
++                            HorizontalAlignment="Center"
++                            VerticalAlignment="Top"
++                            Margin="28,-4.5,0,0">
++                        <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
++                                   FontSize="10"
++                                   FontWeight="Bold"
++                                   HorizontalAlignment="Center"
++                                   VerticalAlignment="Center"
++                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
++                    </Border>
++                </Grid>
+             </Button>
+         </UniformGrid>
+     </Border>
+diff --git a/ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs b/ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs
+index 0635c697..6ae915ef 100644
+--- a/ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs
++++ b/ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs
+@@ -1505,6 +1505,12 @@ public sealed partial class LocalizationService
+     public string MobileTabMe => this.Get(nameof(this.MobileTabMe));
+ 
+     /// <summary>Localized mobile Me hub item title for workspaces.</summary>
++    public string MobileMeContactsSubtitle => this.Get(nameof(this.MobileMeContactsSubtitle));
++
++    /// <summary>Localized <c>ContactsSearchPlaceholder</c>.</summary>
++    public string ContactsSearchPlaceholder => this.Get(nameof(this.ContactsSearchPlaceholder));
++
++    /// <summary>Localized <c>MobileMeWorkspaceTitle</c>.</summary>
+     public string MobileMeWorkspaceTitle => this.Get(nameof(this.MobileMeWorkspaceTitle));
+ 
+     /// <summary>Localized mobile Me hub item subtitle for workspaces.</summary>
+diff --git a/ui/Nx.UI.Core/Resources/Strings.en.resx b/ui/Nx.UI.Core/Resources/Strings.en.resx
+index c8b4e616..e408aba3 100644
+--- a/ui/Nx.UI.Core/Resources/Strings.en.resx
++++ b/ui/Nx.UI.Core/Resources/Strings.en.resx
+@@ -1857,6 +1857,12 @@
+   <data name="MobileTabMe" xml:space="preserve">
+     <value>Me</value>
+   </data>
++  <data name="MobileMeContactsSubtitle" xml:space="preserve">
++    <value>Friends, groups and requests</value>
++  </data>
++  <data name="ContactsSearchPlaceholder" xml:space="preserve">
++    <value>Search contacts</value>
++  </data>
+   <data name="MobileMeWorkspaceTitle" xml:space="preserve">
+     <value>Workspaces</value>
+   </data>
+diff --git a/ui/Nx.UI.Core/Resources/Strings.resx b/ui/Nx.UI.Core/Resources/Strings.resx
+index 62146ddf..d70e0eff 100644
+--- a/ui/Nx.UI.Core/Resources/Strings.resx
++++ b/ui/Nx.UI.Core/Resources/Strings.resx
+@@ -1857,6 +1857,12 @@
+   <data name="MobileTabMe" xml:space="preserve">
+     <value>Cá nhân</value>
+   </data>
++  <data name="MobileMeContactsSubtitle" xml:space="preserve">
++    <value>Bạn bè, nhóm và lời mời</value>
++  </data>
++  <data name="ContactsSearchPlaceholder" xml:space="preserve">
++    <value>Tìm trong danh bạ</value>
++  </data>
+   <data name="MobileMeWorkspaceTitle" xml:space="preserve">
+     <value>Không gian làm việc</value>
+   </data>
+diff --git a/ui/Nx.UI.ViewModels/Workspace/Contacts/ContactsViewModel.cs b/ui/Nx.UI.ViewModels/Workspace/Contacts/ContactsViewModel.cs
+index d2fd6817..4d231212 100644
+--- a/ui/Nx.UI.ViewModels/Workspace/Contacts/ContactsViewModel.cs
++++ b/ui/Nx.UI.ViewModels/Workspace/Contacts/ContactsViewModel.cs
+@@ -117,6 +117,8 @@ public sealed partial class ContactsViewModel : ObservableObject
+     [ObservableProperty]
+     [NotifyPropertyChangedFor(nameof(HasAnyPendingInvites))]
+     [NotifyPropertyChangedFor(nameof(PendingTotalBadgeText))]
++    [NotifyPropertyChangedFor(nameof(AccessibleName))]
++    [NotifyPropertyChangedFor(nameof(MeTabAccessibleName))]
+     public partial int PendingTotalCount { get; set; }
+ 
+     /// <summary>True when any incoming friend request or group invitation is pending.</summary>
+@@ -125,6 +127,12 @@ public sealed partial class ContactsViewModel : ObservableObject
+     /// <summary>Formatted badge text for pending contacts requests/invitations.</summary>
+     public string PendingTotalBadgeText => FormatBadge(this.PendingTotalCount);
+ 
++    /// <summary>What opens the contacts, with the pending count when there is one.</summary>
++    public string AccessibleName => this.FormatAccessibleName(_loc.MobileTabContacts, this.PendingTotalCount);
++
++    /// <summary>The Me tab, with the pending count of the contacts it holds.</summary>
++    public string MeTabAccessibleName => this.FormatAccessibleName(_loc.MobileTabMe, this.PendingTotalCount);
++
+     /// <summary>True when Friends list tab is active.</summary>
+     public bool IsFriendsTab => this.ActiveSubTab == ContactsSubTab.FriendsList;
+ 
+@@ -186,6 +194,8 @@ public sealed partial class ContactsViewModel : ObservableObject
+         this.Requests.Rebuild();
+ 
+         this.OnPropertyChanged(nameof(this.ActiveTabTitle));
++        this.OnPropertyChanged(nameof(this.AccessibleName));
++        this.OnPropertyChanged(nameof(this.MeTabAccessibleName));
+         this.OnPropertyChanged(nameof(this.FriendRequestsAccessibleName));
+         this.OnPropertyChanged(nameof(this.GroupInvitationsAccessibleName));
+     }
+diff --git a/ui/Nx.UI.ViewModels/Workspace/Sections/SectionSwitcher.cs b/ui/Nx.UI.ViewModels/Workspace/Sections/SectionSwitcher.cs
+index 026372bc..6f322d31 100644
+--- a/ui/Nx.UI.ViewModels/Workspace/Sections/SectionSwitcher.cs
++++ b/ui/Nx.UI.ViewModels/Workspace/Sections/SectionSwitcher.cs
+@@ -221,6 +221,14 @@ internal sealed class SectionSwitcher : IDisposable
+             _closer.DropRowsOfNoRoom();
+         }
+ 
++        if (section == WorkspaceSection.Contacts)
++        {
++            // The wide layout has no Me page, so a window made narrow later goes back to Me, where contacts then are.
++            _navigation.ContactsOrigin = _navigation is { IsCompactLayout: true, IsInternalChatSection: true }
++                ? WorkspaceSection.InternalChat
++                : WorkspaceSection.PersonalMe;
++        }
++
+         _navigation.ActiveSection = section;
+         if (section is WorkspaceSection.PersonalMe or WorkspaceSection.Crm)
+         {
+diff --git a/ui/Nx.UI.ViewModels/Workspace/WorkspaceNavigationViewModel.cs b/ui/Nx.UI.ViewModels/Workspace/WorkspaceNavigationViewModel.cs
+index ef6136e6..e02214af 100644
+--- a/ui/Nx.UI.ViewModels/Workspace/WorkspaceNavigationViewModel.cs
++++ b/ui/Nx.UI.ViewModels/Workspace/WorkspaceNavigationViewModel.cs
+@@ -37,6 +37,7 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
+     [NotifyPropertyChangedFor(nameof(IsOmnichannelSection))]
+     [NotifyPropertyChangedFor(nameof(IsContactsSection))]
+     [NotifyPropertyChangedFor(nameof(IsPersonalMeSection))]
++    [NotifyPropertyChangedFor(nameof(IsMeTab))]
+     [NotifyPropertyChangedFor(nameof(IsCrmSection))]
+     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
+     public partial WorkspaceSection ActiveSection { get; set; } = WorkspaceSection.InternalChat;
+@@ -84,6 +85,12 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
+     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.PersonalMe"/>.</summary>
+     public bool IsPersonalMeSection => this.ActiveSection == WorkspaceSection.PersonalMe;
+ 
++    /// <summary>True on the Me page and on what it opens: the contacts have no tab of their own.</summary>
++    public bool IsMeTab => this.IsPersonalMeSection || this.IsContactsSection;
++
++    /// <summary>Where Back of the contacts leads: Me, or the chats when the menu of their list opened them.</summary>
++    public WorkspaceSection ContactsOrigin { get; internal set; } = WorkspaceSection.PersonalMe;
++
+     /// <summary>True when the mobile bottom tab bar should be visible.</summary>
+     public bool IsMobileBottomBarVisible
+         => this.IsCompactLayout
+diff --git a/ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs b/ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs
+index 79cf44b9..fcf9c0d1 100644
+--- a/ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs
++++ b/ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs
+@@ -940,4 +940,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
+     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
+     [RelayCommand(AllowConcurrentExecutions = true)]
+     private Task SwitchSectionAsync(WorkspaceSection section) => _sections.SwitchAsync(section);
++
++    /// <summary>Leaves the contacts of a phone to where they were opened from.</summary>
++    [RelayCommand]
++    private Task BackFromContactsAsync() => _sections.SwitchAsync(this.Navigation.ContactsOrigin);
+ }
