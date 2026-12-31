@@ -58,6 +58,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<Guid, Pushed> _pushed = [];
     private readonly Dictionary<Guid, string> _names = [];
 
+    // By conversation, what of a pushed one the totals can depend on: a contact may have two with different assignees.
+    private readonly Dictionary<Guid, (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId)> _heard = [];
+
     // Contacts with a write under way, here or on the card: neither lets a second one out.
     private readonly HashSet<Guid> _busy;
 
@@ -417,6 +420,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Record.OnConversationGone(conversationId);
         this.Closing.OnConversationGone(conversationId);
         this.Closed.OnConversationGone(conversationId);
+        // Handed back later, it is new again.
+        _ = _heard.Remove(conversationId);
         if (_open && _byContact.Values.FirstOrDefault(r => r.ConversationId == conversationId) is { } row)
         {
             this.Remove(row);
@@ -1156,13 +1161,19 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Closed.ReadStale();
     }
 
-    // A customer handed to the member shows in no push of a deal or a task: the totals say it.
+    // A customer handed to the member shows in no push of a deal or a task: the totals say it. A new message alone
+    // changes no count.
     private void OnConversationPushed(ConversationRoomItem room)
     {
         if (_open && room.Section == WorkspaceSection.Omnichannel)
         {
             _ = _stages.Find(room.OpenDealStageId);
-            this.AskTotals();
+            if (!_heard.TryGetValue(room.RoomId, out (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId) heard)
+                || heard.ContactId != room.ChannelContactId || heard.StageId != room.OpenDealStageId || !heard.Assignees.SequenceEqual(room.AssigneeMemberIds))
+            {
+                _heard[room.RoomId] = (room.ChannelContactId, room.AssigneeMemberIds, room.OpenDealStageId);
+                this.AskTotals();
+            }
         }
     }
 
@@ -1224,6 +1235,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void OpenView()
     {
         _open = true;
+        _heard.Clear();
         _subscriptions.Add(_client!.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskPush(contact, task))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
@@ -1833,14 +1845,18 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         DateTimeOffset endOfDay = this.Request(Guid.Empty).EndOfDayUtc;
         Guid scope = _scope;
         CustomerTotals none = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
-        CustomerTotals every = await SaveCall
-            .RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none)
-            .ConfigureAwait(true);
-        CustomerTotals totals = scope == Guid.Empty
-            ? every
-            : await SaveCall
-                .RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none)
-                .ConfigureAwait(true);
+        Task<CustomerTotals> everyRead = SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
+        Task<CustomerTotals> scopeRead = scope == Guid.Empty
+            ? everyRead
+            : SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
+        CustomerTotals every = await everyRead.ConfigureAwait(true);
+        CustomerTotals totals = await scopeRead.ConfigureAwait(true);
+        // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
+        if (generation == _totalsGeneration && (totals.Status != OpStatus.Ok || every.Status != OpStatus.Ok))
+        {
+            _heard.Clear();
+        }
+
         if (generation == _totalsGeneration && mine == _mine && scope == _scope && totals.Status == OpStatus.Ok
             && every.Status == OpStatus.Ok)
         {

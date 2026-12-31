@@ -382,6 +382,84 @@ public sealed partial class CustomerListViewModelTests
     });
 
     [Fact]
+    public Task APlainMessage_AsksNoTotals() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        this.Hear(Conversation(1));
+        int asked = this._care.TotalsRequests.Count;
+
+        this.Hear(Conversation(2));
+
+        Assert.Equal(asked, this._care.TotalsRequests.Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Theory]
+    [InlineData("assignee")]
+    [InlineData("step")]
+    public Task AChangedConversation_AsksTheTotalsOnce(string changed) => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        this.Hear(Conversation(1));
+        int asked = this._care.TotalsRequests.Count;
+        ConversationRoomItem next = changed == "step"
+            ? Conversation(2) with { OpenDealStageId = FakeCustomerCareClient.Quoting }
+            : Conversation(2) with { AssigneeMemberIds = [s_colleague] };
+
+        this.Hear(next);
+        this.Hear(next with { LastSeq = 3 });
+
+        Assert.Equal(asked + 1, this._care.TotalsRequests.Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TwoConversationsOfOneContact_DoNotAlternate() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        ConversationRoomItem second = Conversation(1) with { RoomId = Guid.NewGuid(), AssigneeMemberIds = [s_colleague] };
+        this.Hear(Conversation(1));
+        this.Hear(second);
+        int asked = this._care.TotalsRequests.Count;
+
+        this.Hear(Conversation(2));
+        this.Hear(second with { LastSeq = 2 });
+
+        Assert.Equal(asked, this._care.TotalsRequests.Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task APlainMessageAfterAFailedRead_AsksAgain() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        this._care.Totals = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
+        this.Hear(Conversation(1));
+        int asked = this._care.TotalsRequests.Count;
+
+        this.Hear(Conversation(2));
+
+        Assert.Equal(asked + 1, this._care.TotalsRequests.Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AConversationHandedBack_AsksTheTotalsAgain() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        this.Hear(Conversation(1));
+        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
+        // Taking the row away reads the totals itself: that read is over before counting.
+        this._time.Advance(TimeSpan.FromSeconds(5));
+        await SettleAsync().ConfigureAwait(true);
+        int asked = this._care.TotalsRequests.Count;
+
+        this.Hear(Conversation(2));
+
+        Assert.Equal(asked + 1, this._care.TotalsRequests.Count);
+    });
+
+    [Fact]
     public Task WhenATaskPassesItsTime_AndAtMidnight_TheListIsReadAgain() => this.RunAsync(async vm =>
     {
         this._care.Customers.Clear();
@@ -771,6 +849,26 @@ public sealed partial class CustomerListViewModelTests
         Assert.True(this._care.Requests.Count > reads);
         await Task.CompletedTask.ConfigureAwait(true);
     });
+
+    private static ConversationRoomItem Conversation(long seq) => new()
+    {
+        RoomId = ChannelVmFixture.Room,
+        Section = WorkspaceSection.Omnichannel,
+        Kind = ConversationKind.ExternalCustomer,
+        ExternalChannel = ChannelKind.ZaloPersonal,
+        Title = "Lan",
+        ChannelContactId = ChannelVmFixture.Contact,
+        AssigneeMemberIds = [ChannelSessionFixture.Me],
+        LastSeq = seq,
+        LastActivityAtUtc = s_now,
+    };
+
+    // A push long enough after the last read of the totals that nothing holds the next one back.
+    private void Hear(ConversationRoomItem room)
+    {
+        this._time.Advance(TimeSpan.FromSeconds(5));
+        this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+    }
 
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
