@@ -4,6 +4,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using Nx.Contracts.Chat.Messages;
 
 namespace Nx.Contracts.Chat.Rooms;
 
@@ -64,6 +65,12 @@ public static class RoomPreviewRules
         return string.Equals(trimmed, fileName, StringComparison.OrdinalIgnoreCase)
             || trimmed.EndsWith("(" + fileName + ")", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>What the removal of a file of this content type takes away.</summary>
+    /// <param name="contentType">MIME content type.</param>
+    /// <returns>Never <see cref="RemovedFileKind.None"/>.</returns>
+    public static RemovedFileKind KindOfRemoved(string? contentType)
+        => contentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true ? RemovedFileKind.Picture : RemovedFileKind.File;
 
     /// <summary>The kind of an attachment, from its content type and file name.</summary>
     /// <param name="contentType">MIME content type.</param>

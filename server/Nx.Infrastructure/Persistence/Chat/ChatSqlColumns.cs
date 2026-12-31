@@ -19,7 +19,7 @@ internal static class ChatSqlColumns
     internal const string MessageColumns = """
         organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id, body, mention_all, created_at, edited_at, recalled_at,
                pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height,
-               attachment_removed_at IS NOT NULL AS picture_removed
+               attachment_removed_at IS NOT NULL AS file_removed
         """;
 
     internal const string MessageDeltaColumns = """
@@ -27,7 +27,7 @@ internal static class ChatSqlColumns
                CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
                mention_all, created_at, edited_at, recalled_at,
                pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height,
-               attachment_removed_at IS NOT NULL AS picture_removed,
+               attachment_removed_at IS NOT NULL AS file_removed,
                EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = message.organization_id AND sm.id = message.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         """;
 }

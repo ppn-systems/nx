@@ -289,7 +289,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             locked.AttachmentObjectId is not null,
             locked.Body,
             locked.HasPoll,
-            locked.IsPictureRemoved);
+            locked.IsFileRemoved);
 
     private static async Task<LockedMessage?> LockMessageAsync(
         OrganizationDbSession session,
@@ -405,5 +405,5 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         DateTimeOffset CreatedAt,
         Guid? AttachmentObjectId,
         bool HasPoll,
-        bool IsPictureRemoved);
+        bool IsFileRemoved);
 }

@@ -228,7 +228,7 @@ internal static class ChatWireMapper
             IsRecalled = record.RecalledAt is not null,
             IsPinned = record.PinnedAt is not null,
             AttachmentObjectId = record.RecalledAt is not null ? Guid.Empty : (record.AttachmentObjectId?.Value ?? Guid.Empty),
-            IsPictureRemoved = record.RecalledAt is null && record.IsPictureRemoved,
+            RemovedFile = record.RecalledAt is null ? record.RemovedFile : RemovedFileKind.None,
             AttachmentFileName = record.RecalledAt is not null ? string.Empty : record.AttachmentFileName,
             AttachmentContentType = record.RecalledAt is not null ? string.Empty : record.AttachmentContentType,
             AttachmentSizeBytes = record.RecalledAt is not null ? 0L : record.AttachmentSizeBytes,

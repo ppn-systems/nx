@@ -16,7 +16,7 @@ internal static class MessageSearchSql
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
-               m.attachment_removed_at IS NOT NULL AS picture_removed,
+               m.attachment_removed_at IS NOT NULL AS file_removed,
                EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm
@@ -45,7 +45,7 @@ internal static class MessageSearchSql
     internal const string SearchMessagesAllRooms = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
-               m.attachment_removed_at IS NOT NULL AS picture_removed,
+               m.attachment_removed_at IS NOT NULL AS file_removed,
                EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm

@@ -30,7 +30,7 @@ internal static partial class DataSubjectSql
         ORDER BY rm.joined_at, rm.room_id;
         """;
 
-    // Includes recalled and expired rows: the export reports what the controller holds. Who removed a picture is another
+    // Includes recalled and expired rows: the export reports what the controller holds. Who removed a file is another
     // member and is not read.
     internal const string ListExportMessages = """
         SELECT id, room_id, seq, created_at, edited_at, recalled_at, kind, reply_to_message_id, body, attachment_object_id,

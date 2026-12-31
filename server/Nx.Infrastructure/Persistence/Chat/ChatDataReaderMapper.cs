@@ -115,9 +115,9 @@ internal static class ChatDataReaderMapper
         DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
         DateTimeOffset? expiresAt = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
         Guid? attachmentGuid = await reader.ReadNullableGuidAsync(16, ct).ConfigureAwait(false);
-        bool pictureRemoved = recalledAt is null && reader.GetBoolean(22);
-        bool noFile = recalledAt is not null || pictureRemoved;
-        if (pictureRemoved && RoomPreviewRules.IsGeneratedAttachmentText(body, reader.GetString(17)))
+        bool fileRemoved = recalledAt is null && reader.GetBoolean(22);
+        bool noFile = recalledAt is not null || fileRemoved;
+        if (fileRemoved && RoomPreviewRules.IsGeneratedAttachmentText(body, reader.GetString(17)))
         {
             body = string.Empty;
         }
@@ -140,19 +140,22 @@ internal static class ChatDataReaderMapper
             RecalledAt = recalledAt,
             PinnedAt = pinnedAt,
             ExpiresAt = expiresAt,
-            // The id of a removed picture stays: a device needs it to drop its stored copy.
+            // The id of a removed file stays: a device needs it to drop its stored copy.
             AttachmentObjectId = recalledAt is not null || attachmentGuid is not { } att ? null : new StorageObjectId(att),
             AttachmentFileName = noFile ? string.Empty : reader.GetString(17),
             AttachmentContentType = noFile ? string.Empty : reader.GetString(18),
             AttachmentSizeBytes = noFile ? 0L : reader.GetInt64(19),
             AttachmentWidth = noFile ? 0 : reader.GetInt32(20),
             AttachmentHeight = noFile ? 0 : reader.GetInt32(21),
-            IsPictureRemoved = pictureRemoved,
+            RemovedFile = fileRemoved ? RoomPreviewRules.KindOfRemoved(reader.GetString(18)) : RemovedFileKind.None,
 
             // Write-returning statements select 23 columns (the writer is never erased); read statements append sender_erased.
             SenderErased = reader.FieldCount > 23 && reader.GetBoolean(23),
         };
     }
+
+    private static LastMessageAttachmentKind RemovedKindOf(string? contentType)
+        => RoomPreviewRules.KindOfRemoved(contentType) == RemovedFileKind.Picture ? LastMessageAttachmentKind.RemovedPicture : LastMessageAttachmentKind.RemovedFile;
 
     public static async Task<RoomSummaryRecord> ReadRoomSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
@@ -165,10 +168,10 @@ internal static class ChatDataReaderMapper
         string? lastFileName = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
         DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(32, ct).ConfigureAwait(false);
         DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(33, ct).ConfigureAwait(false);
-        bool lastPictureRemoved = reader.GetBoolean(35);
+        bool lastFileRemoved = reader.GetBoolean(35);
         string? pinnedRemovedFileName = await reader.ReadNullableStringAsync(36, ct).ConfigureAwait(false);
         string lastPreview = reader.GetString(28);
-        if (lastPictureRemoved && RoomPreviewRules.IsGeneratedAttachmentText(lastPreview, lastFileName))
+        if (lastFileRemoved && RoomPreviewRules.IsGeneratedAttachmentText(lastPreview, lastFileName))
         {
             lastPreview = string.Empty;
         }
@@ -211,7 +214,7 @@ internal static class ChatDataReaderMapper
             LastMessageSenderId = lastSenderGuid is { } sender ? new MemberId(sender) : null,
             IsLastMessageSenderErased = reader.GetBoolean(27),
             LastMessagePreview = lastPreview,
-            LastMessageAttachment = lastPictureRemoved ? LastMessageAttachmentKind.RemovedPicture
+            LastMessageAttachment = lastFileRemoved ? RemovedKindOf(lastContentType)
                 : lastContentType is null ? LastMessageAttachmentKind.None
                 : RoomPreviewRules.KindOfAttachment(lastContentType, lastFileName),
             IsLastMessageRecalled = reader.GetBoolean(31),

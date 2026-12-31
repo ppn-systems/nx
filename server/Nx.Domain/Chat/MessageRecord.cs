@@ -92,10 +92,10 @@ public sealed record MessageRecord
     public int AttachmentHeight { get; init; }
 
     /// <summary>
-    /// Whether an administrator removed the picture. A read path then gives no file name, type or size and no generated
-    /// text; <see cref="AttachmentObjectId"/> stays when it is still stored, so that a device can drop its copy.
+    /// What an administrator removed. A read path then gives no file name, type or size and no generated text;
+    /// <see cref="AttachmentObjectId"/> stays when it is still stored, so that a device can drop its copy.
     /// </summary>
-    public bool IsPictureRemoved { get; init; }
+    public RemovedFileKind RemovedFile { get; init; }
 
     /// <summary>Aggregated reactions, one chip per distinct emoji; empty for recalled messages.</summary>
     public IReadOnlyList<MessageReactionSummary> Reactions { get; init; } = [];

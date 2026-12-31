@@ -118,9 +118,9 @@ public sealed partial class MessageWire
     public PollWire[] Polls { get; set; } = [];
 
     /// <summary>
-    /// True when an administrator removed the picture of the message: no attachment field is set, and the body is empty
-    /// when it was only the text generated from the file name.
+    /// What an administrator removed from the message. When it is not <see cref="RemovedFileKind.None"/>, no name, type or
+    /// size of the file is set, and the body is empty when it was only the text generated from the file name.
     /// </summary>
     [SerializeOrder(25)]
-    public bool IsPictureRemoved { get; set; }
+    public RemovedFileKind RemovedFile { get; set; }
 }

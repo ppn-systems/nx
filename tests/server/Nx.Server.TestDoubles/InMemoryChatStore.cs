@@ -823,7 +823,8 @@ public sealed partial class InMemoryChatStore :
                     LastMessagePreview = latest is { RecalledAt: null } ? latest.Body ?? string.Empty : string.Empty,
                     LastMessageAttachment = hasAttachment
                         ? RoomPreviewRules.KindOfAttachment(latest!.AttachmentContentType, latest.AttachmentFileName)
-                        : latest is { RecalledAt: null, IsPictureRemoved: true } ? LastMessageAttachmentKind.RemovedPicture
+                        : latest is { RecalledAt: null, RemovedFile: RemovedFileKind.Picture } ? LastMessageAttachmentKind.RemovedPicture
+                        : latest is { RecalledAt: null, RemovedFile: RemovedFileKind.File } ? LastMessageAttachmentKind.RemovedFile
                         : LastMessageAttachmentKind.None,
                     IsLastMessageRecalled = latest?.RecalledAt is not null,
                     LastActivityAt = latest?.CreatedAt ?? membership.JoinedAt,
