@@ -365,6 +365,9 @@ public sealed class ClosedDataShellTests : IDisposable
                     window.Show();
                     try
                     {
+                        // The server's list stays out: read behind the workspace, it would take the made-up picture below
+                        // from the viewer, at a moment the test does not choose.
+                        _ = _app.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<SyncRoomsOutcome>().Task);
                         await shell.RestoreLastSessionAsync().ConfigureAwait(true);
                         await _app.UntilAsync(() => shell.ActiveWorkspace is not null, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
