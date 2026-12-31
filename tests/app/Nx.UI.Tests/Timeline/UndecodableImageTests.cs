@@ -94,12 +94,15 @@ public sealed class UndecodableImageTests
             }
         });
 
-    [Fact]
-    public async Task Row_WithUndecodableImage_HasNoPreview_AndOpensAsAFile()
+    // A picture of known size goes back to its file card; one of unknown size keeps its tile, and so its height.
+    [Theory]
+    [InlineData(400, 300, false)]
+    [InlineData(0, 0, true)]
+    public async Task Row_WithUndecodableImage_HasNoPreview_AndOpensAsAFile(int width, int height, bool keepsTile)
     {
         byte[] junk = Junk();
         IMessageRowActions actions = Substitute.For<IMessageRowActions>();
-        MessageEntryViewModel row = TimelineRowFactory.Create(Attachment(junk), actions: actions);
+        MessageEntryViewModel row = TimelineRowFactory.Create(Attachment(junk) with { ImageWidth = width, ImageHeight = height }, actions: actions);
         Assert.True(row.ShowRenderedImagePreview);
         List<string?> changed = [];
         row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
@@ -109,7 +112,7 @@ public sealed class UndecodableImageTests
         await row.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.False(row.ShowRenderedImagePreview);
-        Assert.False(row.ShowAttachmentPreviewArea);
+        Assert.Equal(keepsTile, row.ShowAttachmentPreviewArea);
         Assert.Contains(nameof(row.ShowAttachmentPreviewArea), changed);
         await actions.Received(1).OpenAsync(row).ConfigureAwait(true);
         actions.DidNotReceive().OpenImagePreview(row);

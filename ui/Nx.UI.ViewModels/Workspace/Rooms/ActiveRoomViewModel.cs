@@ -16,6 +16,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Contacts;
@@ -64,6 +65,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         _omnichannel = omnichannel;
         _onOpenMemberProfile = onOpenMemberProfile;
         this.ReplyWindow = new ReplyWindowViewModel(dispatcher, loc, time);
+        this.MessagesLoading = new LoadingPlaceholder(time, dispatcher.Post);
 
         this.RoomMembers = new RoomMembersViewModel(
             session,
@@ -170,6 +172,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>Raised when the avatar of the active room arrived.</summary>
     public event Action<byte[]>? AvatarLoaded;
+
+    /// <summary>The blocks that stand for the messages of a conversation of which nothing is stored.</summary>
+    public LoadingPlaceholder MessagesLoading { get; }
 
     /// <summary>Reply window of the open omnichannel conversation.</summary>
     public ReplyWindowViewModel ReplyWindow { get; }
@@ -374,6 +379,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.ForgetSaveFailures();
         this.ActiveRoomId = Guid.Empty;
+        this.MessagesLoading.Stop();
         this.ActiveRoomTitle = string.Empty;
         this.ActiveRoomSubtitle = string.Empty;
         this.ActiveRoomInitials = string.Empty;
