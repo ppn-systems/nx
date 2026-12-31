@@ -17,6 +17,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
@@ -160,6 +161,27 @@ public sealed class PhoneMenuHeadlessTests
 
             Assert.True(vm.ConversationList.ActiveLabels.IsModalOpen);
             Assert.False(flyout.IsOpen);
+        });
+
+    [Fact]
+    public Task AMembersProfile_FromTheMembersOfAGroup_HasNothingOverIt()
+        => RunAsync(true, async (vm, view, window) =>
+        {
+            vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.PrivateChannel);
+            Pump();
+            vm.Room.DetailsDrawer.OpenMembersCommand.Execute(null);
+            Pump();
+
+            MembersPaneView members = view.GetVisualDescendants().OfType<MembersPaneView>().Single(static pane => pane.IsEffectivelyVisible);
+            Button more = members.GetVisualDescendants().OfType<Button>().First(static b => b.Flyout is Flyout && b.IsEffectivelyVisible);
+            Tap(window, more);
+            Button profile = Assert.Single(Popups(window)).Child!.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible);
+            Tap(window, profile);
+
+            Assert.True(((AppShellViewModel)view.DataContext!).Profile.IsOpen);
+            Assert.False(more.Flyout!.IsOpen);
+            Assert.Empty(Popups(window));
+            await Task.CompletedTask.ConfigureAwait(true);
         });
 
     [Fact]
