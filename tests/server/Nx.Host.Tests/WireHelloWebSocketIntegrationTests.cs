@@ -274,12 +274,12 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
 
         await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
 
-        // What the SDK throws has no type of its own, so this notices a changed text in Nalix.
         SocketSession other = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = new string('a', 64) });
         await using (other.ConfigureAwait(true))
         {
             Exception thrown = await Assert.ThrowsAnyAsync<Exception>(() => other.ConnectAndNegotiateAsync()).ConfigureAwait(true);
 
+            _ = Assert.IsType<ServerIdentityException>(thrown);
             Assert.True(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
             Assert.False(ServerKeyMismatch.CameAfterProof(thrown));
 

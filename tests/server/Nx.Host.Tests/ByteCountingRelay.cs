@@ -11,7 +11,10 @@ using System.Threading.Tasks;
 
 namespace Nx.Host.Tests;
 
-/// <summary>A loopback TCP relay that counts what the server sends: the bytes as they cross the wire.</summary>
+/// <summary>
+/// A loopback TCP relay that counts what the server sends: the bytes as they cross the wire. It can also stop taking
+/// them, which the server sees as a device that does not read.
+/// </summary>
 internal sealed class ByteCountingRelay : IAsyncDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -20,6 +23,7 @@ internal sealed class ByteCountingRelay : IAsyncDisposable
     private readonly Task _accept;
     private readonly int _serverPort;
     private long _bytesFromServer;
+    private volatile bool _stalled;
 
     public ByteCountingRelay(int serverPort)
     {
@@ -32,6 +36,8 @@ internal sealed class ByteCountingRelay : IAsyncDisposable
     public Uri Uri { get; }
 
     public long BytesFromServer => Interlocked.Read(ref _bytesFromServer);
+
+    public void StopReadingFromServer() => _stalled = true;
 
     public async ValueTask DisposeAsync()
     {
@@ -90,6 +96,11 @@ internal sealed class ByteCountingRelay : IAsyncDisposable
             int read;
             while ((read = await from.ReadAsync(buffer, _stop.Token).ConfigureAwait(false)) > 0)
             {
+                if (count && _stalled)
+                {
+                    await Task.Delay(Timeout.Infinite, _stop.Token).ConfigureAwait(false);
+                }
+
                 if (count)
                 {
                     _ = Interlocked.Add(ref _bytesFromServer, read);
