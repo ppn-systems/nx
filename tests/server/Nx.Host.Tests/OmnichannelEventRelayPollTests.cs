@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -12,6 +13,8 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Polls.S2C;
@@ -37,6 +40,7 @@ public sealed class OmnichannelEventRelayPollTests
     private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
     // One substitute for both notifiers, so that "no call" assertions cover both.
     private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
+    private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
     private readonly List<string> _lines = [];
 
     private IChannelAccountRealtimeNotifier AccountEvents => (IChannelAccountRealtimeNotifier)_realtime;
@@ -115,6 +119,24 @@ public sealed class OmnichannelEventRelayPollTests
         Assert.Empty(foreign.Received);
     }
 
+    [Fact]
+    public async Task ChangedFriendInvite_IsPublishedAsAnInviteChangeAndASummary_NeverAsAMessage()
+    {
+        ChannelMessageRecord message = this.Stored(null) with { FriendInvite = new ChannelFriendInviteRecord(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, DateTimeOffset.UnixEpoch) };
+        _ = _messages.GetMessageBySeqAsync(_organization, _conversation, 4, Arg.Any<CancellationToken>()).Returns(message);
+        ConversationSummary row = new() { Conversation = new ConversationRecord { OrganizationId = _organization, Id = _conversation, ChannelAccountId = Guid.CreateVersion7(), ContactId = Guid.CreateVersion7(), ProviderThreadId = "t", State = ConversationState.Open } };
+        _ = _inbox.GetRowsAsync(_organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([row]);
+
+        await this.Relay().OnNotificationAsync(
+            OmnichannelEventRelay.FriendInviteChannel,
+            string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_conversation}:4"),
+            CancellationToken.None).ConfigureAwait(true);
+
+        await _realtime.Received(1).PublishChannelFriendInviteChangedAsync(_organization, message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _realtime.Received(1).PublishConversationChangedAsync(_organization, row, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(2, _realtime.ReceivedCalls().Count());
+    }
+
     private static ChannelPollRecord Poll()
         => new() { ProviderPollId = 5_550_001, OptionTexts = ["OPTION"], OptionCounts = [1], OptionChosen = [false] };
 
@@ -154,7 +176,7 @@ public sealed class OmnichannelEventRelayPollTests
             _realtime,
             this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
-            Substitute.For<IInboxQueryStore>(),
+            _inbox,
             Substitute.For<IContactRealtimeNotifier>(),
             logger, Substitute.For<IOmniPollActionStore>());
     }
