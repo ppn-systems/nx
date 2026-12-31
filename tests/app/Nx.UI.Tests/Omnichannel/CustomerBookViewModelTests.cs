@@ -26,7 +26,7 @@ using Xunit;
 namespace Nx.UI.Tests.Omnichannel;
 
 /// <summary>The book of all customers, driven through the workspace so that every wire to it is under test.</summary>
-public sealed class CustomerBookViewModelTests
+public sealed partial class CustomerBookViewModelTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000e302");

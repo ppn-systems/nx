@@ -110,6 +110,14 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     /// <summary>Holds the next read of the list.</summary>
     public TaskCompletionSource? HoldList { get; set; }
 
+    /// <summary>Holds the next read of the tasks.</summary>
+    public TaskCompletionSource? HoldTasks { get; set; }
+
+    public int TaskReads { get; private set; }
+
+    /// <summary>Holds the next read of names.</summary>
+    public TaskCompletionSource? HoldNames { get; set; }
+
     /// <summary>Holds the next setting of a task.</summary>
     public TaskCompletionSource? HoldSet { get; set; }
 
@@ -153,11 +161,17 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         }
     }
 
-    public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
     {
         this.Calls.Add($"names {memberIds.Count}");
-        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(
-            memberIds.Where(this.Names.ContainsKey).ToDictionary(static id => id, id => this.Names[id]));
+        Dictionary<Guid, string> answer = memberIds.Where(this.Names.ContainsKey).ToDictionary(static id => id, id => this.Names[id]);
+        if (this.HoldNames is { } hold)
+        {
+            this.HoldNames = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return answer;
     }
 
     public void PushDeal(CustomerDeal deal) => _deal?.Invoke(deal);
@@ -239,11 +253,21 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return answer;
     }
 
-    public Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
-        => Task.FromResult(new CustomerTasks(
+    public async Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
+    {
+        this.TaskReads++;
+        CustomerTasks answer = new(
             this.LoadStatus,
             this.Tasks.FirstOrDefault(t => t.ContactId == contactId && t.DoneAtUtc is null),
-            [.. this.Tasks.Where(t => t.ContactId == contactId && t.DoneAtUtc is not null)]));
+            [.. this.Tasks.Where(t => t.ContactId == contactId && t.DoneAtUtc is not null)]);
+        if (this.HoldTasks is { } hold)
+        {
+            this.HoldTasks = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return answer;
+    }
 
     public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
         => this.WriteAsync(

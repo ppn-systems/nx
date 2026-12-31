@@ -18,8 +18,7 @@ internal sealed record CustomerRecordPreview(
     string ChannelBadgeText,
     string StepName,
     uint StepColorArgb,
-    bool HasDeal,
-    bool HasTask);
+    bool HasDeal);
 
 /// <summary>
 /// The record of one customer, inside the customers section. The panels it shows are those of the conversation, which is
@@ -120,10 +119,6 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ExpectsDeal { get; private set; } = true;
 
-    /// <summary>True when the row had a task.</summary>
-    [ObservableProperty]
-    public partial bool ExpectsTask { get; private set; }
-
     internal void Open(Guid contactId, Guid conversationId, string name, CustomerRecordPreview? preview = null)
     {
         this.Initials = preview?.Initials ?? VietnameseTextFolder.ExtractInitials(name);
@@ -133,7 +128,6 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         this.StepName = preview?.StepName ?? string.Empty;
         this.StepColorArgb = preview?.StepColorArgb ?? 0;
         this.ExpectsDeal = preview?.HasDeal ?? true;
-        this.ExpectsTask = preview?.HasTask ?? false;
         this.ConversationId = conversationId;
         this.HasConversation = conversationId != Guid.Empty;
         this.Name = name;
@@ -161,7 +155,6 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         this.ChannelBadgeText = string.Empty;
         this.StepName = string.Empty;
         this.ExpectsDeal = true;
-        this.ExpectsTask = false;
         this.ShowReady();
         _navigation.IsCustomerRecordOpen = false;
         _follow();

@@ -51,10 +51,6 @@ public sealed class SkeletonRows : Control
     public static readonly StyledProperty<bool> HasDealProperty =
         AvaloniaProperty.Register<SkeletonRows, bool>(nameof(HasDeal), defaultValue: true);
 
-    /// <summary>Identifies the <see cref="HasTask"/> styled property.</summary>
-    public static readonly StyledProperty<bool> HasTaskProperty =
-        AvaloniaProperty.Register<SkeletonRows, bool>(nameof(HasTask));
-
     /// <summary>Identifies the <see cref="Fill"/> styled property.</summary>
     public static readonly StyledProperty<IBrush?> FillProperty =
         AvaloniaProperty.Register<SkeletonRows, IBrush?>(nameof(Fill));
@@ -82,8 +78,8 @@ public sealed class SkeletonRows : Control
 
     static SkeletonRows()
     {
-        AffectsRender<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty, HasTaskProperty, FillProperty);
-        AffectsMeasure<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty, HasTaskProperty);
+        AffectsRender<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty, FillProperty);
+        AffectsMeasure<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty);
     }
 
     /// <summary>Initializes a new <see cref="SkeletonRows"/>.</summary>
@@ -115,13 +111,6 @@ public sealed class SkeletonRows : Control
         set => this.SetValue(HasDealProperty, value);
     }
 
-    /// <summary>For the care card: true when the customer has a task.</summary>
-    public bool HasTask
-    {
-        get => this.GetValue(HasTaskProperty);
-        set => this.SetValue(HasTaskProperty, value);
-    }
-
     /// <summary>The colour of the blocks.</summary>
     public IBrush? Fill
     {
@@ -136,7 +125,8 @@ public sealed class SkeletonRows : Control
         SkeletonKind.CustomerRows => CustomerPitch,
         SkeletonKind.BoardCards => CardPitch,
         SkeletonKind.BookRows => this.IsTouch ? BookPitchTouch : BookPitch,
-        SkeletonKind.CareCard => this.CareHeights().Sum() + ((this.CareHeights().Length - 1) * CareGap),
+        // One gap more than between the parts: the card starts with a line that has no height without pipelines.
+        SkeletonKind.CareCard => this.CareHeights().Sum() + (this.CareHeights().Length * CareGap),
         SkeletonKind.MessageBubbles or _ => this.IsTouch ? MessagePitchTouch : MessagePitch,
     };
 
@@ -177,15 +167,15 @@ public sealed class SkeletonRows : Control
     private double[] CareHeights()
     {
         double button = this.IsTouch ? 44 : 30;
-        double task = this.HasTask && this.IsTouch ? 44 : button;
-        return this.HasDeal ? [button + 4, task, button, button, button] : [button, task, button];
+        double steps = this.IsTouch ? 48 : 36;
+        return this.HasDeal ? [steps, button, button, button, button] : [button, button, button];
     }
 
     private void DrawCareCard(DrawingContext context, IBrush fill)
     {
         double[] heights = this.CareHeights();
         double width = this.Bounds.Width;
-        double y = 0;
+        double y = CareGap;
         for (int i = 0; i < heights.Length; i++)
         {
             double share = s_titles[i % s_titles.Length];

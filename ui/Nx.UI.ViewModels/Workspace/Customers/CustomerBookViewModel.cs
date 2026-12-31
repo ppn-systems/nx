@@ -400,7 +400,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
                 row.ContactId,
                 row.Data.ConversationId,
                 row.Name,
-                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StepName, row.StepColorArgb, row.HasStep, HasTask: false));
+                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StepName, row.StepColorArgb, row.HasStep));
         }
     }
 

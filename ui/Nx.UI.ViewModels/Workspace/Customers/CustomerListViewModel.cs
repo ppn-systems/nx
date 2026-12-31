@@ -772,7 +772,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             row.ContactId,
             row.ConversationId,
             row.Name,
-            new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageName, row.StepColorArgb, row.Deal?.Outcome == DealOutcome.Open, row.NextTask is not null));
+            new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageName, row.StepColorArgb, row.Deal?.Outcome == DealOutcome.Open));
     }
 
     [RelayCommand]
@@ -788,7 +788,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             card.ContactId,
             card.ConversationId,
             card.Name,
-            new(card.Initials, card.ColorIndex, card.AvatarBytes, card.ChannelBadgeText, string.Empty, 0, HasDeal: false, HasTask: false));
+            new(card.Initials, card.ColorIndex, card.AvatarBytes, card.ChannelBadgeText, string.Empty, 0, HasDeal: false));
     }
 
     /// <summary>

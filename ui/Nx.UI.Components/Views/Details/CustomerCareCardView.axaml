@@ -100,7 +100,7 @@
             <Panel x:Name="CareBody" IsVisible="{Binding Room.DetailsDrawer.IsCareExpanded}" Margin="14,0,14,12">
             <controls:SkeletonRows x:Name="CareSkeleton" Kind="CareCard" VerticalAlignment="Top"
                                    IsTouch="{Binding Navigation.IsCompactLayout}"
-                                   HasDeal="{Binding Customers.Record.ExpectsDeal}" HasTask="{Binding Customers.Record.ExpectsTask}"
+                                   HasDeal="{Binding Customers.Record.ExpectsDeal}"
                                    Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding CustomerCare.Waiting.IsShown, FallbackValue=False}" />
             <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
             <TextBlock x:Name="CareLoading" Text="{Binding L.Loading}" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top"
