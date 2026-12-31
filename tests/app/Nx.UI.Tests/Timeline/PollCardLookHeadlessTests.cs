@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views.Timeline;
@@ -126,6 +127,32 @@ public sealed class PollCardLookHeadlessTests
             Assert.Equal(2, sent.Count);
             Assert.True(Card(vm).Options[1].HasCheck);
             Assert.False(Card(vm).Options[1].IsSending);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AReplyOlderThanAPush_LeavesTheOwnChoiceRight()
+    {
+        IWorkspaceSession session = Session();
+        _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(_ =>
+        {
+            // Somebody voted after the member; that push passes the reply, which the client then drops as older.
+            Push(session, Poll(version: 4, mask: null, counts: [1, 2, 0]));
+            return Task.FromResult(OpStatus.Ok);
+        });
+        _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(_ =>
+        {
+            Push(session, Poll(version: 4, mask: 2, counts: [1, 2, 0]));
+            return Task.CompletedTask;
+        });
+        WorkspaceViewModel vm = await OpenAsync(session, Poll(mask: 1)).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await Card(vm).Options[1].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Push(session, Poll(version: 5, mask: null, counts: [1, 3, 0]));
+
+            Assert.True(Card(vm).Options[1].HasCheck);
+            Assert.False(Card(vm).Options[0].IsChosen);
         }
     }
 
@@ -293,11 +320,14 @@ public sealed class PollCardLookHeadlessTests
 
     [SingleThreadTheory]
     [InlineData("recalled")]
-    [InlineData("ended")]
+    [InlineData("expired")]
+    [InlineData("closed")]
     public async Task TheQuestionAndTheList_CloseWhenThePollGoes(string how)
     {
         IWorkspaceSession session = Session();
-        WorkspaceViewModel vm = await OpenAsync(session, Poll()).ConfigureAwait(true);
+        FakeTimeProvider time = new(s_now);
+        ChatMessageItem message = Asking(Poll()) with { ExpiresAtUtc = how == "expired" ? s_now.AddMinutes(1) : null };
+        WorkspaceViewModel vm = await PhoneRoom.OpenAsync([message], compact: false, session, time: time).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Card(vm).CloseCommand.Execute(null);
@@ -309,13 +339,19 @@ public sealed class PollCardLookHeadlessTests
                 session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Asking(Poll()) with { IsRecalled = true, ModSeq = 9, Body = string.Empty });
                 await UntilAsync(() => !vm.MessageTimeline.PollVoters.IsOpen).ConfigureAwait(true);
             }
+            else if (how == "expired")
+            {
+                time.Advance(TimeSpan.FromMinutes(2));
+                await UntilAsync(() => !vm.MessageTimeline.PollVoters.IsOpen).ConfigureAwait(true);
+            }
             else
             {
+                // A poll that takes no more votes: the question goes, who voted can still be read.
                 Push(session, Poll(version: 3, mask: null) with { ClosedAtUtc = s_now });
             }
 
             Assert.False(vm.Room.RoomActions.Confirmation.IsOpen);
-            Assert.Equal(how == "ended", vm.MessageTimeline.PollVoters.IsOpen);
+            Assert.Equal(how == "closed", vm.MessageTimeline.PollVoters.IsOpen);
             _ = await session.DidNotReceiveWithAnyArgs().ClosePollAsync(default, default, default).ConfigureAwait(true);
         }
     }

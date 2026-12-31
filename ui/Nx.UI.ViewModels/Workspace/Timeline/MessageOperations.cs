@@ -100,8 +100,23 @@ internal sealed class MessageOperations(
     }
 
     /// <summary>Sends the member's choice. The card changes when the server's state arrives.</summary>
-    internal Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
-        => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
+    internal async Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
+    {
+        if (!await this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask)).ConfigureAwait(true))
+        {
+            return false;
+        }
+
+        // A push of a later vote can pass the reply, which is then dropped as older, and a push does not say the
+        // member's own choice. Asked again, the server says it with the newest state.
+        if (!cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? held)
+            || held?.Find(m => m.MessageId == messageId)?.Poll?.ViewerMask != optionMask)
+        {
+            await this.RefreshPollsAsync(roomId, [messageId]).ConfigureAwait(true);
+        }
+
+        return true;
+    }
 
     /// <summary>Closes a poll. The question that asked says why one was refused, so no banner does.</summary>
     internal async Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId)

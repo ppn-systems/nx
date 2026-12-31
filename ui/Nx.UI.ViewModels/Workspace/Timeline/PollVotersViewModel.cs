@@ -179,7 +179,8 @@ public sealed partial class PollVotersViewModel : ObservableObject
 
     internal void Show(ChatMessageItem message, PollCardViewModel card)
     {
-        if (message.Poll is not { } poll)
+        // Whatever offered it, nobody is shown who voted in an anonymous poll.
+        if (message.Poll is not { Anonymous: false } poll)
         {
             return;
         }
@@ -206,7 +207,8 @@ public sealed partial class PollVotersViewModel : ObservableObject
         }
     }
 
-    // The rows of the open room after they changed: a recalled or gone message takes its list with it.
+    // The rows of the open room after they changed: a recalled or gone message takes its list with it. A poll that
+    // ended keeps its row, and who voted can still be read.
     internal void Follow(Guid roomId, IEnumerable<TimelineEntryViewModel> entries)
     {
         if (!this.IsOpen)

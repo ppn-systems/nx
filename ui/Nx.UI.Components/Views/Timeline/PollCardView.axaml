@@ -139,7 +139,7 @@
                                              VerticalAlignment="Stretch"
                                              AutomationProperties.AccessibilityView="Raw" />
                             </Border>
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,5">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,6">
                                 <Panel x:Name="PollMarkColumn" Width="20" Height="20" Margin="0,0,8,0"
                                        VerticalAlignment="Center" IsVisible="{Binding HasMarkColumn}">
                                     <Border Classes="poll-mark" Classes.multiple="{Binding IsMultiple}"
