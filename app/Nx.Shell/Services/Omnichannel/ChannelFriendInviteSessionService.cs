@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Logging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Shell.Services.Session;
@@ -71,7 +72,9 @@ internal sealed class ChannelFriendInviteSessionService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The cache is best-effort; the card on screen still follows.
+            // The cache is best-effort; the card on screen still follows. Ids and the kind of failure only.
+            Logger.TryGet(LogEventLevel.Warning, "LocalStore")?.Log(
+                this, "The card of a friend request was not stored for {Room} {Message}: {Failure}", roomId, messageId, ex.GetType().Name);
         }
 
         _changed(roomId, messageId, invite);

@@ -24,8 +24,8 @@ public sealed record ChannelFriendInviteItem(
     public bool IsClosed => this.State is ChannelFriendInviteState.Accepted or ChannelFriendInviteState.Declined or ChannelFriendInviteState.NoLongerOpen;
 
     /// <summary>
-    /// The state to show when <paramref name="next"/> arrives over <paramref name="held"/>. A closed state is final: a
-    /// late open one never replaces it.
+    /// The state to show when <paramref name="next"/> arrives over <paramref name="held"/>. A closed state is final:
+    /// nothing that arrives later replaces it.
     /// </summary>
     public static ChannelFriendInviteItem? Merge(ChannelFriendInviteItem? held, ChannelFriendInviteItem? next)
     {
@@ -34,7 +34,7 @@ public sealed record ChannelFriendInviteItem(
             return next ?? held;
         }
 
-        return (held.IsClosed && !next.IsClosed) || next == held ? held : next;
+        return held.IsClosed || next == held ? held : next;
     }
 }
 

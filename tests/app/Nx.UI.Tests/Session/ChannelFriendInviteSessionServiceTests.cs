@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
@@ -97,27 +98,57 @@ public sealed class ChannelFriendInviteSessionServiceTests
 
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Accepted)));
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Waiting)));
+            service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.NoLongerOpen)));
 
             store = await restart().ConfigureAwait(true);
             Assert.Equal(ChannelFriendInviteState.Accepted, (await StoredAsync(store).ConfigureAwait(true))!.State);
             Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
-            Assert.Equal([ChannelFriendInviteState.Accepted, ChannelFriendInviteState.Waiting], raised);
+            Assert.Equal([ChannelFriendInviteState.Accepted, ChannelFriendInviteState.Waiting, ChannelFriendInviteState.NoLongerOpen], raised);
         });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task ARowStoredWithoutACard_StillLoads(bool sqlite)
-        => WithStoreAsync(sqlite, async (store, restart) =>
+    // A row written before cards existed has no such keys at all, which is not the same as an explicit null.
+    [Fact]
+    public async Task ARowStoredBeforeThereWereCards_StillLoads()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-friend-invite-old-");
+        string path = Path.Combine(directory.FullName, "cache.db");
+        try
         {
-            await store.UpsertMessagesAsync(s_room, [Held(null)]).ConfigureAwait(true);
-            await store.ReplaceRoomsAsync([new ConversationRoomItem { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer }]).ConfigureAwait(true);
+            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            await using (store.ConfigureAwait(true))
+            {
+                await store.UpsertMessagesAsync(s_room, [Held(null)]).ConfigureAwait(true);
+                await store.ReplaceRoomsAsync([new ConversationRoomItem { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer }]).ConfigureAwait(true);
+            }
 
-            store = await restart().ConfigureAwait(true);
+            SqliteConnection raw = new($"Data Source={path};Pooling=False");
+            await using (raw.ConfigureAwait(true))
+            {
+                await raw.OpenAsync().ConfigureAwait(true);
+                SqliteCommand command = raw.CreateCommand();
+                await using (command.ConfigureAwait(true))
+                {
+                    command.CommandText = """
+                        UPDATE messages SET payload = json_remove(payload, '$.FriendInvite');
+                        UPDATE rooms SET payload = json_remove(payload, '$.IsCustomerStranger');
+                        """;
+                    Assert.Equal(2, await command.ExecuteNonQueryAsync().ConfigureAwait(true));
+                }
+            }
 
-            Assert.Null(await StoredAsync(store).ConfigureAwait(true));
-            Assert.False(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsCustomerStranger);
-        });
+            store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            await using (store.ConfigureAwait(true))
+            {
+                Assert.Null(await StoredAsync(store).ConfigureAwait(true));
+                Assert.False(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsCustomerStranger);
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            directory.Delete(true);
+        }
+    }
 
     [Theory]
     [InlineData(false)]

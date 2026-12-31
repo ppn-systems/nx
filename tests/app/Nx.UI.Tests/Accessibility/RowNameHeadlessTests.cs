@@ -382,7 +382,6 @@ public sealed class RowNameHeadlessTests
             .Select(AutomationTree.Peer)
             .Select(p => (p.GetName(), p.GetProvider<IValueProvider>()!.Value))];
 
-    // Only the timeline projector makes one, and only from a history with a hole in it.
     private static FriendInviteEntryViewModel Invite()
     {
         FriendInviteCard card = new("Bạn nhận được lời mời kết bạn: Chào shop", "Lời mời kết bạn", "Bích Ngọc", "BN", 1, null,
@@ -393,6 +392,7 @@ public sealed class RowNameHeadlessTests
         return (FriendInviteEntryViewModel)made.Invoke([Guid.CreateVersion7(), Guid.CreateVersion7(), card, new ChannelFriendInviteItem(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, DateTimeOffset.UnixEpoch), answer]);
     }
 
+    // Only the timeline projector makes one, and only from a history with a hole in it.
     private static HistoryGapEntryViewModel Gap()
     {
         LocalizationService loc = new();

@@ -97,13 +97,14 @@ public sealed class FriendInviteCardTests
         ConversationRoomItem? room = null,
         bool? canAnswer = true,
         OmnichannelPermissionSet? permissions = null,
-        ConversationRoomItem? also = null)
+        ConversationRoomItem? also = null,
+        IUIDispatcher? dispatcher = null)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IChannelFriendInviteWorkspaceSession>();
         _ = session.OmnichannelPermissions.Returns(permissions ?? OmnichannelPermissionSet.All);
         _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns(canAnswer);
         room ??= Customer(s_room);
-        NotifyLevelWorkspaceHarness harness = new(also is null ? [room] : [room, also], session: session);
+        NotifyLevelWorkspaceHarness harness = new(also is null ? [room] : [room, also], dispatcher, session);
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
         await harness.Vm.InitializeAsync().ConfigureAwait(true);
         await harness.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
@@ -219,6 +220,58 @@ public sealed class FriendInviteCardTests
 
             Assert.Equal(scene.Text("FriendInviteAccepted"), scene.Card.StateText);
             Assert.False(scene.Card.ShowsButtons);
+        }
+    }
+
+    // The card says it can be pressed until the posted pass builds it again.
+    [Fact]
+    public async Task APressBeforeTheCardIsBuiltAgain_SendsNoSecondPacket()
+    {
+        HoldingDispatcher dispatcher = new();
+        Scene scene = await OpenAsync([Asking(Invite())], dispatcher: dispatcher).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            TaskCompletionSource<ChannelFriendInviteReply> answered = new();
+            _ = scene.Invites.AnswerChannelFriendInviteAsync(default, default, default, default).ReturnsForAnyArgs(answered.Task);
+            FriendInviteEntryViewModel row = scene.Row;
+            dispatcher.IsHolding = true;
+
+            row.AcceptCommand.Execute(null);
+            Assert.True(row.Card.CanPress);
+            row.AcceptCommand.Execute(null);
+            row.DeclineCommand.Execute(null);
+
+            _ = await scene.Invites.ReceivedWithAnyArgs(1).AnswerChannelFriendInviteAsync(default, default, default, default).ConfigureAwait(true);
+            dispatcher.Release();
+            Assert.False(row.Card.CanPress);
+        }
+    }
+
+    private sealed class HoldingDispatcher : IUIDispatcher
+    {
+        private readonly Queue<Action> _held = new();
+
+        public bool IsHolding { get; set; }
+
+        public void Post(Action action)
+        {
+            if (this.IsHolding)
+            {
+                _held.Enqueue(action);
+            }
+            else
+            {
+                action();
+            }
+        }
+
+        public void Release()
+        {
+            this.IsHolding = false;
+            while (_held.TryDequeue(out Action? action))
+            {
+                action();
+            }
         }
     }
 
