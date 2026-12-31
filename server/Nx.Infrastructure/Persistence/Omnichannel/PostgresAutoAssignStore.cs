@@ -139,7 +139,10 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         List<Guid> candidates,
         CancellationToken ct)
     {
-        IReadOnlyList<AgentLoad> loads = await RoutingSessionQueries.ReadLoadsAsync(session, organizationId, candidates, ct).ConfigureAwait(false);
+        // Round-robin without a cap never looks at the loads, so it does not read them under the inbox lock.
+        IReadOnlyList<AgentLoad> loads = request.Mode != RoutingMode.LoadBalanced && request.MaxUnrepliedPerAgent <= 0
+            ? []
+            : await RoutingSessionQueries.ReadLoadsAsync(session, organizationId, candidates, ct).ConfigureAwait(false);
         if (request.Mode == RoutingMode.LoadBalanced)
         {
             IReadOnlyList<RoutingAgent> pool = await RoutingSessionQueries.ReadAgentsAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);

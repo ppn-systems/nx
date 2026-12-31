@@ -177,6 +177,25 @@ public sealed partial class CiTestPartsTests : IDisposable
             Filters(output).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task TheFreeMemoryIsWrittenWhileTheTestsRun_SoThatAKilledRunnerSaysWhy()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        this.Tests("Nx.UI.Tests", ClientTests());
+        string script = await this.CopyAsync(null, ("MEMORY_SECONDS = 15", "MEMORY_SECONDS = 0.1")).ConfigureAwait(true);
+
+        (int exit, string output) = await this.RunAsync(script, [Ui], ("STUB_SECONDS", "1")).ConfigureAwait(true);
+
+        Assert.True(exit == 0, output);
+        string[] lines = [.. output.Split('\n').Where(static line => line.StartsWith("[nx-memory] ", StringComparison.Ordinal))];
+        Assert.True(lines.Length > 1, output);
+        Assert.All(lines, static line => Assert.Matches(@"^\[nx-memory\] [1-9]\d* MB free of [1-9]\d* MB$", line));
+    }
+
     [Theory]
     [InlineData("parts[lightest].append(name)", "parts[lightest].extend([name] if not name.endswith(\"ATests\") else [])", "is in 0 parts")]
     [InlineData("parts[lightest].append(name)", "parts[lightest].append(name); parts[(lightest + 1) % count].append(name)", "is in 2 parts")]

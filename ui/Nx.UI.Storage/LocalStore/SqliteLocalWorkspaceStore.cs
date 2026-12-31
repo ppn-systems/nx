@@ -42,6 +42,7 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         _connection = connection;
         _time = time;
         _queue = new LocalStoreWorkQueue(scopeKey, this.NoteDamage);
+        this.Trimming = this.TrimAsync(_trimStop.Token);
     }
 
     /// <inheritdoc />
@@ -131,7 +132,11 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             return;
         }
 
+        // First, so that no further batch is queued: an account's data must close in time.
+        await _trimStop.CancelAsync().ConfigureAwait(false);
         await _queue.CompleteAsync().ConfigureAwait(false);
+        await this.Trimming.ConfigureAwait(false);
+        _trimStop.Dispose();
 
         _disposed = true;
         await _connection.DisposeAsync().ConfigureAwait(false);
