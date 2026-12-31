@@ -20,7 +20,6 @@ public sealed partial class ConversationListViewModel
     /// <summary>What the list says instead of conversations.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEmptyState))]
-    [NotifyPropertyChangedFor(nameof(IsFirstLoadRunning))]
     [NotifyPropertyChangedFor(nameof(HasFirstLoadFailed))]
     [NotifyPropertyChangedFor(nameof(IsEverythingFiltered))]
     [NotifyPropertyChangedFor(nameof(IsEverythingHidden))]
@@ -30,9 +29,6 @@ public sealed partial class ConversationListViewModel
 
     /// <summary>True when the list says something instead of conversations.</summary>
     public bool HasEmptyState => this.EmptyState != ConversationListEmptyState.None;
-
-    /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.Loading"/>.</summary>
-    public bool IsFirstLoadRunning => this.EmptyState == ConversationListEmptyState.Loading;
 
     /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.LoadFailed"/>.</summary>
     public bool HasFirstLoadFailed => this.EmptyState == ConversationListEmptyState.LoadFailed;

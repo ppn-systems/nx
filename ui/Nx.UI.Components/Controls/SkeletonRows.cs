@@ -102,7 +102,7 @@ public sealed class SkeletonRows : Control
         {
             this.DrawChatRows(context, fill);
         }
-        else
+        else if (this.Kind == SkeletonKind.MessageBubbles)
         {
             this.DrawBubbles(context, fill);
         }
