@@ -77,8 +77,8 @@ public sealed class ContactsInMeHeadlessTests
 
                 Assert.Equal(WorkspaceSection.Contacts, scene.Section);
                 Assert.Empty(scene.Window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.OverlayPopupHost>());
-                // The plus button went with its list: nothing that cannot be seen keeps the focus.
-                Assert.True(scene.Window.FocusManager!.GetFocusedElement() is not Control hidden || hidden.IsEffectivelyVisible);
+                // The plus button went with its list, and nothing that cannot be seen keeps the focus.
+                Assert.Null(scene.Window.FocusManager!.GetFocusedElement());
 
                 if (bySystem)
                 {
@@ -96,7 +96,7 @@ public sealed class ContactsInMeHeadlessTests
         });
 
     [Fact]
-    public Task ChosenByKeyboardInThePlusMenu_TheContactsTakeTab()
+    public Task ChosenByKeyboardInThePlusMenu_TheNextTabIsTheBackButtonOfTheContacts()
         => RunAsync(390, scene =>
         {
             scene.Tap("MobileListPlusButton");
@@ -109,8 +109,7 @@ public sealed class ContactsInMeHeadlessTests
             scene.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
             scene.Pump();
 
-            Control focused = Assert.IsType<Control>(scene.Window.FocusManager!.GetFocusedElement(), exactMatch: false);
-            Assert.True(focused.IsEffectivelyVisible);
+            Assert.Same(scene.Button("MobileContactsBackButton"), scene.Window.FocusManager!.GetFocusedElement());
         });
 
     [Theory]
