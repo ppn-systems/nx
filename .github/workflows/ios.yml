@@ -6,10 +6,6 @@ name: iOS app
 # Never add push, pull_request, release, workflow_call or workflow_run triggers here (IosWorkflowTests).
 # The file keeps its name: the build number Apple asks for will be the count of its runs.
 on:
-  # TEMPORARY (prompt 749, task 8): the one proof on a Mac before the merge. Removed before the report.
-  push:
-    branches: [ci/749-ios-workflow]
-    paths: [.github/workflows/ios.yml, scripts/ios.sh, app/Nx.iOS/**]
   workflow_dispatch:
     inputs:
       brand:
