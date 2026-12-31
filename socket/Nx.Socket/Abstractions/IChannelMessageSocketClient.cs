@@ -61,4 +61,19 @@ public interface IChannelMessageSocketClient
 
     /// <summary>Subscribes to the end of reads this member asked for.</summary>
     IDisposable SubscribeChannelPollReadFinished(Action<ChannelPollReadFinishedSnapshot> callback);
+
+    /// <summary>Asks for one vote. Sent once; an empty list takes the choice back.</summary>
+    Task<VoteChannelPollOutcome> VoteChannelPollAsync(Guid clientRequestId, Guid conversationId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default);
+
+    /// <summary>Asks for one new poll in a group. Sent once.</summary>
+    Task<OpStatus> CreateChannelPollAsync(Guid clientRequestId, Guid conversationId, string question, IReadOnlyList<string> options, bool multiple, bool anonymous, CancellationToken ct = default);
+
+    /// <summary>Asks for the end of one poll. Sent once.</summary>
+    Task<OpStatus> EndChannelPollAsync(Guid clientRequestId, Guid conversationId, Guid messageId, CancellationToken ct = default);
+
+    /// <summary>Asks where an act of this member stands.</summary>
+    Task<ChannelPollActionOutcome> GetChannelPollActionAsync(Guid clientRequestId, CancellationToken ct = default);
+
+    /// <summary>Subscribes to the end of acts this member asked for.</summary>
+    IDisposable SubscribeChannelPollActionFinished(Action<ChannelPollActionFinishedSnapshot> callback);
 }

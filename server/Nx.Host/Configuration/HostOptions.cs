@@ -183,7 +183,7 @@ internal sealed class HostOptions
             Retention = RetentionOptions.FromEnvironment(),
             DataSubjects = DataSubjectOptions.FromEnvironment(),
             FriendRequests = ChannelFriendRequestSettings.Parse(ReadOptional(ChannelFriendRequestSettings.EnabledVariable), ReadOptional(ChannelFriendRequestSettings.DailyCapVariable)),
-            ChannelPolls = ChannelPollSettings.Parse(ReadOptional(ChannelPollSettings.ReadEnabledVariable)),
+            ChannelPolls = ChannelPollSettings.Parse(ReadOptional(ChannelPollSettings.ReadEnabledVariable), ReadOptional(ChannelPollSettings.ActionsEnabledVariable)),
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };

@@ -636,7 +636,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Log in “{0}” again</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>You are logging in a personal Zalo account with a QR code. Zalo offers no official interface for this.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Using a personal account for business, including finding people by phone number, sending friend requests and group chat, may break the Zalo terms of service and the account may be locked for it.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Using a personal account for business, including finding people by phone number, sending friend requests, group chat and polls in groups, may break the Zalo terms of service and the account may be locked for it.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Use an account dedicated to work, not an important personal account.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>I understand the risk and accept it</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Create QR code</value></data>
@@ -2226,6 +2226,26 @@
   <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Cannot delete: the organization is under a legal hold.</value></data>
   <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Its files stay; they only no longer belong to this row.</value></data>
   <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CVs kept with employment details, if there are any, are deleted when a leaving date was entered; the other files stay.</value></data>
+  <data name="Audit_Name_96" xml:space="preserve"><value>Group poll vote</value></data>
+  <data name="Audit_Sentence_96" xml:space="preserve"><value>asked to vote in a group poll</value></data>
+  <data name="Audit_Name_97" xml:space="preserve"><value>Group poll ended</value></data>
+  <data name="Audit_Sentence_97" xml:space="preserve"><value>asked to end a group poll</value></data>
+  <data name="Audit_Name_98" xml:space="preserve"><value>Group poll created</value></data>
+  <data name="Audit_Sentence_98" xml:space="preserve"><value>asked to create a group poll</value></data>
+  <data name="Audit_Name_99" xml:space="preserve"><value>Poll request refused</value></data>
+  <data name="Audit_Sentence_99" xml:space="preserve"><value>had a poll request refused by a limit or a pause</value></data>
+  <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Conversation id</value></data>
+  <data name="Audit_Detail_messageId" xml:space="preserve"><value>Message id</value></data>
+  <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Poll act</value></data>
+  <data name="Audit_Detail_pollLimit" xml:space="preserve"><value>Why it was refused</value></data>
+  <data name="Audit_PollAct_vote" xml:space="preserve"><value>Vote</value></data>
+  <data name="Audit_PollAct_end" xml:space="preserve"><value>End</value></data>
+  <data name="Audit_PollAct_create" xml:space="preserve"><value>Create</value></data>
+  <data name="Audit_PollLimit_paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Audit_PollLimit_too_soon" xml:space="preserve"><value>Too soon</value></data>
+  <data name="Audit_PollLimit_group_limit" xml:space="preserve"><value>Group limit reached</value></data>
+  <data name="Audit_PollLimit_minute_limit" xml:space="preserve"><value>Minute limit reached</value></data>
+  <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Daily limit reached</value></data>
   <data name="Members_ListActions" xml:space="preserve"><value>More actions for the list</value></data>
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Not signed in yet</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Not seen lately</value></data>

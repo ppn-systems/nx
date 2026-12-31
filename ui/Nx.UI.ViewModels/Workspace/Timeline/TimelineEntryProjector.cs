@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
@@ -263,7 +264,13 @@ internal static class TimelineEntryProjector
                     canClosePoll,
                     pollClosed,
                     msg.ChannelPoll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline && context.CanReadChannelPolls,
-                    msg.ChannelPoll is null ? string.Empty : loc.Get(ChannelPresentationTable.For(room.ExternalChannel).NameKey)),
+                    msg.ChannelPoll is null ? string.Empty : loc.Get(ChannelPresentationTable.For(room.ExternalChannel).NameKey),
+                    CanActOnChannelPoll(room, msg, context),
+                    CanActOnChannelPoll(room, msg, context)
+                        && msg.ChannelPoll!.IsOwn
+                        && (msg.ChannelPoll.CreatedByMemberId == context.MemberId || context.RecallAuthority.CanAssign),
+                    NameOf(context, msg.ChannelPoll?.LastVoteMemberId),
+                    NameOf(context, msg.ChannelPoll?.CreatedByMemberId)),
                 labels);
 
             MessageEntryViewModel row = Row(model, context, held);
@@ -273,6 +280,20 @@ internal static class TimelineEntryProjector
 
         return entries;
     }
+
+    // As the server decides it: the account's voice in the group belongs to whoever may answer there.
+    private static bool CanActOnChannelPoll(ConversationRoomItem room, ChatMessageItem msg, TimelineProjectionContext context)
+        => msg.ChannelPoll is not null
+            && !msg.IsKept
+            && !msg.IsRecalled
+            && context is { IsOnline: true, CanActOnChannelPolls: true, IsComposingNote: false }
+            && room is { ExternalChannel: not null, IsOverseeReadOnly: false, IsExternalSendUnavailable: false }
+            && GroupConversationPolicy.AllowsPoll(room)
+            && context.RecallAuthority.CanHandle
+            && (context.RecallAuthority.CanAssign || room.AssigneeMemberIds.Contains(context.MemberId));
+
+    private static string NameOf(TimelineProjectionContext context, Guid? memberId)
+        => memberId is { } id && id != Guid.Empty ? context.ChannelPollMemberName?.Invoke(id) ?? string.Empty : string.Empty;
 
     /// <summary>
     /// The message as its row shows it: a direct customer is named and coloured as the conversation is now, not as it

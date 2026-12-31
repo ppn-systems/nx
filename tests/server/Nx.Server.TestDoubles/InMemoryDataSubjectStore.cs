@@ -721,6 +721,16 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportPollAction>> ListExportPollActionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _writtenSectionReads.Add("channelPollActions");
+            return Task.FromResult<IReadOnlyList<DataSubjectExportPollAction>>([]);
+        }
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportFriendRequest>> ListExportFriendRequestsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
     {
         lock (_gate)

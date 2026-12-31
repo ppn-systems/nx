@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -49,6 +50,7 @@ public sealed class PostgresOmniPollStore : IOmniPollStore
             Add(apply, snapshot.IsClosed);
             Add(apply, snapshot.ClosesAt?.ToUniversalTime());
             Add(apply, snapshot.ReadStartedAt.ToUniversalTime());
+            _ = apply.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)snapshot.VotedByMemberId ?? DBNull.Value });
             bool stored = await apply.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return stored;

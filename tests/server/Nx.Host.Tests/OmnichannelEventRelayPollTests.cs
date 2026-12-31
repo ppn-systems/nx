@@ -156,6 +156,6 @@ public sealed class OmnichannelEventRelayPollTests
             Substitute.For<IConversationMarkerStore>(),
             Substitute.For<IInboxQueryStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
-            logger);
+            logger, Substitute.For<IOmniPollActionStore>());
     }
 }

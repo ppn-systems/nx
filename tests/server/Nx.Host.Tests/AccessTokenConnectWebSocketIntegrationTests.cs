@@ -268,6 +268,7 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             Proxies = _omniStore,
             Markers = new InMemoryConversationMarkerStore(_omniStore, _omniStore),
             GroupParticipants = new InMemoryGroupParticipantStore(_omniStore),
+            PollActions = new InMemoryOmniPollActionStore(_omniStore),
         };
         _runtime = Startup.BuildHost(
             options,
