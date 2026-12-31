@@ -4512,6 +4512,7 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     const blue = [30, 60, 200];
     const orange = [230, 120, 0];
     const origin = store.pageOrigin;
+    const linesBefore = consoleLines.length;
     store.pageOrigin = base;
     const options = {
         locale: 'vi-VN', viewport: { width: 1366, height: 768 }, deviceScaleFactor: process.env.NX_SMOKE_SHOTS ? 2 : 1,
@@ -4600,7 +4601,8 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     });
     const kept = `${await everythingShown(page)}\n${caches}`;
     check('after sign-out no store, cache, address or page holds a picture', !kept.includes('smoke-719') && !kept.includes(store.origin + '/object'));
-    check('pictures raised no policy message', !consoleLines.some(line => /Content Security Policy/i.test(line) && line.includes('smoke-719')));
+    const policy = consoleLines.slice(linesBefore).filter(line => /Content Security Policy/i.test(line));
+    check('the pictures raised no policy message', policy.length === 0, policy.join(' | '));
     await own.close();
     store.pageOrigin = origin;
 }
