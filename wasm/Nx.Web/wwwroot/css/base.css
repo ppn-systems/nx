@@ -62,8 +62,9 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .fold-all { display: flex; justify-content: flex-end; }
 .fold:not(.card) { margin-bottom: var(--space-4); }
 .fold > .card__head, .fold > .fold__head { flex-wrap: wrap; }
-.fold > .fold__head { margin: 0; }
-.fold > .card__head h2 { flex: 0 1 auto; }
+.fold > .fold__head { justify-content: flex-start; margin: 0; }
+/* The room left is for the count: a long title wraps and keeps it beside it. */
+.fold > .card__head h2 { flex: 0 1 auto; max-width: calc(100% - var(--space-7)); }
 .fold__toggle { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .fold__toggle[aria-disabled="true"] { cursor: default; }
 .fold__arrow { flex: none; width: 8px; height: 8px; margin-inline-start: 2px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-dialog) ease-out; }

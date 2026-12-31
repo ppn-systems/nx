@@ -62,6 +62,13 @@
                 List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
                 <Fold @key="kind" Kind="@("staff.file." + (int)kind)" Title="@StaffFileText.Kind(L, kind)" Id="@("sf-slot-" + (int)kind)" TitleId="@("sf-title-" + (int)kind)"
                       Class="stack stack--sm file-slot" Count="there.Count" Needs="NeedsReader(files, there)">
+                    <Actions>
+                        @if (files.CanUpload && !StaffFileRules.IsSingle(kind))
+                        {
+                            <StaffFilePick Files="files" Kind="kind" />
+                        }
+                    </Actions>
+                    <ChildContent>
                     @if (StaffFileRules.IsSingle(kind) && there.Count > 1)
                     {
                         <p class="field__help file-several">@L["StaffFile_Several"]</p>
@@ -123,11 +130,8 @@
                         {
                             <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
                         }
-                        @if (!StaffFileRules.IsSingle(kind))
-                        {
-                            <StaffFilePick Files="files" Kind="kind" />
-                        }
                     }
+                    </ChildContent>
                 </Fold>
             }
 
