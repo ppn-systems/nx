@@ -28,6 +28,15 @@ internal sealed class TimelineProjectionContext
     /// <summary>Whether the server reads the results of platform polls.</summary>
     public bool CanReadChannelPolls { get; init; }
 
+    /// <summary>The signed-in member.</summary>
+    public Guid MemberId { get; init; }
+
+    /// <summary>Whether the server sends votes, ends and creates of platform polls.</summary>
+    public bool CanActOnChannelPolls { get; init; }
+
+    /// <summary>The name of a colleague a platform poll names.</summary>
+    public Func<Guid, string?>? ChannelPollMemberName { get; init; }
+
     public required LocalizationService Loc { get; init; }
 
     public required TimelineLabels Labels { get; init; }

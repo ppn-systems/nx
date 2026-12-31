@@ -211,7 +211,67 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.IsOutdated,
             w.ClosesAtUnixMs,
             w.RefreshedAtUnixMs,
-            w.Version);
+            w.Version,
+            w.CreatedByMemberId,
+            w.LastVoteMemberId,
+            w.LastVoteAtUnixMs);
+    }
+
+    public Task<VoteChannelPollOutcome> VoteChannelPollAsync(Guid clientRequestId, Guid conversationId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        return _channel.RequestPooledAsync<VoteChannelPoll, VoteChannelPollReply, VoteChannelPollOutcome>(
+            req =>
+            {
+                req.ClientRequestId = clientRequestId;
+                req.ConversationId = conversationId;
+                req.MessageId = messageId;
+                req.Version = version;
+                req.Positions = [.. positions];
+            },
+            static reply => new VoteChannelPollOutcome(reply.Status, CopyChannelPoll(reply.Poll)),
+            ct);
+    }
+
+    public Task<OpStatus> CreateChannelPollAsync(Guid clientRequestId, Guid conversationId, string question, IReadOnlyList<string> options, bool multiple, bool anonymous, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(options);
+        return _channel.RequestPooledAsync<CreateChannelPoll, CreateChannelPollReply, OpStatus>(
+            req =>
+            {
+                req.ClientRequestId = clientRequestId;
+                req.ConversationId = conversationId;
+                req.Question = question;
+                req.Options = [.. options];
+                req.Multiple = multiple;
+                req.Anonymous = anonymous;
+            },
+            static reply => reply.Status,
+            ct);
+    }
+
+    public Task<OpStatus> EndChannelPollAsync(Guid clientRequestId, Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<EndChannelPoll, EndChannelPollReply, OpStatus>(
+            req =>
+            {
+                req.ClientRequestId = clientRequestId;
+                req.ConversationId = conversationId;
+                req.MessageId = messageId;
+            },
+            static reply => reply.Status,
+            ct);
+
+    public Task<ChannelPollActionOutcome> GetChannelPollActionAsync(Guid clientRequestId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<GetChannelPollAction, GetChannelPollActionReply, ChannelPollActionOutcome>(
+            req => req.ClientRequestId = clientRequestId,
+            static reply => new ChannelPollActionOutcome(reply.Status, reply.Kind, reply.ActionStatus),
+            ct);
+
+    public IDisposable SubscribeChannelPollActionFinished(Action<ChannelPollActionFinishedSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ChannelPollActionFinishedEvent>(pkt => callback(new ChannelPollActionFinishedSnapshot(pkt.ClientRequestId, pkt.Kind, pkt.Outcome)));
     }
 
     public Task<RefreshChannelPollOutcome> RefreshChannelPollAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)

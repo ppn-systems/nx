@@ -17,8 +17,9 @@ using Nx.UI.Core.Models;
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>
-/// Reads the results of a poll of a platform's group when a member asks, and puts each new state into the stored
-/// message. It moves no cursor and asks for nothing by itself.
+/// Reads the results of a poll of a platform's group and sends a vote, an end or a create when a member asks, and puts
+/// each new state into the stored message. It moves no cursor and does nothing by itself: a request that changes
+/// something is sent once, and after a lost reply only its state is asked for.
 /// </summary>
 internal sealed class ChannelPollSessionService
 {
@@ -26,6 +27,12 @@ internal sealed class ChannelPollSessionService
     public static readonly TimeSpan FinishTimeout = TimeSpan.FromSeconds(75);
 
     private const int MaxBufferedFinishes = 16;
+
+    /// <summary>How long the end of an act is awaited before its state is asked for: longer than the server keeps it pending.</summary>
+    public static readonly TimeSpan ActTimeout = TimeSpan.FromSeconds(140);
+
+    private readonly Dictionary<Guid, TaskCompletionSource<ChannelPollActionStatus?>> _acts = [];
+    private readonly Dictionary<Guid, ChannelPollActionStatus> _earlyActs = [];
 
     private readonly IChannelMessageSocketClient _socket;
     private readonly ILocalWorkspaceStore _store;
@@ -89,6 +96,163 @@ internal sealed class ChannelPollSessionService
         _ = waiter?.TrySetResult(push.Outcome == ChannelPollReadOutcome.Ok);
     }
 
+    public async Task<ChannelPollActResult> VoteAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct)
+    {
+        Guid request = Guid.CreateVersion7();
+        VoteChannelPollOutcome outcome = await SocketCallGuard.OutcomeAsync(
+            () => _socket.VoteChannelPollAsync(request, roomId, messageId, version, positions, ct),
+            new VoteChannelPollOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
+        if (outcome.Poll is { } poll)
+        {
+            await this.ApplyAsync(roomId, messageId, Map(poll)).ConfigureAwait(false);
+        }
+
+        return await this.OutcomeAsync(request, outcome.Status, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ChannelPollActResult> EndAsync(Guid roomId, Guid messageId, CancellationToken ct)
+    {
+        Guid request = Guid.CreateVersion7();
+        OpStatus status = await SocketCallGuard.OutcomeAsync(
+            () => _socket.EndChannelPollAsync(request, roomId, messageId, ct), OpStatus.Fault).ConfigureAwait(false);
+        return await this.OutcomeAsync(request, status, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ChannelPollActResult> CreateAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        Guid request = Guid.CreateVersion7();
+        OpStatus status = await SocketCallGuard.OutcomeAsync(
+            () => _socket.CreateChannelPollAsync(request, roomId, poll.Question, poll.Options, poll.Multiple, poll.Anonymous, ct),
+            OpStatus.Fault).ConfigureAwait(false);
+        return await this.OutcomeAsync(request, status, ct).ConfigureAwait(false);
+    }
+
+    public void OnActFinished(ChannelPollActionFinishedSnapshot push)
+    {
+        ArgumentNullException.ThrowIfNull(push);
+        TaskCompletionSource<ChannelPollActionStatus?>? waiter;
+        lock (_gate)
+        {
+            if (!_acts.TryGetValue(push.ClientRequestId, out waiter))
+            {
+                // The push can overtake the reply.
+                if (_earlyActs.Count >= MaxBufferedFinishes)
+                {
+                    _earlyActs.Clear();
+                }
+
+                _earlyActs[push.ClientRequestId] = push.Outcome;
+            }
+        }
+
+        _ = waiter?.TrySetResult(push.Outcome);
+    }
+
+    /// <summary>A push sent while the connection was down is gone: every awaited act is asked about.</summary>
+    public void OnReconnected()
+    {
+        TaskCompletionSource<ChannelPollActionStatus?>[] waiting;
+        lock (_gate)
+        {
+            waiting = [.. _acts.Values];
+        }
+
+        foreach (TaskCompletionSource<ChannelPollActionStatus?> waiter in waiting)
+        {
+            _ = waiter.TrySetResult(null);
+        }
+    }
+
+    // What the answer to the one send means. A lost reply says nothing, so the state is asked for instead.
+    private async Task<ChannelPollActResult> OutcomeAsync(Guid request, OpStatus sent, CancellationToken ct)
+    {
+        if (sent == OpStatus.Ok)
+        {
+            return await this.AwaitActAsync(request, ct).ConfigureAwait(false);
+        }
+
+        if (sent != OpStatus.Fault)
+        {
+            return sent == OpStatus.Stale ? ChannelPollActResult.Changed
+                : sent == OpStatus.Conflict ? ChannelPollActResult.Busy
+                : sent == OpStatus.RateLimited ? ChannelPollActResult.Limited
+                : ChannelPollActResult.NotSent;
+        }
+
+        ChannelPollActionOutcome state = await this.AskAsync(request, ct).ConfigureAwait(false);
+        if (state.Status == OpStatus.NotFound)
+        {
+            return ChannelPollActResult.NotSent;
+        }
+
+        if (state.Status != OpStatus.Ok)
+        {
+            return ChannelPollActResult.Unknown;
+        }
+
+        return state.ActionStatus == ChannelPollActionStatus.Pending
+            ? await this.AwaitActAsync(request, ct).ConfigureAwait(false)
+            : Result(state.ActionStatus);
+    }
+
+    private async Task<ChannelPollActResult> AwaitActAsync(Guid request, CancellationToken ct)
+    {
+        TaskCompletionSource<ChannelPollActionStatus?> waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (_earlyActs.Remove(request, out ChannelPollActionStatus early))
+            {
+                _ = waiter.TrySetResult(early);
+            }
+            else
+            {
+                _acts[request] = waiter;
+            }
+        }
+
+        using (CancellationTokenSource timer = new())
+        {
+            _ = await Task.WhenAny(waiter.Task, Task.Delay(ActTimeout, _time, timer.Token)).ConfigureAwait(false);
+            await timer.CancelAsync().ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
+            _ = _acts.Remove(request);
+        }
+
+        if (waiter.Task.IsCompletedSuccessfully && await waiter.Task.ConfigureAwait(false) is { } pushed)
+        {
+            return Result(pushed);
+        }
+
+        ChannelPollActionOutcome state = await this.AskAsync(request, ct).ConfigureAwait(false);
+        if (state.Status != OpStatus.Ok)
+        {
+            return ChannelPollActResult.Unknown;
+        }
+
+        // Asked after a reconnect while it is still on its way: go on waiting. After the full time it stays unknown.
+        return state.ActionStatus == ChannelPollActionStatus.Pending && waiter.Task.IsCompleted
+            ? await this.AwaitActAsync(request, ct).ConfigureAwait(false)
+            : Result(state.ActionStatus);
+    }
+
+    private Task<ChannelPollActionOutcome> AskAsync(Guid request, CancellationToken ct)
+        => SocketCallGuard.OutcomeAsync(
+            () => _socket.GetChannelPollActionAsync(request, ct),
+            new ChannelPollActionOutcome(OpStatus.Fault, default, default));
+
+    private static ChannelPollActResult Result(ChannelPollActionStatus status) => status switch
+    {
+        ChannelPollActionStatus.Done => ChannelPollActResult.Done,
+        ChannelPollActionStatus.Refused or ChannelPollActionStatus.Blocked => ChannelPollActResult.Refused,
+        ChannelPollActionStatus.Changed => ChannelPollActResult.Changed,
+        ChannelPollActionStatus.Expired or ChannelPollActionStatus.NotStarted => ChannelPollActResult.NotSent,
+        ChannelPollActionStatus.Pending or ChannelPollActionStatus.Unknown or _ => ChannelPollActResult.Unknown,
+    };
+
     internal static ChannelPollItem Map(ChannelPollSnapshot poll) => new()
     {
         Options = [.. poll.Options.Select(static o => new ChannelPollOptionItem(o.Text, o.Votes, o.Chosen))],
@@ -102,6 +266,9 @@ internal sealed class ChannelPollSessionService
         ClosesAtUtc = At(poll.ClosesAtUnixMs),
         RefreshedAtUtc = At(poll.RefreshedAtUnixMs),
         Version = poll.Version,
+        CreatedByMemberId = poll.CreatedByMemberId,
+        LastVoteMemberId = poll.LastVoteMemberId,
+        LastVoteAtUtc = At(poll.LastVoteAtUnixMs),
     };
 
     private static DateTimeOffset? At(long unixMs) => unixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs) : null;

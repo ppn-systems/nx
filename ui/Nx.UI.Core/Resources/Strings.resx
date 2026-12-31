@@ -4188,4 +4188,61 @@
   <data name="ChannelPollShowMore" xml:space="preserve">
     <value>Xem thêm</value>
   </data>
+  <data name="ChannelPollSend" xml:space="preserve">
+    <value>Gửi lựa chọn</value>
+  </data>
+  <data name="ChannelPollTakeBack" xml:space="preserve">
+    <value>Bỏ lựa chọn</value>
+  </data>
+  <data name="ChannelPollVoteAs" xml:space="preserve">
+    <value>Bạn đang bình chọn bằng tài khoản {0}</value>
+  </data>
+  <data name="ChannelPollPending" xml:space="preserve">
+    <value>Đang gửi tới {0}…</value>
+  </data>
+  <data name="ChannelPollVotedBy" xml:space="preserve">
+    <value>{0} đã chọn lúc {1}</value>
+  </data>
+  <data name="ChannelPollCreatedBy" xml:space="preserve">
+    <value>{0} đã tạo từ Nx</value>
+  </data>
+  <data name="ChannelPollChangedNotice" xml:space="preserve">
+    <value>Bình chọn vừa thay đổi. Hãy xem lại rồi gửi.</value>
+  </data>
+  <data name="ChannelPollBusy" xml:space="preserve">
+    <value>Đang có người gửi yêu cầu cho bình chọn này.</value>
+  </data>
+  <data name="ChannelPollRefused" xml:space="preserve">
+    <value>{0} chưa nhận yêu cầu này.</value>
+  </data>
+  <data name="ChannelPollUnknown" xml:space="preserve">
+    <value>Chưa rõ {0} đã nhận hay chưa. Bấm Làm mới để kiểm tra, đừng gửi lại ngay.</value>
+  </data>
+  <data name="ChannelPollNotSent" xml:space="preserve">
+    <value>Chưa gửi được tới {0}.</value>
+  </data>
+  <data name="ChannelPollLimit" xml:space="preserve">
+    <value>Tài khoản này đã dùng hết lượt bình chọn lúc này. Hãy thử lại sau.</value>
+  </data>
+  <data name="ChannelPollEnd" xml:space="preserve">
+    <value>Kết thúc bình chọn</value>
+  </data>
+  <data name="ChannelPollEndQuestion" xml:space="preserve">
+    <value>Kết thúc bình chọn này? Cả nhóm sẽ không chọn được nữa và không thể mở lại.</value>
+  </data>
+  <data name="ChannelPollTooManyOptions" xml:space="preserve">
+    <value>Bình chọn này có quá nhiều phương án. Hãy bình chọn trên điện thoại.</value>
+  </data>
+  <data name="ChannelPollCreateNotice" xml:space="preserve">
+    <value>Cả nhóm {0} sẽ thấy bình chọn này.</value>
+  </data>
+  <data name="ChannelPollCreateDone" xml:space="preserve">
+    <value>Đã gửi bình chọn tới nhóm.</value>
+  </data>
+  <data name="ChannelPollCreateUnknown" xml:space="preserve">
+    <value>Chưa rõ bình chọn đã được tạo hay chưa. Hãy xem trong nhóm trước khi tạo lại.</value>
+  </data>
+  <data name="ChannelPollMarked" xml:space="preserve">
+    <value>đã đánh dấu</value>
+  </data>
 </root>
