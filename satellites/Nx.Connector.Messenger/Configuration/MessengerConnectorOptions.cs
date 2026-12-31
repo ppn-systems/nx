@@ -13,6 +13,9 @@ internal sealed partial class MessengerConnectorOptions
     public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
     public const string PageTokenKeyVariable = "NX_PAGE_TOKEN_KEY";
 
+    // Meta retires each version about two years after its release; read the changelogs before moving it.
+    private const string DefaultGraphVersion = "v27.0";
+
     private const int MaxCallTimeoutSeconds = 40;
 
     // The sweep stamps served_at and the server calls an active account not served once the stamp is 5 minutes old, so the
@@ -33,7 +36,7 @@ internal sealed partial class MessengerConnectorOptions
     /// <summary>Deadline of one Graph call; a timed-out call is an unknown outcome and is never retried.</summary>
     public TimeSpan CallTimeout { get; private init; } = TimeSpan.FromSeconds(30);
 
-    public string GraphVersion { get; private init; } = "v21.0";
+    public string GraphVersion { get; private init; } = DefaultGraphVersion;
 
     public string GraphBaseUrl { get; private init; } = "https://graph.facebook.com/";
 
@@ -65,10 +68,10 @@ internal sealed partial class MessengerConnectorOptions
             throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
         }
 
-        string version = lookup("NX_MESSENGER_GRAPH_VERSION") is { Length: > 0 } v ? v : "v21.0";
+        string version = lookup("NX_MESSENGER_GRAPH_VERSION") is { Length: > 0 } v ? v : DefaultGraphVersion;
         if (!GraphVersionPattern().IsMatch(version))
         {
-            throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_GRAPH_VERSION must look like v21.0.");
+            throw new ConnectorConfigurationException($"Environment variable NX_MESSENGER_GRAPH_VERSION must look like {DefaultGraphVersion}.");
         }
 
         string baseUrl = lookup("NX_MESSENGER_GRAPH_BASE_URL") is { Length: > 0 } b ? b : "https://graph.facebook.com/";
