@@ -137,18 +137,23 @@ internal static class StorageSql
         SELECT id FROM organization ORDER BY id;
         """;
 
+    // A legal hold of the organization or of the file's room keeps the row queued. A queued row of a held room also still
+    // needs its blob, so it counts as another use of the key.
     internal const string ListObjectsPendingDeletion = $"""
         SELECT s.id, s.object_key, s.purge_attempts,
                EXISTS (SELECT 1 FROM storage_object o
                        WHERE o.organization_id = s.organization_id
                          AND o.object_key = s.object_key
                          AND o.id <> s.id
-                         AND o.status <> {StorageObjectStatusPendingDelete}) AS blob_shared
+                         AND (o.status <> {StorageObjectStatusPendingDelete}
+                              OR EXISTS (SELECT 1 FROM room h
+                                         WHERE h.organization_id = o.organization_id AND h.id = o.room_id AND h.legal_hold))) AS blob_shared
         FROM storage_object s
         WHERE s.organization_id = $1::uuid
           AND s.status = {StorageObjectStatusPendingDelete}
           AND s.purge_next_attempt_at <= $2::timestamptz
           AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
+          AND NOT EXISTS (SELECT 1 FROM room r WHERE r.organization_id = s.organization_id AND r.id = s.room_id AND r.legal_hold)
         ORDER BY s.purge_requested_at, s.id
         LIMIT $3::integer;
         """;
