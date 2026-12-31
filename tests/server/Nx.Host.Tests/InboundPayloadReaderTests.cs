@@ -1,7 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Text.Json;
+using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
@@ -49,6 +51,36 @@ public sealed class InboundPayloadReaderTests
     {
         Assert.Null(InboundPayloadReader.TryRead(json, out string error));
         Assert.Equal("invalid_payload", error);
+    }
+
+    [Theory]
+    [InlineData(1, 1, "t-1", true)]
+    [InlineData(5, 2, "t-1", true)]
+    [InlineData(0, 1, "t-1", false)]
+    [InlineData(6, 1, "t-1", false)]
+    [InlineData(1, 3, "t-1", false)]
+    [InlineData(1, 1, "", false)]
+    public void TryRead_AFriendEvent_NeedsAThreadAndAKnownKindAndSide_ButNoMessageId(int kind, int actor, string thread, bool accepted)
+    {
+        InboundEventPayload friend = new(InboundEventPayload.CurrentVersion, thread, string.Empty, Friend: new InboundEventFriend(kind, actor, string.Empty));
+
+        Assert.Equal(accepted, InboundPayloadReader.TryRead(Json(friend), out _) is not null);
+    }
+
+    [Fact]
+    public void MapFriend_CutsTheGreetingWithoutSplittingAPair_AndLeavesAChangeEmpty()
+    {
+        string greeting = new string('a', 499) + "\U0001F600tail";
+        InboundEventPayload request = new(InboundEventPayload.CurrentVersion, "t-1", string.Empty, TimestampMs: 0, Text: greeting, Friend: new InboundEventFriend(1, 1, string.Empty));
+
+        InboundFriendEventInput mapped = InboundMessageMapper.MapFriend(Guid.CreateVersion7(), request);
+        InboundFriendEventInput change = InboundMessageMapper.MapFriend(Guid.CreateVersion7(), request with { Friend = new InboundEventFriend(4, 2, "ctl") });
+
+        Assert.Equal(new string('a', 499), mapped.Body);
+        Assert.Null(mapped.ControlId);
+        Assert.Null(mapped.ProviderAt);
+        Assert.Equal(string.Empty, change.Body);
+        Assert.Equal("ctl", change.ControlId);
     }
 
     private static string Json(InboundEventPayload payload)
