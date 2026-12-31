@@ -971,6 +971,30 @@ internal sealed class RoomTimelines(KeptMessages kept)
         return true;
     }
 
+    /// <summary>Shows a newer state of a held message's friend request card; false when nothing held changed.</summary>
+    public bool UpdateMessageFriendInvite(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return false;
+        }
+
+        int index = list.FindIndex(m => m.MessageId == messageId);
+        if (index < 0 || list[index] is not { FriendInvite: { } held, IsRecalled: false } message)
+        {
+            return false;
+        }
+
+        ChannelFriendInviteItem merged = ChannelFriendInviteItem.Merge(held, invite)!;
+        if (merged.Equals(held))
+        {
+            return false;
+        }
+
+        list[index] = message with { FriendInvite = merged };
+        return true;
+    }
+
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
     {
         if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))

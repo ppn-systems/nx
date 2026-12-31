@@ -140,7 +140,7 @@ internal sealed class TimelineRowIntake(
 
         HashSet<object> shown = [.. entries.Select(static e => e.RowKey)];
         this.ShowKeepingPlace(roomId, anchor);
-        return entries.Any(e => e is MessageEntryViewModel or SystemEventEntryViewModel && !shown.Contains(e.RowKey));
+        return entries.Any(e => e is ITimelineMessageRow or SystemEventEntryViewModel && !shown.Contains(e.RowKey));
     }
 
     /// <summary>Records that nothing older than the held rows exists, and shows it.</summary>
@@ -174,9 +174,9 @@ internal sealed class TimelineRowIntake(
 
         rebuild(room);
         showStaleRows();
-        MessageEntryViewModel? anchor = previousFirstMessageId == Guid.Empty
+        TimelineEntryViewModel? anchor = previousFirstMessageId == Guid.Empty
             ? null
-            : entries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == previousFirstMessageId);
+            : entries.FirstOrDefault(e => e is ITimelineMessageRow row && row.MessageId == previousFirstMessageId);
         if (anchor is not null)
         {
             scrollToEntry(anchor);

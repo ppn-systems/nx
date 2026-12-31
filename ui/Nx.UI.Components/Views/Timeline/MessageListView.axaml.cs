@@ -155,7 +155,7 @@ public sealed partial class MessageListView : UserControl
         List<(Guid MessageId, double Top)> inView = [];
         foreach (Control container in TimelineListBox.GetRealizedContainers())
         {
-            if (container.DataContext is MessageEntryViewModel message
+            if (container.DataContext is ITimelineMessageRow message
                 && this.TopOf(container) is { } top
                 && top < _scrollViewer.Viewport.Height
                 && top + container.Bounds.Height > 0)
@@ -177,7 +177,7 @@ public sealed partial class MessageListView : UserControl
         {
             _smoothScroll?.Cancel();
             change();
-            HashSet<Guid> shown = [.. _attachedVm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.MessageId)];
+            HashSet<Guid> shown = [.. _attachedVm.MessageTimeline.TimelineEntries.OfType<ITimelineMessageRow>().Select(static m => m.MessageId)];
             int held = inView.FindIndex(row => shown.Contains(row.MessageId));
             if (held >= 0)
             {
@@ -203,7 +203,7 @@ public sealed partial class MessageListView : UserControl
     {
         int index = 0;
         ObservableRangeList<TimelineEntryViewModel> entries = _attachedVm!.MessageTimeline.TimelineEntries;
-        while (index < entries.Count && (entries[index] as MessageEntryViewModel)?.MessageId != anchor)
+        while (index < entries.Count && (entries[index] as ITimelineMessageRow)?.MessageId != anchor)
         {
             index++;
         }

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 
@@ -33,6 +34,15 @@ internal sealed class TimelineProjectionContext
 
     /// <summary>Whether the server sends votes, ends and creates of platform polls.</summary>
     public bool CanActOnChannelPolls { get; init; }
+
+    /// <summary>Whether the server answers received friend requests; <see langword="null"/> until it said.</summary>
+    public bool? CanAnswerFriendInvites { get; init; }
+
+    /// <summary>What the member pressed on the card of a message, or <see langword="null"/>.</summary>
+    public required Func<Guid, FriendInviteActState?> FriendInviteAct { get; init; }
+
+    /// <summary>Sends an answer to the card of a row.</summary>
+    public required Action<FriendInviteEntryViewModel, ChannelFriendInviteAnswer> AnswerFriendInvite { get; init; }
 
     /// <summary>The name of a colleague a platform poll names.</summary>
     public Func<Guid, string?>? ChannelPollMemberName { get; init; }

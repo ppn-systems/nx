@@ -241,6 +241,23 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(invite);
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+                && rows.TryGetValue(messageId, out StoredMessage? stored)
+                && stored.Message is { IsRecalled: false, FriendInvite: { } held })
+            {
+                rows[messageId] = stored with { Message = stored.Message with { FriendInvite = ChannelFriendInviteItem.Merge(held, invite) } };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);

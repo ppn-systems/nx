@@ -56,7 +56,7 @@ internal sealed class RoomOpener : IDisposable
 
     private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_room.MessagesLoading.IsShown && _timeline.TimelineEntries.OfType<MessageEntryViewModel>().Any())
+        if (_room.MessagesLoading.IsShown && _timeline.TimelineEntries.OfType<ITimelineMessageRow>().Any())
         {
             _room.MessagesLoading.Stop();
         }

@@ -396,7 +396,7 @@ public sealed partial class SqliteLocalWorkspaceStore
         foreach (StoredMessage stored in messages)
         {
             ChatMessageItem item = stored.Message;
-            if (item.Poll is not null || item.ChannelPoll is not null)
+            if (item.Poll is not null || item.ChannelPoll is not null || item.FriendInvite is not null)
             {
                 item = item.KeepingPoll(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false));
             }
@@ -452,6 +452,29 @@ public sealed partial class SqliteLocalWorkspaceStore
             using SqliteCommand cmd = this.Command("UPDATE messages SET payload = $payload WHERE message_id = $message", tx);
             _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
             _ = cmd.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(stored with { ChannelPoll = ChannelPollItem.Merge(held, poll) }, LocalStoreJsonContext.Default.ChatMessageItem));
+            _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            return true;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(invite);
+        return _queue.RunAsync<bool>(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            ChatMessageItem? stored = await this.ReadMessageAsync(messageId, tx, workerCt).ConfigureAwait(false);
+            if (stored is not { IsRecalled: false, FriendInvite: { } held } || stored.RoomId != roomId)
+            {
+                return false;
+            }
+
+            using SqliteCommand cmd = this.Command("UPDATE messages SET payload = $payload WHERE message_id = $message", tx);
+            _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
+            _ = cmd.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(stored with { FriendInvite = ChannelFriendInviteItem.Merge(held, invite) }, LocalStoreJsonContext.Default.ChatMessageItem));
             _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
             return true;

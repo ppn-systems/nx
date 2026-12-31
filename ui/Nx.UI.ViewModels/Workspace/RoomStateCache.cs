@@ -196,6 +196,10 @@ internal sealed class RoomStateCache
     public bool UpdateMessageChannelPoll(Guid roomId, Guid messageId, ChannelPollItem poll)
         => _timelines.UpdateMessageChannelPoll(roomId, messageId, poll);
 
+    /// <summary>Shows a newer state of a held message's friend request card; false when nothing held changed.</summary>
+    public bool UpdateMessageFriendInvite(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
+        => _timelines.UpdateMessageFriendInvite(roomId, messageId, invite);
+
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);
 
