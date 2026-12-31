@@ -31,41 +31,12 @@ namespace Nx.Host.Composition;
 internal sealed class HostWorkers : IDisposable
 {
     private readonly OmnichannelInboundWorker _inboundWorker;
-    private readonly Task _inboundTask;
-    private readonly Task _relayTask;
-    private readonly Task _routingTask;
-    private readonly Task _storageSweepTask;
-    private readonly Task _retentionTask;
-    private readonly Task _dataSubjectTask;
-    private readonly Task _openSessionTask;
-    private readonly Task _announcementTask;
-    private readonly Task _reminderTask;
-    private readonly Task _followUpTask;
+    private readonly Task[] _tasks;
 
-    private HostWorkers(
-        OmnichannelInboundWorker inboundWorker,
-        Task inboundTask,
-        Task relayTask,
-        Task routingTask,
-        Task storageSweepTask,
-        Task retentionTask,
-        Task dataSubjectTask,
-        Task openSessionTask,
-        Task announcementTask,
-        Task reminderTask,
-        Task followUpTask)
+    private HostWorkers(OmnichannelInboundWorker inboundWorker, Task[] tasks)
     {
         _inboundWorker = inboundWorker;
-        _inboundTask = inboundTask;
-        _relayTask = relayTask;
-        _routingTask = routingTask;
-        _storageSweepTask = storageSweepTask;
-        _retentionTask = retentionTask;
-        _dataSubjectTask = dataSubjectTask;
-        _openSessionTask = openSessionTask;
-        _announcementTask = announcementTask;
-        _reminderTask = reminderTask;
-        _followUpTask = followUpTask;
+        _tasks = tasks;
     }
 
     /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
@@ -212,12 +183,11 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             loggerFactory.CreateLogger<FollowUpWorker>()).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask);
+        return new HostWorkers(inboundWorker, [inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask]);
     }
 
     /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
-    internal Task WhenAllAsync()
-        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask, _announcementTask, _reminderTask, _followUpTask);
+    internal Task WhenAllAsync() => Task.WhenAll(_tasks);
 
     /// <inheritdoc />
     public void Dispose() => _inboundWorker.Dispose();
