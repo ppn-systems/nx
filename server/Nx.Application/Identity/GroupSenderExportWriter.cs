@@ -331,6 +331,17 @@ internal sealed class GroupSenderExportWriter
         }
 
         w.WriteString("body", m.Body);
+        if (m.PollOptions.Count > 0)
+        {
+            w.WriteStartArray("pollOptions");
+            foreach (string option in m.PollOptions)
+            {
+                w.WriteStringValue(option);
+            }
+
+            w.WriteEndArray();
+        }
+
         if (m.AttachmentObjectId is null)
         {
             w.WriteNull("attachment");

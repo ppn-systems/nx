@@ -16,12 +16,14 @@ public partial class CustomerSectionView : UserControl
 {
     private const double RecordWidth = 360;
 
+    private readonly FilterSheetButton _filterButton;
     private WorkspaceNavigationViewModel? _navigation;
 
     /// <summary>Creates the view.</summary>
     public CustomerSectionView()
     {
         this.InitializeComponent();
+        _filterButton = new(CustomerFilterButton, FilterSheetKind.CustomerSteps);
         CustomerPipelineButton.Click += (_, _) => this.ShowPipelineMenu();
         this.DataContextChanged += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.AttachedToVisualTree += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
@@ -104,5 +106,6 @@ public partial class CustomerSectionView : UserControl
         Grid.SetColumn(CustomerRecordPart, compact ? 0 : 1);
         Grid.SetColumnSpan(CustomerRecordPart, compact ? 2 : 1);
         CustomerMain.IsVisible = !(compact && open);
+        _filterButton.Follow(this.DataContext as WorkspaceViewModel);
     }
 }

@@ -96,6 +96,8 @@ internal sealed class ZaloInboundMapper
 
         _ = long.TryParse(message.TimestampMs, NumberStyles.None, CultureInfo.InvariantCulture, out long timestamp);
         bool isGroup = ZaloThreadTypes.IsGroup(message.ThreadType);
+        // On any event of a poll but its creation the sender is a voter, who never leaves this process.
+        bool voter = classified.Poll is { Created: false };
         return new InboundEventPayload(
             InboundEventPayload.CurrentVersion,
             message.ThreadId ?? string.Empty,
@@ -103,16 +105,17 @@ internal sealed class ZaloInboundMapper
             ClientMessageId: message.CliMsgId ?? string.Empty,
             ContactName: isGroup || message.IsSelf ? string.Empty : message.DisplayName ?? string.Empty,
             TimestampMs: timestamp,
-            IsSelf: message.IsSelf,
+            IsSelf: message.IsSelf && !voter,
             Text: classified.Text,
             Placeholder: PlaceholderFor(classified.MsgType),
             Attachments: attachments,
             IsGroup: isGroup,
             GroupName: group?.Name,
             GroupMemberCount: group?.MemberCount ?? 0,
-            SenderId: isGroup ? message.UidFrom ?? string.Empty : string.Empty,
-            SenderName: isGroup ? message.DisplayName ?? string.Empty : string.Empty,
-            QuotedMessageId: ZaloQuote.MessageId(message.RawJson));
+            SenderId: isGroup && !voter ? message.UidFrom ?? string.Empty : string.Empty,
+            SenderName: isGroup && !voter ? message.DisplayName ?? string.Empty : string.Empty,
+            QuotedMessageId: voter ? string.Empty : ZaloQuote.MessageId(message.RawJson),
+            Poll: classified.Poll);
     }
 
     // What is missing when the message has no text and no stored file; the provider's own type never goes further.

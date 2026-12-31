@@ -58,15 +58,16 @@ public sealed class BrowseGroupsHeadlessTests
                         ShowcaseWorkspaceSession showcase = (ShowcaseWorkspaceSession)workspace.Session;
                         showcase.SetCanJoinPublicChannels(false);
                         Dispatcher.UIThread.RunJobs();
-                        Button plus = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "MobileListPlusButton");
+                        // On a phone the entry stands in the "..." menu: "+" holds only what creates something.
+                        Button more = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "ConversationMoreButton");
                         Button desktop = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "BrowseGroupsButton");
 
                         Button? item = null;
                         if (phone)
                         {
-                            plus.Flyout!.ShowAt(plus);
+                            more.Flyout!.ShowAt(more);
                             Dispatcher.UIThread.RunJobs();
-                            item = ((Control)((Flyout)plus.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
+                            item = ((Control)((Flyout)more.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
                                 .First(static b => b.Name == "MobileBrowseGroupsItem");
                         }
 
@@ -85,7 +86,7 @@ public sealed class BrowseGroupsHeadlessTests
 
                         Border overlay = view.GetVisualDescendants().OfType<Border>().First(static b => b.Name == "BrowseGroupsOverlay");
                         Assert.True(overlay.IsVisible);
-                        Assert.False(((Flyout)plus.Flyout!).IsOpen);
+                        Assert.False(((Flyout)more.Flyout!).IsOpen);
                     }
                     finally
                     {

@@ -7,10 +7,36 @@
              x:Class="Nx.UI.Components.Views.Contacts.GroupsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
-    <Grid
-          RowDefinitions="Auto,Auto,*"
-          Margin="20,16,20,0">
+    <UserControl.Styles>
+        <Style Selector="Grid#GroupsRoot">
+            <Setter Property="Margin" Value="20,16,20,0" />
+        </Style>
+        <Style Selector="Button.groupMore">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+        </Style>
+        <!-- A phone: the screen's own margin, rows of 64 and nothing to touch under 44. -->
+        <Style Selector="Grid#GroupsRoot.touch">
+            <Setter Property="Margin" Value="16,4,16,0" />
+        </Style>
+        <Style Selector="Grid.touch Border.groupRow">
+            <Setter Property="MinHeight" Value="64" />
+        </Style>
+        <Style Selector="Grid.touch Button.groupMore">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector="Border.touch Button">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Grid x:Name="GroupsRoot"
+          Classes.touch="{Binding Navigation.IsCompactLayout}"
+          RowDefinitions="Auto,Auto,*">
+        <!-- A phone says the tab's name in its tab bar, so not again here. -->
         <TextBlock Grid.Row="0"
+                   IsVisible="{Binding !Navigation.IsCompactLayout}"
                    Text="{Binding Contacts.Groups.GroupsHeaderText}"
                    FontSize="13.5"
                    FontWeight="SemiBold"
@@ -120,8 +146,16 @@
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="4" Margin="0,0,0,20">
+                <TextBlock Text="{Binding L.ContactsGroupsNoneText}"
+                           IsVisible="{Binding Contacts.Groups.HasNoGroups}"
+                           FontSize="13"
+                           Margin="0,24"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
                 <TextBlock Text="{Binding L.ContactsGroupsEmptyText}"
-                           IsVisible="{Binding Contacts.Groups.HasNoFilteredGroups}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding Contacts.Groups.IsNothingFound}"
                            FontSize="13"
                            Margin="0,24"
                            HorizontalAlignment="Center"
@@ -130,7 +164,7 @@
                 <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="contacts:JoinedGroupContactItemViewModel">
-                            <Border CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,9" Background="Transparent">
+                            <Border Classes="groupRow" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,9" Background="Transparent">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Button Grid.Column="0"
                                             Command="{Binding OpenGroupCommand}"
@@ -179,8 +213,9 @@
                                     </Button>
 
                                     <Button Grid.Column="1"
-                                            Width="30"
-                                            Height="30"
+                                            Classes="groupMore"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
                                             Padding="0"
                                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent"
@@ -198,6 +233,7 @@
                                                     FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                                                 <Border Width="180"
                                                         Margin="4"
+                                                        Classes.touch="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
                                                         Background="{DynamicResource Nx.SidebarBg}"
                                                         BorderBrush="{DynamicResource Nx.BorderStrong}"
                                                         BorderThickness="1"

@@ -8,6 +8,7 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Accounts.C2S;
 using Nx.Contracts.Omnichannel.Accounts.S2C;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
@@ -108,6 +109,7 @@ public sealed class OmnichannelHandlers
                     ? OmnichannelWireMapper.ToWire(state.Accounts)
                     : [];
                 reply.CallerCanManage = state.Status == OpStatus.Ok && state.CallerCanManage;
+                reply.PollFeatures = state.Status == OpStatus.Ok ? state.PollFeatures : ChannelPollFeatures.None;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

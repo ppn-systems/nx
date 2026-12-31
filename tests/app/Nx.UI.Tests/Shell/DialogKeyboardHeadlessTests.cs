@@ -114,6 +114,7 @@ public sealed class DialogKeyboardHeadlessTests
         Dialog("photo viewer", (s, v) => s.Vm.MessageTimeline.PhotoViewer.IsOpen = v, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
         Dialog("sign out", (s, v) => s.Shell.IsAskingSignOut = v, s => s.Shell.IsAskingSignOut),
         Dialog("receive status", (s, v) => s.Vm.AgentStatus.IsDialogOpen = v, s => s.Vm.AgentStatus.IsDialogOpen),
+        Dialog("filter sheet", (s, v) => s.Vm.FilterSheet.Open(FilterSheetKind.Inbox), s => s.Vm.FilterSheet.IsOpen),
     ];
 
     [Fact]
@@ -245,7 +246,7 @@ public sealed class DialogKeyboardHeadlessTests
                 string[] expected =
                 [
                     "add members", "friend request", "customer export", "notify level", "edit room", "disappearing", "mute",
-                    "danger confirmation", "profile", "message actions", "poll voters", "receive status",
+                    "danger confirmation", "profile", "message actions", "poll voters", "receive status", "filter sheet",
                 ];
                 Assert.Equal(expected.SelectMany(static name => (string[])[name, name]), closedByTap);
             }
@@ -322,7 +323,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(29, scrims.Length);
+            Assert.Equal(30, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));

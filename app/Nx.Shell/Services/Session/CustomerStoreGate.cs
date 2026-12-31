@@ -123,6 +123,9 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => _inner.UpdatePollAsync(roomId, messageId, poll, ct);
 
+    public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default)
+        => this.Holds(roomId) ? Task.CompletedTask : _inner.UpdateChannelPollAsync(roomId, messageId, poll, ct);
+
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
         => this.Holds(roomId) ? Task.FromResult(false) : _inner.UpsertPushedMessageAsync(roomId, message, ct);
 

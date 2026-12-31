@@ -109,6 +109,14 @@
             <parts:MobileTabBarView Grid.Row="3" />
         </Grid>
 
+        <!-- A list's filters on a phone: over the tab bar, under what a filter opens, like the tags' dialog. -->
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.FilterSheet.IsOpen, FallbackValue=False}">
+            <DataTemplate x:DataType="shell:AppShellViewModel">
+                <views:FilterSheetView DataContext="{Binding ActiveWorkspace}"
+                                       IsVisible="{Binding FilterSheet.IsOpen, FallbackValue=False}" />
+            </DataTemplate>
+        </controls:KeptPart>
+
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.CreateGroupModal.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">

@@ -254,6 +254,8 @@ public sealed partial class WorkspaceView : UserControl
         bool isCompact = _shell?.IsCompactLayout
             ?? (this.Bounds.Width > 0 && this.Bounds.Width < CompactBreakpointWidth);
         TimelineView.SetCompactMode(isCompact);
+        // A phone has nothing beside the list for a line to part it from.
+        ListPaneHost.BorderThickness = new Thickness(0, 0, isCompact ? 0 : 1, 0);
 
         if (_workspace?.Navigation.IsPersonalMeSection == true)
         {

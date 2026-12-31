@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 
@@ -33,6 +34,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     private readonly IConnectorCommandStore _commands;
     private readonly IAccessTokenAccountStore _tokenAccounts;
     private readonly IEgressProxyStore _proxies;
+    private readonly ChannelPollSettings _polls;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -45,7 +47,8 @@ public sealed class ChannelAccountService : IChannelAccountService
         TimeProvider time,
         ILogger logger,
         IAccessTokenAccountStore tokenAccounts,
-        IEgressProxyStore proxies)
+        IEgressProxyStore proxies,
+        ChannelPollSettings? polls = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -59,6 +62,7 @@ public sealed class ChannelAccountService : IChannelAccountService
         _commands = commands;
         _tokenAccounts = tokenAccounts;
         _proxies = proxies;
+        _polls = polls ?? ChannelPollSettings.Default;
         _guard = guard;
         _time = time;
         _logger = logger;
@@ -192,7 +196,11 @@ public sealed class ChannelAccountService : IChannelAccountService
             accounts = redacted;
         }
 
-        return new ListChannelAccountsResult(OpStatus.Ok, accounts, canManage);
+        return new ListChannelAccountsResult(
+            OpStatus.Ok,
+            accounts,
+            canManage,
+            _polls.ReadEnabled ? ChannelPollFeatures.Read : ChannelPollFeatures.None);
     }
 
     /// <inheritdoc />

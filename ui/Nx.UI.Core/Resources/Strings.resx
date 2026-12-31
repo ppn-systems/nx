@@ -3831,6 +3831,24 @@
   <data name="InboxFilterClear" xml:space="preserve">
     <value>Xóa lọc</value>
   </data>
+  <data name="CareListDueTodayFormat" xml:space="preserve">
+    <value>Hôm nay {0}</value>
+  </data>
+  <data name="CareListDueOverdueFormat" xml:space="preserve">
+    <value>Quá hạn {0}</value>
+  </data>
+  <data name="FilterSheetTitle" xml:space="preserve">
+    <value>Bộ lọc</value>
+  </data>
+  <data name="FilterSheetDone" xml:space="preserve">
+    <value>Xong</value>
+  </data>
+  <data name="ContactsFriendsNoneText" xml:space="preserve">
+    <value>Chưa có bạn bè.</value>
+  </data>
+  <data name="ContactsGroupsNoneText" xml:space="preserve">
+    <value>Bạn chưa ở nhóm nào.</value>
+  </data>
   <data name="InboxPhoneTitle" xml:space="preserve">
     <value>Số điện thoại</value>
   </data>
@@ -4130,5 +4148,44 @@
   </data>
   <data name="ReplyModeSelected" xml:space="preserve">
     <value>Đang chọn</value>
+  </data>
+  <data name="ChannelPollTitle" xml:space="preserve">
+    <value>Bình chọn trong nhóm {0}</value>
+  </data>
+  <data name="ChannelPollNotRead" xml:space="preserve">
+    <value>Chưa tải các phương án</value>
+  </data>
+  <data name="ChannelPollRefresh" xml:space="preserve">
+    <value>Xem kết quả / Làm mới</value>
+  </data>
+  <data name="ChannelPollUpdatedAt" xml:space="preserve">
+    <value>Cập nhật lúc {0}</value>
+  </data>
+  <data name="ChannelPollOutdated" xml:space="preserve">
+    <value>Có thay đổi mới, bấm Làm mới để xem</value>
+  </data>
+  <data name="ChannelPollCount" xml:space="preserve">
+    <value>{0} lượt chọn</value>
+  </data>
+  <data name="ChannelPollOwnChoice" xml:space="preserve">
+    <value>Lựa chọn của tài khoản</value>
+  </data>
+  <data name="ChannelPollHidden" xml:space="preserve">
+    <value>{0} đang ẩn kết quả của bình chọn này</value>
+  </data>
+  <data name="ChannelPollCut" xml:space="preserve">
+    <value>Chỉ hiện 50 phương án đầu</value>
+  </data>
+  <data name="ChannelPollEnded" xml:space="preserve">
+    <value>Đã kết thúc</value>
+  </data>
+  <data name="ChannelPollFailed" xml:space="preserve">
+    <value>Chưa tải được kết quả từ {0}. Hãy thử lại sau.</value>
+  </data>
+  <data name="ChannelPollTooSoon" xml:space="preserve">
+    <value>Vừa tải xong, thử lại sau ít phút</value>
+  </data>
+  <data name="ChannelPollShowMore" xml:space="preserve">
+    <value>Xem thêm</value>
   </data>
 </root>

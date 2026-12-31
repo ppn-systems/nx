@@ -7,7 +7,10 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Inbound;
@@ -28,6 +31,9 @@ internal enum ZaloContentKind
 
     /// <summary>A message was removed for the account itself only.</summary>
     Removal,
+
+    /// <summary>A poll of a group, or something that happened to one; <see cref="ZaloClassifiedContent.Poll"/> names it.</summary>
+    Poll,
 }
 
 /// <summary>
@@ -43,6 +49,9 @@ internal sealed record ZaloClassifiedContent(
 {
     /// <summary>The provider ids of the recalled messages; empty when the recall names none that can be used.</summary>
     public IReadOnlyList<string> RecalledMsgIds { get; init; } = [];
+
+    /// <summary>The poll of a <see cref="ZaloContentKind.Poll"/>; the question is <see cref="Text"/>.</summary>
+    public InboundEventPoll? Poll { get; init; }
 }
 
 /// <summary>Marks content that came from the history backfill, where every non-text message carries serialised provider JSON.</summary>
@@ -54,6 +63,8 @@ internal sealed record ZaloHistoryContent(string Raw);
 /// </summary>
 internal static class ZaloContentClassifier
 {
+    private const string PollType = "group.poll";
+    private const string CreateAction = "create";
     private const string UndoType = "chat.undo";
     private const string DeleteType = "chat.delete";
     private const string RecalledIdName = "globalMsgId";
@@ -86,6 +97,12 @@ internal static class ZaloContentClassifier
         if (TryClassifyRecall(msgType, content, safeType) is { } recall)
         {
             return recall;
+        }
+
+        // A poll exists in groups only; anything else falls through and is treated as before.
+        if (msgType == PollType && ZaloThreadTypes.IsGroup(message.ThreadType) && TryClassifyPoll(content, safeType) is { } poll)
+        {
+            return poll;
         }
 
         if (content is ZaloHistoryContent history)
@@ -162,6 +179,20 @@ internal static class ZaloContentClassifier
         return history && msgId is null
             ? new ZaloClassifiedContent(ZaloContentKind.SkippedHistory, null, s_noAttachments, safeType, string.Empty)
             : new ZaloClassifiedContent(ZaloContentKind.Recall, null, s_noAttachments, safeType, string.Empty) { RecalledMsgIds = msgId is null ? [] : [msgId] };
+    }
+
+    // Without a usable id or question there is no card. History is applied newest first, so only the creation is taken from
+    // it: an old vote would otherwise place the card.
+    private static ZaloClassifiedContent? TryClassifyPoll(object? content, string safeType)
+    {
+        (JsonElement body, JsonElement parameters) = ZaloPollContent.Read(content);
+        long pollId = ZaloPollContent.PollId(body, parameters);
+        string question = ZaloPollText.Clean(ZaloPollContent.Text(parameters, "question"), ChannelPollSnapshot.MaxQuestionLength);
+        string? action = ZaloPollContent.Text(body, "action");
+        bool created = action == CreateAction;
+        return pollId <= 0 || question.Length == 0 || (content is ZaloHistoryContent && !created)
+            ? null
+            : new ZaloClassifiedContent(ZaloContentKind.Poll, question, s_noAttachments, safeType, SafeToken(action)) { Poll = new InboundEventPoll(pollId, created) };
     }
 
     // "chat.delete" removes a message either for the person who did it or for both sides; only the second is a recall. Its content

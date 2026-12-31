@@ -356,7 +356,14 @@ internal static partial class DataSubjectSql
                 attachment_size_bytes = 0
             FROM victims v
             WHERE m.organization_id = $1 AND m.conversation_id = v.conversation_id AND m.seq = v.seq
-            RETURNING v.attachment_object_id)
+            RETURNING v.attachment_object_id),
+        -- The options of a poll are part of what the message said. The provider poll id stays, so a later vote is still
+        -- known and brings nothing back.
+        polls AS (
+            UPDATE omni_poll p
+            SET option_ids = ARRAY[]::bigint[], option_texts = ARRAY[]::text[], option_counts = ARRAY[]::int[], option_chosen = ARRAY[]::boolean[]
+            FROM victims v
+            WHERE p.organization_id = $1 AND p.conversation_id = v.conversation_id AND p.seq = v.seq AND cardinality(p.option_ids) > 0)
         SELECT attachment_object_id FROM blanked;
         """;
 

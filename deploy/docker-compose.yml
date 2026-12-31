@@ -213,6 +213,7 @@ services:
       NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER: ${NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER:-}
       NX_RESUME_MAX_CONCURRENT: ${NX_RESUME_MAX_CONCURRENT:-}
       NX_STORAGE_CEILING_GB: ${NX_STORAGE_CEILING_GB:-}
+      NX_CHANNEL_POLL_READ_ENABLED: ${NX_CHANNEL_POLL_READ_ENABLED:-}
       # Root of every Nalix directory, as in migrate-init. Deliberately not a volume: what Nalix keeps there is
       # generated again at start, and its list of banned client addresses (personal data) ends with the container.
       NALIX_BASE_PATH: /tmp/nx-nalix
@@ -299,6 +300,7 @@ services:
       NX_ZALO_MEDIA_HOST_SUFFIXES: ${NX_ZALO_MEDIA_HOST_SUFFIXES:-}
       NX_ZALO_HISTORY_LOAD: ${NX_ZALO_HISTORY_LOAD:-}
       NX_ZALO_CONVERSATION_MARKER_SYNC: ${NX_ZALO_CONVERSATION_MARKER_SYNC:-}
+      NX_ZALO_LOG_CONTENT_SHAPES: ${NX_ZALO_LOG_CONTENT_SHAPES:-}
 
   connector-messenger:
     <<: *satellite

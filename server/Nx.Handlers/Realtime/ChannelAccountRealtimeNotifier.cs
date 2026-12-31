@@ -13,6 +13,8 @@ using Nx.Contracts.Omnichannel.Accounts.S2C;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Linking.S2C;
+using Nx.Contracts.Omnichannel.Polls;
+using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
@@ -117,6 +119,27 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
             organizationId,
             requestedByMemberId,
             static () => PacketFactory<ConversationHistoryFetchFinishedEvent>.Acquire(),
+            (commandId, outcome),
+            static (packet, result) =>
+            {
+                packet.CommandId = result.CommandId;
+                packet.Outcome = result.Outcome;
+            },
+            null,
+            ct);
+
+    // Only the requester's own connections, as for older history.
+    public Task PublishChannelPollReadFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ChannelPollReadOutcome outcome,
+        CancellationToken ct)
+        => _sender.ToMemberAsync<ChannelPollReadFinishedEvent, (Guid CommandId, ChannelPollReadOutcome Outcome)>(
+            RealtimeOperation.ChannelPollReadFinished,
+            organizationId,
+            requestedByMemberId,
+            static () => PacketFactory<ChannelPollReadFinishedEvent>.Acquire(),
             (commandId, outcome),
             static (packet, result) =>
             {
