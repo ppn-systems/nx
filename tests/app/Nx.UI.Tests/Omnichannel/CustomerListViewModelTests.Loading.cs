@@ -195,6 +195,25 @@ public sealed partial class CustomerListViewModelTests
         Assert.False(vm.CustomerCare.IsHoldingLayout);
     });
 
+    [Fact]
+    public Task AReadUnderWayAtTheLock_PutsNoRowBehindIt_AndIsAskedAgain() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        TaskCompletionSource hold = this.ChooseSlowChip(vm, ["Hoa"]);
+
+        vm.SetCustomerBookLocked(true);
+        hold.SetResult();
+        await Task.Yield();
+
+        Assert.Empty(OnScreen(vm));
+
+        vm.SetCustomerBookLocked(false);
+        await Task.Yield();
+        this._time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(["Hoa"], OnScreen(vm));
+    });
+
     private static string[] OnScreen(WorkspaceViewModel vm) => [.. vm.Customers.List.Screen.Shown.Select(static r => r.Name)];
 
     // Every state the screen goes through: how many rows it shows, and whether the placeholder stands.

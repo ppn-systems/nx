@@ -100,6 +100,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private CancellationTokenSource? _dueTimer;
     private int _dueGeneration;
     private int _namesGeneration;
+    private bool _readAfterLock;
     private bool _withheld;
     private (string Name, string Key, string Argument)? _notice;
 
@@ -470,7 +471,27 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         if (locked)
         {
+            // A read under way does not put rows behind the lock; it is asked again afterwards.
+            if (_open && this.Buckets.Any(static b => b.Reading))
+            {
+                _generation++;
+                _readAfterLock = true;
+                foreach (CustomerColumnViewModel bucket in this.Buckets)
+                {
+                    bucket.StopReading();
+                }
+            }
+
             this.StopWaiting();
+            this.ShowState();
+        }
+        else if (_readAfterLock)
+        {
+            _readAfterLock = false;
+            if (_open)
+            {
+                _ = this.RefreshAsync(keepTail: false);
+            }
         }
     }
 
@@ -1473,6 +1494,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             }
         }
 
+        this.CarryOldCards(columns);
         foreach (CustomerColumnViewModel gone in this.Columns.Except(columns).ToArray())
         {
             foreach (CustomerRowViewModel row in gone.Rows.ToArray())
@@ -1502,6 +1524,27 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         this.Select(this.SelectedColumn is { } chosen && board.Contains(chosen) ? chosen : board.FirstOrDefault());
         this.ShowColumns();
+    }
+
+    // Another pipeline or step brings other columns: the old cards stay where they stood, under the new heads, until
+    // the answer or the placeholder. A phone shows one column, so the one it showed goes to the one it will show.
+    private void CarryOldCards(List<CustomerColumnViewModel> columns)
+    {
+        for (int i = 0; i < columns.Count; i++)
+        {
+            if (this.Columns.Contains(columns[i]))
+            {
+                continue;
+            }
+
+            CustomerColumnViewModel? from = i == 0 && _navigation.IsCompactLayout && this.SelectedColumn is CustomerColumnViewModel seen
+                ? seen
+                : i < this.Columns.Count ? this.Columns[i] : null;
+            if (from is not null && !columns.Contains(from))
+            {
+                columns[i].Screen.Adopt(from.Screen);
+            }
+        }
     }
 
     private CustomerColumnViewModel NewColumn(Guid stageId)

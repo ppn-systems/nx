@@ -340,7 +340,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         }
         else if (_open)
         {
-            this.StartOver();
+            this.StartOver(keep: true);
         }
         else
         {
@@ -454,7 +454,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         {
             if (_open)
             {
-                this.StartOver();
+                this.StartOver(keep: true);
             }
 
             return;
@@ -484,7 +484,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _list.Record.Open(contactId, conversation, name);
         if (_open)
         {
-            this.StartOver();
+            this.StartOver(keep: true);
         }
     }
 
@@ -597,7 +597,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     // Another question: the rows of the old one leave the state at once, and their answers never land. With keep they
     // stay on screen, only to be looked at, until the answer or the placeholder takes their place.
-    private void StartOver(bool keep = true)
+    private void StartOver(bool keep)
     {
         this.StopTyping();
         _generation++;
@@ -617,8 +617,15 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        // What is under way asked about another text.
+        // What is under way asked about another text, and so did the rows: from the first letter on they are only to
+        // be looked at.
         _generation++;
+        if (this.Rows.Count > 0)
+        {
+            this.DropPendingNames();
+            this.Clear(keep: true);
+        }
+
         _reading = false;
         _loadingMore = false;
         this.StopTyping();
@@ -643,7 +650,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         {
             if (!token.IsCancellationRequested)
             {
-                this.StartOver();
+                this.StartOver(keep: true);
             }
         });
     }

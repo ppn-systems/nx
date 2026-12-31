@@ -1523,9 +1523,11 @@ public sealed class CustomerSectionHeadlessTests
         });
 
     [Theory]
-    [InlineData(360, true)]
-    [InlineData(1320, false)]
-    public Task TheRecord_ShowsWhoItIsAtOnce_AndNothingMovesWhenTheCareArrives(int width, bool touch)
+    [InlineData(360, true, 100)]
+    [InlineData(1320, false, 100)]
+    [InlineData(360, true, 450)]
+    [InlineData(1320, false, 450)]
+    public Task TheRecord_ShowsWhoItIsAtOnce_AndNothingMovesWhenTheCareArrives(int width, bool touch, int answeredAfter)
         => this.ShowAsync(width, async (vm, window, view) =>
         {
             if (touch)
@@ -1535,34 +1537,63 @@ public sealed class CustomerSectionHeadlessTests
             }
 
             this.WithDeals();
-            this._care.Tasks.Add(this._care.Customers[1].Task!);
+            this._care.Tasks.Add(this._care.Customers[0].Task! with { ContactId = s_minh });
             Dispatcher.UIThread.RunJobs();
             TaskCompletionSource hold = new();
             this._care.HoldLoad = hold;
-            this.OpenRecordOfHoa(window, view);
+            // Minh has a conversation, so the parts above and below the care card are there too; the card has not been
+            // read for Minh before.
+            Tap(window, Items(view).Single(static i => ((CustomerRowViewModel)i.DataContext!).Name == "Minh"));
             CustomerRecordView record = view.GetVisualDescendants().OfType<CustomerRecordView>().Single();
+            Control panels = Find<Control>(record, "CustomerRecordPanels");
+            await UntilShown(() => vm.Customers.Record.IsReady && panels.IsEffectivelyVisible).ConfigureAwait(true);
 
             Assert.True(vm.CustomerCare.IsHoldingLayout);
-            Assert.Equal("Hoa", Find<TextBlock>(record, "CustomerRecordName").Text);
+            Assert.True(vm.Customers.Record.IsReady);
+            Assert.True(panels.IsEffectivelyVisible);
+            Assert.Equal(0, panels.Opacity);
+            Assert.Equal("Minh", Find<TextBlock>(record, "CustomerRecordName").Text);
             Assert.True(Find<Control>(record, "CustomerRecordPicture").IsEffectivelyVisible);
             Assert.False(string.IsNullOrEmpty(Find<TextBlock>(record, "CustomerRecordRowStep").Text));
-            Assert.Equal(0, Find<Control>(record, "CustomerRecordPanels").Opacity);
 
-            this._time.Advance(LoadingPlaceholder.ShowDelay);
-            Dispatcher.UIThread.RunJobs();
-            string[] parts = ["CustomerRecordHeader", "CustomerRecordPicture", "CustomerRecordName", "CustomerRecordIdentity", "CustomerRecordPanels"];
-            double[] before = [.. parts.Select(n => Top(Find<Control>(record, n), window))];
-            Assert.True(Find<Control>(record, "CareSkeleton").IsEffectivelyVisible);
-            ViewPictures.Save(window, $"crm-record-loading-{width}");
+            string[] parts =
+            [
+                "CustomerRecordHeader", "CustomerRecordPicture", "CustomerRecordName", "CustomerRecordIdentity",
+                "CustomerRecordCare", "CustomerRecordPanels",
+            ];
+            double[] Measure()
+            {
+                Dispatcher.UIThread.RunJobs();
+                return
+                [
+                    .. parts.Select(n => Top(Find<Control>(record, n), window)),
+                    Find<Control>(record, "CustomerRecordCare").Bounds.Height,
+                ];
+            }
+
+            double[] first = Measure();
+            this._time.Advance(TimeSpan.FromMilliseconds(100));
+            Assert.Equal(first, Measure());
+            if (answeredAfter > 200)
+            {
+                this._time.Advance(TimeSpan.FromMilliseconds(110));
+                Assert.Equal(first, Measure());
+                Assert.Equal(1, Find<Control>(record, "CareSkeleton").Opacity);
+                ViewPictures.Save(window, $"crm-record-loading-{width}");
+            }
+            else
+            {
+                Assert.Equal(0, Find<Control>(record, "CareSkeleton").Opacity);
+            }
 
             hold.SetResult();
             await Task.Yield();
             this._time.Advance(LoadingPlaceholder.MinimumShown);
-            Dispatcher.UIThread.RunJobs();
+            double[] after = Measure();
 
             Assert.False(vm.CustomerCare.IsHoldingLayout);
-            Assert.Equal(1, Find<Control>(record, "CustomerRecordPanels").Opacity);
-            Assert.Equal(before, parts.Select(n => Top(Find<Control>(record, n), window)));
+            Assert.Equal(1, panels.Opacity);
+            Assert.Equal(first, after);
         });
 
     [Theory]
