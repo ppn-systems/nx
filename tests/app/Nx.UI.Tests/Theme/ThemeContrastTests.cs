@@ -18,8 +18,8 @@ public sealed class ThemeContrastTests
 
     private static readonly (string Foreground, string Backgrounds)[] s_text =
     [
-        ("TextPrimary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg ReactionBg ReactionMineBg"),
-        ("TextSecondary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg"),
+        ("TextPrimary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg ReactionBg ReactionMineBg PollFill PollFillQuiet"),
+        ("TextSecondary", Surfaces + " BubbleOther BubbleMine QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg PollFill PollFillQuiet"),
         ("TextMuted", Surfaces + " BubbleOther QuoteBgOther MentionRowBg PinnedBannerBg InternalNoteBackground"),
         ("RailForeground", "RailBg RailItemBg"),
         ("RailMuted", "RailBg"),
@@ -53,6 +53,9 @@ public sealed class ThemeContrastTests
         ("ReactionMineBorder", "Surface ReactionMineBg"),
         ("UnreadBadge", "SidebarBg SurfaceSelected RailBg"),
         ("Online", "SidebarBg"),
+        // The marks of a poll option, on the share drawn behind it.
+        ("TextMuted", "SidebarBg PollFill PollFillQuiet"),
+        ("Accent", "PollFill PollFillQuiet"),
         ("Link", "BubbleMine"),
         ("Danger", "BubbleMine"),
         ("Warning", "BubbleOther"),

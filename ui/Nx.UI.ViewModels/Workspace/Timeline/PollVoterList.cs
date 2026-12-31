@@ -24,11 +24,27 @@ public sealed partial class PollVoterList : ObservableObject
     private long _version;
     private bool _stale;
     private bool _reading;
+    private bool _paused;
 
     /// <summary>The names loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVoters))]
     public partial string VotersText { get; set; } = string.Empty;
+
+    /// <summary>The members loaded.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PollVoterItem> Items { get; set; } = [];
+
+    /// <summary>Whether names are on their way.</summary>
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>Whether the last read failed.</summary>
+    [ObservableProperty]
+    public partial bool HasFailed { get; set; }
+
+    /// <summary>Whether a read ended with the names shown, none included.</summary>
+    public bool IsLoaded { get; private set; }
 
     /// <summary>Whether more names follow.</summary>
     [ObservableProperty]
@@ -47,14 +63,36 @@ public sealed partial class PollVoterList : ObservableObject
         }
 
         _version = version;
-        if (_wanted > 0)
+        if (_paused)
+        {
+            _stale = true;
+        }
+        else if (_wanted > 0)
         {
             _ = this.ReadAsync();
         }
     }
 
+    // Shown again: read only when the poll changed or the last read failed, so that opening costs one read.
+    internal Task OpenAsync()
+    {
+        _paused = false;
+        if (_wanted == 0)
+        {
+            return this.ShowAsync();
+        }
+
+        return _stale || this.HasFailed ? this.ReadAsync() : Task.CompletedTask;
+    }
+
+    // Nobody looks at the names: a change of the poll is read when they are shown again.
+    internal void Pause() => _paused = true;
+
+    internal Task RetryAsync() => this.ReadAsync();
+
     internal Task ShowAsync()
     {
+        _paused = false;
         _wanted = 1;
         return this.ReadAsync();
     }
@@ -75,6 +113,8 @@ public sealed partial class PollVoterList : ObservableObject
         }
 
         _reading = true;
+        this.IsLoading = true;
+        this.HasFailed = false;
         try
         {
             while (_stale && _read is { } read)
@@ -95,17 +135,27 @@ public sealed partial class PollVoterList : ObservableObject
                     hasMore = page.HasMore && page.Voters.Count > 0;
                 }
 
+                this.HasFailed = failed && !_stale;
                 if (!failed && !_stale)
                 {
+                    this.IsLoaded = true;
+                    this.Items = names;
                     _voters = names;
                     this.VotersText = string.Join(", ", names.Select(static v => v.DisplayName));
                     this.HasMoreVoters = hasMore;
                 }
             }
+
+            // Nobody can be asked now, offline or overseeing.
+            if (_read is null && !this.IsLoaded)
+            {
+                this.HasFailed = true;
+            }
         }
         finally
         {
             _reading = false;
+            this.IsLoading = false;
         }
     }
 }

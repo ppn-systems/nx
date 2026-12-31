@@ -99,7 +99,8 @@ public sealed class PollCardTests
             Assert.Contains("Phở", texts);
             Assert.Contains("Cơm", texts);
             Assert.Contains(string.Format(vm.L.ActiveCulture, vm.L.Get("PollVoterCountFormat"), 1), texts);
-            Assert.Contains(string.Format(vm.L.ActiveCulture, vm.L.Get("PollOptionResultFormat"), 1, "100"), texts);
+            Assert.Contains(string.Format(vm.L.ActiveCulture, vm.L.Get("PollOptionCountFormat"), 1), texts);
+            Assert.Contains(string.Format(vm.L.ActiveCulture, vm.L.Get("PollPercentFormat"), "100"), texts);
 
             Button second = card.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("poll-option")).ElementAt(1);
             Point at = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height / 2), host.Window)!.Value;
@@ -235,7 +236,14 @@ public sealed class PollCardTests
             Assert.Equal(offered, Card(vm).CanClose);
             if (offered)
             {
-                await Card(vm).CloseCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Card(vm).CloseCommand.Execute(null);
+
+                // It asks first: nothing is sent before the answer.
+                Assert.True(vm.Room.RoomActions.Confirmation.IsOpen);
+                _ = await session.DidNotReceiveWithAnyArgs().ClosePollAsync(default, default, default).ConfigureAwait(true);
+
+                await vm.Room.RoomActions.Confirmation.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.Room.RoomActions.Confirmation.IsOpen);
                 _ = await session.Received(1).ClosePollAsync(PhoneRoom.Room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             }
         }
