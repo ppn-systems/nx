@@ -45,8 +45,8 @@ public sealed class SkeletonRows : Control
     private const double AvatarTouch = 48;
 
     // The height of a message of one line.
-    private const double MessagePitch = 62;
-    private const double MessagePitchTouch = 64;
+    private const double MessagePitch = 46;
+    private const double MessagePitchTouch = 48;
 
     private static readonly double[] s_titles = [0.45, 0.6, 0.35, 0.5];
     private static readonly double[] s_previews = [0.75, 0.55, 0.85, 0.65];
@@ -131,12 +131,12 @@ public sealed class SkeletonRows : Control
     private void DrawBubbles(DrawingContext context, IBrush fill)
     {
         double pitch = this.Pitch;
-        double height = pitch - 12;
+        double height = pitch - 8;
         for (int i = 0; this.Bounds.Height - (i * pitch) > 0; i++)
         {
             double width = this.Bounds.Width * s_bubbles[i % s_bubbles.Length];
             double x = s_own[i % s_own.Length] ? this.Bounds.Width - width : 0;
-            double y = this.Bounds.Height - ((i + 1) * pitch) + 6;
+            double y = this.Bounds.Height - ((i + 1) * pitch) + 4;
             context.DrawRectangle(fill, null, new Rect(x, y, width, height), 14, 14);
         }
     }

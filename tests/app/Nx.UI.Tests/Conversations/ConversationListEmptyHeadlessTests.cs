@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -53,12 +54,14 @@ public sealed class ConversationListEmptyHeadlessTests
         {
             TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> answer = server.Holds();
             Task loading = vm.InitializeAsync();
+            server.Time.Advance(LoadingPlaceholder.ShowDelay);
 
             AssertShows(view, "EmptyListLoading");
             Assert.Equal("Đang tải…", Part<TextBlock>(view, "EmptyListLoading").Text);
 
             answer.SetResult([EmptyListSession.Chat()]);
             await loading.ConfigureAwait(true);
+            server.Time.Advance(LoadingPlaceholder.MinimumShown);
             AssertShows(view);
         });
 
@@ -195,7 +198,7 @@ public sealed class ConversationListEmptyHeadlessTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                WorkspaceViewModel vm = server.Create(new LocalizationService { Locale = AppLocale.Vietnamese });
+                WorkspaceViewModel vm = server.Create(new LocalizationService { Locale = AppLocale.Vietnamese }, server.Time);
                 await using (vm.ConfigureAwait(true))
                 {
                     vm.SetCompactLayout(compact);

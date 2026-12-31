@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -57,6 +58,9 @@ internal sealed class EmptyListSession
 
     public IWorkspaceSession Session { get; }
 
+    /// <summary>A clock that a test moves, for one that gives it to the workspace.</summary>
+    public FakeTimeProvider Time { get; } = new();
+
     public ISessionConnectionWorkspaceSession Connection => (ISessionConnectionWorkspaceSession)this.Session;
 
     public WorkspaceConnectionState State { get; private set; }
@@ -91,8 +95,8 @@ internal sealed class EmptyListSession
         this.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Create(nodes));
     }
 
-    public WorkspaceViewModel Create(LocalizationService? localization = null)
-        => new(this.Session, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService());
+    public WorkspaceViewModel Create(LocalizationService? localization = null, TimeProvider? time = null)
+        => new(this.Session, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time);
 
     public static ConversationRoomItem Chat(string title = "kênh một", int id = 1)
         => new()
