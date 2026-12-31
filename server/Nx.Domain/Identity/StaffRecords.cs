@@ -251,7 +251,8 @@ public sealed record PeopleRow(
     string Department,
     DateOnly? LeavingDate,
     DateOnly? ContractExpiry,
-    StaffMissingFields Missing)
+    StaffMissingFields Missing,
+    Guid AccountAvatarObjectId = default)
 {
     /// <summary>The ids only, never a value.</summary>
     public override string ToString() => $"{nameof(PeopleRow)} {this.RecordId} {this.AccountMemberId}";

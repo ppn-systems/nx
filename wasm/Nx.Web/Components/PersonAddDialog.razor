@@ -58,6 +58,7 @@
                             {
                                 bool left = StaffMarks.HasLeft(row.LeavingDate, StaffDates.Today(Time));
                                 <li @key="(row.RecordId, row.AccountMemberId)">
+                                    <PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" />
                                     <a href="@StaffAddresses.Person(row.RecordId, row.AccountMemberId)">@row.Name</a> @row.EmployeeCode @row.Position
                                     @if (left)
                                     {
@@ -79,6 +80,7 @@
                             <span class="field__help">@L[Session.Can(AdminPermissions.MemberRead) ? "People_LimitedLocked" : "People_LimitedEmail"]</span>
                         }
                     </div>
+                    <PortraitWatch For="pa-matches" />
                 }
                 @if (Flow.ErrorKey is not null)
                 {

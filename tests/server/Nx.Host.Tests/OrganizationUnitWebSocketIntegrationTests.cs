@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -403,6 +404,13 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, (await foreign.DeviceSessions.SignInWithPasswordAsync("other-organization", "owner@other.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop").ConfigureAwait(true)).Status);
             Assert.Equal((OpStatus.NotFound, 0, 0), await foreign.Units.ChangeOrganizationUnitMembersAsync(unitId, [], [bobId]).ConfigureAwait(true));
             Assert.Equal(OpStatus.NotFound, await foreign.Members.UpdateMemberByAdminAsync(carolId, "Taken", string.Empty).ConfigureAwait(true));
+
+            // A default member reads picture ids; members without a picture, unknown ones and another organization's are absent.
+            (OpStatus read, IReadOnlyDictionary<Guid, Guid> pictures) = await plain.Members.GetMemberPicturesAsync([bobId, carolId]).ConfigureAwait(true);
+            Assert.Equal((OpStatus.Ok, 0), (read, pictures.Count));
+            Assert.Equal(OpStatus.Invalid, (await plain.Members.GetMemberPicturesAsync([]).ConfigureAwait(true)).Status);
+            _ = await Assert.ThrowsAnyAsync<Exception>(async () =>
+                await plain.Members.GetMemberPicturesAsync([.. Enumerable.Range(0, 101).Select(static _ => Guid.CreateVersion7())]).ConfigureAwait(true)).ConfigureAwait(true);
 
             (_, Guid[] left) = await owner.Units.ListOrganizationUnitMembersAsync(unitId).ConfigureAwait(true);
             Assert.Equal([bobId], left);

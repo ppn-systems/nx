@@ -610,6 +610,7 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                 Guid recordId = await r.IsDBNullAsync(0, ct).ConfigureAwait(false) ? Guid.Empty : r.GetGuid(0);
                 Guid accountId = await r.IsDBNullAsync(1, ct).ConfigureAwait(false) ? Guid.Empty : r.GetGuid(1);
                 StaffMissingFields missing = await r.IsDBNullAsync(12, ct).ConfigureAwait(false) ? s_everyField : (StaffMissingFields)r.GetInt32(12);
+                Guid picture = await r.IsDBNullAsync(13, ct).ConfigureAwait(false) ? Guid.Empty : r.GetGuid(13);
                 rows.Add(new PeopleRow(
                     recordId,
                     accountId,
@@ -623,7 +624,8 @@ public sealed class PostgresStaffRecordStore : IStaffRecordStore
                     r.GetString(9),
                     OptionalDate(r, 10),
                     OptionalDate(r, 11),
-                    missing));
+                    missing,
+                    picture));
             }
         }
 

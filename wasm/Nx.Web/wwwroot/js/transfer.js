@@ -219,6 +219,15 @@
             });
         },
 
+        // The bytes of a picture as chunks, or 'foreign', 'too-large', 'failed' or 'stopped'. What type it says it is
+        // is not believed: the caller reads its first bytes.
+        picture: function (url, origin) {
+            if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
+            return transfer('picture', function (job) {
+                read(job, url, MAX_BYTES, null, function (ignored, chunks) { job.end(chunks); });
+            });
+        },
+
         // Puts the picture into the image element itself. 'ok', 'foreign', 'too-large', 'wrong-type', 'failed' or 'stopped'.
         show: function (url, origin, elementId, maxBytes) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
@@ -259,7 +268,7 @@
             saved.slice().forEach(release);
         },
 
-        // Ends the transfers of one group ('upload', 'image', 'show', 'save'), or all of them.
+        // Ends the transfers of one group ('upload', 'image', 'show', 'save', 'picture'), or all of them.
         stop: function (group) {
             running.slice().forEach(function (job) {
                 if (!group || job.group === group) { job.end('stopped'); }

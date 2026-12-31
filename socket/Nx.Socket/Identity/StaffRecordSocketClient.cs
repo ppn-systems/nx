@@ -184,7 +184,8 @@ internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
                 p.LeavingDate,
                 p.ContractExpiry,
                 p.Missing,
-                accounts.GetValueOrDefault(p.AccountMemberId))),
+                accounts.GetValueOrDefault(p.AccountMemberId),
+                p.AccountAvatarObjectId)),
         ];
         return (reply.Status, new PeoplePage(
             reply.Protection,

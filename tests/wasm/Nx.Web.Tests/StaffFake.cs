@@ -62,6 +62,9 @@ internal sealed partial class StaffFake
     /// <summary>Gets the accounts; one without a record is in the list too.</summary>
     public List<AdminMemberSnapshot> Accounts { get; } = [];
 
+    /// <summary>Gets the picture an account set, by account.</summary>
+    public Dictionary<Guid, Guid> Pictures { get; } = [];
+
     /// <summary>Gets or sets a value indicating whether the caller has the administrative list right.</summary>
     public bool Administers { get; set; } = true;
 
@@ -113,7 +116,8 @@ internal sealed partial class StaffFake
         AdminMemberSnapshot? account = this.Accounts.FirstOrDefault(a => a.MemberId == accountId);
         return new PersonRow(
             recordId, accountId, name, account?.DisplayName ?? string.Empty, account?.Email ?? string.Empty, email,
-            work.EmployeeCode, work.Position, work.Department, leaving, 0, default, this.Administers ? account : null);
+            work.EmployeeCode, work.Position, work.Department, leaving, 0, default, this.Administers ? account : null,
+            this.Pictures.GetValueOrDefault(accountId));
     }
 
     private (OpStatus, Guid) Ensure(Guid account, Guid id)

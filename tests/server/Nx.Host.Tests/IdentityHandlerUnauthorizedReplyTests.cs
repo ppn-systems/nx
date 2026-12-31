@@ -256,6 +256,20 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     }
 
     [Fact]
+    public async Task HandleGetMemberPictures_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
+    {
+        IMemberAccountService svc = Substitute.For<IMemberAccountService>();
+        MemberAccountHandlers handlers = NewMemberAccountHandlers(svc);
+
+        (OpStatus status, int pictures) = await RunAsync<GetMemberPictures, GetMemberPicturesReply, (OpStatus, int)>(
+            static p => p.MemberIds = [Guid.CreateVersion7()], handlers.HandleGetMemberPicturesAsync,
+            x => (x.Status, x.Pictures.Length));
+
+        Assert.Equal((OpStatus.Unauthorized, 0), (status, pictures));
+        AssertNoServiceCalls(svc);
+    }
+
+    [Fact]
     public async Task HandleUpdateOwnProfile_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();

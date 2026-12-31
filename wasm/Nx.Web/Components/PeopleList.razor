@@ -82,6 +82,7 @@
                 {
                     <th><span class="visually-hidden">@L["Bulk_Column"]</span></th>
                 }
+                <th class="cell-portrait"></th>
                 <th>@L["Staff_Name"]</th>
                 <th>@L["People_Work"]</th>
                 <th>@L["Members_Email"]</th>
@@ -121,6 +122,7 @@
                             }
                         </td>
                     }
+                    <td class="cell-portrait"><PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" /></td>
                     <td class="person-name cell-name"><a href="@StaffAddresses.Person(row.RecordId, row.AccountMemberId, query: People.Filter.ToQueryString())">@row.Name</a></td>
                     <td class="person-work" data-label="@L["People_Work"]">@string.Join(" · ", new[] { row.EmployeeCode, row.Position, row.Department }.Where(static v => v.Length > 0))</td>
                     <td class="person-mail cell-mail" data-label="@L["Members_Email"]">@email</td>
@@ -190,6 +192,7 @@
     <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="() => People.LoadAsync()"
                IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]" />
 </div>
+<PortraitWatch For="people-table" />
 
 @if (People.Rows.Count > 0 && People.ErrorKey is not null)
 {

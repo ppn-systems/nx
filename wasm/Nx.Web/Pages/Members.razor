@@ -5,6 +5,7 @@
 @inject IJSRuntime Js
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@inject PortraitLoader Portraits
 @using Nx.Contracts.Identity.Members
 @using Nx.Web.ViewModels.Text
 @using Microsoft.AspNetCore.Components.Routing
@@ -87,6 +88,7 @@ else
                 {
                     <th><span class="visually-hidden">@L["Bulk_Column"]</span></th>
                 }
+                <th class="cell-portrait"></th>
                 <th>@L["Members_Name"]</th>
                 <th>@L["Members_Email"]</th>
                 @if (_screen.IsAdminList)
@@ -117,6 +119,7 @@ else
                             }
                         </td>
                     }
+                    <td class="cell-portrait"><PersonPortrait Member="@(member.IsErased ? Guid.Empty : member.MemberId)" Name="@(member.IsErased ? string.Empty : member.DisplayName)" /></td>
                     <td class="member-name cell-name"><a href="@("members/" + member.MemberId)">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</a></td>
                     <td class="cell-mail" data-label="@L["Members_Email"]">@member.Email</td>
                     @if (_screen.IsAdminList)
@@ -139,6 +142,7 @@ else
     <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
                IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
 </div>
+<PortraitWatch For="members-table" />
 
 @* Nobody matching is said by the empty table above, in its own words. *@
 @if (!_screen.IsAdminList && _screen.Search.IsOpen && !_screen.Search.HasNoMatches)
@@ -176,6 +180,7 @@ else
 
     protected override async Task ReloadAsync()
     {
+        Portraits.Refresh();
         if (ReadsStaff)
         {
             await _people.LoadAsync();
@@ -188,7 +193,11 @@ else
         }
     }
 
-    private Task ReloadPeopleAsync() => ReadsStaff ? _people.LoadAsync() : Task.CompletedTask;
+    private Task ReloadPeopleAsync()
+    {
+        Portraits.Refresh();
+        return ReadsStaff ? _people.LoadAsync() : Task.CompletedTask;
+    }
 
     // A reload would replace the rows under an open run or result.
     protected override bool CanReload => !_screen.Bulk.IsOpen && !_screen.Import.IsOpen;
@@ -210,6 +219,7 @@ else
         ShowOnlyPeopleRows();
         Nav.LocationChanged += OnLocationChanged;
         Session.Changed += OnAccessChanged;
+        Portraits.Refresh();
         if (NeedsAccounts)
         {
             await _screen.LoadAsync();

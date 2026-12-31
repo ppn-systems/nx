@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
@@ -243,6 +244,46 @@ public sealed class MemberAccountHandlers
                 reply.Profile = MemberProfileWire.Create();
             });
     }
+
+    /// <summary>Opcode <c>0x101E</c>. Gets the picture ids of members of the caller's organization.</summary>
+    [PacketOpcode(IdentityOpCode.GetMemberPictures)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleGetMemberPicturesAsync(IPacketContext<GetMemberPictures> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        MemberId[] ids = ToMemberIds(context.Packet.MemberIds);
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetMemberPictures, GetMemberPicturesReply, (IMemberAccountService Members, MemberId[] Ids), (OpStatus Status, MemberPictureWire[] Pictures)>(
+            context,
+            this._registry,
+            (this._members, ids),
+            static async (rc, state, ct) =>
+            {
+                MemberPicturesOutcome outcome = await state.Members
+                    .GetMemberPicturesAsync(rc, state.Ids, ct)
+                    .ConfigureAwait(false);
+                return (outcome.Status, ToPictureWires(outcome));
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.Pictures = res.Pictures;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Pictures = [];
+            });
+    }
+
+    private static MemberId[] ToMemberIds(Guid[] ids) => [.. ids.Select(static id => new MemberId(id))];
+
+    private static MemberPictureWire[] ToPictureWires(MemberPicturesOutcome outcome)
+        => [.. outcome.Pictures.Select(static p => new MemberPictureWire { MemberId = p.Key.Value, AvatarObjectId = p.Value.Value })];
 
     /// <summary>Opcode <c>0x101C</c>. Updates the caller's own profile information and S3 avatar/cover references.</summary>
     [PacketOpcode(IdentityOpCode.UpdateOwnProfile)]

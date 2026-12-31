@@ -1,0 +1,28 @@
+@using Nx.Web.ViewModels.Text
+
+@* A circle: the initials, and over them the picture once portraits.js draws it. It says nothing the name beside it does not. *@
+
+<span @key="Member" class="@("avatar portrait" + (Large ? " portrait--lg" : string.Empty))" aria-hidden="true" data-portrait="@(Head ? "head" : "row")"
+      data-member="@(Member == Guid.Empty ? null : Member.ToString())" data-picture="@Known"><span>@(Name.Trim().Length == 0 ? "?" : PersonInitials.Of(Name))</span><canvas hidden></canvas></span>
+
+@code {
+    /// <summary>The account; empty for a person without one, and for an erased account.</summary>
+    [Parameter, EditorRequired] public Guid Member { get; set; }
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The picture as the row says it, empty for none; null when the row does not say.</summary>
+    [Parameter] public Guid? Picture { get; set; }
+
+    /// <summary>Whether it is the head of a page, which is always in view.</summary>
+    [Parameter] public bool Head { get; set; }
+
+    [Parameter] public bool Large { get; set; }
+
+    private string? Known => Picture switch
+    {
+        null => null,
+        { } none when none == Guid.Empty => string.Empty,
+        { } picture => picture.ToString(),
+    };
+}

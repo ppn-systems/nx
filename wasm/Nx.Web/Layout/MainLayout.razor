@@ -6,6 +6,7 @@
 @inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels
+@using Nx.Web.ViewModels.Text
 
 @switch (Session.State)
 {
@@ -99,7 +100,7 @@
                 }
                 <div class="account">
                     <button id="account-menu" type="button" class="account__trigger" popovertarget="account-popover" title="@L["Account_Menu"]">
-                        <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(Session.DisplayName)</span>
+                        <span class="avatar" aria-hidden="true">@PersonInitials.Of(Session.DisplayName)</span>
                         <span id="signed-in-name" class="account__name">@Session.DisplayName</span>
                     </button>
                     <div id="account-popover" class="menu" popover>

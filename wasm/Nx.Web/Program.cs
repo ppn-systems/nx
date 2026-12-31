@@ -82,6 +82,21 @@ internal static class Program
             return new ChannelAccountsScreen(() => session.ChannelAccounts, session.Can, sp.GetRequiredService<TimeProvider>());
         });
         _ = builder.Services.AddSingleton<CrmViewState>();
+        _ = builder.Services.AddSingleton<IPortraitScript>(static sp => new BrowserPortraits(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<StorageOptions>()));
+        _ = builder.Services.AddSingleton(static sp =>
+        {
+            AdminSession session = sp.GetRequiredService<AdminSession>();
+            ServerSelection selection = sp.GetRequiredService<ServerSelection>();
+            PortraitLoader portraits = new(
+                sp.GetRequiredService<IPortraitScript>(),
+                () => session.Members,
+                () => session.Storage,
+                sp.GetRequiredService<StorageOptions>(),
+                sp.GetRequiredService<TimeProvider>(),
+                () => new PortraitContext(session.State == AdminState.SignedIn, session.IsOffline, session.MemberId, selection.HostKey));
+            session.Changed += portraits.Follow;
+            return portraits;
+        });
         _ = builder.Services.AddSingleton(static sp => new UpdateBridge(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<AdminSession>()));
         _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
         _ = builder.Services.AddScoped(static sp => new FileSaver(sp.GetRequiredService<IJSRuntime>()));

@@ -148,6 +148,8 @@ public abstract class CrmHarness : IAsyncLifetime
 
     internal StorageOptions Storage { get; set; } = new();
 
+    internal FakePortraitScript Portraits { get; } = new();
+
     private ISocketSession NewSession(string[] permissions)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -171,6 +173,7 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton<CrmViewState>();
         _ = services.AddSingleton(this.Transfer);
         _ = services.AddSingleton(this.Storage);
+        _ = services.AddPortraits(this.Portraits);
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);

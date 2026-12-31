@@ -130,6 +130,29 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<IReadOnlyDictionary<MemberId, StorageObjectId>> GetMemberPicturesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        lock (_gate)
+        {
+            Dictionary<MemberId, StorageObjectId> pictures = [];
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                if (!_erased.Contains((organizationId, memberIds[i]))
+                    && _members.TryGetValue((organizationId, memberIds[i]), out MemberRecord? member)
+                    && member.AvatarObjectId is { } picture)
+                {
+                    pictures[memberIds[i]] = picture;
+                }
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<MemberId, StorageObjectId>>(pictures);
+        }
+    }
+
     public Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(
         OrganizationId organizationId,
         IReadOnlyList<MemberId> memberIds,
