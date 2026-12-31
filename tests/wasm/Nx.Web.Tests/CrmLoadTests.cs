@@ -89,21 +89,42 @@ public sealed class CrmLoadTests : CustomerBookHarness
     }
 
     [Fact]
-    public async Task TheTasks_DoNotSayNoneWhileFurtherPagesWait()
+    public async Task TheTasks_ShowTheFirstPage_OrASkeleton_WhileFurtherPagesWait()
     {
         await this.SignInAsync(Handler, "tasks").ConfigureAwait(true);
 
-        // The first page holds nobody whose task is the member's.
+        this.PageTwice(first: [this.Data.An], second: [this.Data.Chi]);
+        await this.WhileTheSecondPageWaitsAsync(nodes => Assert.Contains(nodes, n => n.Text.Contains(this.Data.An.DisplayName, StringComparison.Ordinal)))
+            .ConfigureAwait(true);
+
+        // A first page that holds no task of the member's must not read as "none", nor leave the page blank.
         this.PageTwice(first: [this.Data.Binh], second: [this.Data.An]);
-        DomRenderer page = new(this.Provider, this.Js);
-        await using (page.ConfigureAwait(true))
+        await this.WhileTheSecondPageWaitsAsync(static nodes =>
         {
-            Task shown = page.ShowAsync<Tasks>();
-            await this.AskedAsync("second").ConfigureAwait(true);
-            Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Text.Contains("Crm_NoTasks", StringComparison.Ordinal));
-            this.Answer();
-            await shown.ConfigureAwait(true);
-        }
+            Assert.Contains(nodes, static n => n.HasClass("state--loading"));
+            Assert.DoesNotContain(nodes, static n => n.Text.Contains("Crm_NoTasks", StringComparison.Ordinal));
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AFurtherPageOfAnOlderFilter_NeverLands()
+    {
+        await this.SignInAsync(Handler).ConfigureAwait(true);
+        _ = this.Data.Customers.ListCustomersAsync(default!, default, default).ReturnsForAnyArgs(call =>
+            call.ArgAt<CustomerListQuery>(0).Mine ? Task.FromResult(new CustomerListOutcome(OpStatus.Ok, [this.Data.Chi], null))
+            : call.ArgAt<CustomerPageKey?>(1) is null ? Task.FromResult(new CustomerListOutcome(
+                OpStatus.Ok, [this.Data.An], new CustomerPageKey(this.Data.An.ContactId, true, 1)))
+            : this.Hold("second", new CustomerListOutcome(OpStatus.Ok, [this.Data.Binh], null)));
+        using CustomerListScreen screen = this.Screen();
+
+        Task older = screen.LoadAsync(new CrmQuery(), CrmSurface.Board);
+        await this.AskedAsync("second").ConfigureAwait(true);
+        Assert.Equal([this.Data.An], screen.Customers);
+        await screen.LoadAsync(new CrmQuery(Mine: true), CrmSurface.Board).ConfigureAwait(true);
+        this.Answer();
+        await older.ConfigureAwait(true);
+
+        Assert.Equal([this.Data.Chi], screen.Customers);
     }
 
     [Fact]
@@ -133,6 +154,19 @@ public sealed class CrmLoadTests : CustomerBookHarness
 
         Assert.Equal([this.Data.Chi], screen.Customers);
         Assert.False(screen.HasMore);
+    }
+
+    private async Task WhileTheSecondPageWaitsAsync(Action<IReadOnlyList<DomNode>> assert)
+    {
+        DomRenderer page = new(this.Provider, this.Js);
+        await using (page.ConfigureAwait(true))
+        {
+            Task shown = page.ShowAsync<Tasks>();
+            await this.AskedAsync("second").ConfigureAwait(true);
+            assert(await page.NodesAsync().ConfigureAwait(true));
+            this.Answer();
+            await shown.ConfigureAwait(true);
+        }
     }
 
     private CustomerListScreen Screen()
