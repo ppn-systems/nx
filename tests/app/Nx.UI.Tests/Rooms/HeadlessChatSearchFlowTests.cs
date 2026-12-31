@@ -25,10 +25,10 @@ public sealed class HeadlessChatSearchFlowTests
     [Fact]
     public async Task SearchPane_TypeUnaccentedQuery_ShowsAccentedHit_AndClickJumpsAndHighlights()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
             Guid roomId = vm.Room.ActiveRoomId;
-            _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
+            _ = fake.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             _ = time;
             HeadlessViews.Pump();
 
@@ -60,9 +60,9 @@ public sealed class HeadlessChatSearchFlowTests
     [Fact]
     public async Task SearchPane_NoResults_ShowsLocalizedEmptyState()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
-            _ = showcase;
+            _ = fake;
             _ = time;
             vm.MessageTimeline.InChatSearch.Query = "khongcotukhoanay";
             await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -82,11 +82,11 @@ public sealed class HeadlessChatSearchFlowTests
     private static Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeWorkspaceSession, FakeTimeProvider, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-        return HeadlessViews.InShowcaseAsync(time, async (vm, showcase) =>
+        return HeadlessViews.InWorkspaceAsync(time, async (vm, fake) =>
         {
             if (vm.Room.ActiveRoomId == Guid.Empty)
             {
-                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                 await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
             }
 
@@ -94,7 +94,7 @@ public sealed class HeadlessChatSearchFlowTests
             ConversationDetailsView view = new() { DataContext = vm };
             using (HeadlessViews.Show(view, 420, 800))
             {
-                await body(vm, view, showcase, time).ConfigureAwait(true);
+                await body(vm, view, fake, time).ConfigureAwait(true);
             }
         });
     }

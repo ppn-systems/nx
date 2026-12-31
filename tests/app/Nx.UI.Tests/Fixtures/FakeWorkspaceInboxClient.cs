@@ -13,14 +13,14 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>The filtered inbox of the offline Showcase, answered from its own conversations.</summary>
+/// <summary>The filtered inbox of the fake workspace, answered from its own conversations.</summary>
 internal sealed class FakeWorkspaceInboxClient(
     IReadOnlyDictionary<Guid, ConversationRoomItem> rooms,
     IReadOnlyDictionary<Guid, List<ChatMessageItem>> messages,
     IReadOnlyList<ConversationLabelItem> labels) : IInboxClient
 {
     /// <inheritdoc />
-    // The Showcase session holds every conversation, so its own events say what changed.
+    // The fake session holds every conversation, so its own events say what changed.
     public event Action<ConversationRoomItem>? RowChanged
     {
         add { }

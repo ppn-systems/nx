@@ -22,7 +22,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Settings;
 
-/// <summary>The signed-in devices card in the real app view, over the Showcase account.</summary>
+/// <summary>The signed-in devices card in the real app view, over the fake account.</summary>
 [Collection("Headless")]
 public sealed class DeviceSessionsViewHeadlessTests
 {

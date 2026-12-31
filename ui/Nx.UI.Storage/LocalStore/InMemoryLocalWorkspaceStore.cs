@@ -14,7 +14,7 @@ namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// Dictionary-backed <see cref="ILocalWorkspaceStore"/> with the same semantics as the SQLite store,
-/// for the showcase session and ViewModel tests.
+/// for the fake session and ViewModel tests.
 /// </summary>
 public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 {

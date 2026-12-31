@@ -25,7 +25,7 @@ namespace Nx.UI.Tests.Omnichannel;
 
 /// <summary>The filtered customer inbox over the fake workspace, and its pictures for a pull request.</summary>
 [Collection("Headless")]
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the showcase session.")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the fake session.")]
 public sealed class InboxFilterPictureTests
 {
     [Theory]

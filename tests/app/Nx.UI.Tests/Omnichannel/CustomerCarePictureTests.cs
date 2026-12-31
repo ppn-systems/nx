@@ -25,9 +25,9 @@ using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
 
-/// <summary>The card and the list marks of the showcase customers, in every state, and their pictures for a pull request.</summary>
+/// <summary>The card and the list marks of the fake customers, in every state, and their pictures for a pull request.</summary>
 [Collection("Headless")]
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the showcase session.")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the fake session.")]
 public sealed class CustomerCarePictureTests
 {
     private static readonly Guid s_withDeal = Guid.Parse("01930000-0000-7000-8000-000000002001");

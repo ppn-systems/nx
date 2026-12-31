@@ -251,10 +251,10 @@ public sealed class UndecodableImageTests
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
             FakeFilePickerService picker = new();
-            FakeWorkspaceSession showcase = new(time);
-            await using (showcase.ConfigureAwait(true))
+            FakeWorkspaceSession fake = new(time);
+            await using (fake.ConfigureAwait(true))
             {
-                WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, time);
+                WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, time);
                 await using (vm.ConfigureAwait(true))
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);

@@ -46,14 +46,14 @@ public sealed class HeadlessTypingLabelViewTests
                         Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
                         window.Show();
 
-                        session.ShowcasePresence.RaiseTyping(room, peer, true);
+                        session.FakePresence.RaiseTyping(room, peer, true);
                         Dispatcher.UIThread.RunJobs();
                         TextBlock label = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Name == "TypingIndicatorLabel");
                         bool visible = label.IsVisible && !string.IsNullOrEmpty(label.Text);
                         string? value = label.Text;
                         string expectedText = vm.Room.Presence.TypingLabel;
 
-                        session.ShowcasePresence.RaiseTyping(room, peer, false);
+                        session.FakePresence.RaiseTyping(room, peer, false);
                         Dispatcher.UIThread.RunJobs();
                         return (visible, value, expectedText, !label.IsVisible);
                     }

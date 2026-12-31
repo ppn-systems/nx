@@ -38,7 +38,7 @@ public sealed partial class FakeWorkspaceSession
         CancellationToken ct = default)
         => throw new NotSupportedException();
 
-    /// <summary>Grants or revokes the oversee permission on the showcase account.</summary>
+    /// <summary>Grants or revokes the oversee permission on the fake account.</summary>
     public void SetOverseePermission(bool granted)
     {
         HashSet<string> nodes = ["chat.channel.join_public", "chat.channel.create_public", "chat.room.manage_members"];

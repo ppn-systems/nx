@@ -10,10 +10,10 @@ using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>Builds <see cref="AppShellViewModel"/> instances backed by the offline showcase doubles for tests.</summary>
+/// <summary>Builds <see cref="AppShellViewModel"/> instances backed by the in-memory doubles.</summary>
 internal static class FakeWorkspaceShell
 {
-    /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
+    /// <summary>Creates a ready-to-use shell with an optional pre-loaded workspace.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
@@ -64,8 +64,8 @@ internal static class FakeWorkspaceShell
 
         if (startInWorkspace)
         {
-            IWorkspaceSession showcase = new FakeWorkspaceSession(time);
-            _ = shell.AttachSessionAsync(showcase);
+            IWorkspaceSession fake = new FakeWorkspaceSession(time);
+            _ = shell.AttachSessionAsync(fake);
         }
 
         return shell;

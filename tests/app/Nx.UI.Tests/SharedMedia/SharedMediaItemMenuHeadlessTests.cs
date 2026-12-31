@@ -185,11 +185,11 @@ public sealed class SharedMediaItemMenuHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
                     WorkspaceViewModel vm = new(
-                        showcase,
+                        fake,
                         new FakeSynchronousUIDispatcher(),
                         new LocalizationService(),
                         new FakeFilePickerService(),

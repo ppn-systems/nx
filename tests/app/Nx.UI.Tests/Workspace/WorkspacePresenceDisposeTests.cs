@@ -30,14 +30,14 @@ public sealed class WorkspacePresenceDisposeTests
                 await vm.SelectRoomAsync(room).ConfigureAwait(true);
                 Guid peer = vm.Room.RoomMembers.Entries.First(m => m.MemberId != vm.Account.MemberId).MemberId;
 
-                session.ShowcasePresence.RaiseTyping(room, peer, true);
+                session.FakePresence.RaiseTyping(room, peer, true);
                 string label = vm.Room.Presence.TypingLabel;
                 Assert.NotEmpty(label);
 
                 await vm.DisposeAsync().ConfigureAwait(true);
 
                 // Subscriptions are gone: a stop event no longer changes the label.
-                session.ShowcasePresence.RaiseTyping(room, peer, false);
+                session.FakePresence.RaiseTyping(room, peer, false);
                 Assert.Equal(label, vm.Room.Presence.TypingLabel);
 
                 // The 1 s expiry timer is gone: it would have cleared the label after the 6 s TTL.

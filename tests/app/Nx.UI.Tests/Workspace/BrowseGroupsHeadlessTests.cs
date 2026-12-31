@@ -53,8 +53,8 @@ public sealed class BrowseGroupsHeadlessTests
                         Dispatcher.UIThread.RunJobs();
                         WorkspaceViewModel workspace = shell.ActiveWorkspace!;
                         workspace.BackToConversationListCommand.Execute(null);
-                        FakeWorkspaceSession showcase = (FakeWorkspaceSession)workspace.Session;
-                        showcase.SetCanJoinPublicChannels(false);
+                        FakeWorkspaceSession fake = (FakeWorkspaceSession)workspace.Session;
+                        fake.SetCanJoinPublicChannels(false);
                         Dispatcher.UIThread.RunJobs();
                         // On a phone the entry stands in the "..." menu: "+" holds only what creates something.
                         Button more = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "ConversationMoreButton");
@@ -73,7 +73,7 @@ public sealed class BrowseGroupsHeadlessTests
                         Assert.False(entry.IsVisible);
                         Assert.False(desktop.IsVisible);
 
-                        showcase.SetCanJoinPublicChannels(true);
+                        fake.SetCanJoinPublicChannels(true);
                         Dispatcher.UIThread.RunJobs();
 
                         Assert.True(entry.IsVisible);
@@ -101,10 +101,10 @@ public sealed class BrowseGroupsHeadlessTests
     public async Task DisposedWorkspace_SendsNoSearchThatWasStillWaiting()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        FakeWorkspaceSession showcase = new(time);
-        await using ConfiguredAsyncDisposable showcaseScope = showcase.ConfigureAwait(true);
+        FakeWorkspaceSession fake = new(time);
+        await using ConfiguredAsyncDisposable fakeScope = fake.ConfigureAwait(true);
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        _ = session.Account.Returns(showcase.Account);
+        _ = session.Account.Returns(fake.Account);
         WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         workspace.BrowseGroupsModal.SearchQuery = "club";

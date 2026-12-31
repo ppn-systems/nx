@@ -244,7 +244,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         Assert.NotNull(mainCard);
                         Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
 
-                        // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
+                        // 2. Enter the workspace and test sidebar trimming + PhotoViewerWindow.
                         _ = shell.AttachSessionAsync(new FakeWorkspaceSession(time));
                         HeadlessPump.Frames(3);
 

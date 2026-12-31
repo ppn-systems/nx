@@ -22,7 +22,7 @@ public sealed class SharedMediaMultiSelectTests
     private static readonly Guid s_roomId = RoomId;
     private static readonly Guid s_otherRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f0fe");
     private static readonly DateTimeOffset s_now = Now;
-    private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Fixture
     {
@@ -108,7 +108,7 @@ public sealed class SharedMediaMultiSelectTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
 
                 // Positive control: opening a tab while not selecting changes nothing.
                 vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
@@ -265,10 +265,10 @@ public sealed class SharedMediaMultiSelectTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
                 await vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
+                vm.MessageTimeline.SharedMedia.Rebuild(s_room);
                 if (block)
                 {
                     vm.Room.CanManageActiveRoom = true;

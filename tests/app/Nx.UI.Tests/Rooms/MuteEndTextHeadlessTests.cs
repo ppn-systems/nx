@@ -54,11 +54,11 @@ public sealed class MuteEndTextHeadlessTests
         // Four hours from 22:00 ends on the next day, which gives the long form of the sentence.
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 22, 0, 0, TimeSpan.Zero));
         time.SetLocalTimeZone(TimeZoneInfo.Utc);
-        return HeadlessViews.InShowcaseAsync(
+        return HeadlessViews.InWorkspaceAsync(
             time,
-            async (vm, showcase) =>
+            async (vm, fake) =>
             {
-                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                 ConversationRoomItem room = rooms.First(r => !r.IsMuted
                     && !r.IsHidden
                     && (customer

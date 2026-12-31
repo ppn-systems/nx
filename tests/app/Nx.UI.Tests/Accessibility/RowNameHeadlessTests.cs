@@ -182,10 +182,10 @@ public sealed class RowNameHeadlessTests
 
     [Fact]
     public Task DropDowns_HaveANameAndSayWhatIsChosen()
-        => RunAsync(async (vm, showcase) =>
+        => RunAsync(async (vm, fake) =>
         {
             LocalizationService loc = vm.L;
-            ProfileModalViewModel profile = new(loc, new FakeFilePickerService(), () => showcase, () => showcase.Account);
+            ProfileModalViewModel profile = new(loc, new FakeFilePickerService(), () => fake, () => fake.Account);
             await profile.OpenOwnProfileAsync().ConfigureAwait(true);
             profile.BeginEditCommand.Execute(null);
             profile.Form.SelectedBirthDay = 12;
@@ -424,14 +424,14 @@ public sealed class RowNameHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        await body(vm, showcase).ConfigureAwait(true);
+                        await body(vm, fake).ConfigureAwait(true);
                     }
                 }
 

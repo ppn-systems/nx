@@ -121,14 +121,14 @@ public sealed class ButtonNameHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time, onOpenMemberProfile: static _ => Task.CompletedTask);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time, onOpenMemberProfile: static _ => Task.CompletedTask);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                        IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                         ConversationRoomItem room = rooms.First(r => r.Kind == kind);
                         await vm.SwitchSectionCommand.ExecuteAsync(room.Section).ConfigureAwait(true);
                         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);

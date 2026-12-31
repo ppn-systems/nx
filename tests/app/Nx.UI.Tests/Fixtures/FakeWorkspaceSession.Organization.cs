@@ -18,7 +18,7 @@ public sealed partial class FakeWorkspaceSession
     /// <inheritdoc />
     public bool CanManageOrganizationProfile => this.Account.EffectivePermissions.Contains("organization.settings.manage");
 
-    /// <summary>Changes the showcase organization's name, as another administrator would.</summary>
+    /// <summary>Changes the fake organization's name, as another administrator would.</summary>
     public void RenameOrganization(string name)
     {
         this.Account = this.Account with { OrganizationName = name };

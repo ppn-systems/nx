@@ -8,7 +8,7 @@ namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for push device registration. Sessions without push support
-/// (showcase mode) simply do not implement it.
+/// simply do not implement it.
 /// </summary>
 public interface IPushRegistrationWorkspaceSession
 {

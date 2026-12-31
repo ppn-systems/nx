@@ -32,14 +32,14 @@ public sealed class GroupParticipantsSectionHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                        IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                         ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.Omnichannel);
                         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
 

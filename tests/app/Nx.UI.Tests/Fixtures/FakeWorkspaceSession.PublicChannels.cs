@@ -15,7 +15,7 @@ namespace Nx.UI.Tests.Fixtures;
 
 public sealed partial class FakeWorkspaceSession
 {
-    // Public groups the showcase user can find but has not joined.
+    // Public groups the signed-in user can find but has not joined.
     private readonly List<PublicChannelItem> _openChannels =
     [
         new(Guid.Parse("01930000-0000-7000-8000-000000007001"), "Câu lạc bộ đọc sách", "Mỗi tháng một cuốn sách", 12, false),

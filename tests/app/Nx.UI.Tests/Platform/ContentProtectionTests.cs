@@ -23,7 +23,7 @@ namespace Nx.UI.Tests.Platform;
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
-    Justification = "The fixture owns and disposes the shell and the showcase session.")]
+    Justification = "The fixture owns and disposes the shell and the fake session.")]
 [Collection("Headless")]
 public sealed class ContentProtectionTests
 {

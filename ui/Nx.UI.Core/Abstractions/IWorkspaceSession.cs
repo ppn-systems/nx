@@ -11,7 +11,7 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
-/// Isolated per-scope workspace session abstraction backed either by a live socket or an offline showcase.
+/// Isolated per-scope workspace session abstraction backed by a live socket, or in memory by tests.
 /// </summary>
 public interface IWorkspaceSession
     : IChatWorkspaceSession,

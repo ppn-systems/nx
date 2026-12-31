@@ -22,7 +22,7 @@ public sealed class SharedMediaItemMenuTests
 {
     private static readonly Guid s_roomId = RoomId;
     private static readonly DateTimeOffset s_now = Now;
-    private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Recorder
     {
@@ -326,7 +326,7 @@ public sealed class SharedMediaItemMenuTests
                 clipboardTextWriter: t => { texts.Add(t); return Task.CompletedTask; },
                 clipboardImageWriter: b => { images.Add(b); return Task.CompletedTask; });
             await vm.InitializeAsync().ConfigureAwait(true);
-            await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
+            await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
             return new Host(session, vm, picker, texts, images);
 #pragma warning restore CA2000
         }
@@ -397,7 +397,7 @@ public sealed class SharedMediaItemMenuTests
             h.PickerSource.NextFiles.Add(new PickedMediaFile { FileName = "gui-di.pdf", ContentType = "application/pdf", Data = new byte[256] });
             await h.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            h.Vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
+            h.Vm.MessageTimeline.SharedMedia.Rebuild(s_room);
             SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files.Single(f => f.FileName == "gui-di.pdf");
 
             await pdf.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);

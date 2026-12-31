@@ -30,10 +30,10 @@ public sealed class HeadlessSidebarMessageSearchTests
     [Fact]
     public async Task SidebarSearch_TypeUnaccentedQuery_ShowsRoomAndMessageSections_AndClickJumpsToMessage()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
             Guid roomId = vm.Room.ActiveRoomId;
-            _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
+            _ = fake.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             HeadlessPump.Run();
 
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
@@ -64,9 +64,9 @@ public sealed class HeadlessSidebarMessageSearchTests
     [Fact]
     public async Task SidebarSearch_ClearingTheBox_HidesResultsAndRestoresList()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
-            _ = showcase.SimulateIncomingMessage(vm.Room.ActiveRoomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
+            _ = fake.SimulateIncomingMessage(vm.Room.ActiveRoomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "dang quoc viet";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
@@ -88,9 +88,9 @@ public sealed class HeadlessSidebarMessageSearchTests
     [Fact]
     public async Task SidebarSearch_SingleCharacter_DoesNotShowMessageSection()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
-            _ = showcase;
+            _ = fake;
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "d";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
@@ -106,13 +106,13 @@ public sealed class HeadlessSidebarMessageSearchTests
     [Fact]
     public async Task SidebarSearch_AFullPage_OffersTheNext_ByKeyboard_UnderItsName()
     {
-        await RunAsync(async (vm, view, showcase, time) =>
+        await RunAsync(async (vm, view, fake, time) =>
         {
             Guid roomId = vm.Room.ActiveRoomId;
             for (int i = 0; i < SidebarMessageSearchViewModel.PageSize + 2; i++)
             {
                 time.Advance(TimeSpan.FromSeconds(1));
-                _ = showcase.SimulateIncomingMessage(roomId, "An", "báo cáo tuần " + i);
+                _ = fake.SimulateIncomingMessage(roomId, "An", "báo cáo tuần " + i);
             }
 
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
@@ -147,16 +147,16 @@ public sealed class HeadlessSidebarMessageSearchTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
                         if (vm.Room.ActiveRoomId == Guid.Empty)
                         {
-                            IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                            IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                             await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
                         }
 
@@ -166,7 +166,7 @@ public sealed class HeadlessSidebarMessageSearchTests
                         try
                         {
                             HeadlessPump.Run();
-                            await body(vm, view, showcase, time).ConfigureAwait(true);
+                            await body(vm, view, fake, time).ConfigureAwait(true);
                         }
                         finally
                         {

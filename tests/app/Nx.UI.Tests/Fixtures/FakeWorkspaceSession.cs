@@ -17,7 +17,7 @@ using Nx.UI.Storage.LocalStore;
 namespace Nx.UI.Tests.Fixtures;
 
 /// <summary>
-/// Rich offline showcase <see cref="IWorkspaceSession"/> demonstrating Internal Chat (DM, public/private channels,
+/// In-memory <see cref="IWorkspaceSession"/> for tests, with Internal Chat (DM, public/private channels,
 /// inline quote-replies, reactions, audited Oversee mode) and Omnichannel Inbox (Zalo personal + Facebook Messenger).
 /// </summary>
 public sealed partial class FakeWorkspaceSession : IWorkspaceSession
@@ -33,7 +33,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
     private readonly InMemoryLocalWorkspaceStore _localStore = new();
-    private string _showcasePassword = string.Empty;
+    private string _password = string.Empty;
 
     private readonly Guid _meId = Guid.Parse("01930000-0000-7000-8000-000000000100");
     private readonly Guid _minhAnhId = Guid.Parse("01930000-0000-7000-8000-000000000101");
@@ -68,14 +68,14 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
             EffectivePermissions = new HashSet<string> { "compliance.oversee.read", "compliance.export", "chat.channel.join_public", "chat.channel.create_public", "chat.room.manage_members" },
         };
 
-        this.SeedShowcaseData(now);
+        this.SeedData(now);
         this.SeedCustomerCare(now);
     }
 
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
 
-    /// <summary>Sets the server-computed organization Admin/Owner flag on the showcase account.</summary>
+    /// <summary>Sets the server-computed organization Admin/Owner flag on the fake account.</summary>
     public void SetOrganizationAdmin(bool isOrganizationAdmin)
     {
         if (this.Account.IsOrganizationAdmin == isOrganizationAdmin)
@@ -94,10 +94,10 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
 
     /// <inheritdoc />
-    public IRoomPresenceSource Presence => this.ShowcasePresence;
+    public IRoomPresenceSource Presence => this.FakePresence;
 
-    /// <summary>In-memory presence source tests and the showcase can drive directly.</summary>
-    public FakeRoomPresence ShowcasePresence => _presence ??= new FakeRoomPresence((roomId, isTyping) => _typingHistory.Add((roomId, isTyping)));
+    /// <summary>In-memory presence source tests can drive directly.</summary>
+    public FakeRoomPresence FakePresence => _presence ??= new FakeRoomPresence((roomId, isTyping) => _typingHistory.Add((roomId, isTyping)));
 
     /// <summary>Recorded read-receipt calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, long UpToRoomSeq)> MarkReadHistory => _markedReadHistory;
@@ -123,7 +123,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
 
         if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
-            throw new InvalidOperationException("Room not found in showcase session.");
+            throw new InvalidOperationException("Room not found in fake session.");
         }
 
         long nextSeq = room.LastSeq + 1;
@@ -241,7 +241,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
 
         if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
-            throw new InvalidOperationException("Room not found in showcase session.");
+            throw new InvalidOperationException("Room not found in fake session.");
         }
 
         if (room.Kind == ConversationKind.Direct
@@ -489,7 +489,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         }
 
         // A colleague the search offers may not be in any room yet.
-        return this.BuildShowcaseDirectory().FirstOrDefault(m => m.MemberId == memberId);
+        return this.BuildDirectory().FirstOrDefault(m => m.MemberId == memberId);
     }
 
     /// <inheritdoc />
@@ -502,7 +502,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         remove { }
     }
 
-    /// <summary>True if the most recent showcase password change requested revoking other sessions.</summary>
+    /// <summary>True if the most recent password change requested revoking other sessions.</summary>
     public bool LastPasswordChangeRevokedOthers { get; private set; }
 
     /// <inheritdoc />
@@ -519,13 +519,13 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         }
 
         if (string.IsNullOrEmpty(currentPassword)
-            || (!string.IsNullOrEmpty(_showcasePassword)
-                && !string.Equals(currentPassword, _showcasePassword, StringComparison.Ordinal)))
+            || (!string.IsNullOrEmpty(_password)
+                && !string.Equals(currentPassword, _password, StringComparison.Ordinal)))
         {
             return Task.FromResult((OpStatus.Forbidden, 0));
         }
 
-        _showcasePassword = newPassword;
+        _password = newPassword;
         this.LastPasswordChangeRevokedOthers = revokeOtherSessions;
         return Task.FromResult((OpStatus.Ok, 0));
     }
@@ -540,7 +540,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         FoldedQuery folded = FoldedQuery.Create(query);
         List<ConversationMemberItem> matches =
         [
-            .. this.BuildShowcaseDirectory()
+            .. this.BuildDirectory()
                 .Where(m => m.MemberId != this.Account.MemberId && (folded.Matches(m.DisplayName) || folded.Matches(m.RoleLabel)))
                 .OrderBy(static m => VietnameseTextFolder.Fold(m.DisplayName), StringComparer.Ordinal)
                 .ThenBy(static m => m.MemberId),
@@ -557,7 +557,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(this.BuildShowcaseDirectory()
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(this.BuildDirectory()
             .Where(m => memberIds.Contains(m.MemberId))
             .ToDictionary(static m => m.MemberId, static m => m.DisplayName));
     }
@@ -576,7 +576,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
             }
         }
 
-        IReadOnlyList<ConversationMemberItem> directory = this.BuildShowcaseDirectory();
+        IReadOnlyList<ConversationMemberItem> directory = this.BuildDirectory();
         string title = "Đồng nghiệp";
         for (int i = 0; i < directory.Count; i++)
         {
@@ -693,7 +693,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _localStore.DisposeAsync();
 
-    private void SeedShowcaseData(DateTimeOffset now)
+    private void SeedData(DateTimeOffset now)
     {
         FakeWorkspaceData.Populate(
             now,
@@ -717,8 +717,8 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
             }
         }
 
-        this.SeedShowcaseContacts(now);
-        this.SeedShowcaseOmnichannelLabels();
+        this.SeedContacts(now);
+        this.SeedOmnichannelLabels();
         _labels.Clear();
         _labels.Add(new ConversationLabelItem
         {

@@ -10,7 +10,7 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.Tests.Fixtures;
 
 /// <summary>
-/// Deterministic <see cref="IStorageUsageService"/> for unit tests and headless showcase sessions.
+/// Deterministic <see cref="IStorageUsageService"/> for unit tests and the headless fake session.
 /// </summary>
 public sealed class FakeStorageUsageService(TimeProvider? time = null) : IStorageUsageService
 {

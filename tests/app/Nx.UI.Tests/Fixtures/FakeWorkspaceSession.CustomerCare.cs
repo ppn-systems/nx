@@ -145,7 +145,7 @@ public sealed partial class FakeWorkspaceSession
                 .ThenBy(static e => e.Key.AtUnixMs)
                 .ThenBy(static e => e.Key.ContactId)];
 
-            // The whole list is one page: a showcase holds a handful of customers.
+            // The whole list is one page: the fake holds a handful of customers.
             return Task.FromResult(new CustomerListPage(OpStatus.Ok, after is null ? all : [], null));
         }
 
@@ -209,7 +209,7 @@ public sealed partial class FakeWorkspaceSession
             }
         }
 
-        // Without a task the order goes by the deal; a showcase has no change times, so by its identifier.
+        // Without a task the order goes by the deal; the fake has no change times, so by its identifier.
         private CustomerListEntry Entry(Guid contactId, CustomerDeal? deal, CustomerTask? task)
         {
             ConversationRoomItem? room = rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId);
@@ -308,7 +308,7 @@ public sealed partial class FakeWorkspaceSession
             return new Subscription(() => this.TaskChanged -= onChanged);
         }
 
-        // Never raised: a showcase has no server that watches the clock.
+        // Never raised: the fake has no server that watches the clock.
         public IDisposable SubscribeTaskDue(Action<CustomerTask> onDue) => new Subscription(static () => { });
 
         private void Link(Guid roomId, Guid contactId)

@@ -190,7 +190,7 @@ public sealed class DangerConfirmHeadlessTests
             }
         });
 
-    // The showcase has no room of a unit, so the two real views are shown over a session that serves one.
+    // The fake has no room of a unit, so the two real views are shown over a session that serves one.
     [Fact]
     public async Task TheRoomOfAUnit_ShowsNoLeaveButton_InTheDetailsAndTheGroupList()
         => _ = await SharedHeadlessSession.Instance.Dispatch(

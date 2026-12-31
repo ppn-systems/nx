@@ -31,7 +31,7 @@ public sealed partial class FakeWorkspaceSession
     /// <inheritdoc />
     public event Action? ContactsChanged;
 
-    /// <summary>Gets whether the signed-in showcase user allows 1-1 messages from non-friend colleagues.</summary>
+    /// <summary>Gets whether the signed-in user of the fake allows 1-1 messages from non-friend colleagues.</summary>
     public bool AllowStrangerMessages => _allowStrangerMessages;
 
     /// <summary>Configures whether a simulated peer colleague blocks direct messages from non-friends (for testing).</summary>
@@ -191,7 +191,7 @@ public sealed partial class FakeWorkspaceSession
         return Task.FromResult(OpStatus.Ok);
     }
 
-    private void SeedShowcaseContacts(DateTimeOffset now)
+    private void SeedContacts(DateTimeOffset now)
     {
         _friends.Clear();
         _incomingRequests.Clear();
@@ -307,7 +307,7 @@ public sealed partial class FakeWorkspaceSession
         }
     }
 
-    private IReadOnlyList<ConversationMemberItem> BuildShowcaseDirectory()
+    private IReadOnlyList<ConversationMemberItem> BuildDirectory()
         =>
         [
             .. FakeWorkspaceData.CreateColleagues(_minhAnhId, _quocBaoId, _thaoVyId, _hoangNamId),

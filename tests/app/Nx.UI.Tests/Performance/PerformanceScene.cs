@@ -21,7 +21,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Performance;
 
-/// <summary>The app over the Showcase in a window, with a clock that moves only when a frame is drawn here.</summary>
+/// <summary>The app over the fake workspace in a window, with a clock that moves only when a frame is drawn here.</summary>
 internal sealed class PerformanceScene(Window window, AppShellView view, AppShellViewModel shell, FakeTimeProvider time, FakeClipboardService clipboard)
 {
     public AppShellViewModel Shell => shell;

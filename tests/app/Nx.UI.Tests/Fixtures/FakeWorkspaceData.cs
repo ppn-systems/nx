@@ -12,7 +12,7 @@ using Nx.UI.Core.Text;
 namespace Nx.UI.Tests.Fixtures;
 
 /// <summary>
-/// Rich Vietnamese internal-chat and omnichannel showcase fixture catalog used by <see cref="FakeWorkspaceSession"/>.
+/// Rich Vietnamese internal-chat and omnichannel fixture catalog used by <see cref="FakeWorkspaceSession"/>.
 /// </summary>
 internal static class FakeWorkspaceData
 {
@@ -26,7 +26,7 @@ internal static class FakeWorkspaceData
         OmnichannelPermissions.OwnPipeline);
 
     /// <summary>The channel account of the seeded customer conversations.</summary>
-    internal static readonly Guid ShowcaseChannelAccountId = Guid.Parse("01930000-0000-7000-8000-000000005001");
+    internal static readonly Guid SeedChannelAccountId = Guid.Parse("01930000-0000-7000-8000-000000005001");
 
     public static IReadOnlyList<ConversationMemberItem> CreateColleagues(
         Guid minhAnhId,
@@ -498,7 +498,7 @@ internal static class FakeWorkspaceData
             ExternalChannel = ChannelKind.ZaloPersonal,
             Title = "Chị Lan Anh (Công ty Minh Tâm)",
             ContactName = "Chị Lan Anh (Công ty Minh Tâm)",
-            ChannelAccountId = ShowcaseChannelAccountId,
+            ChannelAccountId = SeedChannelAccountId,
             Topic = "Zalo cá nhân · Đã hợp nhất hồ sơ Messenger",
             AvatarColorIndex = 0,
             IsPinned = true,
@@ -511,7 +511,7 @@ internal static class FakeWorkspaceData
             AssigneeMemberIds = [meId, minhAnhId],
             AssigneeName = "Nguyễn Văn Đạt, Nguyễn Minh Anh",
             ChannelContactId = custZaloId,
-            // The two seeded customers share a number, so that the offer to merge them is on the showcase.
+            // The two seeded customers share a number, so that the offer to merge them shows.
             CustomerHandle = "0900000123",
         };
         members[omniZaloId] = [teamMembers[0], teamMembers[1]];
@@ -566,7 +566,7 @@ internal static class FakeWorkspaceData
             ExternalChannel = ChannelKind.FacebookPage,
             Title = "Anh Tuấn Kiệt",
             ContactName = "Anh Tuấn Kiệt",
-            ChannelAccountId = ShowcaseChannelAccountId,
+            ChannelAccountId = SeedChannelAccountId,
             Topic = "Facebook Messenger · Trang chính thức",
             AvatarColorIndex = 3,
             LastSeq = 2,
@@ -613,7 +613,7 @@ internal static class FakeWorkspaceData
         SeedLongRoom(now, meId, minhAnhId, rooms, messages, members, teamMembers);
     }
 
-    // More than one page, so that older messages can be read on the showcase.
+    // More than one page, so that older messages can be read.
     private static void SeedLongRoom(
         DateTimeOffset now,
         Guid meId,
@@ -680,7 +680,7 @@ internal static class FakeWorkspaceData
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = ChannelKind.ZaloPersonal,
-            ChannelAccountId = ShowcaseChannelAccountId,
+            ChannelAccountId = SeedChannelAccountId,
             ChannelContactId = contactId,
             Title = "Bích Ngọc",
             ContactName = "Bích Ngọc",

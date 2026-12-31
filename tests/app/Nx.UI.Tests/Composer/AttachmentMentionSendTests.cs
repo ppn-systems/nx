@@ -142,10 +142,10 @@ public sealed class AttachmentMentionSendTests
     [Fact]
     public async Task TheOfflineSession_NamesTheMentionsOfAFileToo()
     {
-        FakeWorkspaceSession showcase = new();
-        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+        FakeWorkspaceSession fake = new();
+        IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
 
-        ChatMessageItem sent = await showcase.SendAttachmentMessageAsync(
+        ChatMessageItem sent = await fake.SendAttachmentMessageAsync(
             rooms[0].RoomId, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), "@Lan @all", null, [s_lan], true).ConfigureAwait(true);
 
         Assert.Equal([s_lan], sent.MentionedMemberIds);

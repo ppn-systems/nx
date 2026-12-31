@@ -32,7 +32,7 @@ public sealed partial class FakeWorkspaceSession
         remove { }
     }
 
-    // The offline showcase has no catch-up, so there is nothing to subscribe to.
+    // The fake has no catch-up, so there is nothing to subscribe to.
     /// <inheritdoc />
     public event Action<Guid>? OmnichannelMessagesCaughtUp
     {
@@ -57,7 +57,7 @@ public sealed partial class FakeWorkspaceSession
     public IAgentAvailabilityClient AgentAvailabilityClient { get; } = new FakeWorkspaceAvailabilityClient();
 
     /// <inheritdoc />
-    /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>
+    /// <remarks>Always false: the fake holds every omnichannel permission node.</remarks>
     public bool IsChannelAccountManager(Guid channelAccountId) => false;
 
     /// <inheritdoc />
@@ -65,7 +65,7 @@ public sealed partial class FakeWorkspaceSession
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>
+    /// <remarks>Never raised: the fake has no channel accounts.</remarks>
     public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
     {
         add { }
@@ -77,7 +77,7 @@ public sealed partial class FakeWorkspaceSession
         => Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]);
 
     /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
+    /// <remarks>Never raised: the fake has a single local writer.</remarks>
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
     {
         add { }
@@ -147,7 +147,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public string? FindChannelAccountName(Guid channelAccountId)
-        => channelAccountId == FakeWorkspaceData.ShowcaseChannelAccountId ? "PPN Systems" : null;
+        => channelAccountId == FakeWorkspaceData.SeedChannelAccountId ? "PPN Systems" : null;
 
     /// <inheritdoc />
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
@@ -289,7 +289,7 @@ public sealed partial class FakeWorkspaceSession
         return Task.FromResult(OpStatus.Ok);
     }
 
-    private void SeedShowcaseOmnichannelLabels()
+    private void SeedOmnichannelLabels()
     {
         Guid omniZaloId = Guid.Parse("01930000-0000-7000-8000-000000002001");
         Guid omniFbId = Guid.Parse("01930000-0000-7000-8000-000000002002");

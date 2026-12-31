@@ -30,7 +30,7 @@ Adding or changing a packet touches, in this order:
 3. The handler method in `server/Nx.Handlers/<Area>/`, and for a new handler class one line `builder.MapHandlers(() => new XHandlers(...))` in `server/Nx.Host/Composition/HandlerRegistration.cs`. The parity test searches for the literal text `new XHandlers(`.
 4. The sender in `socket/Nx.Socket` (one `I<Feature>SocketClient` in `Abstractions`, one implementation) and a reader for every new field on the receiving side. `ContractUsageStructureTests` fails when a packet is not used by production code on both sides, or an S2C field is never read by a client, or a C2S field never by the server.
 5. The golden files (below) and a filler in `PacketRoundTripTests` for every new packet or nested DTO.
-6. If the client UI consumes it: the Shell service, the `I*WorkspaceSession` interface and the Showcase fake (see `avalonia-client`).
+6. If the client UI consumes it: the Shell service, the `I*WorkspaceSession` interface and `FakeWorkspaceSession` (see `avalonia-client`).
 
 Run after any wire change: `tests/contracts/Nx.Contracts.Tests`, `tests/server/Nx.Host.Tests` (`WireHandlerParityTests` needs no Docker), `tests/socket/Nx.Socket.Tests`, `tests/architecture/Nx.Architecture.Tests`.
 

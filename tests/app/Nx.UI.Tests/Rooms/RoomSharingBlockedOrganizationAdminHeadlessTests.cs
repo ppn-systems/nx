@@ -27,10 +27,10 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
@@ -41,7 +41,7 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
 
                         // The caller is not a room moderator; only the organization flag can enable the toggle.
                         vm.Room.CanManageActiveRoom = false;
-                        showcase.SetOrganizationAdmin(true);
+                        fake.SetOrganizationAdmin(true);
 
                         ConversationDetailsView view = new() { DataContext = vm, Width = 292 };
                         Window window = HeadlessWindows.Track(new Window { Width = 292, Height = 900, Content = view });
@@ -52,7 +52,7 @@ public sealed class RoomSharingBlockedOrganizationAdminHeadlessTests
                             ToggleSwitch toggle = view.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "SharingBlockedToggle");
                             Assert.True(toggle.IsEnabled);
 
-                            showcase.SetOrganizationAdmin(false);
+                            fake.SetOrganizationAdmin(false);
                             HeadlessViews.Pump();
                             Assert.False(toggle.IsEnabled);
                         }

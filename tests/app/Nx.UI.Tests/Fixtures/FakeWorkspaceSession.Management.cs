@@ -103,7 +103,7 @@ public sealed partial class FakeWorkspaceSession
         _ = purpose;
         _ = ct;
 
-        Guid objectId = this.StageShowcaseObject(file.Data);
+        Guid objectId = this.StageObject(file.Data);
         return Task.FromResult((OpStatus.Ok, objectId));
     }
 
@@ -276,11 +276,11 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the offline showcase has a single local writer.</remarks>
+    /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the fake has a single local writer.</remarks>
     public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
 
     /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
+    /// <remarks>Never raised: the fake has a single local writer.</remarks>
     public event Action<Guid, bool>? RoomRemoved
     {
         add { }
@@ -588,10 +588,10 @@ public sealed partial class FakeWorkspaceSession
 
         if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
-            throw new InvalidOperationException("Room not found in showcase session.");
+            throw new InvalidOperationException("Room not found in fake session.");
         }
 
-        Guid objectId = this.StageShowcaseObject(file.Data);
+        Guid objectId = this.StageObject(file.Data);
         bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
         if (isImage)
         {
@@ -819,7 +819,7 @@ public sealed partial class FakeWorkspaceSession
             CoverBytes = profile.CoverObjectId != Guid.Empty && _objectBytes.TryGetValue(profile.CoverObjectId, out byte[]? cv) ? cv : null,
         };
 
-    private Guid StageShowcaseObject(byte[] data)
+    private Guid StageObject(byte[] data)
     {
         Guid objectId = Guid.CreateVersion7();
         _objectBytes[objectId] = data;
@@ -827,5 +827,5 @@ public sealed partial class FakeWorkspaceSession
     }
 
     private IReadOnlyList<ConversationMemberItem> GetDirectorySnapshot()
-        => this.BuildShowcaseDirectory();
+        => this.BuildDirectory();
 }

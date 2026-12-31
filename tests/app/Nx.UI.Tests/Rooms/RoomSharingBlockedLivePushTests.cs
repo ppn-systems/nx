@@ -18,7 +18,7 @@ public sealed class RoomSharingBlockedLivePushTests
     [Fact]
     public async Task CanToggle_FollowsAdminPromotionAndDemotionPushes_WithoutRoomChange()
     {
-        await WithGroupRoomAsync((showcase, vm) =>
+        await WithGroupRoomAsync((fake, vm) =>
         {
             Assert.False(vm.Room.RoomActions.SharingBlocked.CanToggle);
 
@@ -32,11 +32,11 @@ public sealed class RoomSharingBlockedLivePushTests
                 }
             };
 
-            showcase.SetOrganizationAdmin(true);
+            fake.SetOrganizationAdmin(true);
             Assert.True(vm.Room.RoomActions.SharingBlocked.CanToggle);
             Assert.Equal(1, notifications);
 
-            showcase.SetOrganizationAdmin(false);
+            fake.SetOrganizationAdmin(false);
             Assert.False(vm.Room.RoomActions.SharingBlocked.CanToggle);
             Assert.Equal(2, notifications);
             return Task.CompletedTask;
@@ -47,14 +47,14 @@ public sealed class RoomSharingBlockedLivePushTests
     public async Task AdminPush_AfterDisposal_DoesNotThrow()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-        FakeWorkspaceSession showcase = new(time);
-        await using (showcase.ConfigureAwait(true))
+        FakeWorkspaceSession fake = new(time);
+        await using (fake.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+            WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.DisposeAsync().ConfigureAwait(true);
 
-            Exception? error = Record.Exception(() => showcase.SetOrganizationAdmin(true));
+            Exception? error = Record.Exception(() => fake.SetOrganizationAdmin(true));
 
             Assert.Null(error);
         }
@@ -63,10 +63,10 @@ public sealed class RoomSharingBlockedLivePushTests
     private static async Task WithGroupRoomAsync(Func<FakeWorkspaceSession, WorkspaceViewModel, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-        FakeWorkspaceSession showcase = new(time);
-        await using (showcase.ConfigureAwait(true))
+        FakeWorkspaceSession fake = new(time);
+        await using (fake.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+            WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -78,7 +78,7 @@ public sealed class RoomSharingBlockedLivePushTests
 
                 // The caller is not a room moderator; only the organization flag can enable the toggle.
                 vm.Room.CanManageActiveRoom = false;
-                await body(showcase, vm).ConfigureAwait(true);
+                await body(fake, vm).ConfigureAwait(true);
             }
         }
     }

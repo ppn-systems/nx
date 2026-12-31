@@ -181,18 +181,18 @@ public sealed class HeadlessSearchOfferedTests
     private static Task RunAsync(Func<WorkspaceViewModel, FakeTimeProvider, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-        return HeadlessViews.InShowcaseAsync(
+        return HeadlessViews.InWorkspaceAsync(
             time,
-            async (vm, showcase) =>
+            async (vm, fake) =>
             {
                 if (vm.Room.ActiveRoomId == Guid.Empty)
                 {
-                    IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                    IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                     await vm.SelectRoomAsync(rooms[0].RoomId).ConfigureAwait(true);
                 }
 
                 await body(vm, time).ConfigureAwait(true);
             },
-            arrange: static showcase => showcase.SetOverseePermission(true));
+            arrange: static fake => fake.SetOverseePermission(true));
     }
 }

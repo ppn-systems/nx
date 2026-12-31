@@ -11,7 +11,7 @@ Thank you for contributing to **Nx**. Please read [AGENTS.md](AGENTS.md) and [AR
 | `contracts/` | Shared Nalix wire packets & opcodes (`Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`) |
 | `server/` | Core realtime server (`Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`) |
 | `satellites/` | Independent satellites & shared libraries (`Nx.Sidecar`, `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, `Nx.FCM`, `Nx.Satellites.{Http,Media,Runtime}`) |
-| `ui/` | Shared UI layers (`Nx.UI.{Core,Storage,Showcase,ViewModels,Components}`) |
+| `ui/` | Shared UI layers (`Nx.UI.{Core,Storage,ViewModels,Components}`) |
 | `socket/` | Nalix client transport and session lifecycle (`Nx.{Socket,Socket.Sessions}`) |
 | `app/` | Shell & platform heads (`Nx.{Shell,Desktop,Android,iOS}`) |
 | `wasm/` | Blazor WebAssembly admin portal (`Nx.Web`, `Nx.Web.ViewModels`) |

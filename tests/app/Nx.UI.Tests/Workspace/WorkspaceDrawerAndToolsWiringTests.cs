@@ -34,7 +34,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
-    private static Task RunShowcaseAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, LocalizationService, Task> body)
+    private static Task RunWorkspaceAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, LocalizationService, Task> body)
         => RunAsync(s_now, body);
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             _ = await scene.Session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
 
-        await RunShowcaseAsync(async (chat, _, loc) =>
+        await RunWorkspaceAsync(async (chat, _, loc) =>
         {
             await chat.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             DirectoryMemberItemViewModel candidate = chat.MessageComposer.SendContactModal.Candidates[0];
@@ -132,7 +132,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task MessageDetails_TimelineEntryViewDetails_OpensTheModalForTheMessage()
     {
-        await RunShowcaseAsync((vm, _, _) =>
+        await RunWorkspaceAsync((vm, _, _) =>
         {
             MessageEntryViewModel? entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(static m => m.ViewDetailsCommand is not null);
             Assert.NotNull(entry);
@@ -149,7 +149,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task RoomDrawer_SelectRoom_LoadsActionsManagementMembersAndClearsInChatSearch()
     {
-        await RunShowcaseAsync(async (vm, session, loc) =>
+        await RunWorkspaceAsync(async (vm, session, loc) =>
         {
             ConversationListItemViewModel[] groups = Groups(vm);
             Assert.True(groups.Length >= 2);
@@ -178,7 +178,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task RoomDrawer_SyncWorkspace_ReloadsTheActiveRoomDetailsAndClearsInChatSearch()
     {
-        await RunShowcaseAsync(async (vm, session, _) =>
+        await RunWorkspaceAsync(async (vm, session, _) =>
         {
             ConversationListItemViewModel group = Groups(vm)[0];
             await vm.SelectRoomAsync(group.RoomId).ConfigureAwait(true);
@@ -196,7 +196,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task Management_Toggle_AppliesTheSavedRoomAndRebuildsTheTimeline()
     {
-        await RunShowcaseAsync(async (vm, _, _) =>
+        await RunWorkspaceAsync(async (vm, _, _) =>
         {
             await CreateOwnedGroupAsync(vm).ConfigureAwait(true);
 
@@ -212,7 +212,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task RoomActions_TogglePin_RefreshesTheConversationList()
     {
-        await RunShowcaseAsync(async (vm, _, _) =>
+        await RunWorkspaceAsync(async (vm, _, _) =>
         {
             ConversationListItemViewModel group = Groups(vm).First(static c => !c.IsPinned);
             await vm.SelectRoomAsync(group.RoomId).ConfigureAwait(true);
@@ -227,7 +227,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task RoomActions_ClearHistory_EmptiesTheTimelineAndSharedMedia()
     {
-        await RunShowcaseAsync(async (vm, _, _) =>
+        await RunWorkspaceAsync(async (vm, _, _) =>
         {
             Assert.NotEmpty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
 
@@ -241,7 +241,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task AddMembersModal_Confirm_RefreshesTheMemberEntriesAndCountThroughRoomMembers()
     {
-        await RunShowcaseAsync(async (vm, _, loc) =>
+        await RunWorkspaceAsync(async (vm, _, loc) =>
         {
             await CreateOwnedGroupAsync(vm).ConfigureAwait(true);
             int before = vm.Room.RoomMembers.Entries.Count;
@@ -259,7 +259,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task MuteAndEditProfileModals_ReadTheActiveRoomThroughTheContext()
     {
-        await RunShowcaseAsync(async (vm, _, _) =>
+        await RunWorkspaceAsync(async (vm, _, _) =>
         {
             ConversationListItemViewModel[] groups = Groups(vm);
             await vm.SelectRoomAsync(groups[0].RoomId).ConfigureAwait(true);

@@ -130,7 +130,7 @@ public sealed class HeadlessWorkspaceViewTests
     private static KeyEventArgs Press(Key key, KeyModifiers modifiers)
         => new() { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers };
 
-    // The shell on the Showcase workspace, shown in a wide window.
+    // The shell on the fake workspace, shown in a wide window.
     private static async Task RunAsync(Func<AppShellView, IScreenCaptureService>? capture, Func<AppShellView, AppShellViewModel, Task> body)
     {
         _ = await SharedHeadlessSession.Instance.Dispatch(

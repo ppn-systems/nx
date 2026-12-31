@@ -11,7 +11,7 @@ using Nx.UI.Core.Services;
 namespace Nx.UI.Tests.Fixtures;
 
 /// <summary>
-/// Offline <see cref="IServerConnectionGateway"/> used when running the UI in standalone showcase or headless test mode.
+/// Offline <see cref="IServerConnectionGateway"/> for headless tests.
 /// </summary>
 public sealed class FakeServerConnectionGateway : IServerConnectionGateway
 {

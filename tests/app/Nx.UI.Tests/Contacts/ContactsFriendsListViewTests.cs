@@ -129,7 +129,7 @@ public sealed class ContactsFriendsListViewTests
         => [.. list.GetVisualDescendants().OfType<ListBoxItem>().Where(c => c.DataContext is ContactListRowViewModel)];
 
     private static Task RunAsync(Func<WorkspaceViewModel, ContactsView, Window, Task> body)
-        => HeadlessViews.InShowcaseAsync(
+        => HeadlessViews.InWorkspaceAsync(
             new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
             async (vm, _) =>
             {

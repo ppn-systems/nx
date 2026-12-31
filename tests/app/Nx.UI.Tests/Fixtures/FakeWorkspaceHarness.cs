@@ -12,7 +12,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>An initialized workspace over the showcase session, and what the wiring tests do with its rooms.</summary>
+/// <summary>An initialized workspace over the fake session, and what the wiring tests do with its rooms.</summary>
 internal static class FakeWorkspaceHarness
 {
     public static async Task RunAsync(DateTimeOffset now, Func<WorkspaceViewModel, FakeWorkspaceSession, LocalizationService, Task> body)

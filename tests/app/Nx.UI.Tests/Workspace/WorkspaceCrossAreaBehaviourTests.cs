@@ -115,7 +115,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
 
     [SingleThreadFact]
     public Task Sending_ScrollsTheTimelineToTheNewMessage()
-        => RunShowcaseAsync(async (vm, _) =>
+        => RunWorkspaceAsync(async (vm, _) =>
         {
             int scrolls = 0;
             vm.MessageTimeline.ScrollToBottomRequested += () => scrolls++;
@@ -129,7 +129,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
 
     [SingleThreadFact]
     public Task LeavingARoom_RemovesItFromTheListAndOpensAnother()
-        => RunShowcaseAsync(async (vm, _) =>
+        => RunWorkspaceAsync(async (vm, _) =>
         {
             Guid left = vm.ConversationList.Conversations.First(static c => c.Kind != ConversationKind.Direct).RoomId;
             await vm.SelectRoomAsync(left).ConfigureAwait(true);
@@ -299,7 +299,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         return vm;
     }
 
-    private static async Task RunShowcaseAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, Task> body)
+    private static async Task RunWorkspaceAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, Task> body)
     {
         FakeTimeProvider time = new(s_now);
         FakeWorkspaceSession session = new(time);

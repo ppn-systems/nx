@@ -73,14 +73,14 @@ public sealed class ConversationDetailsActionRowHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                FakeWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                        IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                         if (isDirect)
                         {
                             ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind == ConversationKind.Direct);
@@ -95,7 +95,7 @@ public sealed class ConversationDetailsActionRowHeadlessTests
                             await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                         }
 
-                        Assert.True(isDirect || vm.Room.CanManageActiveRoom, "Showcase must offer a group room the caller manages.");
+                        Assert.True(isDirect || vm.Room.CanManageActiveRoom, "The fake must offer a group room the caller manages.");
                         ConversationDetailsView view = new() { DataContext = vm, Width = paneWidth };
                         Window window = HeadlessWindows.Track(new Window { Width = paneWidth, Height = 900, Content = view });
                         window.Show();

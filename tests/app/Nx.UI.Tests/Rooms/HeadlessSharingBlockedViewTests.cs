@@ -39,7 +39,7 @@ namespace Nx.UI.Tests.Rooms;
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
-    Justification = "The shell and the showcase session are disposed via await using.")]
+    Justification = "The shell and the fake session are disposed via await using.")]
 public sealed class HeadlessSharingBlockedViewTests
 {
     [Fact]

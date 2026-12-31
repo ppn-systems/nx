@@ -24,7 +24,7 @@ A prompt is executed by an unattended session that cannot ask you anything. It h
    - build and CI configuration: `Directory.*.props`, `.editorconfig`, `Nx.sln`, `**/*.slnx`, `.github/workflows/`.
 3. **Find the declared paths with a method, not from memory.** Two thirds of all blockers so far were a path the prompt did not declare. For the planned change, walk this list and declare what applies:
    - the "files that change together" lists of the area skills (`wire-and-handlers`, `postgres-and-tenancy`, `identity-and-privacy`, `omnichannel`, `avalonia-client`, `admin-portal`, `deploy-and-ci`);
-   - every implementer of an interface you change, including the in-memory doubles under `tests/` and the Showcase fake;
+   - every implementer of an interface you change, including the in-memory doubles under `tests/` and `FakeWorkspaceSession`;
    - the composition root and the `.csproj` that must reference new code; `Internal/Logging.cs` when the change logs;
    - tests and fixtures that stop compiling when a signature changes (search for callers);
    - pinned lists and golden files the change must update (migration lists, schema snapshot, wire goldens, CI shard lists, allow-lists in guard tests);
