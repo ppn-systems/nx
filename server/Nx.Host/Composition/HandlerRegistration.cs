@@ -220,5 +220,10 @@ internal static class HandlerRegistration
         {
             _ = builder.MapHandlers(() => new OmnichannelFriendRequestHandlers(friendService, registry));
         }
+
+        if (services.OmnichannelFriendInvites is { } inviteService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendInviteHandlers(inviteService, registry));
+        }
     }
 }

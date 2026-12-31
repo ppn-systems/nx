@@ -33,6 +33,7 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="LastModSeq">Wire field of the same name.</param>
 /// <param name="OpenDealStageId">Step of the contact's open deal; <see cref="Guid.Empty"/> = no open deal.</param>
 /// <param name="FollowUpDueAtUnixMs">Due time of the contact's open follow-up in Unix milliseconds; 0 = none.</param>
+/// <param name="IsStranger">Whether the person asked to be a friend and is not one.</param>
 public sealed record ConversationSnapshot(
     Guid ConversationId,
     Guid ChannelAccountId,
@@ -55,4 +56,5 @@ public sealed record ConversationSnapshot(
     long ReplyDeadlineAtUnixMs = 0,
     long LastModSeq = 0,
     Guid OpenDealStageId = default,
-    long FollowUpDueAtUnixMs = 0);
+    long FollowUpDueAtUnixMs = 0,
+    bool IsStranger = false);

@@ -26,7 +26,7 @@ namespace Nx.Application.Omnichannel.Accounts;
 public sealed class ChannelAccountService : IChannelAccountService
 {
     /// <summary>Version of the terms-of-service warning the client shows before a QR login is started.</summary>
-    public const int QrLoginWarningVersion = 3;
+    public const int QrLoginWarningVersion = 4;
 
     private static readonly TimeSpan s_qrLoginLifetime = TimeSpan.FromMinutes(3);
 
@@ -38,6 +38,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly ChannelFriendAnswerSettings _friendAnswers;
 
     /// <summary>Initializes a new <see cref="ChannelAccountService"/>.</summary>
     public ChannelAccountService(
@@ -48,7 +49,8 @@ public sealed class ChannelAccountService : IChannelAccountService
         ILogger logger,
         IAccessTokenAccountStore tokenAccounts,
         IEgressProxyStore proxies,
-        ChannelPollSettings? polls = null)
+        ChannelPollSettings? polls = null,
+        ChannelFriendAnswerSettings? friendAnswers = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -63,6 +65,7 @@ public sealed class ChannelAccountService : IChannelAccountService
         _tokenAccounts = tokenAccounts;
         _proxies = proxies;
         _polls = polls ?? ChannelPollSettings.Default;
+        _friendAnswers = friendAnswers ?? ChannelFriendAnswerSettings.Default;
         _guard = guard;
         _time = time;
         _logger = logger;
@@ -201,7 +204,8 @@ public sealed class ChannelAccountService : IChannelAccountService
             accounts,
             canManage,
             (_polls.ReadEnabled ? ChannelPollFeatures.Read : ChannelPollFeatures.None)
-                | (_polls.ActionsEnabled ? ChannelPollFeatures.Act : ChannelPollFeatures.None));
+                | (_polls.ActionsEnabled ? ChannelPollFeatures.Act : ChannelPollFeatures.None),
+            _friendAnswers.Enabled);
     }
 
     /// <inheritdoc />

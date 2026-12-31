@@ -40,4 +40,16 @@ public enum ChannelFriendRequestRefusal : byte
 
     /// <summary>No sent request of this channel account can be withdrawn: unknown, not sent, already withdrawn or an undo is already in flight.</summary>
     UndoTargetMissing = 10,
+
+    /// <summary>Another answer of this account is on its way, or one was made a moment ago.</summary>
+    AnswerTooSoon = 11,
+
+    /// <summary>The last answer of this card left a note; it may be answered again only after a while.</summary>
+    AnswerWaiting = 12,
+
+    /// <summary>This card was answered as often as it may be in a day.</summary>
+    AnswerAttemptsUsed = 13,
+
+    /// <summary>The person asked this account to be friends; that request is answered, not sent back.</summary>
+    FriendRequestOpen = 14,
 }

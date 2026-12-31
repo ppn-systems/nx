@@ -104,6 +104,9 @@ public static class AuditText
         AuditAction.ChannelPollEnded,
         AuditAction.ChannelPollCreated,
         AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted,
+        AuditAction.FriendInviteDeclined,
+        AuditAction.FriendInviteDismissed,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -145,6 +148,7 @@ public static class AuditText
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
         AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
         AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted, AuditAction.FriendInviteDeclined, AuditAction.FriendInviteDismissed,
         AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
         AuditAction.FileFiguresViewed,
     ];

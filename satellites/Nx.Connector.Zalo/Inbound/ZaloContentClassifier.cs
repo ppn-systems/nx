@@ -89,6 +89,13 @@ internal static class ZaloContentClassifier
         string safeType = SafeToken(msgType);
         object? content = message.Content;
 
+        // A notice such as "the friend request was accepted" comes as a card from sender "0", which reads as the account's
+        // own message: stored, it would count as the shop's answer.
+        if (msgType == "chat.ecard" && message.UidFrom == "0" && !ZaloThreadTypes.IsGroup(message.ThreadType))
+        {
+            return new ZaloClassifiedContent(ZaloContentKind.SkippedHistory, null, s_noAttachments, safeType, string.Empty);
+        }
+
         if (msgType == DeleteType)
         {
             return ClassifyDelete(content, safeType);

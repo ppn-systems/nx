@@ -119,6 +119,9 @@ internal sealed class HostOptions
     /// <summary>Channel poll switches (<c>NX_CHANNEL_POLL_*</c>); on by default.</summary>
     public ChannelPollSettings ChannelPolls { get; init; } = ChannelPollSettings.Default;
 
+    /// <summary>Whether agents may answer received friend requests.</summary>
+    public ChannelFriendAnswerSettings FriendAnswers { get; init; } = ChannelFriendAnswerSettings.Default;
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -184,6 +187,7 @@ internal sealed class HostOptions
             DataSubjects = DataSubjectOptions.FromEnvironment(),
             FriendRequests = ChannelFriendRequestSettings.Parse(ReadOptional(ChannelFriendRequestSettings.EnabledVariable), ReadOptional(ChannelFriendRequestSettings.DailyCapVariable)),
             ChannelPolls = ChannelPollSettings.Parse(ReadOptional(ChannelPollSettings.ReadEnabledVariable), ReadOptional(ChannelPollSettings.ActionsEnabledVariable)),
+            FriendAnswers = ChannelFriendAnswerSettings.Parse(ReadOptional(ChannelFriendAnswerSettings.EnabledVariable)),
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };

@@ -637,7 +637,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Đăng nhập lại “{0}”</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>Bạn đang đăng nhập Zalo cá nhân bằng mã QR. Zalo không cung cấp giao diện chính thức cho việc này.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi lời mời kết bạn, chat nhóm và bình chọn trong nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi, chấp nhận và từ chối lời mời kết bạn, chat nhóm và bình chọn trong nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Hãy dùng tài khoản dành riêng cho công việc, không dùng tài khoản cá nhân quan trọng.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>Tôi đã hiểu rủi ro và chấp nhận</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Tạo mã QR</value></data>
@@ -2235,6 +2235,12 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>đã yêu cầu tạo một bình chọn trong nhóm</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Yêu cầu bình chọn bị từ chối</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>bị từ chối một yêu cầu bình chọn do giới hạn hoặc tạm dừng</value></data>
+  <data name="Audit_Name_100" xml:space="preserve"><value>Chấp nhận lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_100" xml:space="preserve"><value>đã yêu cầu chấp nhận một lời mời kết bạn</value></data>
+  <data name="Audit_Name_101" xml:space="preserve"><value>Từ chối lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_101" xml:space="preserve"><value>đã yêu cầu từ chối một lời mời kết bạn</value></data>
+  <data name="Audit_Name_102" xml:space="preserve"><value>Đóng thẻ lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_102" xml:space="preserve"><value>đã đóng một thẻ lời mời kết bạn không còn hiệu lực</value></data>
   <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Mã hội thoại</value></data>
   <data name="Audit_Detail_messageId" xml:space="preserve"><value>Mã tin nhắn</value></data>
   <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Thao tác bình chọn</value></data>

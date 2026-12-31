@@ -115,7 +115,8 @@ internal static class PostgresHost
                     stores.Routing,
                     pageTokenProtector,
                     new PostgresAccessTokenAccountStore(dataSource),
-                    options.ChannelPolls),
+                    options.ChannelPolls,
+                    options.FriendAnswers),
                 omniRoutingFactory: (notifiers, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
                     stores.Omnichannel,
                     stores.Routing,
@@ -210,6 +211,16 @@ internal static class PostgresHost
                     new PostgresIdentityAuditWriter(dataSource),
                     stores.Members,
                     options.FriendRequests,
+                    TimeProvider.System,
+                    loggerFactory,
+                    new PostgresChannelFriendInviteStore(dataSource)),
+                omniFriendInviteFactory: () => OmnichannelComposition.CreateFriendInviteService(
+                    stores.Omnichannel,
+                    new PostgresChannelFriendRequestStore(dataSource),
+                    new PostgresChannelFriendInviteStore(dataSource),
+                    new PostgresIdentityAuditWriter(dataSource),
+                    stores.Members,
+                    options.FriendAnswers,
                     TimeProvider.System,
                     loggerFactory),
                 omniPollFactory: () => OmnichannelComposition.CreateChannelPollService(

@@ -22,6 +22,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Privacy.C2S;
 using Nx.Contracts.Identity.Privacy.S2C;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
@@ -270,23 +271,12 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     public void ProductionComposition_WiresPrivacyNoticeServiceAndSignInAuditWriter()
     {
         // Cheap guard: the real composition root must pass both pieces, or production silently drops the opcodes and failure rows.
-        string composition = Path.Combine(FindRepositoryRoot(), "server", "Nx.Host", "Composition");
+        string composition = RepositoryFiles.PathOf("server/Nx.Host/Composition");
         string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
         string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));
 
         Assert.Contains("privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices", postgresHost, StringComparison.Ordinal);
         Assert.Contains("identity.AuditWriter", identityComposition, StringComparison.Ordinal);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new DirectoryNotFoundException("Nx.sln was not found above the test output directory.");
     }
 
     private async Task FailSignInAsync(string slug, string email)

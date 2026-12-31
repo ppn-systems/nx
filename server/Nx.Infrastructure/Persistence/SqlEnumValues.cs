@@ -174,6 +174,18 @@ internal static class SqlEnumValues
     public const string DealLostReasonNone = "0";
     public const string DealLostReasonMerged = "6";
 
+    /// <summary><c>omni_friend_invite.state</c> of a card that waits for an answer.</summary>
+    public const string ChannelFriendInviteStateWaiting = "1";
+
+    /// <summary><c>omni_friend_invite.state</c> of a card that is being declined, the last of the open states.</summary>
+    public const string ChannelFriendInviteStateDeclining = "3";
+    public const string ChannelFriendInviteStateNoLongerOpen = "6";
+
+    public const string ChannelFriendRequestStatusPending = "1";
+
+    public const string ChannelFriendRequestKindAccept = "4";
+    public const string ChannelFriendRequestKindDecline = "5";
+
     public const string LibraryPlaceAny = "0";
     public const string LibraryPlaceChannel = "1";
     public const string LibraryPlaceDirect = "2";
