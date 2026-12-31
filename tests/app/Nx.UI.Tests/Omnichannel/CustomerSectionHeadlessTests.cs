@@ -378,7 +378,9 @@ public sealed class CustomerSectionHeadlessTests
     {
         vm.Navigation.IsCompactLayout = true;
         Dispatcher.UIThread.RunJobs();
-        Press(window, Find<Button>(view, "CustomerFilterButton"));
+        Button filter = Find<Button>(view, "CustomerFilterButton");
+        Assert.Null(filter.Flyout);
+        Press(window, filter);
         Assert.True(vm.FilterSheet.IsCustomerSteps);
         CheckBox mine = PhoneSheet.Show(vm).GetVisualDescendants().OfType<CheckBox>().Single(static c => c.IsEffectivelyVisible);
         TextBlock text = mine.GetVisualDescendants().OfType<TextBlock>().Single();

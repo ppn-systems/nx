@@ -338,12 +338,14 @@ public sealed class InboxFilterHeadlessTests
         public Control Open()
         {
             Button button = this.Named<Button>("InboxFilterButton");
-            if (button.Flyout is null)
+            if (this.Scene.Workspace.Navigation.IsCompactLayout)
             {
+                // A phone's button holds no flyout: one left on it would open on the press, over no sheet.
+                Assert.Null(button.Flyout);
                 return this.OpenSheet(button);
             }
 
-            button.Flyout.ShowAt(button);
+            button.Flyout!.ShowAt(button);
             this.Settle();
             return this.Panel();
         }

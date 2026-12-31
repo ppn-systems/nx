@@ -498,7 +498,9 @@ public sealed class CustomerBookHeadlessTests
         if (page == "filter")
         {
             Button filter = Find<Button>(view, "BookFilterButton");
+            Assert.Null(filter.Flyout);
             Press(window, filter);
+            Assert.True(vm.FilterSheet.IsCustomerBook);
             root = PhoneSheet.Show(vm);
         }
         else if (page == "add")
