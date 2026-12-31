@@ -13,8 +13,8 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Contacts;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -199,7 +199,7 @@ public sealed class ComposerQuoteWithFileTests
 
     private sealed class Harness
     {
-        private readonly InMemoryFilePickerService _picker = new();
+        private readonly FakeFilePickerService _picker = new();
         public Harness(Func<ConversationRoomItem, ConversationRoomItem> change)
         {
             ConversationRoomItem internalRoom = new()
@@ -222,7 +222,7 @@ public sealed class ComposerQuoteWithFileTests
                 LastActivityAtUtc = s_now,
             };
 
-            this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            this.Session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             IReadOnlyList<ConversationRoomItem> rooms = [internalRoom, change(customerRoom)];
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -230,7 +230,7 @@ public sealed class ComposerQuoteWithFileTests
             _ = this.Session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
             this.Vm = new WorkspaceViewModel(
                 this.Session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 this.Loc,
                 _picker,
                 new FakeTimeProvider(s_now),

@@ -14,8 +14,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Composer;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -215,8 +213,8 @@ public sealed class QuickReplyInsertionHeadlessTests
     private static async Task RunAsync(Func<ConversationViewHost, Task> body, int width = 900)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
-        WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        FakeWorkspaceSession session = new(time);
+        WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await ws.InitializeAsync().ConfigureAwait(true);
         await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await ws.SelectRoomAsync(ws.ConversationList.Conversations.First(static c => c.ChannelBadgeText == "M").RoomId).ConfigureAwait(true);

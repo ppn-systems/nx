@@ -43,10 +43,6 @@ public sealed class ConversationHistoryViewModelTests
             Assert.False(f.Vm.IsVisible);
             Assert.False(f.Vm.ShowAction);
         }
-
-        ConversationHistoryViewModel noClient = new(null, new LocalizationService(), f.Time, static _ => 1, static (_, _) => { });
-        noClient.SetRoom(Room(s_roomA, ChannelKind.ZaloPersonal, group: true));
-        Assert.False(noClient.IsVisible);
     }
 
     [Fact]

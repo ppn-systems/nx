@@ -26,7 +26,6 @@ using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -82,7 +81,7 @@ public sealed class DesktopShellHeadlessTests
                             ? tail = StoreAfterAsync(tail, roomId, text)
                             : new TaskCompletionSource().Task;
                     });
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
@@ -219,7 +218,7 @@ public sealed class DesktopShellHeadlessTests
     public Task TheFirstHide_SaysThatTheAppKeepsRunning_OnceEver_AndAClickBringsItBack()
         => RunAsync(async () =>
         {
-            InMemoryUserPreferencesStore store = new();
+            FakeUserPreferencesStore store = new();
             FakeDesktopNotifier notifier = new();
             AppShellViewModel shell = this.CreateShell(notifier, store);
             await using (shell.ConfigureAwait(true))
@@ -315,7 +314,7 @@ public sealed class DesktopShellHeadlessTests
         => RunAsync(async () =>
         {
             string directory = Path.Combine(Path.GetTempPath(), "nx-front-" + Guid.NewGuid().ToString("N"));
-            Assert.True(SingleInstance.TryStart(directory, isShowcase: false, out SingleInstance? instance));
+            Assert.True(SingleInstance.TryStart(directory, out SingleInstance? instance));
             FakeDesktopNotifier notifier = new();
             IActivatableLifetime activatable = Substitute.For<IActivatableLifetime>();
             ConversationRoomItem room = _account.AddRoom("một");
@@ -347,7 +346,7 @@ public sealed class DesktopShellHeadlessTests
                             activatable.Activated += Raise.EventWith(new ActivatedEventArgs(ActivationKind.Reopen));
                             break;
                         case "second start":
-                            Assert.False(SingleInstance.TryStart(directory, isShowcase: false, out _));
+                            Assert.False(SingleInstance.TryStart(directory, out _));
                             Dispatcher.UIThread.RunJobs();
                             break;
                         default:
@@ -465,16 +464,16 @@ public sealed class DesktopShellHeadlessTests
 
     private AppShellViewModel CreateShell(IDesktopNotifier? notifier = null, IUserPreferencesStore? preferences = null)
         => new(
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             Substitute.For<IServerConnectionGateway>(),
             new LocalizationService(),
-            preferences ?? new InMemoryUserPreferencesStore(),
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
-            new InMemoryNotificationService(),
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            preferences ?? new FakeUserPreferencesStore(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
+            new FakeNotificationService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             desktopNotifier: notifier);
 }

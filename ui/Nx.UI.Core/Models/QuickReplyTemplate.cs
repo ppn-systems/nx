@@ -23,7 +23,7 @@ public sealed record QuickReplyTemplate(
     string Title,
     string Content)
 {
-    /// <summary>Initializes a personal template with a new id (offline showcase seed).</summary>
+    /// <summary>Initializes a personal template with a new id (seed data).</summary>
     public QuickReplyTemplate(string shortcut, string title, string content)
         : this(Guid.CreateVersion7(), QuickReplyScope.Personal, shortcut, title, content)
     {

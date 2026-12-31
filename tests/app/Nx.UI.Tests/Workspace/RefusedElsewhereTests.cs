@@ -17,7 +17,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -624,7 +624,7 @@ public sealed class RefusedElsewhereTests
 
     private static IWorkspaceSession Session(params ConversationRoomItem[] rooms)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadMessagesAsync(rooms[0].RoomId, Arg.Any<CancellationToken>())
@@ -634,7 +634,7 @@ public sealed class RefusedElsewhereTests
 
     private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, Guid roomId)
     {
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(roomId).ConfigureAwait(true);
         return vm;

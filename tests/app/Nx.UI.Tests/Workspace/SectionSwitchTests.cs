@@ -14,7 +14,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Shell;
@@ -33,7 +32,7 @@ public sealed class SectionSwitchTests
 
     private static async Task<SectionScene> StartAsync(int internalRooms = 3, int customerRooms = 3, Action<SectionScene>? arrange = null)
     {
-        SectionScene scene = new(internalRooms, customerRooms, 3, new SynchronousUIDispatcher());
+        SectionScene scene = new(internalRooms, customerRooms, 3, new FakeSynchronousUIDispatcher());
         arrange?.Invoke(scene);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         return scene;
@@ -205,7 +204,7 @@ public sealed class SectionSwitchTests
         bool readable = false;
         byte[] picture = [1, 2, 3];
         TaskCompletionSource failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        SectionScene scene = new(3, 3, 3, new SynchronousUIDispatcher(), picture);
+        SectionScene scene = new(3, 3, 3, new FakeSynchronousUIDispatcher(), picture);
         await using (scene.ConfigureAwait(true))
         {
             Guid unread = scene.Rooms[0].AvatarObjectId;
@@ -503,8 +502,8 @@ public sealed class SectionSwitchTests
     [InlineData(true)]
     public async Task ATappedPush_GoesBeforeTheRememberedConversation(bool listOnly)
     {
-        SectionScene scene = new(3, 3, 3, new SynchronousUIDispatcher());
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+        SectionScene scene = new(3, 3, 3, new FakeSynchronousUIDispatcher());
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
         await using (scene.ConfigureAwait(true))
         await using (shell.ConfigureAwait(true))
         {
@@ -543,7 +542,7 @@ public sealed class SectionSwitchTests
             _ = s.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             Hold(s, Customer(2), static r => r with { LastSeq = 3, LastReadSeq = 2, UnreadCount = 1, IsMarkedUnread = true, ChannelContactId = Guid.CreateVersion7() });
         }).ConfigureAwait(true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
         await using (scene.ConfigureAwait(true))
         await using (shell.ConfigureAwait(true))
         {

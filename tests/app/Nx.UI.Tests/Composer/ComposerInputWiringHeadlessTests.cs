@@ -17,9 +17,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
@@ -56,7 +54,7 @@ public sealed class ComposerInputWiringHeadlessTests
         => RunAsync(async (host, clipboard) =>
         {
             TextBox input = Input(host);
-            WorkspaceViewModel other = await CreateAsync(new InMemoryClipboardService()).ConfigureAwait(true);
+            WorkspaceViewModel other = await CreateAsync(new FakeClipboardService()).ConfigureAwait(true);
             await using (other.ConfigureAwait(true))
             {
                 host.View.DataContext = other;
@@ -87,7 +85,7 @@ public sealed class ComposerInputWiringHeadlessTests
         {
             TextBox input = Input(host);
             WorkspaceViewModel old = host.Workspace;
-            WorkspaceViewModel other = await CreateAsync(new InMemoryClipboardService()).ConfigureAwait(true);
+            WorkspaceViewModel other = await CreateAsync(new FakeClipboardService()).ConfigureAwait(true);
             await using (other.ConfigureAwait(true))
             {
                 host.View.DataContext = other;
@@ -116,7 +114,7 @@ public sealed class ComposerInputWiringHeadlessTests
             Assert.Equal("chào", old.MessageComposer.ComposerPreeditText);
             Assert.True(old.MessageComposer.Autocomplete.ChannelMentionPicker.IsComposing);
 
-            WorkspaceViewModel other = await CreateAsync(new InMemoryClipboardService()).ConfigureAwait(true);
+            WorkspaceViewModel other = await CreateAsync(new FakeClipboardService()).ConfigureAwait(true);
             await using (other.ConfigureAwait(true))
             {
                 host.View.DataContext = other;
@@ -210,9 +208,9 @@ public sealed class ComposerInputWiringHeadlessTests
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "The view host disposes the view model on the headless thread.")]
-    private static async Task RunAsync(Func<ConversationViewHost, InMemoryClipboardService, Task> body)
+    private static async Task RunAsync(Func<ConversationViewHost, FakeClipboardService, Task> body)
     {
-        InMemoryClipboardService clipboard = new();
+        FakeClipboardService clipboard = new();
         WorkspaceViewModel workspace = await CreateAsync(clipboard).ConfigureAwait(true);
         await ConversationViewHost.RunAsync(workspace, host => body(host, clipboard)).ConfigureAwait(true);
     }
@@ -221,14 +219,14 @@ public sealed class ComposerInputWiringHeadlessTests
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Ownership of the session transfers to the WorkspaceViewModel.")]
-    private static async Task<WorkspaceViewModel> CreateAsync(InMemoryClipboardService clipboard)
+    private static async Task<WorkspaceViewModel> CreateAsync(FakeClipboardService clipboard)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         WorkspaceViewModel workspace = new(
-            new ShowcaseWorkspaceSession(time),
-            new SynchronousUIDispatcher(),
+            new FakeWorkspaceSession(time),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             time,
             clipboardTextProvider: () => clipboard.GetTextAsync(),
             clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());

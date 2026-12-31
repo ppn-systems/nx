@@ -105,7 +105,7 @@ public sealed class AgentAvailabilityViewModelTests
 
     private sealed class Harness
     {
-        public Harness(IUIDispatcher? dispatcher = null, bool withClient = true, bool connection = false, params string[] permissions)
+        public Harness(IUIDispatcher? dispatcher = null, bool connection = false, params string[] permissions)
         {
             this.Session = connection
                 ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>()
@@ -113,7 +113,7 @@ public sealed class AgentAvailabilityViewModelTests
             this.Permissions = OmnichannelPermissionSet.Create(permissions);
             _ = this.Session.Account.Returns(SessionHarness.NewAccount());
             _ = this.Session.OmnichannelPermissions.Returns(_ => this.Permissions);
-            _ = this.Session.AgentAvailabilityClient.Returns(withClient ? this.Client : null);
+            _ = this.Session.AgentAvailabilityClient.Returns(this.Client);
             DirectoryStub.Answers(this.Session, this.Directory);
             this.Vm = new AgentAvailabilityViewModel(this.Session, dispatcher ?? new SyncDispatcher());
         }
@@ -148,19 +148,6 @@ public sealed class AgentAvailabilityViewModelTests
             Row(s_lan, AgentAvailability.Away, online: false),
             Row(SessionHarness.Me, AgentAvailability.Available),
         ]);
-    }
-
-    [Fact]
-    public async Task Start_WithoutClient_IsNotSupportedAndNeverCalls()
-    {
-        Harness h = new(withClient: false, permissions: Reader);
-
-        await h.Vm.StartAsync().ConfigureAwait(true);
-
-        Assert.False(h.Vm.IsSupported);
-        Assert.False(h.Vm.CanUse);
-        Assert.Equal(0, h.Client.ListCalls);
-        Assert.Null(h.Client.Callback);
     }
 
     [Fact]

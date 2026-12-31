@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -471,7 +470,7 @@ public sealed class WorkspaceReloadTests
         => ((ISessionConnectionWorkspaceSession)_session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private WorkspaceViewModel Create()
-        => new(_session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
+        => new(_session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), _time);
 
     private async Task<WorkspaceViewModel> StartAsync()
     {

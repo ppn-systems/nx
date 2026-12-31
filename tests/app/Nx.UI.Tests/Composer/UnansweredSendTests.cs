@@ -15,7 +15,6 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
@@ -749,7 +748,7 @@ public sealed partial class UnansweredSendTests
     // One internal channel and one customer conversation (Messenger unless a test says otherwise), over a session whose sends the test answers.
     private sealed class Harness
     {
-        private readonly InMemoryFilePickerService _picker = new();
+        private readonly FakeFilePickerService _picker = new();
         private long _seq = 1;
 
         public Harness(InMemoryLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
@@ -777,7 +776,7 @@ public sealed partial class UnansweredSendTests
                 LastActivityAtUtc = s_now,
             };
 
-            this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            this.Session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             IReadOnlyList<ConversationRoomItem> rooms = [internalRoom, customerRoom];
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -826,7 +825,7 @@ public sealed partial class UnansweredSendTests
                 });
 
             this.Time = new FakeTimeProvider(now ?? s_now);
-            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
+            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new FakeSynchronousUIDispatcher() : new SingleThreadUIDispatcher();
             this.Vm = new WorkspaceViewModel(this.Session, dispatcher, new LocalizationService(), _picker, this.Time, clipboardTextWriter: text =>
             {
                 this.Copied = text;

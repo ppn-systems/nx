@@ -11,8 +11,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -256,16 +254,16 @@ public sealed class OverlappingAttachTests
         IPrivacyAckStore? ackStore = null,
         IPrivacyNoticeClientSource? clients = null)
         => new(
-            new SynchronousUIDispatcher(),
-            gateway ?? new ShowcaseServerConnectionGateway(),
+            new FakeSynchronousUIDispatcher(),
+            gateway ?? new FakeServerConnectionGateway(),
             new LocalizationService(),
-            new InMemoryUserPreferencesStore(),
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
-            new InMemoryNotificationService(),
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            new FakeUserPreferencesStore(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
+            new FakeNotificationService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             privacyAckStore: ackStore,
             privacyNoticeClients: clients);

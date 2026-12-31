@@ -17,7 +17,6 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -50,7 +49,7 @@ public sealed class ContactRequestPictureTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                WorkspaceViewModel vm = new(list.Session, new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
+                WorkspaceViewModel vm = new(list.Session, new UIDispatcher(), new LocalizationService(), new FakeFilePickerService());
                 await using (vm.ConfigureAwait(true))
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);

@@ -23,7 +23,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Nx.Shell\Nx.Shell.csproj" />
-        <ProjectReference Include="..\..\ui\Nx.UI.Showcase\Nx.UI.Showcase.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\brands\Brand.targets" />

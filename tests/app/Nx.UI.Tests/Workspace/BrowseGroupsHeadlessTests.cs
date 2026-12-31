@@ -16,8 +16,6 @@ using NSubstitute;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -44,7 +42,7 @@ public sealed class BrowseGroupsHeadlessTests
                 bool phone = width < 600;
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time);
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
@@ -55,8 +53,8 @@ public sealed class BrowseGroupsHeadlessTests
                         Dispatcher.UIThread.RunJobs();
                         WorkspaceViewModel workspace = shell.ActiveWorkspace!;
                         workspace.BackToConversationListCommand.Execute(null);
-                        ShowcaseWorkspaceSession showcase = (ShowcaseWorkspaceSession)workspace.Session;
-                        showcase.SetCanJoinPublicChannels(false);
+                        FakeWorkspaceSession fake = (FakeWorkspaceSession)workspace.Session;
+                        fake.SetCanJoinPublicChannels(false);
                         Dispatcher.UIThread.RunJobs();
                         // On a phone the entry stands in the "..." menu: "+" holds only what creates something.
                         Button more = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "ConversationMoreButton");
@@ -75,7 +73,7 @@ public sealed class BrowseGroupsHeadlessTests
                         Assert.False(entry.IsVisible);
                         Assert.False(desktop.IsVisible);
 
-                        showcase.SetCanJoinPublicChannels(true);
+                        fake.SetCanJoinPublicChannels(true);
                         Dispatcher.UIThread.RunJobs();
 
                         Assert.True(entry.IsVisible);
@@ -103,11 +101,11 @@ public sealed class BrowseGroupsHeadlessTests
     public async Task DisposedWorkspace_SendsNoSearchThatWasStillWaiting()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession showcase = new(time);
-        await using ConfiguredAsyncDisposable showcaseScope = showcase.ConfigureAwait(true);
+        FakeWorkspaceSession fake = new(time);
+        await using ConfiguredAsyncDisposable fakeScope = fake.ConfigureAwait(true);
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        _ = session.Account.Returns(showcase.Account);
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        _ = session.Account.Returns(fake.Account);
+        WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         workspace.BrowseGroupsModal.SearchQuery = "club";
         session.ClearReceivedCalls();
@@ -127,7 +125,7 @@ public sealed class BrowseGroupsHeadlessTests
         _ = await session.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher());
                 await using (shell.ConfigureAwait(true))
                 {
                     WorkspaceViewModel workspace = shell.ActiveWorkspace!;

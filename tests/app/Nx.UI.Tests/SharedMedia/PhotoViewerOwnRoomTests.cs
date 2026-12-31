@@ -13,7 +13,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
@@ -563,7 +562,7 @@ public sealed class PhotoViewerOwnRoomTests
                 ExpiresAtUtc = firstExpires,
             };
             this.Second = Picture(s_room, s_second, 2, "second picture", null);
-            this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            this.Session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             this.List(Chat(s_room) with { IsOverseeReadOnly = overseen }, Chat(s_otherRoom));
             _ = this.Session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Picture(s_otherRoom, s_elsewhere, 1, "other", s_bytes)]));
@@ -581,7 +580,7 @@ public sealed class PhotoViewerOwnRoomTests
 
         public FakeTimeProvider Time { get; } = new(s_now);
 
-        public InMemoryFilePickerService Picker { get; } = new();
+        public FakeFilePickerService Picker { get; } = new();
 
         public List<byte[]> Copied { get; } = [];
 

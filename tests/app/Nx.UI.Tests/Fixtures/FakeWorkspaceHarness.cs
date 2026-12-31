@@ -1,0 +1,44 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+
+namespace Nx.UI.Tests.Fixtures;
+
+/// <summary>An initialized workspace over the fake session, and what the wiring tests do with its rooms.</summary>
+internal static class FakeWorkspaceHarness
+{
+    public static async Task RunAsync(DateTimeOffset now, Func<WorkspaceViewModel, FakeWorkspaceSession, LocalizationService, Task> body)
+    {
+        FakeTimeProvider time = new(now);
+        LocalizationService loc = new();
+        FakeWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await body(vm, session, loc).ConfigureAwait(true);
+            }
+        }
+    }
+
+    public static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
+        => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
+
+    public static async Task CreateOwnedGroupAsync(WorkspaceViewModel vm)
+    {
+        await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        vm.CreateGroupModal.Candidates[0].IsSelected = true;
+        vm.CreateGroupModal.Name = "Nhóm kiểm thử";
+        await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+}

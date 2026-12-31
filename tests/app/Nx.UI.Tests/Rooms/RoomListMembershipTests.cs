@@ -13,7 +13,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -300,7 +299,7 @@ public sealed class RoomListMembershipTests
 
     private async Task<WorkspaceViewModel> StartAsync()
     {
-        WorkspaceViewModel vm = new(this._session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(this._session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), this._time);
         await vm.InitializeAsync().ConfigureAwait(true);
         Assert.Equal(s_first, vm.Room.ActiveRoomId);
         return vm;

@@ -11,7 +11,7 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -182,7 +182,7 @@ public sealed class WorkspaceRefreshOrderTests
     }
 
     private static WorkspaceViewModel New(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        => new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
 
     private static IWorkspaceSession Session(bool cached, bool stranger = false)
     {
@@ -204,7 +204,7 @@ public sealed class WorkspaceRefreshOrderTests
             Body = "fresh",
             CreatedAtUtc = new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero),
         };
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(cached ? [room] : []));
         ConversationRoomItem direct = room with

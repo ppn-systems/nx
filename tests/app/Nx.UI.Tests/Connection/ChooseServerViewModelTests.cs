@@ -10,8 +10,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 
@@ -24,7 +23,7 @@ public sealed class ChooseServerViewModelTests
     [Fact]
     public async Task ProbeAcceptRejectRepinMismatchAndPasswordSignIn_WorkAsExpected()
     {
-        InMemoryKnownHostStore knownHosts = new();
+        FakeKnownHostStore knownHosts = new();
         FakeConnectionGateway gateway = new(knownHosts);
         LocalizationService loc = new();
         IWorkspaceSession? signedInSession = null;
@@ -37,7 +36,6 @@ public sealed class ChooseServerViewModelTests
                 signedInSession = session;
                 return Task.CompletedTask;
             },
-            static () => Task.CompletedTask,
             static () => { })
         {
             ServerUrlInput = "chat.ppnsystems.vn",
@@ -87,7 +85,7 @@ public sealed class ChooseServerViewModelTests
         Assert.True(vm.HasError);
         Assert.Null(signedInSession);
 
-        ShowcaseWorkspaceSession fakeSession = new();
+        FakeWorkspaceSession fakeSession = new();
         await using (fakeSession.ConfigureAwait(true))
         {
             gateway.NextPasswordOutcome = new PasswordSignInOutcome(true, IdentityAuthFailure.None, fakeSession);

@@ -17,7 +17,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -679,7 +678,7 @@ public sealed class ForwardCurrentMessageTests
             _ = session.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             FakeTimeProvider time = new(s_now);
             LocalizationService loc = new();
-            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
+            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new FakeSynchronousUIDispatcher() : new SingleThreadUIDispatcher();
             WorkspaceViewModel vm = new(session, dispatcher, loc, Substitute.For<IFilePickerService>(), time);
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_source).ConfigureAwait(true);

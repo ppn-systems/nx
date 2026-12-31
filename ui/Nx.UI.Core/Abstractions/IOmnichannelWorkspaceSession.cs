@@ -55,8 +55,8 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Sets or clears the shared manual-unread marker of an omnichannel conversation; the server re-checks the caller's right.</summary>
     Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default);
 
-    /// <summary>Gets the agent availability calls. Null means unsupported (offline showcase) and the UI hides the feature.</summary>
-    IAgentAvailabilityClient? AgentAvailabilityClient { get; }
+    /// <summary>Gets the agent availability calls.</summary>
+    IAgentAvailabilityClient AgentAvailabilityClient { get; }
 
     /// <summary>Gets the deal and task calls. Null means unsupported and the UI hides sales care.</summary>
     ICustomerCareClient? CustomerCareClient { get; }
@@ -67,14 +67,14 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the filtered inbox calls. Null means unsupported and the inbox filters only what the device holds.</summary>
     IInboxClient? InboxClient { get; }
 
-    /// <summary>Gets the manual channel friend request calls. Null means unsupported (offline showcase) and the UI hides the entry.</summary>
-    IChannelFriendRequestClient? FriendRequestClient { get; }
+    /// <summary>Gets the manual channel friend request calls.</summary>
+    IChannelFriendRequestClient FriendRequestClient { get; }
 
-    /// <summary>Gets the read-only group participants call. Null means unsupported (offline showcase) and the UI hides the section.</summary>
-    IGroupParticipantClient? GroupParticipantClient { get; }
+    /// <summary>Gets the read-only group participants call.</summary>
+    IGroupParticipantClient GroupParticipantClient { get; }
 
-    /// <summary>Gets the older-history call of omnichannel conversations. Null means unsupported (offline showcase) and the UI hides the strip.</summary>
-    IConversationHistoryClient? ConversationHistoryClient { get; }
+    /// <summary>Gets the older-history call of omnichannel conversations.</summary>
+    IConversationHistoryClient ConversationHistoryClient { get; }
 
     /// <summary>
     /// Makes a conversation known that the loaded list may not hold. A held one is returned without a request; any other

@@ -6,8 +6,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -130,12 +128,12 @@ public sealed class ShellToastRouterTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The shell owns the attached session.")]
     public async Task AWorkspaceAttachedWhileTheAppIsNotInFront_StartsThatWay_AndFollows()
     {
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false);
         await using (shell.ConfigureAwait(true))
         {
             shell.SetAppInFront(false);
 
-            await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
+            await shell.AttachSessionAsync(new FakeWorkspaceSession(_time)).ConfigureAwait(true);
 
             Assert.NotNull(shell.ActiveWorkspace);
             Assert.False(shell.ActiveWorkspace.Navigation.IsInView);
@@ -147,10 +145,10 @@ public sealed class ShellToastRouterTests
     }
 
     private static NotificationToastViewModel CreateToast()
-        => new(new InMemoryNotificationService(), static _ => false, static _ => Task.CompletedTask, static () => { });
+        => new(new FakeNotificationService(), static _ => false, static _ => Task.CompletedTask, static () => { });
 
     private static ArrivedMessage Arrived(Guid roomId) => new(roomId, Guid.CreateVersion7(), 6, "Phòng A", "Lan", IsDirect: false, "xin chào");
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, localization: new LocalizationService());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, localization: new LocalizationService());
 }

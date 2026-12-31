@@ -19,7 +19,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -129,7 +128,7 @@ internal sealed class CustomerRowsScene
         LocalizationService? localization = null)
     {
         LocalizationService loc = localization ?? new LocalizationService();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
@@ -143,7 +142,7 @@ internal sealed class CustomerRowsScene
             session,
             ui,
             loc,
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             new FakeTimeProvider(Start.AddHours(3)),
             onOpenMemberProfile: id =>
             {

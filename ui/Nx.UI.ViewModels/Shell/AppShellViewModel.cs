@@ -35,7 +35,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IdleLockMonitor _idleLockMonitor;
-    private readonly Func<IWorkspaceSession>? _showcaseSessionFactory;
     private readonly IFilePickerService _filePickerService;
     private readonly IScreenCaptureService _screenCaptureService;
     private readonly ScreenshotAttachmentFactory _screenshotFactory;
@@ -66,7 +65,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IFilePickerService filePickerService,
         TimeProvider? time = null,
         TimeSpan? idleLockTimeout = null,
-        Func<IWorkspaceSession>? showcaseSessionFactory = null,
         IVideoPlaybackFactory? videoPlayback = null,
         IPrivacyAckStore? privacyAckStore = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
@@ -96,7 +94,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _screenshotFactory = new ScreenshotAttachmentFactory(_loc);
         _filePickerService = filePickerService;
         _screenCaptureService = screenCaptureService;
-        _showcaseSessionFactory = showcaseSessionFactory;
         _idleLockMonitor = new IdleLockMonitor(_time, idleLockTimeout);
 
         _loc.LocaleChanged += this.OnLocaleChanged;
@@ -136,7 +133,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             connectionGateway,
             _loc,
             this.OnMemberSignedInAsync,
-            showcaseSessionFactory is null ? null : this.OpenShowcaseAsync,
             this.CancelAddServer,
             effectiveUpdateService.NotifyProtocolVersionMismatch);
 
@@ -1096,9 +1092,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.IsShowingChooseServer = false;
         }
     }
-
-    private Task OpenShowcaseAsync()
-        => _showcaseSessionFactory is null ? Task.CompletedTask : this.AttachSessionAsync(_showcaseSessionFactory());
 
     private void OnLocaleChanged()
     {

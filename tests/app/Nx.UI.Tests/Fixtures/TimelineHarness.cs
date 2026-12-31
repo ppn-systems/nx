@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -61,9 +60,9 @@ internal sealed class TimelineHarness
         List<ArrivedMessage> notifications = [];
         TimelineHarness harness = new(session, new WorkspaceViewModel(
             session,
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             loc,
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             new FakeTimeProvider(now),
             onIncomingNotificationCandidate: notifications.Add), loc, notifications);
         await harness.Vm.InitializeAsync().ConfigureAwait(true);

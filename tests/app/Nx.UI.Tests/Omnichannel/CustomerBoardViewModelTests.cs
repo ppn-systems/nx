@@ -13,7 +13,6 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
@@ -223,7 +222,7 @@ public sealed partial class CustomerListViewModelTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]), withConnection: true);
         _ = session.CustomerCareClient.Returns(this._care);
 
-        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
         await using (vm.ConfigureAwait(true))
         {
             Assert.Equal("1", vm.CustomerDue.Text);

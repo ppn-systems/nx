@@ -12,8 +12,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -32,10 +30,10 @@ public sealed class HeadlessTypingLabelViewTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(time);
+                    FakeWorkspaceSession session = new(time);
                     await using (session.ConfigureAwait(true))
                     {
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
@@ -48,14 +46,14 @@ public sealed class HeadlessTypingLabelViewTests
                         Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
                         window.Show();
 
-                        session.ShowcasePresence.RaiseTyping(room, peer, true);
+                        session.FakePresence.RaiseTyping(room, peer, true);
                         Dispatcher.UIThread.RunJobs();
                         TextBlock label = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Name == "TypingIndicatorLabel");
                         bool visible = label.IsVisible && !string.IsNullOrEmpty(label.Text);
                         string? value = label.Text;
                         string expectedText = vm.Room.Presence.TypingLabel;
 
-                        session.ShowcasePresence.RaiseTyping(room, peer, false);
+                        session.FakePresence.RaiseTyping(room, peer, false);
                         Dispatcher.UIThread.RunJobs();
                         return (visible, value, expectedText, !label.IsVisible);
                     }

@@ -15,7 +15,6 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -130,7 +129,7 @@ public sealed class UnsizedPictureHeadlessTests
             async () =>
             {
                 // Downloads end on the pool, so what they bring is posted to the headless UI thread.
-                WorkspaceViewModel workspace = new(server.Session, PhoneRoom.UIThreadDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
+                WorkspaceViewModel workspace = new(server.Session, PhoneRoom.UIThreadDispatcher(), new LocalizationService(), new FakeFilePickerService());
                 workspace.SetCompactLayout(compact);
                 await workspace.InitializeAsync().ConfigureAwait(true);
                 await workspace.SelectRoomAsync(room.RoomId).ConfigureAwait(true);

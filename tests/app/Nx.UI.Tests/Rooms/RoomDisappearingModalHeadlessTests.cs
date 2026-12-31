@@ -14,8 +14,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -30,9 +28,9 @@ public sealed class RoomDisappearingModalHeadlessTests
     [Fact]
     public async Task DetailsPane_ShowsOneRow_WithTitleAndCurrentValue_AndNoChips()
     {
-        await RunAsync((vm, details, modal, showcase) =>
+        await RunAsync((vm, details, modal, fake) =>
         {
-            _ = showcase;
+            _ = fake;
             _ = modal;
             Button row = RowButton(details, vm);
             List<string?> texts = [.. row.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)];
@@ -48,9 +46,9 @@ public sealed class RoomDisappearingModalHeadlessTests
     [Fact]
     public async Task Row_OpensModalWithCurrentValueChecked_CancelSendsNothing()
     {
-        await RunAsync(async (vm, details, modal, showcase) =>
+        await RunAsync(async (vm, details, modal, fake) =>
         {
-            _ = showcase;
+            _ = fake;
             RowButton(details, vm).Command!.Execute(null);
             Pump();
 
@@ -66,14 +64,14 @@ public sealed class RoomDisappearingModalHeadlessTests
 
             Assert.False(vm.Room.RoomActions.Disappearing.IsOpen);
             Assert.Equal(0, vm.Room.RoomActions.DisappearingSeconds);
-            Assert.Equal(0, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
+            Assert.Equal(0, (await StoredAsync(fake, vm).ConfigureAwait(true)).DisappearingSeconds);
         }).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task SelectingAnotherRadio_ThenConfirm_SendsOnceWithThatValue()
     {
-        await RunAsync(async (vm, details, modal, showcase) =>
+        await RunAsync(async (vm, details, modal, fake) =>
         {
             _ = details;
             vm.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
@@ -83,20 +81,20 @@ public sealed class RoomDisappearingModalHeadlessTests
             radio.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump();
             Assert.Equal(86400, vm.Room.RoomActions.Disappearing.SelectedSeconds);
-            Assert.Equal(0, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
+            Assert.Equal(0, (await StoredAsync(fake, vm).ConfigureAwait(true)).DisappearingSeconds);
 
             Button confirm = modal.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.ConfirmAcceptButton));
             await vm.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = confirm;
             Pump();
 
-            Assert.Equal(86400, (await StoredAsync(showcase, vm).ConfigureAwait(true)).DisappearingSeconds);
+            Assert.Equal(86400, (await StoredAsync(fake, vm).ConfigureAwait(true)).DisappearingSeconds);
             Assert.Equal(86400, vm.Room.RoomActions.DisappearingSeconds);
         }).ConfigureAwait(true);
     }
 
-    private static async Task<ConversationRoomItem> StoredAsync(ShowcaseWorkspaceSession showcase, WorkspaceViewModel vm)
-        => (await showcase.LoadRoomsAsync().ConfigureAwait(true)).First(r => r.RoomId == vm.Room.ActiveRoomId);
+    private static async Task<ConversationRoomItem> StoredAsync(FakeWorkspaceSession fake, WorkspaceViewModel vm)
+        => (await fake.LoadRoomsAsync().ConfigureAwait(true)).First(r => r.RoomId == vm.Room.ActiveRoomId);
 
     private static Button RowButton(ConversationDetailsView details, WorkspaceViewModel vm)
         => details.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.Command, vm.Room.RoomActions.Disappearing.OpenCommand));
@@ -110,21 +108,21 @@ public sealed class RoomDisappearingModalHeadlessTests
         }
     }
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, RoomDisappearingModalView, ShowcaseWorkspaceSession, Task> body)
+    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, RoomDisappearingModalView, FakeWorkspaceSession, Task> body)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                        IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                         ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct);
                         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
                         ConversationDetailsView details = new() { DataContext = vm };
@@ -137,7 +135,7 @@ public sealed class RoomDisappearingModalHeadlessTests
                         try
                         {
                             Pump();
-                            await body(vm, details, modal, showcase).ConfigureAwait(true);
+                            await body(vm, details, modal, fake).ConfigureAwait(true);
                         }
                         finally
                         {

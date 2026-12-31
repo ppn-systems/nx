@@ -14,8 +14,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -187,14 +185,14 @@ public sealed class SharedMediaItemMenuHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
                     WorkspaceViewModel vm = new(
-                        showcase,
-                        new SynchronousUIDispatcher(),
+                        fake,
+                        new FakeSynchronousUIDispatcher(),
                         new LocalizationService(),
-                        new InMemoryFilePickerService(),
+                        new FakeFilePickerService(),
                         time,
                         clipboardTextWriter: _ => Task.CompletedTask,
                         clipboardImageWriter: _ => Task.CompletedTask);

@@ -13,8 +13,6 @@ using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Platform.ContentProtection.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -25,7 +23,7 @@ namespace Nx.UI.Tests.Platform;
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
-    Justification = "The fixture owns and disposes the shell and the showcase session.")]
+    Justification = "The fixture owns and disposes the shell and the fake session.")]
 [Collection("Headless")]
 public sealed class ContentProtectionTests
 {
@@ -208,9 +206,9 @@ public sealed class ContentProtectionTests
 
     private sealed class Fixture : IAsyncDisposable
     {
-        private readonly ShowcaseWorkspaceSession _session;
+        private readonly FakeWorkspaceSession _session;
 
-        private Fixture(AppShellViewModel shell, ShowcaseWorkspaceSession session, Guid blocked, Guid open)
+        private Fixture(AppShellViewModel shell, FakeWorkspaceSession session, Guid blocked, Guid open)
         {
             this.Shell = shell;
             _session = session;
@@ -231,8 +229,8 @@ public sealed class ContentProtectionTests
         public static async Task<Fixture> CreateAsync()
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
-            ShowcaseWorkspaceSession session = new(time);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
+            FakeWorkspaceSession session = new(time);
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
             List<ConversationRoomItem> internalRooms = [.. rooms.Where(static r => r.Section == WorkspaceSection.InternalChat)];
             Guid blocked = internalRooms[0].RoomId;

@@ -173,7 +173,7 @@ internal sealed class ClosedDataHarness : IDisposable
     public AppShellViewModel Shell(IUIDispatcher? dispatcher = null)
     {
         ServerConnectionGateway gateway = this.Gateway();
-        return ShowcaseShellFactory.Create(
+        return FakeWorkspaceShell.Create(
             dispatcher ?? new SingleThreadUIDispatcher(),
             this.Time,
             startInWorkspace: false,

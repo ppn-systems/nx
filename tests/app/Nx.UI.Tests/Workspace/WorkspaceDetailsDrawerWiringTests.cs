@@ -9,13 +9,14 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.ShowcaseWorkspace;
+using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -29,13 +30,13 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
 
-    private static Task RunShowcaseAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
+    private static Task RunWorkspaceAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
         => RunAsync(s_now, (vm, _, loc) => body(vm, loc));
 
     [Fact]
     public async Task SelectRoom_ResetsTheOpenSubPaneToOverview()
     {
-        await RunShowcaseAsync(async (vm, _) =>
+        await RunWorkspaceAsync(async (vm, _) =>
         {
             ConversationListItemViewModel[] groups = Groups(vm);
             await vm.SelectRoomAsync(groups[0].RoomId).ConfigureAwait(true);
@@ -51,7 +52,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task SyncWorkspace_AfterReconnect_ResetsTheOpenSubPaneToOverview()
     {
-        await RunShowcaseAsync(async (vm, _) =>
+        await RunWorkspaceAsync(async (vm, _) =>
         {
             await vm.SelectRoomAsync(Groups(vm)[0].RoomId).ConfigureAwait(true);
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
@@ -66,7 +67,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task ToggleDetailsPane_WhenCompact_ResetsTheSubPaneAndTogglesMobileDetails()
     {
-        await RunShowcaseAsync((vm, _) =>
+        await RunWorkspaceAsync((vm, _) =>
         {
             vm.SetCompactLayout(true);
             vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
@@ -84,7 +85,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task OpenMembers_WhenCompact_ShowsThePaneAndOpensMobileDetails()
     {
-        await RunShowcaseAsync((vm, _) =>
+        await RunWorkspaceAsync((vm, _) =>
         {
             vm.SetCompactLayout(true);
             vm.Navigation.IsDetailsPaneOpen = false;
@@ -102,7 +103,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task OpenManageGroup_FollowsCanManageActiveRoom_ForAdminAndMember()
     {
-        await RunShowcaseAsync(async (vm, _) =>
+        await RunWorkspaceAsync(async (vm, _) =>
         {
             await CreateOwnedGroupAsync(vm).ConfigureAwait(true);
             Assert.True(vm.Room.CanManageActiveRoom);
@@ -122,7 +123,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     public async Task BeginEditCustomerInfo_ShowsTheOverviewOnTheDrawer()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -139,7 +140,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task CompactLayoutChange_RaisesTheDrawerNotificationsWithFreshValues()
     {
-        await RunShowcaseAsync((vm, _) =>
+        await RunWorkspaceAsync((vm, _) =>
         {
             List<string> order = [];
             bool backButtonInHandler = false;
@@ -175,7 +176,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task RoomKindChange_RaisesHeaderTitleOnTheDrawer_AndTheTitleFollowsTheRoom()
     {
-        await RunShowcaseAsync(async (vm, loc) =>
+        await RunWorkspaceAsync(async (vm, loc) =>
         {
             int raised = 0;
             vm.Room.DetailsDrawer.PropertyChanged += (_, e) =>
@@ -210,7 +211,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task PhotoViewer_ShareFromTheViewer_OpensTheShareModalForThatMessage()
     {
-        await RunShowcaseAsync(async (vm, _) =>
+        await RunWorkspaceAsync(async (vm, _) =>
         {
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =
@@ -230,7 +231,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     [Fact]
     public async Task PhotoViewer_Like_RebuildsTheTimelineWithTheNewReactions()
     {
-        await RunShowcaseAsync(async (vm, _) =>
+        await RunWorkspaceAsync(async (vm, _) =>
         {
             await vm.SelectRoomAsync(s_designRoomId).ConfigureAwait(true);
             MessageEntryViewModel[] images =

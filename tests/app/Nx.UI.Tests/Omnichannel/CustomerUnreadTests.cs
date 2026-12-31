@@ -19,7 +19,6 @@ using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -493,9 +492,9 @@ public sealed class CustomerUnreadTests
                 .Returns((OpStatus.Ok, []));
             w._vm = new WorkspaceViewModel(
                 w.Harness.Session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 w.Time,
                 onIncomingNotificationCandidate: message => w.Candidates.Add((message.RoomId, message.SenderName)));
             await w._vm.InitializeAsync().ConfigureAwait(true);

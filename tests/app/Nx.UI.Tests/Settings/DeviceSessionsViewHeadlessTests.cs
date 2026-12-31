@@ -15,7 +15,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
@@ -23,7 +22,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Settings;
 
-/// <summary>The signed-in devices card in the real app view, over the Showcase account.</summary>
+/// <summary>The signed-in devices card in the real app view, over the fake account.</summary>
 [Collection("Headless")]
 public sealed class DeviceSessionsViewHeadlessTests
 {
@@ -37,7 +36,7 @@ public sealed class DeviceSessionsViewHeadlessTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 24, 3, 0, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
@@ -116,7 +115,7 @@ public sealed class DeviceSessionsViewHeadlessTests
                     .Returns(list.Task, Task.FromResult<(OpStatus, IReadOnlyList<DeviceSessionItem>)>((OpStatus.Ok, [here, away])));
                 _ = account.Session.RevokeOwnDeviceSessionAsync(away.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(revoke.Task);
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);

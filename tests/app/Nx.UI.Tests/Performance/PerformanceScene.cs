@@ -14,7 +14,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -22,8 +21,8 @@ using Xunit;
 
 namespace Nx.UI.Tests.Performance;
 
-/// <summary>The app over the Showcase in a window, with a clock that moves only when a frame is drawn here.</summary>
-internal sealed class PerformanceScene(Window window, AppShellView view, AppShellViewModel shell, FakeTimeProvider time, InMemoryClipboardService clipboard)
+/// <summary>The app over the fake workspace in a window, with a clock that moves only when a frame is drawn here.</summary>
+internal sealed class PerformanceScene(Window window, AppShellView view, AppShellViewModel shell, FakeTimeProvider time, FakeClipboardService clipboard)
 {
     public AppShellViewModel Shell => shell;
 
@@ -33,7 +32,7 @@ internal sealed class PerformanceScene(Window window, AppShellView view, AppShel
 
     public FakeTimeProvider Time => time;
 
-    public InMemoryClipboardService Clipboard => clipboard;
+    public FakeClipboardService Clipboard => clipboard;
 
     public static async Task RunAsync(Func<PerformanceScene, Task> body, int width = 1200, int height = 420, IWorkspaceSession? session = null, FakeTimeProvider? clock = null,
         IServerConnectionGateway? gateway = null, Func<TimeSpan>? sinceBoot = null, string? deviceName = null, string? operatingSystem = null)
@@ -41,8 +40,8 @@ internal sealed class PerformanceScene(Window window, AppShellView view, AppShel
             async () =>
             {
                 FakeTimeProvider time = clock ?? new(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));
-                InMemoryClipboardService clipboard = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: session is null, clipboardService: clipboard,
+                FakeClipboardService clipboard = new();
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: session is null, clipboardService: clipboard,
                     connectionGateway: gateway, sinceBoot: sinceBoot, deviceName: deviceName, operatingSystem: operatingSystem);
                 await using (shell.ConfigureAwait(true))
                 {

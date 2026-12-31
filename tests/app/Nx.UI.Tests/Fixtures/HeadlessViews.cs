@@ -9,13 +9,11 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>What the headless view tests share: the layout pump, a shown window and a Showcase workspace.</summary>
+/// <summary>What the headless view tests share: the layout pump, a shown window and a fake workspace.</summary>
 internal static class HeadlessViews
 {
     public static void Pump()
@@ -36,26 +34,26 @@ internal static class HeadlessViews
         return new Shown(window);
     }
 
-    /// <summary>Runs the body on the shared session, over an initialized workspace of the Showcase session.</summary>
-    public static async Task InShowcaseAsync(
+    /// <summary>Runs the body on the shared session, over an initialized workspace of the fake session.</summary>
+    public static async Task InWorkspaceAsync(
         FakeTimeProvider time,
-        Func<WorkspaceViewModel, ShowcaseWorkspaceSession, Task> body,
+        Func<WorkspaceViewModel, FakeWorkspaceSession, Task> body,
         bool compact = false,
         LocalizationService? localization = null,
-        Action<ShowcaseWorkspaceSession>? arrange = null)
+        Action<FakeWorkspaceSession>? arrange = null)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                ShowcaseWorkspaceSession showcase = new(time);
-                arrange?.Invoke(showcase);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                arrange?.Invoke(fake);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), localization ?? new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         vm.SetCompactLayout(compact);
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        await body(vm, showcase).ConfigureAwait(true);
+                        await body(vm, fake).ConfigureAwait(true);
                     }
                 }
 

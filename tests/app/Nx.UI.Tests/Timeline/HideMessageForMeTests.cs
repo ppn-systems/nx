@@ -18,8 +18,6 @@ using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -100,10 +98,10 @@ public sealed class HideMessageForMeTests
     public async Task DeleteForMeCommand_RemovesEntryOnlyAfterOk_AndKeepsItOnNotFound()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);

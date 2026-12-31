@@ -16,8 +16,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
@@ -27,9 +25,9 @@ using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
 
-/// <summary>The card and the list marks of the showcase customers, in every state, and their pictures for a pull request.</summary>
+/// <summary>The card and the list marks of the fake customers, in every state, and their pictures for a pull request.</summary>
 [Collection("Headless")]
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the showcase session.")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the fake session.")]
 public sealed class CustomerCarePictureTests
 {
     private static readonly Guid s_withDeal = Guid.Parse("01930000-0000-7000-8000-000000002001");
@@ -38,11 +36,11 @@ public sealed class CustomerCarePictureTests
     [Theory]
     [InlineData("desktop", 320, false)]
     [InlineData("phone360", 360, true)]
-    public async Task EveryState_OfTheShowcaseCustomers_IsOnTheCard(string device, int width, bool compact)
+    public async Task EveryState_OfACustomer_IsOnTheCard(string device, int width, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 vm.Navigation.IsCompactLayout = compact;
@@ -135,7 +133,7 @@ public sealed class CustomerCarePictureTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 vm.Navigation.IsCompactLayout = compact;

@@ -31,7 +31,7 @@ public sealed class DrawingOptionsTests
     [InlineData(Windows11, Drawing.Default)]
     [InlineData(26100, Drawing.Default)]
     public void Create_WithoutArgument_ChoosesByTheBuild(int build, Drawing expected)
-        => AssertModes(expected, DrawingOptions.Create(["--showcase"], build));
+        => AssertModes(expected, DrawingOptions.Create(["--no-such-option"], build));
 
     [Theory]
     [InlineData(Windows10)]
@@ -44,8 +44,8 @@ public sealed class DrawingOptionsTests
         AssertModes(Drawing.Redirection, DrawingOptions.Create(["--Drawing=ReDirection"], build));
         AssertModes(Drawing.Software, DrawingOptions.Create(["--DRAWING=SOFTWARE"], build));
         AssertModes(Drawing.Default, DrawingOptions.Create(["--drawing=Composition"], build));
-        AssertModes(Drawing.Software, DrawingOptions.Create(["--showcase", "--drawing=software"], build));
-        AssertModes(Drawing.Default, DrawingOptions.Create(["--drawing=composition", "--showcase"], build));
+        AssertModes(Drawing.Software, DrawingOptions.Create(["--no-such-option", "--drawing=software"], build));
+        AssertModes(Drawing.Default, DrawingOptions.Create(["--drawing=composition", "--no-such-option"], build));
     }
 
     [Theory]

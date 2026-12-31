@@ -21,8 +21,6 @@ using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
@@ -420,10 +418,10 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         const string Secret = "nội dung đã xoá";
         FakeTimeProvider time = new(s_now);
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
@@ -454,10 +452,10 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     public async Task RoomFactsOlderThanTheReadPosition_KeepTheCounts()
     {
         FakeTimeProvider time = new(s_now);
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
@@ -480,10 +478,10 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     public async Task ActingDevice_DeletesAndClears_WithoutLoadingTheRoomAgain()
     {
         FakeTimeProvider time = new(s_now);
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
@@ -502,10 +500,10 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     public async Task OpenTimeline_DropsTheRows_KeepsDraftAndPlace_AndASecondTimeChangesNothing()
     {
         FakeTimeProvider time = new(s_now);
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);

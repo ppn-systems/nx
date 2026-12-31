@@ -19,7 +19,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
-using Nx.UI.Showcase.Fakes;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -67,13 +66,13 @@ public sealed class FailureReasonLineHeadlessTests
             // The customer's own message never says why, whatever it carries.
             Map(room, 6, "Cảm ơn em", DeliveryState.Failed, DeliveryFailureReason.Throttled, MessageDirection.Inbound, Guid.Empty),
         ];
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(messages));
         _ = session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
         LocalizationService loc = new() { Locale = locale };
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_sent));
+        WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), new FakeTimeProvider(s_sent));
         await workspace.InitializeAsync().ConfigureAwait(true);
         await workspace.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
 

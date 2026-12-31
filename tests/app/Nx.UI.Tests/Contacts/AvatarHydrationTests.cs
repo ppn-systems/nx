@@ -12,7 +12,7 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -109,7 +109,7 @@ public sealed class AvatarHydrationTests
     {
         FakeStorage storage = new();
         storage.AddCached(s_avatar);
-        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        AvatarBytesHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         TaskCompletionSource<byte[]> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         _ = hydrator.RequestAsync(s_avatar, b => tcs.TrySetResult(b));
@@ -125,7 +125,7 @@ public sealed class AvatarHydrationTests
     public async Task MissingAvatar_DownloadedOnce_ForManyRequesters()
     {
         FakeStorage storage = new();
-        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        AvatarBytesHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         TaskCompletionSource<byte[]> room = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<byte[]> member = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<byte[]> friend = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -155,7 +155,7 @@ public sealed class AvatarHydrationTests
     {
         FakeStorage storage = new();
         storage.FailNextDownloads(1);
-        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        AvatarBytesHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
 
         Task failed = hydrator.RequestAsync(s_avatar, _ => Assert.Fail("failed load must not invoke callbacks"));
         await failed.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -176,7 +176,7 @@ public sealed class AvatarHydrationTests
     public async Task RequestAsync_JoinedRequesters_ShareOneLoadTask()
     {
         FakeStorage storage = new();
-        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        AvatarBytesHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         TaskCompletionSource<byte[]> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<byte[]> second = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -201,7 +201,7 @@ public sealed class AvatarHydrationTests
     public async Task RequestAsync_MemoizedAvatar_ReturnsCompletedTask()
     {
         FakeStorage storage = new();
-        AvatarBytesHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        AvatarBytesHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         await hydrator.RequestAsync(s_avatar, _ => { }).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         byte[]? got = null;
@@ -217,7 +217,7 @@ public sealed class AvatarHydrationTests
     public async Task RoomList_ItemReceivesAvatarBytes_WhenRoomHasAvatarObjectId()
     {
         (IWorkspaceSession session, FakeStorage storage) = this.CreateSession();
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -235,7 +235,7 @@ public sealed class AvatarHydrationTests
     public async Task SelectingRoomTwice_DoesNotDownloadActiveRoomAvatarTwice()
     {
         (IWorkspaceSession session, FakeStorage storage) = this.CreateSession();
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

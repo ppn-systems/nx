@@ -704,11 +704,6 @@ public sealed class ChannelFriendRequestModalViewModelTests
         Assert.False(f.Vm.CanOpen);
         f.Room.ActiveRoom = f.Room.ActiveRoom with { ExternalChannel = ChannelKind.ZaloPersonal };
         Assert.True(f.Vm.CanOpen);
-
-        _ = f.Session.FriendRequestClient.Returns((IChannelFriendRequestClient?)null);
-        Assert.False(f.Vm.CanOpen);
-        f.Vm.OpenCommand.Execute(null);
-        Assert.False(f.Vm.IsOpen);
     }
 
     [Fact]

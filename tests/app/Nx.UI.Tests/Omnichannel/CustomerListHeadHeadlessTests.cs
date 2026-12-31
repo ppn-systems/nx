@@ -23,7 +23,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -293,8 +292,8 @@ public sealed class CustomerListHeadHeadlessTests
                 IChannelFriendRequestClient client = Substitute.For<IChannelFriendRequestClient>();
                 _ = server.Session.FriendRequestClient.Returns(client);
                 server.Served(rooms);
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     startInWorkspace: false,
                     localization: new LocalizationService { Locale = AppLocale.Vietnamese });
                 // The shell hears the width first, as in the app: it tells the workspace.

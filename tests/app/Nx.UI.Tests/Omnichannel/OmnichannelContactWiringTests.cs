@@ -14,6 +14,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -62,7 +63,7 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_Success_UpdatesHeaderAndClosesEditor()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.UpdateOmnichannelCustomerInfoAsync(ChannelVmFixture.Room, "Lan Anh", "0987654321", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
@@ -86,7 +87,7 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_NewNameIsWhatAQuickReplyShows()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.All, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
+            FakeWorkspaceData.AllPermissions, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
         _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
@@ -104,7 +105,7 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task SaveCustomerInfo_ContactWithoutAName_SavesThePhoneAndNoName()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
@@ -130,7 +131,7 @@ public sealed class OmnichannelContactWiringTests
     public async Task Preview_FollowsTheConversation_WhenTwoHaveTheSameTitle()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.All, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
+            FakeWorkspaceData.AllPermissions, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
         ConversationRoomItem room = Assert.Single(await session.LoadRoomsAsync(CancellationToken.None).ConfigureAwait(true));
         ConversationRoomItem first = room with { ContactName = "Trần Lan" };
         ConversationRoomItem second = first with { RoomId = Guid.CreateVersion7(), ContactName = "Lê Lan" };
@@ -156,7 +157,7 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_ServerRefuses_RollsBackAndShowsMappedError(OpStatus failure, string expectedKey)
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(failure));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
@@ -204,7 +205,7 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task OpenDetails_LoadsPhoneViaGetContact()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadOmnichannelContactAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, "+84911112222")));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
@@ -218,7 +219,7 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task ContactPush_UpdatesActiveHeader()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

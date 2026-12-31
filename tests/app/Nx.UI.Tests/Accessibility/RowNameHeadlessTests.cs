@@ -26,8 +26,6 @@ using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -184,10 +182,10 @@ public sealed class RowNameHeadlessTests
 
     [Fact]
     public Task DropDowns_HaveANameAndSayWhatIsChosen()
-        => RunAsync(async (vm, showcase) =>
+        => RunAsync(async (vm, fake) =>
         {
             LocalizationService loc = vm.L;
-            ProfileModalViewModel profile = new(loc, new InMemoryFilePickerService(), () => showcase, () => showcase.Account);
+            ProfileModalViewModel profile = new(loc, new FakeFilePickerService(), () => fake, () => fake.Account);
             await profile.OpenOwnProfileAsync().ConfigureAwait(true);
             profile.BeginEditCommand.Execute(null);
             profile.Form.SelectedBirthDay = 12;
@@ -204,7 +202,7 @@ public sealed class RowNameHeadlessTests
                 [(loc.PollEndTimeLabel, vm.MessageComposer.PollModal.EndChoices[0])],
                 Boxes(poll)));
 
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), localization: loc);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), localization: loc);
             await shell.Settings.LoadAsync().ConfigureAwait(true);
             GeneralSettingsView general = new() { DataContext = shell.Settings };
             Show(general, 900, 900, _ => Assert.Equal(
@@ -363,7 +361,7 @@ public sealed class RowNameHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
                     HeadlessPump.Run();
@@ -421,19 +419,19 @@ public sealed class RowNameHeadlessTests
         }
     }
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ShowcaseWorkspaceSession, Task> body)
+    private static async Task RunAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, Task> body)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        await body(vm, showcase).ConfigureAwait(true);
+                        await body(vm, fake).ConfigureAwait(true);
                     }
                 }
 
@@ -446,7 +444,7 @@ public sealed class RowNameHeadlessTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                SectionScene scene = new(1, 0, 0, new SynchronousUIDispatcher());
+                SectionScene scene = new(1, 0, 0, new FakeSynchronousUIDispatcher());
                 await using (scene.ConfigureAwait(true))
                 {
                     Guid room = SectionScene.InternalId(0);

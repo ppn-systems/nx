@@ -10,18 +10,16 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>Messages with attachments for the shared-media tests, and the details pane over a showcase room.</summary>
+/// <summary>Messages with attachments for the shared-media tests, and the details pane over a room of the fake.</summary>
 internal static class SharedMediaSamples
 {
     public static readonly Guid RoomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
     public static readonly DateTimeOffset Now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
-    private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     public static ChatMessageItem Msg(int seq, string body = "", ChatAttachmentPreview? att = null, bool recalled = false)
         => new()
@@ -49,29 +47,29 @@ internal static class SharedMediaSamples
             ContentType = contentType,
         };
 
-    /// <summary>Runs <paramref name="body"/> over the details pane of the seeded showcase room, in a window 1200 high.</summary>
-    public static async Task RunDetailsAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, InMemoryFilePickerService? picker = null)
+    /// <summary>Runs <paramref name="body"/> over the details pane of the seeded room, in a window 1200 high.</summary>
+    public static async Task RunDetailsAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, FakeFilePickerService? picker = null)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                FakeWorkspaceSession fake = new(time);
+                await using (fake.ConfigureAwait(true))
                 {
                     WorkspaceViewModel vm = new(
-                        showcase,
-                        new SynchronousUIDispatcher(),
+                        fake,
+                        new FakeSynchronousUIDispatcher(),
                         new LocalizationService(),
-                        picker ?? new InMemoryFilePickerService(),
+                        picker ?? new FakeFilePickerService(),
                         time,
                         clipboardTextWriter: _ => Task.CompletedTask,
                         clipboardImageWriter: _ => Task.CompletedTask);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
+                        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
                         ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.Panel };
                         Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.Panel, Height = 1200, Content = view });
                         window.Show();

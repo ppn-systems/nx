@@ -17,7 +17,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
@@ -112,7 +112,7 @@ public sealed class DangerConfirmationTests
         bool awaitRoom = true)
     {
         ConversationRoomItem[] rooms = [room ?? Room(), Room(s_other), Room(s_third)];
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, withConnection: withConnection);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, withConnection: withConnection);
         if (organizationAdmin)
         {
             ServerAccountDescriptor admin = session.Account with { IsOrganizationAdmin = true };
@@ -128,7 +128,7 @@ public sealed class DangerConfirmationTests
         _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.DeleteRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         arrange?.Invoke(session);
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         // Starting the workspace opens the first room, so it waits for that room's reads too.
         Task opening = OpenRoomAsync(vm);
         if (awaitRoom)

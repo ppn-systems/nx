@@ -11,7 +11,7 @@ using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Push;
 
-/// <summary>Process-local <see cref="IPushDeviceIdStore"/> used by tests and showcase mode.</summary>
+/// <summary>Process-local <see cref="IPushDeviceIdStore"/> used by tests.</summary>
 public sealed class InMemoryPushDeviceIdStore : IPushDeviceIdStore
 {
     private readonly ConcurrentDictionary<string, Guid> _ids = new(StringComparer.Ordinal);

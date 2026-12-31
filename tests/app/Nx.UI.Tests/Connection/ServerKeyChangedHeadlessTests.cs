@@ -323,7 +323,7 @@ public sealed class ServerKeyChangedHeadlessTests
                 lifecycle: _lifecycle);
             IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
             ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(_session));
-            _shell = ShowcaseShellFactory.Create(new UIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: this.Loc);
+            _shell = FakeWorkspaceShell.Create(new UIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: this.Loc);
             _view = new WorkspaceView { DataContext = _shell };
             _window = HeadlessWindows.Track(new Window { Width = 1200, Height = 800, Content = _view });
         }

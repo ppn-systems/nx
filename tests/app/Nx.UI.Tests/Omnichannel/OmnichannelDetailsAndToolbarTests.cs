@@ -10,8 +10,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -26,10 +25,10 @@ public sealed class OmnichannelDetailsAndToolbarTests
     public async Task Omnichannel_OrganizationLabels_AreSeparateFromPersonalLabels_AndStaySynchronized()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -78,7 +77,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
     public async Task OmnichannelConversationChanged_NewRoom_AppearsInOmnichannelSection()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession inner = new(time);
+        FakeWorkspaceSession inner = new(time);
         await using (inner.ConfigureAwait(true))
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
@@ -88,7 +87,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
                 .Returns(await inner.LoadContactsAsync().ConfigureAwait(true));
 
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

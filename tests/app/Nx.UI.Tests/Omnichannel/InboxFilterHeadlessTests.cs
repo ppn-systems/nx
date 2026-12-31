@@ -20,7 +20,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -266,7 +265,7 @@ public sealed class InboxFilterHeadlessTests
                 {
                     Totals = new InboxTotals(OpStatus.Ok, 120, 150, 4),
                 };
-                SectionScene scene = new(1, 2, 1, new SynchronousUIDispatcher(), inbox: client);
+                SectionScene scene = new(1, 2, 1, new FakeSynchronousUIDispatcher(), inbox: client);
                 if (permissions is not null)
                 {
                     _ = scene.Session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(new HashSet<string>(permissions)));

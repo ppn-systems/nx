@@ -25,7 +25,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -239,20 +238,20 @@ public sealed class InboxErrorTests
         PickedMediaFile refused = new() { FileName = "a.webp", ContentType = "image/webp", Data = new byte[16], ImageWidth = 4, ImageHeight = 4 };
         PickedMediaFile accepted = new() { FileName = "b.png", ContentType = "image/png", Data = new byte[16], ImageWidth = 4, ImageHeight = 4 };
         IReadOnlyList<PickedMediaFile> batch = refusedFirst ? [refused, accepted] : [accepted, refused];
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         IReadOnlyList<ConversationRoomItem> rooms =
         [
             new ConversationRoomItem { RoomId = ChannelVmFixture.Room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, ExternalChannel = ChannelKind.FacebookPage, Title = "Lan", LastSeq = 1, LastActivityAtUtc = s_now },
         ];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         foreach (PickedMediaFile file in batch)
         {
             picker.NextImages.Add(file);
         }
 
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, new FakeTimeProvider(s_now), clipboardMediaProvider: () => Task.FromResult(batch));
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, new FakeTimeProvider(s_now), clipboardMediaProvider: () => Task.FromResult(batch));
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -347,7 +346,7 @@ public sealed class InboxErrorTests
                 // Only Facebook refuses the file type used here, and only Zalo has pins and unread markers.
                 Harness h = new(writer == Writer.Load, writer == Writer.Attachment ? ChannelKind.FacebookPage : ChannelKind.ZaloPersonal);
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), new FakeTimeProvider(s_now), startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), new FakeTimeProvider(s_now), startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(h.Session).ConfigureAwait(true);
@@ -378,7 +377,7 @@ public sealed class InboxErrorTests
         public Harness(bool failingLoad, ChannelKind channel)
         {
             this.Session = ChannelVmFixture.CreateSession(
-                OmnichannelPermissionSet.All,
+                FakeWorkspaceData.AllPermissions,
                 replies: [s_reply],
                 labels: [new ConversationLabelItem { LabelId = s_tag, Name = "VIP", RoomIds = [] }]);
             IReadOnlyList<ConversationRoomItem> rooms = [Customer(ChannelVmFixture.Room, "Lan", channel), Customer(s_other, "Hoa", channel)];

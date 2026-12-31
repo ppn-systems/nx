@@ -180,9 +180,6 @@
   <data name="PreProvisionedNotice" xml:space="preserve">
     <value>Sign in using the account provided by your organization administrator.</value>
   </data>
-  <data name="ShowcaseButtonLabel" xml:space="preserve">
-    <value>Preview sample workspace</value>
-  </data>
   <data name="TofuModalTitle" xml:space="preserve">
     <value>Confirm new server connection</value>
   </data>

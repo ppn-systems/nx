@@ -12,8 +12,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -115,7 +113,7 @@ public sealed class MessageMediaHydrationTests
         storage.AddCached(objectId);
         ChatMessageItem msg = Message(objectId);
         TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
 
         hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
@@ -132,7 +130,7 @@ public sealed class MessageMediaHydrationTests
         FakeStorage storage = new();
         ChatMessageItem msg = Message(Guid.CreateVersion7());
         TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
 
         hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
         hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
@@ -148,7 +146,7 @@ public sealed class MessageMediaHydrationTests
     public void MissingImage_NotDownloaded_WhenAutoPreloadOff()
     {
         FakeStorage storage = new();
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
 
         hydrator.Hydrate(s_roomId, [Message(Guid.CreateVersion7())], allowNetworkDownload: false, (_, _, _, _) => { });
 
@@ -162,7 +160,7 @@ public sealed class MessageMediaHydrationTests
         FakeStorage storage = new();
         Guid objectId = Guid.CreateVersion7();
         storage.AddCached(objectId);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
 
         hydrator.Hydrate(
             s_roomId,
@@ -184,7 +182,7 @@ public sealed class MessageMediaHydrationTests
         storage.AddVanished(objectId);
         ChatMessageItem msg = Message(objectId);
         TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
@@ -214,7 +212,7 @@ public sealed class MessageMediaHydrationTests
         ChatMessageItem msg = Message(objectId);
         // Another message with the same object: it has no load of its own that could still be running.
         ChatMessageItem again = Message(objectId);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate(ChatMessageItem item) => hydrator.Hydrate(s_roomId, [item], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate(msg);
@@ -247,7 +245,7 @@ public sealed class MessageMediaHydrationTests
     {
         FakeStorage storage = new() { DownloadFails = true };
         ChatMessageItem msg = Message(Guid.CreateVersion7());
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
         // The messages being loaded. Nothing outside the class says that a failed load has let go of its message.
         ConcurrentDictionary<Guid, byte> loading = (ConcurrentDictionary<Guid, byte>)typeof(MessageMediaHydrator)
@@ -280,7 +278,7 @@ public sealed class MessageMediaHydrationTests
         Guid objectId = Guid.CreateVersion7();
         ChatMessageItem msg = Message(objectId);
         TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
@@ -304,7 +302,7 @@ public sealed class MessageMediaHydrationTests
         storage.ReleaseDownloads();
         Guid objectId = Guid.CreateVersion7();
         ChatMessageItem msg = Message(objectId);
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
@@ -324,7 +322,7 @@ public sealed class MessageMediaHydrationTests
     {
         FakeStorage storage = new() { DownloadFails = true };
         ChatMessageItem msg = Message(Guid.CreateVersion7());
-        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        MessageMediaHydrator hydrator = new(storage, new FakeSynchronousUIDispatcher());
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
@@ -344,11 +342,11 @@ public sealed class MessageMediaHydrationTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero));
         LocalizationService loc = new();
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), loc, picker, time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), loc, picker, time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);

@@ -17,7 +17,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
@@ -681,9 +680,9 @@ public sealed class DisappearingTimelineTests
         public bool CheckAccess() => true;
     }
 
-    private sealed class Scene(IWorkspaceSession session, WorkspaceViewModel vm, Clock time, SignalingDispatcher dispatcher, LocalizationService loc, InMemoryFilePickerService picker) : IAsyncDisposable
+    private sealed class Scene(IWorkspaceSession session, WorkspaceViewModel vm, Clock time, SignalingDispatcher dispatcher, LocalizationService loc, FakeFilePickerService picker) : IAsyncDisposable
     {
-        public InMemoryFilePickerService Picker => picker;
+        public FakeFilePickerService Picker => picker;
 
         public IWorkspaceSession Session => session;
 
@@ -757,7 +756,7 @@ public sealed class DisappearingTimelineTests
             LocalizationService loc = new();
             Clock time = new();
             SignalingDispatcher dispatcher = new();
-            InMemoryFilePickerService picker = new();
+            FakeFilePickerService picker = new();
             WorkspaceViewModel vm = new(session, dispatcher, loc, picker, time, videoPlayback: player);
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);

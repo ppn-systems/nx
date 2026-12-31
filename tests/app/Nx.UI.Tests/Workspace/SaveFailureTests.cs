@@ -18,8 +18,6 @@ using Nx.UI.Tests.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
-using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -345,7 +343,7 @@ public sealed class SaveFailureTests
             DirectoryStub.Answers(this.Session, []);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
-            _ = this.Session.Account.Returns(new ShowcaseWorkspaceSession().Account);
+            _ = this.Session.Account.Returns(new FakeWorkspaceSession().Account);
             this.Vm = new CreateGroupModalViewModel(
                 this.Session,
                 new LocalizationService(),
@@ -478,12 +476,12 @@ public sealed class SaveFailureTests
     [Fact]
     public async Task MarkAllRead_GoesOnAfterATimeOutAndKeepsThatRoomUnread()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem failing = NewRoom() with { RoomId = Guid.CreateVersion7(), UnreadCount = 2, LastSeq = 2 };
         ConversationRoomItem marked = NewRoom() with { RoomId = Guid.CreateVersion7(), UnreadCount = 3, LastSeq = 3 };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([failing, marked]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([failing, marked]));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         await using (vm.ConfigureAwait(true))
         {
             // Unanswered from the start: the first load already shows that room and tries to mark it read.
@@ -505,11 +503,11 @@ public sealed class SaveFailureTests
     [Fact]
     public async Task MarkAllRead_AfterNoAnswer_DoesNotWaitForEachRoomInTurn()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem[] rooms = [.. Enumerable.Range(1, 3).Select(_ => NewRoom() with { RoomId = Guid.CreateVersion7(), UnreadCount = 1, LastSeq = 1 })];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         await using (vm.ConfigureAwait(true))
         {
             // The first load shows a room and tries to mark it read; refused, so that all three stay unread.
@@ -532,12 +530,12 @@ public sealed class SaveFailureTests
     [Fact]
     public async Task MarkAllRead_OfManyRooms_RunsFourAtATimeAndRefreshesTheListOnce()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem[] rooms = ManyUnreadRooms(50);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         int refreshes = 0;
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), () => refreshes++);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), () => refreshes++);
         await using (vm.ConfigureAwait(true))
         {
             // The first load shows a room and tries to mark it read; refused, so that all stay unread.
@@ -569,11 +567,11 @@ public sealed class SaveFailureTests
     [Fact]
     public async Task MarkAllRead_WhenACallGetsNoAnswer_StartsAllTheRestAtOnce()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem[] rooms = ManyUnreadRooms(9);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         await using (vm.ConfigureAwait(true))
         {
             _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
@@ -621,13 +619,13 @@ public sealed class SaveFailureTests
 
     private static async Task<ProfileModalViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task<OpStatus>> addFriend)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         Guid colleague = Guid.CreateVersion7();
         _ = session.GetMemberProfileAsync(colleague, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new MemberProfileModel { MemberId = colleague, DisplayName = "Anna" }));
         ProfileModalViewModel vm = new(
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             () => session,
             () => session.Account,
             onStartDirectChat: startChat,
@@ -670,7 +668,7 @@ public sealed class SaveFailureTests
 
     private static IWorkspaceSession StrangerSession(bool allowed, string name)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ServerAccountDescriptor account = session.Account with { MemberId = Guid.CreateVersion7(), OrganizationId = Guid.CreateVersion7(), ScopeKey = name };
         _ = session.Account.Returns(account);
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot { AllowStrangerMessages = allowed }));
@@ -678,7 +676,7 @@ public sealed class SaveFailureTests
     }
 
     private static AppShellViewModel Shell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: new InMemoryUserPreferencesStore());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: new FakeUserPreferencesStore());
 
     [Theory]
     [InlineData(false)]

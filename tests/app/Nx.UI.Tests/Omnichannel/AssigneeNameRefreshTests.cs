@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
@@ -60,7 +60,7 @@ public sealed class AssigneeNameRefreshTests
     // A session whose one assignee has the name last handed to the returned function.
     private static (IWorkspaceSession Session, Func<string, string> Rename) Session()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, assignees: [s_agent]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, assignees: [s_agent]);
         string name = "Old Name";
         _ = session.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<IReadOnlyDictionary<Guid, string>>(

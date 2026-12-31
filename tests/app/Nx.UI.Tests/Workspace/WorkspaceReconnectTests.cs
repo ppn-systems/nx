@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -136,7 +135,7 @@ public sealed class WorkspaceReconnectTests
     }
 
     private WorkspaceViewModel Create(IWorkspaceSession session)
-        => new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        => new(session, new SingleThreadUIDispatcher(), _loc, new FakeFilePickerService(), _time);
 
     private static ConversationRoomItem CreateRoom()
         => new()

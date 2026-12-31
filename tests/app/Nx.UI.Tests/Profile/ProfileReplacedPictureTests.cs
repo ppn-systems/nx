@@ -9,7 +9,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Profile;
 using Xunit;
@@ -37,7 +36,7 @@ public sealed class ProfileReplacedPictureTests
     [InlineData(Elsewhere.Untouched)]
     public async Task AReplyWithoutPictureBytes_KeepsAPictureOnlyWhileItsIdStays(Elsewhere elsewhere)
     {
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService());
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService());
         await using (shell.ConfigureAwait(true))
         {
             ProfileAccount account = new("aaaaaaaaaaaaaaaa", "Old");

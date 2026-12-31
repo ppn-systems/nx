@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -287,7 +286,7 @@ public sealed class DraftsSurviveTests
     {
         DesktopAccount account = new("0123456789abcdef", Guid.CreateVersion7());
         ConversationRoomItem room = account.AddRoom("Khách", customer: true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), new FakeTimeProvider(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), new FakeTimeProvider(), startInWorkspace: false);
         await using (shell.ConfigureAwait(true))
         {
             await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
@@ -348,7 +347,7 @@ public sealed class DraftsSurviveTests
 
     private static async Task<WorkspaceViewModel> OpenAsync(DesktopAccount account, ConversationRoomItem room, TimeProvider time)
     {
-        WorkspaceViewModel vm = new(account.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(account.Session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
         return vm;
@@ -372,7 +371,7 @@ public sealed class DraftsSurviveTests
         ComposerMode mode)
     {
         FakeTimeProvider time = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
         await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
         if (moment == Moment.BackToTheList)
         {

@@ -9,8 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
@@ -23,7 +22,7 @@ public sealed class SharedMediaItemMenuTests
 {
     private static readonly Guid s_roomId = RoomId;
     private static readonly DateTimeOffset s_now = Now;
-    private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Recorder
     {
@@ -291,9 +290,9 @@ public sealed class SharedMediaItemMenuTests
 
     private sealed class Host : IAsyncDisposable
     {
-        private readonly ShowcaseWorkspaceSession _session;
+        private readonly FakeWorkspaceSession _session;
 
-        private Host(ShowcaseWorkspaceSession session, WorkspaceViewModel vm, InMemoryFilePickerService picker, List<string> texts, List<byte[]> images)
+        private Host(FakeWorkspaceSession session, WorkspaceViewModel vm, FakeFilePickerService picker, List<string> texts, List<byte[]> images)
         {
             _session = session;
             this.Vm = vm;
@@ -308,26 +307,26 @@ public sealed class SharedMediaItemMenuTests
 
         public List<byte[]> ImagesSource { get; }
 
-        public InMemoryFilePickerService PickerSource { get; }
+        public FakeFilePickerService PickerSource { get; }
 
         public static async Task<Host> CreateAsync()
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
 #pragma warning disable CA2000 // ownership moves to the returned Host, which disposes both.
-            ShowcaseWorkspaceSession session = new(time);
+            FakeWorkspaceSession session = new(time);
             List<string> texts = [];
             List<byte[]> images = [];
-            InMemoryFilePickerService picker = new();
+            FakeFilePickerService picker = new();
             WorkspaceViewModel vm = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
                 picker,
                 time,
                 clipboardTextWriter: t => { texts.Add(t); return Task.CompletedTask; },
                 clipboardImageWriter: b => { images.Add(b); return Task.CompletedTask; });
             await vm.InitializeAsync().ConfigureAwait(true);
-            await vm.SelectRoomAsync(s_showcaseRoom).ConfigureAwait(true);
+            await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
             return new Host(session, vm, picker, texts, images);
 #pragma warning restore CA2000
         }
@@ -398,7 +397,7 @@ public sealed class SharedMediaItemMenuTests
             h.PickerSource.NextFiles.Add(new PickedMediaFile { FileName = "gui-di.pdf", ContentType = "application/pdf", Data = new byte[256] });
             await h.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            h.Vm.MessageTimeline.SharedMedia.Rebuild(s_showcaseRoom);
+            h.Vm.MessageTimeline.SharedMedia.Rebuild(s_room);
             SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files.Single(f => f.FileName == "gui-di.pdf");
 
             await pdf.SaveToDeviceCommand.ExecuteAsync(null).ConfigureAwait(true);

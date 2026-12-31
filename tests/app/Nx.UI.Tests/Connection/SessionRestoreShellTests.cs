@@ -13,7 +13,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -163,7 +162,7 @@ public sealed class SessionRestoreShellTests
     }
 
     private AppShellViewModel CreateShell(IServerConnectionGateway gateway)
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: new LocalizationService());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: new LocalizationService());
 
     private static IWorkspaceSession CreateSession(string scopeKey)
     {

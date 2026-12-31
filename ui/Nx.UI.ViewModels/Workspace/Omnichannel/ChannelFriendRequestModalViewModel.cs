@@ -194,7 +194,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     public bool IsFoundVisible => this.Phase is FriendRequestPhase.Found;
 
     /// <summary>Gets a value indicating whether the entry may be offered for the active room.</summary>
-    public bool CanOpen => FriendRequestAvailability.CanOffer(_room.ActiveRoom, _permissions(), _session.FriendRequestClient is not null)
+    public bool CanOpen => FriendRequestAvailability.CanOffer(_room.ActiveRoom, _permissions())
         && !(this.HasWaitingInvite?.Invoke(_room.ActiveRoom!.RoomId) ?? false);
 
     // A person whose own request waits for an answer is not asked in turn.
@@ -289,8 +289,8 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     [RelayCommand(CanExecute = nameof(CanFind), AllowConcurrentExecutions = false)]
     private async Task FindAsync()
     {
-        IChannelFriendRequestClient? client = _session.FriendRequestClient;
-        if (client is null || this.IsBusy || this.IsUnavailable || _disposed)
+        IChannelFriendRequestClient client = _session.FriendRequestClient;
+        if (this.IsBusy || this.IsUnavailable || _disposed)
         {
             return;
         }
@@ -346,8 +346,8 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     [RelayCommand(CanExecute = nameof(CanSend), AllowConcurrentExecutions = false)]
     private async Task SendAsync()
     {
-        IChannelFriendRequestClient? client = _session.FriendRequestClient;
-        if (client is null || this.IsBusy || this.IsUnavailable || _disposed || this.Phase != FriendRequestPhase.Found || _lookupId == Guid.Empty)
+        IChannelFriendRequestClient client = _session.FriendRequestClient;
+        if (this.IsBusy || this.IsUnavailable || _disposed || this.Phase != FriendRequestPhase.Found || _lookupId == Guid.Empty)
         {
             return;
         }
@@ -417,8 +417,8 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     [RelayCommand(CanExecute = nameof(CanWithdraw), AllowConcurrentExecutions = false)]
     private async Task WithdrawAsync(SentFriendRequest? item)
     {
-        IChannelFriendRequestClient? client = _session.FriendRequestClient;
-        if (item is null || client is null || this.IsBusy || _disposed)
+        IChannelFriendRequestClient client = _session.FriendRequestClient;
+        if (item is null || this.IsBusy || _disposed)
         {
             return;
         }
@@ -477,7 +477,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     }
 
     private IReadOnlyList<Guid> ReachableAccounts()
-        => FriendRequestAvailability.Accounts(_rooms(), _permissions(), _session.FriendRequestClient is not null);
+        => FriendRequestAvailability.Accounts(_rooms(), _permissions());
 
     // Only what changed is touched: a list that is filled again would drop the picked account.
     private void ShowAccounts(IReadOnlyList<Guid> reachable)
@@ -517,7 +517,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     {
         bool offered = this.IsFromList
             ? this.ReachableAccounts().Contains(_account)
-            : FriendRequestAvailability.CanOffer(_findRoom(_openedFor), _permissions(), hasClient: true);
+            : FriendRequestAvailability.CanOffer(_findRoom(_openedFor), _permissions());
         if (offered)
         {
             return false;

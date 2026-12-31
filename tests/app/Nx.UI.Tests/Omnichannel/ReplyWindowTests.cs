@@ -16,7 +16,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -199,7 +199,7 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room);
         _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), string.Empty)));
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         string[] names = [.. Enumerable.Range(1, AttachmentBatch.MaxFiles).Select(static i => $"{i}.png")];
         picker.NextImages.AddRange(names.Select(static name => new PickedMediaFile { FileName = name, ContentType = "image/png", Data = new byte[16], ImageWidth = 10, ImageHeight = 10 }));
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: picker).ConfigureAwait(true);
@@ -417,18 +417,18 @@ public sealed class ReplyWindowTests
             IsRefusedAsLate = true,
         };
 
-    private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, TimeProvider time, IUIDispatcher? dispatcher = null, InMemoryFilePickerService? picker = null)
+    private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, TimeProvider time, IUIDispatcher? dispatcher = null, FakeFilePickerService? picker = null)
     {
-        WorkspaceViewModel vm = new(session, dispatcher ?? new SynchronousUIDispatcher(), new LocalizationService(), picker ?? new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, dispatcher ?? new FakeSynchronousUIDispatcher(), new LocalizationService(), picker ?? new FakeFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
         return vm;
     }
 
-    private static InMemoryFilePickerService PickerWithImage()
+    private static FakeFilePickerService PickerWithImage()
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "báo giá.png", ContentType = "image/png", Data = new byte[16], ImageWidth = 10, ImageHeight = 10 });
         return picker;
     }

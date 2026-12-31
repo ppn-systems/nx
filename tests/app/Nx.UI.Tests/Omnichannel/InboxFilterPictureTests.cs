@@ -15,8 +15,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -25,23 +23,23 @@ using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
 
-/// <summary>The filtered customer inbox of the offline Showcase, and its pictures for a pull request.</summary>
+/// <summary>The filtered customer inbox over the fake workspace, and its pictures for a pull request.</summary>
 [Collection("Headless")]
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the showcase session.")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the fake session.")]
 public sealed class InboxFilterPictureTests
 {
     [Theory]
     [InlineData("desktop1440", 1440, 900, false)]
     [InlineData("phone390", 390, 844, true)]
-    public async Task TheShowcaseAnswersTheFilters(string device, int width, int height, bool compact)
+    public async Task TheScreenAnswersTheFilters(string device, int width, int height, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
             await using (shell.ConfigureAwait(true))
             {
                 shell.SetCompactLayout(compact);
-                await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(time)).ConfigureAwait(true);
+                await shell.AttachSessionAsync(new FakeWorkspaceSession(time)).ConfigureAwait(true);
                 WorkspaceViewModel vm = shell.ActiveWorkspace!;
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 AppShellView view = new() { DataContext = shell };

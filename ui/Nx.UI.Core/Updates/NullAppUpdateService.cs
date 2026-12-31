@@ -9,7 +9,7 @@ using Nx.UI.Core.Branding;
 
 namespace Nx.UI.Core.Updates;
 
-/// <summary>No-op <see cref="IAppUpdateService"/> used by showcase, test hosts, and platforms without in-app updates.</summary>
+/// <summary>No-op <see cref="IAppUpdateService"/> used by test hosts and platforms without in-app updates.</summary>
 public sealed class NullAppUpdateService : IAppUpdateService
 {
     /// <summary>Singleton instance.</summary>

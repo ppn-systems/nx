@@ -13,7 +13,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -456,21 +455,6 @@ public sealed class OlderMessagesTests
         await HistoryServerDouble.ScrollToStartAsync(h.Vm).ConfigureAwait(true);
 
         _ = await h.Session.ConversationHistoryClient!.DidNotReceiveWithAnyArgs().LoadOlderAsync(default, default, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Showcase_HasARoomWithMoreThanOnePage()
-    {
-        ShowcaseWorkspaceSession showcase = new();
-        await using ConfiguredAsyncDisposable scope = showcase.ConfigureAwait(true);
-        bool found = false;
-        foreach (ConversationRoomItem room in await showcase.LoadRoomsAsync().ConfigureAwait(true))
-        {
-            IReadOnlyList<ChatMessageItem> page = await showcase.LoadMessagesAsync(room.RoomId).ConfigureAwait(true);
-            found |= page.Count > 0 && (await showcase.LoadRoomHistoryAsync(room.RoomId, page[0].RoomSeq, 50).ConfigureAwait(true)).HasMore;
-        }
-
-        Assert.True(found);
     }
 
     private static Task<ConversationHistoryPage> Page(ConversationHistoryLoadState state, params ChatMessageItem[] rows)

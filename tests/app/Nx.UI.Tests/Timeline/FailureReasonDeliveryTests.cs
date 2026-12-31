@@ -14,7 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -177,13 +177,13 @@ public sealed class FailureReasonDeliveryTests
             DeliveryState = state,
             FailureReason = reason,
         };
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(room.RoomId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
         _ = session.Presence.Returns(Substitute.For<IRoomPresenceSource>());
         LocalizationService loc = new() { Locale = locale };
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_sent));
+        WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), new FakeTimeProvider(s_sent));
         await workspace.InitializeAsync().ConfigureAwait(true);
         await workspace.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
         return (workspace, workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single());

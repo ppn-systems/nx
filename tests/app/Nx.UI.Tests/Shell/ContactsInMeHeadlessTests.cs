@@ -21,8 +21,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -298,11 +296,11 @@ public sealed class ContactsInMeHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     shell.SetCompactLayout(width < 780);
-                    ShowcaseWorkspaceSession session = new(time);
+                    FakeWorkspaceSession session = new(time);
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);
                     shell.ActiveWorkspace!.L.Locale = AppLocale.Vietnamese;
                     AppShellView view = new() { DataContext = shell };
@@ -331,13 +329,13 @@ public sealed class ContactsInMeHeadlessTests
             },
             CancellationToken.None).ConfigureAwait(true);
 
-    private sealed class Scene(Window window, AppShellViewModel shell, ShowcaseWorkspaceSession session)
+    private sealed class Scene(Window window, AppShellViewModel shell, FakeWorkspaceSession session)
     {
         public Window Window => window;
 
         public AppShellViewModel Shell => shell;
 
-        public ShowcaseWorkspaceSession Session => session;
+        public FakeWorkspaceSession Session => session;
 
         public WorkspaceViewModel Vm => shell.ActiveWorkspace!;
 

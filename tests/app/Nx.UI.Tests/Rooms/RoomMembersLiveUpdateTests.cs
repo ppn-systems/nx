@@ -14,7 +14,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -495,9 +494,9 @@ public sealed class RoomMembersLiveUpdateTests
                 .Returns((OpStatus.Ok, []));
             scene.Vm = new WorkspaceViewModel(
                 scene._harness.Session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 scene._time);
             await scene.Vm.InitializeAsync().ConfigureAwait(true);
             await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);

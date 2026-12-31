@@ -43,15 +43,6 @@ public sealed record OmnichannelPermissionSet(IReadOnlySet<string> Nodes)
     /// <summary>Gets the set that grants nothing.</summary>
     public static OmnichannelPermissionSet Empty { get; } = new(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-    /// <summary>Gets a set granting every omnichannel node (offline showcase only).</summary>
-    public static OmnichannelPermissionSet All { get; } = Create(
-        OmnichannelPermissions.Read,
-        OmnichannelPermissions.Handle,
-        OmnichannelPermissions.Assign,
-        OmnichannelPermissions.QuickReplyManage,
-        OmnichannelPermissions.FriendRequestSend,
-        OmnichannelPermissions.OwnPipeline);
-
     /// <summary>Gets a value indicating whether conversations, tags and quick replies may be read.</summary>
     public bool CanRead => this.Has(OmnichannelPermissions.Read);
 

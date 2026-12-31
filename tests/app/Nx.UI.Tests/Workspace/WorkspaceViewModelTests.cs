@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -20,16 +19,16 @@ namespace Nx.UI.Tests.Workspace;
 public sealed class WorkspaceViewModelTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-    private readonly SynchronousUIDispatcher _dispatcher = new();
+    private readonly FakeSynchronousUIDispatcher _dispatcher = new();
     private readonly LocalizationService _loc = new();
 
     [Fact]
-    public async Task ShowcaseWorkspace_SupportsUnaccentedSearch_DraftRestore_OverseeLock_AndOmnichannelQuickReplies()
+    public async Task AWorkspace_SupportsUnaccentedSearch_DraftRestore_OverseeLock_AndOmnichannelQuickReplies()
     {
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, _dispatcher, _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel vm = new(session, _dispatcher, _loc, new FakeFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

@@ -13,8 +13,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Composer;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -36,10 +34,10 @@ public sealed class CustomerConversationToolsHeadlessTests
     public async Task Tools_FollowTheConversationAndTheMode(bool compact)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await vm.InitializeAsync().ConfigureAwait(true);
             Guid internalRoom = vm.ConversationList.Conversations[0].RoomId;
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);

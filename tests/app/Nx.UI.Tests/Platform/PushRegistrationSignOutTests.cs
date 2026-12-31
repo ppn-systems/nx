@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -26,7 +25,7 @@ public sealed class PushRegistrationSignOutTests
 
         // Explicit sign-out: unregister is called, before the workspace is disposed.
         IWorkspaceSession signedOut = CreateSession("0123456789abcdef");
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
         await using (shell.ConfigureAwait(true))
         {
             await shell.AttachSessionAsync(signedOut).ConfigureAwait(true);
@@ -43,7 +42,7 @@ public sealed class PushRegistrationSignOutTests
 
         // App quit: workspaces are only disposed, the registration is kept.
         IWorkspaceSession quit = CreateSession("fedcba9876543210");
-        AppShellViewModel quitShell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+        AppShellViewModel quitShell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
         await quitShell.AttachSessionAsync(quit).ConfigureAwait(true);
         await quitShell.DisposeAsync().ConfigureAwait(true);
 

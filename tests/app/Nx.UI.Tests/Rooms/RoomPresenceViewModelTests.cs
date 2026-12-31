@@ -9,8 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
@@ -20,7 +19,7 @@ namespace Nx.UI.Tests.Rooms;
 public sealed class RoomPresenceViewModelTests : IDisposable
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
-    private readonly ShowcaseRoomPresence _source = new();
+    private readonly FakeRoomPresence _source = new();
     private readonly FakeActiveRoom _active = new();
     private readonly LocalizationService _loc = new() { Locale = AppLocale.English };
     private readonly Guid _self = Guid.CreateVersion7();
@@ -272,7 +271,7 @@ public sealed class RoomPresenceViewModelTests : IDisposable
             () => _members,
             _self,
             () => _typingEnabled,
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             _time,
             _loc,
             room => _rebuilds.Add(room.RoomId));

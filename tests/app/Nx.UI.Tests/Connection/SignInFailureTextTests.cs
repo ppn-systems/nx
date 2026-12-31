@@ -184,7 +184,7 @@ public sealed class SignInFailureTextTests : IDisposable
     private async Task AssertShowsAsync(string key, ISessionTokenVault? vault = null)
     {
         ServerConnectionGateway gateway = new(Substitute.For<IKnownHostStore>(), (_, _) => _socket, new FakeTimeProvider(), sessionVault: vault ?? _vault);
-        ChooseServerViewModel viewModel = new(gateway, _loc, static _ => Task.CompletedTask, null, static () => { })
+        ChooseServerViewModel viewModel = new(gateway, _loc, static _ => Task.CompletedTask, static () => { })
         {
             PinnedServer = new() { HostKey = "chat.example.test:443", WebSocketUrl = "wss://chat.example.test/ws/", ServerPublicKeyHex = ServerKey },
             OrganizationSlugInput = "acme",

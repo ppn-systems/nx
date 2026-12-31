@@ -15,7 +15,6 @@ using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -466,9 +465,9 @@ public sealed class MergedCustomerAndRemovedTagTests
             // The workspace owns the session and disposes it.
             h.Vm = new WorkspaceViewModel(
                 h.Session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 clipboardTextWriter: text =>
                 {
                     h.Copied = text;

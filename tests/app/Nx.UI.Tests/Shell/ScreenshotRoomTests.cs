@@ -9,8 +9,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Shell;
@@ -49,7 +47,7 @@ public sealed class ScreenshotRoomTests
     {
         WorkspaceViewModel first = shell.ActiveWorkspace!;
         Task capturing = shell.CaptureScreenCommand.ExecuteAsync(false);
-        await shell.AttachSessionAsync(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All)).ConfigureAwait(true);
+        await shell.AttachSessionAsync(ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions)).ConfigureAwait(true);
         WorkspaceViewModel second = shell.ActiveWorkspace!;
         Assert.NotSame(first, second);
 
@@ -78,11 +76,11 @@ public sealed class ScreenshotRoomTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
         GatedCapture capture = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(), time, startInWorkspace: false, screenCaptureService: capture);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(), time, startInWorkspace: false, screenCaptureService: capture);
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(time)).ConfigureAwait(true);
+            await shell.AttachSessionAsync(new FakeWorkspaceSession(time)).ConfigureAwait(true);
             await body(shell, capture).ConfigureAwait(true);
         }
     }

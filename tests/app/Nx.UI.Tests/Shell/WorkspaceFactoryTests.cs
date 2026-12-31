@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
@@ -32,11 +31,11 @@ public sealed class WorkspaceFactoryTests
         List<(string ScopeKey, bool? Board)> chosen = [];
         List<(string ScopeKey, Guid Pipeline, bool ListsOne)> pipelines = [];
         WorkspaceFactory factory = new(
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             _time,
-            new InMemoryClipboardService(),
+            new FakeClipboardService(),
             videoPlayback: null,
             static () => { },
             static (_, _) => { },
@@ -51,7 +50,7 @@ public sealed class WorkspaceFactoryTests
             new PictureBudget(),
             (scopeKey, board) => chosen.Add((scopeKey, board)),
             (scopeKey, pipeline, listsOne) => pipelines.Add((scopeKey, pipeline, listsOne)));
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeWorkspaceSession session = new(_time);
         UserPreferences preferences = new() { CustomerBoardChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
         WorkspaceViewModel workspace = factory.Create(session, preferences, isCompactLayout: true);
         await using (workspace.ConfigureAwait(true))
@@ -79,7 +78,7 @@ public sealed class WorkspaceFactoryTests
         }
 
         preferences = preferences with { CustomerBookChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
-        WorkspaceViewModel again = factory.Create(new ShowcaseWorkspaceSession(_time), preferences, isCompactLayout: false);
+        WorkspaceViewModel again = factory.Create(new FakeWorkspaceSession(_time), preferences, isCompactLayout: false);
         await using (again.ConfigureAwait(true))
         {
             Assert.True(again.Customers.IsBook);

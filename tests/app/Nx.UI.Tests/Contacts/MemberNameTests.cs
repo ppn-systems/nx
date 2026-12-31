@@ -18,7 +18,6 @@ using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -464,7 +463,7 @@ public sealed class MemberNameTests
             session,
             ui,
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             onIncomingNotificationCandidate: message => notified.Add(message.SenderName));
 
     private static async Task<InMemoryLocalWorkspaceStore> StoreWithRoomAsync()

@@ -16,7 +16,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -183,7 +182,7 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public LocalizationService Loc { get; } = new();
 
-    public InMemoryFilePickerService Picker { get; } = new();
+    public FakeFilePickerService Picker { get; } = new();
 
     /// <summary>What a load of the room returns.</summary>
     public List<ChatMessageItem> Page { get; } = [];

@@ -21,7 +21,7 @@ A feature that talks to the server passes through these, and the build breaks if
 1. The contract packet and the `I<Feature>SocketClient` with its implementation in `socket/Nx.Socket` (see `wire-and-handlers`).
 2. A session service in `app/Nx.Shell/Services/<Feature>` behind the workspace session.
 3. An `I*WorkspaceSession` interface in `ui/Nx.UI.Core`. View models see only these interfaces, never packets or the socket.
-4. **The offline fake `ShowcaseWorkspaceSession` in `ui/Nx.UI.Showcase`.** It implements the same interfaces, so a new member there is mandatory.
+4. **The test double `FakeWorkspaceSession` in `tests/app/Nx.UI.Tests/Fixtures`.** It implements the same interfaces, so a new member there is mandatory; while no test reaches it, it throws `NotSupportedException`.
 5. View model in `ui/Nx.UI.ViewModels`, view in `ui/Nx.UI.Components`.
 6. Strings (below).
 
@@ -32,7 +32,7 @@ A feature that talks to the server passes through these, and the build breaks if
 - Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
 - For use from AXAML add the property to `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, in the form of its neighbours, and bind to it. A missing key does not fail anything; the key text is shown. Check the screen or a test.
 - No Vietnamese or English literal in `.axaml` or view-model code.
-- User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like), also in Showcase seed data. A test enforces the word list.
+- User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like). A test enforces the word list.
 
 ## Phone layout
 
@@ -82,8 +82,8 @@ The client shows only the fixed title and body the server sent; a push never car
 
 - `tests/app/Nx.UI.Tests` needs no display and no Docker. A test goes into the folder of its feature, named like the folders of the code under test; the headless setup and shared fakes are in `Fixtures/`.
 - A test class that touches any Avalonia type is in `[Collection("Headless")]` and runs its body on the shared session from `Fixtures/HeadlessCollection.cs`. No other collection name, no Avalonia xUnit attributes, no second platform start: `HeadlessPlatformOwnershipStructureTests` fails otherwise. Copy an existing `*HeadlessTests` class.
-- View-model tests use `ShowcaseShellFactory`, the Showcase fakes and `FakeTimeProvider`. Pure view-model tests need no collection.
-- To look at a change, the Showcase runs the real UI on fake data (`dotnet run --project app/Nx.Desktop -- --showcase`); it needs a display, so not in a cloud session.
+- View-model tests use `FakeWorkspaceShell`, the `Fake*` doubles and `FakeTimeProvider`. Pure view-model tests need no collection.
+- To look at a change, a headless test draws the view and `ViewPictures` writes a light and a dark picture when `NX_TEST_PICTURES` names a folder; no display is needed.
 
 ## Mobile heads
 

@@ -21,7 +21,6 @@ using Nx.UI.Components.Media;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Shell;
@@ -326,7 +325,7 @@ public sealed class PictureViewHeadlessTests
     public Task TheShellView_SaysHowTheDecodedPicturesAreEmptied()
         => OnUiAsync(async () =>
         {
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
             await using (shell.ConfigureAwait(true))
             {
                 _ = new AppShellView { DataContext = shell };

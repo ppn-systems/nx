@@ -13,8 +13,7 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -40,7 +39,7 @@ public sealed class CacheFirstWorkspaceTests
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> networkRooms = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IWorkspaceSession session = this.CreateSession(Seed(), networkRooms.Task);
 
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             Task init = vm.InitializeAsync();
@@ -62,7 +61,7 @@ public sealed class CacheFirstWorkspaceTests
     {
         IWorkspaceSession session = this.CreateSession(Seed(), Task.FromException<IReadOnlyList<ConversationRoomItem>>(new IOException("offline")));
 
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -76,11 +75,11 @@ public sealed class CacheFirstWorkspaceTests
     [Fact]
     public async Task Drafts_RestoredFromLocalStore_AfterNewWorkspaceInstance()
     {
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
             Guid draftRoomId;
-            WorkspaceViewModel first = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel first = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
             await using (first.ConfigureAwait(true))
             {
                 await first.InitializeAsync().ConfigureAwait(true);
@@ -93,7 +92,7 @@ public sealed class CacheFirstWorkspaceTests
             IReadOnlyDictionary<Guid, RoomDraftState> persisted = await session.LoadDraftsAsync().ConfigureAwait(true);
             Assert.Equal("Nháp chưa gửi", persisted[draftRoomId].Text);
 
-            WorkspaceViewModel second = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel second = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
             await using (second.ConfigureAwait(true))
             {
                 await second.InitializeAsync().ConfigureAwait(true);
@@ -107,12 +106,12 @@ public sealed class CacheFirstWorkspaceTests
     [Fact]
     public async Task SavedAttachmentPath_PersistedAndRestored()
     {
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
             Guid attachmentMessageId;
-            WorkspaceViewModel first = new(session, new SynchronousUIDispatcher(), _loc, picker, _time);
+            WorkspaceViewModel first = new(session, new FakeSynchronousUIDispatcher(), _loc, picker, _time);
             await using (first.ConfigureAwait(true))
             {
                 await first.InitializeAsync().ConfigureAwait(true);
@@ -134,7 +133,7 @@ public sealed class CacheFirstWorkspaceTests
             IReadOnlyDictionary<Guid, string> persisted = await session.LoadSavedAttachmentPathsAsync().ConfigureAwait(true);
             Assert.True(persisted.ContainsKey(attachmentMessageId));
 
-            WorkspaceViewModel second = new(session, new SynchronousUIDispatcher(), _loc, picker, _time);
+            WorkspaceViewModel second = new(session, new FakeSynchronousUIDispatcher(), _loc, picker, _time);
             await using (second.ConfigureAwait(true))
             {
                 await second.InitializeAsync().ConfigureAwait(true);
@@ -150,10 +149,10 @@ public sealed class CacheFirstWorkspaceTests
     [Fact]
     public async Task AutoRestoreDraftsOff_DeletesPersistedDrafts()
     {
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

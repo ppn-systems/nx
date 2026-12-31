@@ -13,7 +13,6 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -185,9 +184,9 @@ public sealed class WorkspaceLoadStateTests
     private WorkspaceViewModel Create(IUIDispatcher? dispatcher = null, LocalizationService? localization = null)
         => new(
             _session,
-            dispatcher ?? new SynchronousUIDispatcher(),
+            dispatcher ?? new FakeSynchronousUIDispatcher(),
             localization ?? new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             clipboardTextProvider: () =>
             {
                 _clipboardReads++;

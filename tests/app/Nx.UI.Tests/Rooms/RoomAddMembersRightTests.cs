@@ -16,8 +16,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -344,7 +342,7 @@ public sealed class RoomAddMembersRightTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 25, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };
@@ -369,7 +367,7 @@ public sealed class RoomAddMembersRightTests
     {
         public WorkspaceViewModel Vm => shell.ActiveWorkspace!;
 
-        public ShowcaseWorkspaceSession Session => (ShowcaseWorkspaceSession)this.Vm.Session;
+        public FakeWorkspaceSession Session => (FakeWorkspaceSession)this.Vm.Session;
 
         public void Change(Func<ConversationRoomItem, ConversationRoomItem> change)
         {

@@ -415,7 +415,7 @@ public sealed class OverseeViewHeadlessTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new UIDispatcher());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new UIDispatcher());
                 await using (shell.ConfigureAwait(true))
                 {
                     WorkspaceView view = new() { DataContext = shell };

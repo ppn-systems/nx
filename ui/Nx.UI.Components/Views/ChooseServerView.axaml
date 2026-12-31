@@ -471,23 +471,6 @@
                                         </Panel>
                                     </Button>
                                 </StackPanel>
-
-                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="0,2" IsVisible="{Binding IsShowcaseAvailable}" />
-
-                                <Button Classes="tap"
-                                        Command="{Binding EnterShowcaseCommand}"
-                                        IsVisible="{Binding IsShowcaseAvailable}"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"
-                                        Padding="14,10"
-                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                                        FontWeight="SemiBold"
-                                        FontSize="13"
-                                        Background="{DynamicResource Nx.SidebarBg}"
-                                        BorderBrush="{DynamicResource Nx.Border}"
-                                        BorderThickness="1"
-                                        Foreground="{DynamicResource Nx.TextPrimary}"
-                                        Content="{Binding L.ShowcaseButtonLabel}" />
                             </StackPanel>
                         </Border>
                     </Grid>

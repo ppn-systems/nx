@@ -21,7 +21,6 @@ using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -377,7 +376,7 @@ public sealed class MemberNameErasureTests
             .Returns(NameDirectory.Page((OpStatus.Ok, [new(s_minh, "Minh", "minh@example.test")])));
 
     private static WorkspaceViewModel ViewModel(IWorkspaceSession session, QueuedUIDispatcher ui)
-        => new(session, ui, new LocalizationService(), new InMemoryFilePickerService());
+        => new(session, ui, new LocalizationService(), new FakeFilePickerService());
 
     private sealed class Fixture
     {

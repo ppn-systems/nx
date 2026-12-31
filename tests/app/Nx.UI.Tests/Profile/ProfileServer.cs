@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Profile;
 
@@ -21,7 +21,7 @@ namespace Nx.UI.Tests.Profile;
 internal sealed class ProfileServer
 {
     private readonly IWorkspaceSession _session = Substitute.For<IWorkspaceSession>();
-    private readonly ServerAccountDescriptor _account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+    private readonly ServerAccountDescriptor _account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
 
     public ProfileServer((byte Day, byte Month, short Year) birthday = default)
     {
@@ -60,7 +60,7 @@ internal sealed class ProfileServer
 
     public async Task<ProfileModalViewModel> OpenOwnAsync()
     {
-        ProfileModalViewModel vm = new(new LocalizationService(), new InMemoryFilePickerService(), () => _session, () => _account, time: this.Time);
+        ProfileModalViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => _session, () => _account, time: this.Time);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
         return vm;
     }

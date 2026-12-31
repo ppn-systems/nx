@@ -16,7 +16,6 @@ using Nx.Shell.Platform;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -475,7 +474,7 @@ public sealed partial class AttachmentSaveTruthTests
 
             h.Vm = new WorkspaceViewModel(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 h.Loc,
                 h.Picker,
                 new FakeTimeProvider(s_now),

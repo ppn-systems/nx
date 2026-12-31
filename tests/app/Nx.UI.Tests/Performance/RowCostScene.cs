@@ -45,7 +45,7 @@ internal static class RowCostScene
         {
             SectionScene scene = new(12, 2, 400, new UIDispatcher(), Picture());
             Fill(scene);
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new UIDispatcher(), startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new UIDispatcher(), startInWorkspace: false);
             await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
             WorkspaceViewModel workspace = shell.ActiveWorkspace!;
             AppShellView view = new() { DataContext = shell };

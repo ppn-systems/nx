@@ -15,7 +15,6 @@ using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Common;
@@ -150,9 +149,9 @@ public sealed partial class CustomerListViewModelTests
     public Task ANewRight_ChangesWhoseCustomersAreListed() => this.RunAsync(async vm =>
     {
         Show(vm);
-        _ = this._session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.All);
+        _ = this._session.OmnichannelPermissions.Returns(FakeWorkspaceData.AllPermissions);
 
-        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.All);
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(FakeWorkspaceData.AllPermissions);
 
         Assert.False(vm.Customers.IsMineOnly);
         Assert.False(this._care.Requests[^1].Request.Mine);
@@ -992,7 +991,7 @@ public sealed partial class CustomerListViewModelTests
                 ? (OpStatus.Ok, (ConversationRoomItem?)found)
                 : (OpStatus.NotFound, null)));
         _ = this._session.CustomerCareClient.Returns(this._care);
-        WorkspaceViewModel vm = new(this._session, new SingleThreadUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(this._session, new SingleThreadUIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

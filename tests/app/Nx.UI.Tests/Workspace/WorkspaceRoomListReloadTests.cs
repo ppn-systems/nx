@@ -17,7 +17,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -646,7 +645,7 @@ public sealed class WorkspaceRoomListReloadTests
     }
 
     private WorkspaceViewModel Create(LocalizationService? loc = null)
-        => new(_session, new SingleThreadUIDispatcher(), loc ?? new LocalizationService(), new InMemoryFilePickerService(), _time);
+        => new(_session, new SingleThreadUIDispatcher(), loc ?? new LocalizationService(), new FakeFilePickerService(), _time);
 
     private async Task<WorkspaceViewModel> StartAsync(LocalizationService? loc = null)
     {

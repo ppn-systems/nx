@@ -18,8 +18,6 @@ using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
@@ -42,11 +40,11 @@ public sealed class OrganizationProfileTests
     [Fact]
     public async Task Rename_WhileConnected_ShowsTheNewNameEverywhere_AndOnlyForThatOrganization()
     {
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
         await using (shell.ConfigureAwait(true))
         {
-            ShowcaseWorkspaceSession first = new(_time);
+            FakeWorkspaceSession first = new(_time);
             await shell.AttachSessionAsync(first).ConfigureAwait(true);
             IWorkspaceSession second = new ConnectedSessionProbe("second-scope", WorkspaceConnectionState.Connected, organizationId: Guid.Parse("01930000-0000-7000-8000-000000000002"), organization: "Second Organization").Session;
             await shell.AttachSessionAsync(second).ConfigureAwait(true);
@@ -77,10 +75,10 @@ public sealed class OrganizationProfileTests
     [Fact]
     public async Task Logo_IsSetReplacedAndRemoved()
     {
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(_time);
         session.SetCanManageOrganizationProfile(true);
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, _time);
+        WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, _time);
         await using (workspace.ConfigureAwait(true))
         {
             OrganizationLogoViewModel logo = new(new LocalizationService(), picker) { Workspace = workspace };
@@ -113,13 +111,13 @@ public sealed class OrganizationProfileTests
     public async Task Logo_ARefusedUpload_IsExplained_AndSetsNothing(OpStatus refusal, string key)
     {
         LocalizationService loc = new();
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(Image(s_first));
-        ShowcaseWorkspaceSession inner = new(_time);
+        FakeWorkspaceSession inner = new(_time);
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(inner.Account);
         _ = session.UploadOrganizationLogoAsync(Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>()).Returns((refusal, Guid.Empty));
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), loc, picker, _time);
+        WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), loc, picker, _time);
         await using (workspace.ConfigureAwait(true))
         {
             OrganizationLogoViewModel logo = new(loc, picker) { Workspace = workspace };
@@ -139,11 +137,11 @@ public sealed class OrganizationProfileTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(_time);
+                    FakeWorkspaceSession session = new(_time);
                     session.SetCanManageOrganizationProfile(canManage);
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);
 
@@ -175,11 +173,11 @@ public sealed class OrganizationProfileTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(_time);
+                    FakeWorkspaceSession session = new(_time);
                     session.RenameOrganization("Trường Lê Lợi");
                     (_, Guid logo) = await session.UploadOrganizationLogoAsync(Image(Convert.FromBase64String(base64))).ConfigureAwait(true);
                     _ = await session.SetOrganizationLogoAsync(logo).ConfigureAwait(true);
@@ -222,11 +220,11 @@ public sealed class OrganizationProfileTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(_time);
+                    FakeWorkspaceSession session = new(_time);
                     session.SetCanManageOrganizationProfile(true);
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);
                     Window window = new() { Width = 700, Height = 900, Content = new AccountSettingsView { DataContext = shell.Settings } };

@@ -286,7 +286,7 @@ public sealed class PictureMemoryTests
     {
         PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), static _ => { }).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
         List<bool> emptied = [];
         shell.ForgetDecodedPictures = emptied.Add;
         await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
@@ -371,7 +371,7 @@ public sealed class PictureMemoryTests
     {
         PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), static _ => { }).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
         await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
         List<bool> emptied = [];
         shell.ForgetDecodedPictures = emptied.Add;
@@ -464,7 +464,7 @@ public sealed class PictureMemoryTests
         PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), s =>
             a.AddRange([s.Stored(1, s_a), s.Stored(2, s_a)])).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
         await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
         await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
         shell.ActiveWorkspace!.Navigation.IsDetailsPaneOpen = false;
@@ -484,7 +484,7 @@ public sealed class PictureMemoryTests
         List<ChatMessageItem> a = [];
         PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), s => a.AddRange([s.Stored(1, s_a)])).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
         await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
         shell.SetAppInFront(false);
 

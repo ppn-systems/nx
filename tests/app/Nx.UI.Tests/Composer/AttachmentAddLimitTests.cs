@@ -17,8 +17,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -259,14 +257,14 @@ public sealed class AttachmentAddLimitTests
         return RunAsync((workspace, _) => body(workspace, pick, notices), picker);
     }
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, InMemoryFilePickerService, Task> body, IFilePickerService? other = null)
+    private static async Task RunAsync(Func<WorkspaceViewModel, FakeFilePickerService, Task> body, IFilePickerService? other = null)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), other ?? picker, time);
+            WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), other ?? picker, time);
             await using (workspace.ConfigureAwait(true))
             {
                 await workspace.InitializeAsync().ConfigureAwait(true);

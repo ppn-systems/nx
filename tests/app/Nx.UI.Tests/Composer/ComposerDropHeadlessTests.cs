@@ -22,8 +22,6 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Collections;
@@ -159,11 +157,11 @@ public sealed class ComposerDropHeadlessTests : IDisposable
     public async Task AnOverseenRoom_RefusesTheDrag_AndStagesNothing()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         session.SetOverseePermission(true);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await workspace.InitializeAsync().ConfigureAwait(true);
             // The offline fake already lists its overseen room: closed, then opened as a listing.
             await workspace.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -377,10 +375,10 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(time);
+                    FakeWorkspaceSession session = new(time);
                     await using (session.ConfigureAwait(true))
                     {
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
@@ -498,10 +496,10 @@ public sealed class ComposerDropHeadlessTests : IDisposable
         Window? window = null;
         ClipboardService service = new(() => window);
         WorkspaceViewModel workspace = new(
-            new ShowcaseWorkspaceSession(time),
-            new SynchronousUIDispatcher(),
+            new FakeWorkspaceSession(time),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             time,
             clipboardMediaProvider: () => service.GetMediaFilesAsync());
         await workspace.InitializeAsync().ConfigureAwait(true);

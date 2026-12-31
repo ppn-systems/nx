@@ -173,7 +173,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         ? _loc.Get("SaveLabelButton")
         : _loc.Get("AddLabelButton");
 
-    /// <summary>Replaces the current label list from server or showcase state.</summary>
+    /// <summary>Replaces the current label list from server state.</summary>
     public void ApplyLabels(IReadOnlyList<ConversationLabelItem> labels)
     {
         ArgumentNullException.ThrowIfNull(labels);

@@ -12,7 +12,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -26,8 +25,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -226,30 +223,6 @@ public sealed class CustomerExportTests
         });
 
     [Fact]
-    public async Task TheOfflineShowcase_OffersTheExport()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 8, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession showcase = new(time);
-        await using (showcase.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-                ConversationRoomItem room = (await showcase.LoadRoomsAsync().ConfigureAwait(true))
-                    .First(static r => r is { Kind: ConversationKind.ExternalCustomer, IsGroup: false, IsHidden: false });
-                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-
-                Assert.True(vm.CustomerInfo.Export.CanOffer);
-                vm.CustomerInfo.Export.OpenCommand.Execute(null);
-                await vm.CustomerInfo.Export.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.CustomerInfo.Export.IsRequested);
-            }
-        }
-    }
-
-    [Fact]
     public Task TheLanguageChanging_RewritesTheTexts_UntilTheWorkspaceIsGone()
         => RunAsync(false, [Permission], async stage =>
         {
@@ -278,7 +251,7 @@ public sealed class CustomerExportTests
                 await using (h.ConfigureAwait(true))
                 {
                     LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
-                    AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: localization);
+                    AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, localization: localization);
                     // The shell hears the width first, as in the app: it tells the workspace.
                     shell.SetCompactLayout(compact);
                     await shell.AttachSessionAsync(h.Session).ConfigureAwait(true);

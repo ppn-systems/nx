@@ -11,7 +11,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
@@ -96,7 +95,7 @@ internal sealed class EmptyListSession
     }
 
     public WorkspaceViewModel Create(LocalizationService? localization = null, TimeProvider? time = null)
-        => new(this.Session, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time ?? this.Time);
+        => new(this.Session, new FakeSynchronousUIDispatcher(), localization ?? new LocalizationService(), new FakeFilePickerService(), time ?? this.Time);
 
     public static ConversationRoomItem Chat(string title = "kênh một", int id = 1)
         => new()

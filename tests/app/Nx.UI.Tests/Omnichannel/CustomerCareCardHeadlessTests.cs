@@ -33,7 +33,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -1537,7 +1536,7 @@ public sealed class CustomerCareCardHeadlessTests
             IWorkspaceSession session = this.CreateSession(
                 permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle], channel, replyDeadline, roomStage, roomDue);
             this._session = session;
-            WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+            WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

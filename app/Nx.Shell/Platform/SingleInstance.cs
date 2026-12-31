@@ -41,23 +41,17 @@ public sealed class SingleInstance : IDisposable
 
     /// <summary>Decides whether this start goes on. It does not while another one holds the directory.</summary>
     /// <param name="directory">The data directory of the app.</param>
-    /// <param name="isShowcase">The demo is not limited.</param>
-    /// <param name="instance">The lock of this start, to be disposed when the app ends; none for the demo.</param>
+    /// <param name="instance">The lock of this start, to be disposed when the app ends.</param>
     /// <returns><see langword="false"/> after the running app was asked to show itself, or did not answer in time.</returns>
-    public static bool TryStart(string directory, bool isShowcase, out SingleInstance? instance)
-        => TryStart(directory, isShowcase, s_answerWait, out instance);
+    public static bool TryStart(string directory, out SingleInstance? instance)
+        => TryStart(directory, s_answerWait, out instance);
 
     // The wait for the running app's answer is a parameter so that a test that expects one can outlast a busy machine.
-    internal static bool TryStart(string directory, bool isShowcase, TimeSpan answerWait, out SingleInstance? instance)
+    internal static bool TryStart(string directory, TimeSpan answerWait, out SingleInstance? instance)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
         instance = null;
-        if (isShowcase)
-        {
-            return true;
-        }
-
         _ = Directory.CreateDirectory(directory);
         string pipeName = PipeName(Environment.UserName, directory);
         try

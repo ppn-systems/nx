@@ -98,7 +98,7 @@ public sealed class AppUpdateViewModelTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         FakeAppUpdateService service = new();
         ImmediateDispatcher dispatcher = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
             dispatcher,
             time: time,
             startInWorkspace: false,
@@ -153,7 +153,7 @@ public sealed class AppUpdateViewModelTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new ImmediateDispatcher(), time: time, startInWorkspace: false, appUpdateService: service);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new ImmediateDispatcher(), time: time, startInWorkspace: false, appUpdateService: service);
                 ExternalUriLauncher.LaunchOverride = uri =>
                 {
                     opened.Add(uri);
@@ -201,7 +201,7 @@ public sealed class AppUpdateViewModelTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         FakeAppUpdateService service = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
             new ImmediateDispatcher(),
             time: time,
             startInWorkspace: false,
@@ -227,7 +227,7 @@ public sealed class AppUpdateViewModelTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
         FakeAppUpdateService service = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
             new ImmediateDispatcher(),
             time: time,
             startInWorkspace: false,

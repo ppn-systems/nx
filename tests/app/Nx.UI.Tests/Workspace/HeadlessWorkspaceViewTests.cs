@@ -17,7 +17,6 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -131,15 +130,15 @@ public sealed class HeadlessWorkspaceViewTests
     private static KeyEventArgs Press(Key key, KeyModifiers modifiers)
         => new() { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers };
 
-    // The shell on the Showcase workspace, shown in a wide window.
+    // The shell on the fake workspace, shown in a wide window.
     private static async Task RunAsync(Func<AppShellView, IScreenCaptureService>? capture, Func<AppShellView, AppShellViewModel, Task> body)
     {
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     new FakeTimeProvider(s_now),
                     screenCaptureService: capture?.Invoke(view));
                 await using (shell.ConfigureAwait(true))

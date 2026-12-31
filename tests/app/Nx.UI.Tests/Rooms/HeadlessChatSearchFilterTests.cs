@@ -21,8 +21,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -40,7 +38,7 @@ public sealed class HeadlessChatSearchFilterTests
     [InlineData(true)]
     public async Task Filters_ExistAndAct_InTheWideAndTheCompactLayout(bool compact)
     {
-        await RunAsync(compact, async (vm, view, showcase) =>
+        await RunAsync(compact, async (vm, view, fake) =>
         {
             SearchInChatPaneView pane = view.GetVisualDescendants().OfType<SearchInChatPaneView>().Single();
             SharedMediaFilterBar bar = pane.GetVisualDescendants().OfType<SharedMediaFilterBar>().Single();
@@ -54,8 +52,8 @@ public sealed class HeadlessChatSearchFilterTests
             // Opening the list reads the members of the open room.
             sender.Flyout!.ShowAt(sender);
             HeadlessViews.Pump();
-            IReadOnlyList<ConversationMemberItem> members = await showcase.LoadMembersAsync(vm.Room.ActiveRoomId).ConfigureAwait(true);
-            Guid selfId = showcase.Account.MemberId;
+            IReadOnlyList<ConversationMemberItem> members = await fake.LoadMembersAsync(vm.Room.ActiveRoomId).ConfigureAwait(true);
+            Guid selfId = fake.Account.MemberId;
             Assert.Equal(
                 members.Where(m => m.MemberId != selfId).Select(m => m.MemberId).Append(selfId).Order(),
                 vm.MessageTimeline.InChatSearch.Filters.SenderOptions.Where(o => o.SenderId is not null).Select(o => o.SenderId!.Value).Order());
@@ -82,7 +80,7 @@ public sealed class HeadlessChatSearchFilterTests
         }).ConfigureAwait(true);
     }
 
-    // A double, not the Showcase: a message it stores with a file always has that file's name as its text.
+    // A double, not the fake workspace: a message it stores with a file always has that file's name as its text.
     [Fact]
     public async Task FileOnlyHit_ShowsItsName()
     {
@@ -126,7 +124,7 @@ public sealed class HeadlessChatSearchFilterTests
                 _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                     .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [hit])));
 
-                WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(now));
+                WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(now));
                 await using (vm.ConfigureAwait(true))
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);
@@ -176,12 +174,12 @@ public sealed class HeadlessChatSearchFilterTests
     [Fact]
     public async Task ChangingRoom_ClearsTheFiltersAndTheMembers()
     {
-        await RunAsync(false, async (vm, view, showcase) =>
+        await RunAsync(false, async (vm, view, fake) =>
         {
             vm.MessageTimeline.InChatSearch.RefreshSenders();
             SharedMediaTabViewModel filters = vm.MessageTimeline.InChatSearch.Filters;
             filters.SelectedSender = filters.SenderOptions[1];
-            IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+            IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
             ConversationRoomItem other = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.RoomId != vm.Room.ActiveRoomId);
 
             // Read as the chosen room shows, before anything of it has loaded.
@@ -208,10 +206,10 @@ public sealed class HeadlessChatSearchFilterTests
     [Fact]
     public async Task CustomerConversation_HasNoSearchButton_AndNothingOpensThePane()
     {
-        await RunAsync(false, async (vm, view, showcase) =>
+        await RunAsync(false, async (vm, view, fake) =>
         {
             Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
-            IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+            IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
             ConversationRoomItem customer = rooms.First(r => r.Section == WorkspaceSection.Omnichannel);
             int changes = 0;
             vm.Room.DetailsDrawer.OpenSearchInChatCommand.CanExecuteChanged += (_, _) => changes++;
@@ -244,7 +242,7 @@ public sealed class HeadlessChatSearchFilterTests
     [InlineData(true)]
     public async Task Header_HasASearchButtonForAnInternalRoomOnly_WithoutAGap(bool compact)
     {
-        await RunAsync(compact, async (vm, pane, showcase) =>
+        await RunAsync(compact, async (vm, pane, fake) =>
         {
             TimelineHeaderView header = new() { DataContext = vm };
             Window window = HeadlessWindows.Track(new Window { Width = compact ? 360 : 900, Height = 120, Content = header });
@@ -256,7 +254,7 @@ public sealed class HeadlessChatSearchFilterTests
                 Assert.Equal(2, search.Length);
                 _ = Assert.Single(search, b => b.IsEffectivelyVisible);
 
-                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                 await vm.SelectRoomAsync(rooms.First(r => r.Section == WorkspaceSection.Omnichannel).RoomId).ConfigureAwait(true);
                 HeadlessViews.Pump();
 
@@ -274,19 +272,19 @@ public sealed class HeadlessChatSearchFilterTests
         where T : Control
         => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, ShowcaseWorkspaceSession, Task> body)
-        => HeadlessViews.InShowcaseAsync(
+    private static Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, FakeWorkspaceSession, Task> body)
+        => HeadlessViews.InWorkspaceAsync(
             new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
-            async (vm, showcase) =>
+            async (vm, fake) =>
             {
-                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
                 await vm.SelectRoomAsync(rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct).RoomId).ConfigureAwait(true);
 
                 vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
                 ConversationDetailsView view = new() { DataContext = vm };
                 using (HeadlessViews.Show(view, compact ? 360 : 420, 800))
                 {
-                    await body(vm, view, showcase).ConfigureAwait(true);
+                    await body(vm, view, fake).ConfigureAwait(true);
                 }
             },
             compact);

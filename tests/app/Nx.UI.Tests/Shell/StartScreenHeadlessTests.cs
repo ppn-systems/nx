@@ -16,8 +16,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -38,7 +36,7 @@ public sealed class StartScreenHeadlessTests
             Assert.True(Shown<StartScreenView>(view));
             Assert.Empty(view.GetLogicalDescendants().OfType<ChooseServerView>());
 
-            restores["first"].SetResult(new AccountRestore(AccountRestoreStatus.Restored, new ShowcaseWorkspaceSession()));
+            restores["first"].SetResult(new AccountRestore(AccountRestoreStatus.Restored, new FakeWorkspaceSession()));
             await UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
 
             Assert.True(shell.IsShowingWorkspace);
@@ -125,7 +123,7 @@ public sealed class StartScreenHeadlessTests
                 _ = restore.ListStoredAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<string>>(accounts));
                 _ = restore.RestoreAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call => restores[call.ArgAt<string>(0)].Task);
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false, connectionGateway: gateway);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false, connectionGateway: gateway);
                 await using (shell.ConfigureAwait(true))
                 {
                     Task restoring = shell.RestoreLastSessionAsync();

@@ -9,7 +9,6 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -28,7 +27,7 @@ public sealed class FileRejectedNoticeHeadlessTests
             () =>
             {
                 LocalizationService loc = new() { Locale = locale };
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), localization: loc, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), localization: loc, startInWorkspace: false);
                 AppShellView view = new() { DataContext = shell };
                 Window window = HeadlessWindows.Track(new Window { Width = 1320, Height = 840, Content = view });
                 window.Show();

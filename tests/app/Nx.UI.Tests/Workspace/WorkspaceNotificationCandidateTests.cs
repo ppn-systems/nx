@@ -13,8 +13,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -38,9 +36,9 @@ internal sealed class NotifyLevelWorkspaceHarness
         this.Session = CreateSession(rooms, session);
         this.Vm = new WorkspaceViewModel(
             this.Session,
-            dispatcher ?? new SynchronousUIDispatcher(),
+            dispatcher ?? new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             this.Time,
             onIncomingNotificationCandidate: message => this.Candidates.Add(message.RoomId),
             onDueReminderCandidate: (room, _) => this.DueCandidates.Add(room));
@@ -215,10 +213,10 @@ public sealed class WorkspaceNotificationCandidateTests
     {
         const string Body = "so dien thoai bi mat 0900000000";
         Guid directRoom = Guid.Parse("01930000-0000-7000-8000-000000001002");
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
         await using (shell.ConfigureAwait(true))
         {
-            ShowcaseWorkspaceSession session = new(null);
+            FakeWorkspaceSession session = new(null);
             await shell.AttachSessionAsync(session).ConfigureAwait(true);
             shell.Settings.EnableNotifications = true;
             await shell.ActiveWorkspace!.SelectRoomAsync(Guid.Parse("01930000-0000-7000-8000-000000001001")).ConfigureAwait(true);

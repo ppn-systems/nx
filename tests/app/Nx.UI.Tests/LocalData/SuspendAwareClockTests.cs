@@ -36,7 +36,7 @@ public sealed class SuspendAwareClockTests
     [SingleThreadFact]
     public async Task TheShell_CountsWithThatClock()
     {
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher());
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new SingleThreadUIDispatcher());
         await using (shell.ConfigureAwait(true))
         {
             // No head passes a clock: the default is what every build of the app runs with.

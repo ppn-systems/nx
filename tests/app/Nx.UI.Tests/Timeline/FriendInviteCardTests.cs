@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -101,7 +102,7 @@ public sealed class FriendInviteCardTests
         IUIDispatcher? dispatcher = null)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IChannelFriendInviteWorkspaceSession>();
-        _ = session.OmnichannelPermissions.Returns(permissions ?? OmnichannelPermissionSet.All);
+        _ = session.OmnichannelPermissions.Returns(permissions ?? FakeWorkspaceData.AllPermissions);
         _ = ((IChannelFriendInviteWorkspaceSession)session).CanAnswerChannelFriendInvites.Returns(canAnswer);
         room ??= Customer(s_room);
         NotifyLevelWorkspaceHarness harness = new(also is null ? [room] : [room, also], dispatcher, session);
@@ -184,7 +185,7 @@ public sealed class FriendInviteCardTests
         };
         OmnichannelPermissionSet permissions = reason == "right"
             ? OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle)
-            : OmnichannelPermissionSet.All;
+            : FakeWorkspaceData.AllPermissions;
         Scene scene = await OpenAsync([Asking(Invite())], room, canAnswer: reason != "answering", permissions).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {

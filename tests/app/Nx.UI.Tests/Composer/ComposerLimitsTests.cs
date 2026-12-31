@@ -26,7 +26,6 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
-using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
@@ -170,7 +169,7 @@ public sealed class ComposerLimitsTests
         }
 
         DirectoryStub.Answers(session, directory);
-        _ = session.Account.Returns(new ShowcaseWorkspaceSession().Account);
+        _ = session.Account.Returns(new FakeWorkspaceSession().Account);
         CreateGroupModalViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask, _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);

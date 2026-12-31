@@ -29,7 +29,7 @@ public sealed class ChannelMentionComposerSendTests
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true, secondRoomId: s_secondRoom).ConfigureAwait(true);
-        IGroupParticipantClient client = h.Session.GroupParticipantClient!;
+        IGroupParticipantClient client = h.Session.GroupParticipantClient;
         List<GroupParticipantItem> items = [.. people.Select((p, i) => new GroupParticipantItem(p.Id, p.Name, DateTimeOffset.UnixEpoch.AddMinutes(-i)))];
         _ = client.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new GroupParticipantList(OpStatus.Ok, items.Count, false, items)));

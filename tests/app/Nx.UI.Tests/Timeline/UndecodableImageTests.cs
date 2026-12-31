@@ -19,8 +19,6 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -248,15 +246,15 @@ public sealed class UndecodableImageTests
             },
             CancellationToken.None).ConfigureAwait(true);
 
-    private static Task WithWorkspaceAsync(Func<WorkspaceViewModel, InMemoryFilePickerService, Task> body)
+    private static Task WithWorkspaceAsync(Func<WorkspaceViewModel, FakeFilePickerService, Task> body)
         => OnUiAsync(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-            InMemoryFilePickerService picker = new();
-            ShowcaseWorkspaceSession showcase = new(time);
-            await using (showcase.ConfigureAwait(true))
+            FakeFilePickerService picker = new();
+            FakeWorkspaceSession fake = new(time);
+            await using (fake.ConfigureAwait(true))
             {
-                WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), picker, time);
+                WorkspaceViewModel vm = new(fake, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, time);
                 await using (vm.ConfigureAwait(true))
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);

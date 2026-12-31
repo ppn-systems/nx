@@ -13,7 +13,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -92,7 +91,7 @@ public sealed class CreateGroupModalViewModelTests
             => _ = this.Session.Account.Returns(s_account with { EffectivePermissions = new HashSet<string>(nodes) });
     }
 
-    private static readonly ServerAccountDescriptor s_account = new ShowcaseWorkspaceSession().Account;
+    private static readonly ServerAccountDescriptor s_account = new FakeWorkspaceSession().Account;
 
     [Theory]
     [InlineData(false, true)]

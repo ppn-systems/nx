@@ -63,7 +63,7 @@ public sealed class GroupParticipantsViewModelTests
         Assert.True(condition());
     }
 
-    private static GroupParticipantsViewModel Create(FakeGroupParticipantClient? client, Func<bool>? open = null, TimeProvider? time = null)
+    private static GroupParticipantsViewModel Create(FakeGroupParticipantClient client, Func<bool>? open = null, TimeProvider? time = null)
         => new(client, new LocalizationService(), open ?? (() => true), time ?? TimeProvider.System);
 
     [Fact]
@@ -130,17 +130,6 @@ public sealed class GroupParticipantsViewModelTests
 
         Assert.False(vm.IsVisible);
         Assert.Empty(client.Calls);
-    }
-
-    [Fact]
-    public void NullClient_IsHidden_AndSetConversationDoesNotThrow()
-    {
-        using GroupParticipantsViewModel vm = Create(null);
-
-        vm.SetConversation(s_groupA, true);
-
-        Assert.False(vm.IsVisible);
-        Assert.False(vm.IsLoading);
     }
 
     [Fact]
