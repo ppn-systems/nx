@@ -248,15 +248,30 @@ internal sealed class ChannelRoomStore
         }
     }
 
-    /// <summary>Keeps a pushed message until its room is known; nothing is kept while no room is taken in.</summary>
-    internal void HoldMessage(ChannelMessageSnapshot push)
+    /// <summary>
+    /// Looks up the room of a pushed message and, while it is not held, keeps and counts the message in the same step, so
+    /// that no list can add the room in between. Nothing is kept while no room is taken in.
+    /// </summary>
+    internal bool TryGetOrHold(ChannelMessageSnapshot push, bool countsAsUnread, [NotNullWhen(true)] out ConversationRoomItem? room)
     {
         lock (_gate)
         {
+            if (_rooms.TryGetValue(push.ConversationId, out room))
+            {
+                return true;
+            }
+
             if (!_closed)
             {
                 _waiting.Hold(push);
             }
+
+            if (countsAsUnread)
+            {
+                _ = this.TallyOf(push.ConversationId).Note(push.Seq);
+            }
+
+            return false;
         }
     }
 
