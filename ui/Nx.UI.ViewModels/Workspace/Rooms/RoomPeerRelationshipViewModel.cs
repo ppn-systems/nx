@@ -115,7 +115,11 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
 
         (ContactRelationshipKind relationship, Guid? requestId) = _getRelationship(room.PeerMemberId);
         _pendingRequestId = requestId;
-        this.ActivePeerRelationship = relationship;
+
+        // Until the contacts answer, only the stored flag says that the other person is a stranger.
+        this.ActivePeerRelationship = relationship == ContactRelationshipKind.Friend && room.IsStranger
+            ? ContactRelationshipKind.None
+            : relationship;
         this.OnPropertyChanged(nameof(this.ShowStrangerBanner));
         this.OnPropertyChanged(nameof(this.StrangerBannerText));
     }
