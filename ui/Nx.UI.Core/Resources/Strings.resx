@@ -3060,6 +3060,9 @@
   <data name="SettingsDevicesRetry" xml:space="preserve">
     <value>Thử lại</value>
   </data>
+  <data name="PictureLoadFailed" xml:space="preserve">
+    <value>Không tải được ảnh</value>
+  </data>
   <data name="Loading" xml:space="preserve">
     <value>Đang tải…</value>
   </data>
