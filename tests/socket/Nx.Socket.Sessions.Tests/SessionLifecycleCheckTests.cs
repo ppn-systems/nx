@@ -89,25 +89,25 @@ public sealed class SessionLifecycleCheckTests
     }
 
     [Fact]
-    public async Task UntilThePingAnswers_TheLinkIsUnproven_AndACheckAskedMeanwhileSendsNoSecondPing()
+    public async Task AnAnsweredPingIsAProof_AndACheckAskedMeanwhileSendsNoSecondPing()
     {
         using Harness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         TaskCompletionSource<bool> slow = new(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Transport.Ping = () => slow.Task;
-        Assert.False(h.Lifecycle.IsConnectionUnproven);
+        long proofs = h.Lifecycle.ConnectionProofs;
 
         try
         {
             Assert.True(h.Lifecycle.CheckNow());
-            Assert.True(h.Lifecycle.IsConnectionUnproven);
             await Spin.UntilAsync(() => h.Transport.PingCalls == 1, "ping under way").ConfigureAwait(true);
 
             // The date moves past the spacing; the ping's own limit, on the running clock, does not.
             h.Time.DateChange = SessionLifecycle.CheckSpacing;
             Assert.True(h.Lifecycle.CheckNow());
+            Assert.Equal(proofs, h.Lifecycle.ConnectionProofs);
             slow.SetResult(true);
-            await Spin.UntilAsync(() => !h.Lifecycle.IsConnectionUnproven, "answered").ConfigureAwait(true);
+            await Spin.UntilAsync(() => h.Lifecycle.ConnectionProofs == proofs + 1, "answered").ConfigureAwait(true);
             await Spin.YieldManyAsync().ConfigureAwait(true);
 
             Assert.Equal(1, h.Transport.PingCalls);
@@ -126,6 +126,7 @@ public sealed class SessionLifecycleCheckTests
         using Harness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.Ping = () => throws ? Task.FromException<bool>(new IOException("ping")) : Task.FromResult(false);
+        long proofs = h.Lifecycle.ConnectionProofs;
 
         Assert.True(h.Lifecycle.CheckNow());
         await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "restored without clock time").ConfigureAwait(true);
@@ -133,8 +134,8 @@ public sealed class SessionLifecycleCheckTests
         Assert.Equal(1, h.Transport.AuthCalls);
         Assert.Equal(0, h.EndedCount);
         Assert.Equal(0, h.Vault.Deletes);
-        // The new sign-in is proof of the server again.
-        Assert.False(h.Lifecycle.IsConnectionUnproven);
+        // The unanswered ping is no proof; the new sign-in is one.
+        Assert.Equal(proofs + 1, h.Lifecycle.ConnectionProofs);
     }
 
     [Fact]

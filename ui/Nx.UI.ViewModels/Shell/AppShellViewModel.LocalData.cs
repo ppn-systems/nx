@@ -35,6 +35,10 @@ public sealed partial class AppShellViewModel
     private static readonly TimeSpan s_authenticationLook = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan s_checkSpacing = TimeSpan.FromSeconds(5);
 
+    // The watch restarts the clock each second while the link is up. An older mark means that it did not run, as in a
+    // sleep, or that the link was down: then "up" is only a claim. Well above the second, for a busy screen thread.
+    private static readonly TimeSpan s_unbrokenLimit = TimeSpan.FromSeconds(10);
+
     private readonly Dictionary<string, HeldAccount> _closed = new(StringComparer.Ordinal);
 
     // Where an account that closed goes back to, until it is open again.
@@ -44,10 +48,6 @@ public sealed partial class AppShellViewModel
     // Sign-outs that could not reach the stored sign-in yet.
     private readonly Dictionary<string, CancellationTokenSource> _signingOut = new(StringComparer.Ordinal);
     private ITimer? _watch;
-
-    // When the local data was last looked at: a gap means that the app did not run, as in a sleep.
-    private AliveMark? _watchedAt;
-    private bool _wasAway;
 
     // The member opened the choose-server screen over an account: one that closes or opens meanwhile stays behind it.
     private bool _isAddingServer;
@@ -502,13 +502,7 @@ public sealed partial class AppShellViewModel
     }
 
     private void StartWatch()
-    {
-        if (_watch is null)
-        {
-            _watchedAt = this.MarkNow();
-            _watch = _time.CreateTimer(_ => _dispatcher.Post(this.CheckLocalData), null, s_watchInterval, s_watchInterval);
-        }
-    }
+        => _watch ??= _time.CreateTimer(_ => _dispatcher.Post(this.CheckLocalData), null, s_watchInterval, s_watchInterval);
 
     // Runs each second, and before anything is shown when the app comes back to the front.
     private void CheckLocalData()
@@ -518,12 +512,6 @@ public sealed partial class AppShellViewModel
             return;
         }
 
-        // After a time in which the app did not run, a link may call itself up although it died: it counts for nothing
-        // in this look and is asked. The watch sees this itself, as its timer can run before the window says that it is
-        // in front, or without that. Never twice in a row: a timer that is only slow must not stop the count for good.
-        _wasAway = !_wasAway && _watchedAt is { } watched && this.Since(watched) >= s_checkSpacing;
-        _watchedAt = this.MarkNow();
-
         foreach (WorkspaceScope scope in _scopes.Scopes.ToArray())
         {
             if (scope.LastAlive is not { } alive || scope.Workspace.Session is not ILocalDataWorkspaceSession data)
@@ -532,20 +520,35 @@ public sealed partial class AppShellViewModel
             }
 
             // Looked at before the connection: after a sleep it may still call itself up.
-            if (this.Since(alive) >= OfflineCloseAfter)
+            TimeSpan since = this.Since(alive);
+            if (since >= OfflineCloseAfter)
             {
                 _ = this.CloseAccountAsync(scope);
+                continue;
             }
-            else if (!_wasAway && data.HasAuthenticatedConnection && data is not IConnectionCheckWorkspaceSession { IsConnectionUnproven: true })
-            {
-                scope.LastAlive = this.MarkNow();
-            }
-        }
 
-        // After the closing above: an account on its way out is not asked.
-        if (_wasAway)
-        {
-            this.CheckConnections();
+            IConnectionCheckWorkspaceSession? check = data as IConnectionCheckWorkspaceSession;
+            long? proofs = check?.ConnectionProofs;
+            if (since > s_unbrokenLimit)
+            {
+                scope.ProofsAtGap ??= proofs;
+            }
+
+            // A link that is down is left to the session's own waits; its next sign-in is a proof.
+            if (!data.HasAuthenticatedConnection)
+            {
+                continue;
+            }
+
+            // Asked on every look until the proof is there; the session spaces the checks.
+            if (scope.ProofsAtGap is { } before && proofs <= before)
+            {
+                check!.CheckConnectionNow();
+                continue;
+            }
+
+            scope.ProofsAtGap = null;
+            scope.LastAlive = this.MarkNow();
         }
 
         foreach (HeldAccount account in _closed.Values)

@@ -240,6 +240,31 @@ public sealed class ClosedRetryTests
         }
     }
 
+    // The session's own waits bring a dropped link back; a look each second must not cut them short.
+    [SingleThreadFact]
+    public async Task ALinkThatIsDown_IsNotAskedByTheWatch()
+    {
+        bool isOnline = true;
+        IWorkspaceSession session = Session("a", isOnline: () => isOnline);
+        _ = ((IConnectionCheckWorkspaceSession)session).ConnectionProofs.Returns(1L);
+        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
+            isOnline = false;
+
+            for (int i = 0; i < 30; i++)
+            {
+                _time.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+
+            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+        }
+    }
+
     [SingleThreadFact]
     public async Task BackInFront_TheSessionAtTheGateAndTheOneWaitingBehindIt_AreChecked()
     {

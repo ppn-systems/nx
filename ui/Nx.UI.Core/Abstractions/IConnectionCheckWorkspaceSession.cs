@@ -13,8 +13,8 @@ public interface IConnectionCheckWorkspaceSession
     void CheckConnectionNow();
 
     /// <summary>
-    /// Whether a check of a connection that called itself up is not answered yet: it is no proof of the server until it
-    /// is.
+    /// How often the server has shown that it is there; a greater number is a new proof. <see langword="null"/> for a
+    /// session that cannot tell.
     /// </summary>
-    bool IsConnectionUnproven { get; }
+    long? ConnectionProofs { get; }
 }

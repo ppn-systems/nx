@@ -26,7 +26,7 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         => _lifecycle is null ? WorkspaceConnectionState.Connected : Map(_lifecycle.State);
 
     /// <inheritdoc />
-    public bool IsConnectionUnproven => _lifecycle?.IsConnectionUnproven ?? false;
+    public long? ConnectionProofs => _lifecycle?.ConnectionProofs;
 
     /// <inheritdoc />
     public void CheckConnectionNow()

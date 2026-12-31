@@ -53,6 +53,12 @@ public sealed class WorkspaceScope : IAsyncDisposable
     /// <summary>When the account last had an authenticated connection; <see langword="null"/> for one that never closes.</summary>
     public AliveMark? LastAlive { get; set; }
 
+    /// <summary>
+    /// The session's count of proofs when a time without a look at <see cref="LastAlive"/> was noticed; only a greater
+    /// count restarts it. <see langword="null"/> while no such time is open.
+    /// </summary>
+    public long? ProofsAtGap { get; set; }
+
     /// <summary>The scope key of the account.</summary>
     public string ScopeKey => this.Workspace.Account.ScopeKey;
 

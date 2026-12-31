@@ -67,8 +67,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private TaskCompletionSource _checkRequest = NewRequest();
     private (long Stamp, DateTimeOffset Date)? _checkedAt;
 
-    // A check was asked of a link that called itself up, and nothing has come from the server since.
-    private volatile bool _unproven;
+    // The times the server showed that it is there: an authentication, or an answered ping.
+    private long _proofs;
 
     /// <summary>Initializes a new <see cref="SessionLifecycle"/>.</summary>
     /// <param name="transport">The long-lived connection to the pinned server.</param>
@@ -127,10 +127,10 @@ public sealed class SessionLifecycle : IAsyncDisposable
     public bool HasAuthenticatedConnection => _state == SessionState.Connected && _transport.IsConnected;
 
     /// <summary>
-    /// Whether a check of a connected session is not answered yet. Until it is, <see cref="HasAuthenticatedConnection"/>
-    /// may still say that a dead link is up.
+    /// How often the server has shown that it is there, by an authentication or an answered ping. It only grows:
+    /// <see cref="HasAuthenticatedConnection"/> may still say that a dead link is up, and a new proof cannot.
     /// </summary>
-    public bool IsConnectionUnproven => _unproven;
+    public long ConnectionProofs => Interlocked.Read(ref _proofs);
 
     /// <summary>How long a check waits for the server to answer before the connection counts as dropped.</summary>
     public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(3);
@@ -169,7 +169,6 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             _checkedAt = (_time.GetTimestamp(), _time.GetUtcNow());
-            _unproven |= _state == SessionState.Connected;
             request = _checkRequest;
         }
 
@@ -332,7 +331,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             signedIn = ToPrincipal(reply);
             _principal = signedIn;
             _state = SessionState.Connected;
-            _unproven = false;
+            _ = Interlocked.Increment(ref _proofs);
             _ = Interlocked.Exchange(ref _ended, 0);
             this.StartLoop(key);
             result = new SessionSignInResult(SessionSignInStatus.SignedIn, IdentityAuthFailure.None, reply.MustChangePassword);
@@ -816,7 +815,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             {
                 // The ping answers a check asked while it was under way, too.
                 this.TakeCheckRequest();
-                _unproven = false;
+                _ = Interlocked.Increment(ref _proofs);
             }
 
             return answered;
@@ -982,6 +981,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     return (AttemptKind.Aborted, null);
                 }
 
+                _ = Interlocked.Increment(ref _proofs);
+
                 return (AttemptKind.Restored, principal);
             }
             catch (Exception ex) when (IsUnanswered(ex, ct))
@@ -1057,7 +1058,6 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             _state = state;
-            _unproven &= state != SessionState.Connected;
             return true;
         }
     }
