@@ -55,6 +55,9 @@
             <StackPanel IsVisible="{Binding !Room.IsOmnichannelRoom}" Spacing="5">
                 <details:DirectRoomCardView IsVisible="{Binding Room.IsDirectRoom}" />
                 <details:MembersSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
+                <Border x:Name="ManagedMembersLine" IsVisible="{Binding Room.IsManagedRoom}" Background="{DynamicResource Nx.SidebarBg}" Padding="14,10">
+                    <TextBlock Text="{Binding L.ManagedRoomMembersNotice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Border>
                 <details:BoardSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
             </StackPanel>
 

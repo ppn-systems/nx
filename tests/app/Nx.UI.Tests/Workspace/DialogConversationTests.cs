@@ -77,6 +77,8 @@ public sealed class DialogConversationTests
             "omnichannel.conversation.assign",
             "omnichannel.note.write",
         }));
+        ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { "chat.room.manage_members" } };
+        _ = session.Account.Returns(account);
         IReadOnlyList<ConversationRoomItem> rooms =
         [
             Customer(s_customerA, ChannelVmFixture.Contact, "Lan", [s_agent]),

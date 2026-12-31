@@ -287,6 +287,24 @@ public sealed partial class ShowcaseWorkspaceSession
         return Task.FromResult(OpStatus.Ok);
     }
 
+    /// <summary>Changes a room as another device or the admin portal would, and tells the workspace.</summary>
+    public void ChangeRoomElsewhere(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        ConversationRoomItem room = change(_rooms[roomId]);
+        _rooms[roomId] = room;
+        this.RoomPreferencesChanged?.Invoke([room]);
+    }
+
+    /// <summary>Gives or takes the right to manage the members of rooms one leads.</summary>
+    public void SetCanManageRoomMembers(bool canManage)
+    {
+        HashSet<string> nodes = [.. this.Account.EffectivePermissions];
+        _ = canManage ? nodes.Add("chat.room.manage_members") : nodes.Remove("chat.room.manage_members");
+        this.Account = this.Account with { EffectivePermissions = nodes };
+        this.OrganizationProfileChanged?.Invoke();
+    }
+
     /// <inheritdoc />
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
@@ -302,12 +320,8 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
-    {
-        add { }
-        remove { }
-    }
+    /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the offline showcase has a single local writer.</remarks>
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
 
     /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
