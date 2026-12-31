@@ -196,13 +196,57 @@ public sealed class ChannelPollActionServiceTests
     [Fact]
     public void TheActSwitch_WithoutTheReadSwitch_StopsTheStart_AndNamesBoth()
     {
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ChannelPollSettings.Parse(null, "1"));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ChannelPollSettings.Parse("0", "1"));
 
         Assert.Contains(ChannelPollSettings.ReadEnabledVariable, error.Message, StringComparison.Ordinal);
         Assert.Contains(ChannelPollSettings.ActionsEnabledVariable, error.Message, StringComparison.Ordinal);
-        Assert.False(ChannelPollSettings.Parse("1", null).ActionsEnabled);
+        Assert.False(ChannelPollSettings.Parse("1", "0").ActionsEnabled);
         Assert.True(ChannelPollSettings.Parse("1", "1").ActionsEnabled);
     }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", "")]
+    [InlineData("  ", "  ")]
+    [InlineData("1", "true")]
+    public void PollSwitches_UnsetOrEmpty_AreOn(string? read, string? actions)
+    {
+        ChannelPollSettings settings = ChannelPollSettings.Parse(read, actions);
+
+        Assert.True(settings.ReadEnabled);
+        Assert.True(settings.ActionsEnabled);
+        Assert.Equal(new ChannelPollSettings(), settings);
+        Assert.Equal(ChannelPollSettings.Default, settings);
+    }
+
+    [Theory]
+    [InlineData("0", null, false, false)]
+    [InlineData("false", "", false, false)]
+    [InlineData("0", "0", false, false)]
+    [InlineData(null, "0", true, false)]
+    [InlineData("", "FALSE", true, false)]
+    public void PollSwitches_TurnedOff_AndReadingOffTakesActingWithIt(string? read, string? actions, bool readOn, bool actionsOn)
+    {
+        ChannelPollSettings settings = ChannelPollSettings.Parse(read, actions);
+
+        Assert.Equal(readOn, settings.ReadEnabled);
+        Assert.Equal(actionsOn, settings.ActionsEnabled);
+    }
+
+    [Theory]
+    [InlineData("maybe", null, ChannelPollSettings.ReadEnabledVariable)]
+    [InlineData(null, "maybe", ChannelPollSettings.ActionsEnabledVariable)]
+    public void PollSwitches_InvalidText_IsRefused(string? read, string? actions, string variable)
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ChannelPollSettings.Parse(read, actions));
+
+        Assert.Contains(variable, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("maybe", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Settings_ReadingOff_NeverLeavesActingOn()
+        => Assert.False(new ChannelPollSettings(false).ActionsEnabled);
 
     private static RequestContext Context(bool mayAssign = false, bool mayHandle = true)
         => new()

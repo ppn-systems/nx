@@ -50,16 +50,16 @@ internal sealed class ZaloConnectorOptions
     public bool LogContentShapes { get; init; }
 
     /// <summary>
-    /// Kill switch of the conversation pin, mute and manual-unread push. Default off: the connector then neither claims nor calls Zalo and
-    /// intents stay pending. Enable it only after the owner verified the calls on a real account.
+    /// Kill switch of the conversation pin, mute and manual-unread push. Default on; when off the connector neither claims nor calls Zalo
+    /// and intents stay pending.
     /// </summary>
-    public bool ConversationMarkerSyncEnabled { get; init; }
+    public bool ConversationMarkerSyncEnabled { get; init; } = true;
 
     /// <summary>
-    /// Kill switch of the on-demand "load older" group history call. Default off: the connector then finishes the command as disabled without
-    /// calling Zalo. Enable it only after the owner verified the pivot semantics of the provider call on a real account.
+    /// Kill switch of the on-demand "load older" group history call. Default on; when off the connector finishes the command as disabled
+    /// without calling Zalo.
     /// </summary>
-    public bool HistoryLoadEnabled { get; init; }
+    public bool HistoryLoadEnabled { get; init; } = true;
 
     /// <summary>Reads the options through <paramref name="lookup"/> (the process environment in production).</summary>
     public static ZaloConnectorOptions Load(Func<string, string?> lookup)
@@ -94,9 +94,28 @@ internal sealed class ZaloConnectorOptions
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             Media = ZaloMediaOptions.Load(lookup),
             LogContentShapes = ParseFlag(lookup(LogContentShapesVariable)),
-            ConversationMarkerSyncEnabled = ParseFlag(lookup(ConversationMarkerSyncVariable)),
-            HistoryLoadEnabled = ParseFlag(lookup(HistoryLoadVariable)),
+            ConversationMarkerSyncEnabled = ParseKillSwitch(ConversationMarkerSyncVariable, lookup(ConversationMarkerSyncVariable)),
+            HistoryLoadEnabled = ParseKillSwitch(HistoryLoadVariable, lookup(HistoryLoadVariable)),
         };
+    }
+
+    // A feature that is on unless turned off: unknown text must not leave it on, so it stops the start.
+    private static bool ParseKillSwitch(string variable, string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        string value = raw.Trim();
+        if (ParseFlag(value))
+        {
+            return true;
+        }
+
+        return value.Equals("false", StringComparison.OrdinalIgnoreCase) || value == "0"
+            ? false
+            : throw new ConnectorConfigurationException($"Environment variable {variable} must be true, false, 1 or 0.");
     }
 
     private static bool ParseFlag(string? value)
