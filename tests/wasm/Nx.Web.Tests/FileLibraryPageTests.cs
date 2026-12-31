@@ -338,6 +338,18 @@ public sealed class FileLibraryPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task ATotal_MayBreakOnlyAfterItsDot_AndIsTheSizeOfTheStoragePagesTotal()
+    {
+        this.Translated = true;
+        DomRenderer page = await this.OpenAsync([Right]).ConfigureAwait(true);
+
+        DomNode total = await page.ByIdAsync("files-total").ConfigureAwait(true);
+
+        Assert.True(total.HasClass("storage-sentence"));
+        Assert.Matches("^4\u00a0\\S+\u00a0· \\S+\u00a0\\S+$", total.Text);
+    }
+
+    [Fact]
     public async Task AFailureOfTheFigures_LeavesTheListUsable()
     {
         LibraryFileSnapshot file = LibraryData.File();

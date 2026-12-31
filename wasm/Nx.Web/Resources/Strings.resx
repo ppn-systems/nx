@@ -2318,7 +2318,7 @@
   <data name="Nav_Files" xml:space="preserve"><value>Thư viện tệp</value></data>
   <data name="Files_Recorded" xml:space="preserve"><value>Mỗi lần xem danh sách, mở tệp và tải ảnh nhỏ đều được ghi vào nhật ký.</value></data>
   <data name="Files_Totals" xml:space="preserve"><value>Tổng số đang lưu</value></data>
-  <data name="Files_Total" xml:space="preserve"><value>{0} tệp · {1}</value></data>
+  <data name="Files_Total" xml:space="preserve"><value>{0} tệp · {1}</value></data>
   <data name="Files_AsOf" xml:space="preserve"><value>Số liệu lúc {0}</value></data>
   <data name="Files_Figures_Failed" xml:space="preserve"><value>Chưa đọc được số liệu.</value></data>
   <data name="Files_Top" xml:space="preserve"><value>Người gửi và nơi chiếm nhiều nhất</value></data>

@@ -2318,7 +2318,7 @@
   <data name="Nav_Files" xml:space="preserve"><value>File library</value></data>
   <data name="Files_Recorded" xml:space="preserve"><value>Every look at the list, every opened file and every small picture is recorded in the activity log.</value></data>
   <data name="Files_Totals" xml:space="preserve"><value>Stored in total</value></data>
-  <data name="Files_Total" xml:space="preserve"><value>{0} files · {1}</value></data>
+  <data name="Files_Total" xml:space="preserve"><value>{0} files · {1}</value></data>
   <data name="Files_AsOf" xml:space="preserve"><value>Figures read at {0}</value></data>
   <data name="Files_Figures_Failed" xml:space="preserve"><value>The figures could not be read.</value></data>
   <data name="Files_Top" xml:space="preserve"><value>Largest senders and places</value></data>

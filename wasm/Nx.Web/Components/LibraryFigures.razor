@@ -18,11 +18,11 @@
     {
         <section class="card stack stack--sm" aria-labelledby="files-totals-title">
             <h2 id="files-totals-title">@L["Files_Totals"]</h2>
-            <p id="files-total" class="figure">@Text("Files_Total", figures.Totals.Sum(t => t.Count), ByteText.Format(figures.Totals.Sum(t => t.SizeBytes)))</p>
+            <p id="files-total" class="storage-sentence">@Total(figures.Totals.Sum(t => t.Count), figures.Totals.Sum(t => t.SizeBytes))</p>
             <dl class="facts files-totals">
                 @foreach (LibraryFileKind kind in s_kinds)
                 {
-                    <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Text("Files_Total", figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), ByteText.Format(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes)))</dd></div>
+                    <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Total(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes))</dd></div>
                 }
             </dl>
             <p id="files-as-of" class="field__help">@Text("Files_AsOf", TimeText.Format(figures.AsOfUnixMs, TimeZoneInfo.Local))</p>
@@ -43,7 +43,7 @@
                                 {
                                     <span>@LibraryText.Sender(L, sender)</span>
                                 }
-                                <span class="files-top__size">@Text("Files_Total", sender.Count, ByteText.Format(sender.SizeBytes))</span>
+                                <span class="files-top__size">@Total(sender.Count, sender.SizeBytes)</span>
                             </li>
                         }
                     </ul>
@@ -62,7 +62,7 @@
                                 {
                                     <span>@LibraryText.Place(L, place)</span>
                                 }
-                                <span class="files-top__size">@Text("Files_Total", place.Count, ByteText.Format(place.SizeBytes))</span>
+                                <span class="files-top__size">@Total(place.Count, place.SizeBytes)</span>
                             </li>
                         }
                     </ul>
@@ -93,4 +93,7 @@
     private static bool Pressable(LibraryPlaceSnapshot place) => place.PlaceId != Guid.Empty && place.Place == LibraryPlace.Channel;
 
     private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
+
+    // A number and its unit stay on one line: the only place a total may break is after the dot.
+    private string Total(long count, long bytes) => Text("Files_Total", count, ByteText.Format(bytes).Replace(' ', '\u00a0'));
 }
