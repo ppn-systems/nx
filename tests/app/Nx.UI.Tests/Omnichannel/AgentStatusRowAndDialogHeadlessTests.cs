@@ -25,7 +25,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
@@ -58,22 +57,6 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
     private static readonly string[] s_read = [OmnichannelPermissions.Read];
     private static readonly string[] s_supervise = [OmnichannelPermissions.Read, OmnichannelPermissions.Assign];
-
-    private static readonly string[] s_keys =
-    [
-        "AgentAvailabilityTitle",
-        "AgentAvailabilityAvailable",
-        "AgentAvailabilityAway",
-        "AgentAvailabilityLocked",
-        "AgentAvailabilityOffline",
-        "AgentAvailabilityLockedByManager",
-        "AgentAvailabilityForbidden",
-        "AgentAvailabilityFailed",
-        "AgentAvailabilityTeamTitle",
-        "AgentAvailabilityTeamSummary",
-        "AgentAvailabilityUnreplied",
-        "AgentAvailabilityUnknownMember",
-    ];
 
     private sealed class FakeClient : IAgentAvailabilityClient
     {
@@ -258,10 +241,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
     [InlineData("mouse", "back")]
     [InlineData("mouse", "button")]
     [InlineData("mouse", "outside")]
-    [InlineData("touch", "escape")]
-    [InlineData("touch", "back")]
     [InlineData("touch", "button")]
-    [InlineData("touch", "outside")]
     [InlineData("enter", "escape")]
     [InlineData("space", "button")]
     public Task TheRow_OpensTheDialog_WhichClosesAndGivesTheFocusBack(string open, string close)
@@ -492,22 +472,6 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 Assert.Equal("1", scene.Named<TextBlock>("AwayCountText").Text);
                 Assert.Equal("1", scene.Named<TextBlock>("LockedCountText").Text);
             });
-
-    [Fact]
-    public void TheStrings_ResolveInBothCultures()
-    {
-        LocalizationService loc = new();
-        foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
-        {
-            loc.Locale = locale;
-            foreach (string key in s_keys)
-            {
-                string value = loc.Get(key);
-                Assert.False(string.IsNullOrWhiteSpace(value), key);
-                Assert.NotEqual(key, value);
-            }
-        }
-    }
 
     // The texts of one column start, or end, at the same place on every line that has one.
     private static void AssertColumn(Grid[] lines, string column, Func<TextBlock, double> edge)

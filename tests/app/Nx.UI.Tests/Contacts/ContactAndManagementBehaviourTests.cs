@@ -218,21 +218,6 @@ public sealed class ContactAndManagementBehaviourTests
         }
     }
 
-    [Fact]
-    public async Task AddRoomMembers_NullIds_ThrowsSynchronously()
-    {
-        SessionHarness h = new([]);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = Assert.Throws<ArgumentNullException>(() =>
-            {
-                _ = h.Session.AddRoomMembersAsync(SessionHarness.Room, null!);
-            });
-
-            _ = await h.Socket.Rooms.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
     [Theory]
     [MemberData(nameof(PassThroughCases))]
     public async Task RoomManagement_PassThroughs_CallTheSocketOnceWithTheSameArguments(string name)

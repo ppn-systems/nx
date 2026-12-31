@@ -56,7 +56,7 @@ public sealed class RoomListMuteTests
         CacheHandle cache = Cache(Room(id));
         DateTimeOffset until = s_now.AddHours(1);
 
-        bool changed = cache.ApplyPreferences([Room(id) with { IsPinned = true, IsMuted = true, MutedUntilUtc = until, NotifyLevel = NotifyLevel.None, IsHidden = true, Title = "doi ten" }]);
+        bool changed = cache.ApplyPreferences([Room(id) with { IsPinned = true, IsMuted = true, MutedUntilUtc = until, NotifyLevel = NotifyLevel.None, IsHidden = true, Title = "doi ten", UnreadCount = 0, LastSeq = 1, LastMessagePreview = "cu" }]);
 
         Assert.True(changed);
         ConversationRoomItem room = Assert.Single(cache.Rooms);
@@ -66,17 +66,6 @@ public sealed class RoomListMuteTests
         Assert.Equal(NotifyLevel.None, room.NotifyLevel);
         Assert.True(room.IsHidden);
         Assert.Equal("phong", room.Title);
-    }
-
-    [Fact]
-    public void ApplyPreferences_KeepsUnreadLastSeqAndPreview()
-    {
-        Guid id = Guid.NewGuid();
-        CacheHandle cache = Cache(Room(id));
-
-        _ = cache.ApplyPreferences([Room(id) with { IsPinned = true, UnreadCount = 0, LastSeq = 1, LastMessagePreview = "cu" }]);
-
-        ConversationRoomItem room = Assert.Single(cache.Rooms);
         Assert.Equal(3, room.UnreadCount);
         Assert.Equal(9, room.LastSeq);
         Assert.Equal("xin chao", room.LastMessagePreview);

@@ -121,19 +121,22 @@ public sealed class PostingRestrictionTests
     }
 
     [Fact]
-    public async Task EditIsNotOffered_AndRecallStays()
+    public async Task ReplyAndEditAreNotOffered_RecallStays_AndBothComeBack()
     {
         PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
         await using (scene.Vm.ConfigureAwait(true))
         {
+            Assert.True(scene.Row().CanReply);
             Assert.NotNull(scene.Row().EditMessageCommand);
 
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
 
+            Assert.False(scene.Row().CanReply);
             Assert.Null(scene.Row().EditMessageCommand);
             Assert.NotNull(scene.Row().RecallMessageCommand);
 
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
+            Assert.True(scene.Row().CanReply);
             Assert.NotNull(scene.Row().EditMessageCommand);
         }
     }
@@ -156,22 +159,6 @@ public sealed class PostingRestrictionTests
 
             scene.Row().ReplyCommand.Execute(null);
             Assert.False(composer.HasActiveQuoteReply);
-        }
-    }
-
-    [Fact]
-    public async Task ReplyIsNotOffered_AndComesBack()
-    {
-        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
-        await using (scene.Vm.ConfigureAwait(true))
-        {
-            Assert.True(scene.Row().CanReply);
-
-            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
-            Assert.False(scene.Row().CanReply);
-
-            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true));
-            Assert.True(scene.Row().CanReply);
         }
     }
 

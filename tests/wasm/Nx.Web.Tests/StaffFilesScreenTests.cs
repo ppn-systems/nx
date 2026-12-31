@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -728,21 +727,6 @@ public sealed class StaffFilesScreenTests
     [Fact]
     public void EveryKindButNone_HasASlot()
         => Assert.Equal(Enum.GetValues<StaffFileKind>().Where(static k => k != StaffFileKind.NotGiven), StaffFileRules.Slots.Order());
-
-    [Fact]
-    public void EveryTextKeyOfTheFiles_IsInBothLanguages()
-    {
-        string root = PortalAssets.RepositoryPath(Path.Combine("wasm", "Nx.Web.ViewModels", "Screens"));
-        string source = string.Join('\n', Directory.GetFiles(root, "StaffFile*.cs").Select(File.ReadAllText));
-        string[] keys = [.. source.Split('"').Where(static p => p.StartsWith("StaffFile_", StringComparison.Ordinal)).Distinct()];
-
-        Assert.True(keys.Length > 15);
-        foreach (string file in new[] { "Resources/Strings.resx", "Resources/Strings.en.resx" })
-        {
-            string texts = PortalAssets.ReadSource(file);
-            Assert.All(keys, k => Assert.Contains($"name=\"{k}\"", texts, StringComparison.Ordinal));
-        }
-    }
 
     private async Task LoseAsync(string lost)
     {

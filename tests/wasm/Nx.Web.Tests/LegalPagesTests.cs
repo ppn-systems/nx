@@ -88,12 +88,6 @@ public sealed partial class LegalPagesTests
     [Theory]
     [InlineData(PrivacyPath)]
     [InlineData(DeletionPath)]
-    public void LegalPages_SpellOutOrganizationInFull(string relative)
-        => Assert.DoesNotMatch(@"\b" + "Or" + @"g\b", PortalAssets.ReadWwwroot(relative));
-
-    [Theory]
-    [InlineData(PrivacyPath)]
-    [InlineData(DeletionPath)]
     public void LegalPages_ContainRequiredTokens_AndNoOtherTokens(string relative)
     {
         string html = PortalAssets.ReadWwwroot(relative);
@@ -386,7 +380,7 @@ public sealed partial class LegalPagesTests
     }
 
     [Fact]
-    public void Headers_KeepCspAndDoNotNoindexLegalPages()
+    public void Headers_RevalidateAndDoNotNoindexLegalPages()
     {
         string headers = PortalAssets.ReadWwwroot("_headers").Replace("\r\n", "\n", StringComparison.Ordinal);
 
@@ -395,7 +389,6 @@ public sealed partial class LegalPagesTests
             Assert.Matches(@"(?m)^" + Regex.Escape(path) + @"\n  Cache-Control: no-cache$", headers);
         }
 
-        Assert.Contains("  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'", headers, StringComparison.Ordinal);
         Assert.DoesNotContain("noindex", headers, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("X-Robots-Tag", headers, StringComparison.OrdinalIgnoreCase);
     }

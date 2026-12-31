@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -231,6 +232,11 @@ public sealed partial class AvatarBadgeControl : UserControl
     // The cache is keyed by object id, which this control is not given: one id per byte array stands in for it.
     private static readonly ConditionalWeakTable<byte[], StrongBox<Guid>> s_pictureKeys = new();
 
+    // Decodes under way: rows that show one picture and miss the cache together decode it once. A cleared cache
+    // starts over, and a decode leaves this when it ends, so that nothing here holds a picture. No row cancels a
+    // shared decode: one whose rows have all moved on still ends and is cached.
+    private static readonly ConcurrentDictionary<(ThumbnailKey Key, int Generation), Lazy<Task<Bitmap?>>> s_decoding = new();
+
     /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that decodes can be counted.</summary>
     public Func<Stream, int?, Bitmap>? Codec { get; set; }
 
@@ -312,35 +318,46 @@ public sealed partial class AvatarBadgeControl : UserControl
     {
         // Taken here, on the UI thread: read on the pool thread it can make a dispatcher that thread then owns.
         Dispatcher ui = Dispatcher.UIThread;
-        int generation = ThumbnailCache.Shared.Generation;
-        try
+        Bitmap? decoded = await DecodeOnceAsync(bytes, key, this.Codec).ConfigureAwait(false);
+        if (token.IsCancellationRequested)
         {
-            Func<Stream, int?, Bitmap>? codec = this.Codec;
-            Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, key.Width, out _, codec), token).ConfigureAwait(false);
-            // Kept also when this control has moved on: the next to show the picture has it at once.
-            if (decoded is not null)
-            {
-                ThumbnailCache.Shared.Add(key, decoded, generation);
-            }
+            return;
+        }
 
-            if (token.IsCancellationRequested)
+        ui.Post(
+            () =>
             {
-                return;
-            }
-
-            ui.Post(
-                () =>
+                if (!token.IsCancellationRequested && ReferenceEquals(this.ImageBytes, bytes))
                 {
-                    if (!token.IsCancellationRequested && ReferenceEquals(this.ImageBytes, bytes))
+                    this.ApplyAvatarBitmap(decoded);
+                }
+            });
+    }
+
+    private static Task<Bitmap?> DecodeOnceAsync(byte[] bytes, ThumbnailKey key, Func<Stream, int?, Bitmap>? codec)
+    {
+        (ThumbnailKey Key, int Generation) job = (key, ThumbnailCache.Shared.Generation);
+        return s_decoding.GetOrAdd(
+            job,
+            static (job, source) => new Lazy<Task<Bitmap?>>(() => Task.Run(() =>
+            {
+                try
+                {
+                    Bitmap? decoded = ThumbnailDecoder.TryDecodeToWidth(source.Bytes, job.Key.Width, out _, source.Codec);
+                    // Kept also when every control has moved on: the next to show the picture has it at once.
+                    if (decoded is not null)
                     {
-                        this.ApplyAvatarBitmap(decoded);
+                        ThumbnailCache.Shared.Add(job.Key, decoded, job.Generation);
                     }
-                });
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer avatar superseded this decode.
-        }
+
+                    return decoded;
+                }
+                finally
+                {
+                    _ = s_decoding.TryRemove(job, out _);
+                }
+            })),
+            (Bytes: bytes, Codec: codec)).Value;
     }
 
     private void ApplyAvatarBitmap(Bitmap? decoded)

@@ -101,6 +101,8 @@ public sealed class RoomDisappearingViewModelTests
     public async Task Confirm_SendsExactlyTheChosenValueOnce()
     {
         Harness h = new(current: 0);
+        List<string?> raised = [];
+        h.Actions.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         h.Vm.OpenCommand.Execute(null);
         h.Vm.SelectCommand.Execute(86400);
 
@@ -111,6 +113,8 @@ public sealed class RoomDisappearingViewModelTests
         Assert.Equal(86400, Assert.Single(h.Applied).DisappearingSeconds);
         Assert.Equal(86400, h.Actions.DisappearingSeconds);
         Assert.False(h.Vm.IsOpen);
+        Assert.Equal(new LocalizationService().Disappearing1DayOption, h.Actions.DisappearingText);
+        Assert.Contains(nameof(RoomActionsViewModel.DisappearingText), raised);
     }
 
     [Fact]

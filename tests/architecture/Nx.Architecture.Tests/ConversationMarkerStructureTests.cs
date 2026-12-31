@@ -7,11 +7,11 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Zalo conversation marker sync is default off (account-ban risk); only the connector composition applies the switch.</summary>
+/// <summary>Zalo conversation marker sync has a kill switch (account-ban risk); only the connector composition applies the switch.</summary>
 public sealed class ConversationMarkerStructureTests
 {
     [Fact]
-    public void MarkerSync_IsDefaultOff_FlusherAndPullerAreBuiltOnlyBehindTheSwitch()
+    public void MarkerSync_FlusherAndPullerAreBuiltOnlyBehindTheSwitch()
     {
         string program = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Program.cs"))
             .ReplaceLineEndings("\n");

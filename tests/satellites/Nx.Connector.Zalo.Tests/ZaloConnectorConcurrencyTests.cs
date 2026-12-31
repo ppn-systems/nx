@@ -372,7 +372,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(first, second), Jobs());
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
+            .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
         _runCts = new CancellationTokenSource();
 
         Task run = _supervisor!.RunAsync(_runCts.Token);
@@ -410,13 +410,6 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = began.TrySetResult();
         await release.Task.ConfigureAwait(false);
         return new ZaloSendResult("a", "a");
-    }
-
-    private static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        return new ZaloSendResult("never", "never");
     }
 
     private void Build(TimeSpan minInterval, (Guid Account, string Uid)[] registered)
