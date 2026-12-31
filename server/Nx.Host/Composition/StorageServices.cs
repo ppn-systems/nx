@@ -17,6 +17,9 @@ internal sealed record StorageServices
     /// <summary>Gets the storage use and limit service.</summary>
     public required IStorageUsageService Usage { get; init; }
 
+    /// <summary>Gets the file library.</summary>
+    public required IFileLibraryService Library { get; init; }
+
     /// <summary>Gets the stored-object writer.</summary>
     public required IStoredObjectWriter Writer { get; init; }
 }

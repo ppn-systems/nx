@@ -25,7 +25,7 @@ public sealed class StorageUsageService : IStorageUsageService
     public const int ListSize = 20;
 
     private readonly IStorageUsageStore _store;
-    private readonly StorageFiguresCache _figures;
+    private readonly StorageFiguresCache<StorageUsageSums> _figures;
     private readonly StorageQuota _quota;
     private readonly TimeProvider _time;
 
@@ -39,7 +39,7 @@ public sealed class StorageUsageService : IStorageUsageService
         _store = store;
         _quota = quota;
         _time = time;
-        _figures = new StorageFiguresCache(time);
+        _figures = new StorageFiguresCache<StorageUsageSums>(time);
     }
 
     /// <inheritdoc />
@@ -54,7 +54,7 @@ public sealed class StorageUsageService : IStorageUsageService
         OrganizationId organizationId = context.OrganizationId;
         DateTimeOffset now = _time.GetUtcNow().ToUniversalTime();
         DateTimeOffset firstMonth = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1 - Months);
-        StorageSumsSnapshot snapshot = await _figures
+        FiguresSnapshot<StorageUsageSums> snapshot = await _figures
             .GetAsync(organizationId, token => _store.GetUsageAsync(organizationId, firstMonth, token), ct)
             .ConfigureAwait(false);
         StorageUsageSums sums = snapshot.Sums;

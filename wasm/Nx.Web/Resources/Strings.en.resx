@@ -1701,7 +1701,7 @@
   <data name="Audit_Name_86" xml:space="preserve"><value>Retention of employee details changed</value></data>
   <data name="Audit_Sentence_86" xml:space="preserve"><value>changed how long employee details are kept</value></data>
   <data name="Roles_Blocked_OwnerOnly" xml:space="preserve"><value>Only an owner can grant or change this.</value></data>
-  <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>This role holds staff record permissions, so only an owner can grant or change it.</value></data>
+  <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>This role holds staff record or file library permissions, so only an owner can grant or change it.</value></data>
   <data name="Bulk_Skip_OwnerOnly" xml:space="preserve"><value>Only an owner can grant or change the roles of this account</value></data>
   <data name="Audit_Detail_row" xml:space="preserve"><value>Kind of entry</value></data>
   <data name="Audit_Detail_change" xml:space="preserve"><value>Change</value></data>
@@ -2263,4 +2263,51 @@
   <data name="Staff_NotLeft" xml:space="preserve"><value>No leaving recorded.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Account</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="Perm_Name_compliance_file_read" xml:space="preserve"><value>View the file library</value></data>
+  <data name="Perm_Text_compliance_file_read" xml:space="preserve"><value>See the list of every file the organization keeps. Files of public channels and of conversations with customers, profile pictures and logos can be opened. Of a file of a private channel or a 1-1 message only the sender, time, kind and size are shown. Every view is logged. Only an owner can grant this.</value></data>
+  <data name="Perm_Risk_compliance_file_read" xml:space="preserve"><value>Opens files other people sent, including files from customers.</value></data>
+  <data name="Perm_Name_compliance_file_delete" xml:space="preserve"><value>Delete files in the library</value></data>
+  <data name="Perm_Text_compliance_file_delete" xml:space="preserve"><value>Delete files of messages in the library, including files that cannot be opened. Works only when the role can also view the file library. Only an owner can grant this.</value></data>
+  <data name="Perm_Risk_compliance_file_delete" xml:space="preserve"><value>Cannot be undone.</value></data>
+  <data name="Audit_Name_103" xml:space="preserve"><value>Viewed the file library list</value></data>
+  <data name="Audit_Sentence_103" xml:space="preserve"><value>viewed a page of the file library</value></data>
+  <data name="Audit_Name_104" xml:space="preserve"><value>Got links to originals in the library</value></data>
+  <data name="Audit_Sentence_104" xml:space="preserve"><value>received links to the originals of files sent by {0}</value></data>
+  <data name="Audit_SentenceUnnamed_104" xml:space="preserve"><value>received links to the originals of files in the library</value></data>
+  <data name="Audit_Sentence_104_Limit" xml:space="preserve"><value>reached the hourly file limit of the library</value></data>
+  <data name="Audit_Sentence_104_Refused" xml:space="preserve"><value>was refused links to files the library does not open</value></data>
+  <data name="Audit_Name_105" xml:space="preserve"><value>Opened a file in the library</value></data>
+  <data name="Audit_Sentence_105" xml:space="preserve"><value>opened a file sent by {0}</value></data>
+  <data name="Audit_SentenceUnnamed_105" xml:space="preserve"><value>opened a file in the library</value></data>
+  <data name="Audit_Name_106" xml:space="preserve"><value>Downloaded a file from the library</value></data>
+  <data name="Audit_Sentence_106" xml:space="preserve"><value>downloaded a file sent by {0}</value></data>
+  <data name="Audit_SentenceUnnamed_106" xml:space="preserve"><value>downloaded a file from the library</value></data>
+  <data name="Audit_Name_108" xml:space="preserve"><value>Viewed the file library figures</value></data>
+  <data name="Audit_Sentence_108" xml:space="preserve"><value>viewed the figures of the file library</value></data>
+  <data name="Audit_Detail_sort" xml:space="preserve"><value>Order</value></data>
+  <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Kind of place</value></data>
+  <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Kind of file filtered</value></data>
+  <data name="Audit_Detail_senderId" xml:space="preserve"><value>Sender ID</value></data>
+  <data name="Audit_Detail_roomId" xml:space="preserve"><value>Room or conversation ID</value></data>
+  <data name="Audit_Detail_fromUnixMs" xml:space="preserve"><value>From</value></data>
+  <data name="Audit_Detail_toUnixMs" xml:space="preserve"><value>Before</value></data>
+  <data name="Audit_Detail_minSizeBytes" xml:space="preserve"><value>Smallest size</value></data>
+  <data name="Audit_Detail_fromDirect" xml:space="preserve"><value>Files from 1-1 messages</value></data>
+  <data name="Audit_Detail_objectId" xml:space="preserve"><value>File ID</value></data>
+  <data name="Audit_Detail_objectIds" xml:space="preserve"><value>File IDs</value></data>
+  <data name="Audit_Detail_refusedCount" xml:space="preserve"><value>Files refused</value></data>
+  <data name="Audit_Detail_fileLimit" xml:space="preserve"><value>Hourly limit</value></data>
+  <data name="Audit_LibrarySort_1" xml:space="preserve"><value>Newest first</value></data>
+  <data name="Audit_LibrarySort_2" xml:space="preserve"><value>Biggest first</value></data>
+  <data name="Audit_LibraryPlace_1" xml:space="preserve"><value>Channels</value></data>
+  <data name="Audit_LibraryPlace_2" xml:space="preserve"><value>1-1 messages</value></data>
+  <data name="Audit_LibraryPlace_3" xml:space="preserve"><value>Customers</value></data>
+  <data name="Audit_LibraryPlace_4" xml:space="preserve"><value>Profile pictures and logo</value></data>
+  <data name="Audit_LibraryPlace_5" xml:space="preserve"><value>Staff records</value></data>
+  <data name="Audit_LibraryPlace_6" xml:space="preserve"><value>Data exports</value></data>
+  <data name="Audit_LibraryPlace_7" xml:space="preserve"><value>Not used by anything</value></data>
+  <data name="Audit_LibraryKind_1" xml:space="preserve"><value>Pictures</value></data>
+  <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
+  <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Audio</value></data>
+  <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Documents</value></data>
 </root>
