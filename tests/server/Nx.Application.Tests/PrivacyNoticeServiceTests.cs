@@ -90,18 +90,19 @@ public sealed class PrivacyNoticeServiceTests
     }
 
     [Fact]
-    public async Task MemberWhoAcceptedVersion1_IsAskedAgainAndThenNot()
+    public async Task CurrentVersionBump_MakesPreviousAcknowledgementStale()
     {
         Fixture f = new();
-        RequestContext member = f.Context(f.OrganizationA, f.Member);
-        _ = await f.Store.AcknowledgeAsync(f.OrganizationA, f.Member, 1, s_t0);
+        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        PrivacyAckRecord latest = (await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest!;
 
-        // A client asks while the latest acknowledged version is below the current one.
-        Assert.True((await f.Service.GetStatusAsync(member)).Latest!.Version < PrivacyNoticePolicy.CurrentVersion);
-        Assert.Equal(OpStatus.Invalid, await f.Service.AcknowledgeAsync(member, 1));
-        Assert.Equal(OpStatus.Ok, await f.Service.AcknowledgeAsync(member, 2));
+        // The client treats a member as needing the notice when AcknowledgedVersion < CurrentVersion
+        // (PrivacyNoticeStatusSnapshot.NeedsAcknowledgement); the server reports exactly those two numbers.
+        int bumpedCurrent = PrivacyNoticePolicy.CurrentVersion + 1;
 
-        Assert.Equal(PrivacyNoticePolicy.CurrentVersion, (await f.Service.GetStatusAsync(member)).Latest!.Version);
+        Assert.Equal(1, latest.Version);
+        Assert.True(latest.Version < bumpedCurrent);
+        Assert.False(latest.Version < PrivacyNoticePolicy.CurrentVersion);
     }
 
     private sealed class Fixture

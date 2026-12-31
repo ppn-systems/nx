@@ -54,9 +54,7 @@
                                AutomationProperties.Name="{Binding VersionText}" />
 
                     <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
-                        <!-- The right margin is the width of the overlay scrollbar, which would otherwise lie over the line ends. -->
                         <TextBlock Text="{Binding L.PrivacyNoticeBody}"
-                                   Margin="0,0,12,0"
                                    FontSize="13"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextSecondary}"

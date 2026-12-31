@@ -657,7 +657,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     {
         ISocketSession session = this.QueueSignIn(mustChange: false);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 1)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 0)));
         _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         AdminSession admin = this.Create();

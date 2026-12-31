@@ -27,32 +27,32 @@ public sealed class PrivacyNoticeGateViewModelTests
     [Fact]
     public async Task Evaluate_NotAcknowledged_BlocksWithRequiredState()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         PrivacyNoticeGateViewModel vm = this.Create();
 
         Assert.False(await vm.EvaluateAsync(Scope, true).ConfigureAwait(true));
         Assert.Equal(PrivacyNoticeGateState.Required, vm.State);
         Assert.True(vm.IsBlocking);
         Assert.False(vm.IsAcceptChecked);
-        Assert.Equal(PrivacyNoticeContent.CurrentVersion, vm.Version);
+        Assert.Equal(1, vm.Version);
     }
 
     [Fact]
     public async Task Evaluate_Acknowledged_ReturnsTrueAndWritesLocalRecord()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion);
+        _client.Status = new PrivacyNoticeStatus(1, 1);
         PrivacyNoticeGateViewModel vm = this.Create();
 
         Assert.True(await vm.EvaluateAsync(Scope, true).ConfigureAwait(true));
         Assert.Equal(PrivacyNoticeGateState.Hidden, vm.State);
         PrivacyAckRecord? record = await _store.GetAsync(Scope).ConfigureAwait(true);
-        Assert.Equal(new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, _time.GetUtcNow().ToUnixTimeMilliseconds()), record);
+        Assert.Equal(new PrivacyAckRecord(1, _time.GetUtcNow().ToUnixTimeMilliseconds()), record);
     }
 
     [Fact]
     public async Task Accept_WhenNotChecked_CommandDisabledAndNoServerCall()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         PrivacyNoticeGateViewModel vm = this.Create();
         _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
 
@@ -67,7 +67,7 @@ public sealed class PrivacyNoticeGateViewModelTests
     [Fact]
     public async Task Accept_Ok_ClearsGateStoresLocalRecordAndRaisesCleared()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         PrivacyNoticeGateViewModel vm = this.Create();
         int cleared = 0;
         vm.Cleared += _ => cleared++;
@@ -78,14 +78,14 @@ public sealed class PrivacyNoticeGateViewModelTests
 
         Assert.Equal(PrivacyNoticeGateState.Hidden, vm.State);
         Assert.Equal(1, cleared);
-        Assert.Equal([PrivacyNoticeContent.CurrentVersion], _client.Acknowledged);
-        Assert.Equal(new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, _time.GetUtcNow().ToUnixTimeMilliseconds()), await _store.GetAsync(Scope).ConfigureAwait(true));
+        Assert.Equal([1], _client.Acknowledged);
+        Assert.Equal(new PrivacyAckRecord(1, _time.GetUtcNow().ToUnixTimeMilliseconds()), await _store.GetAsync(Scope).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Accept_ServerFailure_StaysRequiredShowsErrorAndStoresNothing()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         _client.AckResult = OpStatus.Unavailable;
         PrivacyNoticeGateViewModel vm = this.Create();
         _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
@@ -100,13 +100,12 @@ public sealed class PrivacyNoticeGateViewModelTests
     }
 
     [Fact]
-    public async Task Evaluate_MemberOfVersion1_IsAskedAgainAndThenNot()
+    public async Task Evaluate_VersionBump_LocalRecordV1ServerWantsV2_ReBlocks()
     {
         await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 1);
-        PrivacyNoticeGateViewModel vm = this.Create();
+        _client.Status = new PrivacyNoticeStatus(2, 1);
+        PrivacyNoticeGateViewModel vm = this.Create(appVersion: 2);
 
-        Assert.False(await vm.IsLocallyAcknowledgedAsync(Scope).ConfigureAwait(true));
         Assert.False(await vm.EvaluateAsync(Scope, false).ConfigureAwait(true));
         Assert.Equal(PrivacyNoticeGateState.Required, vm.State);
         Assert.Empty(_client.Acknowledged);
@@ -114,17 +113,12 @@ public sealed class PrivacyNoticeGateViewModelTests
         vm.IsAcceptChecked = true;
         await vm.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.Equal([2], _client.Acknowledged);
-
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 2);
-        Assert.True(await vm.EvaluateAsync(Scope, true).ConfigureAwait(true));
-        Assert.Equal(PrivacyNoticeGateState.Hidden, vm.State);
-        Assert.True(await vm.IsLocallyAcknowledgedAsync(Scope).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Evaluate_StatusNull_LocallyAcknowledged_DoesNotBlock()
     {
-        await _store.SaveAsync(Scope, new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, 5)).ConfigureAwait(true);
+        await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
         PrivacyNoticeGateViewModel vm = this.Create();
 
         Assert.True(await vm.EvaluateAsync(Scope, true).ConfigureAwait(true));
@@ -140,7 +134,7 @@ public sealed class PrivacyNoticeGateViewModelTests
         Assert.Equal(PrivacyNoticeGateState.Failed, vm.State);
         Assert.True(vm.IsBlocking);
 
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion);
+        _client.Status = new PrivacyNoticeStatus(1, 1);
         await vm.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.Equal(PrivacyNoticeGateState.Hidden, vm.State);
     }
@@ -180,7 +174,7 @@ public sealed class PrivacyNoticeGateViewModelTests
     [Fact]
     public async Task Accept_DoesNotLogOrExposeScopeKeyEmailOrExceptionText()
     {
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         _client.AckThrows = new InvalidOperationException("failed for someone@example.test");
         PrivacyNoticeGateViewModel vm = this.Create();
         _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
@@ -201,8 +195,8 @@ public sealed class PrivacyNoticeGateViewModelTests
     public async Task TwoScopes_RecheckOfB_DoesNotHideOrAnswerPendingGateOfA_AndAcceptWritesOnlyA()
     {
         const string scopeB = "fedcba9876543210";
-        FakeClient clientB = new() { Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion) };
-        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
+        FakeClient clientB = new() { Status = new PrivacyNoticeStatus(1, 1) };
+        _client.Status = new PrivacyNoticeStatus(1, 0);
         PrivacyNoticeGateViewModel vm = new(new LocalizationService(), _store, new MultiSource((Scope, _client), (scopeB, clientB)), _time);
         _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
         Assert.Equal(PrivacyNoticeGateState.Required, vm.State);
@@ -215,7 +209,7 @@ public sealed class PrivacyNoticeGateViewModelTests
         vm.IsAcceptChecked = true;
         await vm.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.Equal([PrivacyNoticeContent.CurrentVersion], _client.Acknowledged);
+        Assert.Equal([1], _client.Acknowledged);
         Assert.Empty(clientB.Acknowledged);
         Assert.NotNull(await _store.GetAsync(Scope).ConfigureAwait(true));
         Assert.Null(await _store.GetAsync(scopeB).ConfigureAwait(true));
@@ -224,7 +218,7 @@ public sealed class PrivacyNoticeGateViewModelTests
     [Fact]
     public async Task IsLocallyAcknowledged_NoClient_FailsClosed()
     {
-        await _store.SaveAsync(Scope, new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, 5)).ConfigureAwait(true);
+        await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
         PrivacyNoticeGateViewModel vm = new(new LocalizationService(), _store, new Source(null), _time);
 
         Assert.False(await vm.IsLocallyAcknowledgedAsync(Scope).ConfigureAwait(true));

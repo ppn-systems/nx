@@ -46,7 +46,7 @@ public sealed class RequiredPasswordShellTests
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
     private readonly PrivacyNoticeGateViewModelTests.MemoryAckStore _acks = new();
-    private readonly PrivacyNoticeGateViewModelTests.FakeClient _notice = new() { Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0) };
+    private readonly PrivacyNoticeGateViewModelTests.FakeClient _notice = new() { Status = new PrivacyNoticeStatus(1, 0) };
 
     [Theory]
     [InlineData(false)]

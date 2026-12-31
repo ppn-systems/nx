@@ -151,7 +151,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     }
 
     [Fact]
-    public async Task VersionBumpOnRestore_ReturnsToNoticeGate()
+    public async Task UnacknowledgedOnRestore_ReturnsToNoticeGate()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -165,9 +165,9 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
                 s_deviceSession,
                 "Owner",
                 ["*"])));
-        // The server is at version 2 while this member only acknowledged version 1.
+        // This member never acknowledged the current version.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 1)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 0)));
         this.Factory.Enqueue(session);
 
         AdminSession admin = this.Create();
@@ -183,8 +183,8 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     }
 
     [Theory]
-    [InlineData(-1)]
     [InlineData(1)]
+    [InlineData(2)]
     public async Task ServerWithAnotherVersion_SignIn_RecordsNothing(int offset)
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
@@ -232,8 +232,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
         _ = session.Compliance.DidNotReceive().AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
-    private AdminSession Create() =>
- this.Create(this.Factory, this._time);
+    private AdminSession Create() => this.Create(this.Factory, this._time);
 
     private ISocketSession QueueSignIn(bool mustChange, int acknowledged)
     {
