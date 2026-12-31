@@ -45,7 +45,6 @@ jobs:
       server: ${{ steps.detect.outputs.server }}
       windows_all: ${{ steps.detect.outputs.windows_all }}
       mobile: ${{ steps.detect.outputs.mobile }}
-      mobile_heads: ${{ steps.detect.outputs.mobile_heads }}
       android_apk: ${{ steps.detect.outputs.android_apk }}
       smoke: ${{ steps.detect.outputs.smoke }}
       satellite_smoke: ${{ steps.detect.outputs.satellite_smoke }}
@@ -72,13 +71,9 @@ jobs:
 
           # android_apk: the emulator job publishes the whole app, so the head is not compiled a second time.
           emit() {
-            local heads=() mobile=false list
-            if [ "$android" = true ] && [ "$apk" != true ]; then heads+=('{"name":"android","os":"ubuntu-latest"}'); fi
-            # The iOS leg stays off until macOS runners are available: only on manual dispatch, so no other run queues.
-            if [ "$EVENT_NAME" = workflow_dispatch ]; then heads+=('{"name":"ios","os":"macos-26"}'); fi
-            if [ "${#heads[@]}" -gt 0 ]; then mobile=true; fi
-            list=$(IFS=,; echo "[${heads[*]}]")
-            { echo "code=$code"; echo "client=$client"; echo "server=$server"; echo "windows_all=$windows_all"; echo "android=$android"; echo "smoke=$smoke"; echo "satellite_smoke=$satellite"; echo "android_apk=$apk"; echo "mobile=$mobile"; echo "mobile_heads=$list"; echo "installer=$installer"; } >> "$GITHUB_OUTPUT"
+            local mobile=false
+            if [ "$android" = true ] && [ "$apk" != true ]; then mobile=true; fi
+            { echo "code=$code"; echo "client=$client"; echo "server=$server"; echo "windows_all=$windows_all"; echo "android=$android"; echo "smoke=$smoke"; echo "satellite_smoke=$satellite"; echo "android_apk=$apk"; echo "mobile=$mobile"; echo "installer=$installer"; } >> "$GITHUB_OUTPUT"
             echo "CHANGES: code=$code client=$client server=$server windows_all=$windows_all android=$android smoke=$smoke satellite_smoke=$satellite android_apk=$apk mobile=$mobile installer=$installer"
           }
           all() { echo "$1"; code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true; emit; exit 0; }
@@ -103,9 +98,10 @@ jobs:
           # Any other file, contracts/, server/Nx.Domain/, socket/Nx.Socket/, scripts/ and .github/ among them, runs both.
           both_re='\.(csproj|props|targets|sln|slnx)$|(^|/)\.editorconfig$|^server/Nx\.Domain/'
           client_re='^(app|ui|installer|brands|socket/Nx\.Socket\.Sessions|tests/(app|socket))/'
-          # Of the portal, the server's job tests only what the deploy script tests read.
+          # Of the portal, the server's job tests only what the deploy script tests read. The workflow of the iOS app and its
+          # script are no side's: no test project reads them.
           server_re='^(server|satellites|deploy|tests/(server|satellites|deploy))/|^wasm/Nx\.Web/deploy/|^wasm/Nx\.Web/wwwroot/([^/]+|(.*/)?index\.html)$'
-          neither_re='^(wasm|tests/wasm|tests/architecture)/'
+          neither_re='^(wasm|tests/wasm|tests/architecture)/|^\.github/workflows/ios\.yml$|^scripts/ios(\.test)?\.sh$'
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
@@ -258,6 +254,12 @@ jobs:
         shell: bash
         timeout-minutes: 2
         run: bash scripts/release.test.sh
+
+      - name: iOS script tests
+        if: matrix.shard == 'satellites'
+        shell: bash
+        timeout-minutes: 2
+        run: bash scripts/ios.test.sh
 
       # The identity volume test builds an image on the postgres base. The tests' images are pulled after the build, below.
       - name: Pull the images of the deploy tests
@@ -490,18 +492,14 @@ jobs:
         run: bash tests/deploy/satellite-smoke.sh
 
   mobile-heads:
-    name: Mobile head (${{ matrix.name }})
+    name: Mobile head (android)
     needs: changes
-    # Only when the emulator job does not publish the head, and on manual dispatch for iOS.
+    # Only when the emulator job does not publish the head. The iOS head needs a Mac and has a workflow of its own, ios.yml.
     if: needs.changes.outputs.mobile == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.mobile_heads) }}
 
     steps:
       - uses: actions/checkout@v7
@@ -511,28 +509,12 @@ jobs:
       - uses: ./.github/actions/setup-dotnet
 
       - name: Install Android workload
-        if: matrix.name == 'android'
         run: dotnet workload install android
 
       - name: Build Android head
-        if: matrix.name == 'android'
         # Only whether the head compiles, so trimming and AOT are off to keep it quick. The app as it is released (both on,
         # the project's Release settings) is published and started by the android-emulator job.
         run: dotnet build app/Nx.Android/Nx.Android.csproj -c Release -p:PublishTrimmed=false -p:RunAOTCompilation=false
-
-      - name: Install iOS workload
-        if: matrix.name == 'ios'
-        # A pair: each iOS workload builds only with one Xcode. Workload set 10.0.401 holds iOS 26.5.10318, which needs Xcode 26.6.
-        # Without the pin the newest workload is installed, which asks for an Xcode the runner does not have.
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.6.app
-          dotnet workload install ios --version 10.0.401
-
-      - name: Build iOS head (simulator, unsigned)
-        if: matrix.name == 'ios'
-        # MtouchLink=None and UseInterpreter are the iOS forms of the two switches at the Android build above, for the same
-        # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true
 
   # The APK as released, for the emulator's x86_64, has to start. The workflow Apps runs the same check before it releases a file.
   android-emulator:
