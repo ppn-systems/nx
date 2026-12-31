@@ -198,8 +198,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
 
         // What the sender of pushes takes names the contact and no conversation.
         PostgresPushDeliveryStore sender = new(_runtime!, new FakeTimeProvider(s_now.AddDays(2)));
-        // The age of a job is measured by the database's clock, which has long passed s_now: no age ends this one.
-        PushClaim claim = await sender.ClaimPushJobsAsync(tenant.Id, TimeSpan.FromMinutes(5), TimeSpan.FromDays(36_500), 10).ConfigureAwait(true);
+        PushClaim claim = await sender.ClaimPushJobsAsync(tenant.Id, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), 10).ConfigureAwait(true);
         Assert.Equal(
             Enumerable.Repeat((contact, Guid.Empty), pushes),
             claim.Jobs.Select(static j => (j.Entry.ContactId, j.Entry.ConversationId)));
