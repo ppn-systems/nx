@@ -1977,4 +1977,140 @@
   <data name="Announcements_End_Week" xml:space="preserve"><value>1 week</value></data>
   <data name="Announcements_End_Own" xml:space="preserve"><value>Pick a date</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>It will end at {0}.</value></data>
+  <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Contracts</value></data>
+  <data name="Staff_Tab_Pay" xml:space="preserve"><value>Pay and insurance</value></data>
+  <data name="Staff_Tab_History" xml:space="preserve"><value>History</value></data>
+  <data name="Staff_Papers" xml:space="preserve"><value>Identity papers</value></data>
+  <data name="Staff_PaperKind" xml:space="preserve"><value>Type of paper</value></data>
+  <data name="Staff_PaperKind_IdCard" xml:space="preserve"><value>Identity card</value></data>
+  <data name="Staff_PaperKind_Passport" xml:space="preserve"><value>Passport</value></data>
+  <data name="Staff_IdNumber" xml:space="preserve"><value>Paper number</value></data>
+  <data name="Staff_IssueDate" xml:space="preserve"><value>Issued on</value></data>
+  <data name="Staff_IssuePlace" xml:space="preserve"><value>Issued at</value></data>
+  <data name="Staff_PaperExpiry" xml:space="preserve"><value>Paper expires on</value></data>
+  <data name="Staff_Entered" xml:space="preserve"><value>Entered</value></data>
+  <data name="Staff_Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Staff_ShowNamed" xml:space="preserve"><value>Show {0}</value></data>
+  <data name="Staff_ShowSalaries" xml:space="preserve"><value>Show salaries</value></data>
+  <data name="Staff_Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Staff_RevealNote" xml:space="preserve"><value>Each time a value is shown is written to the activity log.</value></data>
+  <data name="Staff_Reveal_Nothing" xml:space="preserve"><value>Nothing is entered, or the details were deleted.</value></data>
+  <data name="Staff_Reveal_Unavailable" xml:space="preserve"><value>This value cannot be shown.</value></data>
+  <data name="Staff_Secret_Keep" xml:space="preserve"><value>Keep</value></data>
+  <data name="Staff_Secret_Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Staff_Secret_Clear" xml:space="preserve"><value>Remove</value></data>
+  <data name="Staff_Protection_NoKey" xml:space="preserve"><value>The server has not turned on protection for paper numbers, accounts and salaries. Ask whoever runs the server to set it up.</value></data>
+  <data name="Staff_Protection_WrongKey" xml:space="preserve"><value>The server cannot open the paper numbers, accounts and salaries saved earlier. Do not type them again; tell whoever runs the server.</value></data>
+  <data name="Staff_Protection_Unknown" xml:space="preserve"><value>Paper numbers, accounts and salaries cannot be shown or entered now.</value></data>
+  <data name="Staff_Contracts" xml:space="preserve"><value>Labour contracts</value></data>
+  <data name="Staff_Contract" xml:space="preserve"><value>Contract</value></data>
+  <data name="Staff_Annex" xml:space="preserve"><value>Annex</value></data>
+  <data name="Staff_Contract_Add" xml:space="preserve"><value>Add contract</value></data>
+  <data name="Staff_Annex_Add" xml:space="preserve"><value>Add annex</value></data>
+  <data name="Staff_ContractType" xml:space="preserve"><value>Type of contract</value></data>
+  <data name="Staff_ContractType_Indefinite" xml:space="preserve"><value>Indefinite term</value></data>
+  <data name="Staff_ContractType_FixedTerm" xml:space="preserve"><value>Fixed term</value></data>
+  <data name="Staff_ContractType_Probation" xml:space="preserve"><value>Probation</value></data>
+  <data name="Staff_ContractType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="Staff_ChooseOne" xml:space="preserve"><value>Choose…</value></data>
+  <data name="Staff_ContractNumber" xml:space="preserve"><value>Contract number</value></data>
+  <data name="Staff_SigningDate" xml:space="preserve"><value>Signed on</value></data>
+  <data name="Staff_ContractExpiry" xml:space="preserve"><value>Ends on</value></data>
+  <data name="Staff_Contracts_Empty" xml:space="preserve"><value>No contract yet.</value></data>
+  <data name="Staff_PayRows" xml:space="preserve"><value>Salaries over time</value></data>
+  <data name="Staff_PayRow" xml:space="preserve"><value>Salary entry</value></data>
+  <data name="Staff_Pay_Add" xml:space="preserve"><value>Add salary entry</value></data>
+  <data name="Staff_EffectiveDate" xml:space="preserve"><value>Applies from</value></data>
+  <data name="Staff_Salary" xml:space="preserve"><value>Salary</value></data>
+  <data name="Staff_Salary_Unreadable" xml:space="preserve"><value>Cannot be read</value></data>
+  <data name="Staff_PayGrade" xml:space="preserve"><value>Pay grade</value></data>
+  <data name="Staff_PayRows_Empty" xml:space="preserve"><value>No salary entry yet.</value></data>
+  <data name="Staff_Insurance" xml:space="preserve"><value>Insurance, tax and bank</value></data>
+  <data name="Staff_SocialInsurance" xml:space="preserve"><value>Pays social insurance</value></data>
+  <data name="Staff_Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="Staff_No" xml:space="preserve"><value>No</value></data>
+  <data name="Staff_SocialInsuranceSince" xml:space="preserve"><value>Since</value></data>
+  <data name="Staff_TaxCode" xml:space="preserve"><value>Tax code</value></data>
+  <data name="Staff_Bank" xml:space="preserve"><value>Bank</value></data>
+  <data name="Staff_AccountNumber" xml:space="preserve"><value>Account number</value></data>
+  <data name="Staff_Events" xml:space="preserve"><value>Training, discipline, accidents and occupational disease</value></data>
+  <data name="Staff_Event" xml:space="preserve"><value>History entry</value></data>
+  <data name="Staff_Event_Add" xml:space="preserve"><value>Add entry</value></data>
+  <data name="Staff_EventKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Staff_EventKind_Training" xml:space="preserve"><value>Training</value></data>
+  <data name="Staff_EventKind_Discipline" xml:space="preserve"><value>Discipline</value></data>
+  <data name="Staff_EventKind_Accident" xml:space="preserve"><value>Accident at work</value></data>
+  <data name="Staff_EventKind_OccupationalDisease" xml:space="preserve"><value>Occupational disease</value></data>
+  <data name="Staff_EventDate" xml:space="preserve"><value>Date</value></data>
+  <data name="Staff_EventText" xml:space="preserve"><value>What happened</value></data>
+  <data name="Staff_Events_Empty" xml:space="preserve"><value>Nothing yet.</value></data>
+  <data name="Staff_Years" xml:space="preserve"><value>Days off and overtime</value></data>
+  <data name="Staff_YearRow" xml:space="preserve"><value>Figures of a year</value></data>
+  <data name="Staff_Year_Add" xml:space="preserve"><value>Add year</value></data>
+  <data name="Staff_Year" xml:space="preserve"><value>Year</value></data>
+  <data name="Staff_DaysOff" xml:space="preserve"><value>Days off</value></data>
+  <data name="Staff_Overtime" xml:space="preserve"><value>Hours of overtime</value></data>
+  <data name="Staff_Years_Empty" xml:space="preserve"><value>No year yet.</value></data>
+  <data name="Staff_Leaving" xml:space="preserve"><value>Leaving</value></data>
+  <data name="Staff_LeavingDate" xml:space="preserve"><value>Left on</value></data>
+  <data name="Staff_LeavingReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Staff_Leaving_Record" xml:space="preserve"><value>Enter leaving</value></data>
+  <data name="Staff_Leaving_Correct" xml:space="preserve"><value>Correct the date</value></data>
+  <data name="Staff_Leaving_Back" xml:space="preserve"><value>Emptying both the date and the reason means the person has come back to work.</value></data>
+  <data name="Staff_Leaving_AccountOpen" xml:space="preserve"><value>This person's account stays open; Nx does not lock it by itself.</value></data>
+  <data name="Staff_Leaving_AccountMaybe" xml:space="preserve"><value>If this person has an account, it stays open until somebody locks it.</value></data>
+  <data name="Staff_Leaving_ToSignIn" xml:space="preserve"><value>Open the sign-in tab</value></data>
+  <data name="Staff_Leaving_ContactsStay" xml:space="preserve"><value>Phone, contact e-mail and emergency contact stay until somebody empties them.</value></data>
+  <data name="Staff_Leaving_EmptyAsk" xml:space="preserve"><value>The leaving date is saved. Empty the phone, contact e-mail and emergency contact as well?</value></data>
+  <data name="Staff_Leaving_Empty" xml:space="preserve"><value>Empty the contact details</value></data>
+  <data name="Staff_Leaving_Keep" xml:space="preserve"><value>Keep them</value></data>
+  <data name="Staff_DeleteRow_Question" xml:space="preserve"><value>Delete this entry?</value></data>
+  <data name="Staff_DeleteContract_Question" xml:space="preserve"><value>Delete this contract with its annexes: {0}?</value></data>
+  <data name="Staff_Limit_Contracts" xml:space="preserve"><value>This person has as many contracts and annexes as fit; no more can be added.</value></data>
+  <data name="Staff_Limit_Pay" xml:space="preserve"><value>This person has as many salary entries as fit; no more can be added.</value></data>
+  <data name="Staff_Limit_Events" xml:space="preserve"><value>This person has as many entries as fit; no more can be added.</value></data>
+  <data name="Staff_Limit_Years" xml:space="preserve"><value>This person has as many years as fit; no more can be added.</value></data>
+  <data name="Staff_Error_ContractType" xml:space="preserve"><value>Choose the type of contract.</value></data>
+  <data name="Staff_Error_SigningDate" xml:space="preserve"><value>Choose the day of signing.</value></data>
+  <data name="Staff_Error_Date" xml:space="preserve"><value>A date must be between 1900 and 2999.</value></data>
+  <data name="Staff_Error_EffectiveDate" xml:space="preserve"><value>Choose the day it applies from.</value></data>
+  <data name="Staff_Error_Salary" xml:space="preserve"><value>A salary is a whole number of dong, for example 12,000,000.</value></data>
+  <data name="Staff_Error_PayNeeds" xml:space="preserve"><value>Enter a salary or a pay grade.</value></data>
+  <data name="Staff_Error_EventKind" xml:space="preserve"><value>Choose the kind.</value></data>
+  <data name="Staff_Error_EventDate" xml:space="preserve"><value>Choose the date.</value></data>
+  <data name="Staff_Error_EventText" xml:space="preserve"><value>Enter what happened.</value></data>
+  <data name="Staff_Error_Year" xml:space="preserve"><value>Enter a year of four digits, 1900 to 2999.</value></data>
+  <data name="Staff_Error_FiguresNeeded" xml:space="preserve"><value>Enter both the days off and the overtime, also when it is 0.</value></data>
+  <data name="Staff_Error_Figures" xml:space="preserve"><value>Days and hours take one decimal at most, and no more than 366 days or 8784 hours.</value></data>
+  <data name="Staff_Error_YearThere" xml:space="preserve"><value>This year is there already.</value></data>
+  <data name="Staff_Error_InsuranceSince" xml:space="preserve"><value>Choose the day the insurance started.</value></data>
+  <data name="Staff_Error_LeavingDate" xml:space="preserve"><value>A reason needs a leaving date.</value></data>
+  <data name="Staff_Error_StaleProtected" xml:space="preserve"><value>This was changed elsewhere, and whether the number changed cannot be seen. Check, then save again.</value></data>
+  <data name="Staff_Error_StaleRemoval" xml:space="preserve"><value>Somebody else changed this, so nothing was removed. Look again, then press once more.</value></data>
+  <data name="Staff_Error_RowGone" xml:space="preserve"><value>Somebody else deleted this entry.</value></data>
+  <data name="Staff_Error_RowRefused" xml:space="preserve"><value>Not saved: there is no room for more, a legal hold is in force, or the details have changed.</value></data>
+  <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>A legal hold is in force, so it cannot be deleted.</value></data>
+  <data name="Staff_Delete_Title" xml:space="preserve"><value>Delete the details</value></data>
+  <data name="Staff_Delete_Button" xml:space="preserve"><value>Delete details…</value></data>
+  <data name="Staff_Delete_Question" xml:space="preserve"><value>Delete the details of {0}? This cannot be undone.</value></data>
+  <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Only the details are deleted; the person stays in the list and can still sign in.</value></data>
+  <data name="Staff_Delete_Stays" xml:space="preserve"><value>Only the details are deleted; the person stays in the list.</value></data>
+  <data name="Staff_Delete_LeftDate" xml:space="preserve"><value>The leaving date goes too, so the person stands among those who work here again until the account is locked.</value></data>
+  <data name="Staff_Delete_Gone" xml:space="preserve"><value>The person disappears from the list.</value></data>
+  <data name="Staff_Delete_NeedsAdmin" xml:space="preserve"><value>An administrator has to do this.</value></data>
+  <data name="Staff_Delete_NoLeaving" xml:space="preserve"><value>Cannot be deleted yet: no leaving date is entered.</value></data>
+  <data name="Staff_Delete_NoTerm" xml:space="preserve"><value>Cannot be deleted yet: the organization has not set how long details are kept after leaving.</value></data>
+  <data name="Staff_Delete_Term" xml:space="preserve"><value>Cannot be deleted yet: the person left on {0}; details are kept for {1} months after leaving.</value></data>
+  <data name="Staff_Delete_NotYet" xml:space="preserve"><value>Cannot be deleted yet.</value></data>
+  <data name="Staff_Delete_Refused" xml:space="preserve"><value>Not deleted: a legal hold may be in force, or the details have changed.</value></data>
+  <data name="Toast_PersonDetailsDeleted" xml:space="preserve"><value>The details were deleted.</value></data>
+  <data name="Staff_Retention" xml:space="preserve"><value>Details are kept after leaving for: {0}</value></data>
+  <data name="Staff_Retention_NotSet" xml:space="preserve"><value>not set</value></data>
+  <data name="Staff_Retention_Months" xml:space="preserve"><value>{0} months</value></data>
+  <data name="Staff_Retention_Change" xml:space="preserve"><value>Change…</value></data>
+  <data name="Staff_Retention_Title" xml:space="preserve"><value>How long details are kept after leaving</value></data>
+  <data name="Staff_Retention_Label" xml:space="preserve"><value>Months</value></data>
+  <data name="Staff_Retention_Help" xml:space="preserve"><value>Nothing is deleted by itself: after the term an administrator can delete. Enter 0 to take the term away.</value></data>
+  <data name="Staff_Retention_Error" xml:space="preserve"><value>Enter a number of months from 0 to 1200.</value></data>
+  <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Term of keeping is over</value></data>
 </root>

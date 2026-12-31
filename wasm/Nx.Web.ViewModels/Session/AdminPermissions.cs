@@ -85,6 +85,9 @@ public static class AdminPermissions
     /// <summary>Create, change and link staff records; works only together with <see cref="StaffRecordRead"/>.</summary>
     public const string StaffRecordManage = "staff.record.manage";
 
+    /// <summary>Open a protected value of a staff record; every opening is audited.</summary>
+    public const string StaffRecordReveal = "staff.record.reveal";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
     public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage, UnitManage, ConversationRead, StaffRecordRead];
 }

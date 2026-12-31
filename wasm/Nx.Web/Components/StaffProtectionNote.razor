@@ -1,0 +1,18 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+
+@if (State != StaffProtectionState.Available)
+{
+    <p id="staff-protection" class="notice notice--warning" role="status">@L[Key]</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffProtectionState State { get; set; }
+
+    private string Key => State switch
+    {
+        StaffProtectionState.NoKey => "Staff_Protection_NoKey",
+        StaffProtectionState.WrongKey => "Staff_Protection_WrongKey",
+        _ => "Staff_Protection_Unknown",
+    };
+}

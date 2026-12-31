@@ -15,6 +15,7 @@
 // Usage: node wasm/Nx.Web/e2e/smoke.mjs   (NX_SMOKE_SHOTS=<dir> also writes screenshots of every screen and checks for horizontal overflow)
 // Exit code 0 and the final line "SMOKE PASSED" mean every step passed.
 
+import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
@@ -813,6 +814,8 @@ async function startHost(pg, sidecarUrl) {
         NX_WS_PORT: String(port),
         NX_CERT_PATH: join(work, 'host.cert'),
         NX_CHANNEL_PROXY_KEY: Buffer.alloc(32, 7).toString('base64'),
+        // Protects the values of staff records; a new one for every run.
+        NX_STAFF_RECORD_KEY: randomBytes(32).toString('base64'),
         NX_SIDECAR_INTERNAL_URL: sidecarUrl,
         DOTNET_CLI_TELEMETRY_OPTOUT: '1',
     };
@@ -1473,6 +1476,238 @@ async function staffRecords(browser, base, watch, pg) {
         (await admin.locator('#people-table, #people-sign-in, #person-menu').count()) === 0
         && !(await admin.innerText('#members-table')).includes('Trần Thị Thử Trùng'));
     await session.context.close();
+    await own.close();
+}
+
+// ----------------------------------------- Staff record details (718). Invented names and numbers only.
+
+// Pictures of every tab and dialog, at a desktop and a phone size. Never taken while a value is open.
+async function detailsPicture(page, label, whole = true) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(join(dir, 'details'), { recursive: true });
+    check(`no open value in the picture ${label}`, (await page.locator('.secret-value').count()) === 0);
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await sleep(300);
+        await page.screenshot({ path: join(dir, 'details', `${label}-${width}x${height}.png`), fullPage: whole });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        check(`details ${label} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+}
+
+// Everything the browser keeps or shows: address, title, stores and the page with what its fields hold.
+function everythingShown(page) {
+    return page.evaluate(async () => {
+        const databases = [];
+        for (const { name } of await indexedDB.databases()) {
+            const db = await new Promise((done, fail) => {
+                const open = indexedDB.open(name);
+                open.onsuccess = () => done(open.result);
+                open.onerror = () => fail(open.error);
+            });
+            for (const store of db.objectStoreNames) {
+                const rows = await new Promise(done => {
+                    const all = db.transaction(store).objectStore(store).getAll();
+                    all.onsuccess = () => done(all.result);
+                });
+                databases.push(JSON.stringify(rows));
+            }
+            db.close();
+        }
+        return [location.href, decodeURIComponent(location.href), document.title, document.documentElement.outerHTML,
+            [...document.querySelectorAll('input, textarea, select')].map(e => e.value).join('\n'),
+            JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage }), ...databases].join('\n');
+    });
+}
+
+async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) {
+    const name = 'Đỗ Văn Thử';
+    const secrets = { idNumber: '079999000111', taxCode: '8999000222', account: '0099900033344', salary: '13579000' };
+    const salaryShown = '13.579.000';
+    // The sto copy changes brand.js, which the service worker of the published site would refuse.
+    const own = await browser.newContext({
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, serviceWorkers: process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    });
+    const page = await own.newPage();
+    watch(page);
+    const mine = [];
+    page.on('console', message => mine.push(message.text()));
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+
+    await openAccounts(page);
+    await page.click('#members-add');
+    await page.fill('#pa-name', name);
+    await page.click('#pa-submit');
+    await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+    const recordUrl = page.url();
+    const tab = async id => {
+        await page.click(`#staff-tab-${id}`);
+        await page.waitForSelector(`#staff-tab-${id}[aria-pressed="true"]`);
+    };
+    const saved = () => page.waitForSelector('#staff-save', { state: 'detached', timeout: 30000 });
+    const rowSaved = () => page.waitForSelector('#sr-save', { state: 'detached', timeout: 30000 });
+
+    await page.click('#staff-edit');
+    await page.fill('#sp-phone', '0900000002');
+    await page.click('#staff-save');
+    await saved();
+
+    await page.click('#staff-papers-edit');
+    await page.selectOption('#sd-kind', 'IdCard');
+    await page.fill('#sd-issued', '2021-05-04');
+    await page.fill('#sd-place', 'Nơi cấp thử');
+    // No picture holds a protected value: each form is photographed before one is typed.
+    await detailsPicture(page, 'papers-form');
+    await page.fill('#sd-number', secrets.idNumber);
+    await page.click('#staff-save');
+    await saved();
+
+    await tab('contracts');
+    await page.click('#staff-contract-add');
+    await detailsPicture(page, 'contract-dialog', false);
+    await page.selectOption('#sr-type', 'FixedTerm');
+    await page.fill('#sr-number', 'HD-THU-01');
+    await page.fill('#sr-signed', '2025-01-02');
+    await page.fill('#sr-expiry', '2027-01-01');
+    await page.click('#sr-save');
+    await rowSaved();
+    await openRowMenu(page.locator('#staff-contracts tbody tr', { hasText: 'HD-THU-01' }).first());
+    await page.locator('.act-annex-add').click();
+    await page.fill('#sr-number', 'PL-THU-01');
+    await page.fill('#sr-signed', '2025-06-02');
+    await page.click('#sr-save');
+    await rowSaved();
+    await detailsPicture(page, 'contracts');
+    await openRowMenu(page.locator('#staff-contracts tbody tr', { hasText: 'HD-THU-01' }).first());
+    await page.locator('#staff-contracts .act-row-delete:visible, .menu__item.act-row-delete:visible').first().click();
+    await page.waitForSelector('#sr-delete-confirm');
+    check('deleting a contract names its annex', (await page.innerText('.dialog')).includes('PL-THU-01'));
+    await detailsPicture(page, 'contract-delete', false);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sr-delete-confirm', { state: 'detached' });
+
+    await tab('pay');
+    await page.click('#staff-insurance-edit');
+    await page.selectOption('#si-social', 'Yes');
+    await page.fill('#si-since', '2025-01-02');
+    await page.fill('#si-bank', 'Ngân hàng thử');
+    await detailsPicture(page, 'insurance-form');
+    await page.fill('#si-tax', secrets.taxCode);
+    await page.fill('#si-account', secrets.account);
+    await page.click('#staff-save');
+    await saved();
+    await page.click('#staff-pay-add');
+    await page.fill('#sr-effective', '2025-01-02');
+    await page.fill('#sr-grade', 'Bậc 2');
+    await detailsPicture(page, 'salary-dialog', false);
+    await page.fill('#sr-salary', salaryShown);
+    await page.click('#sr-save');
+    await rowSaved();
+    await detailsPicture(page, 'pay');
+
+    await tab('history');
+    await page.click('#staff-event-add');
+    await page.selectOption('#sr-kind', 'Training');
+    await page.fill('#sr-date', '2025-03-04');
+    await page.fill('#sr-text', 'Lớp tập huấn thử');
+    await detailsPicture(page, 'event-dialog', false);
+    await page.click('#sr-save');
+    await rowSaved();
+    await page.click('#staff-year-add');
+    await page.fill('#sr-year', '2025');
+    await page.fill('#sr-days', '7,5');
+    await page.fill('#sr-hours', '0');
+    await detailsPicture(page, 'year-dialog', false);
+    await page.click('#sr-save');
+    await rowSaved();
+    await detailsPicture(page, 'history');
+
+    // Each value is opened once and waited for until it is gone by itself.
+    const opened = async (button, shows) => {
+        await page.click(button);
+        await page.waitForFunction(text => [...document.querySelectorAll('.secret-value')].some(e => e.textContent.includes(text)), shows, { timeout: 30000 });
+        const started = Date.now();
+        await page.waitForSelector('.secret-value', { state: 'detached', timeout: 45000 });
+        const seconds = (Date.now() - started) / 1000;
+        check(`${button}: the opened value goes by itself after about 30 seconds`, seconds > 20 && seconds < 40, `${seconds}s`);
+    };
+    await tab('personal');
+    await detailsPicture(page, 'personal');
+    await opened('#reveal-IdNumber', secrets.idNumber);
+    await tab('pay');
+    await opened('#reveal-TaxCode', secrets.taxCode);
+    await opened('#reveal-AccountNumber', secrets.account);
+    await opened('#reveal-Salary', salaryShown);
+
+    const sentinels = [...Object.values(secrets), salaryShown];
+    const kept = `${await everythingShown(page)}\n${mine.join('\n')}\n${consoleLines.join('\n')}`;
+    const found = sentinels.filter(value => kept.includes(value));
+    check('after the values went, no store, address, console line or page holds one', found.length === 0, `${found.length} found`);
+
+    const openings = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(*) FROM audit_log WHERE action = 84'));
+    check('the audit log holds one row per opening', openings === 4, `${openings} rows`);
+    await page.goto(`${base}/audit`);
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    const newest = await page.locator('tr.audit-row').evaluateAll(rows => rows.slice(0, 4).map(row => row.innerText));
+    check('the audit page names who opened, not whose record',
+        newest.length === 4 && newest.every(text => text.includes(OWNER_NAME) && !text.includes(name)), newest.join(' | '));
+
+    // A server without the key says so and still saves the rest.
+    await host.restart({ NX_STAFF_RECORD_KEY: '' });
+    await page.goto(recordUrl);
+    await page.waitForSelector('#staff-protection', { timeout: 60000 });
+    check('without a key no value can be opened', (await page.locator('.act-reveal').count()) === 0);
+    await detailsPicture(page, 'no-key');
+    await page.click('#staff-papers-edit');
+    check('without a key no number can be typed', (await page.locator('#sd-number, #sd-number-Set').count()) === 0);
+    await page.fill('#sd-place', 'Nơi cấp đã sửa');
+    await page.click('#staff-save');
+    await saved();
+    check('the rest is still saved without a key', (await page.innerText('main')).includes('Nơi cấp đã sửa'));
+    await host.restart({});
+    await page.reload();
+    await page.waitForSelector('#reveal-IdNumber', { timeout: 60000 });
+
+    // Leaving, the term of keeping, and deleting.
+    await openAccounts(page);
+    await page.click('#staff-retention-change');
+    await page.fill('#rt-months', '1');
+    await detailsPicture(page, 'retention-dialog', false);
+    await page.click('#rt-save');
+    await page.waitForSelector('#rt-save', { state: 'detached', timeout: 30000 });
+    await page.goto(recordUrl);
+    await page.waitForSelector('#staff-delete', { timeout: 60000 });
+    await detailsPicture(page, 'delete-not-yet');
+    await tab('history');
+    await page.click('#staff-leaving-edit');
+    await page.fill('#sl-date', '2020-01-02');
+    await page.fill('#sl-reason', 'Chuyển nơi ở (thử)');
+    await detailsPicture(page, 'leaving-form');
+    await page.click('#staff-save');
+    await page.waitForSelector('#staff-empty-contacts, .act-empty-contacts', { timeout: 30000 });
+    await detailsPicture(page, 'leaving-contacts');
+    await page.locator('.act-empty-contacts').click();
+    await page.waitForSelector('.act-empty-contacts', { state: 'detached', timeout: 30000 });
+    await openAccounts(page);
+    await page.locator('#people-retention').check();
+    await page.waitForFunction(() => /retention=over/.test(location.search)
+        && document.querySelectorAll('#people-table tbody tr').length === 1, null, { timeout: 30000 });
+    check('the filter shows who is past the term', (await page.innerText('#people-table')).includes(name));
+    await detailsPicture(page, 'list-retention');
+    await page.locator(`tr:has(td.person-name a:text-is("${name}")) td.person-name a`).click();
+    await page.click('#staff-delete-ask');
+    await page.waitForSelector('#staff-delete-confirm');
+    await detailsPicture(page, 'delete-dialog', false);
+    await page.click('#staff-delete-confirm');
+    await page.waitForSelector('#people-retention', { timeout: 30000 });
+    await page.locator('#people-retention').uncheck();
+    await page.waitForSelector('#people-table tbody tr');
+    check('a deleted record leaves the list', !(await page.innerText('#people-table')).includes(name));
     await own.close();
 }
 
@@ -3676,8 +3911,8 @@ async function frameFlow(browser, base, watch) {
     }
 }
 
-// The colours of another brand, chosen by the host: brand.js of the published site is told that localhost is one.
-async function brandFlow(browser, root, watch) {
+// A copy of the published site on which localhost is a host of the sto brand.
+function brandedCopy(root) {
     const copy = join(work, 'brand-sto');
     cpSync(root, copy, { recursive: true });
     const script = join(copy, 'js', 'brand.js');
@@ -3687,7 +3922,12 @@ async function brandFlow(browser, root, watch) {
     rmSync(`${script}.br`, { force: true });
     rmSync(`${script}.gz`, { force: true });
     cpSync(join(copy, 'brands', 'sto.asia'), join(copy, 'brands', 'localhost'), { recursive: true });
-    const site = await serve(copy);
+    return copy;
+}
+
+// The colours of another brand, chosen by the host: brand.js of the published site is told that localhost is one.
+async function brandFlow(browser, root, watch) {
+    const site = await serve(brandedCopy(root));
     const colours = JSON.parse(readFileSync(join(repoRoot, 'brands', 'sto', 'brand.json'), 'utf8')).portalColors;
     for (const scheme of ['light', 'dark']) {
         const context = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, serviceWorkers: 'block' });
@@ -4857,6 +5097,9 @@ async function main() {
         await logoFlow(browser, site, settings, store, elsewhere, watch);
 
         await staffRecords(browser, site.base, watch, pg);
+        // The pictures of the details are taken on a host of the sto brand.
+        const detailsBase = process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : site.base;
+        await staffRecordDetails(browser, detailsBase, watch, pg, host, consoleLines);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

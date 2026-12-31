@@ -12,6 +12,10 @@
     {
         <section class="card stack">
             <p id="staff-no-account">@L["Person_NotSigningIn"]</p>
+            @if (Screen.SignIn is null && Screen.ActionErrorKey == "Person_Error_NeedsAdmin")
+            {
+                <p id="staff-sign-in-closed" class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+            }
             @if (Screen.SignIn is null && Screen.CanGiveSignIn)
             {
                 <div class="cluster">
