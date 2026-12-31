@@ -148,6 +148,75 @@ public sealed class RoomAddMembersRightTests
     }
 
     [Theory]
+    [InlineData(OrganizationUnitKind.None, true)]
+    [InlineData(OrganizationUnitKind.Class, false)]
+    public async Task ARoomOpenedFromTheCacheAlone_HasItsRights(OrganizationUnitKind unit, bool may)
+    {
+        ConversationRoomItem room = EmptyListSession.Chat("Phòng 1", 1) with { MyRole = RoomMemberRole.Owner, ManagedUnitKind = unit };
+        EmptyListSession list = new("chat.room.manage_members");
+        list.Stored(room);
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> server = list.Holds();
+        WorkspaceViewModel vm = list.Create();
+        await using (vm.ConfigureAwait(true))
+        {
+            Task loading = vm.InitializeAsync();
+
+            Assert.False(loading.IsCompleted);
+            Assert.Equal(room.RoomId, vm.Room.ActiveRoomId);
+            Assert.Equal(may, vm.Room.CanAddMembers);
+            Assert.Equal(!may, vm.Room.IsManagedRoom);
+            server.SetResult([room]);
+            await loading.ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task APermissionLost_WhileTheOpenedRoomStillLoads_TakesTheInviteLinkAway()
+    {
+        ConversationRoomItem first = EmptyListSession.Chat("Phòng 1", 1) with { MyRole = RoomMemberRole.Owner };
+        ConversationRoomItem second = EmptyListSession.Chat("Phòng 2", 2) with { MyRole = RoomMemberRole.Owner };
+        EmptyListSession list = new("chat.room.manage_members");
+        list.Served(first, second);
+        TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+        WorkspaceViewModel vm = list.Create();
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            await vm.SelectRoomAsync(second.RoomId).ConfigureAwait(true);
+            await vm.SelectRoomAsync(first.RoomId).ConfigureAwait(true);
+            _ = list.Session.LoadMembersAsync(second.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
+            Task opening = vm.SelectRoomAsync(second.RoomId);
+            Assert.False(opening.IsCompleted);
+            Assert.NotNull(vm.MessageTimeline.TimelineEntries.OfType<GroupWelcomeEntryViewModel>().Single().InviteCommand);
+
+            ServerAccountDescriptor account = list.Session.Account with { EffectivePermissions = new HashSet<string>() };
+            _ = list.Session.Account.Returns(account);
+            list.Session.OrganizationProfileChanged += Raise.Event<Action>();
+
+            Assert.False(vm.Room.CanAddMembers);
+            Assert.Null(vm.MessageTimeline.TimelineEntries.OfType<GroupWelcomeEntryViewModel>().Single().InviteCommand);
+            members.SetResult([]);
+            await opening.ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public Task AnotherRoomOpened_ClosesTheDialogOfTheRoomLeft()
+        => RunAsync(1320, 840, async scene =>
+        {
+            Guid other = Guid.Parse("01930000-0000-7000-8000-000000001004");
+            scene.Session.ChangeRoomElsewhere(other, r => r with { MyRole = RoomMemberRole.Owner });
+            await scene.OpenRoomAsync().ConfigureAwait(true);
+            await scene.Vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(scene.Vm.Room.AddMembersModal.IsOpen);
+
+            await scene.Vm.SelectRoomAsync(other).ConfigureAwait(true);
+
+            Assert.True(scene.Vm.Room.CanAddMembers);
+            Assert.False(scene.Vm.Room.AddMembersModal.IsOpen);
+        });
+
+    [Theory]
     [InlineData("role")]
     [InlineData("permission")]
     [InlineData("organization role")]

@@ -94,6 +94,7 @@ internal sealed class RoomOpener : IDisposable
         {
             _cache.SetActiveMembers([]);
             _timeline.InChatSearch.Reset();
+            _room.AddMembersModal.CloseCommand.Execute(null);
         }
 
         _room.ShowIdentity(room);
