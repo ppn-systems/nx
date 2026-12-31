@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
+using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -1044,6 +1045,8 @@ public sealed class ChannelFriendRequestServiceTests
         return this.Build(_friends, enabled);
     }
 
+    private readonly IChannelFriendInviteStore _invites = Substitute.For<IChannelFriendInviteStore>();
+
     private ChannelFriendRequestService Build(IChannelFriendRequestStore friends, bool enabled, int dailyCap = 30)
     {
         CallerAccessGuard guard = new(_identity, _store);
@@ -1054,6 +1057,7 @@ public sealed class ChannelFriendRequestServiceTests
             _identity,
             guard,
             new ChannelFriendRequestSettings(enabled, dailyCap),
+            _invites,
             _time,
             _logger);
     }

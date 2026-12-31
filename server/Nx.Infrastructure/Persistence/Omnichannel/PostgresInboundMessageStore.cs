@@ -306,7 +306,7 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
             // Only a customer who starts a direct conversation now: not a group, and not history that is being imported.
             // A conversation that so far holds only friend request cards is started by this message.
             bool starts = newConversation
-                || (live && lastSeq > 0 && await HoldsOnlyCardsAsync(session, organizationId, conversationId, seq, ct).ConfigureAwait(false));
+                || (live && lastSeq > 0 && conversation.NobodyWroteIn && await HoldsOnlyCardsAsync(session, organizationId, conversationId, seq, ct).ConfigureAwait(false));
             (DealRecord? openedDeal, string? dealFailure) = live && starts && input.Kind == ChannelConversationKind.Direct
                 ? await TryOpenDealAsync(session, organizationId, contactId, input.ChannelAccountId, now, ct).ConfigureAwait(false)
                 : (null, null);
@@ -431,7 +431,7 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         await using (reader.ConfigureAwait(false))
         {
             return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3), await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false))
+                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3), await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false), reader.GetBoolean(5))
                 : null;
         }
     }
@@ -534,7 +534,7 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
 
-    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees);
+    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees, bool NobodyWroteIn);
 
     private static NpgsqlBatchCommand AddTo(NpgsqlBatch batch, string commandText)
     {

@@ -18,7 +18,7 @@ internal static class CareReportSql
                (COUNT(*) FILTER (WHERE waiting_since IS NOT NULL))::int,
                MIN(waiting_since)
         FROM omni_conversation AS c
-        WHERE organization_id = $1 AND kind = {ChannelConversationKindDirect}
+        WHERE c.organization_id = $1 AND c.kind = {ChannelConversationKindDirect}
           AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
           AND (c.last_seq = 0 OR c.last_seq > (SELECT COUNT(*) FROM omni_friend_invite AS i
                                               WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id));
@@ -27,7 +27,7 @@ internal static class CareReportSql
     internal const string NewConversationsPerDay = $"""
         SELECT floor((extract(epoch FROM created_at) + $5::int) / 86400)::bigint AS day, COUNT(*)::int
         FROM omni_conversation AS c
-        WHERE organization_id = $1 AND kind = {ChannelConversationKindDirect}
+        WHERE c.organization_id = $1 AND c.kind = {ChannelConversationKindDirect}
           AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
           AND created_at >= $3 AND created_at < $4
           AND (c.last_seq = 0 OR c.last_seq > (SELECT COUNT(*) FROM omni_friend_invite AS i

@@ -8,7 +8,12 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written statements of the answers to received friend requests; every one filters by <c>organization_id = $1</c>.</summary>
 internal static class FriendInviteAnswerSql
 {
-    private const string Kinds = $"{ChannelFriendRequestKindAccept}, {ChannelFriendRequestKindDecline}";
+    // The nested type keeps the fragment away from SqlTenantIsolationGuardTests, which reads every string const of a *Sql
+    // type as a whole statement.
+    private static class Fragments
+    {
+        internal const string Kinds = $"{ChannelFriendRequestKindAccept}, {ChannelFriendRequestKindDecline}";
+    }
 
     internal const string LockConversation = """
         SELECT id
@@ -28,14 +33,14 @@ internal static class FriendInviteAnswerSql
     internal const string AccountAnswers = $"""
         SELECT count(*) FILTER (WHERE status = $3), max(created_at), count(*) FILTER (WHERE created_at > $4)
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND channel_account_id = $2 AND kind IN ({Kinds}) AND (created_at > $4 OR status = $3);
+        WHERE organization_id = $1 AND channel_account_id = $2 AND kind IN ({Fragments.Kinds}) AND (created_at > $4 OR status = $3);
         """;
 
     // Of one card: the answers since $4 and when the last one was written.
     internal const string CardAnswers = $"""
         SELECT count(*) FILTER (WHERE created_at > $4), max(updated_at)
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND conversation_id = $2 AND seq = $3 AND kind IN ({Kinds});
+        WHERE organization_id = $1 AND conversation_id = $2 AND seq = $3 AND kind IN ({Fragments.Kinds});
         """;
 
     internal const string InsertAnswer = """
@@ -68,7 +73,7 @@ internal static class FriendInviteAnswerSql
     internal const string FindAnswer = $"""
         SELECT channel_account_id, conversation_id, seq, kind, status, error_code
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND id = $2 AND kind IN ({Kinds});
+        WHERE organization_id = $1 AND id = $2 AND kind IN ({Fragments.Kinds});
         """;
 
     internal const string LockAnswer = FindAnswerForUpdate;
@@ -76,7 +81,7 @@ internal static class FriendInviteAnswerSql
     private const string FindAnswerForUpdate = $"""
         SELECT channel_account_id, conversation_id, seq, kind, status, error_code
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND id = $2 AND kind IN ({Kinds})
+        WHERE organization_id = $1 AND id = $2 AND kind IN ({Fragments.Kinds})
         FOR UPDATE;
         """;
 
@@ -90,7 +95,7 @@ internal static class FriendInviteAnswerSql
     internal const string LastCalledCodes = $"""
         SELECT error_code
         FROM omni_channel_friend_request
-        WHERE organization_id = $1 AND channel_account_id = $2 AND id <> $3 AND kind IN ({Kinds})
+        WHERE organization_id = $1 AND channel_account_id = $2 AND id <> $3 AND kind IN ({Fragments.Kinds})
           AND started_at IS NOT NULL AND status <> {ChannelFriendRequestStatusPending}
         ORDER BY updated_at DESC, id DESC
         LIMIT $4;
