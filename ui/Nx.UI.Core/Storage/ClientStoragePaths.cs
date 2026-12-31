@@ -34,7 +34,7 @@ public static partial class ClientStoragePaths
     /// <summary>Directory storing downloaded media previews.</summary>
     public static string MediaDirectory => Path.Combine(AppDataRootDirectory, "media");
 
-    /// <summary>Directory holding one sub-directory per account scope (<see cref="Models.ServerScopeKey"/>).</summary>
+    /// <summary>Directory holding one sub-directory per account scope (<see cref="SignIn.ServerScopeKey"/>).</summary>
     public static string ScopesDirectory => Path.Combine(AppDataRootDirectory, "scopes");
 
     /// <summary>

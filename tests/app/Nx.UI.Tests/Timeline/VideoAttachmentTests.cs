@@ -16,10 +16,10 @@ using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Storage;
 using Nx.UI.Components.Controls;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;

@@ -7,12 +7,15 @@ using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Sections;
 

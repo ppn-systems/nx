@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Profile;

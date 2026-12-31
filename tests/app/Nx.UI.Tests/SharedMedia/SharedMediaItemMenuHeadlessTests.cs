@@ -16,6 +16,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 

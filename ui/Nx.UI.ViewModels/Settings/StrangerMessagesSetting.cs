@@ -4,9 +4,9 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
+using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Settings;
 

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

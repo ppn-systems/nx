@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.Shell.Services.Session;
 

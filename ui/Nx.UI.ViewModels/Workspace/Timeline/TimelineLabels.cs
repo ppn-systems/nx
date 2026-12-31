@@ -5,10 +5,13 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
+using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

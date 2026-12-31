@@ -8,8 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 

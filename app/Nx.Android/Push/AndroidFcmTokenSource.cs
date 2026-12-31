@@ -11,7 +11,7 @@ using Android.Util;
 using Firebase;
 using Firebase.Messaging;
 using Nx.Contracts.Identity.Push;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Android.Push;
 

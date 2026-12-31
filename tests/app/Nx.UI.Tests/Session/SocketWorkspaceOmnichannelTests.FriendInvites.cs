@@ -9,7 +9,8 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

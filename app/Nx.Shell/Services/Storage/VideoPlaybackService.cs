@@ -11,7 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Abstractions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Services.Storage;

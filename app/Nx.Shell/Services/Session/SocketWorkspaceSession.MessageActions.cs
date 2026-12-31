@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Timeline;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
 namespace Nx.Shell.Services.Session;
 

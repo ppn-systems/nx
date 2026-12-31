@@ -2,7 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Text.Json.Serialization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.Storage.LocalStore;
 

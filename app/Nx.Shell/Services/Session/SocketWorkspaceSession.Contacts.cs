@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
 
 namespace Nx.Shell.Services.Session;
 

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Components.Services;
 

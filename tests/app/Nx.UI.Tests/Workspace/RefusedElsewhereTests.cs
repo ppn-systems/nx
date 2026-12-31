@@ -13,14 +13,21 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Notices;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 // The switches below name the actions they serve; the discard arm is the last of them.
@@ -251,7 +258,7 @@ public sealed class RefusedElsewhereTests
         _ = session.MergeOmnichannelCustomersAsync(default, default!).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        Nx.UI.ViewModels.Workspace.Omnichannel.OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
+        Nx.UI.ViewModels.Workspace.Omnichannel.Contacts.OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
         merge.OpenMergeCustomerCommand.Execute(null);
         merge.ToggleMergeCandidateCommand.Execute(merge.MergeCandidates.Single());
         await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);

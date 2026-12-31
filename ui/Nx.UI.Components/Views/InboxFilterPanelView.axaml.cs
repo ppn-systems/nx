@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 namespace Nx.UI.Components.Views;
 

@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 using Xunit;
 
 namespace Nx.UI.Tests.Text;

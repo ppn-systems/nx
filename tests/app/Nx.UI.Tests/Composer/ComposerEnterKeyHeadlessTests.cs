@@ -9,7 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using NSubstitute;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
 using Xunit;
@@ -74,7 +74,7 @@ public sealed class ComposerEnterKeyHeadlessTests
             Assert.Equal(string.Empty, input.Text);
             Assert.Equal(
                 ["một", "hai"],
-                harness.Vm.MessageTimeline.TimelineEntries.OfType<ViewModels.Workspace.Timeline.MessageEntryViewModel>()
+                harness.Vm.MessageTimeline.TimelineEntries.OfType<ViewModels.Workspace.Timeline.Rows.MessageEntryViewModel>()
                     .Where(r => r.Message.DeliveryState == MessageDeliveryState.Sending)
                     .Select(r => r.Message.Body));
             return Task.CompletedTask;

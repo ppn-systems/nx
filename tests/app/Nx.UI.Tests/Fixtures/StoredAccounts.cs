@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

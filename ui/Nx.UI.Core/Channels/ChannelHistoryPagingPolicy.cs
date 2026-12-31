@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.Core.Channels;
 

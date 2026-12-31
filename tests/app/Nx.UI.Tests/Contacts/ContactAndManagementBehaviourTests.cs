@@ -14,7 +14,8 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

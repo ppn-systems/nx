@@ -13,8 +13,9 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services.Composer;

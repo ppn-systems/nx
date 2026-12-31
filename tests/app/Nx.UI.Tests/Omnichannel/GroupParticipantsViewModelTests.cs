@@ -6,10 +6,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

@@ -8,8 +8,16 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Onboarding;
+using Nx.UI.ViewModels.Shell.Scopes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;

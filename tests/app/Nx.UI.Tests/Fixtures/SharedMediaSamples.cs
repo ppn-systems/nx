@@ -9,8 +9,9 @@ using Avalonia.Headless;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 
 namespace Nx.UI.Tests.Fixtures;
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:onboarding="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.ClosedAccountView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -28,7 +29,7 @@
             </Border>
 
             <!-- Its own data context: with no closed account nothing here is bound -->
-            <StackPanel Spacing="16" DataContext="{Binding ClosedAccount}" x:DataType="shell:ClosedAccountViewModel">
+            <StackPanel Spacing="16" DataContext="{Binding ClosedAccount}" x:DataType="onboarding:ClosedAccountViewModel">
                 <TextBlock Text="{Binding OrganizationName}"
                            FontSize="12"
                            TextAlignment="Center"
@@ -79,7 +80,7 @@
                     Padding="12,6"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}" />
 
-            <Panel DataContext="{Binding ClosedAccount}" x:DataType="shell:ClosedAccountViewModel">
+            <Panel DataContext="{Binding ClosedAccount}" x:DataType="onboarding:ClosedAccountViewModel">
                 <Button x:Name="ClosedSignOut"
                         Command="{Binding SignOutCommand}"
                         Content="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).L.RailSignOutTooltip}"

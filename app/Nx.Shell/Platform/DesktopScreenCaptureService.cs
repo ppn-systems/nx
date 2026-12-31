@@ -14,9 +14,9 @@ using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Nx.UI.Components.Windows;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform;

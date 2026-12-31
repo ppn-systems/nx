@@ -7,8 +7,8 @@ using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

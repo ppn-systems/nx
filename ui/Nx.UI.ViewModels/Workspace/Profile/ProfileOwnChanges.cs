@@ -7,8 +7,11 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.SignIn;
 
 namespace Nx.UI.ViewModels.Workspace.Profile;
 

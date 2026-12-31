@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace;

@@ -6,8 +6,8 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Storage;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Storage.LocalStore;
 

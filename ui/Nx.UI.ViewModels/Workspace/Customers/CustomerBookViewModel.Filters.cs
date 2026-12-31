@@ -6,13 +6,13 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
-using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
 

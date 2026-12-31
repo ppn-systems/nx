@@ -14,6 +14,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

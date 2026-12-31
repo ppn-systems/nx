@@ -18,8 +18,9 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

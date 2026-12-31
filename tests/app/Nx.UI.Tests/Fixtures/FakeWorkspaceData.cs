@@ -6,8 +6,11 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 

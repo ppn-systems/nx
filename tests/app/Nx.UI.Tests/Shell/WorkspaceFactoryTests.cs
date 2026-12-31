@@ -7,11 +7,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Shell.Scopes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
+using Nx.UI.ViewModels.Workspace.Pictures;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

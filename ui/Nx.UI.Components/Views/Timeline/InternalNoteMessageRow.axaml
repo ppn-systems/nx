@@ -1,6 +1,6 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
         xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
         x:Class="Nx.UI.Components.Views.Timeline.InternalNoteMessageRow"

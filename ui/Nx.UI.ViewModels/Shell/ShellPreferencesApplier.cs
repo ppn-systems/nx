@@ -3,10 +3,12 @@
 
 using System;
 using Nx.UI.Core.Branding;
-using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
+using Nx.UI.ViewModels.Shell.Notifications;
+using Nx.UI.ViewModels.Shell.Scopes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;

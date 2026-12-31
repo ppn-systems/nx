@@ -19,11 +19,11 @@ using Nx.Shell.Platform;
 using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 

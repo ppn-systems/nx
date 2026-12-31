@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 
 namespace Nx.UI.Components.Services;
 

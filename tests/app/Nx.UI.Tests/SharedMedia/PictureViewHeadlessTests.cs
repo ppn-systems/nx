@@ -20,13 +20,13 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
-using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.SharedMedia;

@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Branding;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

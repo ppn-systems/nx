@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Shell.Services.Composer;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

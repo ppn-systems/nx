@@ -3,7 +3,7 @@
 
 using System;
 using Avalonia.Threading;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Shell.Platform;
 

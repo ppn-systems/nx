@@ -6,7 +6,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;

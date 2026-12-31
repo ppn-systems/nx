@@ -4,8 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.ViewModels.Shell;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.ViewModels.Shell.Notifications;
 
 namespace Nx.Shell.Push;
 

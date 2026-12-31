@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage;
 using Xunit;
 

@@ -5,10 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

@@ -11,7 +11,7 @@ using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Serialization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Storage;
 
 namespace Nx.Shell.Services.Storage;

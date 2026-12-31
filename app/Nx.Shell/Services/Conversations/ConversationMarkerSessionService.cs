@@ -10,8 +10,7 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Conversations;
 

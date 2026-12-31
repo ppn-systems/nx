@@ -11,12 +11,14 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

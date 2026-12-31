@@ -10,7 +10,7 @@ using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Abstractions;
 using Nx.Shell.Services.Storage;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 using Xunit;
 
 namespace Nx.UI.Tests.Platform;

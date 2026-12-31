@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

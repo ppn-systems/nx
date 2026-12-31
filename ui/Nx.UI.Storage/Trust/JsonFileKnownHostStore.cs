@@ -6,8 +6,8 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Storage;
 
 namespace Nx.UI.Storage.Trust;

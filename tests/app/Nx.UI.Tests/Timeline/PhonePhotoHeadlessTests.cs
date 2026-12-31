@@ -10,7 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Views.Timeline;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -180,7 +180,7 @@ public sealed class PhonePhotoHeadlessTests
 
     private static Control[] Rows(ConversationViewHost host)
         => [.. host.View.GetVisualDescendants().OfType<Border>()
-            .Where(static b => b is IncomingMessageRow or OutgoingMessageRow && b.DataContext is ViewModels.Workspace.Timeline.MessageEntryViewModel)];
+            .Where(static b => b is IncomingMessageRow or OutgoingMessageRow && b.DataContext is ViewModels.Workspace.Timeline.Rows.MessageEntryViewModel)];
 
     private static Grid InfoRow(Control row)
         => row.GetVisualDescendants().OfType<Grid>().Single(static g => g.Name == "AttachmentInfoRow");

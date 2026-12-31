@@ -4,7 +4,8 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Workspace;
 using Xunit;
 

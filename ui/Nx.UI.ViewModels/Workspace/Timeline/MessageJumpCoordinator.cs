@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Abstractions;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Notices;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

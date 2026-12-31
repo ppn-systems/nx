@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

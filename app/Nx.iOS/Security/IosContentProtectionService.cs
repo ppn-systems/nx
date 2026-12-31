@@ -4,8 +4,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using Foundation;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
+using Nx.UI.Core.Platform.Abstractions;
 using UIKit;
 
 namespace Nx.iOS.Security;

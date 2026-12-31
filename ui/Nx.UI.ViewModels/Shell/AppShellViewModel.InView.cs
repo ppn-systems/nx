@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel;
+using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 

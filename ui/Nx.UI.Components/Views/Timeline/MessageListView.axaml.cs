@@ -13,8 +13,8 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.Components.Views.Timeline;
 

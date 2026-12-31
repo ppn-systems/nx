@@ -14,7 +14,7 @@ using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Services;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using SkiaSharp;

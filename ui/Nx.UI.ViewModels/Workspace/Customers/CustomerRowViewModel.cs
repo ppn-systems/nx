@@ -5,10 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Models;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
 

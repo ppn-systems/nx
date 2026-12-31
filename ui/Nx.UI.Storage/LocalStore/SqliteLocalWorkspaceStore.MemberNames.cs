@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
 
 namespace Nx.UI.Storage.LocalStore;
 

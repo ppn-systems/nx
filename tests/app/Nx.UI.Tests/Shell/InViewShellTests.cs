@@ -9,11 +9,16 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
+using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Shell.Notifications;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

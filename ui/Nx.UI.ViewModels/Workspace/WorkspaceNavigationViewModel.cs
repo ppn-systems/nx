@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.ViewModels.Workspace;
 

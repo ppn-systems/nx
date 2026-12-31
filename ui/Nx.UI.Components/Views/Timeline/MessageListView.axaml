@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
+             xmlns:friendInvites="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
@@ -330,7 +331,7 @@
                 </DataTemplate>
 
                 <!-- A received friend request: its line and card -->
-                <DataTemplate x:DataType="timeline:FriendInviteEntryViewModel">
+                <DataTemplate x:DataType="friendInvites:FriendInviteEntryViewModel">
                     <parts:FriendInviteView />
                 </DataTemplate>
 

@@ -9,7 +9,9 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Session;
 
