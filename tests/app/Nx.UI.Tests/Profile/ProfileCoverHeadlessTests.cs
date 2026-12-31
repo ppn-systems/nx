@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Profile;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Xunit;
 
 namespace Nx.UI.Tests.Profile;

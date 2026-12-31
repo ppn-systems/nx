@@ -11,7 +11,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 public sealed class SeenByProjectorTests
 {

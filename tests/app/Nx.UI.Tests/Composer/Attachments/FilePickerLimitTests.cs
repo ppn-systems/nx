@@ -20,7 +20,7 @@ using Nx.UI.Tests.Fixtures;
 using SkiaSharp;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>The file picker's size and folder limits: nothing above a limit is read in, and a folder is never packed incomplete.</summary>
 [Collection("Headless")]

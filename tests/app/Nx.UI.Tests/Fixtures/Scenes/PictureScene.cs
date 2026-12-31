@@ -21,12 +21,14 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Pictures;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Scenes;
 
 /// <summary>
 /// A workspace with one open room over a substitute session with a connection: messages are pushed or loaded as the

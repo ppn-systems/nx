@@ -16,7 +16,7 @@ using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.Trust;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 

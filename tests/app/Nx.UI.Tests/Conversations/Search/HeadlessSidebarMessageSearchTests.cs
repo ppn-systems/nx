@@ -16,12 +16,15 @@ using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Conversations;
+namespace Nx.UI.Tests.Conversations.Search;
 
 /// <summary>Headless end-to-end tests of the sidebar-wide message search.</summary>
 [Collection("Headless")]

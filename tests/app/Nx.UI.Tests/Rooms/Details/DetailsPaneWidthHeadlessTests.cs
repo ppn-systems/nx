@@ -12,12 +12,14 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Details;
 
 [Collection("Headless")]
 public sealed class DetailsPaneWidthHeadlessTests

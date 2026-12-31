@@ -14,7 +14,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Workspace.Notices;
 
 [SuppressMessage(
     "Reliability",

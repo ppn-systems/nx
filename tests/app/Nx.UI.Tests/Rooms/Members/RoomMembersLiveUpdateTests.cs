@@ -15,12 +15,14 @@ using Nx.Contracts.Common;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Members;
 
 /// <summary>The open group follows a change somebody else made to who is in it.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]

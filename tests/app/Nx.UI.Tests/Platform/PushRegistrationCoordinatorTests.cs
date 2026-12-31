@@ -12,7 +12,7 @@ using Nx.Shell.Push;
 using Nx.Shell.Push.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
-using Nx.UI.Tests.Rooms;
+using Nx.UI.Tests.Rooms.RoomSettings;
 using Xunit;
 
 namespace Nx.UI.Tests.Platform;

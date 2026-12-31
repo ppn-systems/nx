@@ -15,12 +15,14 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Loading;
 
 /// <summary>Loading the data again refreshes what is on screen and chooses nothing for the member.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]

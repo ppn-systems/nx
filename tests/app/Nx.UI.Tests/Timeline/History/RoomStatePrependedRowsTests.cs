@@ -17,7 +17,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>Ordering and state rules for older history rows (non-positive sequences) in the room cache, timeline and local store.</summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2012:Use ValueTasks correctly", Justification = "NSubstitute arranges Task-returning calls.")]

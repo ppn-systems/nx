@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel;
 
 public sealed class SocketSessionConversationHistoryTests
 {

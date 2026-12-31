@@ -8,12 +8,15 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Shell.Scopes;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Scopes;
 
 [Collection("Headless")]
 [SuppressMessage(

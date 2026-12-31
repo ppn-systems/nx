@@ -22,10 +22,11 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>The card and the mark fit a phone and a desk, with a long name and a long greeting.</summary>
 [Collection("Headless")]

@@ -15,12 +15,14 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Loading;
 
 /// <summary>After a start the open room is refreshed first, and the lists are read together.</summary>
 public sealed class WorkspaceRefreshOrderTests

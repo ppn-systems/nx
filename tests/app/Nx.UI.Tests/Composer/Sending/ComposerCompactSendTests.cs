@@ -21,13 +21,15 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Sending;
 
 /// <summary>The compact composer row, and Send while the IME still holds the last word as preedit.</summary>
 [Collection("Headless")]

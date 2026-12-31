@@ -15,12 +15,12 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.Tests.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>What a member sees when an administrator closes a room or changes who is in it.</summary>
 public sealed class ClosedRoomTests

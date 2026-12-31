@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Workspace.Notifications;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;

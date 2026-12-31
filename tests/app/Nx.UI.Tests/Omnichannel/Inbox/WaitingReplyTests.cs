@@ -30,12 +30,14 @@ using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Contacts;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// A reply the platform has not taken yet shows a waiting mark, from the server's snapshot to the bubble, through the

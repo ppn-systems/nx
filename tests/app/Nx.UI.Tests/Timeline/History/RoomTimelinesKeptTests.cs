@@ -9,7 +9,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>The link between the timelines and the messages only this device holds.</summary>
 public sealed class RoomTimelinesKeptTests

@@ -18,13 +18,14 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Polls;
 
 /// <summary>The card of a poll of a platform's group: what it shows, and the one request it makes, only when asked.</summary>
 [Collection("Headless")]

@@ -14,7 +14,7 @@ using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.QuickReplies;
 
 [SuppressMessage(
     "Reliability",

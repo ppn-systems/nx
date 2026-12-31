@@ -22,12 +22,13 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Details;
 
 /// <summary>A failed save in the details drawer shows one notice, beside the control that was used.</summary>
 [Collection("Headless")]

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;

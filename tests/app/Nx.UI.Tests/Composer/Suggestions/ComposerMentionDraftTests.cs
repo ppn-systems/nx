@@ -7,7 +7,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Suggestions;
 
 public sealed class ComposerMentionDraftTests
 {

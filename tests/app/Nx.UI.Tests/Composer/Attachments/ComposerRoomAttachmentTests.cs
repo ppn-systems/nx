@@ -19,6 +19,9 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
@@ -26,7 +29,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>A pending attachment stays with the room in which the member started to add it.</summary>
 [SuppressMessage(

@@ -14,12 +14,12 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>Internal-chat reactions in the timeline: picker eligibility, chips, "mine" derivation and the unread/notification guard.</summary>
 [SuppressMessage(

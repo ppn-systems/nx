@@ -9,7 +9,7 @@ using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 /// <summary>What stands on screen while the book is read.</summary>
 public sealed partial class CustomerBookViewModelTests

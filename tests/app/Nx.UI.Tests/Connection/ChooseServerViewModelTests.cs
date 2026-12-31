@@ -10,7 +10,8 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 

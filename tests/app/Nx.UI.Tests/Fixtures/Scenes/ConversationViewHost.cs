@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Scenes;
 
 /// <summary>
 /// A conversation view over a view model, shown in a window on the shared headless session. The view model is

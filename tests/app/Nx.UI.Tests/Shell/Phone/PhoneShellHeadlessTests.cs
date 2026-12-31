@@ -29,7 +29,7 @@ using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>Sign-in, Me and settings as a phone shows them, over the real root view.</summary>
 [Collection("Headless")]

@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Identity;
 
 public sealed class SocketSessionAccessTokenTests
 {

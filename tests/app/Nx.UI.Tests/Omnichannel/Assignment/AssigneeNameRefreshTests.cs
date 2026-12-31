@@ -10,12 +10,12 @@ using NSubstitute;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Assignment;
 
 /// <summary>An assignee's name follows what the session knows now, not what it knew first.</summary>
 public sealed class AssigneeNameRefreshTests

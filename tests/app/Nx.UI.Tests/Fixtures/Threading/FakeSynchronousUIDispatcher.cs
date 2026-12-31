@@ -4,7 +4,7 @@
 using System;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Threading;
 
 /// <summary>
 /// Synchronous <see cref="IUIDispatcher"/> used by unit tests.

@@ -17,14 +17,16 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.PictureScene;
+using static Nx.UI.Tests.Fixtures.Scenes.PictureScene;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 /// <summary>The customers in care, driven through the workspace so that every wire to it is under test.</summary>
 public sealed partial class CustomerListViewModelTests

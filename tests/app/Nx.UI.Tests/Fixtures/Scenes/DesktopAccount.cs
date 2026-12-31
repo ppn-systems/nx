@@ -16,7 +16,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Scenes;
 
 /// <summary>One signed-in account of one organization, over a substitute session.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]

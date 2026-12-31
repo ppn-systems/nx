@@ -26,12 +26,14 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.CustomerCare;
 
 /// <summary>The "Customer channels" card of the omnichannel details pane.</summary>
 [Collection("Headless")]

@@ -5,7 +5,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Socket.Chat;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Chat;
 
 /// <summary>The copy of a message keeps that its file was removed.</summary>
 public sealed class ChatMessageRemovedFileTests

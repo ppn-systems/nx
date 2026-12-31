@@ -14,7 +14,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {

@@ -17,10 +17,13 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>A workspace in which a plain member has a group open, and pushes that change the member's right to post.</summary>
 internal sealed class PostingRestrictionScene

@@ -21,7 +21,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>
 /// In-memory <see cref="IWorkspaceSession"/> for tests, with Internal Chat (DM, public/private channels,

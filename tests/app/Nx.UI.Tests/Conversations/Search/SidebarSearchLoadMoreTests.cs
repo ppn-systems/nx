@@ -12,14 +12,14 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
-namespace Nx.UI.Tests.Conversations;
+namespace Nx.UI.Tests.Conversations.Search;
 
 /// <summary>The further pages of the search over all rooms, and what both searches say while more can be asked for.</summary>
 public sealed class SidebarSearchLoadMoreTests

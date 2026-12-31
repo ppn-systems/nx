@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Omnichannel.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession : ICustomerExportSource
 {

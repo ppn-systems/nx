@@ -25,12 +25,14 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Rooms.Board;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Details;
 
 /// <summary>What the client does with a reminder's time: the notice, the fields, editing and the board.</summary>
 [Collection("Headless")]

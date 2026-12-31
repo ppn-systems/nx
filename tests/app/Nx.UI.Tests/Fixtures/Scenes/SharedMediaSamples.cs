@@ -10,10 +10,13 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Scenes;
 
 /// <summary>Messages with attachments for the shared-media tests, and the details pane over a room of the fake.</summary>
 internal static class SharedMediaSamples

@@ -11,7 +11,7 @@ using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 internal static class StoredAccounts
 {

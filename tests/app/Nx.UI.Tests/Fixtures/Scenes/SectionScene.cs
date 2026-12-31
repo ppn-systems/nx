@@ -20,9 +20,11 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Scenes;
 
 /// <summary>
 /// A workspace with conversations in both sections over a substitute session that answers at once, for the tests of

@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 using Nx.Shell.Updates;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Updates;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;

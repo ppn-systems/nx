@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// Offline <see cref="IServerConnectionGateway"/> for headless tests.

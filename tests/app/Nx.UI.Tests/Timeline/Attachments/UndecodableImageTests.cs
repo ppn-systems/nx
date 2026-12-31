@@ -22,6 +22,9 @@ using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
@@ -32,7 +35,7 @@ using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 [Collection("Headless")]
 public sealed class UndecodableImageTests

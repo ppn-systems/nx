@@ -8,10 +8,11 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>A click loads a picture whatever the preference says, and a failed picture is tried again after a reconnect.</summary>
 public sealed class PicturePreviewLoadTests

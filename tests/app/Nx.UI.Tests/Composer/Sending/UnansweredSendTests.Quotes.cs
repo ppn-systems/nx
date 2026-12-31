@@ -17,7 +17,7 @@ using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Sending;
 
 /// <summary>Replying with a quote in a customer conversation.</summary>
 public sealed partial class UnansweredSendTests

@@ -18,7 +18,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel.Customers;
 
 /// <summary>Each call of the deal client sends its own packet with the caller's values and maps its reply.</summary>
 public sealed class DealSocketClientTests

@@ -15,7 +15,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>Routing of the recall confirmation to the channel packet and the failure feedback.</summary>
 [SuppressMessage(

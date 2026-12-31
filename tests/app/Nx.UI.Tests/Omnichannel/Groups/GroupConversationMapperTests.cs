@@ -17,7 +17,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Groups;
 
 /// <summary>Maps group conversation and sender fields from socket snapshots to client models.</summary>
 public sealed class GroupConversationMapperTests

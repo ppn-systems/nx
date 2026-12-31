@@ -19,7 +19,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;

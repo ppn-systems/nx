@@ -11,6 +11,8 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Components.Windows;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;

@@ -19,10 +19,12 @@ using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>Video attachment model, playback service, picker size cap and card rendering.</summary>
 [Collection("Headless")]

@@ -11,7 +11,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 public sealed class RoomListMuteTests
 {

@@ -19,11 +19,12 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.CustomerCare;
 
 /// <summary>
 /// The list carries no phone number, and a save sends the phone, an empty one meaning "delete". So the editor of a

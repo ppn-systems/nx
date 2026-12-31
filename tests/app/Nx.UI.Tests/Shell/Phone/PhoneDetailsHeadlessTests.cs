@@ -18,11 +18,13 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>The details page of a group and of a customer, on a phone and beside a desktop conversation.</summary>
 [Collection("Headless")]

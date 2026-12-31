@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.FollowUps.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel.Customers;
 
 public sealed class SocketSessionFollowUpTests
 {

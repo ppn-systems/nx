@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>The book of customers in memory, with every call recorded and every answer in the test's hands.</summary>
 internal sealed class FakeCustomerBook : ICustomerBook

@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Connection;
 
 public sealed class RequestRejectionMapperTests
 {

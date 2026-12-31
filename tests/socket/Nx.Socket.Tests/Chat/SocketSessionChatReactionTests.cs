@@ -8,7 +8,7 @@ using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Socket.Chat;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Chat;
 
 public sealed class SocketSessionChatReactionTests
 {

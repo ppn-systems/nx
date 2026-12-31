@@ -14,7 +14,7 @@ using Nx.UI.Components.Media;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>
 /// A control that decodes on the pool takes its dispatcher before it goes there. Asked for on the pool thread when the

@@ -11,7 +11,7 @@ using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>What a phone does with a received attachment: a copy for another app, a save to the device, no folder.</summary>
 public sealed partial class AttachmentSaveTruthTests

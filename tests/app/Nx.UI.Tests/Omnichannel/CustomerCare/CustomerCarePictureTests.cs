@@ -17,13 +17,15 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.CustomerCare;
 
 /// <summary>The card and the list marks of the fake customers, in every state, and their pictures for a pull request.</summary>
 [Collection("Headless")]

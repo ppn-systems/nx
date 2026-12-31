@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Accounts.C2S;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel;
 
 public sealed class SocketSessionChannelAccountManagerTests
 {

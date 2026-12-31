@@ -24,7 +24,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Assignment;
 
 /// <summary>The X of an assignee is offered only to a member who may change the assignees of the open conversation.</summary>
 [Collection("Headless")]

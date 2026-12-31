@@ -5,12 +5,14 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>The open room's "block sharing" toggle follows the organization-admin push without a room change.</summary>
 public sealed class RoomSharingBlockedLivePushTests

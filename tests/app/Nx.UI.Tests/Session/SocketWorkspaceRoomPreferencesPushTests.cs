@@ -16,7 +16,7 @@ using Nx.Socket.Chat;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Rooms;
+using Nx.UI.Tests.Rooms.RoomSettings;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;

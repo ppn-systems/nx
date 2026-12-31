@@ -12,7 +12,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Polls;
 
 /// <summary>
 /// The member's choice is said by the reply to a vote and not by a push, so it is merged by its own version: the two

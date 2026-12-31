@@ -7,13 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 /// <summary>What stands on screen while the customers are read.</summary>
 public sealed partial class CustomerListViewModelTests

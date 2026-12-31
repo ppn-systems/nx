@@ -9,12 +9,12 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Core.Messages;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>A quote of a much older message, tapped on the real view.</summary>
 [Collection("Headless")]

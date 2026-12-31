@@ -18,8 +18,8 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
@@ -27,7 +27,7 @@ using Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>
 /// The line and card of a received friend request, the mark of the person in the inbox, and the one packet a press

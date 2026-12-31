@@ -11,7 +11,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Rooms;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Notifications;
 
 /// <summary>What arrives while nobody can see the app is not read.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]

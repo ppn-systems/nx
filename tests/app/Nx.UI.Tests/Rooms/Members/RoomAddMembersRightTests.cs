@@ -18,6 +18,8 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
@@ -25,7 +27,7 @@ using Nx.UI.ViewModels.Workspace.Rooms.Members;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Members;
 
 /// <summary>
 /// Who is offered "add members", at every way to the dialog, and what a group of an organization unit says and locks

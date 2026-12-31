@@ -15,13 +15,14 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.PictureScene;
+using static Nx.UI.Tests.Fixtures.Scenes.PictureScene;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 // The board, the number on the tab and the line beside a conversation, over the same workspace as the list.
 public sealed partial class CustomerListViewModelTests

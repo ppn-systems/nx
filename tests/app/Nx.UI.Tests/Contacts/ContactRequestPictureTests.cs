@@ -19,6 +19,7 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

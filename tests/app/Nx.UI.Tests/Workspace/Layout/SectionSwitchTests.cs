@@ -13,11 +13,14 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell.Notifications;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -25,7 +28,7 @@ using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Layout;
 
 /// <summary>Moving between the two sections of conversations: what comes back, in which order, and what is left alone.</summary>
 public sealed class SectionSwitchTests

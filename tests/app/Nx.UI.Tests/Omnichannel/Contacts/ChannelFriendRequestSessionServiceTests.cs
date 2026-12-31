@@ -16,7 +16,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Omnichannel;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Contacts;
 
 /// <summary>Direct tests of <see cref="ChannelFriendRequestSessionService"/>.</summary>
 [SuppressMessage(

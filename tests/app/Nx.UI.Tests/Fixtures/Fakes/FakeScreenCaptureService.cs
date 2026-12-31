@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// In-memory <see cref="IScreenCaptureService"/> for headless UI and ViewModel tests.

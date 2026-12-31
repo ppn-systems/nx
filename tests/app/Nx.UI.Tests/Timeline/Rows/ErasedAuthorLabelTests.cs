@@ -10,7 +10,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 public sealed class ErasedAuthorLabelTests
 {

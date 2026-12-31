@@ -17,10 +17,10 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.CustomerCare;
 
 /// <summary>The card's client on a real session over a socket double: what is sent, and what reaches the rooms.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]

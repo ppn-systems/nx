@@ -18,12 +18,13 @@ using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Shell.Notifications;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Scopes;
 
 /// <summary>
 /// The workspace stands as soon as the stored rooms are read; the server's lists follow behind it. With nothing stored it

@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Tags.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel;
 
 public sealed class SocketSessionTagsTests
 {

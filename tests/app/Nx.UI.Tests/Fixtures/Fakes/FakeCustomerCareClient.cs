@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>Deals and tasks in memory, with every call recorded and every answer in the test's hands.</summary>
 internal sealed class FakeCustomerCareClient : ICustomerCareClient

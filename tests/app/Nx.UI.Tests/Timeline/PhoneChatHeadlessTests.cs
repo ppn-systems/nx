@@ -17,7 +17,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

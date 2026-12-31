@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// In-memory <see cref="INotificationService"/> tracking notification sound triggers for tests.

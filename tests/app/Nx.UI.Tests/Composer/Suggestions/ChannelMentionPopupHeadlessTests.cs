@@ -29,7 +29,7 @@ using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Suggestions;
 
 /// <summary>Headless checks of the channel group @mention popup: view wiring, caret and IME push, key routing.</summary>
 [Collection("Headless")]

@@ -11,11 +11,11 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Workspace.Notices;
 
 /// <summary>
 /// An end that passes while the list is being shown: the clock is moved from inside the change notification, on the

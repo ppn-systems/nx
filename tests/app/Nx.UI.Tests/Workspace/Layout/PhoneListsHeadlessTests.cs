@@ -22,12 +22,14 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Layout;
 
 /// <summary>The lists, menus and contacts of a phone: what stands out in a row, what can be pressed and what is read.</summary>
 [Collection("Headless")]

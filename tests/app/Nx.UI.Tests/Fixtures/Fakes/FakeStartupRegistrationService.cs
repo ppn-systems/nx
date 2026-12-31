@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// In-memory <see cref="IStartupRegistrationService"/> for headless UI and unit tests.

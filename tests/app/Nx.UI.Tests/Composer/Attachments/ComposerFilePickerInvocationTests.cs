@@ -13,11 +13,14 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>Each composer pick click must open exactly one OS picker (cancel must not open a second).</summary>
 public sealed class ComposerFilePickerInvocationTests

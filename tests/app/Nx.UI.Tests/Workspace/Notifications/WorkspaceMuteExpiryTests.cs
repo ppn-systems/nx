@@ -10,10 +10,10 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Notifications;
 
 public sealed class WorkspaceMuteExpiryTests
 {

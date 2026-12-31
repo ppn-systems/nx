@@ -15,11 +15,12 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Assignment;
 
 [SuppressMessage(
     "Reliability",

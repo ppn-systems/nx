@@ -22,12 +22,13 @@ using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>The picture beside a row of somebody else's message: built once, decoded off the UI thread.</summary>
 [Collection("Headless")]

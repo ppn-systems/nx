@@ -36,7 +36,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>Pins when a bubble offers the six-reaction Zalo picker and what the picker does.</summary>
 [SuppressMessage(

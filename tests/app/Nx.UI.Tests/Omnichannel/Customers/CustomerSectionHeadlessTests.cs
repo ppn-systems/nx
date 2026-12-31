@@ -37,12 +37,14 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 /// <summary>The customers section as a member uses it: the list, the board, the record and what a card offers.</summary>
 [Collection("Headless")]
@@ -586,7 +588,7 @@ public sealed class CustomerSectionHeadlessTests
     private const string LongPipeline = "Bán hàng trực tuyến miền Nam";
 
     // Set by a test whose record shows the number the book holds.
-    private Fixtures.FakeCustomerBook? _book;
+    private Fixtures.Fakes.FakeCustomerBook? _book;
 
     [Fact]
     public Task ARowOfAPhone_TrimsThePipelineBeforeTheStep() => this.RunAsync(360, async (vm, window, view) =>
@@ -628,7 +630,7 @@ public sealed class CustomerSectionHeadlessTests
         this.WithPhoneStyles(window);
         this._loc.Locale = locale;
         this.WithDeals();
-        this._care.Totals = new(Nx.Contracts.Common.OpStatus.Ok, 888, 888, 888, 888, [new(Fixtures.FakeCustomerCareClient.New, 888, 7_000_000)]);
+        this._care.Totals = new(Nx.Contracts.Common.OpStatus.Ok, 888, 888, 888, 888, [new(Fixtures.Fakes.FakeCustomerCareClient.New, 888, 7_000_000)]);
         vm.Navigation.IsCompactLayout = true;
         Open(vm, list: true);
         await Task.CompletedTask.ConfigureAwait(true);

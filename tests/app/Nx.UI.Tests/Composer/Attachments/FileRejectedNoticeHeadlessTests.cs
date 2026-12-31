@@ -10,10 +10,12 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>The notice of a refused single pick is one line: its text for an empty file must fit whole.</summary>
 [Collection("Headless")]

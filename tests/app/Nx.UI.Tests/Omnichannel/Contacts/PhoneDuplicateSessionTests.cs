@@ -12,7 +12,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Omnichannel;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Contacts;
 
 /// <summary>The session of the app asks the server for the customers with the same phone number.</summary>
 public sealed class PhoneDuplicateSessionTests

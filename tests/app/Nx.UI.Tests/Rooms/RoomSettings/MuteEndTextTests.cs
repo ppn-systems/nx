@@ -11,11 +11,11 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Fixtures.Threading;
+using Nx.UI.Tests.Workspace.Notifications;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>The sentence that says until when a conversation is muted, in the details panel and on the list row.</summary>
 public sealed class MuteEndTextTests

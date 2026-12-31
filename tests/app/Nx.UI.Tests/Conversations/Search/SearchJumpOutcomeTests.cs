@@ -15,7 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -23,7 +23,7 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Conversations;
+namespace Nx.UI.Tests.Conversations.Search;
 
 /// <summary>What each search says when a hit does not open.</summary>
 public sealed class SearchJumpOutcomeTests

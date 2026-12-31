@@ -13,12 +13,12 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Notifications;
 
 /// <summary>A source that changes on one area raises its dependants on the area that derives them.</summary>
 [SuppressMessage(

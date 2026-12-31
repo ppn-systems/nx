@@ -11,19 +11,19 @@ using Xunit;
 using Xunit.Abstractions;
 using Xunit.Sdk;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Threading;
 
 /// <summary>
 /// A test that runs on one thread from its constructor to its disposal, so that what continues after an await never
 /// runs beside the test or beside another continuation, as on the UI thread of the app.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
-[XunitTestCaseDiscoverer("Nx.UI.Tests.Fixtures.SingleThreadFactDiscoverer", "Nx.UI.Tests")]
+[XunitTestCaseDiscoverer("Nx.UI.Tests.Fixtures.Threading.SingleThreadFactDiscoverer", "Nx.UI.Tests")]
 public sealed class SingleThreadFactAttribute : FactAttribute;
 
 /// <summary>A theory whose cases run as a <see cref="SingleThreadFactAttribute"/> test does.</summary>
 [AttributeUsage(AttributeTargets.Method)]
-[XunitTestCaseDiscoverer("Nx.UI.Tests.Fixtures.SingleThreadTheoryDiscoverer", "Nx.UI.Tests")]
+[XunitTestCaseDiscoverer("Nx.UI.Tests.Fixtures.Threading.SingleThreadTheoryDiscoverer", "Nx.UI.Tests")]
 public sealed class SingleThreadTheoryAttribute : TheoryAttribute;
 
 /// <summary>Finds the tests marked with <see cref="SingleThreadFactAttribute"/>.</summary>

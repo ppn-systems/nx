@@ -18,7 +18,7 @@ using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>Forwarding a stored attachment sends its object id without any upload.</summary>
 [SuppressMessage(

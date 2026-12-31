@@ -22,11 +22,15 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>Server-backed "delete for me": local store removal, ViewModel ordering and session plumbing.</summary>
 [Collection("Headless")]

@@ -14,7 +14,7 @@ using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>The filtered inbox of the fake workspace, answered from its own conversations.</summary>
 internal sealed class FakeWorkspaceInboxClient(

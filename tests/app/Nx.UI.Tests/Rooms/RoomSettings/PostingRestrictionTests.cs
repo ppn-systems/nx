@@ -15,7 +15,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>A member who may not post in a room is offered nothing that would send there.</summary>
 public sealed class PostingRestrictionTests

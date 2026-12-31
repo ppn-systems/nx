@@ -16,12 +16,13 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Contacts;
 
 /// <summary>The line of the customer card about other customers with the same phone number.</summary>
 [SuppressMessage(

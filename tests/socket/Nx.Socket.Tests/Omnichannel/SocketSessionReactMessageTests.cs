@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel;
 
 public sealed class SocketSessionReactMessageTests
 {

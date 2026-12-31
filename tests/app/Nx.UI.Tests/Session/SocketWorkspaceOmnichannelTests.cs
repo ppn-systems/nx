@@ -27,6 +27,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;

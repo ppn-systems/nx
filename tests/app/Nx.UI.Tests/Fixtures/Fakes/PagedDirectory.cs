@@ -14,7 +14,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>A directory of 250 members that a substitute session searches one page at a time.</summary>
 internal sealed class PagedDirectory

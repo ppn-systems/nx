@@ -5,7 +5,7 @@ using Avalonia;
 using Nx.UI.Components.Behaviors;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 [Collection("Headless")]
 public sealed class KeyboardLiftTests

@@ -16,14 +16,14 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Nx.UI.ViewModels.Workspace.Rooms.Members;
 using Xunit;
 
-namespace Nx.UI.Tests.Conversations;
+namespace Nx.UI.Tests.Conversations.Search;
 
 /// <summary>The five places that pick a colleague, over a directory longer than one page.</summary>
 public sealed class MemberSearchPlacesTests

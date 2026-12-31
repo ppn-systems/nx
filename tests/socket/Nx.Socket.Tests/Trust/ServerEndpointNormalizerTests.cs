@@ -4,7 +4,7 @@
 using Nx.Socket.Trust;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Trust;
 
 public sealed class ServerEndpointNormalizerTests
 {

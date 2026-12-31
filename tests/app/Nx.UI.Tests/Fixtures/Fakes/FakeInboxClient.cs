@@ -10,7 +10,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>A filtered inbox whose answers are in the test's hands, with every request recorded.</summary>
 internal sealed class FakeInboxClient : IInboxClient

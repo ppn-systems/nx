@@ -17,7 +17,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Contacts;
 
 /// <summary>Direct tests of <see cref="ChannelContactSessionService"/>.</summary>
 [SuppressMessage(

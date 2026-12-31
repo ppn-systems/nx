@@ -22,7 +22,7 @@ using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Sending;
 
 /// <summary>A refused send says whether the same message can succeed later.</summary>
 [SuppressMessage(

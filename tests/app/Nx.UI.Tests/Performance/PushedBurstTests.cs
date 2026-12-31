@@ -6,7 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.UI.Core.Messages;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 

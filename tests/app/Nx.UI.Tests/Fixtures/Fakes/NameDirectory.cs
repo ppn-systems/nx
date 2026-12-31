@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// The one request the name directory lists the organization with: a search for everybody in one page of the largest

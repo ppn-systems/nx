@@ -15,7 +15,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Chat;
 
 /// <summary>What the room timeline subscription copies out of the pushed packet.</summary>
 public sealed class RoomTimelineSubscriptionTests

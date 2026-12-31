@@ -18,7 +18,7 @@ using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Groups;
 
 /// <summary>Group conversation bubbles are labelled per sender and offer per-message actions by channel capability.</summary>
 public sealed class GroupConversationTimelineTests

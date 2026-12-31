@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Threading;
 
 /// <summary>A dedicated thread that pumps posted callbacks, installing itself as the current SynchronizationContext.</summary>
 internal sealed class SingleThreadContext : SynchronizationContext, IDisposable

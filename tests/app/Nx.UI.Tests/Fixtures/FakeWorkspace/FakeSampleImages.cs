@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>
 /// Plain PNG pictures of the size of a photo, one colour each, for the image attachments of the fake rooms.

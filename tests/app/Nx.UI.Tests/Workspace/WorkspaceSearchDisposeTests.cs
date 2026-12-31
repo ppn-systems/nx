@@ -7,7 +7,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;

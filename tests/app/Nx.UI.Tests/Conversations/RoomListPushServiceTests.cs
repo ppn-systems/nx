@@ -14,7 +14,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Tests.Rooms;
+using Nx.UI.Tests.Rooms.RoomSettings;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;

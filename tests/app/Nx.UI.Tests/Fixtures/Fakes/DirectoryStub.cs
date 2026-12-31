@@ -13,7 +13,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>Makes a substitute session search and name members of a small fixed directory.</summary>
 internal static class DirectoryStub

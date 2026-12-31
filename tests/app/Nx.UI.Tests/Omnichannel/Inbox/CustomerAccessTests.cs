@@ -34,13 +34,16 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Inbox;
 
 /// <summary>What losing and getting back the right to read customer conversations does, through the real session.</summary>
 [SuppressMessage(

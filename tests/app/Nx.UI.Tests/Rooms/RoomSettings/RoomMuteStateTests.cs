@@ -6,7 +6,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 public sealed class RoomMuteStateTests
 {

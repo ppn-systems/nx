@@ -20,7 +20,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>Search is offered only where the server can answer it: not in oversee mode, not in customer messages.</summary>
 [Collection("Headless")]

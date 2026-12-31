@@ -11,10 +11,10 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Messages;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>Pictures and files in a conversation on a phone, and the same ones on a desktop.</summary>
 [Collection("Headless")]

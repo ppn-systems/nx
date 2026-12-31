@@ -6,7 +6,7 @@ using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Socket.Chat;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Chat;
 
 public sealed class SocketSessionChatMessageActionTests
 {

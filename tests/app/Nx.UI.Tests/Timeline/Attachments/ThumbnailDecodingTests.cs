@@ -19,7 +19,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 [Collection("Headless")]
 public sealed class ThumbnailDecodingTests

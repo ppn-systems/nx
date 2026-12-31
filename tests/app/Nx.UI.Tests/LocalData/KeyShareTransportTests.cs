@@ -10,7 +10,7 @@ using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Sessions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalData;

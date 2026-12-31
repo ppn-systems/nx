@@ -22,7 +22,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>The end of a timed mute on screen: both quick-action views and the mute icon of the list row.</summary>
 [Collection("Headless")]

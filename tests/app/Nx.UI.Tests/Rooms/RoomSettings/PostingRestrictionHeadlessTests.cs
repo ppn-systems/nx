@@ -16,9 +16,10 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Views.Composer;
 using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>The line shown in the composer's place, on the conversation view in both widths.</summary>
 [Collection("Headless")]

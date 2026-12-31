@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Storage.LocalStore;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>
 /// A full disk for a real store: its database may not grow, so a write that needs a new page fails with

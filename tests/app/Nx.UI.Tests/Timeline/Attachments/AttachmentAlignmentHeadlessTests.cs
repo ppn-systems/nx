@@ -14,7 +14,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Attachments;
 
 /// <summary>The attachment card hugs the leading edge of a bubble wider than the card.</summary>
 [Collection("Headless")]

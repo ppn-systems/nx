@@ -23,6 +23,8 @@ using Nx.UI.Components.Windows;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell.Notifications;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;

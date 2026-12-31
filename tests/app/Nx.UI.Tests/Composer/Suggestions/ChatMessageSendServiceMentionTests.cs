@@ -20,7 +20,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Suggestions;
 
 /// <summary>The customer send carries the picked mentions to the socket and refuses a list the server would reject, before any socket call.</summary>
 [SuppressMessage(

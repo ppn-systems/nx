@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.Privacy;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;

@@ -28,6 +28,7 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Updates;
 using Nx.UI.Core.Updates.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Xunit;

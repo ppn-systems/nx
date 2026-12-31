@@ -18,12 +18,14 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Groups;
 
 /// <summary>The open members of a customer group are read again for a sender who is not listed and after a reconnect.</summary>
 [SuppressMessage(

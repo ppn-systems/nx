@@ -15,10 +15,11 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
+using static Nx.UI.Tests.Fixtures.Scenes.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 

@@ -14,7 +14,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Chat;
 
 public sealed class SocketSessionOverseeTests
 {

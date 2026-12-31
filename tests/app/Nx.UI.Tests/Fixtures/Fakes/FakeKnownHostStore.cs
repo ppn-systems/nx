@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// Thread-safe in-memory <see cref="IKnownHostStore"/> for headless tests and preview sessions.

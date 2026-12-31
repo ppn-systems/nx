@@ -15,7 +15,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.RoomSettings;
 
 /// <summary>A fake clock that reports when a timer has been created, so tests wait on that signal instead of wall-clock time.</summary>
 internal sealed class SignalingTimeProvider : FakeTimeProvider

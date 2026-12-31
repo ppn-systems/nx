@@ -23,7 +23,7 @@ using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Connection;
 
 /// <summary>What the socket clients copy out of a reply or a push, field by field.</summary>
 public sealed class SocketReplyMappingTests

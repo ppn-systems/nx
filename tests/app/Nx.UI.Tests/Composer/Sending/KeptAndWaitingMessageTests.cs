@@ -8,11 +8,11 @@ using NSubstitute;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Sending;
 
 /// <summary>What is left of messages whose send has not ended: on disk, in the list and in the line of their room.</summary>
 public sealed partial class UnansweredSendTests

@@ -21,9 +21,9 @@ using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
-using static Nx.UI.Tests.Composer.ComposerMentionTests;
+using static Nx.UI.Tests.Composer.Suggestions.ComposerMentionTests;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>Structured mention highlighting and message mapping (prompt 169).</summary>
 [SuppressMessage(

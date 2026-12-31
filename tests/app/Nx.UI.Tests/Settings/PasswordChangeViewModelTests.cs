@@ -8,7 +8,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Settings;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Settings;
 
 /// <summary>What the app says when the server refuses a new password as too short.</summary>
 public sealed class PasswordChangeViewModelTests

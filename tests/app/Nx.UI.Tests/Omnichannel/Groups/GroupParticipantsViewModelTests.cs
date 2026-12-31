@@ -12,7 +12,7 @@ using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Groups;
 
 public sealed class GroupParticipantsViewModelTests
 {

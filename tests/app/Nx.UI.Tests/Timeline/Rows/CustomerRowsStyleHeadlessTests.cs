@@ -23,7 +23,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>The composer box, the availability choices, italic lines and the last message of a customer conversation.</summary>
 [Collection("Headless")]

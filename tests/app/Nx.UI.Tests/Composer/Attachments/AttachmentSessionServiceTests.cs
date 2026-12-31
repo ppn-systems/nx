@@ -28,7 +28,7 @@ using Nx.UI.Tests.Contacts;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>Direct tests of <see cref="AttachmentSessionService"/>: the internal-chat path is unchanged and customer rooms upload roomless.</summary>
 [SuppressMessage(

@@ -7,7 +7,7 @@ using Nx.Contracts.Storage.S2C;
 using Nx.Socket.Storage;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Storage;
 
 public sealed class SocketSessionStorageUsageTests
 {

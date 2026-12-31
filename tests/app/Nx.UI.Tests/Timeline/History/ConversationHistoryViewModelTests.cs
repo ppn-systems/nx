@@ -21,7 +21,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>Behaviour of <see cref="ConversationHistoryViewModel"/> against a fake history client and a fake clock.</summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view model owns only cancellation sources it disposes itself.")]

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using NSubstitute;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>Storage items whose told size need not take real memory.</summary>
 internal static class StorageFake

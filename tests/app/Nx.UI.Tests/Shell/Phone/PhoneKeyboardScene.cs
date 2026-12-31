@@ -14,10 +14,12 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>The real root view in a window of a phone's size, with a stand-in for what the platform says about the keyboard.</summary>
 internal sealed class PhoneKeyboardScene(Window window, AppShellView view, AppShellViewModel shell)

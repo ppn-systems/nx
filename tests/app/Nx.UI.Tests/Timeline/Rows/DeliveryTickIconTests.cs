@@ -32,7 +32,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>Pins the vector delivery ticks: shared check geometry, state mapping, and the shared tick control.</summary>
 [SuppressMessage(

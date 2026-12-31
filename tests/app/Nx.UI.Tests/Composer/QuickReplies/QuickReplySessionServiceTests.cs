@@ -16,7 +16,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.QuickReplies;
 
 /// <summary>Direct tests of <see cref="QuickReplySessionService"/> over a substituted socket and a fake session state.</summary>
 public sealed class QuickReplySessionServiceTests

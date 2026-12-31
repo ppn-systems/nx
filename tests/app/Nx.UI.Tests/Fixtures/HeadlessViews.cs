@@ -9,6 +9,9 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;

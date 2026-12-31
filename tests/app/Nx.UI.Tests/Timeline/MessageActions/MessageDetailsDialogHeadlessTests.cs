@@ -15,7 +15,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>A failed message looks failed in its details, and the reader count has a row of its own.</summary>
 [Collection("Headless")]

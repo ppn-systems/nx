@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.UI.Core.Rooms;
 using Nx.UI.ViewModels.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 internal sealed class FakeActiveRoomContext : IActiveRoomContext
 {

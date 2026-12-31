@@ -15,7 +15,7 @@ using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Onboarding;
 
 public sealed class PrivacyNoticeGateViewModelTests
 {

@@ -23,11 +23,13 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>A phone has no tab for the contacts: they open from the Me page and from the plus menu of the chat list.</summary>
 [Collection("Headless")]

@@ -11,10 +11,11 @@ using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 /// <summary>The more menu of a message opens toward the middle of the conversation.</summary>
 [Collection("Headless")]

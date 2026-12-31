@@ -3,7 +3,8 @@
 
 using System.Threading.Tasks;
 using Nx.UI.Core.Localization;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 

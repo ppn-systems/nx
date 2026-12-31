@@ -5,7 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Threading;
 
 /// <summary>
 /// Holds what is posted until the test runs it, as the UI thread of the app does. For tests where a request answers on

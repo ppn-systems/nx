@@ -15,7 +15,7 @@ using Nx.UI.Components.Views.Shell;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>What the platform says about the keyboard reaches the root view the application makes.</summary>
 [Collection("Headless")]

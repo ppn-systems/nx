@@ -9,7 +9,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 public sealed class MessageDetailsModalViewModelTests
 {

@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Omnichannel;
 
 /// <summary>What the socket client keeps of a provider poll.</summary>
 public sealed class SocketSessionChannelPollTests

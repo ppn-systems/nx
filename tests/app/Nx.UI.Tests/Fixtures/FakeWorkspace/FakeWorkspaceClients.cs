@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>Friend requests of the fake workspace: no test sends one through it.</summary>
 internal sealed class FakeWorkspaceFriendRequestClient : IChannelFriendRequestClient

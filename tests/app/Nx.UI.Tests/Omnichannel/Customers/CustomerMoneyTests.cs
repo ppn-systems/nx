@@ -4,7 +4,7 @@
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 /// <summary>How an amount is written, and what a few typed digits suggest.</summary>
 public sealed class CustomerMoneyTests

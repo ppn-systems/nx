@@ -26,6 +26,8 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
@@ -39,7 +41,7 @@ using Nx.UI.ViewModels.Workspace.Profile;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 [Collection("Headless")]
 public sealed class BackHeadlessTests

@@ -17,7 +17,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Phone;
 
 /// <summary>The keyboard of a phone over the real root view.</summary>
 [Collection("Headless")]

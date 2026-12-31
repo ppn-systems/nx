@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Shell.Push;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell.Notifications;
 using Xunit;
 

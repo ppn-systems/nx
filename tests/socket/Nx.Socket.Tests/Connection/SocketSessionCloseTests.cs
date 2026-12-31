@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Connection;
 
 public sealed class SocketSessionCloseTests
 {

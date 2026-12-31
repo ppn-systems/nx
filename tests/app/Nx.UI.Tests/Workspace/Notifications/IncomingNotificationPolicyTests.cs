@@ -8,7 +8,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Notifications;
 
 public sealed class IncomingNotificationPolicyTests
 {

@@ -9,7 +9,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
+using static Nx.UI.Tests.Fixtures.FakeWorkspace.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 

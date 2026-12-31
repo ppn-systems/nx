@@ -17,12 +17,14 @@ using Nx.UI.Components.Views.Filters;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Inbox;
 
 /// <summary>The filtered customer inbox over the fake workspace, and its pictures for a pull request.</summary>
 [Collection("Headless")]

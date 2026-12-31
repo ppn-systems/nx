@@ -11,7 +11,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>The local database of one account in a directory of its own, behind the drafts of a substituted session.</summary>
 internal sealed class DraftDisk : IDisposable

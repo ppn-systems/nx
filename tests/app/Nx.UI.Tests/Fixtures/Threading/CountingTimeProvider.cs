@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Threading;
 
 /// <summary>
 /// A <see cref="FakeTimeProvider"/> that can tell how many timers live and how many fired, and can let time pass while

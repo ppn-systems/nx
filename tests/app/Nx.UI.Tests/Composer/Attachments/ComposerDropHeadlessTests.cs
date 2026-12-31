@@ -25,7 +25,12 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Rooms;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
+using Nx.UI.Tests.Rooms.RoomSettings;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -33,7 +38,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.Attachments;
 
 /// <summary>Files dragged onto a conversation are attached and never sent; pasted files follow the same rules.</summary>
 [Collection("Headless")]

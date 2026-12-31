@@ -21,6 +21,7 @@ using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;

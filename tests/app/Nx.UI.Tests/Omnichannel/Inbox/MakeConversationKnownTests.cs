@@ -19,7 +19,7 @@ using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Inbox;
 
 /// <summary>Asking the server for one conversation the loaded list does not hold.</summary>
 [SuppressMessage(

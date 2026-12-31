@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 

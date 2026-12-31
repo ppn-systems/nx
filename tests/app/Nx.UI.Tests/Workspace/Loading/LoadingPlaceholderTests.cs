@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.ViewModels.Common;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Loading;
 
 /// <summary>A placeholder shows only for a wait worth showing, never flashes, and never delays a failure.</summary>
 public sealed class LoadingPlaceholderTests

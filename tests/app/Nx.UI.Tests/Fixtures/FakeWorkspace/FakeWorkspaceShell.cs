@@ -10,9 +10,10 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Updates;
 using Nx.UI.Core.Updates.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Shell;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>Builds <see cref="AppShellViewModel"/> instances backed by the in-memory doubles.</summary>
 internal static class FakeWorkspaceShell

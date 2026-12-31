@@ -16,7 +16,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Assignment;
 
 /// <summary>Direct tests of <see cref="AgentAvailabilitySessionService"/>.</summary>
 [SuppressMessage(

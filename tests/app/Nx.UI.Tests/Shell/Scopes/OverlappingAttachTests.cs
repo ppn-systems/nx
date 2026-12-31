@@ -15,10 +15,14 @@ using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
+using Nx.UI.Tests.Onboarding;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 
-namespace Nx.UI.Tests.Shell;
+namespace Nx.UI.Tests.Shell.Scopes;
 
 /// <summary>Who owns a session when attaches overlap or fail.</summary>
 [Collection("Headless")]

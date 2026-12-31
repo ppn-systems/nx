@@ -22,12 +22,14 @@ using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Layout;
 
 /// <summary>Headless tests for behaviour that crosses the child views of the workspace, contacts and settings views.</summary>
 [Collection("Headless")]

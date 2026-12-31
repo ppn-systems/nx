@@ -13,7 +13,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Composer;
+namespace Nx.UI.Tests.Composer.QuickReplies;
 
 /// <summary>Facade behaviour of the quick-reply concern that <c>OmnichannelQuickReplyWiringTests</c> does not pin.</summary>
 [SuppressMessage(

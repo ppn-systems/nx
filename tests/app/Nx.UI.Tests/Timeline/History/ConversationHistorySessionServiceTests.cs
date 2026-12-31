@@ -26,7 +26,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>Direct tests of <see cref="ConversationHistorySessionService"/>.</summary>
 [SuppressMessage(

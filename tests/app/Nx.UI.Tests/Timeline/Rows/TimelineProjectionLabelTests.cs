@@ -19,9 +19,9 @@ using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
-using static Nx.UI.Tests.Composer.ComposerMentionTests;
+using static Nx.UI.Tests.Composer.Suggestions.ComposerMentionTests;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>Locks the hoisted per-pass labels, local dates and mention names of the timeline projection (prompt 274).</summary>
 [SuppressMessage(

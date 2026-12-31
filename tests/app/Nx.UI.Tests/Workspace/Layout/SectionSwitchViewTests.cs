@@ -20,6 +20,9 @@ using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.Contracts.Common;
 using NSubstitute;
@@ -29,7 +32,7 @@ using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
-namespace Nx.UI.Tests.Workspace;
+namespace Nx.UI.Tests.Workspace.Layout;
 
 /// <summary>A section switch through the real views: what is on screen when, where the list stands, and how it moves.</summary>
 [Collection("Headless")]

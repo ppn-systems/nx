@@ -22,7 +22,7 @@ using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Inbox;
 
 /// <summary>The session's filtered inbox: what goes to the server, what comes back, and that nothing is kept.</summary>
 [SuppressMessage(

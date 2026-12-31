@@ -12,7 +12,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {

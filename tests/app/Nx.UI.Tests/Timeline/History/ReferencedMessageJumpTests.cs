@@ -19,7 +19,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>Tapping a quote or the pinned banner, also for a message older than the timeline holds.</summary>
 public sealed class ReferencedMessageJumpTests

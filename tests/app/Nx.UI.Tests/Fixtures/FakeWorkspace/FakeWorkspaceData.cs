@@ -12,7 +12,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 /// <summary>
 /// Rich Vietnamese internal-chat and omnichannel fixture catalog used by <see cref="FakeWorkspaceSession"/>.

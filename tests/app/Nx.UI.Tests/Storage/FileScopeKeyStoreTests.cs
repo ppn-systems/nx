@@ -13,7 +13,7 @@ using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Protection;
 using Xunit;
 

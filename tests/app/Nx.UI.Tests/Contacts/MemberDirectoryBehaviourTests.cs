@@ -13,6 +13,7 @@ using Nx.Socket.Identity;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
 namespace Nx.UI.Tests.Contacts;

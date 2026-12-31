@@ -11,7 +11,7 @@ using Microsoft.Data.Sqlite;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;

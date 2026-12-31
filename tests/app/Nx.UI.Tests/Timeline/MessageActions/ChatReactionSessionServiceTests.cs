@@ -26,7 +26,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.MessageActions;
 
 [SuppressMessage(
     "Reliability",

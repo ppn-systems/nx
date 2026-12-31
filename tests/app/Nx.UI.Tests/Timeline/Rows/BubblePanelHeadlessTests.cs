@@ -13,7 +13,7 @@ using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.Rows;
 
 /// <summary>Where the time of a message stands: at the end of its last line when there is room, under it otherwise.</summary>
 [Collection("Headless")]

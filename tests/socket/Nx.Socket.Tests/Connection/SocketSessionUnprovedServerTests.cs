@@ -10,7 +10,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Trust;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Connection;
 
 public sealed class SocketSessionUnprovedServerTests
 {

@@ -28,7 +28,7 @@ using Nx.UI.Tests.Contacts;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Members;
 
 /// <summary>Direct tests of <see cref="RoomManagementSessionService"/>.</summary>
 [SuppressMessage(

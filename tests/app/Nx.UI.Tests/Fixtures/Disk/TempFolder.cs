@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>A folder of one test's own under the temporary folder. Nothing creates it; disposing deletes it.</summary>
 internal sealed class TempFolder(string prefix) : IDisposable

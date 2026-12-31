@@ -20,7 +20,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
-namespace Nx.UI.Tests.Timeline;
+namespace Nx.UI.Tests.Timeline.History;
 
 /// <summary>Headless checks of the older-history strip at the top of the conversation timeline.</summary>
 [Collection("Headless")]

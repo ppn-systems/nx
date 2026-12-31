@@ -14,7 +14,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Xunit;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>The server's half of the local data key, for tests over the real gateway and key files.</summary>
 internal static class LocalDataKey

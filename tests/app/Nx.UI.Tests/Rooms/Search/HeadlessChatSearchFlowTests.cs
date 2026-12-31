@@ -11,12 +11,13 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>Headless end-to-end tests of the in-chat / all-chats search pane.</summary>
 [Collection("Headless")]

@@ -14,14 +14,14 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.PictureScene;
+using static Nx.UI.Tests.Fixtures.Scenes.PictureScene;
 
-namespace Nx.UI.Tests.Omnichannel;
+namespace Nx.UI.Tests.Omnichannel.Customers;
 
 // Several pipelines: the chooser, the closing columns, reopening, moving between pipelines and the member's own.
 public sealed partial class CustomerListViewModelTests

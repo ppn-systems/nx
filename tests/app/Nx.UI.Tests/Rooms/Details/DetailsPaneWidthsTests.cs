@@ -4,7 +4,7 @@
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
-namespace Nx.UI.Tests.Rooms;
+namespace Nx.UI.Tests.Rooms.Details;
 
 public sealed class DetailsPaneWidthsTests
 {

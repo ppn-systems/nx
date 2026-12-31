@@ -17,7 +17,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 
-namespace Nx.Socket.Tests;
+namespace Nx.Socket.Tests.Identity;
 
 public sealed class MemberPicturesSocketClientTests
 {

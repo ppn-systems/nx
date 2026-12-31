@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.Tests.Fixtures;
+namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
 /// Deterministic <see cref="IStorageUsageService"/> for unit tests and the headless fake session.
