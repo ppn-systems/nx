@@ -5,8 +5,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -71,8 +69,6 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_tempDir);
         TestPbkdf2Config.EnsureFastIterations();
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -83,7 +79,7 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
             OwnerPassword = "Test-Password-123!",
         }).ConfigureAwait(false);
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -94,8 +90,8 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             _logger,
             realtime =>
             {
@@ -120,9 +116,8 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestHandlers()));
+            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestHandlers()))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -386,15 +381,6 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
             "refusals", "owner@refusals.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
         return session;
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     [Packet]

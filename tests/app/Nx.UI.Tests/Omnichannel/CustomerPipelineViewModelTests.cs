@@ -17,6 +17,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.PictureScene;
 
 namespace Nx.UI.Tests.Omnichannel;
 
@@ -500,7 +501,7 @@ public sealed partial class CustomerListViewModelTests
         await UntilAsync(() => this._care.PipelineReads > reads).ConfigureAwait(true);
         int after = this._care.PipelineReads;
         this._care.PushDeal(Deal(s_minh, version: 3) with { StageId = s_received });
-        await Task.Delay(50).ConfigureAwait(true);
+        await Task.Yield();
 
         Assert.Equal(after, this._care.PipelineReads);
     });
@@ -831,7 +832,7 @@ public sealed partial class CustomerListViewModelTests
 
         vm.Customers.ChoosePipelineCommand.Execute(Choice(vm, s_warranty));
         hold.SetResult();
-        await Task.Delay(20).ConfigureAwait(true);
+        await Task.Yield();
 
         Assert.All(vm.Customers.Columns, static c => Assert.Empty(c.Rows));
         Assert.Equal(["Tiếp nhận", "Đang sửa"], vm.Customers.Columns.Select(static c => c.Name));

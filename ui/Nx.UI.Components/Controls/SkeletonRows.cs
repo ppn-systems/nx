@@ -30,6 +30,9 @@ public enum SkeletonKind
 
     /// <summary>The sales care card of one customer, under its heading.</summary>
     CareCard,
+
+    /// <summary>Rows of the friends list: a picture and two lines.</summary>
+    FriendRows,
 }
 
 /// <summary>
@@ -70,6 +73,11 @@ public sealed class SkeletonRows : Control
     private const double CardPitch = 66;
     private const double BookPitch = 54;
     private const double BookPitchTouch = 58;
+
+    // A friend's row with its margin, and its picture.
+    private const double FriendPitch = 62;
+    private const double FriendPitchTouch = 68;
+    private const double FriendAvatar = 40;
 
     private static readonly double[] s_titles = [0.45, 0.6, 0.35, 0.5];
     private static readonly double[] s_previews = [0.75, 0.55, 0.85, 0.65];
@@ -125,6 +133,7 @@ public sealed class SkeletonRows : Control
         SkeletonKind.CustomerRows => CustomerPitch,
         SkeletonKind.BoardCards => CardPitch,
         SkeletonKind.BookRows => this.IsTouch ? BookPitchTouch : BookPitch,
+        SkeletonKind.FriendRows => this.IsTouch ? FriendPitchTouch : FriendPitch,
         // One gap more than between the parts: the card starts with a line that has no height without pipelines.
         SkeletonKind.CareCard => this.CareHeights().Sum() + (this.CareHeights().Length * CareGap),
         SkeletonKind.MessageBubbles or _ => this.IsTouch ? MessagePitchTouch : MessagePitch,
@@ -150,6 +159,10 @@ public sealed class SkeletonRows : Control
         else if (this.Kind == SkeletonKind.MessageBubbles)
         {
             this.DrawBubbles(context, fill);
+        }
+        else if (this.Kind == SkeletonKind.FriendRows)
+        {
+            this.DrawFriendRows(context, fill);
         }
         else if (this.Kind == SkeletonKind.CareCard)
         {
@@ -229,6 +242,26 @@ public sealed class SkeletonRows : Control
             double middle = (i * pitch) + (pitch / 2);
             context.DrawEllipse(fill, null, new Point(10 + (avatar / 2), middle), avatar / 2, avatar / 2);
             Bar(context, fill, new Rect(left, middle - 15, room * s_titles[i % s_titles.Length], 12));
+            Bar(context, fill, new Rect(left, middle + 4, room * s_previews[i % s_previews.Length], 10));
+        }
+    }
+
+    // The picture and the two lines where the row has them: its padding of 8, then 12 to the name.
+    private void DrawFriendRows(DrawingContext context, IBrush fill)
+    {
+        double pitch = this.Pitch;
+        double left = 8 + FriendAvatar + 12;
+        double room = this.Bounds.Width - left - 8;
+        if (room <= 0)
+        {
+            return;
+        }
+
+        for (int i = 0; (i * pitch) < this.Bounds.Height; i++)
+        {
+            double middle = (i * pitch) + (pitch / 2);
+            context.DrawEllipse(fill, null, new Point(8 + (FriendAvatar / 2), middle), FriendAvatar / 2, FriendAvatar / 2);
+            Bar(context, fill, new Rect(left, middle - 14, room * s_titles[i % s_titles.Length], 12));
             Bar(context, fill, new Rect(left, middle + 4, room * s_previews[i % s_previews.Length], 10));
         }
     }

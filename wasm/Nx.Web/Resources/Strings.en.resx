@@ -2287,6 +2287,11 @@
   <data name="Audit_Name_106" xml:space="preserve"><value>Downloaded a file from the library</value></data>
   <data name="Audit_Sentence_106" xml:space="preserve"><value>downloaded a file sent by {0}</value></data>
   <data name="Audit_SentenceUnnamed_106" xml:space="preserve"><value>downloaded a file from the library</value></data>
+  <data name="Audit_Name_107" xml:space="preserve"><value>Deleted a file of a message</value></data>
+  <data name="Audit_Sentence_107" xml:space="preserve"><value>deleted a file sent by {0}</value></data>
+  <data name="Audit_SentenceUnnamed_107" xml:space="preserve"><value>deleted a file</value></data>
+  <data name="Audit_Sentence_107_Limit" xml:space="preserve"><value>reached the limit of files deleted in an hour</value></data>
+  <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Size (bytes)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Viewed the file library figures</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>viewed the figures of the file library</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Order</value></data>

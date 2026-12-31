@@ -2287,6 +2287,11 @@
   <data name="Audit_Name_106" xml:space="preserve"><value>Tải tệp từ thư viện</value></data>
   <data name="Audit_Sentence_106" xml:space="preserve"><value>đã tải xuống một tệp do {0} gửi</value></data>
   <data name="Audit_SentenceUnnamed_106" xml:space="preserve"><value>đã tải xuống một tệp từ thư viện</value></data>
+  <data name="Audit_Name_107" xml:space="preserve"><value>Xóa tệp của tin nhắn</value></data>
+  <data name="Audit_Sentence_107" xml:space="preserve"><value>đã xóa một tệp do {0} gửi</value></data>
+  <data name="Audit_SentenceUnnamed_107" xml:space="preserve"><value>đã xóa một tệp</value></data>
+  <data name="Audit_Sentence_107_Limit" xml:space="preserve"><value>đã chạm giới hạn số tệp được xóa trong một giờ</value></data>
+  <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Dung lượng (byte)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Xem số liệu thư viện tệp</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>đã xem số liệu của thư viện tệp</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Sắp xếp</value></data>

@@ -130,7 +130,7 @@ public sealed class ChatReactionSessionServiceTests
         _ = chatSocket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         IChannelMessageSocketClient omniSocket = Substitute.For<IChannelMessageSocketClient>();
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message([]), 0, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message([]), 0)]).ConfigureAwait(true);
         ChannelRoomStore rooms = new(store);
         Guid omniRoom = Guid.Parse("01930000-0000-7000-8000-00000000e0ff");
         _ = rooms.Restore(new ConversationRoomItem { RoomId = omniRoom, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "omni" });
@@ -186,7 +186,7 @@ public sealed class ChatReactionSessionServiceTests
     {
         IChatMessageSocketClient socket = Substitute.For<IChatMessageSocketClient>();
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message(reactions), 1, 0)]).ConfigureAwait(false);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message(reactions), 1)]).ConfigureAwait(false);
         return (new ChatReactionSessionService(socket, store, 50), socket, store);
     }
 }

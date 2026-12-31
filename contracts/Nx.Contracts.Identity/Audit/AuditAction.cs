@@ -302,6 +302,9 @@ public enum AuditAction : byte
     /// <summary>A link to save one file of the library was given.</summary>
     FileDownloaded = 106,
 
+    /// <summary>A file of a chat message was deleted by an administrator, or the hour's limit of deletions was reached.</summary>
+    FileDeleted = 107,
+
     /// <summary>The figures of the file library were shown.</summary>
     FileFiguresViewed = 108,
 }

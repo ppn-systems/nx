@@ -5,8 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -66,8 +64,6 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-c2sbounds-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         _ = this._membership.AddRoomMembersAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = this._omnichannel.SetAssigneesAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
@@ -82,7 +78,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             OwnerPassword = OwnerPassword,
         }).ConfigureAwait(false);
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -92,8 +88,8 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -139,9 +135,8 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                 Administration = this._administration,
                 Polls = Substitute.For<IRoomPollService>(),
             },
-            omnichannelFactory: _ => this._omnichannel);
+            omnichannelFactory: _ => this._omnichannel)).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -378,13 +373,4 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             Platform = ClientPlatform.Windows,
             Build = "test-c2sbounds",
         });
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
 }

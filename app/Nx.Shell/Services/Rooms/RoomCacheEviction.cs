@@ -48,7 +48,7 @@ internal sealed class RoomCacheEviction
         catch (Exception)
 #pragma warning restore CA1031
         {
-            // Best effort: the next full room sync (`ReplaceRoomsAsync`) removes any room the server no longer lists.
+            // Best effort: the next full room list removes any room the server no longer lists.
         }
     }
 }

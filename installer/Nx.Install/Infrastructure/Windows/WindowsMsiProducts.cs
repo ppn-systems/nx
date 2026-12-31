@@ -6,17 +6,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Microsoft.Win32;
 using Nx.Install.Abstractions;
+using Nx.Install.Application;
 
 namespace Nx.Install.Infrastructure.Windows;
 
 /// <summary>Windows Installer through <c>msi.dll</c> and <c>msiexec.exe</c>.</summary>
 internal sealed partial class WindowsMsiProducts : IMsiProducts
 {
-    // 3010: removed, and a file in use goes at the next restart.
-    private const int RestartRequired = 3010;
-
     public IReadOnlyList<string> FindRelated(Guid upgradeCode)
     {
         List<string> products = [];
@@ -48,7 +47,9 @@ internal sealed partial class WindowsMsiProducts : IMsiProducts
         return key?.GetValue("ProductCode") as string;
     }
 
-    public void Uninstall(string productCode)
+    public void Uninstall(string productCode) => MsiRemoval.Run(() => Remove(productCode), TimeProvider.System, Thread.Sleep);
+
+    private static int Remove(string productCode)
     {
         ProcessStartInfo start = new()
         {
@@ -62,10 +63,7 @@ internal sealed partial class WindowsMsiProducts : IMsiProducts
 
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("msiexec did not start.");
         process.WaitForExit();
-        if (process.ExitCode is not (0 or RestartRequired))
-        {
-            throw new InvalidOperationException($"Removing the earlier installation failed with code {process.ExitCode}.");
-        }
+        return process.ExitCode;
     }
 
     [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]

@@ -238,8 +238,6 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => this.Inner.LoadRoomsAsync(ct);
 
-        public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => this.Inner.ReplaceRoomsAsync(rooms, ct);
-
         public IRoomListReplacement BeginRoomListReplacement() => this.Inner.BeginRoomListReplacement();
 
         public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default) => this.Inner.UpsertRoomAsync(room, ct);
@@ -258,12 +256,6 @@ public sealed class SocketWorkspacePushCursorTests
         {
             _ = Interlocked.Increment(ref _upsertCalls);
             return this.Inner.UpsertMessagesAsync(roomId, messages, ct);
-        }
-
-        public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
-        {
-            _ = Interlocked.Increment(ref _applyRoomSyncCalls);
-            return this.Inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
         }
 
         public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)

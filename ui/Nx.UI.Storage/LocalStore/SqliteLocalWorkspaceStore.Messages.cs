@@ -35,13 +35,15 @@ public sealed partial class SqliteLocalWorkspaceStore
                 ORDER BY room_seq DESC LIMIT $limit
                 """);
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            _ = cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToUnixTimeMilliseconds());
+            DateTimeOffset now = _time.GetUtcNow();
+            _ = cmd.Parameters.AddWithValue("$now", now.ToUnixTimeMilliseconds());
             _ = cmd.Parameters.AddWithValue("$limit", limit);
             using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
             while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 ChatMessageItem? message = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ChatMessageItem);
-                if (message is not null)
+                // An earlier version could store a row without its end; the repair after the open may not have run yet.
+                if (message is not null && !(message.ExpiresAtUtc <= now))
                 {
                     result.Add(message);
                 }
@@ -99,14 +101,7 @@ public sealed partial class SqliteLocalWorkspaceStore
             await this.UpsertMessagesCoreAsync(roomId, [message], files, tx, workerCt).ConfigureAwait(false);
             ReleasedFiles? released = await this.UnnamedAsync(files, tx, workerCt).ConfigureAwait(false);
 
-            long current;
-            using (SqliteCommand read = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room", tx))
-            {
-                _ = read.Parameters.AddWithValue("$room", Id(roomId));
-                object? value = await read.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
-                current = value is long l ? l : 0L;
-            }
-
+            long current = await this.ReadCursorAsync(roomId, tx, workerCt).ConfigureAwait(false);
             bool advanced = message.ModSeq == current + 1;
             if (advanced)
             {
@@ -127,10 +122,6 @@ public sealed partial class SqliteLocalWorkspaceStore
             return advanced;
         }, ct);
     }
-
-    /// <inheritdoc />
-    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
-        => this.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, new RoomRemovals(0, []), ct);
 
     /// <inheritdoc />
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
@@ -252,10 +243,12 @@ public sealed partial class SqliteLocalWorkspaceStore
 
             await this.UpsertMessagesCoreAsync(roomId, applied, files, tx, workerCt).ConfigureAwait(false);
 
-            // A removal below the stored rows is learned all the same.
-            foreach (StoredMessage stored in messages.Except(applied))
+            // A removal below the stored rows is learned all the same, once: up to the cursor it was learned before.
+            StoredMessage[] skipped = [.. messages.Except(applied).Where(static m => m.Message.RemovedFile != RemovedFileKind.None)];
+            if (skipped.Length > 0)
             {
-                if (stored.Message.RemovedFile != RemovedFileKind.None)
+                long learned = await this.ReadCursorAsync(roomId, tx, workerCt).ConfigureAwait(false);
+                foreach (StoredMessage stored in skipped.Where(m => m.ModSeq > learned))
                 {
                     files.Note(null, stored.Message);
                 }
@@ -271,14 +264,14 @@ public sealed partial class SqliteLocalWorkspaceStore
 
     /// <inheritdoc />
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
+        => _queue.RunAsync<long>(workerCt => this.ReadCursorAsync(roomId, null, workerCt), ct);
+
+    private async Task<long> ReadCursorAsync(Guid roomId, SqliteTransaction? tx, CancellationToken ct)
     {
-        return _queue.RunAsync<long>(async workerCt =>
-        {
-            using SqliteCommand cmd = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room");
-            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
-            return value is long l ? l : 0L;
-        }, ct);
+        using SqliteCommand cmd = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room", tx);
+        _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+        object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return value is long l ? l : 0L;
     }
 
     /// <inheritdoc />

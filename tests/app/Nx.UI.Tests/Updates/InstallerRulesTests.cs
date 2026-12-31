@@ -12,7 +12,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Nx.Install;
 using Nx.Install.Abstractions;
 using Nx.Install.Application;
@@ -29,6 +31,26 @@ namespace Nx.UI.Tests.Updates;
 public sealed class InstallerRulesTests
 {
     private static readonly BrandInstallProfile s_brand = BrandInstallProfile.FromCurrentBrand();
+
+    // Each code answers one run of msiexec; the last one answers every run after it.
+    [Theory]
+    [InlineData(new[] { 1618, 1618, 0 }, true, 3, 4)]
+    [InlineData(new[] { 1618, 3010 }, true, 2, 2)]
+    [InlineData(new[] { 1618 }, false, 31, 60)]
+    [InlineData(new[] { 1603 }, false, 1, 0)]
+    public void MsiRemoval_WaitsForABusyWindowsInstallerAndForNothingElse(int[] codes, bool removed, int runs, int seconds)
+    {
+        FakeTimeProvider time = new();
+        long started = time.GetTimestamp();
+        int ran = 0;
+
+        Exception? failure = Record.Exception(() => MsiRemoval.Run(() => codes[Math.Min(ran++, codes.Length - 1)], time, time.Advance));
+
+        Assert.Equal(removed, failure is null);
+        Assert.Equal(removed ? null : typeof(InvalidOperationException), failure?.GetType());
+        Assert.Equal(runs, ran);
+        Assert.Equal(TimeSpan.FromSeconds(seconds), time.GetElapsedTime(started));
+    }
 
     [Fact]
     public void Command_ReadsBackWhatItWrites()
@@ -255,6 +277,7 @@ public sealed class InstallerRulesTests
         using InstallerMachine machine = new();
         List<bool> asked = [];
         bool fail = true;
+        HeardByWindow window = new();
         SetupActions actions = new(
             machine.Brand,
             machine.Locations,
@@ -269,12 +292,22 @@ public sealed class InstallerRulesTests
                 served = served with { PipeName = served.PipeName!.Trim('"') };
                 return new ServedWorker(Task.Run(() => WorkerChannel.ServeAsync(
                     served,
-                    (_, _, _) => fail ? throw new InstallFailedException(InstallFailure.Network) : Task.CompletedTask,
+                    async (progress, _, _) =>
+                    {
+                        // A real worker is another process and takes its time. This one stays until the window hears it,
+                        // or it could end before the window saw it connect.
+                        progress.Report(new InstallProgress(InstallStage.Downloading, 0));
+                        await window.NextAsync().ConfigureAwait(false);
+                        if (fail)
+                        {
+                            throw new InstallFailedException(InstallFailure.Network);
+                        }
+                    },
                     static () => false)));
             },
             static (_, _, _) => -1);
         InstallCommand install = new(InstallOperation.Install);
-        Task Run() => actions.RunAsync(install, deleteData: false, new Progress<InstallProgress>(), CancellationToken.None);
+        Task Run() => actions.RunAsync(install, deleteData: false, window, CancellationToken.None);
 
         _ = await Assert.ThrowsAsync<InstallFailedException>(Run).ConfigureAwait(true);
         fail = false;
@@ -282,6 +315,15 @@ public sealed class InstallerRulesTests
         await Run().ConfigureAwait(true);
 
         Assert.Equal([false, false, true], asked);
+    }
+
+    private sealed class HeardByWindow : IProgress<InstallProgress>
+    {
+        private readonly Channel<InstallProgress> _heard = Channel.CreateUnbounded<InstallProgress>();
+
+        public void Report(InstallProgress value) => _ = _heard.Writer.TryWrite(value);
+
+        public Task NextAsync() => _heard.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     private sealed class ServedWorker(Task<int> exit) : IWorkerProcess

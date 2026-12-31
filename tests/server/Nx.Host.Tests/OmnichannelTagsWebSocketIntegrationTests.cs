@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -89,8 +87,6 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-omni-tags-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         _organization = OrganizationId.NewVersion7();
         _owner = MemberId.NewVersion7();
@@ -109,7 +105,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
         InMemoryStorageObjectStore storage = new();
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -119,8 +115,8 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -177,9 +173,8 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 _identityStore,
                 notifiers.Catalogs,
                 _time,
-                NullLogger<QuickReplyService>.Instance));
+                NullLogger<QuickReplyService>.Instance))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -432,14 +427,5 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

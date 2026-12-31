@@ -266,7 +266,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         }).ConfigureAwait(true);
         await store.UpsertMessagesAsync(room,
         [
-            new StoredMessage(new ChatMessageItem { MessageId = Guid.NewGuid(), RoomId = room, RoomSeq = 1, SenderId = Guid.NewGuid(), SenderName = "An", Body = "hi", CreatedAtUtc = DateTimeOffset.UtcNow }, 1, 0),
+            new StoredMessage(new ChatMessageItem { MessageId = Guid.NewGuid(), RoomId = room, RoomSeq = 1, SenderId = Guid.NewGuid(), SenderName = "An", Body = "hi", CreatedAtUtc = DateTimeOffset.UtcNow }, 1),
         ]).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
         SqliteConnection.ClearAllPools();

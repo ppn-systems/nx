@@ -5,11 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Contracts.Common;
@@ -22,7 +19,6 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
-using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
@@ -72,9 +68,7 @@ public sealed class InboxFilterHostIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task TheFilteredList_AndItsCounts_HoldWhatTheCallerAskedForAndMaySee()
     {
-        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(3));
-        ushort port = FreeTcpPort();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -83,10 +77,10 @@ public sealed class InboxFilterHostIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
-        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        (Task host, Uri uri, CancellationTokenSource stop) = await TestHost.RunAsync(Options, TimeSpan.FromMinutes(3)).ConfigureAwait(true);
+        using CancellationTokenSource stopped = stop;
         try
         {
-            Uri uri = new($"ws://127.0.0.1:{port}/ws/");
             SocketSession admin = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             SocketSession agent = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             await using (admin.ConfigureAwait(true))
@@ -307,13 +301,6 @@ public sealed class InboxFilterHostIntegrationTests : IAsyncLifetime
 
             await Task.Delay(50, ct).ConfigureAwait(false);
         }
-    }
-
-    private static ushort FreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private async Task<Guid> ContactOfAsync(Guid conversationId)

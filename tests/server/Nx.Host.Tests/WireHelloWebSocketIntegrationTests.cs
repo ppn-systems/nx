@@ -5,7 +5,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -56,10 +55,8 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             WebSocketHost = "*",
             WebSocketPort = port,
@@ -68,12 +65,11 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
             MaxConnections = 128,
         };
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             _logger,
-            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))));
+            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -517,19 +513,10 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
         }
     }
 
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
-
     /// <summary>Relays one connection, passing on only the first messages the client sends.</summary>
     private sealed class HelloRelay : IDisposable
     {
-        private readonly HttpListener _listener = new();
+        private readonly HttpListener _listener;
         private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Uri _upstream;
@@ -546,10 +533,8 @@ public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper
             _holdFirst = holdFirst;
             _upstream = upstream;
             _passed = passed;
-            ushort port = AllocateFreeTcpPort();
+            _listener = TestHost.Listen(out ushort port);
             this.Uri = new Uri($"ws://127.0.0.1:{port}/ws/");
-            _listener.Prefixes.Add($"http://127.0.0.1:{port}/ws/");
-            _listener.Start();
             _ = this.ServeAsync();
         }
 

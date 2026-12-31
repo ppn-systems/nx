@@ -94,7 +94,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "b", "workspace.db")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
-            await store.UpsertMessagesAsync(roomId, [new StoredMessage(item, 0, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(roomId, [new StoredMessage(item, 0)]).ConfigureAwait(true);
             ChatMessageItem loaded = Assert.Single(await store.LoadMessagesAsync(roomId, 10).ConfigureAwait(true));
             Assert.Equal("Anh An", loaded.SenderName);
             Assert.Equal(item.SenderId, loaded.SenderId);

@@ -972,7 +972,7 @@ public sealed class CustomerAccessTests
         Assert.Equal("nháp", (await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].Text);
         Assert.Null((await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].QuoteReply);
 
-        StoredMessage message = new(kept.Row, 1, 0);
+        StoredMessage message = new(kept.Row, 1);
         await gate.UpsertMessagesAsync(s_customer, [message]).ConfigureAwait(true);
         _ = await gate.UpsertPushedMessageAsync(s_customer, message).ConfigureAwait(true);
         await gate.ApplyConversationSyncAsync(s_customer, [message], 1, false).ConfigureAwait(true);
@@ -982,7 +982,7 @@ public sealed class CustomerAccessTests
         await store.RemoveRoomAsync(s_customer).ConfigureAwait(true);
         await gate.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
-        await gate.ReplaceRoomsAsync([CachedCustomer()]).ConfigureAwait(true);
+        await gate.ReplaceRoomListAsync([CachedCustomer()]).ConfigureAwait(true);
         await gate.SaveKeptMessageAsync(kept).ConfigureAwait(true);
         await gate.SaveDraftAsync(s_customer, new RoomDraftState("nháp", quote, ComposerMode.PublicReply)).ConfigureAwait(true);
 

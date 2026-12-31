@@ -214,7 +214,7 @@ public sealed class ChannelReactionSessionServiceTests
                 CreatedAtUtc = new DateTimeOffset(2026, 12, 19, 1, 0, 0, TimeSpan.Zero),
                 Reactions = reactions ?? [],
             };
-            await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0, 0)]).ConfigureAwait(false);
+            await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0)]).ConfigureAwait(false);
             return new Fixture(Substitute.For<IChannelMessageSocketClient>(), rooms, store);
         }
 

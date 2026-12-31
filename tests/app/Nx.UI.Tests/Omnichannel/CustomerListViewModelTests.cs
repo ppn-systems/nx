@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -22,6 +21,7 @@ using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.PictureScene;
 
 namespace Nx.UI.Tests.Omnichannel;
 
@@ -380,9 +380,7 @@ public sealed partial class CustomerListViewModelTests
         this._time.Advance(TimeSpan.FromSeconds(2));
         await UntilAsync(() => this._care.TotalsRequests.Count == asked + 2).ConfigureAwait(true);
 
-        this._time.Advance(TimeSpan.FromSeconds(10));
-
-        await SettleAsync().ConfigureAwait(true);
+        this._time.AssertNoTimerFires(TimeSpan.FromSeconds(10));
         Assert.Equal(asked + 2, this._care.TotalsRequests.Count);
     });
 
@@ -455,8 +453,9 @@ public sealed partial class CustomerListViewModelTests
         this.Hear(Conversation(1));
         this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
         // Taking the row away reads the totals itself: that read is over before counting.
+        int held = this._care.TotalsRequests.Count;
         this._time.Advance(TimeSpan.FromSeconds(5));
-        await SettleAsync().ConfigureAwait(true);
+        await UntilAsync(() => this._care.TotalsRequests.Count == held + 1).ConfigureAwait(true);
         int asked = this._care.TotalsRequests.Count;
 
         this.Hear(Conversation(2));
@@ -472,8 +471,7 @@ public sealed partial class CustomerListViewModelTests
         Show(vm);
         int reads = this._care.Requests.Count;
 
-        this._time.Advance(TimeSpan.FromMinutes(29));
-        await SettleAsync().ConfigureAwait(true);
+        this._time.AssertNoTimerFires(TimeSpan.FromMinutes(29));
         Assert.Equal(reads, this._care.Requests.Count);
         Assert.False(vm.Customers.Rows[0].IsOverdue);
 
@@ -486,8 +484,7 @@ public sealed partial class CustomerListViewModelTests
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero).AddMilliseconds(-1), this._care.Requests[^1].Request.EndOfDayUtc);
 
         Leave(vm);
-        this._time.Advance(TimeSpan.FromDays(2));
-        await SettleAsync().ConfigureAwait(true);
+        this._time.AssertNoTimerFires(TimeSpan.FromDays(2));
 
         Assert.Equal(reads + 2, this._care.Requests.Count);
     });
@@ -711,7 +708,7 @@ public sealed partial class CustomerListViewModelTests
         Assert.True(vm.Customers.Rows[1].IsRecordOpen);
         Assert.False(vm.Customers.Rows[0].IsRecordOpen);
         Assert.True(vm.CustomerCare.IsVisible);
-        await SettleAsync().ConfigureAwait(true);
+        await System.Threading.Tasks.Task.Yield();
         _ = await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         vm.Customers.Record.CloseCommand.Execute(null);
@@ -821,7 +818,7 @@ public sealed partial class CustomerListViewModelTests
                 break;
         }
 
-        await SettleAsync().ConfigureAwait(true);
+        await System.Threading.Tasks.Task.Yield();
         Guid shown = vm.Room.ActiveRoomId;
 
         answer.SetResult((OpStatus.Ok, new ConversationRoomItem
@@ -832,7 +829,7 @@ public sealed partial class CustomerListViewModelTests
             Title = "Xa",
             LastActivityAtUtc = s_now,
         }));
-        await SettleAsync().ConfigureAwait(true);
+        await System.Threading.Tasks.Task.Yield();
 
         Assert.Equal(shown, vm.Room.ActiveRoomId);
         Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.RoomId == room);
@@ -875,9 +872,6 @@ public sealed partial class CustomerListViewModelTests
         this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
     }
 
-    // Lets a timer that fired run what it posts.
-    private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
-
     // The list, whatever the width would choose.
     private static void Show(WorkspaceViewModel vm)
     {
@@ -909,16 +903,6 @@ public sealed partial class CustomerListViewModelTests
             due is { } at ? TaskFor(contact, at, member: taskMember, kind: kind, note: note) : null,
             new CustomerListKey(contact, due is not null, due?.ToUnixTimeMilliseconds() ?? 0));
 
-    private static async System.Threading.Tasks.Task UntilAsync(Func<bool> done)
-    {
-        for (int i = 0; i < 500 && !done(); i++)
-        {
-            await System.Threading.Tasks.Task.Delay(10).ConfigureAwait(true);
-        }
-
-        Assert.True(done());
-    }
-
     // The request of the list itself, not the read of today's first customer beside it.
     private CustomerListRequest Listed => this._care.Requests.Last(static r => r.Request.Filter != CustomerListFilter.Today).Request;
 
@@ -942,47 +926,6 @@ public sealed partial class CustomerListViewModelTests
                 }),
             ],
             null);
-
-    // FakeTimeProvider that can tell how many timers live, and can let time pass while none fires.
-    private sealed class CountingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
-    {
-        private int _live;
-
-        public int Live => _live;
-
-        public TimeSpan Slept { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.Slept;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            _ = Interlocked.Increment(ref _live);
-            return new Counted(this, base.CreateTimer(callback, state, dueTime, period));
-        }
-
-        private sealed class Counted(CountingTimeProvider owner, ITimer timer) : ITimer
-        {
-            private int _disposed;
-
-            public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
-
-            public void Dispose()
-            {
-                if (Interlocked.Exchange(ref _disposed, 1) == 0)
-                {
-                    _ = Interlocked.Decrement(ref owner._live);
-                }
-
-                timer.Dispose();
-            }
-
-            public ValueTask DisposeAsync()
-            {
-                this.Dispose();
-                return ValueTask.CompletedTask;
-            }
-        }
-    }
 
     // The first customer gets a task for later today.
     private void WithTask(FollowUpKind kind = FollowUpKind.Call, string note = "", Guid member = default)

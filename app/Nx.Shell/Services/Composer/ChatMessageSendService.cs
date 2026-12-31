@@ -195,8 +195,9 @@ internal sealed class ChatMessageSendService(
                 sent = sent with { QuoteReply = StoredQuote.Neutral(sent.QuoteReply, state.QuoteAuthorFallback) };
             }
 
-            // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched.
-            await store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+            // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched. The reply names no end, so a
+            // disappearing message gets its end from that sync.
+            await store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0)], ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

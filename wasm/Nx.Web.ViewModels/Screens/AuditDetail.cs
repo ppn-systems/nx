@@ -29,7 +29,7 @@ public static class AuditDetail
         "filesIdCardBack", "filesDegree", "filesCv", "filesDecision", "filesHealthCertificate", "filesOther",
         "reminder", "hiddenUntil", "conversationId", "messageId", "pollAct", "pollLimit",
         "sort", "placeKind", "mediaKind", "senderId", "roomId", "fromUnixMs", "toUnixMs", "minSizeBytes", "fromDirect", "objectId",
-        "objectIds", "refusedCount", "fileLimit",
+        "objectIds", "refusedCount", "fileLimit", "sizeBytes",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 

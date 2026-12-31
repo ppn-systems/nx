@@ -168,6 +168,13 @@ internal static class DeadMemberAllowList
         ["Nx.UI.ViewModels.Workspace.RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["Nx.Web.ViewModels.Configuration.ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["Nx.Web.ViewModels.Screens.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
+        ["Nx.Socket.Storage.LibraryDeletionItemSnapshot.ObjectId"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionItemSnapshot.Status"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionSnapshot.CopiesDeleted"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionSnapshot.FreedBytes"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionSnapshot.Items"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionSnapshot.KeptElsewhere"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
+        ["Nx.Socket.Storage.LibraryDeletionSnapshot.Status"] = "The portal page of the file library (prompt 802) reads it through the socket client; 802 removes this entry.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

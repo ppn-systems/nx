@@ -250,14 +250,6 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 
         _time.Advance(ZaloRestartState.FirstDelay);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        async Task SecondListener()
-        {
-            while (Count() < 2)
-            {
-                await Task.Yield();
-            }
-        }
-
         int Count()
         {
             lock (listeners)
@@ -266,7 +258,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             }
         }
 
-        await SecondListener().WaitAsync(s_wait).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Count() >= 2).ConfigureAwait(true);
+
     }
 
     [Fact]
@@ -529,31 +522,9 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 
-    private async Task WaitUntilSendableAsync()
-    {
-        async Task Loop()
-        {
-            while (!_registry.CanSend(_account))
-            {
-                await Task.Yield();
-            }
-        }
+    private Task WaitUntilSendableAsync() => TestData.WaitForAsync(() => _registry.CanSend(_account));
 
-        await Loop().WaitAsync(s_wait).ConfigureAwait(true);
-    }
-
-    private async Task WaitUntilUnmanagedAsync()
-    {
-        async Task Loop()
-        {
-            while (_registry.IsManaged(_account))
-            {
-                await Task.Yield();
-            }
-        }
-
-        await Loop().WaitAsync(s_wait).ConfigureAwait(true);
-    }
+    private Task WaitUntilUnmanagedAsync() => TestData.WaitForAsync(() => !_registry.IsManaged(_account));
 
     private static OutboundJobRecord NewJob(OrganizationId organization, Guid account)
         => new()

@@ -154,6 +154,7 @@ Nx.Contracts.Omnichannel.Tags.C2S.BulkTagConversations.ConversationIds | array |
 Nx.Contracts.Omnichannel.Tags.C2S.BulkTagConversations.RemoveTagIds | array | const=10
 Nx.Contracts.Omnichannel.Tags.C2S.SetConversationTags.TagIds | array | const=50
 Nx.Contracts.Omnichannel.Tags.C2S.UpsertTag.Name | chars | const=104
+Nx.Contracts.Storage.C2S.DeleteLibraryFiles.ObjectIds | array | const=20
 Nx.Contracts.Storage.C2S.RequestLibraryLinks.ObjectIds | array | const=12
 Nx.Contracts.Storage.C2S.RequestObjectUpload.ContentType | chars | const=128
 Nx.Contracts.Storage.C2S.RequestObjectUpload.OriginalFileName | chars | const=264
