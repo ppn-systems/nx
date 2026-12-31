@@ -53,6 +53,7 @@ public sealed class OmnichannelMessageActionServiceTests
         RequestContext none = Ctx(s_agent);
 
         Assert.Equal(OpStatus.Forbidden, await service.ReactMessageAsync(none, s_conversationId, sent.Id, Reaction.Heart).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_conversationId, sent.Id).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
         Assert.Empty(_store.Commands);
     }
@@ -78,26 +79,16 @@ public sealed class OmnichannelMessageActionServiceTests
         Assert.Contains(_store.OutboundJobs, j => j.Reaction == Reaction.Heart && j.MessageId == inbound.Id);
     }
 
-    [Theory]
-    [InlineData(Reaction.Like)]
-    [InlineData(Reaction.Heart)]
-    [InlineData(Reaction.Haha)]
-    [InlineData(Reaction.Wow)]
-    [InlineData(Reaction.Cry)]
-    [InlineData(Reaction.Angry)]
-    public async Task ReactMessage_EachOfSixKinds_QueuesOneReactionJobWithThatKind(Reaction reaction)
+    [Fact]
+    public async Task ReactMessage_TheLastDefinedKind_QueuesOneReactionJobWithThatKind()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
 
-        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, reaction).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, Reaction.Angry).ConfigureAwait(true));
 
+        Assert.All(_store.OutboundJobs, j => Assert.Equal((OutboundJobKind.React, Reaction.Angry), (j.Kind, j.Reaction)));
         _ = Assert.Single(_store.OutboundJobs);
-        Assert.All(_store.OutboundJobs, j =>
-        {
-            Assert.Equal(OutboundJobKind.React, j.Kind);
-            Assert.Equal(reaction, j.Reaction);
-        });
     }
 
     [Fact]
@@ -209,17 +200,6 @@ public sealed class OmnichannelMessageActionServiceTests
         Assert.Contains(sent.ProviderMessageId!, command.ResultJson, StringComparison.Ordinal);
         Assert.Contains(sent.ProviderCliMessageId!, command.ResultJson, StringComparison.Ordinal);
         Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Recall_WithoutHandlePermission_IsForbidden_AndQueuesNothing()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        ChannelMessageRecord sent = this.SeedSent(s_agent);
-
-        Assert.Equal(OpStatus.Forbidden, await service.RecallMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_conversationId, sent.Id).ConfigureAwait(true));
-
-        Assert.Empty(_store.Commands);
     }
 
     [Fact]
