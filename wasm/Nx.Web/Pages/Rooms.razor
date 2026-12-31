@@ -182,7 +182,9 @@ else
                                 }
                                 @if (!_screen.IsCaller(member.MemberId))
                                 {
-                                    <button type="button" class="btn btn--secondary btn--sm act-remove" @onclick="() => Ask(RoomActionKind.RemoveMember, member)">@L["Rooms_Do_RemoveMember"]</button>
+                                    <ActionMenu Id="@("room-member-menu-" + member.MemberId.ToString("N"))" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, member.DisplayName)">
+                                        <button type="button" class="menu__item menu__item--danger act-remove" @onclick="() => Ask(RoomActionKind.RemoveMember, member)">@L["Rooms_Do_RemoveMember"]</button>
+                                    </ActionMenu>
                                 }
                             }
                         </td>

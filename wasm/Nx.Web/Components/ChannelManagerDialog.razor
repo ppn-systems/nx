@@ -18,7 +18,7 @@
                 </div>
                 @if (Picker.ErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[Picker.ErrorKey]</p>
+                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[Picker.ErrorKey].Value)</p>
                 }
                 @{
                     IReadOnlyList<OrganizationMemberSnapshot> rows = Picker.Chosen is { } chosen

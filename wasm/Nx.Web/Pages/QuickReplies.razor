@@ -1,6 +1,7 @@
 @page "/quick-replies"
 @inherits ReconnectingPage
 @inject ToastService Toasts
+@inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Socket.Omnichannel
@@ -15,7 +16,7 @@
     }
 </div>
 
-<p class="muted">@L["QuickReplies_Intro"] @string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Count"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</p>
+<p class="muted">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Intro"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</p>
 
 <div class="toolbar">
     <div class="field field--search">
@@ -27,13 +28,13 @@
 <div class="table-wrap">
     <table class="grid" id="quick-replies-table">
         <thead>
-            <tr><th>@L["QuickReplies_Shortcut"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Body"]</th><th class="cell-num">@L["QuickReplies_Order"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
+            <tr><th>@L["QuickReplies_Body"]</th><th>@L["QuickReplies_Name"]</th><th>@L["QuickReplies_Shortcut"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
             @foreach (QuickReplySnapshot reply in _screen.Visible)
             {
                 <tr @key="reply.Id">
-                    <td class="cell-mono quick-shortcut">/@reply.Shortcut</td>
+                    <td class="quick-text" data-label="@L["QuickReplies_Body"]"><div class="message-preview">@ListText(reply.Body)</div></td>
                     <td class="cell-name">
                         @reply.Title
                         @if (reply.AttachmentObjectIds.Count > 0)
@@ -41,13 +42,14 @@
                             <span class="badge badge--neutral quick-files">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files"].Value, reply.AttachmentObjectIds.Count)</span>
                         }
                     </td>
-                    <td data-label="@L["QuickReplies_Body"]"><div class="message-preview">@reply.Body</div></td>
-                    <td class="cell-num" data-label="@L["QuickReplies_Order"]">@reply.SortOrder</td>
+                    <td class="cell-mono quick-shortcut" data-label="@L["QuickReplies_Shortcut"]">/@reply.Shortcut</td>
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(reply)">@L["Common_Edit"]</button>
-                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(reply)">@L["Common_Delete"]</button>
+                            <ActionMenu Id="@("quick-menu-" + reply.Id.ToString("N"))" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, reply.Title)">
+                                <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(reply)">@L["Common_Delete"]</button>
+                            </ActionMenu>
                         }
                     </td>
                 </tr>
@@ -80,9 +82,19 @@
                     </div>
                 }
                 <div class="field">
-                    <label class="field__label" for="quick-shortcut">@L["QuickReplies_Shortcut"]</label>
-                    <input id="quick-shortcut" type="text" maxlength="@(QuickRepliesScreen.MaxShortcutLength + 1)" aria-describedby="quick-shortcut-help" @bind="draft.Shortcut" @bind:event="oninput" />
-                    <p id="quick-shortcut-help" class="field__help">@L["QuickReplies_Shortcut_Help"]</p>
+                    <label class="field__label" for="quick-body">@L["QuickReplies_Body"]</label>
+                    <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" aria-describedby="quick-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
+                    <div class="cluster" role="group" aria-label="@L["QuickReplies_Insert_Label"]">
+                        @foreach (QuickReplyPlaceholder placeholder in QuickRepliesScreen.PlaceholderTexts)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-insert" @onclick="() => InsertAsync(placeholder.Token)">@L[placeholder.LabelKey]</button>
+                        }
+                    </div>
+                    <p id="quick-body-help" class="field__help">@L["QuickReplies_Placeholders_Filled"]</p>
+                </div>
+                <div class="field">
+                    <span class="field__label">@L["QuickReplies_Preview"]</span>
+                    <div id="quick-preview" class="message-preview message-preview--box">@PreviewText(draft.Body)</div>
                 </div>
                 <div class="field">
                     <label class="field__label" for="quick-name">@L["QuickReplies_Name"]</label>
@@ -90,35 +102,25 @@
                     <p id="quick-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Name_Help"].Value, QuickRepliesScreen.MaxTitleLength)</p>
                 </div>
                 <div class="field">
-                    <label class="field__label" for="quick-body">@L["QuickReplies_Body"]</label>
-                    <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" aria-describedby="quick-body-help" @bind="draft.Body" @bind:event="oninput"></textarea>
-                    <div id="quick-body-help" class="field__help">
-                        <p>@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Body_Help"].Value, QuickRepliesScreen.MaxBodyLength) @L["QuickReplies_Placeholders_Help"]</p>
-                        <ul>
-                            @foreach ((string token, string textKey) in QuickRepliesScreen.PlaceholderTexts)
-                            {
-                                <li><code>@token</code>: @L[textKey]</li>
-                            }
-                        </ul>
-                        <p>@L["QuickReplies_Placeholders_Filled"]</p>
-                    </div>
-                </div>
-                <div class="field">
-                    <span class="field__label">@L["QuickReplies_Preview"]</span>
-                    <div id="quick-preview" class="message-preview message-preview--box">@draft.Body</div>
+                    <label class="field__label" for="quick-shortcut">@L["QuickReplies_Shortcut"]</label>
+                    <input id="quick-shortcut" type="text" maxlength="@(QuickRepliesScreen.MaxShortcutLength + 1)" aria-describedby="quick-shortcut-help" @bind="draft.Shortcut" @bind:event="oninput" />
+                    <p id="quick-shortcut-help" class="field__help">@L["QuickReplies_Shortcut_Help"]</p>
                 </div>
                 @if (draft.AttachmentCount > 0)
                 {
                     <p id="quick-files" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Files_Kept"].Value, draft.AttachmentCount)</p>
                 }
-                <div class="field">
-                    <label class="field__label" for="quick-order">@L["QuickReplies_Order"]</label>
-                    <input id="quick-order" type="number" aria-describedby="quick-order-help" @bind="draft.SortOrder" />
-                    <p id="quick-order-help" class="field__help">@L["QuickReplies_Order_Help"]</p>
-                </div>
+                <details id="quick-more" class="more">
+                    <summary>@L["Common_More"]</summary>
+                    <div class="field">
+                        <label class="field__label" for="quick-order">@L["QuickReplies_Order"]</label>
+                        <input id="quick-order" type="number" aria-describedby="quick-order-help" @bind="draft.SortOrder" />
+                        <p id="quick-order-help" class="field__help">@L["QuickReplies_Order_Help"]</p>
+                    </div>
+                </details>
                 @if (_screen.EditorErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                    <p class="error" role="alert">@string.Format(CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
                 }
             </div>
             <div class="dialog__footer">
@@ -138,8 +140,38 @@
 
 @code {
     private QuickRepliesScreen _screen = default!;
+    private int? _cursor;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    // The list shows what stands for a name in brackets, the preview an invented one; neither shows the raw mark.
+    private string ListText(string body) => QuickRepliesScreen.Fill(body, p => "[" + L[p.LabelKey].Value + "]");
+
+    private string PreviewText(string body) => QuickRepliesScreen.Fill(body, p => L[p.ExampleKey].Value);
+
+    // The browser alone knows where the cursor stands, and it keeps it when a button is pressed.
+    private async Task InsertAsync(string token)
+    {
+        await using IJSObjectReference box = await Js.InvokeAsync<IJSObjectReference>("document.getElementById", "quick-body");
+        int start = await box.GetValueAsync<int>("selectionStart");
+        int end = await box.GetValueAsync<int>("selectionEnd");
+        if (_screen.Insert(token, start, end) is { } cursor)
+        {
+            _cursor = cursor;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_cursor is { } cursor && _screen.Draft is not null)
+        {
+            _cursor = null;
+            await using IJSObjectReference box = await Js.InvokeAsync<IJSObjectReference>("document.getElementById", "quick-body");
+            await box.InvokeVoidAsync("focus");
+            await box.InvokeVoidAsync("setSelectionRange", cursor, cursor);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

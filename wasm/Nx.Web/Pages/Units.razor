@@ -42,7 +42,9 @@
                         @if (_screen.CanManage)
                         {
                             <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenEdit(unit)">@L["Units_Rename"]</button>
-                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(unit)">@L["Common_Delete"]</button>
+                            <ActionMenu Id="@("unit-menu-" + unit.UnitId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, unit.Name)">
+                                <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(unit)">@L["Common_Delete"]</button>
+                            </ActionMenu>
                         }
                     </td>
                 </tr>
@@ -73,7 +75,7 @@
                 </div>
                 @if (_screen.EditorErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
                 }
             </div>
             <div class="dialog__footer">
