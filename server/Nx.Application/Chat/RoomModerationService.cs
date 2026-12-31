@@ -247,7 +247,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return status;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -298,7 +298,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -342,7 +342,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -445,12 +445,12 @@ public sealed class RoomModerationService : IRoomModerationService
     private Task<RoomAccessCheck> ResolveActorAsync(RequestContext context, RoomId roomId, CancellationToken ct)
         => CallerRoomAccessGuard.RequireRoomActorAsync(_roomAccessStore, context, roomId, ct);
 
-    private async Task NotifyRoomMembersMetadataUpdatedAsync(
-        OrganizationId organizationId,
-        RoomId roomId,
-        CancellationToken ct)
+    private async Task NotifyRoomMembersMetadataUpdatedAsync(OrganizationId organizationId, RoomId roomId)
     {
-        IReadOnlyList<RoomMemberRecord> members = await _roomStore.ListRoomMembersAsync(organizationId, roomId, ct).ConfigureAwait(false);
+        // The change has committed: a cancelled request must not stop before every member has heard.
+        IReadOnlyList<RoomMemberRecord> members = await _roomStore
+            .ListRoomMembersAsync(organizationId, roomId, CancellationToken.None)
+            .ConfigureAwait(false);
         for (int i = 0; i < members.Count; i++)
         {
             await _chatNotifier.PublishRoomListChangedAsync(
@@ -458,7 +458,7 @@ public sealed class RoomModerationService : IRoomModerationService
                 members[i].MemberId,
                 roomId,
                 RoomListChangeKind.MetadataUpdated,
-                ct: ct).ConfigureAwait(false);
+                ct: CancellationToken.None).ConfigureAwait(false);
         }
     }
 }
