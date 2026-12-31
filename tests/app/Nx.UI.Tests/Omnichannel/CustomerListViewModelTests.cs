@@ -430,6 +430,20 @@ public sealed partial class CustomerListViewModelTests
     });
 
     [Fact]
+    public Task APlainMessageAfterAFailedRead_AsksAgain() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        this._care.Totals = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
+        this.Hear(Conversation(1));
+        int asked = this._care.TotalsRequests.Count;
+
+        this.Hear(Conversation(2));
+
+        Assert.Equal(asked + 1, this._care.TotalsRequests.Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
     public Task AConversationHandedBack_AsksTheTotalsAgain() => this.RunAsync(async vm =>
     {
         Show(vm);

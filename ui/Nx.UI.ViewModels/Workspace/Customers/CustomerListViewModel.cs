@@ -1851,6 +1851,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             : SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
         CustomerTotals every = await everyRead.ConfigureAwait(true);
         CustomerTotals totals = await scopeRead.ConfigureAwait(true);
+        // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
+        if (generation == _totalsGeneration && (totals.Status != OpStatus.Ok || every.Status != OpStatus.Ok))
+        {
+            _heard.Clear();
+        }
+
         if (generation == _totalsGeneration && mine == _mine && scope == _scope && totals.Status == OpStatus.Ok
             && every.Status == OpStatus.Ok)
         {
