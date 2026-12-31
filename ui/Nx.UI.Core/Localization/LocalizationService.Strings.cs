@@ -2542,6 +2542,19 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>InboxFilterClear</c>.</summary>
     public string InboxFilterClear => this.Get(nameof(this.InboxFilterClear));
 
+    /// <summary>Localized <c>FilterSheetTitle</c>.</summary>
+    public string FilterSheetTitle => this.Get(nameof(this.FilterSheetTitle));
+
+    /// <summary>Localized <c>FilterSheetDone</c>.</summary>
+    public string FilterSheetDone => this.Get(nameof(this.FilterSheetDone));
+
+    /// <summary>Localized <c>ContactsFriendsNoneText</c>.</summary>
+    public string ContactsFriendsNoneText => this.Get(nameof(this.ContactsFriendsNoneText));
+
+    /// <summary>Localized <c>ContactsGroupsNoneText</c>.</summary>
+    public string ContactsGroupsNoneText => this.Get(nameof(this.ContactsGroupsNoneText));
+
+
     /// <summary>Localized <c>InboxPhoneTitle</c>.</summary>
     public string InboxPhoneTitle => this.Get(nameof(this.InboxPhoneTitle));
 

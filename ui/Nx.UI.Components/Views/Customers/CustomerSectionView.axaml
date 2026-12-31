@@ -185,52 +185,7 @@
                             </StackPanel>
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                                    <Border x:Name="CustomerFilterPanel" Width="292" Margin="4" Padding="6"
-                                            Classes.touch="{Binding Navigation.IsCompactLayout}"
-                                            Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
-                                            CornerRadius="{DynamicResource Nx.Radius}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
-                                        <StackPanel Spacing="4">
-                                            <ScrollViewer MaxHeight="300">
-                                                <ItemsControl x:Name="CustomerSteps" ItemsSource="{Binding Customers.Steps}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="customers:CustomerStepOptionViewModel">
-                                                            <StackPanel>
-                                                            <TextBlock Classes="group" Text="{Binding GroupText}" Margin="10,6,10,2" FontSize="11.5"
-                                                                       TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}"
-                                                                       IsVisible="{Binding GroupText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                                            <Button Classes="quiet" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch"
-                                                                    Background="Transparent"
-                                                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseStepCommand}"
-                                                                    CommandParameter="{Binding}">
-                                                                <AutomationProperties.Name>
-                                                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
-                                                                        <Binding Path="Text" />
-                                                                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
-                                                                            <Binding Path="IsSelected" />
-                                                                            <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
-                                                                        </MultiBinding>
-                                                                    </MultiBinding>
-                                                                </AutomationProperties.Name>
-                                                                <Grid ColumnDefinitions="10,*,14" ColumnSpacing="8">
-                                                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                                                                             Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                                                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
-                                                                    <PathIcon Grid.Column="2" Data="{DynamicResource Nx.Icon.Check}" Width="12" Height="12"
-                                                                              IsVisible="{Binding IsSelected}" Foreground="{DynamicResource Nx.Accent}" />
-                                                                </Grid>
-                                                            </Button>
-                                                            </StackPanel>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                            <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                            <CheckBox x:Name="CustomerMineCheck" Margin="8,0" Content="{Binding Customers.MineText}"
-                                                      AutomationProperties.Name="{Binding Customers.MineText}"
-                                                      Foreground="{DynamicResource Nx.TextPrimary}"
-                                                      IsChecked="{Binding Customers.IsMineOnly, Mode=TwoWay}" />
-                                        </StackPanel>
-                                    </Border>
+                                    <customerViews:CustomerStepFilterView />
                                 </Flyout>
                             </Button.Flyout>
                         </Button>

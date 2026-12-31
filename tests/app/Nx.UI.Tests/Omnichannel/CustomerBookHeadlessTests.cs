@@ -21,6 +21,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Shell.Platform;
+using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -498,7 +499,7 @@ public sealed class CustomerBookHeadlessTests
         {
             Button filter = Find<Button>(view, "BookFilterButton");
             Press(window, filter);
-            root = (Control)((Flyout)filter.Flyout!).Content!;
+            root = PhoneSheet.Show(vm);
         }
         else if (page == "add")
         {
@@ -545,12 +546,15 @@ public sealed class CustomerBookHeadlessTests
 
                     Button filter = Find<Button>(view, "BookFilterButton");
                     Press(window, filter);
-                    ViewPictures.Save(window, $"book-{device}-filter");
-                    ScrollViewer scroll = Find<ScrollViewer>((Control)((Flyout)filter.Flyout!).Content!, "BookFilterScroll");
+                    FilterSheetView? sheet = compact ? PhoneSheet.Show(vm, width, 720) : null;
+                    Window shown = sheet is null ? window : (Window)TopLevel.GetTopLevel(sheet)!;
+                    ViewPictures.Save(shown, $"book-{device}-filter");
+                    ScrollViewer scroll = Find<ScrollViewer>(sheet ?? (Control)((Flyout)filter.Flyout!).Content!, "BookFilterScroll");
                     scroll.Offset = new Vector(0, scroll.Extent.Height);
                     Dispatcher.UIThread.RunJobs();
-                    ViewPictures.Save(window, $"book-{device}-filter-end");
-                    ((Flyout)filter.Flyout!).Hide();
+                    ViewPictures.Save(shown, $"book-{device}-filter-end");
+                    filter.Flyout?.Hide();
+                    vm.FilterSheet.CloseCommand.Execute(null);
                     Dispatcher.UIThread.RunJobs();
 
                     Press(window, Find<Button>(view, "BookAddButton"));

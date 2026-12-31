@@ -548,6 +548,27 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
+    // What the filter sheet of a phone takes away: the step, and a choice about "mine".
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        if (!this.HasExtraFilter)
+        {
+            return;
+        }
+
+        _stageId = Guid.Empty;
+        _mineChosen = null;
+        if (_mine != this.MineByDefault)
+        {
+            this.ChangeMine();
+        }
+        else
+        {
+            this.StartOver();
+        }
+    }
+
     [RelayCommand]
     private void ChooseStep(CustomerStepOptionViewModel? step)
     {

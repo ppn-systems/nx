@@ -14,7 +14,7 @@ using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Mute Conversation duration modal of the room it was opened for, and the unmute shortcut of the active room.</summary>
+/// <summary>Mute Conversation duration modal of the room it was opened for, and the unmute shortcut of the active room or of a row.</summary>
 public sealed partial class MuteConversationModalViewModel : RoomDialogViewModel
 {
     private readonly IWorkspaceSession _session;
@@ -50,9 +50,14 @@ public sealed partial class MuteConversationModalViewModel : RoomDialogViewModel
     public partial int SelectedOptionIndex { get; set; }
 
     [RelayCommand]
-    private async Task OpenOrUnmuteAsync()
+    private Task OpenOrUnmuteAsync() => this.OpenOrUnmuteRoomOfAsync(this.Room.ActiveRoom);
+
+    // From a row of the list: the room of the row, which need not be the open one.
+    [RelayCommand]
+    private Task OpenOrUnmuteRowAsync(Guid roomId) => this.OpenOrUnmuteRoomOfAsync(this.FindRoom(roomId));
+
+    private async Task OpenOrUnmuteRoomOfAsync(ConversationRoomItem? room)
     {
-        ConversationRoomItem? room = this.Room.ActiveRoom;
         if (room is null)
         {
             return;
@@ -66,7 +71,14 @@ public sealed partial class MuteConversationModalViewModel : RoomDialogViewModel
 
             if (status != OpStatus.Ok)
             {
-                this.SaveFailed = this.IsOnScreen(room.RoomId);
+                // A row of another room has nowhere to say it: the dialog of that room opens and says it.
+                if (!this.IsOnScreen(room.RoomId))
+                {
+                    this.SelectedOptionIndex = 0;
+                    this.Show(room.RoomId);
+                }
+
+                this.SaveFailed = true;
             }
             else if (this.FindRoom(room.RoomId) is { } unmuted)
             {

@@ -7,10 +7,46 @@
              x:Class="Nx.UI.Components.Views.Contacts.FriendsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
-    <Grid
-          RowDefinitions="Auto,Auto,*"
-          Margin="20,16,20,0">
+    <UserControl.Styles>
+        <Style Selector="Grid#FriendsRoot">
+            <Setter Property="Margin" Value="20,16,20,0" />
+        </Style>
+        <Style Selector="TextBlock.letter">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+        </Style>
+        <Style Selector="Button.friendMore">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+        </Style>
+        <!-- A phone: the screen's own margin, small letters, rows of 64 and nothing to touch under 44. -->
+        <Style Selector="Grid#FriendsRoot.touch">
+            <Setter Property="Margin" Value="16,4,16,0" />
+        </Style>
+        <Style Selector="Grid.touch TextBlock.letter">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Grid.touch Border.friendRow">
+            <Setter Property="MinHeight" Value="64" />
+        </Style>
+        <Style Selector="Grid.touch Button.friendMore">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector="Border.touch Button">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Grid x:Name="FriendsRoot"
+          Classes.touch="{Binding Navigation.IsCompactLayout}"
+          RowDefinitions="Auto,Auto,*">
+        <!-- A phone says the tab's name in its tab bar, so not again here. -->
         <TextBlock Grid.Row="0"
+                   IsVisible="{Binding !Navigation.IsCompactLayout}"
                    Text="{Binding Contacts.Friends.FriendsHeaderText}"
                    FontSize="13.5"
                    FontWeight="SemiBold"
@@ -114,8 +150,17 @@
 
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
             <Grid Grid.Column="0">
+                <TextBlock Text="{Binding L.ContactsFriendsNoneText}"
+                           IsVisible="{Binding Contacts.Friends.HasNoFriends}"
+                           FontSize="13"
+                           Margin="0,24"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Top"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
                 <TextBlock Text="{Binding L.ContactsFriendsEmptyText}"
-                           IsVisible="{Binding Contacts.Friends.HasNoFilteredFriends}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding Contacts.Friends.IsNothingFound}"
                            FontSize="13"
                            Margin="0,24"
                            VerticalAlignment="Top"
@@ -159,16 +204,13 @@
                     <ListBox.DataTemplates>
                         <DataTemplate x:DataType="contacts:ContactAlphaHeaderRowViewModel">
                             <Border AutomationProperties.Name="{Binding Letter}" Margin="0,4,0,0">
-                                <TextBlock Text="{Binding Letter}"
+                                <TextBlock Classes="letter" Text="{Binding Letter}"
                                            AutomationProperties.AccessibilityView="Raw"
-                                           FontSize="13.5"
-                                           FontWeight="Bold"
-                                           Margin="9,4,0,4"
-                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                           Margin="9,4,0,4" />
                             </Border>
                         </DataTemplate>
                         <DataTemplate x:DataType="contacts:FriendContactItemViewModel">
-    <Border AutomationProperties.Name="{Binding DisplayName}" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,8" Background="Transparent">
+    <Border Classes="friendRow" AutomationProperties.Name="{Binding DisplayName}" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,8" Background="Transparent">
         <Grid ColumnDefinitions="*,Auto">
             <Button Grid.Column="0"
                     Command="{Binding OpenChatCommand}"
@@ -204,8 +246,9 @@
             </Button>
 
             <Button Grid.Column="1"
-                    Width="30"
-                    Height="30"
+                    Classes="friendMore"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
                     Padding="0"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Background="Transparent"
@@ -223,6 +266,7 @@
                             FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                         <Border Width="180"
                                 Margin="4"
+                                Classes.touch="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
                                 BorderThickness="1"
@@ -251,22 +295,27 @@
                 </ListBox>
             </Grid>
 
-            <!-- Mobile Right-Edge Alphabet Quick-Jump Index -->
-            <Border Grid.Column="1"
-                    IsVisible="{Binding Navigation.IsCompactLayout}"
-                    VerticalAlignment="Center"
-                    Margin="2,0,2,0"
-                    Padding="2,4"
-                    CornerRadius="{DynamicResource Nx.RadiusMedium}">
-                <ItemsControl ItemsSource="{Binding Contacts.Friends.AlphabetIndexLetters}">
+            <!-- A phone, for a long list: the letters at the right edge. The whole strip is what is touched, and a finger
+                 that slides over it goes from letter to letter; the buttons are there for a key and a screen reader. -->
+            <Border x:Name="AlphabetStrip" Grid.Column="1" Width="44" Margin="0,0,-16,0" Background="Transparent">
+                <Border.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsCompactLayout" />
+                        <Binding Path="Contacts.Friends.ShowsAlphabetIndex" />
+                    </MultiBinding>
+                </Border.IsVisible>
+                <ItemsControl x:Name="AlphabetLetters" VerticalAlignment="Center" IsHitTestVisible="False"
+                              ItemsSource="{Binding Contacts.Friends.AlphabetIndexLetters}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                             <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Contacts.Friends.JumpToAlphaLetterCommand}"
                                     CommandParameter="{Binding}"
-                                    Padding="4,1"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="0,1"
                                     Background="Transparent"
-                                    Foreground="{DynamicResource Nx.TextMuted}">
-                                <TextBlock Text="{Binding}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                    Foreground="{DynamicResource Nx.TextSecondary}">
+                                <TextBlock Text="{Binding}" FontSize="12" FontWeight="SemiBold" />
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
