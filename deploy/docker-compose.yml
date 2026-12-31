@@ -11,24 +11,59 @@ x-satellite: &satellite
   mem_limit: 256m
 
 services:
+  # PostgreSQL 18, pinned by its major only. postgres/upgrade.sh guards the start: it refuses to start beside data that is
+  # still in the volume of 17 (docs/deploy/postgres-18.md). docker-compose.postgres17.yml runs the stack on 17.
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
+    entrypoint: ["bash", "/nx/upgrade.sh"]
+    command: ["start"]
+    stop_grace_period: 2m
     environment:
       POSTGRES_USER: nx
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD?}
       POSTGRES_DB: nx
     volumes:
-      - nx_postgres_data:/var/lib/postgresql/data
+      - nx_postgres_18:/var/lib/postgresql
+      # The volume of 17. Read-write because the guard leaves a tombstone in an empty one, so that 17 cannot initialise
+      # a second, empty database there; it changes nothing in a volume that holds data.
+      - nx_postgres_data:/nx-postgres-17
+      - &upgrade_script
+        type: bind
+        source: ./postgres/upgrade.sh
+        target: /nx/upgrade.sh
+        read_only: true
+        # A missing script fails the start instead of becoming a directory.
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nx -d nx"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  # The copy and the switch from 17 to 18, run by remote-deploy.sh or by hand. Never part of a normal `up`; the name ends
+  # in -init, which keeps it out of the health gate.
+  postgres-upgrade-init:
+    profiles: ["postgres-upgrade"]
+    image: postgres:18-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: nx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD?}
+      POSTGRES_DB: nx
+      # Read by remote-deploy.sh from .env: the limit of one copy, in seconds.
+      NX_POSTGRES_COPY_TIMEOUT: ${NX_POSTGRES_COPY_TIMEOUT:-}
+    volumes:
+      - nx_postgres_18:/var/lib/postgresql
+      - nx_postgres_data:/nx-postgres-17
+      - *upgrade_script
+    entrypoint: ["bash", "/nx/upgrade.sh"]
+    command: ["copy", "${NX_POSTGRES_COPY:-final}"]
+
   # One-shot (owner): creates/updates the non-superuser runtime login role nx_runtime, then exits.
   postgres-roles-init:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     restart: "no"
     depends_on:
       postgres:
@@ -346,7 +381,9 @@ networks:
         - subnet: 172.30.77.0/24
 
 volumes:
+  # The data of PostgreSQL 17, kept after the move to 18 until somebody removes it.
   nx_postgres_data:
+  nx_postgres_18:
   nx_host_identity:
   nx_seaweedfs_data:
   nx_db_backup_spool:

@@ -29,7 +29,7 @@ Commands and the no-Docker filter are in `AGENTS.md`. xUnit with `Xunit.Assert` 
 
 There is no test project for `Nx.Domain` or `Nx.Infrastructure` on their own, and none for the platform heads. Building `Nx.Architecture.Tests` compiles nearly every production project, which makes it a cheap whole-tree compile check.
 
-Without Docker, an existing PostgreSQL 17 can stand in for most database tests: set `NX_TEST_POSTGRES_ADMIN_CONNECTION` to a superuser connection string. It does not cover the tests that own a container.
+Without Docker, an existing PostgreSQL 18 can stand in for most database tests: set `NX_TEST_POSTGRES_ADMIN_CONNECTION` to a superuser connection string. It does not cover the tests that own a container.
 
 ## What a test must prove
 

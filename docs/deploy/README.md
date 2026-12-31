@@ -81,6 +81,8 @@ SaaS dùng Cloudflare R2 (không cần gì thêm, trừ khi cổng quản trị 
 2. Bật `postgres` (không tạo lại nếu đang chạy), chạy `postgres-roles-init` rồi `migrate-init` của bản mới đến khi xong. `host` và các satellite cũ vẫn phục vụ.
 3. Chỉ khi bước 2 thành công mới `up -d` để thay container.
 
+Server còn dữ liệu trên PostgreSQL 17 được chuyển sang 18 giữa bước 2 và bước 3 của một lần deploy, có vài phút ngừng phục vụ: [postgres-18.md](postgres-18.md).
+
 Nếu bước 1 (pull) hoặc bước 2 hỏng, nhường khóa hết hạn hay quá thời gian, lần deploy kết thúc bằng lỗi: không container cũ nào bị thay, không có rollback container, `.env` ghi lại phiên bản đang chạy, và output có 50 dòng log cuối của service hỏng. `host` cũ vẫn chạy bản cũ (output chỉ nói server còn chạy khi thấy container `host` đang chạy); các script đã áp dụng xong trước script hỏng vẫn giữ nguyên, nên mỗi migration phải chạy được với bản release trước. Một migration viết lại cả bảng vẫn giữ khóa bảng đó trong lúc viết, và host cũ phải chờ.
 
 Mật khẩu runtime mới (`NX_DB_RUNTIME_PASSWORD`): trong lúc migration, role vẫn giữ mật khẩu cũ (lấy từ `.env.previous`) để container cũ mở được kết nối mới; `up -d` mới đặt mật khẩu mới.
