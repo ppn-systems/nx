@@ -32,7 +32,6 @@ public sealed class PollOptionViewModel : ObservableObject
         PollLabels labels,
         PollVoteState vote,
         IAsyncRelayCommand voteCommand,
-        bool canShowVoters,
         PollVoterList voters)
     {
         _vote = vote;
@@ -55,9 +54,6 @@ public sealed class PollOptionViewModel : ObservableObject
             ? string.Empty
             : string.Format(labels.Culture, labels.PercentFormat, Math.Round(this.Share).ToString(CultureInfo.InvariantCulture));
         this.VoteCommand = voteCommand;
-        this.CanShowVoters = canShowVoters;
-        this.ShowVotersCommand = new AsyncRelayCommand(voters.ShowAsync);
-        this.MoreVotersCommand = new AsyncRelayCommand(voters.ShowMoreAsync);
     }
 
     /// <summary>Position in the poll.</summary>
@@ -132,17 +128,8 @@ public sealed class PollOptionViewModel : ObservableObject
     /// <summary>Picks or takes back this option.</summary>
     public IAsyncRelayCommand VoteCommand { get; }
 
-    /// <summary>Whether the member may ask who voted for it.</summary>
-    public bool CanShowVoters { get; }
-
     /// <summary>The names loaded, kept across the rows of this message.</summary>
     public PollVoterList Voters { get; }
-
-    /// <summary>Loads the first names.</summary>
-    public IAsyncRelayCommand ShowVotersCommand { get; }
-
-    /// <summary>Loads the next names.</summary>
-    public IAsyncRelayCommand MoreVotersCommand { get; }
 
     internal void Refresh()
     {

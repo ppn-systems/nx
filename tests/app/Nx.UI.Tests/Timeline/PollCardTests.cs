@@ -281,21 +281,21 @@ public sealed class PollCardTests
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll() with { Anonymous = anonymous })).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            PollOptionViewModel option = Card(vm).Options[0];
-            Assert.Equal(!anonymous, option.CanShowVoters);
+            Assert.Equal(!anonymous, Card(vm).CanOpenVoters);
             Assert.Equal(anonymous, Card(vm).DetailText.Contains(vm.L.Get("PollAnonymousBadge"), StringComparison.Ordinal));
             if (anonymous)
             {
                 return;
             }
 
-            await option.ShowVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal("Lan", option.Voters.VotersText);
-            Assert.True(option.Voters.HasMoreVoters);
+            Card(vm).OpenVotersCommand.Execute(null);
+            PollVoterSectionViewModel section = vm.MessageTimeline.PollVoters.Sections[0];
+            Assert.Equal("Lan", Names(section));
+            Assert.True(section.HasMore);
 
-            await option.MoreVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal("Lan, Hoa", option.Voters.VotersText);
-            Assert.False(option.Voters.HasMoreVoters);
+            section.MoreCommand.Execute(null);
+            Assert.Equal("Lan, Hoa", Names(section));
+            Assert.False(section.HasMore);
         }
     }
 
@@ -383,22 +383,24 @@ public sealed class PollCardTests
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await Card(vm).Options[0].ShowVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Card(vm).OpenVotersCommand.Execute(null);
+            PollVoterSectionViewModel[] sections = [.. vm.MessageTimeline.PollVoters.Sections];
             PollCardViewModel before = Card(vm);
 
             names = [.. names, new(Guid.CreateVersion7(), "Hoa")];
             RaisePoll(session, Poll(version: 3, mask: null, counts: [2, 0]));
 
             Assert.NotSame(before, Card(vm));
-            Assert.Equal("Lan, Hoa", Card(vm).Options[0].Voters.VotersText);
+            Assert.Equal("Lan, Hoa", Names(sections[0]));
 
             status = OpStatus.Unavailable;
             names = [];
             RaisePoll(session, Poll(version: 4, mask: null, counts: [3, 0]));
 
-            Assert.Equal("Lan, Hoa", Card(vm).Options[0].Voters.VotersText);
+            Assert.Equal("Lan, Hoa", Names(sections[0]));
             // A list that was never opened asks for nothing.
-            Assert.Empty(Card(vm).Options[1].Voters.VotersText);
+            Assert.Empty(sections[1].Rows);
+            _ = await session.DidNotReceive().ListPollVotersAsync(PhoneRoom.Room, s_message, 1, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -447,6 +449,8 @@ public sealed class PollCardTests
             Assert.Equal(older ? 100 : 60, Card(vm).Options[0].Share);
         }
     }
+
+    private static string Names(PollVoterSectionViewModel section) => string.Join(", ", section.Rows.Select(static r => r.Name));
 
     private static async Task UntilAsync(Func<bool> reached)
     {

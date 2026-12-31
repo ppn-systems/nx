@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Models;
@@ -11,7 +10,7 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
 /// <summary>
-/// The names shown under one option of one poll. It outlives the message row, which is built again at every change: an
+/// The names of who chose one option of one poll. It outlives the message row, which is built again at every change: an
 /// opened list stays open and is read again when the poll changed.
 /// </summary>
 public sealed partial class PollVoterList : ObservableObject
@@ -25,11 +24,6 @@ public sealed partial class PollVoterList : ObservableObject
     private bool _stale;
     private bool _reading;
     private bool _paused;
-
-    /// <summary>The names loaded.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVoters))]
-    public partial string VotersText { get; set; } = string.Empty;
 
     /// <summary>The members loaded.</summary>
     [ObservableProperty]
@@ -49,9 +43,6 @@ public sealed partial class PollVoterList : ObservableObject
     /// <summary>Whether more names follow.</summary>
     [ObservableProperty]
     public partial bool HasMoreVoters { get; set; }
-
-    /// <summary>Whether names are shown.</summary>
-    public bool HasVoters => this.VotersText.Length > 0;
 
     // A row built from a state of the poll. read is null while the names may not be asked for: what is shown stays.
     internal void Follow(long version, Func<Guid, Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?>>? read)
@@ -141,7 +132,6 @@ public sealed partial class PollVoterList : ObservableObject
                     this.IsLoaded = true;
                     this.Items = names;
                     _voters = names;
-                    this.VotersText = string.Join(", ", names.Select(static v => v.DisplayName));
                     this.HasMoreVoters = hasMore;
                 }
             }

@@ -24,20 +24,16 @@ public sealed partial class PollVoterSectionViewModel : ObservableObject
     private PollVoterList? _list;
     private int _count;
 
-    internal PollVoterSectionViewModel(int index, string text, LocalizationService localization, PollLabels labels, Func<Guid, byte[]?> pictureOf)
+    internal PollVoterSectionViewModel(string text, LocalizationService localization, PollLabels labels, Func<Guid, byte[]?> pictureOf)
     {
         this.L = localization;
         _labels = labels;
         _pictureOf = pictureOf;
-        this.Index = index;
         this.Text = text;
     }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L { get; }
-
-    /// <summary>Position in the poll.</summary>
-    public int Index { get; }
 
     /// <summary>Option text.</summary>
     public string Text { get; }
@@ -194,7 +190,7 @@ public sealed partial class PollVotersViewModel : ObservableObject
         _roomSeq = message.RoomSeq;
         this.Question = message.Body;
         PollLabels labels = PollLabels.Create(_loc);
-        PollVoterSectionViewModel[] sections = [.. card.Options.Select(o => new PollVoterSectionViewModel(o.Index, o.Text, _loc, labels, _pictureOf))];
+        PollVoterSectionViewModel[] sections = [.. card.Options.Select(o => new PollVoterSectionViewModel(o.Text, _loc, labels, _pictureOf))];
         this.Sections = sections;
         this.Fill(poll, card);
         int most = 0;

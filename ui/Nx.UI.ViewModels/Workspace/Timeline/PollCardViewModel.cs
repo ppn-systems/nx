@@ -63,7 +63,6 @@ public sealed class PollCardViewModel
                     () => voteState.ToggleAsync(bit, poll.Multiple, _viewerMask, _version, vote),
                     () => rights.CanVote,
                     AsyncRelayCommandOptions.AllowConcurrentExecutions),
-                !poll.Anonymous && rights.CanListVoters && count > 0,
                 voters);
         }
 
