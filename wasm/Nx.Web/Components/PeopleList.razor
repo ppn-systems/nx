@@ -7,66 +7,66 @@
 @using Nx.Contracts.Identity.Members
 @using Nx.Contracts.Identity.StaffRecords
 @using Nx.Socket.Identity
-@using Nx.Web.ViewModels.Text
 
 @* The one list of people for somebody who reads staff records. Search, filters and order are the server's. *@
 
-<div class="toolbar">
-    <div class="field field--search">
-        <label class="field__label visually-hidden" for="people-search">@L["Staff_Search"]</label>
-        <input id="people-search" type="search" autocomplete="off" placeholder="@L["Staff_Search"]" value="@People.Search" @oninput="OnSearch" />
-    </div>
-    <div class="field">
-        <label class="field__label visually-hidden" for="people-work">@L["Staff_Filter_Work"]</label>
-        <select id="people-work" value="@People.Filter.Employment" @onchange="OnWork">
-            <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
-            <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
-            <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
-        </select>
-    </div>
-    <div class="field">
-        <label class="field__label visually-hidden" for="people-contract">@L["Staff_Filter_Contract"]</label>
-        <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
-            <option value="0">@L["Staff_Filter_AnyContract"]</option>
-            <option value="30">@L["Staff_Filter_Contract30"]</option>
-            <option value="60">@L["Staff_Filter_Contract60"]</option>
-        </select>
-    </div>
-    <div class="field">
-        <label class="field__label visually-hidden" for="people-sign-in">@L["People_SignIn"]</label>
-        <select id="people-sign-in" value="@People.Filter.SignIn" @onchange="OnSignIn">
-            <option value="@PeopleSignInFilter.All">@L["People_SignIn_All"]</option>
-            <option value="@PeopleSignInFilter.NoSignIn">@L["People_NoSignIn"]</option>
-            @if (Admin)
-            {
-                <option value="@PeopleSignInFilter.NotYetIn">@L["Overview_NotYetIn"]</option>
-                <option value="@PeopleSignInFilter.Locked">@L["Members_Status_Disabled"]</option>
-                <option value="@PeopleSignInFilter.Unseen30Days">@L["Members_Check_Unseen30"]</option>
-                <option value="@PeopleSignInFilter.Unseen90Days">@L["Members_Check_Unseen90"]</option>
-                <option value="@PeopleSignInFilter.RoleEnding">@L["Members_Check_RoleEnding"]</option>
-                @if (Session.Can(AdminPermissions.RoleRead))
-                {
-                    <option value="@PeopleSignInFilter.Elevated">@L["Members_Check_Elevated"]</option>
-                }
-            }
-        </select>
-    </div>
-    <label class="check">
-        <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
-        <span>@L["Staff_Filter_RetentionOver"]</span>
-    </label>
-    <label class="check">
-        <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
-        <span>@L["Staff_Filter_Missing"]</span>
-    </label>
-    @if (Admin && Accounts.Bulk.CanSelect && Accounts.Bulk.SelectableCount > 0)
-    {
-        <label class="check">
-            <input id="members-select-all" type="checkbox" checked="@Accounts.Bulk.AllVisibleSelected" @onchange="e => SelectAllAsync(e.Value is true)" />
-            <span>@Format("Bulk_SelectAll", Accounts.Bulk.SelectableCount)</span>
-        </label>
-    }
-</div>
+<CustomerFilterBar ButtonId="people-filter" PanelId="people-filters" @bind-Open="_filtering" Count="Chips.Count" Chips="Chips" OnClear="() => Choose(new StaffListFilter())">
+    <Start>
+        <div class="field field--search">
+            <label class="field__label visually-hidden" for="people-search">@L["Staff_Search"]</label>
+            <div class="search">
+                <input id="people-search" type="search" autocomplete="off" placeholder="@L["Staff_Search"]" value="@People.Search" @oninput="OnSearch" />
+            </div>
+        </div>
+    </Start>
+    <Panel>
+        <div id="people-filters" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtering)">
+            <div class="field">
+                <label class="field__label" for="people-work">@L["Staff_Filter_Work"]</label>
+                <select id="people-work" value="@People.Filter.Employment" @onchange="OnWork">
+                    <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
+                    <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
+                    <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="people-contract">@L["Staff_Filter_Contract"]</label>
+                <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
+                    <option value="0">@L["Staff_Filter_AnyContract"]</option>
+                    <option value="30">@L["Staff_Filter_Contract30"]</option>
+                    <option value="60">@L["Staff_Filter_Contract60"]</option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="people-sign-in">@L["People_SignIn"]</label>
+                <select id="people-sign-in" value="@People.Filter.SignIn" @onchange="OnSignIn">
+                    <option value="@PeopleSignInFilter.All">@L["People_SignIn_All"]</option>
+                    <option value="@PeopleSignInFilter.NoSignIn">@L["People_NoSignIn"]</option>
+                    @if (Admin)
+                    {
+                        <option value="@PeopleSignInFilter.NotYetIn">@L["Overview_NotYetIn"]</option>
+                        <option value="@PeopleSignInFilter.Locked">@L["Members_Status_Disabled"]</option>
+                        <option value="@PeopleSignInFilter.Unseen30Days">@L["Members_Check_Unseen30"]</option>
+                        <option value="@PeopleSignInFilter.Unseen90Days">@L["Members_Check_Unseen90"]</option>
+                        <option value="@PeopleSignInFilter.RoleEnding">@L["Members_Check_RoleEnding"]</option>
+                        @if (Session.Can(AdminPermissions.RoleRead))
+                        {
+                            <option value="@PeopleSignInFilter.Elevated">@L["Members_Check_Elevated"]</option>
+                        }
+                    }
+                </select>
+            </div>
+            <label class="check">
+                <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
+                <span>@L["Staff_Filter_RetentionOver"]</span>
+            </label>
+            <label class="check">
+                <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
+                <span>@L["Staff_Filter_Missing"]</span>
+            </label>
+        </div>
+    </Panel>
+</CustomerFilterBar>
 
 <StaffRetentionLine Retention="Retention" Can="Session.Can" />
 
@@ -76,26 +76,38 @@
 }
 
 <div class="table-wrap">
-    <table class="grid" id="people-table">
+    <table class="@("grid people-grid people-grid--records" + (Selects ? " people-grid--selects" : string.Empty) + (Admin ? " people-grid--admin" : string.Empty))" id="people-table">
         <thead>
             <tr>
                 @if (Selects)
                 {
-                    <th><span class="visually-hidden">@L["Bulk_Column"]</span></th>
+                    <th class="cell-select">
+                        @if (Accounts.Bulk.SelectableCount > 0)
+                        {
+                            <label class="check" title="@Format("Bulk_SelectAll", Accounts.Bulk.SelectableCount)">
+                                <input id="members-select-all" type="checkbox" checked="@Accounts.Bulk.AllVisibleSelected" @onchange="e => SelectAllAsync(e.Value is true)" />
+                                <span class="select-all__text">@Format("Bulk_SelectAll", Accounts.Bulk.SelectableCount)</span>
+                            </label>
+                        }
+                        else
+                        {
+                            <span class="visually-hidden">@L["Bulk_Column"]</span>
+                        }
+                    </th>
                 }
                 <th class="cell-portrait"></th>
-                <th>@L["Staff_Name"]</th>
-                <th>@L["People_Work"]</th>
-                <th>@L["Members_Email"]</th>
-                <th>@L["People_SignIn"]</th>
+                <th class="cell-name">@L["Staff_Name"]</th>
+                <th class="person-work th-sub">@L["People_Work"]</th>
+                <th class="col-sign-in">@L["People_SignIn"]</th>
+                <th class="person-mail th-sub">@L["Members_Email"]</th>
                 @if (Admin)
                 {
-                    <th>@L["Members_RolesColumn"]</th>
+                    <th class="person-roles">@L["Members_RolesColumn"]</th>
                 }
-                <th>@L["Staff_Marks"]</th>
+                <th class="person-marks">@L["Staff_Marks"]</th>
                 @if (Admin)
                 {
-                    <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
+                    <th class="actions"><span class="visually-hidden">@L["Common_Actions"]</span></th>
                 }
             </tr>
         </thead>
@@ -112,48 +124,39 @@
                             @if (member is not null)
                             {
                                 string? blocked = Accounts.Bulk.BlockReason(member);
-                                <label class="check">
-                                    <input type="checkbox" class="act-select" disabled="@(blocked is not null)" checked="@Accounts.Bulk.IsSelected(member.MemberId)" @onchange="e => SelectAsync(member, e.Value is true)" />
-                                    <span class="visually-hidden">@Format("Bulk_Select", row.Name)</span>
-                                </label>
-                                @if (blocked is not null)
-                                {
-                                    <span class="field__help">@L[blocked]</span>
-                                }
+                                <MemberSelectBox Label="@Format("Bulk_Select", row.Name)" Reason="@(blocked is null ? null : L[blocked].Value)"
+                                                 Selected="Accounts.Bulk.IsSelected(member.MemberId)" OnChange="value => SelectAsync(member, value)" />
+                            }
+                            else if (row.AccountMemberId == Guid.Empty)
+                            {
+                                <MemberSelectBox Account="false" Reason="@L["People_NoSignIn"].Value" />
                             }
                         </td>
                     }
                     <td class="cell-portrait"><PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" /></td>
                     <td class="person-name cell-name"><a href="@StaffAddresses.Person(row.RecordId, row.AccountMemberId, query: People.Filter.ToQueryString())">@row.Name</a></td>
-                    <td class="person-work" data-label="@L["People_Work"]">@string.Join(" · ", new[] { row.EmployeeCode, row.Position, row.Department }.Where(static v => v.Length > 0))</td>
-                    <td class="person-mail cell-mail" data-label="@L["Members_Email"]">@email</td>
-                    <td class="person-sign-in" data-label="@L["People_SignIn"]">
+                    <td class="person-work">@string.Join(" · ", new[] { row.Position, row.Department }.Where(static v => v.Length > 0))</td>
+                    <td class="person-sign-in">
                         @if (row.AccountMemberId == Guid.Empty)
                         {
                             <span class="badge badge--neutral">@L["People_NoSignIn"]</span>
                         }
                         else if (member is not null)
                         {
-                            @if (member.Status == MemberStatus.Disabled)
-                            {
-                                <span class="badge badge--danger">@L["Members_Status_Disabled"]</span>
-                            }
-                            else if (AccountChecks.IsNotYetIn(member.Status, member.LastSeenAtUnixMs, member.MustChangePassword))
-                            {
-                                <span class="badge badge--info">@L["Overview_NotYetIn"]</span>
-                            }
-                            else
-                            {
-                                <span class="badge badge--success">@L["Members_Status_Active"]</span>
-                            }
-                            <span class="field__help">@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</span>
+                            <PersonSignIn Member="member" />
                         }
                     </td>
+                    <td class="person-mail cell-mail">@email</td>
                     @if (Admin)
                     {
-                        <td class="person-roles" data-label="@L["Members_RolesColumn"]">@(member is null ? string.Empty : RoleText.List(L, member.RoleSlugs, Accounts.Roles))</td>
+                        <td class="person-roles">
+                            @if (member is not null)
+                            {
+                                <MemberRoleNames Slugs="member.RoleSlugs" Roles="Accounts.Roles" />
+                            }
+                        </td>
                     }
-                    <td class="person-marks" data-label="@L["Staff_Marks"]">
+                    <td class="person-marks">
                         <span class="cluster">
                             @if (marks.Missing)
                             {
@@ -171,7 +174,7 @@
                             {
                                 <span class="badge badge--neutral">@L["Staff_Mark_Left"]</span>
                             }
-                            @if (row.ContractExpiry != 0 && !marks.Left)
+                            @if (marks.Expiring || marks.Expired)
                             {
                                 <span class="field__help">@Format("People_ContractEnds", StaffDates.Show(row.ContractExpiry))</span>
                             }
@@ -218,6 +221,58 @@
 
     // The bar of the bulk actions belongs to the page, which has to draw it.
     [Parameter] public EventCallback OnSelected { get; set; }
+
+    private bool _filtering;
+
+    // One chip for each filter that is not the default.
+    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    {
+        get
+        {
+            StaffListFilter filter = People.Filter;
+            List<CustomerFilterBar.Chip> chips = [];
+            void Add(string about, string choice, StaffListFilter without) => chips.Add(new(about + ": " + choice, () => Choose(without)));
+            if (filter.Employment != StaffEmploymentFilter.Working)
+            {
+                Add(L["Staff_Filter_Work"], L[filter.Employment == StaffEmploymentFilter.Left ? "Staff_Filter_Left" : "Staff_Filter_All"],
+                    filter with { Employment = StaffEmploymentFilter.Working, RetentionOver = false });
+            }
+
+            if (filter.ExpiringDays != 0)
+            {
+                Add(L["Staff_Filter_Contract"], L[filter.ExpiringDays == 30 ? "Staff_Filter_Contract30" : "Staff_Filter_Contract60"], filter with { ExpiringDays = 0 });
+            }
+
+            if (filter.SignIn != PeopleSignInFilter.All)
+            {
+                Add(L["People_SignIn"], L[SignInKey(filter.SignIn)], filter with { SignIn = PeopleSignInFilter.All });
+            }
+
+            if (filter.RetentionOver)
+            {
+                chips.Add(new(L["Staff_Filter_RetentionOver"], () => Choose(filter with { RetentionOver = false })));
+            }
+
+            if (filter.MissingOnly)
+            {
+                chips.Add(new(L["Staff_Filter_Missing"], () => Choose(filter with { MissingOnly = false })));
+            }
+
+            return chips;
+        }
+    }
+
+    private static string SignInKey(PeopleSignInFilter signIn) => signIn switch
+    {
+        PeopleSignInFilter.NoSignIn => "People_NoSignIn",
+        PeopleSignInFilter.NotYetIn => "Overview_NotYetIn",
+        PeopleSignInFilter.Locked => "Members_Status_Disabled",
+        PeopleSignInFilter.Unseen30Days => "Members_Check_Unseen30",
+        PeopleSignInFilter.Unseen90Days => "Members_Check_Unseen90",
+        PeopleSignInFilter.RoleEnding => "Members_Check_RoleEnding",
+        PeopleSignInFilter.Elevated => "Members_Check_Elevated",
+        _ => "People_SignIn_All",
+    };
 
     private Task SelectAllAsync(bool selected)
     {

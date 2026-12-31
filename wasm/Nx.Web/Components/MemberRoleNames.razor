@@ -1,0 +1,22 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.Roles
+
+@* The roles of a row: two, then how many more. The others are there for a pointer and a screen reader. *@
+
+@if (Slugs.Count <= Shown)
+{
+    @RoleText.List(L, Slugs, Roles)
+}
+else
+{
+    <span>@RoleText.List(L, Slugs.Take(Shown), Roles)</span>
+    <span class="more-roles" title="@RoleText.List(L, Slugs, Roles)"><span aria-hidden="true">+@(Slugs.Count - Shown)</span><span class="visually-hidden">@(", " + RoleText.List(L, Slugs.Skip(Shown), Roles))</span></span>
+}
+
+@code {
+    private const int Shown = 2;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Slugs { get; set; } = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<OrganizationRoleDefinitionWire> Roles { get; set; } = [];
+}

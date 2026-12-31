@@ -676,6 +676,7 @@ async function accountCheck(page) {
     await page.reload();
     await page.waitForSelector('#people-table tbody tr', { timeout: 60000 });
     check('a reload keeps the choice and its rows', (await page.inputValue('#people-sign-in')) === 'NotYetIn' && (await names()) === listed, await names());
+    await openPeopleFilter(page);
     await page.selectOption('#people-sign-in', 'All');
     await page.waitForFunction(() => !location.search.includes('check='));
     await page.waitForFunction(count => document.querySelectorAll('#people-table td.person-name').length > count, listed.split(', ').length);
@@ -685,6 +686,7 @@ async function accountCheck(page) {
     await page.waitForFunction(() => location.search === '?check=not-yet-in');
     await sleep(300);
     check('the back button restores the choice', (await page.inputValue('#people-sign-in')) === 'NotYetIn' && (await names()) === listed, await names());
+    await openPeopleFilter(page);
     await page.selectOption('#people-sign-in', 'All');
 }
 
@@ -1188,7 +1190,7 @@ async function tallDialogClearOfToasts(page) {
         await awaitOwnToast(page, () => chat.setChecked(before));
         await follow(page, page.locator('.areas a[href="members"]'));
         // The preview of a long file of accounts: nothing is created from it.
-        await page.click('#members-import');
+        await openImport(page);
         await page.setInputFiles('#import-file', csvFile(['Họ tên;Email;Vai trò',
             ...Array.from({ length: 30 }, (_, i) => `Cao ${i};tall.${i}@acme.test;`)].join('\r\n')));
         await page.waitForSelector('#import-preview');
@@ -1204,6 +1206,16 @@ async function tallDialogClearOfToasts(page) {
         await page.waitForSelector('.backdrop', { state: 'detached' });
     }
     await page.setViewportSize(size);
+}
+
+async function openPeopleFilter(page) {
+    await page.waitForSelector('#people-filter');
+    if (await page.locator('#people-filters').isHidden()) { await page.click('#people-filter'); }
+}
+
+async function openImport(page) {
+    await page.click('[popovertarget="members-menu"]');
+    await page.click('#members-import');
 }
 
 async function openRowMenu(row) {
@@ -1452,6 +1464,7 @@ async function staffRecords(browser, base, watch, pg) {
     await staffShots(page, 'merge');
     await page.click('#pm-confirm');
     await page.waitForSelector('#pm-question', { state: 'detached', timeout: 30000 });
+    await checkChosenTab(page);
     await openAccounts(page);
     await page.waitForFunction(count => document.querySelectorAll('#people-table tbody tr').length === count, before - 1);
     check('merging two entries leaves one', (await rowOf('Trần Thị Thử Trùng').count()) === 0);
@@ -1463,6 +1476,7 @@ async function staffRecords(browser, base, watch, pg) {
     await page.fill('#people-search', '');
     await page.waitForFunction(count => document.querySelectorAll('#people-table tbody tr').length === count, before - 1);
     await staffShots(page, 'list');
+    await checkListShape(page);
 
     // An administrator who holds none of the staff nodes sees the page as it was.
     await page.click('#members-add');
@@ -1487,6 +1501,60 @@ async function staffRecords(browser, base, watch, pg) {
         && !(await admin.innerText('#members-table')).includes('Trần Thị Thử Trùng'));
     await session.context.close();
     await own.close();
+}
+
+// The list never scrolls inside itself on a desktop, and on a phone somebody without trouble takes a short row. The test's
+// people all miss something, so a row is measured without its marks and sign-in badge: that is what one without trouble has.
+async function checkListShape(page) {
+    const size = page.viewportSize();
+    for (const width of [1093, 1280, 1366, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await sleep(300);
+        const found = await page.evaluate(phone => {
+            const table = document.querySelector('#people-table');
+            const trouble = phone ? [...table.querySelectorAll('tbody .person-marks, tbody .person-sign-in')] : [];
+            trouble.forEach(e => { e.style.display = 'none'; });
+            const rows = [...table.querySelectorAll('tbody tr')];
+            const tallest = Math.round(Math.max(0, ...rows.map(r => r.getBoundingClientRect().height)));
+            trouble.forEach(e => { e.style.display = ''; });
+            return { inner: table.parentElement.scrollWidth - table.parentElement.clientWidth, rows: rows.length, tallest };
+        }, width === 390);
+        if (width === 390) {
+            check('on a phone a person without trouble takes at most 120 px', found.rows > 0 && found.tallest <= 120, JSON.stringify(found));
+        } else {
+            check(`at ${width} px the list does not scroll inside`, found.inner <= 0, JSON.stringify(found));
+            const crooked = await page.evaluate(() => {
+                const spread = values => values.length ? Math.round(Math.max(...values) - Math.min(...values)) : 0;
+                const middle = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')];
+                const stacks = [...document.querySelectorAll('#people-table .person-marks .cluster')]
+                    .map(c => spread([...c.querySelectorAll('.badge')].filter((b, _, all) => b.offsetTop !== all[0].offsetTop || b === all[0]).map(b => b.getBoundingClientRect().left)));
+                return { headings: spread(headings.map(middle)), stacked: Math.max(0, ...stacks) };
+            });
+            check(`at ${width} px the headings share a line and stacked badges an edge`, crooked.headings <= 1 && crooked.stacked <= 1, JSON.stringify(crooked));
+        }
+    }
+    await page.setViewportSize(size);
+}
+
+// On a phone the tabs are one row, and the chosen one is in view: chosen by a press and by the address.
+async function checkChosenTab(page) {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const inView = () => page.waitForFunction(() => {
+        const tabs = document.querySelector('#staff-tabs');
+        const chosen = tabs?.querySelector('[aria-pressed="true"]');
+        if (!chosen) { return false; }
+        const row = tabs.getBoundingClientRect(), one = chosen.getBoundingClientRect();
+        return one.left >= row.left - 1 && one.right <= row.right + 1 && new Set([...tabs.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().top))).size === 1;
+    }, null, { timeout: 15000 }).then(() => true, () => false);
+    await page.click('#staff-tab-files');
+    await page.waitForSelector('#staff-tab-files[aria-pressed="true"]');
+    const pressed = await inView();
+    await page.reload();
+    await page.waitForSelector('#staff-tab-files[aria-pressed="true"]', { timeout: 60000 });
+    check('on a phone the tabs are one row with the chosen one in view', pressed && await inView());
+    await page.setViewportSize(size);
 }
 
 // ----------------------------------------- Staff record details (718). Invented names and numbers only.
@@ -1706,6 +1774,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.locator('.act-empty-contacts').click();
     await page.waitForSelector('.act-empty-contacts', { state: 'detached', timeout: 30000 });
     await openAccounts(page);
+    await openPeopleFilter(page);
     await page.locator('#people-retention').check();
     await page.waitForFunction(() => /retention=over/.test(location.search)
         && document.querySelectorAll('#people-table tbody tr').length === 1, null, { timeout: 30000 });
@@ -1716,7 +1785,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.waitForSelector('#staff-delete-confirm');
     await detailsPicture(page, 'delete-dialog', false);
     await page.click('#staff-delete-confirm');
-    await page.waitForSelector('#people-retention', { timeout: 30000 });
+    await page.waitForSelector('#people-filter', { timeout: 30000 });
+    await openPeopleFilter(page);
     await page.locator('#people-retention').uncheck();
     await page.waitForSelector('#people-table tbody tr');
     check('a deleted record leaves the list', !(await page.innerText('#people-table')).includes(name));
@@ -2352,14 +2422,14 @@ async function bulkAndImport(page, base, browser) {
     const row = name => page.locator(`tr:has(td.person-name a:text-is("${name}"))`);
     const statusBecomes = (names, status) => page.waitForFunction(
         ([wanted, text]) => wanted.every(name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.person-name')?.textContent === name
-            && r.querySelector('td.person-sign-in .badge')?.textContent.trim() === text)),
+            && (r.querySelector('td.person-sign-in .badge')?.title || r.querySelector('td.person-sign-in .badge')?.textContent.trim()) === text)),
         [names, status], { timeout: 30000 });
 
     await openAccounts(page);
-    await page.waitForSelector('#members-import');
+    await page.waitForSelector('#members-import', { state: 'attached' });
     check('the selection bar is absent without a selection', (await page.locator('#bulk-bar').count()) === 0);
 
-    await page.click('#members-import');
+    await openImport(page);
     await page.setInputFiles('#import-file', csvFile([
         'Họ tên;Email;Vai trò',
         '"Bulk Một";bulk.one@acme.test;',
@@ -2450,7 +2520,7 @@ async function bulkShots(page, dir, name) {
     await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
     await page.keyboard.press('Escape');
     await page.click('#bulk-clear');
-    await page.click('#members-import');
+    await openImport(page);
     await page.setInputFiles('#import-file', csvFile(`Họ tên,Email,Vai trò\nNguyễn Thị Hoa,hoa.${name}@acme.test,member\nTrần Văn Bình,binh.${name}@acme.test,\nThiếu Email,,\nSai Vai Trò,sai.${name}@acme.test,khong-co`));
     await page.waitForSelector('#import-preview');
     await sleep(500);
@@ -2500,6 +2570,7 @@ async function memberPage(page, pg, base) {
     check('the member page shows the name as its heading and the status in words',
         (await page.locator('main h1').innerText()) === 'Smoke Member' && (await status()).trim() === 'Đã khóa', await status());
 
+    await page.click('#member-actions .menu__trigger');
     await page.click('#member-actions .act-lock');
     await page.click('#lock-confirm');
     await page.waitForFunction(() => /Hoạt động|Đã mời/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
@@ -2550,6 +2621,7 @@ async function memberPage(page, pg, base) {
     check('an unknown member id gets a page that says so', (await page.locator('#member-facts').count()) === 0);
 
     await openMemberPage(page, 'Smoke Member');
+    await page.click('#member-actions .menu__trigger');
     await page.click('#member-actions .act-lock');
     await page.click('#lock-confirm');
     await page.waitForFunction(() => /Đã khóa/.test(document.getElementById('member-status')?.textContent ?? ''), null, { timeout: 30000 });
@@ -2688,7 +2760,10 @@ async function keyboardDialogs(page, pg) {
     await page.keyboard.press('Escape');
     await closed(page);
 
-    await pressOn(page, 'tr:has(td.person-name a:text-is("Smoke Member")) .act-edit');
+    await trigger.press('Enter');
+    await page.waitForSelector('.menu.is-placed');
+    await tabTo(page, '.act-edit');
+    await page.keyboard.press('Enter');
     await expectFocus(page, 'edit member: focus starts on the first field', '#ed-name');
 
     // Nested: the portal opens no dialog over another today, so one is added to the open editor the way a render would.
@@ -2708,7 +2783,7 @@ async function keyboardDialogs(page, pg) {
     await expectFocus(page, 'nested: Escape closes the top one and returns to the first', '#ed-email');
     await page.keyboard.press('Escape');
     await closed(page);
-    await expectFocus(page, 'nested: the next Escape returns to the opener', '.act-edit');
+    await expectFocus(page, 'nested: the next Escape returns to the opener', '.menu__trigger');
 
     // A submit, a destructive confirmation and busy.
     await page.click('nav a[href="units"]');
@@ -4843,7 +4918,7 @@ async function main() {
             const memberRow = page.locator(`tr:has(td.person-name a:text-is("${memberName}"))`);
             await memberRow.waitFor({ timeout: 30000 });
             check('provisioned member is listed with an active status',
-                (await memberRow.locator('td.person-sign-in .badge').innerText()).trim() !== 'Đã khóa');
+                !(await memberRow.locator('td.person-sign-in').innerText()).includes('Đã khóa'));
             const ownerRow = page.locator(`tr:has(td.person-name a:text-is("${OWNER_NAME}"))`);
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
