@@ -202,7 +202,7 @@ public sealed class DeletedRoomAccessTests
         IEnumerable<string> found = typeof(IRoomSyncService).Assembly.GetTypes()
             .Where(t => t.IsInterface
                 && t.Name.EndsWith("Service", StringComparison.Ordinal)
-                && (t.Namespace == typeof(IRoomSyncService).Namespace || t == typeof(IStorageService)))
+                && (t.Namespace!.StartsWith("Nx.Abstractions.Chat.", StringComparison.Ordinal) || t == typeof(IStorageService)))
             .SelectMany(t => t.GetMethods().Where(TakesARoom).Select(m => $"{t.Name}.{m.Name}"));
 
         Assert.Equal(
