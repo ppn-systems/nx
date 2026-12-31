@@ -58,6 +58,10 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
 }
 
 /* The files of a person: one card for each kind, and a picture large enough to read. */
+.file-bare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.file-bare:last-child { border-bottom: 0; }
+.file-bare h3 { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.file-bare .file-keeps { flex-basis: 100%; }
 .file-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .file-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
 .file-item:last-child { padding-bottom: 0; border-bottom: 0; }
@@ -204,8 +208,6 @@ table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
 .person-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-1) 0 0; }
 .person-badges:empty { display: none; }
 .person-sections { display: flex; flex-direction: column; gap: var(--space-4); }
-.person-sections > .card,
-.person-sections > .stack > .card { margin: 0; }
 .section-none { margin: 0; color: var(--text-secondary); }
 .person-sections .state--empty { padding: var(--space-4); }
 .person-sections .state--empty::before { content: none; }

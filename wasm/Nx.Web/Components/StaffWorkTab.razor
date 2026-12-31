@@ -67,14 +67,14 @@
 }
 else if (Screen.Record?.Work is { } work)
 {
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_Tab_Work"]</h2>
+    <Fold Kind="staff.work" Title="@L["Staff_Tab_Work"]" Empty="IsEmpty(work)">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
             }
-        </div>
+        </Actions>
+        <ChildContent>
         @if (IsEmpty(work))
         {
             <p class="section-none">@L["Staff_SectionEmpty"]</p>
@@ -91,7 +91,8 @@ else if (Screen.Record?.Work is { } work)
             <StaffFact Label="@L["Staff_Manager"]" Value="@(work.ManagerRecordId == Guid.Empty ? string.Empty : work.ManagerName)" />
         </dl>
         }
-    </section>
+        </ChildContent>
+    </Fold>
 }
 
 @code {

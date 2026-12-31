@@ -3,6 +3,7 @@
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @inject PortraitLoader Portraits
+@inject PageFolds Folds
 @using Nx.Contracts.Common
 @using Nx.Contracts.Identity.Members
 @using Nx.Socket.Identity
@@ -81,14 +82,7 @@
                 </div>
             }
 
-            <section class="card stack">
-                <div class="card__head">
-                    <h2>@L["Member_AccountTitle"]</h2>
-                    @if (Embedded)
-                    {
-                        @Actions(member, directory)
-                    }
-                </div>
+            <Fold Kind="staff.account" Title="@L["Member_AccountTitle"]" Empty="!Embedded" Actions="@(Embedded ? Actions(member, directory) : null)">
                 <dl id="member-facts" class="facts">
                     @if (Embedded)
                     {
@@ -134,22 +128,15 @@
                 {
                     <p id="member-limited" class="muted">@L["Member_Limited"]</p>
                 }
-            </section>
+            </Fold>
 
             @Extra?.Invoke(member)
 
             @if (_page.ShowsDevices)
             {
                 SessionsScreen devices = _page.Devices;
-                <div class="page-header section-title">
-                    <h2 id="devices" tabindex="-1" @ref="_devicesHeading">@L["Sessions_MemberTitle"]</h2>
-                    @if (_page.CanEndAll)
-                    {
-                        <div class="page-header__actions">
-                            <button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="_page.OpenEndAll">@L["Member_EndAll"]</button>
-                        </div>
-                    }
-                </div>
+                <Fold @ref="_devices" Kind="staff.devices" Title="@L["Sessions_MemberTitle"]" TitleId="devices" Plain="true" Empty="!Embedded" Count="devices.Rows.Count"
+                      Needs="devices.IsRevokingAll || devices.Failures.Count > 0 || devices.ErrorKey is not null" Actions="@(_page.CanEndAll ? EndAllButton(devices) : null)">
                 @if (devices.IsRevokingAll)
                 {
                     <p id="member-end-progress" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Member_EndAll_Progress"].Value, devices.RevokeDone, devices.RevokeTotal)</p>
@@ -189,16 +176,14 @@
                     <ListState IsLoading="devices.IsLoading && devices.Rows.Count == 0" SkeletonRows="2" ErrorKey="@devices.ErrorKey" OnRetry="ReloadAsync"
                                IsEmpty="!devices.IsLoading && devices.Rows.Count == 0" EmptyText="@L["Sessions_Empty"]" />
                 </div>
+                </Fold>
             }
 
             @if (_page.Activity.CanView)
             {
                 MemberActivityScreen activity = _page.Activity;
                 DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), TimeZoneInfo.Local).DateTime);
-                <div class="page-header section-title">
-                    <h2>@L["Member_Activity"]</h2>
-                    <div class="page-header__actions"><a class="btn btn--link" href="@AuditQuery.About(_memberId, today).ToAddress(today)">@L["Member_Activity_All"]</a></div>
-                </div>
+                <Fold Kind="staff.activity" Title="@L["Member_Activity"]" Plain="true" Empty="!Embedded" Needs="activity.ErrorKey is not null" Actions="@AllActivity(today)">
                 <div class="table-wrap">
                     <table class="grid" id="member-audit-table">
                         <thead>
@@ -218,6 +203,7 @@
                     <ListState IsLoading="activity.IsLoading && activity.Rows.Count == 0" SkeletonRows="2" ErrorKey="@activity.ErrorKey" OnRetry="ReloadAsync"
                                IsEmpty="!activity.IsLoading && activity.Rows.Count == 0" EmptyText="@L["Member_Activity_Empty"]" />
                 </div>
+                </Fold>
             }
 
             break;
@@ -254,7 +240,7 @@
     [Parameter] public EventCallback OnChanged { get; set; }
 
     private MemberPageScreen? _page;
-    private ElementReference _devicesHeading;
+    private Fold? _devices;
     private Guid _memberId;
     private bool _focusDevices;
     private bool _wantsDevices;
@@ -304,10 +290,13 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (_focusDevices && _page is { ShowsDevices: true })
+        if (_focusDevices && _page is { ShowsDevices: true } && _devices is { } devices)
         {
             _focusDevices = false;
-            await _devicesHeading.FocusAsync();
+
+            // The address asked for the devices: a fold does not stand in the way.
+            Folds.Lead("staff.devices");
+            await devices.FocusAsync();
         }
     }
 
@@ -338,6 +327,10 @@
             await ReloadAsync();
         }
     }
+
+    private RenderFragment EndAllButton(SessionsScreen devices) => @<text><button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="_page!.OpenEndAll">@L["Member_EndAll"]</button></text>;
+
+    private RenderFragment AllActivity(DateOnly today) => @<text><a class="btn btn--link" href="@AuditQuery.About(_memberId, today).ToAddress(today)">@L["Member_Activity_All"]</a></text>;
 
     // "Sửa" stands by itself; the rest is in "…".
     private RenderFragment Actions(MemberRow member, MembersScreen directory) => @<text>@if (directory.CanEdit(member) || directory.CanAssignRoles || directory.CanExport(member) || directory.CanLock(member) || directory.CanErase(member))

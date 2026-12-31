@@ -1151,6 +1151,179 @@ async function logoFlow(browser, site, settings, store, elsewhere, watch) {
     site.appsettings = null;
 }
 
+// ----------------------------------------------- Spacing and folding (794). Invented names and numbers only.
+
+// The two measurements of a page: how far each way back stands off the left edge of its title block (the header holds the
+// title, and on a person's page the circle before it), and which two visible blocks are nearer than 12 px.
+function measureLayout() {
+    const shown = element => {
+        const box = element.getBoundingClientRect();
+        // checkVisibility leaves out what a closed disclosure holds.
+        return box.width > 1 && box.height > 1 && element.checkVisibility() && !element.closest('[popover], .backdrop, .toast-region, .save-bar, [hidden]');
+    };
+    const name = element => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}.${[...element.classList].join('.')}`;
+    const content = document.querySelector('.content');
+    const links = [...content.querySelectorAll('.back-link')].filter(shown).map(link => {
+        const header = [...content.querySelectorAll('.page-header')]
+            .find(h => link.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return { link: name(link), off: header ? Math.round(link.getBoundingClientRect().left - header.getBoundingClientRect().left) : null };
+    });
+    const blocks = [...content.querySelectorAll('.card, .notice, .table-wrap, .toolbar, .filter-panel')].filter(shown);
+    const near = [];
+    blocks.forEach((first, at) => blocks.slice(at + 1).forEach(second => {
+        if (first.contains(second) || second.contains(first)) { return; }
+        const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
+        const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const along = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        const gap = across > 1 ? Math.max(b.top - a.bottom, a.top - b.bottom) : along > 1 ? Math.max(b.left - a.right, a.left - b.right) : null;
+        if (gap !== null && gap < 11.5) { near.push(`${name(first)} / ${name(second)}: ${Math.round(gap)}px`); }
+    }));
+    return { links, near, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+}
+
+async function settled(page) {
+    await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+    await sleep(400);
+}
+
+// Every page of the portal that holds blocks, visited by its address, with the data each one needs.
+async function layoutPages(page, base, visit) {
+    const go = async (path, ready = '.page-header') => {
+        await page.goto(`${base}/${path}`);
+        // A phone hides some page headers from the eye and keeps them for a screen reader.
+        await page.waitForSelector(ready, { state: ready === '.page-header' ? 'attached' : 'visible', timeout: 60000 });
+        await settled(page);
+    };
+    const hrefs = async selector => page.locator(selector).evaluateAll(links => links.map(a => a.getAttribute('href')));
+    await go('members', '#people-table tbody tr');
+    const people = await hrefs('#people-table td.person-name a');
+    await visit('members');
+    for (const [label, person] of people.slice(0, 40).filter(href => href.includes('records/')).entries()) {
+        if (label > 3) { break; }
+        await go(person, '#staff-tabs');
+        for (const tab of ['personal', 'work', 'contracts', 'pay', 'history', 'files', 'sign-in']) {
+            await page.click(`#staff-tab-${tab}`);
+            await page.waitForSelector(`#staff-tab-${tab}[aria-pressed="true"]`);
+            await settled(page);
+            await visit(`person-${label}-${tab}`);
+        }
+    }
+    const account = people.find(href => href.includes('accounts/'));
+    if (account) {
+        await go(account, '.back-link');
+        await visit('account');
+    }
+    for (const path of ['overview', 'staff-reminders', 'roles', 'units', 'channels', 'availability', 'tags', 'quick-replies', 'proxies',
+        'settings', 'announcements', 'storage', 'audit', 'data-requests', 'sessions', 'statistics', 'tasks', 'deal-stages']) {
+        await go(path);
+        await visit(path);
+    }
+    await go('roles/new', '#role-name');
+    await visit('role-new');
+    await go('units', '#units-table tbody tr');
+    await go((await hrefs('#units-table td.unit-name a'))[0], '.back-link');
+    await visit('unit-members');
+    await go('channels', 'a.act-routing >> nth=0', 'attached').catch(() => {});
+    const routing = await hrefs('a.act-routing');
+    if (routing.length) {
+        await go(routing[0], '#routing-form');
+        await visit('routing');
+    }
+    await go('rooms', '#rooms-table tbody tr');
+    await visit('rooms');
+    await page.locator('#rooms-table tbody tr .act-open').first().click();
+    await page.waitForSelector('#rooms-back');
+    await settled(page);
+    await visit('room');
+    await go('customers', '#crm-board');
+    await visit('board');
+    if (await page.locator('#crm-without-step').count()) {
+        await page.click('#crm-without-step');
+        await settled(page);
+        await visit('without-step');
+        await page.click('#crm-list-back');
+    }
+    await page.click('#crm-view-book');
+    await page.waitForSelector('#book-table tbody tr');
+    await settled(page);
+    await visit('book');
+    await page.locator('#book-table a:text-is("Zyx Lan")').click();
+    await page.waitForSelector('#record-name');
+    await settled(page);
+    await visit('customer');
+}
+
+async function newLayoutPage(browser, base, watch, width, height) {
+    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width, height }, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    watch(page);
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    return { context, page };
+}
+
+async function layoutFlow(browser, base, watch, pg) {
+    seedCustomers(pg);
+    seedStorage(pg);
+    for (const [width, height] of [[1920, 1080], [390, 844]]) {
+        const { context, page } = await newLayoutPage(browser, base, watch, width, height);
+        if (width === 1920) {
+            await page.goto(`${base}/units`);
+            await page.click('#units-new');
+            await page.fill('#unit-name', 'Lớp Thử Đo');
+            await page.click('#unit-save');
+            await page.locator('#units-table td.unit-name').first().waitFor({ timeout: 30000 });
+        }
+        const off = [], near = [];
+        let pages = 0, links = 0;
+        await layoutPages(page, base, async name => {
+            const found = await page.evaluate(measureLayout);
+            pages += 1;
+            links += found.links.length;
+            off.push(...found.links.filter(l => l.off === null || Math.abs(l.off) > 1).map(l => `${name}: ${l.link} ${l.off}px`));
+            near.push(...found.near.map(item => `${name}: ${item}`));
+        });
+        check(`at ${width} px every way back stands on the left edge of its title (${links} links on ${pages} pages)`, links >= 5 && off.length === 0, off.join('; '));
+        check(`at ${width} px no two blocks are nearer than 12 px`, pages >= 40 && near.length === 0, [...new Set(near)].join('; '));
+        await context.close();
+    }
+    removeCustomers(pg);
+    clearStorage(pg);
+}
+
+// What was folded stays folded for the next person, a link of "Còn thiếu" opens it, and all fold by the keyboard.
+async function foldFlow(browser, base, watch) {
+    const { context, page } = await newLayoutPage(browser, base, watch, 1366, 768);
+    const person = async name => {
+        await openAccounts(page);
+        await page.locator(`#people-table td.person-name a:text-is("${name}")`).click();
+        await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+        await settled(page);
+    };
+    const toggle = page.locator('#staff-personal .fold__toggle');
+    const expanded = () => toggle.getAttribute('aria-expanded');
+    await person('Trần Thị Thử');
+    await toggle.click();
+    check('a part folds: its facts are out of sight', (await expanded()) === 'false' && !(await page.locator('#staff-personal .facts').isVisible()));
+    await person('Lê Văn Thử');
+    check('the next person has that part folded', (await expanded()) === 'false');
+    await page.locator('#staff-missing-data a').first().click();
+    await page.locator('#staff-personal .facts').waitFor({ state: 'visible', timeout: 15000 });
+    check('a link of "Còn thiếu" opens the part', (await expanded()) === 'true');
+    await person('Trần Thị Thử');
+    check('the link changed nothing that is remembered', (await expanded()) === 'false');
+    await page.click('#staff-tab-sign-in');
+    await page.locator('.fold__toggle').nth(2).waitFor({ timeout: 30000 });
+    await settled(page);
+    const states = () => page.locator('.fold__toggle').evaluateAll(all => all.map(b => b.getAttribute('aria-expanded')).join(' '));
+    await page.locator('.fold-all button').focus();
+    await page.keyboard.press('Enter');
+    check('all parts fold by the keyboard', (await states()) === 'false false false', await states());
+    await page.keyboard.press('Space');
+    check('and open again', (await states()) === 'true true true', await states());
+    await context.close();
+}
+
 // ---------------------------------------------------------------------- Steps
 
 // A row's further actions and the account's own entries sit in menus.
@@ -2086,7 +2259,7 @@ async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
     await slotFiles(page, SLOT.cv).first().locator('.act-file-delete').click();
     await page.click('#sf-delete-confirm');
     await slotCount(page, SLOT.cv, 0);
-    check('a deleted file leaves its slot', (await page.innerText(`#sf-slot-${SLOT.cv}`)).includes('Chưa có'));
+    check('a deleted file leaves its kind among those with none', (await page.locator(`#sf-none #sf-slot-${SLOT.cv}`).count()) === 1);
 
     await staffFilesWithoutReveal(browser, site, watch, pg, address);
     await staffFilesWithoutAddress(browser, site, store, watch, address);
@@ -3903,7 +4076,7 @@ async function crmFlow(browser, page, pg, base, watch) {
         && (await reader.locator('#crm-board .board__col--closed').count()) === 2);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });
-    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount), main select').count()) === 0);
+    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount):not(.fold__toggle):not(.act-fold-all), main select').count()) === 0);
     check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
     await context.close();
 
@@ -5804,6 +5977,8 @@ async function main() {
         const remindersBase = process.env.NX_SMOKE_REMINDER_SHOTS && !process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : detailsSite.base;
         await staffRemindersFlow(browser, remindersBase, watch, pg);
         await memberPictures(browser, detailsSite.base, store, watch, pg, consoleLines);
+        await foldFlow(browser, site.base, watch);
+        await layoutFlow(browser, site.base, watch, pg);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);
