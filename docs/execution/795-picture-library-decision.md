@@ -7,9 +7,9 @@
 
 ## Context
 
-The owner decided on 2026-12-31 that administrators get a library in the portal ("Thư viện tệp"): first pictures, then, later the same day, **every file kept in the object storage**, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. This text replaces the first version of this prompt, which spoke of pictures only. D12 in `AGENTS.md` is amended by 795 to:
+The owner decided on 2026-12-31 that administrators get a library in the portal ("Thư viện tệp") of every file kept in the object storage, to see what is kept and to delete files to free storage. In a last decision the same day the owner chose that **files of private channels and of 1-1 messages are never opened there**: the library shows only who sent one, when, its kind and its size, and can delete it. This text replaces the earlier versions of this prompt. D12 in `AGENTS.md` is amended by 795 to:
 
-> never shows the text of a message or a conversation, with one exception to showing its content: the file library, where whoever the owner grants it sees every file the organization keeps in its storage (pictures, videos and documents of channels, of 1-1 messages and of conversations with customers, profile pictures and logos), with who, when and where, and with a second right deletes those of messages; never the text beside a file; every list, every link given out and every deletion is audited (amended 2026-12-31)
+> never shows the text of a message or a conversation, with one exception to showing its content: the file library, where whoever the owner grants it opens the files of public channels and of conversations with customers, profile pictures and logos, and sees of a file of a private channel or of a 1-1 message only its sender, time, kind and size, never its name and never the file; with a second right deletes files of messages, those included; never the text beside a file; every list, every link given out and every deletion is audited (amended 2026-12-31)
 
 ## Findings
 
@@ -27,9 +27,10 @@ Read at `d07f8a00`.
    - The rights are `compliance.file.read` and `compliance.file.delete`: explicit only, held by the Owner role, given to others only by a standing owner. Oversee itself still covers channels only.
    - The list, the links and the deletion go only through the library's own operations. Each writes its audit row, ids and numbers only, before anything leaves the server. There are no small copies, so every link is a link to the original and is recorded as such.
    - The server, not the browser, limits how many files one member may be given in an hour.
+   - A file of a private channel or of a 1-1 message is never opened by the library, by nobody: the list gives sender, time, kind and size, no name and not the other person. It can be deleted. The library is therefore no way past membership.
    - The text beside a file is never sent to the library. A file of a staff record and an export of personal data appear there by size and kind only; they are opened and deleted only by their own operations and rights. A history cleared for all, a recalled and an expired message are not in it.
    - A message can lose its file and keep its text; it cannot be edited afterwards.
-4. `docs/pdp-compliance.md`: the purpose (freeing storage, checking what is kept in the organization's name), who has access, what is recorded, how long, export and erasure, that files of an erased member stay under a placeholder, and that legal review of viewing files of 1-1 messages, of customers and of minors is **open** and belongs to the owner. Claim nothing as lawful.
+4. A sender who is a member of a customer group chat is never named in the list; a deletion is refused while the organization or the room is under a legal hold. `docs/pdp-compliance.md`: the purpose (freeing storage, checking what is kept in the organization's name), who has access, what is recorded, how long, export and erasure, that files of an erased member stay under a placeholder, and that legal review of viewing files of customers and of minors, and of deleting files of private messages, is **open** and belongs to the owner. Claim nothing as lawful.
 5. `docs/deploy/admin-portal.md`: the one storage address also serves these files; no new setting.
 
 ## Constraints
