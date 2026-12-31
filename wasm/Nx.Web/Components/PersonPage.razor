@@ -204,7 +204,14 @@
     // On a phone the tabs are one row that scrolls sideways: the chosen one is brought into it.
     private async Task ShowChosenTabAsync()
     {
-        if (_screen?.Record is null || _inView == Current.Id)
+        if (_screen?.Record is null)
+        {
+            // The tabs are gone; when they are drawn again they start at their first one.
+            _inView = null;
+            return;
+        }
+
+        if (_inView == Current.Id)
         {
             return;
         }
@@ -213,7 +220,12 @@
         await using IJSObjectReference? tab = await Js.InvokeAsync<IJSObjectReference?>("document.getElementById", "staff-tab-" + Current.Id);
         if (tab is not null)
         {
-            await tab.InvokeVoidAsync("scrollIntoView", new Dictionary<string, string> { ["block"] = "nearest", ["inline"] = "nearest" });
+            Dictionary<string, string> nearest = new() { ["block"] = "nearest", ["inline"] = "nearest" };
+            await tab.InvokeVoidAsync("scrollIntoView", nearest);
+
+            // A font that arrives later makes the tabs wider and would leave the chosen one outside.
+            await Js.InvokeVoidAsync("document.fonts.ready.then");
+            await tab.InvokeVoidAsync("scrollIntoView", nearest);
         }
     }
 
