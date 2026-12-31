@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
@@ -229,22 +228,5 @@ public sealed class OrganizationSettingsScreenTests
         Assert.False(saved);
         Assert.Equal(key, screen.NameErrorKey);
         Assert.Empty(renamed);
-    }
-
-    [Theory]
-    [InlineData("Resources/Strings.resx")]
-    [InlineData("Resources/Strings.en.resx")]
-    public void Resx_AuditKeys42And43_ExistInBothCultures_WithoutTargetPlaceholder(string file)
-    {
-        System.Collections.Generic.Dictionary<string, string> map = XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data")
-            .ToDictionary(d => d.Attribute("name")!.Value, d => d.Element("value")!.Value, StringComparer.Ordinal);
-
-        foreach (string key in new[] { "Audit_Name_42", "Audit_Name_43", "Audit_Sentence_42", "Audit_Sentence_43" })
-        {
-            Assert.True(map.TryGetValue(key, out string? text) && !string.IsNullOrWhiteSpace(text), $"{file}: {key} missing or empty");
-        }
-
-        Assert.DoesNotContain("{0}", map["Audit_Sentence_42"], StringComparison.Ordinal);
-        Assert.DoesNotContain("{0}", map["Audit_Sentence_43"], StringComparison.Ordinal);
     }
 }

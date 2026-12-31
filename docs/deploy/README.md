@@ -11,6 +11,8 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 CI không chạy mọi test ở mỗi lần: một PR chỉ chạy phần mà thay đổi của nó có thể làm hỏng, một push lên `master` không chạy lại những gì PR đã chứng minh, và mỗi ngày (02:41 giờ Việt Nam) có một lần chạy toàn bộ. Test server trên Windows chỉ chạy trong lần chạy hằng ngày hoặc khi chạy tay CI. **Trước khi publish release, không được còn issue nào gắn nhãn `ci-daily` đang mở**: issue đó nghĩa là lần chạy hằng ngày đang đỏ.
 
+Khi publish, workflow **Apps** (`packages.yml`) ghi cảnh báo vào summary nếu lần chạy toàn bộ mới nhất trên `master` (hằng ngày hoặc chạy tay) bị đỏ hoặc không chứa commit được release. Nó chỉ cảnh báo, không chặn release. Chạy toàn bộ bằng tay: tab **Actions** → **CI** → **Run workflow** → nhánh `master` (hoặc `gh workflow run ci.yml --ref master`).
+
 ## Luồng triển khai
 
 1. Publish release (draft từ Release Drafter) → `images.yml` build 6 image → tự gọi `deploy.yml` với `target: staging`.
@@ -152,4 +154,5 @@ Chi tiết release/image: `packages.md`. App iPhone (workflow **iOS app**, chỉ
 - Compose đi kèm kết nối thẳng tới PostgreSQL, nên không cần thay đổi gì.
 - Nếu đặt PgBouncer hoặc pooler khác ở chế độ transaction phía trước PostgreSQL: đặt `NX_POSTGRES_MAX_AUTO_PREPARE=0` cho `Nx.Host`, và thêm `;Max Auto Prepare=0` vào `NX_POSTGRES_CONNECTION_STRING` của các satellite. Biến tùy chọn `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (2..1000) chỉnh ngưỡng prepare cho `Nx.Host`.
 - Khóa viết trong connection string luôn thắng biến môi trường.
+- Khi còn auto-prepare, kết nối khởi động với `Options=-c jit=off` (bật JIT thì một số truy vấn ngắn chậm gấp nhiều lần), trừ khi `Options` đã nêu `jit`. `Max Auto Prepare=0` không thêm tùy chọn nào vì pooler có thể từ chối; khi đó đặt trên PostgreSQL: `ALTER ROLE <role của Nx> SET jit = off;`.
 - Sau khi chạy migration schema, khởi động lại các satellite cùng với host để plan đã cache được tạo lại.

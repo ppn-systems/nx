@@ -18,9 +18,9 @@ using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
+using Nx.Contracts.Tests;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
 
@@ -138,7 +138,7 @@ public sealed class ClientGuardCoverageTests
     public void EveryManifestArrayBound_IsMappedOrExempt()
     {
         // The golden manifest is the source of truth for bounded fields, so a bound the reflection scan cannot see still fails here.
-        string manifest = Path.Combine(RepositoryFolder.Root, "tests", "contracts", "Nx.Contracts.Tests", "c2s-bounds.v1.txt");
+        string manifest = RepositoryFiles.PathOf("tests/contracts/Nx.Contracts.Tests/c2s-bounds.v1.txt");
         List<string> keys = [];
         foreach (string line in File.ReadAllLines(manifest))
         {
@@ -158,9 +158,8 @@ public sealed class ClientGuardCoverageTests
     [Fact]
     public void EveryMappedClientLimit_IsReferencedByProductionCode()
     {
-        string root = RepositoryFolder.Root;
         string[] sources = [.. s_sourceRoots
-            .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(dir => Directory.EnumerateFiles(RepositoryFiles.PathOf(dir), "*.cs", SearchOption.AllDirectories))
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && Path.GetFileName(f) != "ComposerLimits.cs")
             .Select(File.ReadAllText)];

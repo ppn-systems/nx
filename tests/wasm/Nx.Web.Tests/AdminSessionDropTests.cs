@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -63,9 +62,9 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
 
         Assert.True(admin.IsOffline);
         Assert.Equal(0, this._vault.ClearCount);
-        await this.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromSeconds(1));
-        await this.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
         Assert.False(admin.IsOffline);
         Assert.Equal(0, this._vault.ClearCount);
     }
@@ -81,11 +80,11 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this._factory.Enqueue(Resuming());
 
         await this.DropAsync(first).ConfigureAwait(true);
-        await this.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
         Assert.True(admin.IsOffline);
         this._time.Advance(TimeSpan.FromSeconds(1));
 
-        await this.UntilAsync(() => !admin.IsOffline).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => !admin.IsOffline).ConfigureAwait(true);
         Assert.Equal(3, this._factory.Created);
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal(0, this._vault.ClearCount);
@@ -108,11 +107,11 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         {
             timers++;
             int created = this._factory.Created;
-            await this.UntilAsync(() => this._time.Timers == timers).ConfigureAwait(true);
+            await PortalPageHarness.UntilAsync(() => this._time.Timers == timers).ConfigureAwait(true);
             this._time.Advance(TimeSpan.FromSeconds(seconds) - TimeSpan.FromMilliseconds(1));
             Assert.Equal(created, this._factory.Created);
             this._time.Advance(TimeSpan.FromMilliseconds(1));
-            await this.UntilAsync(() => this._factory.Created == created + 1).ConfigureAwait(true);
+            await PortalPageHarness.UntilAsync(() => this._factory.Created == created + 1).ConfigureAwait(true);
         }
     }
 
@@ -126,10 +125,10 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this._factory.Enqueue(dead);
         AdminSession admin = this.Create();
         await admin.StartAsync().ConfigureAwait(true);
-        await this.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
 
         this._time.Advance(TimeSpan.FromSeconds(1));
-        await this.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
 
         Assert.Equal(2, this._factory.Created);
     }
@@ -160,7 +159,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
             });
         this._factory.Enqueue(second);
         await this.DropAsync(first).ConfigureAwait(true);
-        await this.UntilAsync(() => pendingToken.CanBeCanceled).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => pendingToken.CanBeCanceled).ConfigureAwait(true);
 
         switch (how)
         {
@@ -246,10 +245,10 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         await admin.StartAsync().ConfigureAwait(true);
 
         await admin.ConfirmServerKeyAsync().ConfigureAwait(true);
-        await this.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromSeconds(1));
 
-        await this.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
     }
 
     [Fact]
@@ -284,7 +283,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this._factory.Enqueue(session);
         AdminSession admin = this.Create();
         Task start = admin.StartAsync();
-        await this.UntilAsync(() => pendingToken.CanBeCanceled).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => pendingToken.CanBeCanceled).ConfigureAwait(true);
 
         if (how == "other tab")
         {
@@ -375,7 +374,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this._vault.RaiseRemovedByOtherTab();
 
         Assert.Equal(AdminState.SignedOut, admin.State);
-        await this.UntilAsync(() => this._vault.Local is null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._vault.Local is null).ConfigureAwait(true);
     }
 
     [Theory]
@@ -472,7 +471,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this._factory.Enqueue(second);
 
         await this.DropAsync(first).ConfigureAwait(true);
-        await this.UntilAsync(() => signedOut).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => signedOut).ConfigureAwait(true);
         await Task.Delay(75).ConfigureAwait(true);
 
         Assert.Equal(0, changesAfterSignOut);
@@ -501,9 +500,9 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         admin.CancelChooseServer();
         Assert.Equal(AdminState.Starting, admin.State);
 
-        await this.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 2).ConfigureAwait(true);
         this._time.Advance(TimeSpan.FromSeconds(1));
-        await this.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => admin.State == AdminState.SignedIn).ConfigureAwait(true);
     }
 
     [Fact]
@@ -553,7 +552,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         int written = this._vault.WriteCount;
 
         await this.DropAsync(first).ConfigureAwait(true);
-        await this.UntilAsync(() => signOut is not null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => signOut is not null).ConfigureAwait(true);
         await Task.Delay(75).ConfigureAwait(true);
 
         Assert.Equal(written, this._vault.WriteCount);
@@ -642,19 +641,9 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     // Drops the live connection and lets the monitor see it.
     private async Task DropAsync(ISocketSession live)
     {
-        await this.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(() => this._time.Timers == 1).ConfigureAwait(true);
         _ = live.IsNegotiated.Returns(false);
         this._time.Advance(TimeSpan.FromSeconds(3));
-    }
-
-    private async Task UntilAsync(Func<bool> condition)
-    {
-        Stopwatch watch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "timed out");
-            await Task.Delay(1).ConfigureAwait(true);
-        }
     }
 
     private sealed class CountingTimeProvider : FakeTimeProvider

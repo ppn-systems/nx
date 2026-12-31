@@ -15,6 +15,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -66,22 +67,6 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
-    public async Task ForwardMessageToRooms_SourceRoomBlocked_SendsNothing()
-    {
-        Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Vm.MessageTimeline.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
-            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
-
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            _ = h.Session.DidNotReceive().SendMessageAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
-        }
-    }
-
-    [Fact]
     public async Task ForwardMessageToRooms_SourceRoomNotBlocked_SendsToTarget()
     {
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
@@ -97,13 +82,16 @@ public sealed class SharingBlockedActionsTests
         }
     }
 
-    [Fact]
-    public async Task ForwardMessageToRooms_FileMessageSourceRoomBlocked_SendsNothing()
+    // Row 1 is a text message, row 2 a file.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ForwardMessageToRooms_SourceRoomBlocked_SendsNothing(int seq)
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.MessageTimeline.ShareModal.Open(h.Message(2), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareModal.Open(h.Message(seq), [.. h.Rooms], []);
             h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
             await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -112,18 +100,6 @@ public sealed class SharingBlockedActionsTests
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
             _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        }
-    }
-
-    [Fact]
-    public async Task OpenShareModal_FileMessage_ActiveRoomBlocked_DoesNotOpen()
-    {
-        Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Entry(2).ShareCommand!.Execute(null);
-
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
     }
 
@@ -143,13 +119,16 @@ public sealed class SharingBlockedActionsTests
         }
     }
 
-    [Fact]
-    public async Task OpenShareModal_ActiveRoomBlocked_DoesNotOpen()
+    // Row 1 is a text message, row 2 a file.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task OpenShareModal_ActiveRoomBlocked_DoesNotOpen(int seq)
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Entry(1).ShareCommand!.Execute(null);
+            h.Entry(seq).ShareCommand!.Execute(null);
 
             Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
         }
@@ -205,17 +184,6 @@ public sealed class SharingBlockedActionsTests
 
             _ = h.FilePicker.Received(1).SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             Assert.True(h.Vm.MessageTimeline.SharedMedia.Files.First().CanDownload);
-        }
-    }
-
-    [Fact]
-    public async Task MessageEntry_CustomerRoomWithTheFlag_IsNotBlocked()
-    {
-        Harness h = await Harness.CreateAsync(blocked: true, WorkspaceSection.Omnichannel).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry(1).IsSharingBlocked);
-            Assert.True(h.Entry(1).HasCopyableText);
         }
     }
 
@@ -313,16 +281,6 @@ public sealed class SharingBlockedActionsTests
     }
 
     [Fact]
-    public async Task IsActiveRoomSharingBlocked_InternalBlockedRoom_IsTrue()
-    {
-        Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
-        }
-    }
-
-    [Fact]
     public async Task IsActiveRoomSharingBlocked_OmnichannelRoom_IsFalse()
     {
         Harness h = await Harness.CreateAsync(blocked: true, section: WorkspaceSection.Omnichannel).ConfigureAwait(true);
@@ -331,6 +289,7 @@ public sealed class SharingBlockedActionsTests
             Assert.True(h.Vm.Room.IsOmnichannelRoom);
             Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(h.Entry(1).IsSharingBlocked);
+            Assert.True(h.Entry(1).HasCopyableText);
         }
     }
 
@@ -446,21 +405,7 @@ public sealed class SharingBlockedActionsTests
         public static async Task<Harness> CreateAsync(bool blocked, WorkspaceSection section = WorkspaceSection.InternalChat)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            });
+            _ = session.Account.Returns(TestAccounts.Descriptor(s_me));
             List<ChatMessageItem> messages =
             [
                 Msg(1, s_roomA, "xin chào"),

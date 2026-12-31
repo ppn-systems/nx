@@ -41,6 +41,16 @@ Without Docker, an existing PostgreSQL 18 can stand in for most database tests: 
 - **It uses synthetic data.** No real phone number, name, token or customer content.
 - **A headless test opens and shows a view model in one dispatch.** The next dispatch has a new dispatcher, so what the first still has to deliver never arrives; no pool thread reads `Dispatcher.UIThread`.
 
+## Keep the suite small
+
+No test enforces these; the suite grows without them.
+
+- Before adding a test, name the production fault it catches and look for the test that already fails for it.
+- Test each branch at the lowest layer that decides it; a facade or handler gets one test per wiring.
+- Inputs that take the same branch are one theory row, plus the boundary that an off-by-one would move.
+- Extend a test, or add a row, before copying its set-up.
+- Do not test a double, a constant or the test's own set-up. What the store decides is asserted on PostgreSQL.
+
 ## Required cases
 
 - A query over tenant data: seed organization A and B, act as A, and assert that B's rows cannot be read, changed or referenced by id. Remember that the fixture connects as a superuser (see `postgres-and-tenancy`).
@@ -54,6 +64,10 @@ Without Docker, an existing PostgreSQL 18 can stand in for most database tests: 
 - Container images are pinned to the tags production uses in `deploy/docker-compose.yml`; change both together. Tests never depend on the development compose file.
 - In-process host: copy `WireHelloWebSocketIntegrationTests` in `tests/server/Nx.Host.Tests`. Such classes share the collection `NxHostWebSocket`, because Nalix keeps process-wide state, and bind to a free port.
 - A store interface has an in-memory double; a new method needs it.
+
+## Reading files of the repository
+
+A test reads a file only of what its project references, links or declares, and finds it with `RepositoryFiles.PathOf("server/Nx.Host")` (link `tests/contracts/Nx.Contracts.Tests/RepositoryFiles.cs`; it throws for any other path). For anything else add `<ReadsAtRunTime Include="..\..\..\deploy\backup\" />` to the project file. CI runs a project's tests only for changes of what it reaches (`scripts/ci-select.py`, see `deploy-and-ci`), so never find the root by hand. `Nx.Architecture.Tests` reads everything with `RepositoryLayout` and runs for every change but of documentation; a new folder outside all projects that it reads is declared in its project file, or its changes run everything.
 
 ## Guard tests
 

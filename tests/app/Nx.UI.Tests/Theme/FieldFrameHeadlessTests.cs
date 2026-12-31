@@ -13,12 +13,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Nx.Contracts.Tests;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
 using Nx.UI.Tests.Fixtures;
@@ -70,14 +70,14 @@ public sealed class FieldFrameHeadlessTests
                 Window window = Show(control, variant);
                 try
                 {
-                    List<TextBox> fields = Fields(control);
+                    List<TextBox> fields = FlyoutFields.Fields(control, static box => s_classes.Any(classes => classes.All(box.Classes.Contains)), intoViews: false);
                     Assert.Equal(expected, fields.Count);
                     foreach (TextBox field in fields)
                     {
                         // A field in a flyout is measured where the flyout is not in the way.
                         if (TopLevel.GetTopLevel(field) is null)
                         {
-                            Window alone = Show(Detach(control, field), variant);
+                            Window alone = Show(FlyoutFields.Detach(control, field), variant);
                             Measure(alone, field, view);
                             alone.Close();
                         }
@@ -239,58 +239,12 @@ public sealed class FieldFrameHeadlessTests
         return window;
     }
 
-    private static List<TextBox> Fields(Control view)
-    {
-        List<TextBox> fields = [];
-        Collect(view, fields);
-        return fields;
-
-        static void Collect(ILogical node, List<TextBox> found)
-        {
-            if (node is TextBox box && s_classes.Any(classes => classes.All(box.Classes.Contains)))
-            {
-                found.Add(box);
-            }
-
-            if (node is Button { Flyout: Flyout { Content: ILogical content } })
-            {
-                Collect(content, found);
-            }
-
-            foreach (ILogical child in node.GetLogicalChildren())
-            {
-                // A view inside this one has its own markup, and is measured as a view of its own.
-                if (child is UserControl)
-                {
-                    continue;
-                }
-
-                Collect(child, found);
-            }
-        }
-    }
-
-    // Takes what the flyout around the field holds out of it.
-    private static Control Detach(Control view, TextBox field)
-    {
-        foreach (Button button in view.GetLogicalDescendants().OfType<Button>())
-        {
-            if (button.Flyout is Flyout { Content: Control content } flyout && field.GetLogicalAncestors().Contains(content))
-            {
-                flyout.Content = null;
-                return content;
-            }
-        }
-
-        throw new InvalidOperationException("The field is in no flyout.");
-    }
-
     // The class of each view that uses one of the classes, and how many of its fields do.
     private static Dictionary<string, int> UsingViews()
     {
         XName classAttribute = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
         Dictionary<string, int> views = new(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(RepositoryFiles.PathOf("ui/Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
         {
             XElement markup = XDocument.Load(file).Root!;
             int uses = markup.DescendantsAndSelf()

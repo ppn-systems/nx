@@ -33,8 +33,11 @@ public sealed class ChannelContactSessionServiceTests
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        ConversationRoomItem? changed = null;
+        f.Rooms.RoomChanged += room => changed = room;
 
         Assert.Equal(OpStatus.Ok, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " Lan ", " 0901 ").ConfigureAwait(true));
+        Assert.Null(changed);
         Assert.Equal("Lan", f.Rooms[s_a].Title);
         Assert.Equal("0901", f.Rooms[s_a].CustomerHandle);
 
@@ -129,6 +132,10 @@ public sealed class ChannelContactSessionServiceTests
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
         Assert.Equal(OpStatus.Fault, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
+
+        _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns<GetChannelContactOutcome>(_ => throw new OperationCanceledException());
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Service.LoadOmnichannelContactAsync(s_a)).ConfigureAwait(true);
     }
 
     [Fact]

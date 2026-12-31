@@ -20,7 +20,7 @@ public sealed partial class ZaloPollStructureTests
         string connector = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
         string[] callers =
         [
-            .. Directory.EnumerateFiles(connector, "*.cs", SearchOption.AllDirectories)
+            .. RepositoryLayout.SourceFiles(connector)
                 .Where(static path => PollCall().IsMatch(File.ReadAllText(path)))
                 .Select(path => Path.GetRelativePath(connector, path).Replace('\\', '/'))
                 .Where(static path => path != Seam)
@@ -34,7 +34,7 @@ public sealed partial class ZaloPollStructureTests
     public void ConnectorSources_NeverShareAPollOrReadTheBoardOfAGroup()
     {
         string connector = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
-        Assert.All(Directory.EnumerateFiles(connector, "*.cs", SearchOption.AllDirectories), static path =>
+        Assert.All(RepositoryLayout.SourceFiles(connector), static path =>
         {
             string text = File.ReadAllText(path);
             Assert.DoesNotContain("SharePollAsync", text, StringComparison.Ordinal);

@@ -355,6 +355,27 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         }
     }
 
+    /// <inheritdoc />
+    public async Task<bool> PingAsync(TimeSpan limit, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+        if (_negotiated is not { IsConnected: true } connection)
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = await connection.PingAsync((int)limit.TotalMilliseconds, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        {
+            // A timeout, a send that failed or a connection that closed meanwhile: no sign of life either way.
+            return false;
+        }
+    }
+
     private Task ReachAsync(ConnectStage stage) => this.StageReached?.Invoke(stage) ?? Task.CompletedTask;
 
     // Nalix has no way to end a dial: cancelling its ConnectAsync only stops the wait. A dial nobody wants any more is

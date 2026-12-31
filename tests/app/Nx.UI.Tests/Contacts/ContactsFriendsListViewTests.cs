@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -13,10 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
@@ -132,44 +128,24 @@ public sealed class ContactsFriendsListViewTests
     private static List<ListBoxItem> RealizedItems(ListBox list)
         => [.. list.GetVisualDescendants().OfType<ListBoxItem>().Where(c => c.DataContext is ContactListRowViewModel)];
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ContactsView, Window, Task> body)
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
+    private static Task RunAsync(Func<WorkspaceViewModel, ContactsView, Window, Task> body)
+        => HeadlessViews.InShowcaseAsync(
+            new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
+            async (vm, _) =>
             {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+
+                ContactsView view = new() { DataContext = vm };
+                Window window = HeadlessWindows.Track(new Window { Width = 1000, Height = 260, Content = view });
+                window.Show();
+                try
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
-
-                        ContactsView view = new() { DataContext = vm };
-                        Window window = HeadlessWindows.Track(new Window { Width = 1000, Height = 260, Content = view });
-                        window.Show();
-                        try
-                        {
-                            for (int i = 0; i < 3; i++)
-                            {
-                                Dispatcher.UIThread.RunJobs();
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-                            }
-
-                            await body(vm, view, window).ConfigureAwait(true);
-                        }
-                        finally
-                        {
-                            window.Close();
-                        }
-                    }
+                    HeadlessViews.Pump();
+                    await body(vm, view, window).ConfigureAwait(true);
                 }
-
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
-    }
+                finally
+                {
+                    window.Close();
+                }
+            });
 }

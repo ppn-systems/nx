@@ -25,7 +25,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -57,13 +56,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     [Fact]
     public async Task Members_AddressChoosesTheOption_AndFiltersTheRows()
     {
-        this._navigation.Go("members?check=not-yet-in");
-        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
-        using ServiceProvider provider = this.Services(admin);
-        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-
-        string html = await RenderAsync<Members>(renderer).ConfigureAwait(true);
+        string html = await this.HtmlAsync<Members>("members?check=not-yet-in", EveryNode.ButStaffRecords).ConfigureAwait(true);
 
         foreach (string option in new[] { "not-yet-in", "unseen-30", "unseen-90", "role-ending", "elevated" })
         {
@@ -78,13 +71,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     [Fact]
     public async Task Members_WithoutReadableRoles_OffersNoElevatedChoice()
     {
-        this._navigation.Go("members?check=elevated");
-        AdminSession admin = await this.SignInAsync([AdminPermissions.MemberRead, AdminPermissions.MemberUpdate]).ConfigureAwait(true);
-        using ServiceProvider provider = this.Services(admin);
-        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-
-        string html = await RenderAsync<Members>(renderer).ConfigureAwait(true);
+        string html = await this.HtmlAsync<Members>("members?check=elevated", [AdminPermissions.MemberRead, AdminPermissions.MemberUpdate]).ConfigureAwait(true);
 
         Assert.Contains("members-check", html, StringComparison.Ordinal);
         Assert.DoesNotContain("value=\"elevated\"", html, StringComparison.Ordinal);
@@ -115,49 +102,13 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         Assert.Contains("Regular", renderer.Texts);
     }
 
-    [Fact]
-    public async Task Members_WithARunInProgress_AsksBeforeLeavingThePage_NotOnAChangeOfChoice()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // Who reads staff records gets the list of people in place of the list of accounts.
+    public async Task Members_WithARunInProgress_AsksBeforeLeavingThePage_NotOnAChangeOfChoice(bool readsStaffRecords)
     {
         this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
-        using ServiceProvider provider = this.Services(admin);
-        SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
-        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-        await renderer.Dispatcher.InvokeAsync(renderer.RenderAsync<Members>).ConfigureAwait(true);
-        MembersScreen screen = (MembersScreen)typeof(Members)
-            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer.Page)!;
-        TaskCompletionSource<OpStatus> held = new();
-        _ = this._session!.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(held.Task);
-        Task run = Task.CompletedTask;
-        await renderer.Dispatcher.InvokeAsync(() =>
-        {
-            screen.Bulk.SetAllVisible(true);
-            screen.Bulk.Open(BulkAction.Lock);
-            run = screen.Bulk.ConfirmAsync();
-        }).ConfigureAwait(true);
-        Assert.True(screen.Bulk.Runner.IsRunning);
-
-        // The confirm of the browser answers no.
-        bool stayed = false;
-        bool left = false;
-        await renderer.Dispatcher.InvokeAsync(async () =>
-        {
-            stayed = await this._navigation.AllowsAsync("members?check=not-yet-in").ConfigureAwait(true);
-            left = await this._navigation.AllowsAsync("overview").ConfigureAwait(true);
-        }).ConfigureAwait(true);
-
-        Assert.True(stayed);
-        Assert.False(left);
-        screen.Bulk.Abort();
-        _ = held.TrySetResult(OpStatus.Ok);
-        await run.ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Members_WithARunInProgress_AReaderChangesTheFilterFreely_AndIsAskedOnLeaving()
-    {
-        this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(readsStaffRecords ? ["*"] : EveryNode.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -194,13 +145,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     [Fact]
     public async Task Overview_TheNotYetInFigure_LinksToItsList()
     {
-        this._navigation.Go("overview");
-        AdminSession admin = await this.SignInAsync([AdminPermissions.MemberRead, AdminPermissions.MemberUpdate]).ConfigureAwait(true);
-        using ServiceProvider provider = this.Services(admin);
-        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-
-        string html = await RenderAsync<Overview>(renderer).ConfigureAwait(true);
+        string html = await this.HtmlAsync<Overview>("overview", [AdminPermissions.MemberRead, AdminPermissions.MemberUpdate]).ConfigureAwait(true);
 
         Assert.Contains("href=\"members?check=not-yet-in\"", html, StringComparison.Ordinal);
     }
@@ -208,43 +153,35 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     [Fact]
     public async Task Overview_WithoutTheRightToTheList_HasNoLinkToIt()
     {
-        this._navigation.Go("overview");
-        AdminSession admin = await this.SignInAsync([AdminPermissions.MemberRead]).ConfigureAwait(true);
-        using ServiceProvider provider = this.Services(admin);
-        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-
-        string html = await RenderAsync<Overview>(renderer).ConfigureAwait(true);
+        string html = await this.HtmlAsync<Overview>("overview", [AdminPermissions.MemberRead]).ConfigureAwait(true);
 
         Assert.DoesNotContain("members?check=", html, StringComparison.Ordinal);
     }
 
-    private static Task<string> RenderAsync<TPage>(HtmlRenderer renderer)
+    // Signs in with these rights, goes to the address and renders the page once.
+    private async Task<string> HtmlAsync<TPage>(string address, string[] permissions)
         where TPage : IComponent
-        => renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        this._navigation.Go(address);
+        AdminSession admin = await this.SignInAsync(permissions).ConfigureAwait(true);
+        using ServiceProvider provider = this.Services(admin);
+        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             Microsoft.AspNetCore.Components.Web.HtmlRendering.HtmlRootComponent root = await renderer.RenderComponentAsync<TPage>().ConfigureAwait(true);
             await root.QuiescenceTask.ConfigureAwait(true);
             return root.ToHtmlString();
-        });
+        }).ConfigureAwait(true);
+    }
 
     private ServiceProvider Services(AdminSession admin)
     {
-        Assembly portal = typeof(Members).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddSingleton(new PageFolds());
-        _ = services.AddLogging();
-        _ = services.AddLocalization();
-        _ = services.AddSingleton(admin);
+        ServiceCollection services = PortalPageHarness.Services(admin, this._time, this._navigation, Substitute.For<IJSRuntime>());
         _ = services.AddPortraits();
-        _ = services.AddSingleton<TimeProvider>(this._time);
-        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
-        _ = services.AddSingleton<NavigationManager>(this._navigation);
         // A factory, so that the provider disposes the screen.
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time));
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();
     }
 
@@ -271,13 +208,8 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         this._factory.Enqueue(session);
         this._session = session;
 
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, this._time, this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 

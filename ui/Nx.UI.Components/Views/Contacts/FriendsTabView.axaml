@@ -182,7 +182,7 @@
                          ScrollViewer.BringIntoViewOnFocusChange="False">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <VirtualizingStackPanel CacheLength="1.5" />
+                            <VirtualizingStackPanel CacheLength="0.5" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.Styles>
@@ -270,28 +270,33 @@
                     <Flyout Placement="BottomEdgeAlignedRight"
                             VerticalOffset="4"
                             FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                        <Border Width="180"
-                                behaviors:MenuBehavior.ClosesOnChoice="True"
-                                Margin="4"
-                                Classes.touch="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
-                                Background="{DynamicResource Nx.SidebarBg}"
-                                BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                                Padding="4">
-                            <StackPanel Spacing="2">
-                                <Button Command="{Binding OpenChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
-                                    <TextBlock Text="{Binding L.ContactsActionMessage}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                </Button>
-                                <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
-                                    <TextBlock Text="{Binding L.ContactsActionViewProfile}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                </Button>
-                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-                                <Button Command="{Binding RemoveFriendCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
-                                    <TextBlock Text="{Binding L.ContactsActionRemoveFriend}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
-                                </Button>
-                            </StackPanel>
-                        </Border>
+                        <!-- Built at the first opening, not with the row. -->
+                        <controls:LazyPart IsShown="True">
+                            <DataTemplate x:DataType="contacts:FriendContactItemViewModel">
+                                <Border Width="180"
+                                        behaviors:MenuBehavior.ClosesOnChoice="True"
+                                        Margin="4"
+                                        Classes.touch="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
+                                        Background="{DynamicResource Nx.SidebarBg}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                        Padding="4">
+                                    <StackPanel Spacing="2">
+                                        <Button Command="{Binding OpenChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
+                                            <TextBlock Text="{Binding L.ContactsActionMessage}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Button>
+                                        <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
+                                            <TextBlock Text="{Binding L.ContactsActionViewProfile}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Button>
+                                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
+                                        <Button Command="{Binding RemoveFriendCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
+                                            <TextBlock Text="{Binding L.ContactsActionRemoveFriend}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </controls:LazyPart>
                     </Flyout>
                 </Button.Flyout>
             </Button>

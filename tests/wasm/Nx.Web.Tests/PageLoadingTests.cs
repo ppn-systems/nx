@@ -694,23 +694,13 @@ public sealed class PageLoadingTests : IAsyncLifetime
 
     private ServiceProvider Services(AdminSession admin, IComponentActivator? activator = null)
     {
-        Assembly portal = typeof(Settings).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddSingleton(new PageFolds());
-        _ = services.AddLogging();
-        _ = services.AddLocalization();
-        _ = services.AddSingleton(admin);
-        _ = services.AddSingleton<TimeProvider>(this._time);
-        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
+        ServiceCollection services = PortalPageHarness.Services(admin, this._time, new FixedNavigation(), Substitute.For<IJSRuntime>());
         _ = services.AddSingleton(Substitute.For<IFileTransfer>());
         _ = services.AddPortraits();
         _ = services.AddSingleton(new StorageOptions());
-        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(Substitute.For<INavigationInterception>());
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time) { Platforms = this._platforms });
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         if (activator is not null)
         {
             _ = services.AddSingleton(activator);
@@ -728,13 +718,8 @@ public sealed class PageLoadingTests : IAsyncLifetime
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", this._permissions)));
         this._factory.Enqueue(this._session);
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, this._time, this._vault).ConfigureAwait(true);
         this._scopes.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 
@@ -752,18 +737,6 @@ public sealed class PageLoadingTests : IAsyncLifetime
             IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
             this._made.Add(component);
             return component;
-        }
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/");
-
-        // Asks the registered handlers, as a followed link does; false when one of them keeps the page.
-        public Task<bool> LeaveAsync() => this.NotifyLocationChangingAsync("https://admin.example.com/rooms", null, false).AsTask();
-
-        protected override void SetNavigationLockState(bool value)
-        {
         }
     }
 }

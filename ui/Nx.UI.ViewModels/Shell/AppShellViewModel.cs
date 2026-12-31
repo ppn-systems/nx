@@ -279,7 +279,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Selected Light/Dark/System theme preference.</summary>
     [ObservableProperty]
-    public partial ThemePreference ThemePreference { get; set; } = ThemePreference.Dark;
+    public partial ThemePreference ThemePreference { get; set; } = ThemePreference.System;
 
     /// <summary>True when running in a desktop lifetime that supports quitting.</summary>
     [ObservableProperty]
@@ -595,6 +595,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         if (isInFront)
         {
             _ = this.EvaluateIdleLock();
+        }
+
+        // After both: nothing of what a new connection brings arrives before the data closed or the lock stands.
+        if (isInFront)
+        {
+            this.CheckConnections();
         }
 
         this.IsAppInFront = isInFront;

@@ -21,7 +21,7 @@ public sealed partial class SatelliteLogExceptionTests
     {
         List<string> violations = [];
         int declarations = 0;
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "satellites"), "*.cs", SearchOption.AllDirectories)
+        foreach (string file in RepositoryLayout.SourceFiles("satellites")
             .Order(StringComparer.Ordinal))
         {
             string relative = RepositoryLayout.Relative(file);
@@ -46,6 +46,11 @@ public sealed partial class SatelliteLogExceptionTests
             if (DirectCallRegex().IsMatch(content))
             {
                 violations.Add($"{relative} (direct logger call or LoggerMessage.Define)");
+            }
+
+            if (content.Contains("CA1873", StringComparison.Ordinal))
+            {
+                violations.Add($"{relative} (CA1873 suppression)");
             }
         }
 

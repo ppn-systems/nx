@@ -63,6 +63,13 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private int _ended;
     private volatile bool _disposed;
 
+    // Completed by CheckNow and replaced once the loop has taken it. When it last was is guarded by _stateLock.
+    private TaskCompletionSource _checkRequest = NewRequest();
+    private (long Stamp, DateTimeOffset Date)? _checkedAt;
+
+    // The times the server showed that it is there: an authentication, or an answered ping.
+    private long _proofs;
+
     /// <summary>Initializes a new <see cref="SessionLifecycle"/>.</summary>
     /// <param name="transport">The long-lived connection to the pinned server.</param>
     /// <param name="vault">Token vault.</param>
@@ -118,6 +125,56 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
     /// <summary>Whether the session is authenticated on a connection that is up now.</summary>
     public bool HasAuthenticatedConnection => _state == SessionState.Connected && _transport.IsConnected;
+
+    /// <summary>
+    /// How often the server has shown that it is there, by an authentication or an answered ping. It only grows:
+    /// <see cref="HasAuthenticatedConnection"/> may still say that a dead link is up, and a new proof cannot.
+    /// </summary>
+    public long ConnectionProofs => Interlocked.Read(ref _proofs);
+
+    /// <summary>How long a check waits for the server to answer before the connection counts as dropped.</summary>
+    public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(3);
+
+    /// <summary>The least time between two checks that <see cref="CheckNow"/> accepts.</summary>
+    public static readonly TimeSpan CheckSpacing = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Asks the running loop to look at the connection now: a connected session pings the server and, without an answer
+    /// within <see cref="CheckLimit"/>, reconnects at once; a waiting one ends its wait and tries once. An attempt that
+    /// is running stays the only one, and the back-off goes on where it was.
+    /// </summary>
+    /// <returns>
+    /// <see langword="false"/> when nothing was asked: signed out, the server's key has changed, or the last check is
+    /// less than <see cref="CheckSpacing"/> ago.
+    /// </returns>
+    public bool CheckNow()
+    {
+        TaskCompletionSource request;
+        lock (_stateLock)
+        {
+            if (_disposed || _signedOutByMember || _serverKeyMismatch || _state == SessionState.SignedOut)
+            {
+                return false;
+            }
+
+            if (_checkedAt is { } last)
+            {
+                // The longer of two clocks: one may stand still while the device sleeps, one can be set back.
+                TimeSpan running = _time.GetElapsedTime(last.Stamp);
+                TimeSpan date = _time.GetUtcNow() - last.Date;
+                if ((running > date ? running : date) < CheckSpacing)
+                {
+                    return false;
+                }
+            }
+
+            _checkedAt = (_time.GetTimestamp(), _time.GetUtcNow());
+            request = _checkRequest;
+        }
+
+        _ = request.TrySetResult();
+        return true;
+    }
 
     /// <summary>
     /// Asks the server for its half of the key of the data on this device, only while the session is authenticated and
@@ -274,6 +331,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             signedIn = ToPrincipal(reply);
             _principal = signedIn;
             _state = SessionState.Connected;
+            _ = Interlocked.Increment(ref _proofs);
             _ = Interlocked.Exchange(ref _ended, 0);
             this.StartLoop(key);
             result = new SessionSignInResult(SessionSignInStatus.SignedIn, IdentityAuthFailure.None, reply.MustChangePassword);
@@ -487,6 +545,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
         _gate.Dispose();
     }
 
+    private static TaskCompletionSource NewRequest() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private static bool IsTransportFailure(Exception ex) => ex is not (OperationCanceledException or OutOfMemoryException);
 
     // The socket client cancels a pending request when the connection drops, without the caller having cancelled.
@@ -648,6 +708,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
         {
             while (!ct.IsCancellationRequested)
             {
+                bool failedCheck = false;
                 if (_state == SessionState.Connected && _transport.IsConnected)
                 {
                     if (_pending is not null)
@@ -655,8 +716,13 @@ public sealed class SessionLifecycle : IAsyncDisposable
                         await this.RetryPendingAsync(ct).ConfigureAwait(false);
                     }
 
-                    await Task.Delay(ReconnectBackoff.MonitorInterval, _time, ct).ConfigureAwait(false);
-                    continue;
+                    if (!await this.PauseAsync(ReconnectBackoff.MonitorInterval, ct).ConfigureAwait(false)
+                        || (_transport.IsConnected && await this.AnswersAsync(ct).ConfigureAwait(false)))
+                    {
+                        continue;
+                    }
+
+                    failedCheck = true;
                 }
 
                 if (_state == SessionState.Connected)
@@ -667,11 +733,17 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     }
 
                     await this.MarkReconnectingAsync(ct).ConfigureAwait(false);
-                    await Task.Delay(ReconnectBackoff.DelayFor(attempt++, _jitter()), _time, ct).ConfigureAwait(false);
+                    if (!failedCheck)
+                    {
+                        _ = await this.PauseAsync(ReconnectBackoff.DelayFor(attempt++, _jitter()), ct).ConfigureAwait(false);
+                    }
                 }
 
                 (AttemptKind kind, SessionPrincipal? principal) = await this.AttemptAsync(key, ct).ConfigureAwait(false);
                 this.PublishState();
+
+                // A check asked for while this attempt ran is answered by it.
+                this.TakeCheckRequest();
                 switch (kind)
                 {
                     case AttemptKind.Restored:
@@ -679,7 +751,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
                         this.Authenticated?.Invoke(principal!);
                         break;
                     case AttemptKind.Unreachable:
-                        await Task.Delay(ReconnectBackoff.DelayFor(attempt++, _jitter()), _time, ct).ConfigureAwait(false);
+                        _ = await this.PauseAsync(ReconnectBackoff.DelayFor(attempt++, _jitter()), ct).ConfigureAwait(false);
                         break;
                     case AttemptKind.Rejected:
                         this.RaiseEnded(SessionEndReason.Rejected);
@@ -697,6 +769,60 @@ public sealed class SessionLifecycle : IAsyncDisposable
         catch (Exception ex) when (IsTransportFailure(ex))
         {
             // Background work never lets an exception escape.
+        }
+    }
+
+    // Waits out the time, or less when a check is asked for; true then.
+    private async Task<bool> PauseAsync(TimeSpan time, CancellationToken ct)
+    {
+        Task asked;
+        lock (_stateLock)
+        {
+            asked = _checkRequest.Task;
+        }
+
+        try
+        {
+            await asked.WaitAsync(time, _time, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+
+        this.TakeCheckRequest();
+        return true;
+    }
+
+    private void TakeCheckRequest()
+    {
+        lock (_stateLock)
+        {
+            if (_checkRequest.Task.IsCompleted)
+            {
+                _checkRequest = NewRequest();
+            }
+        }
+    }
+
+    // Anything but an answer in time counts as no connection; it never ends the session.
+    private async Task<bool> AnswersAsync(CancellationToken ct)
+    {
+        try
+        {
+            bool answered = await _transport.PingAsync(CheckLimit, ct).WaitAsync(CheckLimit, _time, ct).ConfigureAwait(false);
+            if (answered)
+            {
+                // The ping answers a check asked while it was under way, too.
+                this.TakeCheckRequest();
+                _ = Interlocked.Increment(ref _proofs);
+            }
+
+            return answered;
+        }
+        catch (Exception ex) when (IsUnanswered(ex, ct))
+        {
+            return false;
         }
     }
 
@@ -854,6 +980,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     _principal = null;
                     return (AttemptKind.Aborted, null);
                 }
+
+                _ = Interlocked.Increment(ref _proofs);
 
                 return (AttemptKind.Restored, principal);
             }

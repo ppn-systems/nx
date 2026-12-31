@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+using Nx.Contracts.Tests;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -64,7 +65,7 @@ public sealed partial class SqlEnumLiteralLintTests
     {
         // The evaluated constants still contain the digits (the SQL text sent to PostgreSQL is unchanged), so the
         // lint reads the raw-string source: a fragment hole such as {MemberStatusActive} is not a digit.
-        string persistence = Path.Combine(FindRepoRoot(), "server", "Nx.Infrastructure", "Persistence");
+        string persistence = RepositoryFiles.PathOf("server/Nx.Infrastructure/Persistence");
         int scanned = 0;
         List<string> violations = [];
 
@@ -137,17 +138,6 @@ public sealed partial class SqlEnumLiteralLintTests
         Assert.Empty(FindBareEnumLiterals("UPDATE t SET attempts = attempts + 1"));
         Assert.Empty(FindBareEnumLiterals("SELECT 1 FROM t WHERE name = 'status = 1'"));
         Assert.Empty(FindBareEnumLiterals("INSERT INTO t (id, kind) VALUES ($1, $2)"));
-    }
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Repository root (Nx.sln) not found.");
     }
 
     private static List<string> FindBareEnumLiterals(string sql)

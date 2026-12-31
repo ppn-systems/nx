@@ -21,6 +21,7 @@ public sealed partial class CiAnalyzerRunTests
 {
     private const string Solution = "tests/Nx.Tests.slnx";
     private const string SwitchedByTheMatrix = "      RunAnalyzers: ${{ matrix.analyzers }}\n";
+    private const string AffectedOnly = "'$(NX_ANALYZE)' != '' and !$(NX_ANALYZE.Contains(';$(MSBuildProjectName);'))";
 
     private static readonly string[] s_mobileHeads = ["app/Nx.Android/Nx.Android.csproj", "app/Nx.iOS/Nx.iOS.csproj"];
 
@@ -56,8 +57,8 @@ public sealed partial class CiAnalyzerRunTests
     [Fact]
     public void TheShardThatBuildsTheSolutionKeepsItsAnalyzers()
     {
-        string workflow = Workflow();
-        string job = Job(workflow, "test");
+        string workflow = WorkflowFile.Read();
+        string job = WorkflowFile.Job(workflow, "test");
 
         Assert.DoesNotContain("analyzers:", Entry(AnalyzingShard()), StringComparison.Ordinal);
         Assert.Empty(SwitchesIn(workflow[..workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)]));
@@ -71,6 +72,8 @@ public sealed partial class CiAnalyzerRunTests
             """
                     env:
                       PROJECTS: ${{ matrix.build || matrix.projects }}
+                      # A pull request analyzes what it can break (Directory.Build.props); empty analyzes every project.
+                      NX_ANALYZE: ${{ needs.changes.outputs.analyze }}
                     run: |
                       set -euo pipefail
                       for p in $PROJECTS; do
@@ -85,11 +88,11 @@ public sealed partial class CiAnalyzerRunTests
     [Fact]
     public void TheStepsThatBuildAMobileHeadKeepTheirAnalyzers()
     {
-        string[] workflows = [Workflow(), Workflow("ios.yml")];
+        string[] workflows = [WorkflowFile.Read(), WorkflowFile.Read("ios.yml")];
         List<(string Job, string Step)> heads =
         [
             .. workflows.SelectMany(static workflow => JobKey().Matches(workflow[workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)..])
-                .Select(match => Job(workflow, match.Groups["key"].Value))
+                .Select(match => WorkflowFile.Job(workflow, match.Groups["key"].Value))
                 .SelectMany(static job => job.Split("\n      - ").Skip(1).Select(step => (job, step)))
                 .Where(static at => HeadBuild().IsMatch(at.step))),
         ];
@@ -124,10 +127,17 @@ public sealed partial class CiAnalyzerRunTests
         List<string> off = [.. CommittableFiles.All()
             .Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
             .SelectMany(static file => XDocument.Load(Path.Combine(RepositoryLayout.Root, file)).Descendants()
-                .Where(static element => s_switches.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)
+                .Where(element => s_switches.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)
+                    && !(file == "Directory.Build.props" && (string?)element.Parent!.Attribute("Condition") == AffectedOnly)
                     && !string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
                 .Select(element => $"{file}: {element.Name.LocalName} is '{element.Value.Trim()}'"))];
         Assert.Empty(off);
+        // The one condition that does turn them off, for a project a pull request cannot break, stands there once.
+        Assert.Equal(["Directory.Build.props"], CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets"
+            && File.ReadAllText(Path.Combine(RepositoryLayout.Root, file)).Contains("Condition=\"'$(NX_ANALYZE)'", StringComparison.Ordinal)));
+        Assert.Equal(["ci.yml"], Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"))
+            .Where(static file => File.ReadAllText(file).Contains("NX_ANALYZE:", StringComparison.Ordinal))
+            .Select(static file => Path.GetFileName(file)));
 
         // A response file passes properties to every build under its folder.
         List<string> responses = [.. CommittableFiles.All()
@@ -149,7 +159,7 @@ public sealed partial class CiAnalyzerRunTests
     /// <summary>The one matrix entry of the test shards that builds the solution.</summary>
     private static string AnalyzingShard()
     {
-        string[] entries = Job(Workflow(), "test").Split("\n          - shard: ")[1..];
+        string[] entries = WorkflowFile.Job(WorkflowFile.Read(), "test").Split("\n          - shard: ")[1..];
         entries[^1] = entries[^1][..entries[^1].IndexOf("\n    steps:\n", StringComparison.Ordinal)];
         return Assert.Single(entries, static entry => TargetsBuiltWith(Entry(entry)).Contains(Solution, StringComparer.Ordinal));
     }
@@ -160,21 +170,6 @@ public sealed partial class CiAnalyzerRunTests
 
     private static IReadOnlyList<string> TargetsBuiltWith(string entry)
         => BuildList().Match(entry).Groups["targets"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-    private static string Workflow(string name = "ci.yml")
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", name)).ReplaceLineEndings("\n");
-
-    private static string Job(string workflow, string key)
-    {
-        Match job = Regex.Match(
-            workflow,
-            $@"^  {Regex.Escape(key)}:\n(?:(?:    .*|  #.*| *)\n)*",
-            RegexOptions.Multiline,
-            TimeSpan.FromSeconds(1));
-
-        Assert.True(job.Success, $"No job '{key}' in the workflow.");
-        return job.Value;
-    }
 
     [GeneratedRegex(@"^ +build: (?<targets>.+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex BuildList();
