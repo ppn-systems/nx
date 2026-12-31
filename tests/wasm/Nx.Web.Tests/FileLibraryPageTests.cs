@@ -66,7 +66,7 @@ public sealed class FileLibraryPageTests : CrmHarness
     public async Task EveryKindOfCard_SaysWhatItMay()
     {
         LibraryFileSnapshot open = LibraryData.File(name: Name, sender: Sender, placeName: Room, elsewhere: true);
-        LibraryFileSnapshot closed = LibraryData.File(isPrivate: true, mayOpen: false, name: string.Empty, placeName: string.Empty, sender: Sender);
+        LibraryFileSnapshot closed = LibraryData.File(isPrivate: true, mayOpen: false, name: string.Empty, placeName: "Nhóm kín thử", sender: Sender);
         LibraryFileSnapshot direct = LibraryData.File(LibraryPlace.Direct, mayOpen: false, name: string.Empty, placeName: string.Empty);
         LibraryFileSnapshot group = LibraryData.File(LibraryPlace.Customer, groupMember: true, sender: string.Empty, placeName: "Nhóm thử");
         LibraryFileSnapshot staff = LibraryData.File(LibraryPlace.StaffRecord, LibraryFileKind.Document, name: string.Empty, sender: string.Empty);
@@ -86,6 +86,7 @@ public sealed class FileLibraryPageTests : CrmHarness
         {
             DomNode card = await CardAsync(page, file).ConfigureAwait(true);
             Assert.Contains(where, card.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Nhóm kín", card.Text, StringComparison.Ordinal);
             Assert.Contains(card.All(), static n => n.HasClass("file-mark--lock"));
             Assert.DoesNotContain(card.All(), static n => n.Has("data-library-tile") || n.Tag == "canvas");
         }

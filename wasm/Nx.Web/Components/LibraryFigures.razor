@@ -19,7 +19,7 @@
         <section class="card stack stack--sm" aria-labelledby="files-totals-title">
             <h2 id="files-totals-title">@L["Files_Totals"]</h2>
             <p id="files-total" class="figure">@Text("Files_Total", figures.Totals.Sum(t => t.Count), ByteText.Format(figures.Totals.Sum(t => t.SizeBytes)))</p>
-            <dl class="facts">
+            <dl class="facts files-totals">
                 @foreach (LibraryFileKind kind in s_kinds)
                 {
                     <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Text("Files_Total", figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), ByteText.Format(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes)))</dd></div>

@@ -43,11 +43,12 @@ internal static class LibraryText
         => file.Place switch
         {
             LibraryPlace.Direct => words["Files_Where_Direct"],
-            LibraryPlace.Channel => file.PlaceIsPrivate ? Private(words, file.PlaceName)
+            // A file of a private channel is told apart by sender, time, kind and size only (D12).
+            LibraryPlace.Channel => file.PlaceIsPrivate ? words["Files_Where_Private"]
                 : file.PlaceName.Length > 0 ? file.PlaceName
                 : words[file.MayOpen ? "Files_Where_Channel" : "Files_Where_Closed"],
             LibraryPlace.Customer => file.PlaceName.Length > 0 ? file.PlaceName : words["Files_Sender_Customer"],
-            LibraryPlace.Profile => file.PlaceIsPrivate ? Private(words, file.PlaceName) : words["Files_Where_Profile"],
+            LibraryPlace.Profile => file.PlaceIsPrivate ? words["Files_Where_Private"] : words["Files_Where_Profile"],
             LibraryPlace.StaffRecord => words["Files_Where_Staff"],
             LibraryPlace.DataExport => words["Files_Where_Export"],
             LibraryPlace.Any or LibraryPlace.Unused or _ => words[file.MayOpen ? "Files_Where_Unused" : "Files_Where_Closed"],
