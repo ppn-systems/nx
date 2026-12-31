@@ -5,6 +5,7 @@
 -- last voted from Nx are kept beside the poll.
 -- kind: 1 vote, 2 end, 3 create. status: 0 pending, 1 done, 2 refused, 3 blocked, 4 unknown, 5 expired, 6 not started,
 -- 7 changed.
+-- Additive: a new table and three nullable columns. Restore: the older release ignores them, so nothing is undone.
 CREATE TABLE IF NOT EXISTS omni_poll_action (
     organization_id        uuid        NOT NULL,
     id                     uuid        NOT NULL,

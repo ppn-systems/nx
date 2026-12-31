@@ -100,7 +100,9 @@ internal sealed class ChannelPollSessionService
     {
         Guid request = Guid.CreateVersion7();
         VoteChannelPollOutcome outcome = await SocketCallGuard.OutcomeAsync(
-            () => _socket.VoteChannelPollAsync(request, roomId, messageId, version, positions, ct),
+            () => SocketCallGuard.RefusableAsync(
+                () => _socket.VoteChannelPollAsync(request, roomId, messageId, version, positions, ct),
+                static refused => new VoteChannelPollOutcome(refused, null)),
             new VoteChannelPollOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
         if (outcome.Poll is { } poll)
         {
@@ -113,8 +115,7 @@ internal sealed class ChannelPollSessionService
     public async Task<ChannelPollActResult> EndAsync(Guid roomId, Guid messageId, CancellationToken ct)
     {
         Guid request = Guid.CreateVersion7();
-        OpStatus status = await SocketCallGuard.OutcomeAsync(
-            () => _socket.EndChannelPollAsync(request, roomId, messageId, ct), OpStatus.Fault).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.EndChannelPollAsync(request, roomId, messageId, ct)).ConfigureAwait(false);
         return await this.OutcomeAsync(request, status, ct).ConfigureAwait(false);
     }
 
@@ -122,9 +123,9 @@ internal sealed class ChannelPollSessionService
     {
         ArgumentNullException.ThrowIfNull(poll);
         Guid request = Guid.CreateVersion7();
-        OpStatus status = await SocketCallGuard.OutcomeAsync(
-            () => _socket.CreateChannelPollAsync(request, roomId, poll.Question, poll.Options, poll.Multiple, poll.Anonymous, ct),
-            OpStatus.Fault).ConfigureAwait(false);
+        OpStatus status = await SocketCallGuard
+            .StatusAsync(() => _socket.CreateChannelPollAsync(request, roomId, poll.Question, poll.Options, poll.Multiple, poll.Anonymous, ct))
+            .ConfigureAwait(false);
         return await this.OutcomeAsync(request, status, ct).ConfigureAwait(false);
     }
 

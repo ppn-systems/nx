@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -152,6 +153,29 @@ public sealed class ChannelPollActionServiceTests
         Assert.DoesNotContain("Phở", audit.DetailJson ?? string.Empty, StringComparison.Ordinal);
         Assert.DoesNotContain("gì", audit.DetailJson ?? string.Empty, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(ChannelPollActionStatus.Blocked, 1)]
+    [InlineData(ChannelPollActionStatus.Refused, 3)]
+    public async Task ABlockedReply_OrThreeRefusalsInARow_PauseTheAccount_ForTwoMinutes(ChannelPollActionStatus outcome, int times)
+    {
+        ChannelPollActionService service = await this.CreateAsync().ConfigureAwait(true);
+        for (int i = 0; i < times; i++)
+        {
+            Assert.Equal(OpStatus.Ok, await this.VoteOnANewPollAsync(service).ConfigureAwait(true));
+            Assert.True(await _actions!.FinishAsync(s_organization, _store.Commands[^1].Id, outcome, null, _time.GetUtcNow()).ConfigureAwait(true));
+            _time.Advance(TimeSpan.FromSeconds(10));
+        }
+
+        Assert.Equal(OpStatus.RateLimited, await this.VoteOnANewPollAsync(service).ConfigureAwait(true));
+        Assert.Equal(times, _store.Commands.Count);
+
+        _time.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(OpStatus.Ok, await this.VoteOnANewPollAsync(service).ConfigureAwait(true));
+    }
+
+    private async Task<OpStatus> VoteOnANewPollAsync(ChannelPollActionService service)
+        => (await service.VoteAsync(Context(), Guid.CreateVersion7(), _conversation, this.Seed().Id, 0, [1], default).ConfigureAwait(false)).Status;
 
     [Fact]
     public void TheActSwitch_WithoutTheReadSwitch_StopsTheStart_AndNamesBoth()

@@ -159,6 +159,55 @@ public sealed class ZaloPollActionTests
     }
 
     [Theory]
+    [InlineData(ConnectorCommandKind.VoteConversationPoll)]
+    [InlineData(ConnectorCommandKind.EndConversationPoll)]
+    [InlineData(ConnectorCommandKind.CreateConversationPoll)]
+    public async Task AStopDuringTheAct_IsUnknown_AndNoLaterRunSendsItAgain(ConnectorCommandKind kind)
+    {
+        using CancellationTokenSource stop = new();
+        int sent = 0;
+        async Task<ZaloPollDetail> StoppedAsync()
+        {
+            sent++;
+            await stop.CancelAsync().ConfigureAwait(false);
+            throw new OperationCanceledException(stop.Token);
+        }
+
+        this.Reads(Detail());
+        _ = _api.VotePollAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<long[]>(), Arg.Any<CancellationToken>()).Returns(_ => StoppedAsync());
+        _ = _api.LockPollAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<CancellationToken>()).Returns(_ => StoppedAsync());
+        _ = _api.CreatePollAsync(Arg.Any<ZaloSession>(), "group-1", Arg.Any<ZaloPollCreateOptions>(), Arg.Any<CancellationToken>()).Returns(_ => StoppedAsync());
+        ConnectorCommandRecord command = this.Command(kind, wish: [1]);
+
+        // Nothing is thrown, so the command is not given back to be claimed again.
+        await this.Handler().RunAsync(command, stop.Token);
+        Assert.Equal(ChannelPollActionStatus.Unknown, _row!.Status);
+
+        // After a restart.
+        await this.Handler().RunAsync(command, CancellationToken.None);
+
+        Assert.Equal(1, sent);
+        Assert.Equal(ChannelPollActionStatus.Unknown, _row.Status);
+    }
+
+    [Fact]
+    public async Task ABlockedReply_PausesTheAccount_SoTheNextActAsksNothing()
+    {
+        this.Reads(Detail());
+        _ = _api.VotePollAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<long[]>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("too many", 429));
+
+        await this.Handler().RunAsync(this.Command(ConnectorCommandKind.VoteConversationPoll, wish: [1]), CancellationToken.None);
+        Assert.Equal(ChannelPollActionStatus.Blocked, _row!.Status);
+        _api.ClearReceivedCalls();
+
+        await this.Handler().RunAsync(this.Command(ConnectorCommandKind.VoteConversationPoll, wish: [1]), CancellationToken.None);
+
+        Assert.Empty(_api.ReceivedCalls());
+        Assert.Equal(ChannelPollActionStatus.NotStarted, _row.Status);
+    }
+
+    [Theory]
     [InlineData(true, ChannelPollActionStatus.Done)]
     [InlineData(false, ChannelPollActionStatus.Unknown)]
     public async Task AnEnd_IsDoneOnlyWhenTheNextReadSaysClosed(bool closed, ChannelPollActionStatus expected)

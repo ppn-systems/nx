@@ -9,6 +9,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nalix.SDK.Options;
+using Nalix.Abstractions.Networking.Protocols;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Shell.Services.Omnichannel;
@@ -130,6 +133,24 @@ public sealed class ChannelPollSessionServiceTests
 
             Assert.Equal(expected, result);
             _ = await socket.ReceivedWithAnyArgs(1).VoteChannelPollAsync(default, default, default, default, default!, default).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AVoteTheServerRefusesToHear_IsNotSent_AndNothingIsAsked()
+    {
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await using (store.ConfigureAwait(true))
+        {
+            IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
+            _ = socket.VoteChannelPollAsync(default, default, default, default, default!, default)
+                .ThrowsAsyncForAnyArgs(new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x4112, 7, TimeSpan.Zero, 0));
+            ChannelPollSessionService service = new(socket, store, new FakeTimeProvider(), static (_, _, _) => { });
+
+            ChannelPollActResult result = await service.VoteAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true);
+
+            Assert.Equal(ChannelPollActResult.NotSent, result);
+            _ = await socket.DidNotReceiveWithAnyArgs().GetChannelPollActionAsync(default, default).ConfigureAwait(true);
         }
     }
 
