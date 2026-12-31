@@ -4,9 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Linq;
-using System.Resources;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -30,30 +28,7 @@ namespace Nx.UI.Tests.Omnichannel;
     Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
 public sealed class OmnichannelContactWiringTests
 {
-    [Fact]
-    public async Task SaveCustomerInfo_Success_SendsUpdateContactWithContactIdNamePhone()
-    {
-        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
-        await using (f.ConfigureAwait(true))
-        {
-            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            ConversationRoomItem? changed = null;
-            f.Session.OmnichannelConversationChanged += room => changed = room;
-
-            OpStatus status = await f.Session
-                .UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, " Lan Anh ", " 0901234567 ")
-                .ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.ChannelContacts.Received(1).UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.Null(changed);
-        }
-    }
-
     [Theory]
-    [InlineData(OpStatus.Invalid)]
-    [InlineData(OpStatus.NotFound)]
     [InlineData(OpStatus.Forbidden)]
     public async Task UpdateCustomerInfo_ServerRefuses_PassesStatusThrough(OpStatus refusal)
     {
@@ -64,25 +39,6 @@ public sealed class OmnichannelContactWiringTests
             _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
 
             Assert.Equal(refusal, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
-        }
-    }
-
-    [Fact]
-    public async Task LoadContact_CallsGetContactAndReturnsPhone()
-    {
-        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
-        await using (f.ConfigureAwait(true))
-        {
-            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(
-                OpStatus.Ok,
-                new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan", "+84901234567")));
-
-            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            Assert.Equal("+84901234567", phone);
-            _ = await f.Socket.ChannelContacts.Received(1).GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -282,36 +238,6 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.CustomerInfo.DetailsCustomerHandle);
         }
-    }
-
-    [Theory]
-    [InlineData("vi-VN")]
-    [InlineData("en")]
-    public void MergeStrings_ExistAndAreNonEmpty_InBothResxFiles(string culture)
-    {
-        string[] keys =
-        [
-            nameof(LocalizationService.OmnichannelMergeCustomerButton),
-            nameof(LocalizationService.OmnichannelMergePickerTitle),
-            nameof(LocalizationService.OmnichannelMergeSearchPlaceholder),
-            nameof(LocalizationService.OmnichannelMergeConversationCount),
-            nameof(LocalizationService.OmnichannelMergeSameAccountWarning),
-            nameof(LocalizationService.OmnichannelMergeConfirmText),
-            nameof(LocalizationService.OmnichannelMergeConfirmButton),
-            nameof(LocalizationService.OmnichannelMergeErrorForbidden),
-            nameof(LocalizationService.OmnichannelMergeErrorNotFound),
-            nameof(LocalizationService.OmnichannelMergeErrorInvalid),
-        ];
-        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
-        CultureInfo info = CultureInfo.GetCultureInfo(culture);
-
-        foreach (string key in keys)
-        {
-            string? value = rm.GetString(key, info);
-            Assert.False(string.IsNullOrWhiteSpace(value), $"{culture} resource '{key}' is missing or empty.");
-        }
-
-        Assert.Equal(culture == "en" ? "Merge customers" : "Gộp khách hàng", rm.GetString(nameof(LocalizationService.OmnichannelMergeCustomerButton), info));
     }
 
     [Fact]

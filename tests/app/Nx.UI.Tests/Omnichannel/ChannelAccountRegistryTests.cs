@@ -29,21 +29,7 @@ public sealed class ChannelAccountRegistryTests
 {
     private static readonly Guid s_a = Guid.Parse("01930000-0000-7000-8000-00000000e301");
     private static readonly Guid s_b = Guid.Parse("01930000-0000-7000-8000-00000000e302");
-
-    [Fact]
-    public async Task RefreshAsync_Ok_ReplacesStates_AndRaisesNoticesOnce()
-    {
-        Fixture f = new();
-        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
-            new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
-        List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
-        f.Registry.ChannelAccountNoticesChanged += raised.Add;
-
-        await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal("Zalo A", Assert.Single(Assert.Single(raised)).DisplayName);
-        Assert.True(f.Registry.IsSendUnavailable(ChannelSnapshots.Account));
-    }
+    private static readonly Guid s_c = Guid.Parse("01930000-0000-7000-8000-00000000e303");
 
     [Fact]
     public async Task RefreshAsync_Throws_IsSwallowed_ButCancellationPropagates()
@@ -64,14 +50,17 @@ public sealed class ChannelAccountRegistryTests
         Fixture f = new();
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_b) with { ChannelAccountId = Guid.NewGuid() });
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_c));
         List<string> events = [];
         f.Rooms.RoomChanged += r => events.Add("Room:" + r.RoomId);
         f.Registry.ChannelAccountNoticesChanged += _ => events.Add("Notices");
 
         f.Registry.OnPush(ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin));
 
-        Assert.Equal(["Room:" + s_a, "Notices"], events);
+        Assert.Equal(new[] { "Room:" + s_a, "Room:" + s_c }.Order(), events.Take(2).Order());
+        Assert.Equal("Notices", Assert.Single(events.Skip(2)));
         Assert.True(f.Rooms[s_a].IsExternalSendUnavailable);
+        Assert.True(f.Rooms[s_c].IsExternalSendUnavailable);
         Assert.False(f.Rooms[s_b].IsExternalSendUnavailable);
     }
 

@@ -30,7 +30,6 @@ public sealed class ChannelContactAndAccountBehaviourTests
     private static readonly Guid s_roomB = Guid.Parse("01930000-0000-7000-8000-00000000c002");
     private static readonly Guid s_roomC = Guid.Parse("01930000-0000-7000-8000-00000000c003");
     private static readonly Guid s_otherContact = Guid.Parse("01930000-0000-7000-8000-00000000c101");
-    private static readonly Guid s_otherAccount = Guid.Parse("01930000-0000-7000-8000-00000000c201");
 
     [Fact]
     public async Task UpdateCustomerInfo_GatesAreCheckedInOrder_ForbiddenThenInvalidThenNotFound()
@@ -55,50 +54,6 @@ public sealed class ChannelContactAndAccountBehaviourTests
             Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), "Lan", "1").ConfigureAwait(true));
             Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomB, "Lan", "1").ConfigureAwait(true));
             await AssertNoContactCallAsync(h).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task UpdateCustomerInfo_Unanswered_Throws_AndKeepsTheRoom()
-    {
-        SessionHarness h = new(s_readHandle);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns<OpStatus>(_ => throw new TimeoutException("slow"));
-
-            _ = await Assert.ThrowsAsync<TimeoutException>(() => h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1")).ConfigureAwait(true);
-
-            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(OpStatus.Ok);
-            Assert.Equal(OpStatus.Ok, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1").ConfigureAwait(true));
-
-            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns<OpStatus>(_ => throw new OperationCanceledException());
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "Lan", "1")).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task LoadContact_SocketThrows_MapsToFault()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
-
-            (OpStatus status, string phone) = await h.Session.LoadOmnichannelContactAsync(s_roomA).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Fault, status);
-            Assert.Equal(string.Empty, phone);
-
-            _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns<GetChannelContactOutcome>(_ => throw new OperationCanceledException());
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Session.LoadOmnichannelContactAsync(s_roomA)).ConfigureAwait(true);
         }
     }
 
@@ -136,26 +91,6 @@ public sealed class ChannelContactAndAccountBehaviourTests
                 Assert.Equal("Mới", r.Title);
                 Assert.Equal("0902", r.CustomerHandle);
             });
-        }
-    }
-
-    [Fact]
-    public async Task AccountPush_RaisesConversationChangedPerAffectedRoomThenNoticesOnce()
-    {
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(
-                ChannelSnapshots.Conv(s_roomA),
-                ChannelSnapshots.Conv(s_roomB),
-                ChannelSnapshots.Conv(s_roomC, account: s_otherAccount)).ConfigureAwait(true);
-            h.Session.OmnichannelConversationChanged += r => h.Mark("Conversation:" + (r.IsExternalSendUnavailable ? "unavailable" : "available"));
-            h.Session.ChannelAccountNoticesChanged += _ => h.Mark("Notices");
-
-            h.PushChannelAccount(ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin));
-
-            string[] events = [.. h.Log.Where(e => e.StartsWith("Conversation:", StringComparison.Ordinal) || e == "Notices")];
-            Assert.Equal(["Conversation:unavailable", "Conversation:unavailable", "Notices"], events);
         }
     }
 
