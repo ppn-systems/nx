@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -58,7 +59,7 @@ internal static class ShowcaseSeedCatalog
     {
         List<ConversationMemberItem> teamMembers =
         [
-            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", AvatarColorIndex = 0 },
+            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", Role = RoomMemberRole.Owner, AvatarColorIndex = 0 },
             .. CreateColleagues(minhAnhId, quocBaoId, thaoVyId, hoangNamId),
         ];
 
@@ -79,6 +80,7 @@ internal static class ShowcaseSeedCatalog
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.PrivateChannel,
             Title = "Điều phối dự án",
+            MyRole = RoomMemberRole.Owner,
             Topic = "Kế hoạch triển khai & Phối hợp liên phòng ban",
             AvatarColorIndex = 1,
             IsPinned = true,
