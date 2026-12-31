@@ -28,6 +28,15 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Erasure and export:** an erased member's confirmations are deleted; an announcement an erased member wrote stays and shows a placeholder for the author. A member's export holds the announcements they wrote and their own confirmations.
 - Logs, audit rows, push payloads and queued notifications carry ids only, never the title or the text. The app keeps announcements in memory, not on the device.
 
+## Picture library
+
+- **Purpose** (owner decision 2026-12-31): freeing storage, and checking what is kept in the organization's name. It covers the pictures members sent in channels, in 1-1 messages and to customers, those sent before the decision included: each with sender, time and place (a channel, the other person of a 1-1 message, or a customer). Never a caption and never a picture a customer sent. A history cleared for all, a recalled and an expired message are not in it.
+- **Who has access:** `compliance.picture.read` to see and `compliance.picture.delete` to delete. The Owner system role has them; only an owner gives them to anyone else. Oversight of messages still covers channels only.
+- **What is recorded:** every list, every link given out and every deletion, as an audit entry with ids and numbers only, written before anything leaves the server. There are no small copies, so each link gives the original, and somebody who was given it can save the picture outside Nx. The server limits how many pictures one member may be given in an hour.
+- **How long:** the library keeps no copy of its own, so a picture stays as long as its message keeps it. Its audit entries are kept as long as other administrative audit entries. A deletion takes Nx's copy and keeps the message's text; a platform keeps its own copy of what was sent to a customer.
+- **Export and erasure:** a member's export holds the audit entries in which they are the actor or the target, and says which of their pictures an administrator removed and when. Erasing a member does not delete the pictures they sent: they stay, under a placeholder for the sender.
+- **Legal review is open** and belongs to the owner: whether, and on what basis, an organization may view pictures from 1-1 messages, and pictures of minors. Nothing here says that it is lawful (verify with counsel).
+
 ## Polls
 
 - **Purpose:** members of an internal room collect a choice. Stored: the question (the message), the options, and per voter the account id, the chosen options and the time.
@@ -160,7 +169,7 @@ Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo
 
 ## Customers on the admin portal
 
-The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. The table of all customers shows the book above: the phone number only as the server masks it, and a customer's record shows birthday, e-mail address and gender, which a member with `omnichannel.conversation.handle` may change. It shows no message or conversation content. Nothing about a customer is written to browser storage or a page title, and an address holds only ids and filter choices, never a name, a phone number or what was searched for. It all is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
+The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. The table of all customers shows the book above: the phone number only as the server masks it, and a customer's record shows birthday, e-mail address and gender, which a member with `omnichannel.conversation.handle` may change. The CRM shows no message or conversation content. Nothing about a customer is written to browser storage or a page title, and an address holds only ids and filter choices, never a name, a phone number or what was searched for. It all is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
 
 ## Figures about employees at work
 
