@@ -1,5 +1,6 @@
 // Moves a file between this browser and the one storage address of the portal's deployment, and nowhere else.
-// Exposes window.nxTransfer. A link is a credential: nothing here writes it anywhere.
+// Exposes window.nxTransfer. A link is a credential: nothing here writes it anywhere, and a file name is written only
+// into the download the user asked for.
 (function () {
     'use strict';
 
@@ -8,7 +9,19 @@
     var STALL_MS = 60 * 1000;
     var UPLOAD_MS = 5 * 60 * 1000;
     var SLOWEST_BYTES_PER_SECOND = 20 * 1024;
+    // Long enough for a phone to ask where to save before the bytes are dropped.
+    var SAVE_MS = 60 * 1000;
+    var EXTENSIONS = {
+        'application/pdf': ['pdf'],
+        'image/jpeg': ['jpg', 'jpeg'],
+        'image/png': ['png'],
+        'image/webp': ['webp'],
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx']
+    };
     var running = [];
+    var taken = {};
+    var nextKey = 1;
+    var saved = [];
 
     // Checked before any request: the origin of the link is the configured one. Plain http is for localhost only.
     function allowed(url, origin) {
@@ -18,16 +31,19 @@
         return link.origin === origin;
     }
 
+    // A file taken earlier by its key, or the first file of an input.
     function chosen(inputId) {
+        if (Object.prototype.hasOwnProperty.call(taken, inputId)) { return taken[inputId]; }
         var input = document.getElementById(inputId);
         return input && input.files && input.files.length > 0 ? input.files[0] : null;
     }
 
     // One transfer: its result is given once, its timers end with it and stop() ends it from outside.
-    function transfer(start) {
+    function transfer(group, start) {
         return new Promise(function (resolve) {
             var timers = {};
             var job = {
+                group: group,
                 done: false,
                 cancel: function () {},
                 timer: function (name, ms) {
@@ -49,7 +65,7 @@
         });
     }
 
-    function send(job, file, url, contentType, headers, mayRepeat) {
+    function send(job, file, url, contentType, headers, mayRepeat, progress) {
         var request = new XMLHttpRequest();
         var allSent = false;
         job.cancel = function () { request.abort(); };
@@ -63,7 +79,16 @@
                 request.setRequestHeader(name, headers[name]);
             }
         });
-        request.upload.onprogress = function () { job.timer('stall', STALL_MS); };
+        var percent = -1;
+        request.upload.onprogress = function (event) {
+            job.timer('stall', STALL_MS);
+            if (!progress || !event || !event.lengthComputable || !event.total || job.done) { return; }
+            var now = Math.floor(event.loaded * 100 / event.total);
+            if (now !== percent) {
+                percent = now;
+                progress.invokeMethodAsync('OnProgress', now);
+            }
+        };
         // After the last byte only the limit of the whole upload is left.
         request.upload.onload = function () {
             allSent = true;
@@ -78,7 +103,7 @@
         request.onerror = function () {
             // Once more, and only when the whole body had gone out and no answer came.
             if (allSent && mayRepeat && !job.done) {
-                send(job, file, url, contentType, headers, false);
+                send(job, file, url, contentType, headers, false, progress);
             } else {
                 job.end('failed');
             }
@@ -97,6 +122,59 @@
         return 'data:' + type + ';base64,' + window.btoa(binary);
     }
 
+    // The bytes behind a link, handed to done(type, chunks) once all are there. Never read from a cache.
+    function read(job, url, maxBytes, types, done) {
+        var abort = new AbortController();
+        job.cancel = function () { abort.abort(); };
+        job.timer('stall', STALL_MS);
+        window.fetch(url, { method: 'GET', redirect: 'error', cache: 'no-store', credentials: 'omit', signal: abort.signal })
+            .then(function (response) {
+                if (!response.ok) { job.end('failed'); return null; }
+                var type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+                if (types && types.indexOf(type) < 0) { job.end('wrong-type'); return null; }
+                var reader = response.body.getReader();
+                var chunks = [];
+                var size = 0;
+                var next = function () {
+                    return reader.read().then(function (part) {
+                        if (job.done) { return null; }
+                        if (part.done) { done(type, chunks); return null; }
+                        size += part.value.length;
+                        if (size > maxBytes) { job.end('too-large'); return null; }
+                        chunks.push(part.value);
+                        job.timer('stall', STALL_MS);
+                        return next();
+                    });
+                };
+                return next();
+            })
+            .catch(function () { job.end('failed'); });
+    }
+
+    // Vietnamese letters stay. Control and direction characters, and what a file system refuses, go. The name ends in an
+    // extension of the stored type whatever it claimed, because nobody checked the content.
+    function saveName(name, type, fallback) {
+        var clean = function (text) {
+            return String(text || '')
+                .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g, '')
+                .replace(/[\\/:*?"<>|]/g, '-')
+                .replace(/^[.\s]+|[.\s]+$/g, '');
+        };
+        var result = clean(name) || clean(fallback) || 'file';
+        var extensions = EXTENSIONS[type] || [];
+        var dot = result.lastIndexOf('.');
+        var extension = dot < 0 ? '' : result.slice(dot + 1).toLowerCase();
+        return extensions.length && extensions.indexOf(extension) < 0 ? result + '.' + extensions[0] : result;
+    }
+
+    function release(entry) {
+        var index = saved.indexOf(entry);
+        if (index < 0) { return; }
+        saved.splice(index, 1);
+        window.clearTimeout(entry.timer);
+        URL.revokeObjectURL(entry.url);
+    }
+
     window.nxTransfer = {
         // [name, type, size] of the chosen file, or null.
         inspect: function (inputId) {
@@ -104,51 +182,88 @@
             return file ? [file.name, file.type, String(file.size)] : null;
         },
 
-        // 'ok', 'foreign', 'failed' or 'stopped'.
-        upload: function (inputId, url, origin, contentType, headers) {
+        // Keeps every chosen file here, so that they outlive the input, and empties the input, so that choosing the same
+        // file again is a change again. [key, name, type, size] for each.
+        take: function (inputId) {
+            var input = document.getElementById(inputId);
+            if (!input || !input.files) { return []; }
+            var list = Array.prototype.map.call(input.files, function (file) {
+                var key = 'picked-' + nextKey++;
+                taken[key] = file;
+                return [key, file.name, file.type, String(file.size)];
+            });
+            input.value = '';
+            return list;
+        },
+
+        drop: function (keys) {
+            keys.forEach(function (key) { delete taken[key]; });
+        },
+
+        // 'ok', 'foreign', 'failed' or 'stopped'. progress, when given, hears OnProgress with whole percents.
+        upload: function (inputId, url, origin, contentType, headers, progress) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
             var file = chosen(inputId);
             if (!file) { return Promise.resolve('failed'); }
-            return transfer(function (job) {
+            return transfer('upload', function (job) {
                 job.timer('whole', UPLOAD_MS + Math.ceil(file.size / SLOWEST_BYTES_PER_SECOND) * 1000);
-                send(job, file, url, contentType, headers, true);
+                send(job, file, url, contentType, headers, true, progress);
             });
         },
 
         // A data: URL of the picture, or 'foreign', 'too-large', 'wrong-type', 'failed' or 'stopped'.
-        image: function (url, origin) {
+        image: function (url, origin, maxBytes) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
-            return transfer(function (job) {
-                var abort = new AbortController();
-                job.cancel = function () { abort.abort(); };
-                job.timer('stall', STALL_MS);
-                window.fetch(url, { method: 'GET', redirect: 'error', cache: 'no-store', credentials: 'omit', signal: abort.signal })
-                    .then(function (response) {
-                        if (!response.ok) { job.end('failed'); return null; }
-                        var type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-                        if (TYPES.indexOf(type) < 0) { job.end('wrong-type'); return null; }
-                        var reader = response.body.getReader();
-                        var chunks = [];
-                        var size = 0;
-                        var next = function () {
-                            return reader.read().then(function (part) {
-                                if (job.done) { return null; }
-                                if (part.done) { job.end(dataUrl(type, chunks)); return null; }
-                                size += part.value.length;
-                                if (size > MAX_BYTES) { job.end('too-large'); return null; }
-                                chunks.push(part.value);
-                                job.timer('stall', STALL_MS);
-                                return next();
-                            });
-                        };
-                        return next();
-                    })
-                    .catch(function () { job.end('failed'); });
+            return transfer('image', function (job) {
+                read(job, url, maxBytes || MAX_BYTES, TYPES, function (type, chunks) { job.end(dataUrl(type, chunks)); });
             });
         },
 
-        stop: function () {
-            running.slice().forEach(function (job) { job.end('stopped'); });
+        // Puts the picture into the image element itself. 'ok', 'foreign', 'too-large', 'wrong-type', 'failed' or 'stopped'.
+        show: function (url, origin, elementId, maxBytes) {
+            if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
+            return transfer('show', function (job) {
+                read(job, url, maxBytes, TYPES, function (type, chunks) {
+                    var image = document.getElementById(elementId);
+                    if (!image) { job.end('failed'); return; }
+                    image.src = dataUrl(type, chunks);
+                    job.end('ok');
+                });
+            });
+        },
+
+        clear: function (elementId) {
+            var image = document.getElementById(elementId);
+            if (image) { image.removeAttribute('src'); }
+        },
+
+        // Fetches the bytes and saves them under a safe name, without ever going to the link.
+        save: function (url, origin, name, type, fallback, maxBytes) {
+            if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
+            return transfer('save', function (job) {
+                read(job, url, maxBytes, null, function (ignored, chunks) {
+                    var entry = { url: URL.createObjectURL(new Blob(chunks, { type: type })) };
+                    var link = document.createElement('a');
+                    link.href = entry.url;
+                    link.download = saveName(name, type, fallback);
+                    link.click();
+                    entry.timer = window.setTimeout(function () { release(entry); }, SAVE_MS);
+                    saved.push(entry);
+                    job.end('ok');
+                });
+            });
+        },
+
+        // Drops what was saved: the page is left or a right is gone.
+        release: function () {
+            saved.slice().forEach(release);
+        },
+
+        // Ends the transfers of one group ('upload', 'image', 'show', 'save'), or all of them.
+        stop: function (group) {
+            running.slice().forEach(function (job) {
+                if (!group || job.group === group) { job.end('stopped'); }
+            });
         }
     };
 })();

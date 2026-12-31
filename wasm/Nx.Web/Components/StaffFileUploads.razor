@@ -1,0 +1,57 @@
+@inject IStringLocalizer<Strings> L
+@inject AdminSession Session
+
+@* The files on their way, and those that did not arrive. *@
+
+@if (Screen.Files is { Uploads.Count: > 0 } files)
+{
+    <section id="sf-uploads" class="card stack stack--sm" aria-labelledby="sf-uploads-title">
+        <h2 id="sf-uploads-title">@L["StaffFile_Uploads"]</h2>
+        <ul class="file-list">
+            @foreach (StaffUpload upload in files.Uploads)
+            {
+                <li @key="upload.Key" class="file-item file-upload">
+                    <div class="file-item__text">
+                        <span class="file-item__name">@upload.Label</span>
+                        <span class="field__help">@StaffFileText.Kind(L, upload.Kind)</span>
+                    </div>
+                    @switch (upload.State)
+                    {
+                        case StaffUploadState.Waiting:
+                            <p class="field__help file-item__wide" role="status">@L[Session.IsOffline ? "StaffFile_WaitingConnection" : "StaffFile_Waiting"]</p>
+                            break;
+                        case StaffUploadState.Sending:
+                            <div class="file-item__wide file-sending">
+                                <progress class="progress" max="100" value="@upload.Percent" aria-label="@upload.Label"></progress>
+                                <span class="file-percent">@upload.Percent%</span>
+                            </div>
+                            break;
+                        case StaffUploadState.Completing:
+                            <p class="field__help file-item__wide" role="status">@L["StaffFile_Saving"]</p>
+                            break;
+                        default:
+                            <p class="error file-item__wide" role="alert">@L[upload.ErrorKey ?? "StaffFile_Error_Transfer"]</p>
+                            <div class="cluster file-item__wide">
+                                @if (files.MayRetry(upload))
+                                {
+                                    <button type="button" class="btn btn--secondary btn--sm act-upload-retry" disabled="@files.IsRunning" @onclick="() => files.RetryAsync(upload)">@L["State_Retry"]</button>
+                                }
+                                <button type="button" class="btn btn--link btn--sm act-upload-dismiss" disabled="@files.IsRunning" @onclick="() => files.DismissAsync(upload)">@L["StaffFile_Dismiss"]</button>
+                            </div>
+                            break;
+                    }
+                </li>
+            }
+        </ul>
+        @if (files.IsRunning && files.Uploads.All(static u => u.State != StaffUploadState.Completing))
+        {
+            <div class="cluster">
+                <button id="sf-cancel" type="button" class="btn btn--secondary" @onclick="files.CancelRun">@L["Common_Cancel"]</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+}

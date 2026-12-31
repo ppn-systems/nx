@@ -120,6 +120,7 @@
 
 <h3>Employment records</h3>
 <p>An Organization may keep a record about an employee, with or without an account. It may hold personal details, a contact e-mail address (beside the phone number, and also for an employee without an account), an emergency contact, the identity paper, work, pay and insurance, leaving, contracts, pay history, training, discipline, accidents, occupational disease, and days off and overtime by year. Accidents and occupational disease are health data, which is sensitive personal data. The identity card or passport number, tax code, bank account number and every salary are stored encrypted. For an employee without an account, the Organization empties the phone number, contact e-mail address and emergency contact itself, or deletes the record once its term is over.</p>
+<p>The Organization may also keep with a record copies of papers: employment contracts, both sides of the identity card or the passport, degrees, the CV, decisions, the health certificate and other papers. Health certificates and the papers about accidents and occupational disease are sensitive personal data. The files lie in the private object storage the deployment is configured with and are opened or downloaded through short-lived links. A file that someone has downloaded is outside the access control, retention and deletion of the Service.</p>
 <p>Only members of the Organization to whom its owner has granted access to these records can see them.</p>
 
 <h2 id="purposes">5. Why personal data is processed</h2>
@@ -167,7 +168,7 @@
 <li>Ordinary messages and files are kept according to the Organization&rsquo;s own retention settings. Messages that are set to disappear are cleared shortly after they expire.</li>
 <li>Sign-in records, device-session records and audit records are kept for configurable periods and are then removed.</li>
 <li>Raw inbound events received from the Platforms are kept only briefly, while they are being processed, and are then emptied.</li>
-<li>An employment record is kept until a person of the Organization deletes it. The Organization may set a term in months after the employee has left; none is set by default, and the Service deletes no record by itself. Erasing an account does not delete the record.</li>
+<li>An employment record is kept until a person of the Organization deletes it. The Organization may set a term in months after the employee has left; none is set by default, and the Service deletes no record by itself. Erasing an account does not delete the record, nor the files kept with it, except that once a leaving date is set the CVs are deleted.</li>
 <li>A legal hold set by an Organization suspends deletion for as long as the hold applies.</li>
 <li>Records that the law requires to be kept are kept for the period the law requires.</li>
 </ul>
@@ -179,7 +180,8 @@
 <h2 id="security">11. Security</h2>
 <p>We use reasonable technical and organizational measures to protect personal data. They include:</p>
 <ul>
-<li>encryption in transit (the Service&rsquo;s own encrypted channel using X25519 key agreement and ChaCha20-Poly1305, and TLS) and encryption of stored data;</li>
+<li>encryption in transit (the Service&rsquo;s own encrypted channel using X25519 key agreement and ChaCha20-Poly1305, and TLS);</li>
+<li>encryption by the Service of channel credentials, and of the identity card or passport number, tax code, bank account number and salaries in employment records. The Service does not itself encrypt other stored data, and stored files in particular, including the pictures of identity papers; encryption of those, where there is any, is that of the storage and database the deployment uses;</li>
 <li>strict logical separation of each Organization&rsquo;s data;</li>
 <li>passwords stored only as salted hashes, and session secrets stored only as hashes;</li>
 <li>role-based access control with audit logging of administrative actions;</li>

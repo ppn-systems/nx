@@ -83,10 +83,15 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval
 The repository policy keeps `ws://localhost:*` for development only; `deploy-admin.yml` deletes that token so production sends `connect-src 'self' wss:`. The user may type any `wss://` server (owner decision 2026-12-20); `ADMIN_WEBSOCKET_URL` is only the default server and is optional (like `ADMIN_SERVER_PUBLIC_KEY`): when unset the portal opens the choose-server screen on first visit and remembers the choice in the browser. Production should still set both.
 
 **The one storage address.** `wwwroot/js/transfer.js` is the one exception to "no `HttpClient`" and to "do not relax the CSP": it sends
-and reads the organization's logo, and no other file, directly to and from the origin in `Storage:Origin`. When the GitHub Variable
+and reads the organization's logo and the files of staff records, and no other file, directly to and from the origin in `Storage:Origin`. When the GitHub Variable
 `ADMIN_STORAGE_ORIGIN` is set, `deploy-admin.yml` writes it there and production sends exactly `connect-src 'self' wss: <origin>`;
 otherwise `connect-src 'self' wss:` and the portal sends nothing. A link is a credential that lasts 5 minutes: our code writes it
 nowhere, but the browser may print its own line about a failed request.
+
+**Files of a staff record** (`Components/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
+list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word
+file has no preview, only a download: a frame or object needs a wider CSP; a `blob:` address opened in a new tab puts the document on the
+portal's origin and outlives the sign-out; and a bundled PDF library would parse a file from outside inside the page that holds the token.
 
 So: no `<style>`, no `style="…"` attribute (not even from Razor), no inline script or event-handler attribute, no remote
 stylesheet, font, image or script. A state is a CSS class from a fixed set; a dynamic value is a CSS custom property set through
@@ -96,6 +101,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 | Class / component | Use | Markup |
 |:--|:--|:--|
+| `StaffFilePick`, `StaffFileUploads`, `.file-list`, `.file-camera` | The files of a staff record: one slot for each kind, the input that chooses a file (and on a touch screen the camera), and the run that sends them with progress and "Hủy" | `<StaffFilePick Files="files" Kind="kind" />` |
+| `StaffFilePreview`, `StaffFileDialog`, `.file-preview` | The picture in a dialog with enlarge and download; the form that corrects a file and the question before deleting it | `<StaffFilePreview Screen="Screen" />` |
 | `BrandMark` (Razor) | Logo on the brand tile, `sm` 40 px (rail, or top bar on a phone) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
 | `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices. Below 900 px the brand is a strip with logo and name (at most 96 px), the form follows at once and the choices come after it. The sign-in page puts the server's name and "Change server" at the very bottom (`.auth__server`) | `<AuthPage><form class="card">…</form></AuthPage>` |
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |

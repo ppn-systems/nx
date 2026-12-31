@@ -29,6 +29,7 @@ public sealed partial class DialogBehaviorTests
     private static readonly string[] s_neverBusy =
     [
         "QrLoginDialog.razor", // Close is how a running QR login is cancelled; nothing is submitted.
+        "StaffFilePreview.razor", // Close is how a slow picture is given up, Escape included; nothing is submitted.
     ];
 
     /// <summary>One entry per dialog in <paramref name="razor"/>: null, or what it lacks.</summary>

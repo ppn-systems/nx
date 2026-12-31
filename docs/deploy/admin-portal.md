@@ -47,9 +47,11 @@ Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prom
 - Cổng đã chứa 709 đi cùng Host. Cổng có nhiều quy trình (711) chỉ deploy khi thành viên đã có ứng dụng của 710: ứng dụng cũ không còn thấy khách nằm ở quy trình thứ hai.
 - Không được để một cổng cũ hơn 709 chạy, hay quay lui về nó, bên cạnh Host đã có 709: kiểm tra phiên bản không chặn được trường hợp này.
 
-## Chuyển tệp: logo của tổ chức
+## Chuyển tệp: logo của tổ chức và tệp của hồ sơ nhân viên
 
-Cổng gửi và nhận đúng một loại tệp, logo của tổ chức, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng và không gửi gì.
+Cổng gửi và nhận đúng hai loại tệp, logo của tổ chức và tệp của hồ sơ nhân viên, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
+
+Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
 
 ### `ADMIN_STORAGE_ORIGIN`
 

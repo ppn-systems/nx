@@ -1,0 +1,114 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@* The dialog that corrects a file, and the question before one is deleted. *@
+
+@if (Screen.Files is { Edit: { } form } files && Screen.Record is { } record)
+{
+    <div class="backdrop">
+        <form id="sf-edit-form" class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="sf-edit-title" autocomplete="off" @onsubmit="() => files.SaveEditAsync()" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="sf-edit-title">@L["StaffFile_Edit_Title"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="sf-kind">@L["StaffFile_Edit_Kind"]</label>
+                    <select id="sf-kind" value="@((int)form.Kind)" @onchange="SetKind">
+                        @foreach (StaffFileKind kind in StaffFileRules.Slots)
+                        {
+                            <option value="@((int)kind)">@StaffFileText.Kind(L, kind)</option>
+                        }
+                    </select>
+                </div>
+                @if (StaffFileRules.IsIdCard(form.Kind))
+                {
+                    @if (!form.WasIdCard)
+                    {
+                        <p id="sf-name-goes" class="field__help">@L["StaffFile_Edit_NameGoes"]</p>
+                    }
+                }
+                else
+                {
+                    <div class="field">
+                        <label class="field__label" for="sf-name">@L["StaffFile_Edit_Name"]</label>
+                        <input id="sf-name" type="text" maxlength="@StaffFileLimits.MaxName" value="@form.Name" @oninput="e => form.Name = e.Value?.ToString() ?? string.Empty" />
+                        @if (form.WasIdCard)
+                        {
+                            <p class="field__help">@L["StaffFile_Edit_NameNeeded"]</p>
+                        }
+                    </div>
+                }
+                @if (form.Kind == StaffFileKind.Contract)
+                {
+                    <div class="field">
+                        <label class="field__label" for="sf-row">@L["StaffFile_Edit_Contract"]</label>
+                        <select id="sf-row" value="@form.ContractRowId" @onchange="e => form.ContractRowId = Id(e)">
+                            <option value="@Guid.Empty">@L["StaffFile_Edit_NoRow"]</option>
+                            @foreach (StaffContract row in record.Contracts)
+                            {
+                                <option value="@row.RowId">@StaffFileText.Contract(L, row)</option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (form.Kind == StaffFileKind.Decision)
+                {
+                    <div class="field">
+                        <label class="field__label" for="sf-row">@L["StaffFile_Edit_Event"]</label>
+                        <select id="sf-row" value="@form.EventRowId" @onchange="e => form.EventRowId = Id(e)">
+                            <option value="@Guid.Empty">@L["StaffFile_Edit_NoRow"]</option>
+                            @foreach (StaffEvent row in record.Events)
+                            {
+                                <option value="@row.RowId">@StaffFileText.Event(L, row)</option>
+                            }
+                        </select>
+                    </div>
+                }
+                @if (StaffFileRules.EndsRemovalAsMistake(form.Kind) && record.RemovableAsMistake)
+                {
+                    <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
+                }
+                @if (form.Present is { } present)
+                {
+                    <p id="sf-present" class="notice notice--warning" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Edit_Present"].Value, Present(record, present))</p>
+                }
+                @if (files.ActionErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[files.ActionErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="files.CancelChange">@L["Common_Cancel"]</button>
+                <button id="sf-save" type="submit" class="@("btn btn--primary" + (files.IsBusy ? " is-loading" : string.Empty))" disabled="@files.IsBusy" aria-busy="@(files.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+@if (Screen.Files is { Deletion: { } gone } deleting)
+{
+    <ConfirmDialog MessageId="sf-delete-message" Message="@Question(gone)" ErrorKey="@deleting.ActionErrorKey"
+                   ConfirmId="sf-delete-confirm" ConfirmText="@L["Common_Delete"]" IsBusy="deleting.IsBusy"
+                   OnConfirm="() => deleting.DeleteAsync()" OnCancel="deleting.CancelChange" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private static Guid Id(ChangeEventArgs e) => Guid.TryParse(e.Value?.ToString(), out Guid id) ? id : Guid.Empty;
+
+    private void SetKind(ChangeEventArgs e)
+    {
+        if (Screen.Files?.Edit is { } form && int.TryParse(e.Value?.ToString(), out int kind))
+        {
+            form.SetKind((StaffFileKind)kind);
+        }
+    }
+
+    private string Present(StaffRecordSnapshot record, StaffFile file)
+        => string.Join(", ", new[] { StaffFileText.Kind(L, file.Kind), file.Name, StaffFileText.Row(L, record, file.ContractRowId, file.EventRowId) }
+            .Where(static part => part.Length > 0));
+
+    private string Question(StaffFile file)
+        => file.Name.Length > 0
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Delete_Question"].Value, file.Name, StaffFileText.Kind(L, file.Kind))
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Delete_QuestionUnnamed"].Value, StaffFileText.Kind(L, file.Kind), StaffFileText.Added(file));
+}

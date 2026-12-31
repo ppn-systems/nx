@@ -24,7 +24,8 @@ description: >-
 
 ## Rules that follow from them
 
-- No `HttpClient` (the one exception is `wwwroot/js/transfer.js`, which moves the logo to and from the configured storage origin), no chat or message data, not even "just a preview". Contact data only in the CRM (`Customers`, `CustomerRecord`, `Tasks`).
+- No `HttpClient` (the one exception is `wwwroot/js/transfer.js`, which moves the logo and the files of staff records to and from the configured storage origin), no chat or message data, not even "just a preview". Contact data only in the CRM (`Customers`, `CustomerRecord`, `Tasks`).
+- A file of a staff record is fetched only on a press of "Xem" or "Tải xuống", one request each: no thumbnail, no automatic fetch or reopen. A PDF or Word file has no preview, only a download.
 - The CRM keeps nothing of a customer in a browser store, a page title, an address or the console; its filters are in the address as ids and keywords only. Leaving the page, locking, signing out and losing `omnichannel.conversation.read` drop it from memory. A phone number is on the record only, masked until asked for. Without `omnichannel.conversation.handle` the CRM shows no control the server would refuse.
 - There is one list of people for whoever reads staff records; in the add form an empty password means a person with no account. Whoever does not read records keeps the page of accounts, and the portal asks for no record.
 - Staff records are in memory only. Leaving the page, signing out, another account and losing `staff.record.read` drop them, and a late answer brings nothing back. No employee name, code or search text goes into a page title, an address, a toast, the console or a browser store; the filters are fixed keywords in the address. No export or print view. Without `staff.record.read` the portal asks for no record and says no word of them; without `staff.record.manage` it shows no control the server would refuse.

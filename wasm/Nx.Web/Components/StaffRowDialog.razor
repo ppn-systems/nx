@@ -169,13 +169,15 @@
     // Deleting a contract takes its annexes, and the question names them.
     private string Question(StaffRowDeletion deletion, StaffRecordSnapshot record)
     {
+        // Files that belong to a contract or an event stay when the row goes.
+        string files = deletion.Kind is StaffRowKind.Contract or StaffRowKind.Event ? " " + L["Staff_DeleteRow_FilesStay"].Value : string.Empty;
         IReadOnlyList<StaffContract> annexes = deletion.Annexes(record);
         if (annexes.Count == 0)
         {
-            return L["Staff_DeleteRow_Question"].Value;
+            return L["Staff_DeleteRow_Question"].Value + files;
         }
 
         string names = string.Join(", ", annexes.Select(a => a.Number.Length > 0 ? a.Number : StaffDates.Show(a.SigningDate)));
-        return string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_DeleteContract_Question"].Value, names);
+        return string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_DeleteContract_Question"].Value, names) + files;
     }
 }
