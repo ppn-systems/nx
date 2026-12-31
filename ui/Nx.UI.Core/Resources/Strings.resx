@@ -2655,6 +2655,9 @@
   <data name="FriendRequestWithdrawUnknown" xml:space="preserve">
     <value>Không rõ lời mời kết bạn đã được thu hồi hay chưa. Hãy kiểm tra trong Zalo trước khi thu hồi lại.</value>
   </data>
+  <data name="FriendRequestAlreadyReceived" xml:space="preserve">
+    <value>Người này đã gửi lời mời kết bạn. Hãy trả lời trong hội thoại.</value>
+  </data>
   <data name="FriendRequestAlreadyFriends" xml:space="preserve">
     <value>Hai bên đã là bạn bè.</value>
   </data>

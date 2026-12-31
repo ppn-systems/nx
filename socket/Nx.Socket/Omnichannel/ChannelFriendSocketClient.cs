@@ -71,7 +71,7 @@ internal sealed class ChannelFriendSocketClient : IChannelFriendSocketClient
         => new(reply.Status, reply.Refusal, CopyChannelFriendInvite(reply.Invite));
 
     internal static ChannelFriendInviteSnapshot? CopyChannelFriendInvite(ChannelFriendInviteWire? w)
-        => w is { HasInvite: true } ? new ChannelFriendInviteSnapshot(w.State, w.Note, w.RequestedAtUnixMs, w.ClosedAtUnixMs) : null;
+        => w is null || !w.HasInvite ? null : new ChannelFriendInviteSnapshot(w.State, w.Note, w.RequestedAtUnixMs, w.ClosedAtUnixMs);
 
     /// <inheritdoc />
     public Task<ChannelFriendRequestPollOutcome> GetChannelFriendRequestAsync(Guid requestId, CancellationToken ct = default)

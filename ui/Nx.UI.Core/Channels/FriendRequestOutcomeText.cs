@@ -30,6 +30,10 @@ public static class FriendRequestOutcomeText
             ChannelFriendRequestRefusal.InvalidPhone => "FriendRequestInvalidPhone",
             ChannelFriendRequestRefusal.InvalidGreeting => "FriendRequestInvalidGreeting",
             ChannelFriendRequestRefusal.UndoTargetMissing => "FriendRequestUndoTargetMissing",
+            ChannelFriendRequestRefusal.FriendRequestOpen => "FriendRequestAlreadyReceived",
+            ChannelFriendRequestRefusal.AnswerTooSoon => KeyForStatusOnly(status),
+            ChannelFriendRequestRefusal.AnswerWaiting => KeyForStatusOnly(status),
+            ChannelFriendRequestRefusal.AnswerAttemptsUsed => KeyForStatusOnly(status),
             ChannelFriendRequestRefusal.None => KeyForStatusOnly(status),
             _ => KeyForStatusOnly(status),
         };
