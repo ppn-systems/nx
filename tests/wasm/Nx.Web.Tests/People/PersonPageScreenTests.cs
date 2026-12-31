@@ -87,11 +87,11 @@ public sealed class PersonPageScreenTests
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
         screen.OpenSignIn();
-        SignInForm cancelled = screen.SignIn!;
+        GiveSignInForm cancelled = screen.SignIn!;
         cancelled.Password = "secret password";
         screen.Cancel();
         screen.OpenSignIn();
-        SignInForm forgotten = screen.SignIn!;
+        GiveSignInForm forgotten = screen.SignIn!;
         forgotten.Password = "secret password";
         screen.Forget();
 
@@ -124,7 +124,7 @@ public sealed class PersonPageScreenTests
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
         screen.OpenSignIn();
-        SignInForm form = screen.SignIn!;
+        GiveSignInForm form = screen.SignIn!;
 
         Assert.False(await screen.GiveSignInAsync().ConfigureAwait(true));
         Assert.Equal("Person_Error_NoPassword", form.ErrorKey);
@@ -149,7 +149,7 @@ public sealed class PersonPageScreenTests
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
         _ = this._staff.Client.GiveSignInAsync(default, default, default!, default)
             .ReturnsForAnyArgs(Task.FromResult(new SignInGranted(status, Guid.Empty, minimum)));
-        SignInForm form = Filled(screen);
+        GiveSignInForm form = Filled(screen);
 
         Assert.False(await screen.GiveSignInAsync().ConfigureAwait(true));
 
@@ -180,7 +180,7 @@ public sealed class PersonPageScreenTests
         StaffRecordSnapshot record = this._staff.Add("Lan");
         this._staff[record.RecordId] = record with { Leaving = new StaffLeaving(20260101) };
         StaffRecordScreen screen = await this.OpenAsync(record.RecordId).ConfigureAwait(true);
-        SignInForm form = Filled(screen);
+        GiveSignInForm form = Filled(screen);
 
         Assert.False(await screen.GiveSignInAsync().ConfigureAwait(true));
         Assert.True(form.IsConfirmingLeft);
@@ -271,10 +271,10 @@ public sealed class PersonPageScreenTests
         Assert.Equal(account, this._staff[record.RecordId].AccountMemberId);
     }
 
-    private static SignInForm Filled(StaffRecordScreen screen)
+    private static GiveSignInForm Filled(StaffRecordScreen screen)
     {
         screen.OpenSignIn();
-        SignInForm form = screen.SignIn!;
+        GiveSignInForm form = screen.SignIn!;
         form.Email = "lan@acme.test";
         form.Password = "secret password";
         return form;

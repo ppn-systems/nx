@@ -331,7 +331,7 @@ public sealed class OverviewScreen
             this.Requests.LoadAsync(ct),
             this.SignIns.LoadAsync(ct),
             this.Storage.LoadAsync(ct),
-            this.Reminders.OpenedAsync()).ConfigureAwait(false);
+            this.Reminders.EnsureFreshAsync()).ConfigureAwait(false);
         await Task.WhenAll(this.Activity.LoadAsync(ct), care).ConfigureAwait(false);
     }
 

@@ -241,7 +241,7 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && StaffAddresses.IsRecord(relative) && !Session.Can(AdminPermissions.StaffRecordRead))
+        else if (Session.State == AdminState.SignedIn && StaffRoutes.IsRecord(relative) && !Session.Can(AdminPermissions.StaffRecordRead))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }

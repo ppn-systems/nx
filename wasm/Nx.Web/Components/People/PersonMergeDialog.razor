@@ -60,7 +60,7 @@
         if (kept != Guid.Empty)
         {
             // The filters travel with the person, so that the way back keeps them.
-            Nav.NavigateTo(StaffAddresses.Record(kept, query: StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString()), replace: true);
+            Nav.NavigateTo(StaffRoutes.Record(kept, query: StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString()), replace: true);
         }
     }
 }

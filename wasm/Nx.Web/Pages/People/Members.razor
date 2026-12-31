@@ -466,7 +466,7 @@ else
         if (await _add.SubmitAsync() is { } added)
         {
             Toasts.Show(added.FirstPasswordCounts ? "Person_FirstPasswordCounts" : "Toast_PersonAdded");
-            Nav.NavigateTo(StaffAddresses.Person(added.RecordId, added.AccountId));
+            Nav.NavigateTo(StaffRoutes.Person(added.RecordId, added.AccountId));
         }
     }
 

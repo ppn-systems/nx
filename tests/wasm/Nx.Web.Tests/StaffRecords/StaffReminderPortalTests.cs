@@ -113,7 +113,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
             Assert.Contains("còn 3 ngày", text, StringComparison.Ordinal);
             Assert.Contains("đã qua 3 ngày", text, StringComparison.Ordinal);
             Assert.Contains("thử việc", text, StringComparison.Ordinal);
-            Assert.Equal([StaffAddresses.Record(s_lan), StaffAddresses.Record(s_lan, StaffAddresses.ContractsTab)], links);
+            Assert.Equal([StaffRoutes.Record(s_lan), StaffRoutes.Record(s_lan, StaffRoutes.ContractsTab)], links);
         }
         finally
         {
@@ -309,7 +309,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
         Assert.Equal(AdminState.MustChangePassword, admin.State);
 
         await watch.SyncAsync().ConfigureAwait(true);
-        await watch.OpenedAsync().ConfigureAwait(true);
+        await watch.EnsureFreshAsync().ConfigureAwait(true);
         Assert.Empty(session.StaffRecords.ReceivedCalls());
 
         _ = await admin.ChangePasswordAsync("temporary-password", "another-password").ConfigureAwait(true);

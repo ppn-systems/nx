@@ -136,7 +136,7 @@
             <div class="person-sections">
                 <FoldGroup @key="Current.Id">
                     <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
-                    @if (Current.Key == StaffAddresses.PersonalTab)
+                    @if (Current.Key == StaffRoutes.PersonalTab)
                     {
                         <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
                     }
@@ -184,7 +184,7 @@
     // The old address of the devices page is the devices part of the sign-in tab.
     private bool Devices => TabKey == "sessions" || Nav.Uri.Contains("at=devices", StringComparison.Ordinal);
 
-    private StaffRecordTabs.Tab Current => StaffRecordTabs.Find(TabKey == "sessions" ? StaffAddresses.SignInTab : TabKey);
+    private StaffRecordTabs.Tab Current => StaffRecordTabs.Find(TabKey == "sessions" ? StaffRoutes.SignInTab : TabKey);
 
     // An account nobody answers for: erased, or not visible to this caller. It is shown as an account.
     private bool AccountWithoutPerson => AccountId != Guid.Empty && _screen!.Record is null
@@ -248,8 +248,8 @@
     }
 
     private string TabAddress(string tab) => AccountId != Guid.Empty
-        ? StaffAddresses.Account(AccountId, tab, ListQuery)
-        : StaffAddresses.Record(RecordId, tab, ListQuery);
+        ? StaffRoutes.Account(AccountId, tab, ListQuery)
+        : StaffRoutes.Record(RecordId, tab, ListQuery);
 
     protected override void OnInitialized()
     {
@@ -302,7 +302,7 @@
         }
 
         // The tab reads the list when it opens; after a reconnect it is read again here.
-        if (Current.Key == StaffAddresses.FilesTab && _screen!.Files!.Files is not null)
+        if (Current.Key == StaffRoutes.FilesTab && _screen!.Files!.Files is not null)
         {
             await _screen.Files.LoadAsync();
         }
@@ -327,12 +327,12 @@
 
         if (screen.Redirect != Guid.Empty)
         {
-            string tab = TabKey is null or "sessions" ? StaffAddresses.SignInTab : TabKey;
-            Nav.NavigateTo(StaffAddresses.Record(screen.Redirect, tab, Devices ? "?at=devices" : ListQuery), replace: true);
+            string tab = TabKey is null or "sessions" ? StaffRoutes.SignInTab : TabKey;
+            Nav.NavigateTo(StaffRoutes.Record(screen.Redirect, tab, Devices ? "?at=devices" : ListQuery), replace: true);
         }
         else if (screen.Record is { } record && record.RecordId != Guid.Empty)
         {
-            Nav.NavigateTo(StaffAddresses.Record(record.RecordId, TabKey ?? StaffAddresses.PersonalTab, ListQuery), replace: true);
+            Nav.NavigateTo(StaffRoutes.Record(record.RecordId, TabKey ?? StaffRoutes.PersonalTab, ListQuery), replace: true);
         }
     }
 
@@ -345,9 +345,9 @@
     // The kind of part that shows the missing item on its tab.
     private static string PartOf(StaffMissing.Item item) => item.Tab switch
     {
-        StaffAddresses.PersonalTab => item.LabelKey == "Staff_Missing_IdNumber" ? "staff.papers" : "staff.personal",
-        StaffAddresses.WorkTab => "staff.work",
-        StaffAddresses.ContractsTab => "staff.contracts",
+        StaffRoutes.PersonalTab => item.LabelKey == "Staff_Missing_IdNumber" ? "staff.papers" : "staff.personal",
+        StaffRoutes.WorkTab => "staff.work",
+        StaffRoutes.ContractsTab => "staff.contracts",
         _ => item.LabelKey == "Staff_Missing_SocialInsurance" ? "staff.insurance" : "staff.pay",
     };
 

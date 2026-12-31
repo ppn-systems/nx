@@ -9,7 +9,7 @@
         <div class="field">
             <label class="field__label" for="sp-name">@L["Staff_Name"]</label>
             <input id="sp-name" type="text" maxlength="128" value="@form.Draft.Name" @oninput="e => Set(d => d with { Name = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Name" Typed="@form.Draft.Name" />
+            <StaffStoredValue Present="@form.Present?.Name" Typed="@form.Draft.Name" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-gender">@L["Staff_Gender"]</label>
@@ -18,47 +18,47 @@
                 <option value="@MemberGender.Male">@L["Staff_Gender_Male"]</option>
                 <option value="@MemberGender.Female">@L["Staff_Gender_Female"]</option>
             </select>
-            <StaffPresent Present="@(form.Present is null ? null : Gender(form.Present.Gender))" Typed="@Gender(form.Draft.Gender)" />
+            <StaffStoredValue Present="@(form.Present is null ? null : Gender(form.Present.Gender))" Typed="@Gender(form.Draft.Gender)" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-birth">@L["Staff_BirthDate"]</label>
             <input id="sp-birth" type="date" value="@StaffDates.ToInput(form.Draft.BirthDate)" @onchange="e => Set(d => d with { BirthDate = StaffDates.FromInput(Text(e)) })" />
-            <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.BirthDate))" Typed="@StaffDates.Show(form.Draft.BirthDate)" />
+            <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.BirthDate))" Typed="@StaffDates.Show(form.Draft.BirthDate)" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-nationality">@L["Staff_Nationality"]</label>
             <input id="sp-nationality" type="text" maxlength="200" value="@form.Draft.Nationality" @oninput="e => Set(d => d with { Nationality = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Nationality" Typed="@form.Draft.Nationality" />
+            <StaffStoredValue Present="@form.Present?.Nationality" Typed="@form.Draft.Nationality" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-residence">@L["Staff_Residence"]</label>
             <input id="sp-residence" type="text" maxlength="200" value="@form.Draft.Residence" @oninput="e => Set(d => d with { Residence = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Residence" Typed="@form.Draft.Residence" />
+            <StaffStoredValue Present="@form.Present?.Residence" Typed="@form.Draft.Residence" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-phone">@L["Staff_Phone"]</label>
             <input id="sp-phone" type="tel" maxlength="32" value="@form.Draft.Phone" @oninput="e => Set(d => d with { Phone = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Phone" Typed="@form.Draft.Phone" />
+            <StaffStoredValue Present="@form.Present?.Phone" Typed="@form.Draft.Phone" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-email">@L["Person_ContactEmail"]</label>
             <input id="sp-email" type="email" maxlength="254" value="@form.Draft.Email" @oninput="e => Set(d => d with { Email = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Email" Typed="@form.Draft.Email" />
+            <StaffStoredValue Present="@form.Present?.Email" Typed="@form.Draft.Email" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-emergency-name">@L["Staff_EmergencyName"]</label>
             <input id="sp-emergency-name" type="text" maxlength="128" value="@form.Draft.EmergencyName" @oninput="e => Set(d => d with { EmergencyName = Text(e) })" />
-            <StaffPresent Present="@form.Present?.EmergencyName" Typed="@form.Draft.EmergencyName" />
+            <StaffStoredValue Present="@form.Present?.EmergencyName" Typed="@form.Draft.EmergencyName" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-emergency-relation">@L["Staff_EmergencyRelation"]</label>
             <input id="sp-emergency-relation" type="text" maxlength="200" value="@form.Draft.EmergencyRelation" @oninput="e => Set(d => d with { EmergencyRelation = Text(e) })" />
-            <StaffPresent Present="@form.Present?.EmergencyRelation" Typed="@form.Draft.EmergencyRelation" />
+            <StaffStoredValue Present="@form.Present?.EmergencyRelation" Typed="@form.Draft.EmergencyRelation" />
         </div>
         <div class="field">
             <label class="field__label" for="sp-emergency-phone">@L["Staff_EmergencyPhone"]</label>
             <input id="sp-emergency-phone" type="tel" maxlength="32" value="@form.Draft.EmergencyPhone" @oninput="e => Set(d => d with { EmergencyPhone = Text(e) })" />
-            <StaffPresent Present="@form.Present?.EmergencyPhone" Typed="@form.Draft.EmergencyPhone" />
+            <StaffStoredValue Present="@form.Present?.EmergencyPhone" Typed="@form.Draft.EmergencyPhone" />
         </div>
         @if (Screen.ActionErrorKey is not null)
         {

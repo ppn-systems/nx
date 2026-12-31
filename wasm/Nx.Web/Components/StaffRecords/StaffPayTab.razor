@@ -16,14 +16,14 @@
                     <option value="@StaffSocialInsurance.No">@L["Staff_No"]</option>
                     <option value="@StaffSocialInsurance.Yes">@L["Staff_Yes"]</option>
                 </select>
-                <StaffPresent Present="@(form.Present is null ? null : Social(form.Present.SocialInsurance))" Typed="@Social(form.Draft.SocialInsurance)" />
+                <StaffStoredValue Present="@(form.Present is null ? null : Social(form.Present.SocialInsurance))" Typed="@Social(form.Draft.SocialInsurance)" />
             </div>
             @if (form.Draft.SocialInsurance == StaffSocialInsurance.Yes)
             {
                 <div class="field">
                     <label class="field__label" for="si-since">@L["Staff_SocialInsuranceSince"]</label>
                     <input id="si-since" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.SocialInsuranceSince)" @onchange="e => Set(d => d with { SocialInsuranceSince = StaffDates.FromInput(e.Value?.ToString()) })" />
-                    <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.SocialInsuranceSince))" Typed="@StaffDates.Show(form.Draft.SocialInsuranceSince)" />
+                    <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.SocialInsuranceSince))" Typed="@StaffDates.Show(form.Draft.SocialInsuranceSince)" />
                 </div>
             }
             @if (record.Protection == StaffProtectionState.Available && Screen.TaxCode is { } tax)
@@ -33,7 +33,7 @@
             <div class="field">
                 <label class="field__label" for="si-bank">@L["Staff_Bank"]</label>
                 <input id="si-bank" type="text" autocomplete="off" maxlength="@StaffLimits.MaxText" value="@form.Draft.Bank" @oninput="e => Set(d => d with { Bank = e.Value?.ToString() ?? string.Empty })" />
-                <StaffPresent Present="@form.Present?.Bank" Typed="@form.Draft.Bank" />
+                <StaffStoredValue Present="@form.Present?.Bank" Typed="@form.Draft.Bank" />
             </div>
             @if (record.Protection == StaffProtectionState.Available && Screen.AccountNumber is { } account)
             {

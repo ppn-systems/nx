@@ -134,7 +134,7 @@
                         </td>
                     }
                     <td class="cell-portrait"><PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" /></td>
-                    <td class="person-name cell-name"><a href="@StaffAddresses.Person(row.RecordId, row.AccountMemberId, query: People.Filter.ToQueryString())">@row.Name</a></td>
+                    <td class="person-name cell-name"><a href="@StaffRoutes.Person(row.RecordId, row.AccountMemberId, query: People.Filter.ToQueryString())">@row.Name</a></td>
                     <td class="person-work">@string.Join(" · ", new[] { row.Position, row.Department }.Where(static v => v.Length > 0))</td>
                     <td class="person-sign-in">
                         @if (row.AccountMemberId == Guid.Empty)

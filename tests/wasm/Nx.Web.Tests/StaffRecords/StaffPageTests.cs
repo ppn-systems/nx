@@ -315,7 +315,7 @@ public sealed class StaffPageTests : CrmHarness
     {
         this.SignsInAsAdmin = true;
         DomRenderer page = await this.OpenRecordAsync(
-            manages ? [.. nodes, AdminPermissions.MemberCreate] : nodes, StaffAddresses.SignInTab, linked: false).ConfigureAwait(true);
+            manages ? [.. nodes, AdminPermissions.MemberCreate] : nodes, StaffRoutes.SignInTab, linked: false).ConfigureAwait(true);
 
         Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "staff-no-account").ConfigureAwait(true));
         Assert.Equal(manages, await page.FindAsync(static n => n.Attribute("id") == "staff-give-sign-in").ConfigureAwait(true) is not null);
@@ -490,8 +490,8 @@ public sealed class StaffPageTests : CrmHarness
         this.SignsInAsAdmin = true;
         Guid id = Guid.CreateVersion7();
         DomRenderer page = await this.OpenAsync<StaffRecord>(
-            [Read, Manage, Directory, Administer], StaffAddresses.Record(id, query: "?work=left"),
-            parameters: new() { [nameof(StaffRecord.RecordIdText)] = id.ToString(), [nameof(StaffRecord.TabKey)] = StaffAddresses.PersonalTab },
+            [Read, Manage, Directory, Administer], StaffRoutes.Record(id, query: "?work=left"),
+            parameters: new() { [nameof(StaffRecord.RecordIdText)] = id.ToString(), [nameof(StaffRecord.TabKey)] = StaffRoutes.PersonalTab },
             arrange: () =>
             {
                 this._staff[id] = StaffFake.Snapshot(id, "Lan Nguyen", default, string.Empty);
@@ -513,7 +513,7 @@ public sealed class StaffPageTests : CrmHarness
             nodes, "members/" + account, accounts: [Account(account, "Minh")],
             parameters: new() { [nameof(Member.MemberIdText)] = account.ToString() }).ConfigureAwait(true);
 
-    private async Task<DomRenderer> OpenRecordAsync(string[] nodes, string tab = StaffAddresses.PersonalTab, bool linked = true)
+    private async Task<DomRenderer> OpenRecordAsync(string[] nodes, string tab = StaffRoutes.PersonalTab, bool linked = true)
     {
         Guid id = Guid.CreateVersion7();
         Dictionary<string, object?> parameters = new()
@@ -523,7 +523,7 @@ public sealed class StaffPageTests : CrmHarness
         };
         return await this.OpenAsync<StaffRecord>(
             nodes,
-            StaffAddresses.Record(id, tab),
+            StaffRoutes.Record(id, tab),
             parameters: parameters,
             arrange: () => this._staff[id] = StaffFake.Snapshot(id, "Lan Nguyen", linked ? s_account : default, linked ? "Lan" : string.Empty))
             .ConfigureAwait(true);

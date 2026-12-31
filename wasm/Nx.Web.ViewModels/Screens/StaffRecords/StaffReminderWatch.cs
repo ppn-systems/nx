@@ -122,7 +122,7 @@ public sealed class StaffReminderWatch : IDisposable
     }
 
     /// <summary>For a page that opens: waits for the read in flight, or starts one.</summary>
-    public Task OpenedAsync()
+    public Task EnsureFreshAsync()
         => _key is null ? this.SyncAsync()
             : this.IsLoading ? _running
             : this.RefreshAsync();

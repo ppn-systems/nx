@@ -59,14 +59,14 @@
                                 bool left = StaffMarks.HasLeft(row.LeavingDate, StaffDates.Today(Time));
                                 <li @key="(row.RecordId, row.AccountMemberId)">
                                     <PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" />
-                                    <a href="@StaffAddresses.Person(row.RecordId, row.AccountMemberId)">@row.Name</a> @row.EmployeeCode @row.Position
+                                    <a href="@StaffRoutes.Person(row.RecordId, row.AccountMemberId)">@row.Name</a> @row.EmployeeCode @row.Position
                                     @if (left)
                                     {
                                         <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Person_LeftOn"].Value, StaffDates.Show(row.LeavingDate))</span>
                                     }
                                     else if (row.AccountMemberId == Guid.Empty && Flow.CanSignIn)
                                     {
-                                        <a class="act-match-sign-in" href="@StaffAddresses.Record(row.RecordId, StaffAddresses.SignInTab)">@L["Person_GiveSignIn"]</a>
+                                        <a class="act-match-sign-in" href="@StaffRoutes.Record(row.RecordId, StaffRoutes.SignInTab)">@L["Person_GiveSignIn"]</a>
                                     }
                                 </li>
                             }

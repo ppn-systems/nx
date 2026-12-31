@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>The form that gives a person who has no account a sign-in; in memory only.</summary>
-public sealed class SignInForm
+public sealed class GiveSignInForm
 {
     /// <summary>Gets or sets the name in the application.</summary>
     public string Name { get; set; } = string.Empty;
