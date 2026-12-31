@@ -52,6 +52,7 @@ internal static class RoomFacts
         Of(static r => r.AllowNewMemberHistory, static (r, v) => r with { AllowNewMemberHistory = v }),
         Of(static r => r.DisappearingSeconds, static (r, v) => r with { DisappearingSeconds = v }),
         Of(static r => r.IsStranger, static (r, v) => r with { IsStranger = v }),
+        Of(static r => r.IsCustomerStranger, static (r, v) => r with { IsCustomerStranger = v }),
         Of(static r => r.NotifyLevel, static (r, v) => r with { NotifyLevel = v }),
         Of(static r => r.IsSharingBlocked, static (r, v) => r with { IsSharingBlocked = v }),
         Of(static r => r.IsClosed, static (r, v) => r with { IsClosed = v }),

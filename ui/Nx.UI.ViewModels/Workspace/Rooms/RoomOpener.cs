@@ -14,6 +14,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -56,7 +57,7 @@ internal sealed class RoomOpener : IDisposable
 
     private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_room.MessagesLoading.IsShown && _timeline.TimelineEntries.OfType<MessageEntryViewModel>().Any())
+        if (_room.MessagesLoading.IsShown && _timeline.TimelineEntries.OfType<ITimelineMessageRow>().Any())
         {
             _room.MessagesLoading.Stop();
         }

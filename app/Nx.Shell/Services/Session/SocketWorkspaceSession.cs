@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Composer;
@@ -29,7 +30,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession, IChannelFriendInviteWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
@@ -58,6 +59,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly InboxSessionService _inbox;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly ChannelPollSessionService _channelPolls;
+    private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
     private bool _disposed;
 
@@ -105,6 +107,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _store,
             _time,
             (roomId, messageId, poll) => this.ChannelPollChanged?.Invoke(roomId, messageId, poll));
+        _friendInvites = new ChannelFriendInviteSessionService(
+            socket.ChannelFriends,
+            _store,
+            (roomId, messageId, invite) => this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite));
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
@@ -157,6 +163,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollActionFinished(_channelPolls.OnActFinished));
+        _subscriptions.Add(_socket.ChannelFriends.SubscribeChannelFriendInviteChanged(_friendInvites.OnChanged));
         this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
@@ -399,6 +406,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
+
+    /// <inheritdoc />
+    public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
+
+    /// <inheritdoc />
+    public bool? CanAnswerChannelFriendInvites => _channelAccounts.CanAnswerFriendInvites;
+
+    /// <inheritdoc />
+    public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
+        => _friendInvites.AnswerAsync(roomId, messageId, answer, ct);
 
     /// <inheritdoc />
     public bool CanReadChannelPolls => _channelAccounts.CanReadPolls;

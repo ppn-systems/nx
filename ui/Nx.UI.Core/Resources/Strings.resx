@@ -2509,7 +2509,7 @@
     <value>Tin nhắn chưa hỗ trợ — xem trên điện thoại</value>
   </data>
   <data name="ChannelBodyFriendRequest" xml:space="preserve">
-    <value>Lời mời kết bạn</value>
+    <value>Đã gửi lời mời kết bạn</value>
   </data>
   <data name="ChannelBodySticker" xml:space="preserve">
     <value>Nhãn dán — xem trên điện thoại</value>
@@ -4265,5 +4265,101 @@
   </data>
   <data name="ChannelPollMarked" xml:space="preserve">
     <value>đã đánh dấu</value>
+  </data>
+  <data name="FriendInviteLine" xml:space="preserve">
+    <value>Bạn nhận được lời mời kết bạn</value>
+  </data>
+  <data name="FriendInviteLineFormat" xml:space="preserve">
+    <value>Bạn nhận được lời mời kết bạn: {0}</value>
+  </data>
+  <data name="FriendInviteTitle" xml:space="preserve">
+    <value>Lời mời kết bạn</value>
+  </data>
+  <data name="FriendInviteAccept" xml:space="preserve">
+    <value>Đồng ý</value>
+  </data>
+  <data name="FriendInviteDecline" xml:space="preserve">
+    <value>Từ chối</value>
+  </data>
+  <data name="FriendInviteClose" xml:space="preserve">
+    <value>Đóng lời mời</value>
+  </data>
+  <data name="FriendInviteAcceptNameFormat" xml:space="preserve">
+    <value>Đồng ý lời mời kết bạn của {0}</value>
+  </data>
+  <data name="FriendInviteDeclineNameFormat" xml:space="preserve">
+    <value>Từ chối lời mời kết bạn của {0}</value>
+  </data>
+  <data name="FriendInviteWaiting" xml:space="preserve">
+    <value>Đang chờ xác nhận</value>
+  </data>
+  <data name="FriendInviteAccepting" xml:space="preserve">
+    <value>Đang đồng ý…</value>
+  </data>
+  <data name="FriendInviteDeclining" xml:space="preserve">
+    <value>Đang từ chối…</value>
+  </data>
+  <data name="FriendInviteAccepted" xml:space="preserve">
+    <value>Đã đồng ý kết bạn</value>
+  </data>
+  <data name="FriendInviteDeclined" xml:space="preserve">
+    <value>Đã từ chối lời mời</value>
+  </data>
+  <data name="FriendInviteNoLongerOpen" xml:space="preserve">
+    <value>Lời mời này không còn hiệu lực</value>
+  </data>
+  <data name="FriendInviteOutcomeUnknownFormat" xml:space="preserve">
+    <value>Không rõ câu trả lời đã đến nơi hay chưa. Hãy kiểm tra trong {0}.</value>
+  </data>
+  <data name="FriendInviteRefusedFormat" xml:space="preserve">
+    <value>{0} không nhận câu trả lời này. Hãy kiểm tra trong {0}.</value>
+  </data>
+  <data name="FriendInviteNoRight" xml:space="preserve">
+    <value>Bạn không có quyền trả lời lời mời này.</value>
+  </data>
+  <data name="FriendInviteAnsweringOff" xml:space="preserve">
+    <value>Máy chủ đang tắt việc trả lời lời mời kết bạn.</value>
+  </data>
+  <data name="FriendInviteAccountNotReadyFormat" xml:space="preserve">
+    <value>Tài khoản {0} chưa sẵn sàng, chưa trả lời được.</value>
+  </data>
+  <data name="FriendInviteAccountPausedFormat" xml:space="preserve">
+    <value>Tài khoản đang tạm dừng sau khi {0} giới hạn. Hãy thử lại sau.</value>
+  </data>
+  <data name="FriendInviteAnswerTooSoon" xml:space="preserve">
+    <value>Vừa có một câu trả lời khác. Hãy thử lại sau ít phút.</value>
+  </data>
+  <data name="FriendInviteAnswerWaiting" xml:space="preserve">
+    <value>Hãy đợi một lúc rồi trả lời lại.</value>
+  </data>
+  <data name="FriendInviteAttemptsUsed" xml:space="preserve">
+    <value>Lời mời này đã được trả lời quá nhiều lần trong hôm nay.</value>
+  </data>
+  <data name="FriendInviteDailyCap" xml:space="preserve">
+    <value>Tài khoản đã hết số lần trả lời lời mời trong ngày.</value>
+  </data>
+  <data name="FriendInviteChanged" xml:space="preserve">
+    <value>Lời mời đã thay đổi. Chưa gửi câu trả lời.</value>
+  </data>
+  <data name="FriendInviteGone" xml:space="preserve">
+    <value>Không còn tìm thấy lời mời này.</value>
+  </data>
+  <data name="FriendInviteTooFast" xml:space="preserve">
+    <value>Bạn trả lời quá nhanh. Hãy thử lại sau.</value>
+  </data>
+  <data name="FriendInviteFailed" xml:space="preserve">
+    <value>Chưa trả lời được lời mời. Hãy thử lại.</value>
+  </data>
+  <data name="CustomerStrangerPill" xml:space="preserve">
+    <value>Người lạ</value>
+  </data>
+  <data name="CustomerStrangerNameFormat" xml:space="preserve">
+    <value>{0}, Người lạ</value>
+  </data>
+  <data name="DesktopFriendInviteHiddenText" xml:space="preserve">
+    <value>Mở Nx để xem</value>
+  </data>
+  <data name="ToastFriendInviteTitleFormat" xml:space="preserve">
+    <value>Lời mời kết bạn từ {0}</value>
   </data>
 </root>

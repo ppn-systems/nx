@@ -20,7 +20,7 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// Presentation ViewModel of an incoming, outgoing, or internal-note message bubble. It is immutable apart from the
 /// highlight and the attachment card state; a changed message gets a new row.
 /// </summary>
-public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
+public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITimelineMessageRow
 {
     // The cards of pictures whose size was not known when first shown. A card outlives its rows, and a picture that
     // was let go comes back with a size, so this is remembered beside it.

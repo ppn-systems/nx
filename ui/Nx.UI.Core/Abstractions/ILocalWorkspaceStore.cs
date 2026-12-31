@@ -82,6 +82,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default);
 
     /// <summary>
+    /// Puts a newer state of a friend request card into a stored message, by <see cref="ChannelFriendInviteItem.Merge"/>.
+    /// A message that is not stored, or is no card, is left alone.
+    /// </summary>
+    Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default);
+
+    /// <summary>
     /// Upserts one pushed message and advances the room cursor in one atomic unit: the cursor moves to
     /// <paramref name="message"/>.<c>ModSeq</c> only when that value is exactly the stored cursor plus one (a gapless
     /// stream, otherwise the next delta sync catches up from the old cursor), never backwards. When the upsert fails

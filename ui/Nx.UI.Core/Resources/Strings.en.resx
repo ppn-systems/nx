@@ -2509,7 +2509,7 @@
     <value>Unsupported message — view it on your phone</value>
   </data>
   <data name="ChannelBodyFriendRequest" xml:space="preserve">
-    <value>Friend request</value>
+    <value>Sent a friend request</value>
   </data>
   <data name="ChannelBodySticker" xml:space="preserve">
     <value>Sticker — view it on your phone</value>
@@ -4265,5 +4265,101 @@
   </data>
   <data name="ChannelPollMarked" xml:space="preserve">
     <value>marked</value>
+  </data>
+  <data name="FriendInviteLine" xml:space="preserve">
+    <value>You received a friend request</value>
+  </data>
+  <data name="FriendInviteLineFormat" xml:space="preserve">
+    <value>You received a friend request: {0}</value>
+  </data>
+  <data name="FriendInviteTitle" xml:space="preserve">
+    <value>Friend request</value>
+  </data>
+  <data name="FriendInviteAccept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="FriendInviteDecline" xml:space="preserve">
+    <value>Decline</value>
+  </data>
+  <data name="FriendInviteClose" xml:space="preserve">
+    <value>Close request</value>
+  </data>
+  <data name="FriendInviteAcceptNameFormat" xml:space="preserve">
+    <value>Accept the friend request of {0}</value>
+  </data>
+  <data name="FriendInviteDeclineNameFormat" xml:space="preserve">
+    <value>Decline the friend request of {0}</value>
+  </data>
+  <data name="FriendInviteWaiting" xml:space="preserve">
+    <value>Waiting for an answer</value>
+  </data>
+  <data name="FriendInviteAccepting" xml:space="preserve">
+    <value>Accepting…</value>
+  </data>
+  <data name="FriendInviteDeclining" xml:space="preserve">
+    <value>Declining…</value>
+  </data>
+  <data name="FriendInviteAccepted" xml:space="preserve">
+    <value>Friend request accepted</value>
+  </data>
+  <data name="FriendInviteDeclined" xml:space="preserve">
+    <value>Friend request declined</value>
+  </data>
+  <data name="FriendInviteNoLongerOpen" xml:space="preserve">
+    <value>This request is no longer open</value>
+  </data>
+  <data name="FriendInviteOutcomeUnknownFormat" xml:space="preserve">
+    <value>It is not known whether your answer arrived. Check in {0}.</value>
+  </data>
+  <data name="FriendInviteRefusedFormat" xml:space="preserve">
+    <value>{0} did not take this answer. Check in {0}.</value>
+  </data>
+  <data name="FriendInviteNoRight" xml:space="preserve">
+    <value>You are not allowed to answer this request.</value>
+  </data>
+  <data name="FriendInviteAnsweringOff" xml:space="preserve">
+    <value>The server has turned off answering friend requests.</value>
+  </data>
+  <data name="FriendInviteAccountNotReadyFormat" xml:space="preserve">
+    <value>The {0} account is not ready, so you cannot answer yet.</value>
+  </data>
+  <data name="FriendInviteAccountPausedFormat" xml:space="preserve">
+    <value>The account is paused after {0} limited it. Try again later.</value>
+  </data>
+  <data name="FriendInviteAnswerTooSoon" xml:space="preserve">
+    <value>Another answer was just made. Try again in a few minutes.</value>
+  </data>
+  <data name="FriendInviteAnswerWaiting" xml:space="preserve">
+    <value>Wait a while before answering again.</value>
+  </data>
+  <data name="FriendInviteAttemptsUsed" xml:space="preserve">
+    <value>This request was answered too many times today.</value>
+  </data>
+  <data name="FriendInviteDailyCap" xml:space="preserve">
+    <value>This account has no answers left today.</value>
+  </data>
+  <data name="FriendInviteChanged" xml:space="preserve">
+    <value>The request changed. Your answer was not sent.</value>
+  </data>
+  <data name="FriendInviteGone" xml:space="preserve">
+    <value>This request can no longer be found.</value>
+  </data>
+  <data name="FriendInviteTooFast" xml:space="preserve">
+    <value>You are answering too fast. Try again later.</value>
+  </data>
+  <data name="FriendInviteFailed" xml:space="preserve">
+    <value>The request could not be answered. Try again.</value>
+  </data>
+  <data name="CustomerStrangerPill" xml:space="preserve">
+    <value>Stranger</value>
+  </data>
+  <data name="CustomerStrangerNameFormat" xml:space="preserve">
+    <value>{0}, stranger</value>
+  </data>
+  <data name="DesktopFriendInviteHiddenText" xml:space="preserve">
+    <value>Open Nx to see it</value>
+  </data>
+  <data name="ToastFriendInviteTitleFormat" xml:space="preserve">
+    <value>Friend request from {0}</value>
   </data>
 </root>

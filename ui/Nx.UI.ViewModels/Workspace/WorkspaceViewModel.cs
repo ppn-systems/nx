@@ -318,6 +318,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
         };
         this.MessageTimeline.RowsBuilt += this.MessageComposer.RefreshQuoteAuthor;
+        this.MessageTimeline.RowsBuilt += this.CustomerInfo.NotifyFriendInviteCards;
         this.MessageTimeline.CustomerDetailsRequested += this.ShowCustomerDetails;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
         this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(new MessageRemoval(Guid.Empty, ended));

@@ -209,6 +209,8 @@ public sealed class SocketWorkspacePushCursorTests
 
         public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default) => this.Inner.UpdateChannelPollAsync(roomId, messageId, poll, ct);
 
+        public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default) => this.Inner.UpdateFriendInviteAsync(roomId, messageId, invite, ct);
+
         public async Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _pushedUpsertCalls);

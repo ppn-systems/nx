@@ -184,6 +184,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
         _session.PollChanged += this.OnPollChanged;
         _session.ChannelPollChanged += this.OnChannelPollChanged;
+        this.WatchFriendInvites();
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
     }
@@ -251,6 +252,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _pictures.Detach(this);
         _session.PollChanged -= this.OnPollChanged;
         _session.ChannelPollChanged -= this.OnChannelPollChanged;
+        this.UnwatchFriendInvites();
         _expiry.Dispose();
         _pollEnds.Dispose();
         _operations.Dispose();
@@ -352,7 +354,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         if (_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages)
             && messages is not null
-            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null)
+            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null || m.FriendInvite is not null)
             && _cache.FindRoom(_room.ActiveRoomId) is { } open)
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
@@ -526,6 +528,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,
             CanActOnChannelPolls = _session.CanActOnChannelPolls,
+            CanAnswerFriendInvites = (_session as IChannelFriendInviteWorkspaceSession)?.CanAnswerChannelFriendInvites,
+            FriendInviteAct = this.FindFriendInviteAct,
+            AnswerFriendInvite = this.AnswerFriendInvite,
             ChannelPollMemberName = _session.ChannelPollMemberName,
             MemberId = _session.Account.MemberId,
             Loc = _loc,
