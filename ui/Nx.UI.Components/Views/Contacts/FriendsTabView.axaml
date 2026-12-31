@@ -32,6 +32,10 @@
         <Style Selector="Grid.touch Border.friendRow">
             <Setter Property="MinHeight" Value="64" />
         </Style>
+        <Style Selector="Grid.touch Button.friendOpen">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
         <Style Selector="Grid.touch Button.friendMore">
             <Setter Property="MinWidth" Value="44" />
             <Setter Property="MinHeight" Value="44" />
@@ -213,6 +217,7 @@
     <Border Classes="friendRow" AutomationProperties.Name="{Binding DisplayName}" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,8" Background="Transparent">
         <Grid ColumnDefinitions="*,Auto">
             <Button Grid.Column="0"
+                    Classes="friendOpen"
                     Command="{Binding OpenChatCommand}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
