@@ -140,7 +140,7 @@ services:
   # (http://object-storage:8333) and, for presigned URLs, via the files-<env> tunnel ingress.
   object-storage:
     profiles: ["self-host-storage"]
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     read_only: true
@@ -160,7 +160,7 @@ services:
   # One-shot: creates the private bucket (idempotent), then exits.
   object-storage-init:
     profiles: ["self-host-storage"]
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     restart: "no"
     depends_on:
       - object-storage
