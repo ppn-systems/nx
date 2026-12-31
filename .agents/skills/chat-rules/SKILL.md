@@ -58,7 +58,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 
 ## Files an administrator can see or remove
 
-- The file library (D12, being built, not yet in a release; rights and audit in `identity-and-privacy`) is never sent the text beside a file. A history cleared for all, a recalled and an expired message are not in it.
+- The file library (D12; rights and audit in `identity-and-privacy`) is never sent the text beside a file. A history cleared for all, a recalled and an expired message are not in it.
 - A message can lose its file and keep its text (D13). It is not a recall, and the message cannot be edited afterwards.
 - `compliance.file.delete` reaches the files of private channels and of 1-1 messages too, which the library never opens (D12). It removes a file, never a message, so the delete-any permission still removes no message in a DM.
 

@@ -30,7 +30,7 @@ Verify: an operator whose core business is processing personal data is reported 
 
 ## File library
 
-Decided on 2026-12-31, being built, not yet in a release: this section says what the library must do.
+Decided on 2026-12-31. The admin portal lists and opens the files as written here; it does not offer deletion yet, so what is written about deletion says what it must do. The portal loads by itself only the small pictures (at most 3 MB) of the cards on screen that it may open; each of them is a link and is recorded like any other.
 
 - **Purpose** (owner decision 2026-12-31): freeing storage, and checking what is kept in the organization's name. It covers every file the organization keeps in its storage, those kept before the decision included: pictures, videos and documents of channels, of 1-1 messages and of conversations with customers (sent by a customer too), profile pictures and logos. Never the text beside a file. A file of a staff record and an export of personal data appear by size and kind only. A history cleared for all, a recalled and an expired message are not in it.
 - **What is opened:** the files of public channels and of conversations with customers, profile pictures and logos, each with who, when and where. A file of a private channel or of a 1-1 message is never opened there, by anybody: the list gives its sender, time, kind and size, not its name, its place or the other person. It can be deleted.
