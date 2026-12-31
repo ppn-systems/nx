@@ -100,6 +100,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_ZALO_LOG_CONTENT_SHAPES` | Variable | Optional | connector-zalo | Ghi log loại tin, action và tên thuộc tính JSON của nội dung chưa phân loại và của bình chọn; không bao giờ ghi giá trị. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Dùng khi kiểm chứng một tính năng mới, xong thì tắt | `1` |
 | `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 750") | `1` |
+| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Cần bật kèm `NX_CHANNEL_POLL_READ_ENABLED`, nếu không Host dừng khi khởi động. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 751") | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
@@ -230,6 +231,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_ZALO_LOG_CONTENT_SHAPES` | Variable | Optional | connector-zalo | Ghi log loại tin, action và tên thuộc tính JSON của nội dung chưa phân loại và của bình chọn; không bao giờ ghi giá trị. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Dùng khi kiểm chứng một tính năng mới, xong thì tắt | `1` |
 | `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 750") | `1` |
+| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Cần bật kèm `NX_CHANNEL_POLL_READ_ENABLED`, nếu không Host dừng khi khởi động. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 751") | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
@@ -288,6 +290,16 @@ Làm lần lượt trên một nhóm thử, có thêm một người thứ hai, 
 4. Thu hồi tin bình chọn rồi bỏ phiếu lần nữa: thẻ bình chọn không quay lại.
 
 Xong bước 1 thì tắt `NX_ZALO_LOG_CONTENT_SHAPES`.
+
+### Sau prompt 751: kiểm chứng việc bỏ phiếu, kết thúc và tạo bình chọn
+
+Chỉ làm sau khi các bước của prompt 750 đã đúng. Dùng cùng nhóm thử và tài khoản Zalo chấp nhận mất được.
+
+5. Đặt thêm `NX_CHANNEL_POLL_ACTIONS_ENABLED=1`. Trong Nx bỏ một phiếu, đổi phiếu, chọn hai lựa chọn rồi rút phiếu; sau mỗi lần, so với điện thoại.
+6. Bỏ phiếu trên điện thoại, rồi bỏ phiếu trong Nx mà không tải lại. Nx phải báo bình chọn đã thay đổi và không gửi gì.
+7. Tạo một bình chọn từ Nx: trên điện thoại chỉ có đúng một bình chọn, trong Nx chỉ có một thẻ.
+8. Kết thúc bình chọn đó trong Nx và kiểm tra trên điện thoại.
+9. Theo dõi tài khoản một ngày xem có cảnh báo nào của Zalo không. Có cảnh báo thì tắt `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
 
 ### Job dọn dữ liệu (retention)
 

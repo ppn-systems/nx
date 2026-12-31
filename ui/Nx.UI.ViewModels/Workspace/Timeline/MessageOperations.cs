@@ -128,6 +128,46 @@ internal sealed class MessageOperations(
         }
     }
 
+    /// <summary>Sends the whole choice of a platform poll once; the card says what came of it.</summary>
+    internal async Task VoteChannelPollAsync(Guid roomId, Guid messageId, ChannelPollActState state, int version, IReadOnlyList<int> positions)
+    {
+        if (state.IsBusy)
+        {
+            return;
+        }
+
+        state.Start();
+        ChannelPollActResult result = ChannelPollActResult.Unknown;
+        try
+        {
+            result = await session.VoteChannelPollAsync(roomId, messageId, version, positions).ConfigureAwait(true);
+        }
+        finally
+        {
+            state.Finish(result, version);
+        }
+    }
+
+    /// <summary>Ends a platform poll once.</summary>
+    internal async Task EndChannelPollAsync(Guid roomId, Guid messageId, ChannelPollActState state, int version)
+    {
+        if (state.IsBusy)
+        {
+            return;
+        }
+
+        state.Start();
+        ChannelPollActResult result = ChannelPollActResult.Unknown;
+        try
+        {
+            result = await session.EndChannelPollAsync(roomId, messageId).ConfigureAwait(true);
+        }
+        finally
+        {
+            state.Finish(result, version);
+        }
+    }
+
     internal Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
         => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
 

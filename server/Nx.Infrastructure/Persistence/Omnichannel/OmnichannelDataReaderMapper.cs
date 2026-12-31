@@ -149,6 +149,10 @@ internal static class OmnichannelDataReaderMapper
             ClosesAt = await reader.ReadNullableDateTimeOffsetAsync(first + 11, ct).ConfigureAwait(false),
             RefreshedAt = await reader.ReadNullableDateTimeOffsetAsync(first + 12, ct).ConfigureAwait(false),
             Version = reader.GetInt32(first + 13),
+            OptionIds = await reader.GetFieldValueAsync<long[]>(first + 14, ct).ConfigureAwait(false),
+            CreatedByMemberId = await reader.ReadNullableGuidAsync(first + 15, ct).ConfigureAwait(false),
+            LastVoteMemberId = await reader.ReadNullableGuidAsync(first + 16, ct).ConfigureAwait(false),
+            LastVoteAt = await reader.ReadNullableDateTimeOffsetAsync(first + 17, ct).ConfigureAwait(false),
         };
     }
 

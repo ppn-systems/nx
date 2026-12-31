@@ -67,6 +67,10 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         {
             _memberDirectory.ConnectionLost();
         }
+        else
+        {
+            _channelPolls.OnReconnected();
+        }
 
         this.PulseLocalData();
         this.ConnectionStateChanged?.Invoke(mapped);

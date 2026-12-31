@@ -555,6 +555,7 @@ public sealed class RetentionPurgeServiceTests
         nameof(IRetentionStore.PurgeAnnouncementsAsync),
         nameof(IRetentionStore.PurgeNotificationOutboxAsync),
         nameof(IRetentionStore.PurgeConnectorCommandsAsync),
+        nameof(IRetentionStore.PurgePollActionsAsync),
         nameof(IRetentionStore.PurgeInvalidatedPushDevicesAsync),
         nameof(IRetentionStore.PurgeCareFiguresAsync),
         nameof(IRetentionStore.QueueRecalledAttachmentsAsync),

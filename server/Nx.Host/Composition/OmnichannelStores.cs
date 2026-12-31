@@ -47,4 +47,6 @@ internal sealed record OmnichannelStores
 
     /// <summary>Gets the group participants read store, derived from inbound group messages.</summary>
     public required IGroupParticipantStore GroupParticipants { get; init; }
+
+    public required IOmniPollActionStore PollActions { get; init; }
 }

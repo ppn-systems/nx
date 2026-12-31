@@ -51,6 +51,15 @@ public sealed record ChannelPollItem
     /// <summary>Rises with every read the server applied.</summary>
     public int Version { get; init; }
 
+    /// <summary>The member who created it from Nx; empty for a poll made on the platform.</summary>
+    public Guid CreatedByMemberId { get; init; }
+
+    /// <summary>The member whose vote from Nx was the last one the read followed; empty when none did.</summary>
+    public Guid LastVoteMemberId { get; init; }
+
+    /// <summary>When that vote was read back.</summary>
+    public DateTimeOffset? LastVoteAtUtc { get; init; }
+
     /// <summary>Whether the poll takes no more votes at <paramref name="nowUtc"/>.</summary>
     public bool IsClosedAt(DateTimeOffset nowUtc) => this.IsClosed || this.ClosesAtUtc <= nowUtc;
 
@@ -88,6 +97,9 @@ public sealed record ChannelPollItem
             && this.ClosesAtUtc == other.ClosesAtUtc
             && this.RefreshedAtUtc == other.RefreshedAtUtc
             && this.Version == other.Version
+            && this.CreatedByMemberId == other.CreatedByMemberId
+            && this.LastVoteMemberId == other.LastVoteMemberId
+            && this.LastVoteAtUtc == other.LastVoteAtUtc
             && this.Options.SequenceEqual(other.Options);
 
     /// <inheritdoc />
@@ -99,3 +111,31 @@ public sealed record ChannelPollItem
 /// it stored the results, false when it failed or no answer came in time.
 /// </summary>
 public sealed record ChannelPollRefresh(OpStatus Status, Task<bool>? Finished = null);
+
+/// <summary>A new poll for a platform's group, as the member typed it.</summary>
+public sealed record NewChannelPoll(string Question, IReadOnlyList<string> Options, bool Multiple, bool Anonymous);
+
+/// <summary>How a vote, an end or a create came out.</summary>
+public enum ChannelPollActResult
+{
+    /// <summary>The platform did it.</summary>
+    Done,
+
+    /// <summary>The poll had changed, so nothing was sent.</summary>
+    Changed,
+
+    /// <summary>Somebody else's request for this poll is on its way.</summary>
+    Busy,
+
+    /// <summary>The account has used up its requests for now.</summary>
+    Limited,
+
+    /// <summary>The platform did not accept it.</summary>
+    Refused,
+
+    /// <summary>Whether the platform received it is not known; it is not sent again.</summary>
+    Unknown,
+
+    /// <summary>Nothing reached the platform.</summary>
+    NotSent,
+}

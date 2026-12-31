@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
@@ -85,6 +86,11 @@ public sealed partial class ConversationListViewModel : ObservableObject
             }
         };
         cache.RoomList.Gone += roomId => _rows.Remove(roomId);
+        this.Placeholder = new LoadingPlaceholder(time, dispatcher.Post);
+        this.Placeholder.PropertyChanged += (_, _) => this.RefreshEmptyState();
+
+        // There from the start: rows that come later do not push them in.
+        this.RebuildFilterTabs();
     }
 
     // Every row made so far, also those off screen: coming back to a section or a filter makes none again.
