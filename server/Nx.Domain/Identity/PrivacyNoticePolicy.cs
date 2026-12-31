@@ -8,7 +8,7 @@ public static class PrivacyNoticePolicy
 {
     /// <summary>
     /// Bump together with the notice text in the portal and Avalonia resx, <c>PrivacyNoticeContent.CurrentVersion</c> and
-    /// the portal's <c>PrivacyNoticeText.Version</c>; a bump makes every member acknowledge again. 2: the picture library.
+    /// the portal's <c>PrivacyNoticeText.Version</c>; a bump makes every member acknowledge again. 2: the file library.
     /// </summary>
     public const int CurrentVersion = 2;
 }

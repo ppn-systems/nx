@@ -10,7 +10,7 @@
         @if (Session.CanShowPrivacyNotice)
         {
             <p class="muted" id="pn-version">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["PrivacyNotice_Version"].Value, Session.PrivacyNoticeVersion)</p>
-            <p id="pn-pictures">@L["PrivacyNotice_Pictures"]</p>
+            <p id="pn-files">@L["PrivacyNotice_Files"]</p>
             <p id="pn-body">@L["PrivacyNotice_Body"]</p>
             <label class="check">
                 <input id="pn-accept" type="checkbox" @bind="_accepted" />
