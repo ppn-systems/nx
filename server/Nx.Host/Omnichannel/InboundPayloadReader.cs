@@ -41,7 +41,10 @@ internal static class InboundPayloadReader
             return null;
         }
 
-        if (string.IsNullOrEmpty(payload.ThreadId) || string.IsNullOrEmpty(payload.MessageId))
+        // A friend event has no provider message; one of a kind nobody knows, or of a group, is not one.
+        if (payload.Friend is { } friend
+            ? string.IsNullOrEmpty(payload.ThreadId) || payload.IsGroup || friend.Kind is < 1 or > 5 || friend.Actor is < 0 or > 2
+            : string.IsNullOrEmpty(payload.ThreadId) || string.IsNullOrEmpty(payload.MessageId))
         {
             error = InvalidPayloadError;
             return null;

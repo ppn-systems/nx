@@ -64,7 +64,8 @@ internal static class Startup
         IInboxFilterService? inboxFilterService = null,
         ICustomerBookService? customerBookService = null,
         Func<IChannelPollService>? omniPollFactory = null,
-        Func<IChannelPollActionService>? omniPollActionFactory = null)
+        Func<IChannelPollActionService>? omniPollActionFactory = null,
+        Func<IChannelFriendInviteService>? omniFriendInviteFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -143,6 +144,7 @@ internal static class Startup
             OmnichannelInbox = omniInboxService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
+            OmnichannelFriendInvites = omniFriendInviteFactory?.Invoke(),
             OmnichannelPolls = omniPollFactory?.Invoke(),
             OmnichannelPollActions = omniPollActionFactory?.Invoke(),
             OmnichannelProxies = omniProxyService,

@@ -427,6 +427,28 @@ public sealed class ZaloContactProfileTests
         => _ = _api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Peer, Arg.Any<CancellationToken>())
             .Returns(new ZaloUserProfile(Peer, name, avatarUrl));
 
+    [Fact]
+    public async Task ARefusedProfileOfAPersonWhoAskedToBeAFriend_IsLeftDue_AndDoesNotPauseTheAccount()
+    {
+        this.ContactExists(sourceHash: null);
+        _ = _api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Peer, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("refused"));
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+
+        for (int i = 0; i < 4; i++)
+        {
+            Task<string> check = refresher.ProcessAsync(this.Job() with { Stranger = true }, CancellationToken.None);
+            _time.Advance(TimeSpan.FromSeconds(3));
+            Assert.Equal("retry_profile", await check.ConfigureAwait(true));
+        }
+
+        // Four refusals would have paused the account had they counted: a contact's check still reads the profile.
+        this.ProfileIs("Lan", string.Empty);
+        Task<string> other = refresher.ProcessAsync(this.Job(), CancellationToken.None);
+        _time.Advance(TimeSpan.FromSeconds(3));
+        Assert.Equal("no_avatar", await other.ConfigureAwait(true));
+    }
+
     private ZaloAvatarRefresher Refresher(ScriptedHandler handler)
     {
         GuardedMediaDownloader downloader = new(["zadn.vn"], 1024, TimeSpan.FromSeconds(30), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));

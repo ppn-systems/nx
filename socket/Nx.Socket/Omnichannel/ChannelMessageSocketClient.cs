@@ -182,7 +182,8 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.SenderDisplayName ?? string.Empty,
             w.ModSeq,
             w.FailureReason,
-            CopyChannelPoll(w.Poll));
+            CopyChannelPoll(w.Poll),
+            ChannelFriendSocketClient.CopyChannelFriendInvite(w.FriendInvite));
 
     internal static ChannelPollSnapshot? CopyChannelPoll(ChannelPollWire? w)
     {

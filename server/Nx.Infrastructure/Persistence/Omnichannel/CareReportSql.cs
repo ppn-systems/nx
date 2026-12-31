@@ -7,7 +7,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for the customer-care figures. Every statement is scoped by <c>organization_id</c>, counts single
-/// customers only, and none reads <c>omni_message</c>: messages and replies are counted when they happen, into <c>omni_care_count</c>.
+/// customers only, never a conversation that holds nothing but friend request cards, and none reads <c>omni_message</c>: messages and replies are counted when they happen, into <c>omni_care_count</c>.
 /// In the period statements $2 is the channel account (or null), $3 and $4 the period and $5 the viewer's offset in seconds.
 /// </summary>
 internal static class CareReportSql
@@ -17,17 +17,21 @@ internal static class CareReportSql
                (COUNT(*) FILTER (WHERE state = {ConversationStateOpen} AND cardinality(assignee_member_ids) = 0))::int,
                (COUNT(*) FILTER (WHERE waiting_since IS NOT NULL))::int,
                MIN(waiting_since)
-        FROM omni_conversation
-        WHERE organization_id = $1 AND kind = {ChannelConversationKindDirect}
-          AND ($2::uuid IS NULL OR channel_account_id = $2::uuid);
+        FROM omni_conversation AS c
+        WHERE c.organization_id = $1 AND c.kind = {ChannelConversationKindDirect}
+          AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
+          AND (c.last_seq = 0 OR c.last_seq > (SELECT COUNT(*) FROM omni_friend_invite AS i
+                                              WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id));
         """;
 
     internal const string NewConversationsPerDay = $"""
         SELECT floor((extract(epoch FROM created_at) + $5::int) / 86400)::bigint AS day, COUNT(*)::int
-        FROM omni_conversation
-        WHERE organization_id = $1 AND kind = {ChannelConversationKindDirect}
+        FROM omni_conversation AS c
+        WHERE c.organization_id = $1 AND c.kind = {ChannelConversationKindDirect}
           AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
           AND created_at >= $3 AND created_at < $4
+          AND (c.last_seq = 0 OR c.last_seq > (SELECT COUNT(*) FROM omni_friend_invite AS i
+                                              WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id))
         GROUP BY 1;
         """;
 
