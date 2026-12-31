@@ -265,13 +265,13 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     public Task<ChannelPollActionOutcome> GetChannelPollActionAsync(Guid clientRequestId, CancellationToken ct = default)
         => _channel.RequestPooledAsync<GetChannelPollAction, GetChannelPollActionReply, ChannelPollActionOutcome>(
             req => req.ClientRequestId = clientRequestId,
-            static reply => new ChannelPollActionOutcome(reply.Status, reply.Kind, reply.ActionStatus),
+            static reply => new ChannelPollActionOutcome(reply.Status, reply.ActionStatus),
             ct);
 
     public IDisposable SubscribeChannelPollActionFinished(Action<ChannelPollActionFinishedSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return _channel.Subscribe<ChannelPollActionFinishedEvent>(pkt => callback(new ChannelPollActionFinishedSnapshot(pkt.ClientRequestId, pkt.Kind, pkt.Outcome)));
+        return _channel.Subscribe<ChannelPollActionFinishedEvent>(pkt => callback(new ChannelPollActionFinishedSnapshot(pkt.ClientRequestId, pkt.Outcome)));
     }
 
     public Task<RefreshChannelPollOutcome> RefreshChannelPollAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)

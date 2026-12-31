@@ -242,7 +242,7 @@ internal sealed class ChannelPollSessionService
     private Task<ChannelPollActionOutcome> AskAsync(Guid request, CancellationToken ct)
         => SocketCallGuard.OutcomeAsync(
             () => _socket.GetChannelPollActionAsync(request, ct),
-            new ChannelPollActionOutcome(OpStatus.Fault, default, default));
+            new ChannelPollActionOutcome(OpStatus.Fault, default));
 
     private static ChannelPollActResult Result(ChannelPollActionStatus status) => status switch
     {

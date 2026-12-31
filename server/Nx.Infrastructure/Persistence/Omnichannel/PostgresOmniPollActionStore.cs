@@ -58,9 +58,9 @@ public sealed class PostgresOmniPollActionStore : IOmniPollActionStore
 
             using (NpgsqlCommand stored = Command(session, ChannelPollActionSql.GetByClientRequest, organization, row.RequestedByMemberId.Value, row.ClientRequestId))
             {
-                if (await ReadOneAsync(stored, ct).ConfigureAwait(false) is { } duplicate)
+                if (await ReadOneAsync(stored, ct).ConfigureAwait(false) is not null)
                 {
-                    return new ChannelPollReservation(ChannelPollReservationOutcome.Duplicate, duplicate);
+                    return new ChannelPollReservation(ChannelPollReservationOutcome.Duplicate);
                 }
             }
 
@@ -156,7 +156,7 @@ public sealed class PostgresOmniPollActionStore : IOmniPollActionStore
 
             await AuditLogWriter.InsertAuditLogAsync(session, row.OrganizationId, audit, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ChannelPollReservation(ChannelPollReservationOutcome.Reserved, row);
+            return new ChannelPollReservation(ChannelPollReservationOutcome.Reserved);
         }
     }
 
@@ -292,10 +292,8 @@ public sealed class PostgresOmniPollActionStore : IOmniPollActionStore
                 Kind = (ChannelPollActionKind)(byte)reader.GetInt16(6),
                 Status = (ChannelPollActionStatus)(byte)reader.GetInt16(7),
                 RequestedByMemberId = new MemberId(reader.GetGuid(8)),
-                ProviderPollId = await reader.IsDBNullAsync(9, ct).ConfigureAwait(false) ? null : reader.GetInt64(9),
-                StartedAt = await reader.ReadNullableDateTimeOffsetAsync(10, ct).ConfigureAwait(false),
-                CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false),
-                UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(12, ct).ConfigureAwait(false),
+                StartedAt = await reader.ReadNullableDateTimeOffsetAsync(9, ct).ConfigureAwait(false),
+                CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
             };
         }
     }

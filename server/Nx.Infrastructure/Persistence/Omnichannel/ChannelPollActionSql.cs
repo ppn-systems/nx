@@ -10,7 +10,7 @@ internal static class ChannelPollActionSql
 {
     private const string Columns = """
         organization_id, id, channel_account_id, conversation_id, poll_seq, client_request_id, kind, status,
-        requested_by_member_id, provider_poll_id, started_at, created_at, updated_at
+        requested_by_member_id, started_at, created_at
         """;
 
     // One at a time per channel account: the limits are counted and the row is written behind this lock.

@@ -37,15 +37,9 @@ public sealed record ChannelPollActionRecord
     /// <summary>Who asked.</summary>
     public required MemberId RequestedByMemberId { get; init; }
 
-    /// <summary>Id of the poll a create answered with.</summary>
-    public long? ProviderPollId { get; init; }
-
     /// <summary>When the connector was about to send the act, or <see langword="null"/> when nothing left.</summary>
     public DateTimeOffset? StartedAt { get; init; }
 
     /// <summary>When it was asked for.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
-
-    /// <summary>When the row last changed.</summary>
-    public required DateTimeOffset UpdatedAt { get; init; }
 }

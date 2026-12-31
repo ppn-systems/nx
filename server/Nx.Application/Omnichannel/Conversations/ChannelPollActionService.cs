@@ -313,7 +313,6 @@ public sealed class ChannelPollActionService : IChannelPollActionService
                 Status = ChannelPollActionStatus.Pending,
                 RequestedByMemberId = context.MemberId,
                 CreatedAt = now,
-                UpdatedAt = now,
             },
             new ConnectorCommandRecord
             {

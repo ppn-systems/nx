@@ -32,10 +32,10 @@ public sealed record ChannelPollSnapshot(
 public sealed record VoteChannelPollOutcome(OpStatus Status, ChannelPollSnapshot? Poll);
 
 /// <summary>Where an act this member asked for stands.</summary>
-public sealed record ChannelPollActionOutcome(OpStatus Status, ChannelPollActionKind Kind, ChannelPollActionStatus ActionStatus);
+public sealed record ChannelPollActionOutcome(OpStatus Status, ChannelPollActionStatus ActionStatus);
 
 /// <summary>A vote, an end or a create this member asked for has finished.</summary>
-public sealed record ChannelPollActionFinishedSnapshot(Guid ClientRequestId, ChannelPollActionKind Kind, ChannelPollActionStatus Outcome);
+public sealed record ChannelPollActionFinishedSnapshot(Guid ClientRequestId, ChannelPollActionStatus Outcome);
 
 /// <summary>The answer to a request for a poll's results; <see cref="Poll"/> is what the server holds now.</summary>
 public sealed record RefreshChannelPollOutcome(OpStatus Status, Guid CommandId, ChannelPollSnapshot? Poll)

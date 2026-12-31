@@ -63,7 +63,7 @@ internal static class AuditDetail
         using (Utf8JsonWriter w = new(stream))
         {
             w.WriteStartObject();
-            w.WriteNumber("kind", kind);
+            w.WriteString("pollAct", kind == 1 ? "vote" : kind == 2 ? "end" : "create");
             w.WriteString("conversationId", conversationId);
             w.WriteString("requestId", requestId);
             if (messageId is { } message)
@@ -73,7 +73,7 @@ internal static class AuditDetail
 
             if (refusal is not null)
             {
-                w.WriteString("code", refusal);
+                w.WriteString("pollLimit", refusal);
             }
 
             w.WriteEndObject();

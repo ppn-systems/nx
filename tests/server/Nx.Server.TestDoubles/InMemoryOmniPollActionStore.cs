@@ -20,6 +20,7 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId Organization, Guid Id), ChannelPollActionRecord> _rows = [];
     private readonly IConnectorCommandStore _commands;
+    private readonly Dictionary<Guid, (DateTimeOffset UpdatedAt, long? ProviderPollId)> _changes = [];
 
     public InMemoryOmniPollActionStore(IConnectorCommandStore commands) => _commands = commands;
 
@@ -27,6 +28,15 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
     public Func<Guid, long, int?>? PollVersion { get; set; }
 
     public List<AuditLogEntry> Audits { get; } = [];
+
+    /// <summary>The id of the poll a finished create was stored with.</summary>
+    public long? ProviderPollIdOf(Guid id)
+    {
+        lock (_gate)
+        {
+            return _changes.TryGetValue(id, out (DateTimeOffset UpdatedAt, long? ProviderPollId) change) ? change.ProviderPollId : null;
+        }
+    }
 
     public IReadOnlyList<ChannelPollActionRecord> Rows
     {
@@ -49,9 +59,9 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
         ArgumentNullException.ThrowIfNull(row);
         lock (_gate)
         {
-            if (this.Find(row.OrganizationId, row.RequestedByMemberId, row.ClientRequestId) is { } stored)
+            if (this.Find(row.OrganizationId, row.RequestedByMemberId, row.ClientRequestId) is not null)
             {
-                return new ChannelPollReservation(ChannelPollReservationOutcome.Duplicate, stored);
+                return new ChannelPollReservation(ChannelPollReservationOutcome.Duplicate);
             }
 
             if (_rows.Values.Any(r => r.OrganizationId == row.OrganizationId
@@ -64,7 +74,7 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
 
             ChannelPollActionHistory[] recent = [.. _rows.Values
                 .Where(r => r.OrganizationId == row.OrganizationId && r.ChannelAccountId == row.ChannelAccountId && row.CreatedAt - r.CreatedAt < ChannelPollActionPolicy.Window)
-                .Select(static r => new ChannelPollActionHistory(r.Kind, r.Status, r.ConversationId, r.CreatedAt, r.UpdatedAt))];
+                .Select(r => new ChannelPollActionHistory(r.Kind, r.Status, r.ConversationId, r.CreatedAt, _changes.TryGetValue(r.Id, out (DateTimeOffset UpdatedAt, long? ProviderPollId) change) ? change.UpdatedAt : r.CreatedAt))];
             if (ChannelPollActionPolicy.Refusal(recent, row.Kind, row.ConversationId, row.CreatedAt) is { } refusal)
             {
                 return new ChannelPollReservation(ChannelPollReservationOutcome.Limited, Refusal: refusal);
@@ -80,7 +90,7 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
         }
 
         _ = await _commands.CreateConnectorCommandAsync(command, ct).ConfigureAwait(false);
-        return new ChannelPollReservation(ChannelPollReservationOutcome.Reserved, row);
+        return new ChannelPollReservation(ChannelPollReservationOutcome.Reserved);
     }
 
     public Task<ChannelPollActionRecord?> GetByClientRequestAsync(OrganizationId organizationId, MemberId memberId, Guid clientRequestId, CancellationToken ct = default)
@@ -108,7 +118,7 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
                 return Task.FromResult(false);
             }
 
-            _rows[(organizationId, id)] = row with { StartedAt = now, UpdatedAt = now };
+            _rows[(organizationId, id)] = row with { StartedAt = now };
             return Task.FromResult(true);
         }
     }
@@ -131,7 +141,8 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
                 return Task.FromResult(false);
             }
 
-            _rows[(organizationId, id)] = row with { Status = status, ProviderPollId = providerPollId ?? row.ProviderPollId, UpdatedAt = now };
+            _rows[(organizationId, id)] = row with { Status = status };
+            _changes[id] = (now, providerPollId);
             return Task.FromResult(true);
         }
     }
@@ -150,8 +161,8 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
                 _rows[(organizationId, ended)] = row with
                 {
                     Status = row.StartedAt is null ? ChannelPollActionStatus.Expired : ChannelPollActionStatus.Unknown,
-                    UpdatedAt = now,
                 };
+                _changes[ended] = (now, null);
             }
         }
 

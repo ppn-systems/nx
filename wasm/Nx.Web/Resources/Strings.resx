@@ -2234,4 +2234,16 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>đã yêu cầu tạo một bình chọn trong nhóm</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Yêu cầu bình chọn bị từ chối</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>bị từ chối một yêu cầu bình chọn do giới hạn hoặc tạm dừng</value></data>
+  <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Mã hội thoại</value></data>
+  <data name="Audit_Detail_messageId" xml:space="preserve"><value>Mã tin nhắn</value></data>
+  <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Thao tác bình chọn</value></data>
+  <data name="Audit_Detail_pollLimit" xml:space="preserve"><value>Lý do bị từ chối</value></data>
+  <data name="Audit_PollAct_vote" xml:space="preserve"><value>Bỏ phiếu</value></data>
+  <data name="Audit_PollAct_end" xml:space="preserve"><value>Kết thúc</value></data>
+  <data name="Audit_PollAct_create" xml:space="preserve"><value>Tạo mới</value></data>
+  <data name="Audit_PollLimit_paused" xml:space="preserve"><value>Đang tạm dừng</value></data>
+  <data name="Audit_PollLimit_too_soon" xml:space="preserve"><value>Quá nhanh</value></data>
+  <data name="Audit_PollLimit_group_limit" xml:space="preserve"><value>Hết lượt của nhóm</value></data>
+  <data name="Audit_PollLimit_minute_limit" xml:space="preserve"><value>Hết lượt trong một phút</value></data>
+  <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Hết lượt trong ngày</value></data>
 </root>

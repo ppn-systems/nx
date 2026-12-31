@@ -35,9 +35,8 @@ public enum ChannelPollReservationOutcome
 
 /// <summary>What a reservation did.</summary>
 /// <param name="Outcome">How it ended.</param>
-/// <param name="Row">The stored row, for <see cref="ChannelPollReservationOutcome.Reserved"/> and <see cref="ChannelPollReservationOutcome.Duplicate"/>.</param>
 /// <param name="Refusal">The refusal code, for <see cref="ChannelPollReservationOutcome.Limited"/>.</param>
-public readonly record struct ChannelPollReservation(ChannelPollReservationOutcome Outcome, ChannelPollActionRecord? Row = null, string? Refusal = null);
+public readonly record struct ChannelPollReservation(ChannelPollReservationOutcome Outcome, string? Refusal = null);
 
 /// <summary>The ledger of votes, ends and creates of channel polls.</summary>
 public interface IOmniPollActionStore

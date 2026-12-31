@@ -2234,4 +2234,16 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>asked to create a group poll</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Poll request refused</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>had a poll request refused by a limit or a pause</value></data>
+  <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Conversation id</value></data>
+  <data name="Audit_Detail_messageId" xml:space="preserve"><value>Message id</value></data>
+  <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Poll act</value></data>
+  <data name="Audit_Detail_pollLimit" xml:space="preserve"><value>Why it was refused</value></data>
+  <data name="Audit_PollAct_vote" xml:space="preserve"><value>Vote</value></data>
+  <data name="Audit_PollAct_end" xml:space="preserve"><value>End</value></data>
+  <data name="Audit_PollAct_create" xml:space="preserve"><value>Create</value></data>
+  <data name="Audit_PollLimit_paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Audit_PollLimit_too_soon" xml:space="preserve"><value>Too soon</value></data>
+  <data name="Audit_PollLimit_group_limit" xml:space="preserve"><value>Group limit reached</value></data>
+  <data name="Audit_PollLimit_minute_limit" xml:space="preserve"><value>Minute limit reached</value></data>
+  <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Daily limit reached</value></data>
 </root>
