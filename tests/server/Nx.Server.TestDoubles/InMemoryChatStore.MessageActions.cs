@@ -192,7 +192,8 @@ public sealed partial class InMemoryChatStore
             record.ExpiresAt,
             record.AttachmentObjectId is not null,
             record.Body,
-            _polls.ContainsKey((record.OrganizationId, record.Id)));
+            _polls.ContainsKey((record.OrganizationId, record.Id)),
+            record.IsPictureRemoved);
 
     private bool TryFindForMutation(
         OrganizationId organizationId,

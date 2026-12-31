@@ -16,6 +16,7 @@ namespace Nx.Domain.Chat;
 /// <param name="HasAttachment">Whether the message carries an attachment.</param>
 /// <param name="Body">Current body, or <see langword="null"/> when absent.</param>
 /// <param name="HasPoll">Whether the message is a poll.</param>
+/// <param name="IsPictureRemoved">Whether an administrator removed the picture of the message.</param>
 public readonly record struct MessageMutationSubject(
     MemberId SenderId,
     MessageKind Kind,
@@ -24,7 +25,8 @@ public readonly record struct MessageMutationSubject(
     DateTimeOffset? ExpiresAt,
     bool HasAttachment,
     string? Body,
-    bool HasPoll = false);
+    bool HasPoll = false,
+    bool IsPictureRemoved = false);
 
 /// <summary>Decision returned by <see cref="MessageMutationPolicy"/>.</summary>
 /// <param name="Status">Decision status; <see cref="MessageMutationStatus.Updated"/> means the write may proceed.</param>
@@ -34,7 +36,7 @@ public readonly record struct MessageMutationDecision(MessageMutationStatus Stat
 /// <summary>Pure rules for who may edit or recall a message and in which message state.</summary>
 public static class MessageMutationPolicy
 {
-    /// <summary>Decides an edit: only the author may edit an unrecalled, unexpired, attachment-free user message that is no poll: editing a question after votes changes what people voted for.</summary>
+    /// <summary>Decides an edit: only the author may edit an unrecalled, unexpired, attachment-free user message that is no poll: editing a question after votes changes what people voted for. A message whose picture was removed stays as it was sent with it.</summary>
     /// <param name="subject">Locked message state.</param>
     /// <param name="actor">Acting member.</param>
     /// <param name="newBody">Requested body.</param>
@@ -50,6 +52,7 @@ public static class MessageMutationPolicy
         if (subject.Kind != MessageKind.User
             || subject.RecalledAt is not null
             || subject.HasAttachment
+            || subject.IsPictureRemoved
             || subject.HasPoll
             || (subject.ExpiresAt is { } expires && expires <= nowUtc))
         {

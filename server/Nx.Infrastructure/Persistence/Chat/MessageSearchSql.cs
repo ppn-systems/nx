@@ -16,6 +16,7 @@ internal static class MessageSearchSql
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
+               m.attachment_removed_at IS NOT NULL AS picture_removed,
                EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm
@@ -29,7 +30,8 @@ internal static class MessageSearchSql
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $3 AND mh.message_id = m.id)
           AND ($4 = ''
                OR m.search_tsv @@ (SELECT nx_search_query($4))
-               OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+               OR (m.attachment_removed_at IS NULL
+                   AND lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'))
           AND ($5::uuid IS NULL OR m.sender_id = $5)
           AND ($6::timestamptz IS NULL OR m.created_at >= $6)
           AND ($7::timestamptz IS NULL OR m.created_at <= $7)
@@ -43,6 +45,7 @@ internal static class MessageSearchSql
     internal const string SearchMessagesAllRooms = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
+               m.attachment_removed_at IS NOT NULL AS picture_removed,
                EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm

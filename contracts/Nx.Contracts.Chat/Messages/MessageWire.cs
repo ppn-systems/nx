@@ -116,4 +116,11 @@ public sealed partial class MessageWire
     /// <summary>The poll of the message, one element or none.</summary>
     [SerializeOrder(24)]
     public PollWire[] Polls { get; set; } = [];
+
+    /// <summary>
+    /// True when an administrator removed the picture of the message: no attachment field is set, and the body is empty
+    /// when it was only the text generated from the file name.
+    /// </summary>
+    [SerializeOrder(25)]
+    public bool IsPictureRemoved { get; set; }
 }

@@ -101,7 +101,8 @@ internal static class RoomTimelineSql
                r.allow_new_member_history,
                r.disappearing_seconds,
                pin.id AS pinned_message_id,
-               coalesce(left(pin.body, 400), '') AS pinned_message_preview,
+               -- Without its picture the whole body is read: generated text is recognised by its end.
+               coalesce(CASE WHEN pin.removed_file_name IS NULL THEN left(pin.body, 400) ELSE pin.body END, '') AS pinned_message_preview,
                coalesce(r.managed_source, '') AS managed_source,
                rm.notify_level,
                r.sharing_blocked,
@@ -114,11 +115,14 @@ internal static class RoomTimelineSql
                coalesce(latest.recalled, false) AS last_message_recalled,
                coalesce(latest.created_at, rm.joined_at) AS last_activity_at,
                latest.expires_at AS last_message_expires_at,
-               r.closed_at IS NOT NULL AS is_closed
+               r.closed_at IS NOT NULL AS is_closed,
+               coalesce(latest.picture_removed, false) AS last_message_picture_removed,
+               pin.removed_file_name AS pinned_removed_file_name
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         LEFT JOIN LATERAL (
-            SELECT pm.id, pm.body
+            SELECT pm.id, pm.body,
+                   CASE WHEN pm.attachment_removed_at IS NOT NULL THEN pm.attachment_file_name END AS removed_file_name
             FROM message pm
             WHERE pm.organization_id = rm.organization_id
               AND pm.room_id = rm.room_id
@@ -135,9 +139,10 @@ internal static class RoomTimelineSql
                    lm.created_at,
                    lm.expires_at,
                    lm.recalled_at IS NOT NULL AS recalled,
-                   CASE WHEN lm.recalled_at IS NULL THEN left(lm.body, 400) END AS preview,
+                   lm.recalled_at IS NULL AND lm.attachment_removed_at IS NOT NULL AS picture_removed,
+                   CASE WHEN lm.recalled_at IS NULL THEN CASE WHEN lm.attachment_removed_at IS NULL THEN left(lm.body, 400) ELSE lm.body END END AS preview,
                    CASE WHEN lm.recalled_at IS NULL AND lm.attachment_object_id IS NOT NULL THEN lm.attachment_content_type END AS attachment_content_type,
-                   CASE WHEN lm.recalled_at IS NULL AND lm.attachment_object_id IS NOT NULL THEN lm.attachment_file_name END AS attachment_file_name
+                   CASE WHEN lm.recalled_at IS NULL AND (lm.attachment_object_id IS NOT NULL OR lm.attachment_removed_at IS NOT NULL) THEN lm.attachment_file_name END AS attachment_file_name
             FROM message lm
             WHERE lm.organization_id = rm.organization_id
               AND lm.room_id = rm.room_id
