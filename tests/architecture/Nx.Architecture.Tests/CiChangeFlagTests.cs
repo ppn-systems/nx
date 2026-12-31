@@ -217,7 +217,7 @@ public sealed partial class CiChangeFlagTests
             return;
         }
 
-        Dictionary<string, HashSet<string>> jobs = JobFlags(Read(".github/workflows/ci.yml"));
+        Dictionary<string, HashSet<string>> jobs = JobFlags(RepositoryLayout.ReadText(".github/workflows/ci.yml"));
         Assert.All(
             Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "tests"), "*.csproj", SearchOption.AllDirectories)
                 .Where(static path => File.ReadAllText(path).Contains("\"Microsoft.NET.Test.Sdk\"", StringComparison.Ordinal))
@@ -282,7 +282,7 @@ public sealed partial class CiChangeFlagTests
             return;
         }
 
-        string workflow = Read(".github/workflows/ci.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
         Match[] declared = [.. Output().Matches(workflow).Cast<Match>()];
         string[] names = [.. declared.Select(static m => m.Groups["name"].Value)];
         Dictionary<string, string> written = await DetectAsync("pull_request", "ui/A.cs").ConfigureAwait(true);
@@ -296,9 +296,9 @@ public sealed partial class CiChangeFlagTests
     [Fact]
     public void TheSmokeJobsPublishEveryNativeAotProject()
     {
-        string workflow = Read(".github/workflows/ci.yml");
-        string bake = Read(Bake);
-        string script = Read("tests/deploy/satellite-smoke.sh");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
+        string bake = RepositoryLayout.ReadText(Bake);
+        string script = RepositoryLayout.ReadText("tests/deploy/satellite-smoke.sh");
         string[] satellites = Words(ScriptList().Match(script).Groups["names"].Value, ' ');
         string[] baked = Words(BakeList().Match(bake).Groups["names"].Value, ',');
 
@@ -312,7 +312,7 @@ public sealed partial class CiChangeFlagTests
         Assert.Contains("\n          file: deploy/docker/host.Dockerfile\n", workflow, StringComparison.Ordinal);
 
         IEnumerable<string> published = satellites.Append("host")
-            .SelectMany(static name => Publish().Matches(Read($"deploy/docker/{name}.Dockerfile")))
+            .SelectMany(static name => Publish().Matches(RepositoryLayout.ReadText($"deploy/docker/{name}.Dockerfile")))
             .Select(static m => m.Groups["project"].Value);
         IEnumerable<string> native = s_publishedFolders
             .SelectMany(static top => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, top), "*.csproj", SearchOption.AllDirectories))
@@ -322,16 +322,13 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal(native.Order(StringComparer.Ordinal), published.Order(StringComparer.Ordinal));
     }
 
-    private static string Read(string path)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, path)).ReplaceLineEndings("\n");
-
     private static string[] Words(string text, char separator)
         => [.. text.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(static w => w.Trim('"'))];
 
     /// <summary>The script of the step that classifies the changes.</summary>
     internal static string DetectScript()
     {
-        string workflow = Read(".github/workflows/ci.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
         int start = workflow.IndexOf("        id: detect\n", StringComparison.Ordinal);
         Match body = Block().Match(workflow, start);
 
