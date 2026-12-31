@@ -37,6 +37,9 @@ public sealed class RefusalTextTests
         { ProtocolReason.SERVICE_UNAVAILABLE, "Error_Unavailable" },
     };
 
+    // ScreenErrors maps a reason once; every row of it is proved on the command and the list load above. A screen with its
+    // own branch for a forbidden answer is asked about that one and another.
+
     private static RequestRejectedException Refusal(ProtocolReason reason)
         => new(reason, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0);
 
@@ -91,7 +94,8 @@ public sealed class RefusalTextTests
     }
 
     [Theory]
-    [MemberData(nameof(Refusals))]
+    [InlineData(ProtocolReason.FORBIDDEN, "Error_Forbidden")]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
     public async Task AuditLog_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
     {
         ISocketSession client = Substitute.For<ISocketSession>();
@@ -104,7 +108,8 @@ public sealed class RefusalTextTests
     }
 
     [Theory]
-    [MemberData(nameof(Refusals))]
+    [InlineData(ProtocolReason.FORBIDDEN, "Error_Forbidden")]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
     public async Task GroupSenderAccounts_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
     {
         ISocketSession client = Substitute.For<ISocketSession>();
@@ -117,7 +122,8 @@ public sealed class RefusalTextTests
     }
 
     [Theory]
-    [MemberData(nameof(Refusals))]
+    [InlineData(ProtocolReason.FORBIDDEN, "Error_Forbidden")]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
     public async Task Routing_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
     {
         IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
@@ -129,20 +135,22 @@ public sealed class RefusalTextTests
         Assert.Equal(expected, screen.ErrorKey);
     }
 
-    [Fact]
-    public async Task Routing_MemberListRefused_DisablesTheAddControlAsAFailedStatusDoes()
+    [Theory]
+    [InlineData(ProtocolReason.FORBIDDEN, true, null)] // Disables the add control, as a failed status does.
+    [InlineData(ProtocolReason.RATE_LIMITED, false, "Error_RateLimited")]
+    public async Task Routing_MemberListRefused_DisablesTheAddControlOrShowsTheStatusText(ProtocolReason reason, bool unavailable, string? expected)
     {
         IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
         _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot())));
         IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
-        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
         using RoutingScreen screen = new(() => omni, () => identity, Guid.CreateVersion7());
 
         await screen.LoadAsync();
 
-        Assert.True(screen.MembersUnavailable);
-        Assert.Null(screen.ErrorKey);
+        Assert.Equal(unavailable, screen.MembersUnavailable);
+        Assert.Equal(expected, screen.ErrorKey);
     }
 
     [Fact]
@@ -231,23 +239,9 @@ public sealed class RefusalTextTests
         Assert.Equal(expected, screen.ErrorKey);
     }
 
-    [Fact]
-    public async Task Routing_MemberListRefusedForNow_ShowsTheStatusText()
-    {
-        IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
-        _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot())));
-        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
-        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
-        using RoutingScreen screen = new(() => omni, () => identity, Guid.CreateVersion7());
-
-        await screen.LoadAsync();
-
-        Assert.Equal("Error_RateLimited", screen.ErrorKey);
-    }
-
     [Theory]
-    [MemberData(nameof(Refusals))]
+    [InlineData(ProtocolReason.FORBIDDEN, "Error_Forbidden")]
+    [InlineData(ProtocolReason.RATE_LIMITED, "Error_RateLimited")]
     public async Task ChannelAccounts_Refused_ShowsTheStatusTextAndForbiddenState(ProtocolReason reason, string expected)
     {
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
@@ -260,28 +254,26 @@ public sealed class RefusalTextTests
         Assert.Equal(expected == "Error_Forbidden", screen.IsForbidden);
     }
 
-    [Theory]
-    [MemberData(nameof(Refusals))]
-    public async Task AccessToken_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
+    [Fact]
+    public async Task AccessToken_Refused_ShowsTheStatusText()
     {
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts();
         _ = client.ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(Refusal(reason));
+            .ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         using AccessTokenConnectFlow flow = new(() => client, static () => Task.CompletedTask);
         flow.OpenNew(ChannelKind.FacebookPage);
 
         bool ok = await flow.SubmitAsync("123456789", "Page A", "synthetic-token-1");
 
         Assert.False(ok);
-        Assert.Equal(expected, flow.ErrorKey);
+        Assert.Equal("Error_RateLimited", flow.ErrorKey);
     }
 
-    [Theory]
-    [MemberData(nameof(Refusals))]
-    public async Task QrLogin_Refused_ShowsTheStatusText(ProtocolReason reason, string expected)
+    [Fact]
+    public async Task QrLogin_Refused_ShowsTheStatusText()
     {
         IChannelAccountSocketClient client = Substitute.For<IChannelAccountSocketClient>();
-        _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(reason));
+        _ = client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         _ = client.ListEgressProxiesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListEgressProxiesOutcome(OpStatus.Ok, [], true)));
         using QrLoginFlow flow = new(() => client, new FakeTimeProvider(), static () => Task.CompletedTask);
         flow.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
@@ -290,6 +282,6 @@ public sealed class RefusalTextTests
         await flow.StartAsync();
 
         Assert.Equal(QrLoginPhase.Failed, flow.Phase);
-        Assert.Equal(expected, flow.ErrorKey);
+        Assert.Equal("Error_RateLimited", flow.ErrorKey);
     }
 }

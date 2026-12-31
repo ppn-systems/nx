@@ -171,29 +171,24 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.True(admin.IsOffline);
     }
 
-    [Fact]
-    public async Task Restore_ServerRejects_ClearsVault()
+    [Theory]
+    [InlineData(true, IdentityAuthFailure.SessionRevoked)]
+    [InlineData(false, IdentityAuthFailure.SessionExpired)] // Signed in without "remember me".
+    public async Task Restore_ServerRejects_ClearsVault(bool remembered, IdentityAuthFailure failure)
     {
-        this._vault.Local = new VaultEntry("nxs_dead", "acme", s_member.ToString(), "Owner");
+        VaultEntry dead = new("nxs_dead", "acme", s_member.ToString(), "Owner", remembered);
+        if (remembered)
+        {
+            this._vault.Local = dead;
+        }
+        else
+        {
+            this._vault.SessionStore = dead;
+        }
+
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(AuthFail(IdentityAuthFailure.SessionRevoked)));
-        this._factory.Enqueue(session);
-
-        AdminSession admin = this.Create();
-        await admin.StartAsync();
-
-        Assert.Null(this._vault.Local);
-        Assert.Equal(AdminState.SignedOut, admin.State);
-    }
-
-    [Fact]
-    public async Task Restore_AuthFails_ClearsStore()
-    {
-        this._vault.SessionStore = new VaultEntry("nxs_old", "acme", s_member.ToString(), "Owner", false);
-        ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(AuthFail(IdentityAuthFailure.SessionExpired)));
+            .Returns(Task.FromResult(AuthFail(failure)));
         this._factory.Enqueue(session);
 
         AdminSession admin = this.Create();
@@ -374,15 +369,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
         ServerOptions unavailable = new() { Unavailable = true };
-        AdminSession admin = new(
-            unavailable,
-            "admin.example.com",
-            this._factory,
-            this._vault,
-            this._lock,
-            new FakeTimeProvider(),
-            InMemoryServerKeyStore.ConfiguredTrust(unavailable));
-        this._created.Add(admin);
+        AdminSession admin = this.Create(unavailable);
 
         await admin.StartAsync();
 
@@ -396,15 +383,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     public async Task InvalidConfiguration_NeverConnects()
     {
         ServerOptions malformed = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = "zz" };
-        AdminSession admin = new(
-            malformed,
-            "admin.example.com",
-            this._factory,
-            this._vault,
-            this._lock,
-            new FakeTimeProvider(),
-            InMemoryServerKeyStore.ConfiguredTrust(malformed));
-        this._created.Add(admin);
+        AdminSession admin = this.Create(malformed);
 
         await admin.StartAsync();
 
@@ -420,15 +399,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
         _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64))));
-        AdminSession admin = new(
-            options,
-            "admin.example.com",
-            this._factory,
-            this._vault,
-            this._lock,
-            new FakeTimeProvider(),
-            new ServerTrust(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, new FakeTimeProvider()));
-        this._created.Add(admin);
+        AdminSession admin = this.Create(options, new ServerTrust(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, new FakeTimeProvider()));
 
         await admin.StartAsync();
 
@@ -455,33 +426,21 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Restore_RotatedTokenWriteFails_StaysSignedInAndFlagsNotice()
-    {
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        this._vault.FailWrites = true;
-        _ = this.QueueRestore();
-        AdminSession admin = this.Create();
-        int changed = 0;
-        admin.Changed += () => changed++;
-
-        await admin.StartAsync();
-
-        Assert.Equal(AdminState.SignedIn, admin.State);
-        Assert.True(admin.SessionNotSaved);
-        Assert.Null(this._vault.Local);
-        Assert.Null(this._vault.SessionStore);
-        Assert.True(this._vault.ClearCount >= 1);
-        Assert.True(changed > 0);
-    }
-
-    [Fact]
     public async Task Restore_RotatedTokenWriteFails_ReconnectPresentsRotatedTokenNotStaleToken()
     {
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         this._vault.FailWrites = true;
         ISocketSession first = this.QueueRestore();
         AdminSession admin = this.Create();
+        int changed = 0;
+        admin.Changed += () => changed++;
         await admin.StartAsync();
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.True(admin.SessionNotSaved);
+        Assert.Null(this._vault.Local);
+        Assert.Null(this._vault.SessionStore);
+        Assert.True(this._vault.ClearCount >= 1);
+        Assert.True(changed > 0);
         _ = first.IsNegotiated.Returns(false);
         TaskCompletionSource<string> seen = this.QueueReconnect("nxs_rotated2");
 
@@ -524,28 +483,15 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SignIn_RememberWriteFails_StaysSignedInWithNotice()
-    {
-        _ = this.QueueSignIn(["*"], mustChange: false);
-        AdminSession admin = this.Create();
-        await admin.StartAsync();
-        this._vault.FailWrites = true;
-
-        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
-
-        Assert.True(result.IsOk);
-        Assert.Equal(AdminState.SignedIn, admin.State);
-        Assert.True(admin.SessionNotSaved);
-    }
-
-    [Fact]
     public async Task SignOut_AfterFailedWrite_ClearsNotice()
     {
         _ = this.QueueSignIn(["*"], mustChange: false);
         AdminSession admin = this.Create();
         await admin.StartAsync();
         this._vault.FailWrites = true;
-        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+        SignInResult result = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+        Assert.True(result.IsOk);
+        Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.True(admin.SessionNotSaved);
 
         await admin.SignOutAsync();
@@ -564,9 +510,20 @@ public sealed class AdminSessionTests : IAsyncLifetime
         }
     }
 
-    private AdminSession Create()
+    // Signs in with a temporary password on the queued session and fills the form with a new one.
+    private async Task<(AdminSession Admin, ChangePasswordScreen Screen)> MustChangeAsync()
     {
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
+        AdminSession admin = this.Create();
+        await admin.StartAsync().ConfigureAwait(true);
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true).ConfigureAwait(true);
+        return (admin, new ChangePasswordScreen(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" });
+    }
+
+    private AdminSession Create()
+        => this.Create(new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" });
+
+    private AdminSession Create(ServerOptions options, ServerTrust? trust = null)
+    {
         AdminSession admin = new(
             options,
             "admin.example.com",
@@ -574,7 +531,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
             this._vault,
             this._lock,
             this._time,
-            InMemoryServerKeyStore.ConfiguredTrust(options));
+            trust ?? InMemoryServerKeyStore.ConfiguredTrust(options));
         this._created.Add(admin);
         return admin;
     }
@@ -660,10 +617,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
         _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(reason));
-        AdminSession admin = this.Create();
-        await admin.StartAsync();
-        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
-        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+        (AdminSession admin, ChangePasswordScreen screen) = await this.MustChangeAsync();
 
         bool ok = await screen.SubmitAsync();
 
@@ -678,10 +632,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
         _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new PasswordWriteSnapshot(OpStatus.Invalid, 16));
-        AdminSession admin = this.Create();
-        await admin.StartAsync();
-        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
-        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+        (_, ChangePasswordScreen screen) = await this.MustChangeAsync();
 
         bool ok = await screen.SubmitAsync();
 
@@ -695,10 +646,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
         _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new PasswordWriteSnapshot(OpStatus.Conflict));
-        AdminSession admin = this.Create();
-        await admin.StartAsync();
-        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
-        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+        (_, ChangePasswordScreen screen) = await this.MustChangeAsync();
 
         bool ok = await screen.SubmitAsync();
 

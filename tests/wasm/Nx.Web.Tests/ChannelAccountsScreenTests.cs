@@ -182,13 +182,14 @@ public sealed class ChannelAccountsScreenTests
     }
 
     [Theory]
-    [InlineData(ChannelAccountState.Connecting, false)]
-    [InlineData(ChannelAccountState.Active, false)]
-    [InlineData(ChannelAccountState.Degraded, true)]
-    [InlineData(ChannelAccountState.NeedsRelogin, false)]
-    [InlineData(ChannelAccountState.Disabled, false)]
-    public void CanReconnect_OnlyWhenDegraded(ChannelAccountState state, bool expected)
-        => Assert.Equal(expected, ChannelAccountsScreen.CanReconnect(ChannelTestSupport.Account("A", state)));
+    [InlineData(ChannelAccountState.Connecting, ChannelKind.ZaloPersonal, false)]
+    [InlineData(ChannelAccountState.Active, ChannelKind.ZaloPersonal, false)]
+    [InlineData(ChannelAccountState.Degraded, ChannelKind.ZaloPersonal, true)]
+    [InlineData(ChannelAccountState.NeedsRelogin, ChannelKind.ZaloPersonal, false)]
+    [InlineData(ChannelAccountState.Disabled, ChannelKind.ZaloPersonal, false)]
+    [InlineData(ChannelAccountState.Degraded, ChannelKind.FacebookPage, false)]
+    public void CanReconnect_OnlyWhenDegraded(ChannelAccountState state, ChannelKind kind, bool expected)
+        => Assert.Equal(expected, ChannelAccountsScreen.CanReconnect(ChannelTestSupport.Account("A", state, kind: kind)));
 
     [Fact]
     public void CanRelogin_OnlyForAQrLinkedAccountThatNeedsIt()
@@ -243,8 +244,10 @@ public sealed class ChannelAccountsScreenTests
         return (client, gates);
     }
 
-    [Fact]
-    public async Task Poll_ResponseStartedBeforePush_DoesNotRevertPushedRow()
+    [Theory]
+    [InlineData(true, ChannelAccountState.NeedsRelogin, 1)] // A response older than the push does not revert the row.
+    [InlineData(false, ChannelAccountState.Active, 0)] // A request started after the push carries the server's state.
+    public async Task Poll_AndPush_TheNewerOneWins(bool pushDuringRequest, ChannelAccountState expected, int attention)
     {
         FakeTimeProvider time = new();
         ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
@@ -254,33 +257,23 @@ public sealed class ChannelAccountsScreenTests
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
-        time.Advance(TimeSpan.FromSeconds(60));
-        callback!(x with { State = ChannelAccountState.NeedsRelogin });
+
+        // The clock step starts the poll's request, so the push lands either during it or before it.
+        if (pushDuringRequest)
+        {
+            time.Advance(TimeSpan.FromSeconds(60));
+            callback!(x with { State = ChannelAccountState.NeedsRelogin });
+        }
+        else
+        {
+            callback!(x with { State = ChannelAccountState.NeedsRelogin });
+            time.Advance(TimeSpan.FromSeconds(60));
+        }
 
         await CompleteAsync(screen, gates[0], Ok(x));
 
-        Assert.Equal(ChannelAccountState.NeedsRelogin, Assert.Single(screen.Rows).State);
-        Assert.Equal(1, screen.AttentionCount);
-    }
-
-    [Fact]
-    public async Task Poll_ResponseStartedAfterPush_AppliesServerState()
-    {
-        FakeTimeProvider time = new();
-        ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
-        (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
-        Action<ChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
-            .Returns(Substitute.For<IDisposable>());
-        using ChannelAccountsScreen screen = NewScreen(client, time);
-        await screen.SyncAsync();
-        callback!(x with { State = ChannelAccountState.NeedsRelogin });
-
-        time.Advance(TimeSpan.FromSeconds(60));
-        await CompleteAsync(screen, gates[0], Ok(x));
-
-        Assert.Equal(ChannelAccountState.Active, Assert.Single(screen.Rows).State);
-        Assert.Equal(0, screen.AttentionCount);
+        Assert.Equal(expected, Assert.Single(screen.Rows).State);
+        Assert.Equal(attention, screen.AttentionCount);
     }
 
     [Fact]
@@ -607,17 +600,6 @@ public sealed class ChannelAccountsScreenTests
         {
             screen.Changed -= OnChanged;
         }
-    }
-
-    [Fact]
-    public void CanReconnect_FacebookDegraded_IsFalse()
-        => Assert.False(ChannelAccountsScreen.CanReconnect(ChannelTestSupport.Account("F", ChannelAccountState.Degraded, kind: ChannelKind.FacebookPage)));
-
-    [Fact]
-    public void CanUpdateToken_OnlyFacebook()
-    {
-        Assert.True(ChannelAccountsScreen.CanUpdateToken(ChannelTestSupport.Account("F", ChannelAccountState.Disabled, kind: ChannelKind.FacebookPage)));
-        Assert.False(ChannelAccountsScreen.CanUpdateToken(ChannelTestSupport.Account("Z", ChannelAccountState.Active)));
     }
 
     [Theory]

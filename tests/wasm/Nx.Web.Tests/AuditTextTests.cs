@@ -46,7 +46,7 @@ public sealed class AuditTextTests
     [Theory]
     [InlineData("Resources/Strings.resx")]
     [InlineData("Resources/Strings.en.resx")]
-    public void UnnamedSentences_Exist_AndHaveNoPlaceForAName(string file)
+    public void SentencesWithoutAName_Exist_AndHaveNoPlaceForOne(string file)
     {
         Dictionary<string, string> texts = Texts(file);
         string[] keys = [.. AuditText.KnownActions.Select(AuditText.UnnamedSentenceKey).OfType<string>()];
@@ -57,6 +57,8 @@ public sealed class AuditTextTests
             Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(key)), key);
             Assert.DoesNotContain("{0}", texts[key], StringComparison.Ordinal);
         });
+        // Switching receipts on or off names no target at all.
+        Assert.All(["Audit_Sentence_42", "Audit_Sentence_43"], key => Assert.DoesNotContain("{0}", texts[key], StringComparison.Ordinal));
     }
 
     [Theory]
