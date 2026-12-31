@@ -40,7 +40,6 @@
                     <Setter Property="Margin" Value="0" />
                     <Setter Property="Padding" Value="16,8,16,12" />
                     <Setter Property="VerticalAlignment" Value="Stretch" />
-                    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
                 </Style>
                 <Style Selector=".phone ScrollViewer#CandidateScroll">
                     <Setter Property="MaxHeight" Value="10000" />

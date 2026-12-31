@@ -96,6 +96,6 @@ public sealed partial class AppShellView
     {
         double alpha = top.A / 255.0;
         byte Mix(byte over, byte below) => (byte)Math.Round((over * alpha) + (below * (1 - alpha)));
-        return Color.FromRgb(Mix(top.R, under.R), Mix(top.G, under.G), Mix(top.B, under.B));
+        return new Color(byte.MaxValue, Mix(top.R, under.R), Mix(top.G, under.G), Mix(top.B, under.B));
     }
 }
