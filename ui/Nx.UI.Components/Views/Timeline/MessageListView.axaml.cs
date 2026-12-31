@@ -277,13 +277,47 @@ public sealed partial class MessageListView : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             _scrollToEndPending = false;
-            _smoothScroll?.Cancel();
-            int count = TimelineListBox.ItemCount;
-            if (count > 0)
-            {
-                TimelineListBox.ScrollIntoView(count - 1);
-            }
+            this.ScrollToEnd();
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The one way to the end of the list, past its padding. A reader near the end goes there by distance, so that the
+    /// rows they look at stay where they are; from further up the last row is brought into view.
+    /// </summary>
+    internal void ScrollToEnd()
+    {
+        _smoothScroll?.Cancel();
+        int count = TimelineListBox.ItemCount;
+        if (count == 0 || _scrollViewer is null)
+        {
+            return;
+        }
+
+        TimelineListBox.UpdateLayout();
+        if (!this.IsFarFromEnd())
+        {
+            this.MoveToEnd();
+        }
+
+        TimelineListBox.ScrollIntoView(count - 1);
+        this.MoveToEnd();
+    }
+
+    // The extent is an estimate until the rows at the end are laid out, so it is asked again.
+    private void MoveToEnd()
+    {
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            double end = Math.Max(0, _scrollViewer!.Extent.Height - _scrollViewer.Viewport.Height);
+            if (Math.Abs(_scrollViewer.Offset.Y - end) < 0.5)
+            {
+                return;
+            }
+
+            _scrollViewer.Offset = _scrollViewer.Offset.WithY(end);
+            TimelineListBox.UpdateLayout();
+        }
     }
 
     private void OnScrollToEntryRequested(TimelineEntryViewModel entry)

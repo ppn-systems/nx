@@ -9,7 +9,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.ViewModels.Workspace;
@@ -56,9 +55,7 @@ public sealed partial class ConversationTimelineView : UserControl
     /// </summary>
     internal void HoldTheEnd()
     {
-        if (_holdingEnd
-            || this.DataContext is not WorkspaceViewModel { MessageTimeline.IsAtBottom: true }
-            || Messages.FindControl<ListBox>("TimelineListBox") is not { } list)
+        if (_holdingEnd || this.DataContext is not WorkspaceViewModel { MessageTimeline.IsAtBottom: true })
         {
             return;
         }
@@ -68,12 +65,7 @@ public sealed partial class ConversationTimelineView : UserControl
             () =>
             {
                 _holdingEnd = false;
-                if (list.ItemCount > 0)
-                {
-                    list.ScrollIntoView(list.ItemCount - 1);
-                    list.UpdateLayout();
-                    list.FindDescendantOfType<ScrollViewer>()?.ScrollToEnd();
-                }
+                Messages.ScrollToEnd();
             },
             DispatcherPriority.Background);
     }
