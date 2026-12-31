@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -11,10 +12,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Security;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
+using Nalix.Codec.ProtocolFrames;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Host.Configuration;
 using Nx.Socket.Connection;
@@ -24,7 +28,8 @@ namespace Nx.Host.Tests;
 
 /// <summary>
 /// What leaves the whole pipeline, past the fault boundary of Nx, can still be read in the log: Nalix writes it as
-/// <c>handler-error</c> and the redacting logger keeps its type and stack but not its message.
+/// <c>handler-error</c> and the redacting logger keeps its type and stack but not its message. The client gets one
+/// <c>FAIL</c> for its request.
 /// </summary>
 [Collection("NxHostWebSocket")]
 public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
@@ -131,11 +136,35 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             using PacketScope<TRequest> request = PacketFactory<TRequest>.Acquire();
 
-            // Nothing answers on this path: the caller is left to its own time limit.
-            _ = await Assert.ThrowsAsync<TimeoutException>(async () =>
+            ConcurrentQueue<ushort> answered = new();
+            using IDisposable subscription = session.Subscribe<Directive>(d =>
             {
-                using MutationResult reply = await session.RequestAsync<MutationResult>(request.Value, timeoutMs: 1_000).ConfigureAwait(false);
+                if (d.Type == ControlType.FAIL)
+                {
+                    answered.Enqueue(d.Header.SequenceId);
+                }
+            });
+
+            _ = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
+            {
+                using MutationResult reply = await session.RequestAsync<MutationResult>(request.Value, timeoutMs: 10_000).ConfigureAwait(false);
             }).ConfigureAwait(true);
+            ushort sequenceId = request.Value.Header.SequenceId;
+
+            // The control for "exactly one": a later request is answered, so a second answer to the first would be here.
+            using PacketScope<TRequest> later = PacketFactory<TRequest>.Acquire();
+            _ = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
+            {
+                using MutationResult reply = await session.RequestAsync<MutationResult>(later.Value, timeoutMs: 10_000).ConfigureAwait(false);
+            }).ConfigureAwait(true);
+            using CancellationTokenSource delivered = new(TimeSpan.FromSeconds(15));
+            while (!answered.Contains(later.Value.Header.SequenceId))
+            {
+                await Task.Delay(10, delivered.Token).ConfigureAwait(true);
+            }
+
+            Assert.NotEqual(sequenceId, later.Value.Header.SequenceId);
+            _ = Assert.Single(answered, id => id == sequenceId);
 
             using CancellationTokenSource bound = new(TimeSpan.FromSeconds(15));
             while (!_logger.Entries.Any(IsHandlerError))
@@ -144,6 +173,7 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             }
         }
 
+        // Nalix writes one line for faults that follow one another closely.
         string entry = Assert.Single(_logger.Entries, IsHandlerError);
         Assert.Contains($"opcode={opCode} ", entry, StringComparison.Ordinal);
         Assert.Contains(nameof(InvalidOperationException), entry, StringComparison.Ordinal);

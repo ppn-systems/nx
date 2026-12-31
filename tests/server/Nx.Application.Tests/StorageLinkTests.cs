@@ -100,7 +100,8 @@ public sealed class StorageLinkTests
     {
         (OpStatus upload, OpStatus complete, OpStatus download, OpStatus link) = purpose switch
         {
-            StorageObjectPurpose.UserAvatar or StorageObjectPurpose.UserCover => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.UserAvatar => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
+            StorageObjectPurpose.UserCover => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
             StorageObjectPurpose.RoomAvatar => (OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
             StorageObjectPurpose.ChatAttachment => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
             StorageObjectPurpose.OmniMedia => (OpStatus.Forbidden, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
@@ -177,17 +178,37 @@ public sealed class StorageLinkTests
     [Fact]
     public async Task DownloadLink_ReadableFileOfAnotherPurpose_IsInvalid_AndWhatCannotBeReadStaysNotFound()
     {
-        StorageObjectId avatar = await this.CommitAsync(StorageObjectPurpose.UserAvatar).ConfigureAwait(true);
+        StorageObjectId cover = await this.CommitAsync(StorageObjectPurpose.UserCover).ConfigureAwait(true);
         StorageObjectId export = await this.CommitAsync(StorageObjectPurpose.DataExport).ConfigureAwait(true);
         // Another member's roomless attachment that no conversation shows.
         StorageObjectId hidden = await this.CommitAsync(StorageObjectPurpose.ChatAttachment).ConfigureAwait(true);
         StorageService service = this.Service(_links);
         RequestContext member = this.Context(_organization, _member, OrganizationRole.Member);
 
-        Assert.Equal(OpStatus.Invalid, (await service.RequestDownloadLinkAsync(member, avatar).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.RequestDownloadLinkAsync(member, cover).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.RequestDownloadLinkAsync(member, export).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.RequestDownloadLinkAsync(member, hidden).ConfigureAwait(true)).Status);
         Assert.Empty(_links.Asked);
+    }
+
+    [Fact]
+    public async Task DownloadLink_PictureAMemberSet_IsForMembersOfThatOrganizationOnly()
+    {
+        StorageObjectId avatar = await this.CommitAsync(StorageObjectPurpose.UserAvatar).ConfigureAwait(true);
+        OrganizationId other = OrganizationId.NewVersion7();
+        MemberId mallory = MemberId.NewVersion7();
+        this.SeedMember(other, mallory, "Mallory", OrganizationRole.Owner);
+        StorageService service = this.Service(_links);
+
+        RequestObjectDownloadLinkOutcome own = await service.RequestDownloadLinkAsync(this.Context(_organization, _member, OrganizationRole.Member), avatar).ConfigureAwait(true);
+        RequestObjectDownloadLinkOutcome foreign = await service.RequestDownloadLinkAsync(this.Context(other, mallory, OrganizationRole.Owner), avatar).ConfigureAwait(true);
+        RequestObjectUploadLinkOutcome upload = await service.RequestUploadLinkAsync(this.Owner(), Logo("image/png") with { Purpose = StorageObjectPurpose.UserAvatar }).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, own.Status);
+        Assert.Equal(StoragePresignMethod.Get, Assert.Single(_links.Asked).Method);
+        Assert.Equal(OpStatus.NotFound, foreign.Status);
+        Assert.Null(foreign.Link);
+        Assert.Equal(OpStatus.Invalid, upload.Status);
     }
 
     [Fact]

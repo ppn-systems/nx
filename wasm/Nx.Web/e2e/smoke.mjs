@@ -1678,7 +1678,9 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.fill('#sd-place', 'Nơi cấp đã sửa');
     await page.click('#staff-save');
     await saved();
-    check('the rest is still saved without a key', (await page.innerText('main')).includes('Nơi cấp đã sửa'));
+    // The form closes before the record that was saved is read back.
+    check('the rest is still saved without a key',
+        await page.locator('main', { hasText: 'Nơi cấp đã sửa' }).waitFor({ timeout: 30000 }).then(() => true, () => false));
     await host.restart({});
     await page.reload();
     await page.waitForSelector('#reveal-IdNumber', { timeout: 60000 });
@@ -4405,6 +4407,208 @@ async function themeShots(page, base, theme) {
     }
 }
 
+// ----------------------------------------- Pictures members set of themselves (719). Drawn faces and invented names.
+
+const PICTURE_OWNERS = { png: 'Lê Văn Thử', turned: 'Trần Thị Thử', below: 'Ỷ Thử Cuối' };
+
+// Draws a face in the browser and returns the file's bytes. The "turned" one is stored lying on its side, red left and
+// blue right, and says so (EXIF orientation 6): shown the right way up, red is on top.
+async function drawnFace(page, kind) {
+    const data = await page.evaluate(kind => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 240;
+        canvas.height = 240;
+        const pen = canvas.getContext('2d');
+        if (kind === 'turned') {
+            pen.fillStyle = 'rgb(210,40,40)';
+            pen.fillRect(0, 0, 120, 240);
+            pen.fillStyle = 'rgb(30,60,200)';
+            pen.fillRect(120, 0, 120, 240);
+            pen.translate(120, 120);
+            pen.rotate(-Math.PI / 2);
+            pen.translate(-120, -120);
+        } else {
+            pen.fillStyle = kind === 'png' ? 'rgb(0,150,90)' : 'rgb(230,120,0)';
+            pen.fillRect(0, 0, 240, 240);
+        }
+        const dot = (x, y, radius, colour) => {
+            pen.fillStyle = colour;
+            pen.beginPath();
+            pen.arc(x, y, radius, 0, 2 * Math.PI);
+            pen.fill();
+        };
+        dot(120, 125, 72, 'rgb(250,215,170)');
+        dot(95, 105, 9, 'rgb(40,30,30)');
+        dot(145, 105, 9, 'rgb(40,30,30)');
+        pen.strokeStyle = 'rgb(150,60,60)';
+        pen.lineWidth = 7;
+        pen.beginPath();
+        pen.arc(120, 135, 34, 0.2 * Math.PI, 0.8 * Math.PI);
+        pen.stroke();
+        return canvas.toDataURL(kind === 'turned' ? 'image/jpeg' : 'image/png', 0.95).split(',')[1];
+    }, kind);
+    const bytes = Buffer.from(data, 'base64');
+    if (kind !== 'turned') { return bytes; }
+    // An APP1 segment with one TIFF entry: orientation (0x0112) = 6.
+    const exif = Buffer.from('ffe100224578696600004d4d002a000000080001011200030000000100060000' + '00000000', 'hex');
+    return Buffer.concat([bytes.subarray(0, 2), exif, bytes.subarray(2)]);
+}
+
+// Gives a member the picture, in the database and in the store, as the app would have.
+function setPicture(pg, store, name, number, body, type) {
+    const key = `smoke-719/${number}`;
+    psql(pg, 'nx_admin_smoke', `
+        WITH who AS (SELECT organization_id, id FROM member WHERE display_name = '${name}'),
+             stored AS (
+                 INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name,
+                                             content_type, size_bytes, status)
+                 SELECT organization_id, gen_random_uuid(), id, 1, '${key}', 'f', '${type}', ${body.length}, 2 FROM who
+                 RETURNING organization_id, id, uploader_id)
+        UPDATE member m SET avatar_object_id = stored.id FROM stored
+        WHERE m.organization_id = stored.organization_id AND m.id = stored.uploader_id`);
+    store.objects.set(`/object/${key}`, { body, type });
+}
+
+// The pixel of a circle's canvas, or null while it shows the initials.
+function circlePixel(canvas, x, y) {
+    return canvas.evaluate((element, at) => element.hidden || element.width === 0 ? null
+        : Array.from(element.getContext('2d').getImageData(at[0], at[1], 1, 1).data).slice(0, 3), [x, y]);
+}
+
+const near = (pixel, colour) => pixel !== null && pixel.every((value, i) => Math.abs(value - colour[i]) < 40);
+
+async function drawn(where, canvas, x, y, colour) {
+    let pixel = null;
+    // Only a circle on screen has a picture, and the list may have been left scrolled.
+    await canvas.evaluate(element => element.parentElement.scrollIntoView({ block: 'center' }), undefined, { timeout: 30000 });
+    for (let tries = 0; tries < 100 && !near(pixel, colour); tries++) {
+        await sleep(100);
+        pixel = await circlePixel(canvas, x, y).catch(() => null);
+    }
+    check(`${where}: the picture is drawn`, near(pixel, colour), JSON.stringify(pixel));
+}
+
+async function pictureShots(page, name, top) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(join(dir, 'pictures'), { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const [width, height] of [[1366, 768], [390, 844], [360, 800], [1280, 800]]) {
+            await page.emulateMedia({ colorScheme });
+            await page.setViewportSize({ width, height });
+            // On a phone the rows start below the filters: the picture is taken from the first row on.
+            if (top) { await top.evaluate(element => element.scrollIntoView({ block: 'start' })); }
+            await sleep(900);
+            await page.screenshot({ path: join(dir, 'pictures', `${name}-${colorScheme}-${width}.png`) });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`pictures ${name} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize({ width: 1366, height: 768 });
+}
+
+async function memberPictures(browser, base, store, watch, pg, consoleLines) {
+    const green = [0, 150, 90];
+    const red = [210, 40, 40];
+    const blue = [30, 60, 200];
+    const orange = [230, 120, 0];
+    const origin = store.pageOrigin;
+    const linesBefore = consoleLines.length;
+    store.pageOrigin = base;
+    const options = {
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, deviceScaleFactor: process.env.NX_SMOKE_SHOTS ? 2 : 1,
+        serviceWorkers: process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    };
+    const own = await browser.newContext(options);
+    const page = await own.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+
+    // Somebody who sorts after everybody else, for a row below the fold.
+    psql(pg, 'nx_admin_smoke', `
+        INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status)
+        SELECT organization_id, gen_random_uuid(), '${PICTURE_OWNERS.below}', 'cuoi.thu@acme.test', organization_role, status
+        FROM member WHERE display_name = '${PICTURE_OWNERS.png}'`);
+    setPicture(pg, store, PICTURE_OWNERS.png, 1, await drawnFace(page, 'png'), 'image/png');
+    setPicture(pg, store, PICTURE_OWNERS.turned, 2, await drawnFace(page, 'turned'), 'image/jpeg');
+    setPicture(pg, store, PICTURE_OWNERS.below, 3, await drawnFace(page, 'below'), 'image/png');
+
+    const rowCircle = (table, name) => page.locator(`${table} tbody tr:has(td.cell-name a:text-is("${name}")) .portrait canvas`);
+    const asked = number => store.browser.filter(line => line === `GET /object/smoke-719/${number}`).length;
+
+    // The one list, in a window too low for its last row.
+    await page.setViewportSize({ width: 1366, height: 420 });
+    await openAccounts(page);
+    const last = page.locator(`#people-table tbody tr:has(td.cell-name a:text-is("${PICTURE_OWNERS.below}"))`);
+    await last.waitFor({ state: 'attached', timeout: 30000 });
+    check('the last row of the list is below the fold', (await last.boundingBox()).y > 420);
+    await sleep(1500);
+    check('a row nobody has seen has no transfer', asked(3) === 0, String(asked(3)));
+    await last.scrollIntoViewIfNeeded();
+    await drawn('the row scrolled to', rowCircle('#people-table', PICTURE_OWNERS.below), 5, 5, orange);
+    check('it was transferred once', asked(3) === 1, String(asked(3)));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await drawn('the one list', rowCircle('#people-table', PICTURE_OWNERS.png), 5, 5, green);
+    await drawn('the one list, turned as the file says, its top', rowCircle('#people-table', PICTURE_OWNERS.turned), 48, 5, red);
+    await drawn('the one list, turned as the file says, its bottom', rowCircle('#people-table', PICTURE_OWNERS.turned), 48, 90, blue);
+    await pictureShots(page, 'list', page.locator('#people-table tbody tr').first());
+
+    await page.locator(`#people-table td.cell-name a:text-is("${PICTURE_OWNERS.png}")`).click();
+    await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+    await drawn('the head of a person', page.locator('#person-head canvas'), 5, 5, green);
+    await pictureShots(page, 'person');
+
+    await page.click('#staff-tab-work');
+    await page.click('#staff-edit');
+    await page.click('#sw-manager-pick');
+    await page.waitForSelector('#pp-results li', { timeout: 30000 });
+    const found = page.locator('#pp-results li', { hasText: PICTURE_OWNERS.turned }).first().locator('.portrait canvas');
+    await drawn('the search for a manager', found, 48, 5, red);
+    await pictureShots(page, 'manager-search');
+    await page.locator('.dialog [data-dialog-cancel]').click();
+
+    // An administrator who holds none of the staff nodes: the table of accounts and the page of one.
+    const other = await browser.newContext(options);
+    const admin = await other.newPage();
+    watch(admin);
+    await admin.goto(`${base}/login`);
+    await admin.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await admin.locator('#login-organization').count()) { await admin.fill('#login-organization', ORGANIZATION); }
+    await admin.fill('#login-email', 'quan.tri.thu@acme.test');
+    await admin.fill('#login-password', 'Smoke-Admin-Pass-1!');
+    await admin.click('#login-submit');
+    await admin.waitForSelector('.areas', { timeout: 60000 });
+    await follow(admin, admin.locator('.areas a[href="members"]'));
+    const account = admin.locator(`#members-table tbody tr:has(td.cell-name a:text-is("${PICTURE_OWNERS.png}"))`);
+    await account.waitFor({ timeout: 30000 });
+    await drawn('the table of accounts', account.locator('.portrait canvas'), 5, 5, green);
+    await pictureShots(admin, 'accounts', admin.locator('#members-table tbody tr').first());
+    await account.locator('td.cell-name a').click();
+    await drawn('the page of an account', admin.locator('#person-head canvas'), 5, 5, green);
+    await other.close();
+
+    await page.click('#account-menu');
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    const caches = await page.evaluate(async () => {
+        const keys = [];
+        for (const name of await window.caches.keys()) {
+            keys.push(...(await (await window.caches.open(name)).keys()).map(request => request.url));
+        }
+        return keys.join('\n');
+    });
+    const kept = `${await everythingShown(page)}\n${caches}`;
+    check('after sign-out no store, cache, address or page holds a picture', !kept.includes('smoke-719') && !kept.includes(store.origin + '/object'));
+    const policy = consoleLines.slice(linesBefore).filter(line => /Content Security Policy/i.test(line));
+    check('the pictures raised no policy message', policy.length === 0, policy.join(' | '));
+    await own.close();
+    store.pageOrigin = origin;
+}
+
 async function main() {
     const pg = await startPostgres();
     const store = await startStorage();
@@ -5524,6 +5728,7 @@ async function main() {
         await staffFiles(browser, detailsSite, store, watch, pg, host, consoleLines);
         const remindersBase = process.env.NX_SMOKE_REMINDER_SHOTS && !process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : detailsSite.base;
         await staffRemindersFlow(browser, remindersBase, watch, pg);
+        await memberPictures(browser, detailsSite.base, store, watch, pg, consoleLines);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

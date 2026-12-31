@@ -166,7 +166,8 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
         this.ChannelMentionPicker.Close();
     }
 
-    private void CloseSuggestions()
+    // The picks stay: unlike Clear, this only takes the list away.
+    internal void CloseSuggestions()
     {
         this.HasSuggestions = false;
         this.Suggestions.Clear();

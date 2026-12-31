@@ -50,6 +50,12 @@ internal static class MemberSql
         WHERE organization_id = $1 AND id = ANY($2::uuid[]);
         """;
 
+    public const string GetMemberPictures = """
+        SELECT id, avatar_object_id
+        FROM member
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND avatar_object_id IS NOT NULL AND erased_at IS NULL;
+        """;
+
     // $1 organization, $2 now, $3 limit, $4 only these members (null = all). One statement: the organization's sessions are aggregated once, the roles are a lateral
     // join. Last seen is the later of the last password sign-in and the newest use of any session, ended ones included (only use
     // writes device_session.last_seen_at); an erased account has none, although its sessions stay.

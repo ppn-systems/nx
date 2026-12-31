@@ -17,6 +17,7 @@
                 {
                     string? blocked = Blocked?.Invoke(row);
                     <li @key="(row.RecordId, row.AccountMemberId)" class="task-row">
+                        <PersonPortrait Member="row.AccountMemberId" Name="@row.Name" Picture="row.AccountAvatarObjectId" />
                         <div class="task-row__text">
                             <span>@row.Name</span>
                             <span class="field__help">@string.Join(" · ", new[] { row.EmployeeCode, row.Position, row.Department, row.AccountEmail.Length > 0 ? row.AccountEmail : row.ContactEmail }.Where(static v => v.Length > 0))</span>
@@ -29,6 +30,7 @@
                     </li>
                 }
             </ul>
+            <PortraitWatch For="pp-results" />
             <ListState IsLoading="List.IsLoading" ErrorKey="@List.ErrorKey" OnRetry="() => List.LoadAsync()"
                        IsEmpty="List.HasLoaded && List.Rows.Count == 0" EmptyText="@L["Staff_NoMatch"]" />
             @if (List.HasMore)

@@ -74,6 +74,7 @@ public sealed class ClientGuardCoverageTests
         ["ExportCustomers.MaxTagIds"] = "only the Blazor portal sends it, with the filters of its table; not guarded by ComposerLimits",
         ["ExportCustomers.MaxChannelAccountIds"] = "only the Blazor portal sends it, with the filters of its table; not guarded by ComposerLimits",
         ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
+        ["GetMemberPictures.MaxMemberIds"] = "only the Blazor portal sends it, for the circles on its screen, and keeps within it; not guarded by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxAddMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxRemoveMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(ProvisionMember)}.{nameof(ProvisionMember.MaxRoleGrants)}"] = "guarded in the Blazor portal, not by ComposerLimits",

@@ -19,6 +19,9 @@
             <Style Selector="Button.mine">
                 <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgMine}" />
             </Style>
+            <Style Selector="ListBox.compact Button">
+                <Setter Property="MinHeight" Value="44" />
+            </Style>
             <Style Selector="Button Border.quote-bar">
                 <Setter Property="Background" Value="{DynamicResource Nx.Link}" />
             </Style>
@@ -45,12 +48,10 @@
             <StackPanel Grid.Column="2" Spacing="1">
                 <TextBlock Classes="quote-author"
                            Text="{Binding QuoteAuthor}"
-                           FontSize="11.5"
                            FontWeight="Bold"
                            TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="quote-snippet"
                            Text="{Binding QuoteSnippet}"
-                           FontSize="12"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </Grid>

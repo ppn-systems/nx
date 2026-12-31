@@ -171,7 +171,8 @@ public sealed record PersonRow(
     int LeavingDate,
     int ContractExpiry,
     StaffMissingFields Missing,
-    AdminMemberSnapshot? Account);
+    AdminMemberSnapshot? Account,
+    Guid AccountAvatarObjectId = default);
 
 /// <summary>One page of people; <see cref="Next"/> is null on the last one.</summary>
 public sealed record PeoplePage(StaffProtectionState Protection, IReadOnlyList<PersonRow> People, PeopleCursor? Next);

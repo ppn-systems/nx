@@ -63,6 +63,12 @@ internal sealed partial class StaffFake
     /// <summary>Gets the accounts; one without a record is in the list too.</summary>
     public List<AdminMemberSnapshot> Accounts { get; } = [];
 
+    /// <summary>Gets the picture an account set, by account.</summary>
+    public Dictionary<Guid, Guid> Pictures { get; } = [];
+
+    /// <summary>Gets or sets how many people one page of the list holds.</summary>
+    public int PageSize { get; set; } = int.MaxValue;
+
     /// <summary>Gets or sets a value indicating whether the caller has the administrative list right.</summary>
     public bool Administers { get; set; } = true;
 
@@ -106,7 +112,10 @@ internal sealed partial class StaffFake
                 || r.AccountEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase)
                 || r.ContactEmail.Contains(query.Search, StringComparison.OrdinalIgnoreCase))
             .OrderBy(static r => r.Name, StringComparer.Ordinal)];
-        return (OpStatus.Ok, new PeoplePage(StaffProtectionState.Available, rows, null));
+        int from = query?.After is { } after ? rows.FindIndex(r => r.RecordId == after.RecordId && r.AccountMemberId == after.AccountId) + 1 : 0;
+        List<PersonRow> page = [.. rows.Skip(from).Take(this.PageSize)];
+        PeopleCursor? next = from + page.Count < rows.Count ? new PeopleCursor(page[^1].Name, page[^1].RecordId, page[^1].AccountMemberId) : null;
+        return (OpStatus.Ok, new PeoplePage(StaffProtectionState.Available, page, next));
     }
 
     private PersonRow Row(Guid recordId, Guid accountId, string name, string email, StaffWork work, int leaving)
@@ -114,7 +123,8 @@ internal sealed partial class StaffFake
         AdminMemberSnapshot? account = this.Accounts.FirstOrDefault(a => a.MemberId == accountId);
         return new PersonRow(
             recordId, accountId, name, account?.DisplayName ?? string.Empty, account?.Email ?? string.Empty, email,
-            work.EmployeeCode, work.Position, work.Department, leaving, 0, default, this.Administers ? account : null);
+            work.EmployeeCode, work.Position, work.Department, leaving, 0, default, this.Administers ? account : null,
+            this.Pictures.GetValueOrDefault(accountId));
     }
 
     private (OpStatus, Guid) Ensure(Guid account, Guid id)

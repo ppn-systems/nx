@@ -975,6 +975,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Localized floating pill text: the new messages below the viewport, or the way back to the newest.</summary>
     public string FloatingNewMessagesText => this.HasFloatingNewMessages ? _loc.FormatNewMessagesPill(this.FloatingNewMessageCount) : _loc.NewestMessagesPill;
 
+    /// <summary>The count on the button back to the newest.</summary>
+    public string FloatingNewMessagesBadge => this.FloatingNewMessageCount > 99 ? "99+" : this.FloatingNewMessageCount.ToString(CultureInfo.CurrentCulture);
+
     private void OnArrivalsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(NewMessageCounter.IsAtBottom))
@@ -989,6 +992,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.HasFloatingNewMessages));
         this.OnPropertyChanged(nameof(this.ShowsFloatingPill));
         this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+        this.OnPropertyChanged(nameof(this.FloatingNewMessagesBadge));
     }
 
     internal void ShowWelcomeAvatar(byte[] bytes)

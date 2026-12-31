@@ -72,6 +72,12 @@ public static class IdentityOpCode
     /// <summary>Server reply carrying the updated member profile.</summary>
     public const ushort UpdateOwnProfileReply = 0x101D;
 
+    /// <summary>Client request reading the picture ids of members of the caller's organization.</summary>
+    public const ushort GetMemberPictures = 0x101E;
+
+    /// <summary>Server reply to <see cref="GetMemberPictures"/>.</summary>
+    public const ushort GetMemberPicturesReply = 0x101F;
+
     /// <summary>Authenticated request registering the caller's push token for the current device session.</summary>
     public const ushort RegisterPushDevice = 0x1020;
 

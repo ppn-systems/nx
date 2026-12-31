@@ -8,6 +8,8 @@
     var TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     var STALL_MS = 60 * 1000;
     var UPLOAD_MS = 5 * 60 * 1000;
+    // A picture holds one of the few places of the loader, so a store that only trickles is given up.
+    var PICTURE_MS = 2 * 60 * 1000;
     var SLOWEST_BYTES_PER_SECOND = 20 * 1024;
     // Long enough for a phone to ask where to save before the bytes are dropped.
     var SAVE_MS = 60 * 1000;
@@ -219,6 +221,16 @@
             });
         },
 
+        // The bytes of a picture as chunks, or 'foreign', 'too-large', 'failed' or 'stopped'. What type it says it is
+        // is not believed: the caller reads its first bytes.
+        picture: function (url, origin) {
+            if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
+            return transfer('picture', function (job) {
+                job.timer('whole', PICTURE_MS);
+                read(job, url, MAX_BYTES, null, function (ignored, chunks) { job.end(chunks); });
+            });
+        },
+
         // Puts the picture into the image element itself. 'ok', 'foreign', 'too-large', 'wrong-type', 'failed' or 'stopped'.
         show: function (url, origin, elementId, maxBytes) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
@@ -259,7 +271,7 @@
             saved.slice().forEach(release);
         },
 
-        // Ends the transfers of one group ('upload', 'image', 'show', 'save'), or all of them.
+        // Ends the transfers of one group ('upload', 'image', 'show', 'save', 'picture'), or all of them.
         stop: function (group) {
             running.slice().forEach(function (job) {
                 if (!group || job.group === group) { job.end('stopped'); }

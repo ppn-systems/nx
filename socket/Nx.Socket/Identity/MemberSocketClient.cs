@@ -192,6 +192,26 @@ internal sealed class MemberSocketClient : IMemberSocketClient
         return (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null);
     }
 
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyDictionary<Guid, Guid> Pictures)> GetMemberPicturesAsync(
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<GetMemberPictures> lease = PacketFactory<GetMemberPictures>.Acquire();
+        lease.Value.MemberIds = [.. memberIds];
+
+        using GetMemberPicturesReply reply = await _channel
+            .RequestAsync<GetMemberPicturesReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return (reply.Status, reply.Status == OpStatus.Ok
+            ? reply.Pictures.ToDictionary(static p => p.MemberId, static p => p.AvatarObjectId)
+            : new Dictionary<Guid, Guid>());
+    }
+
     /// <summary>Updates the caller's own profile details and S3 avatar/cover references.</summary>
     public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> UpdateOwnProfileAsync(
         string displayName,

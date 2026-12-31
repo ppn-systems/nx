@@ -223,7 +223,7 @@ public sealed class ServerKeyChangedHeadlessTests
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
-    private static NetworkException Mismatch() => new("SessionChallenge proof is invalid. Possible Man-in-the-Middle attack.");
+    private static ServerIdentityException Mismatch() => new("SessionChallenge proof is invalid. Possible Man-in-the-Middle attack.");
 
     private static TimeoutException TimedOutAfterProof()
     {
