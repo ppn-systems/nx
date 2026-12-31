@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -650,5 +651,56 @@ internal static class ShowcaseSeedCatalog
         };
         messages[roomId] = list;
         members[roomId] = [.. teamMembers];
+    }
+
+    // One person whose request waits, so that the line and the card can be seen and answered.
+    internal static void SeedFriendInvite(
+        DateTimeOffset now,
+        Guid meId,
+        Dictionary<Guid, ConversationRoomItem> rooms,
+        Dictionary<Guid, List<ChatMessageItem>> messages,
+        Dictionary<Guid, List<ConversationMemberItem>> members)
+    {
+        Guid roomId = Guid.Parse("01930000-0000-7000-8000-000000002003");
+        Guid contactId = Guid.Parse("01930000-0000-7000-8000-000000009003");
+        DateTimeOffset asked = now.AddMinutes(-40);
+        const string Greeting = "Mình là Bích Ngọc, mình muốn hỏi về gói dùng cho cửa hàng.";
+        rooms[roomId] = new ConversationRoomItem
+        {
+            RoomId = roomId,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            ExternalChannel = ChannelKind.ZaloPersonal,
+            ChannelAccountId = ShowcaseChannelAccountId,
+            ChannelContactId = contactId,
+            Title = "Bích Ngọc",
+            ContactName = "Bích Ngọc",
+            Topic = "Zalo cá nhân",
+            AvatarColorIndex = 4,
+            IsCustomerStranger = true,
+            AssigneeMemberIds = [meId],
+            AssigneeName = "Nguyễn Văn Đạt",
+            LastSeq = 1,
+            UnreadCount = 1,
+            LastMessagePreview = Greeting,
+            LastActivityAtUtc = asked,
+        };
+        members[roomId] = [];
+        messages[roomId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.Parse("01930000-0000-7000-8000-000000002103"),
+                RoomId = roomId,
+                RoomSeq = 1,
+                SenderId = contactId,
+                IsFromCustomer = true,
+                SenderName = "Bích Ngọc",
+                SenderColorIndex = 4,
+                Body = Greeting,
+                CreatedAtUtc = asked,
+                FriendInvite = new ChannelFriendInviteItem(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, asked),
+            },
+        ];
     }
 }

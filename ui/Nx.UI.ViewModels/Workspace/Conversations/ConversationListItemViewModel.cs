@@ -4,6 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -210,6 +211,27 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
             && this.AvatarObjectId == room.AvatarObjectId
             && string.Equals(this.UnitBadgeText, unitBadgeText, StringComparison.Ordinal)
             && string.Equals(this.ChannelBadgeText, ChannelBadge(room.ExternalChannel), StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether the customer is not a friend of the channel account.</summary>
+    [ObservableProperty]
+    public partial bool IsCustomerStranger { get; set; }
+
+    /// <summary>The words of the mark beside the name.</summary>
+    [ObservableProperty]
+    public partial string StrangerText { get; set; } = string.Empty;
+
+    /// <summary>The row as a screen reader says it: the name, and the mark when there is one.</summary>
+    [ObservableProperty]
+    public partial string AccessibleName { get; set; } = string.Empty;
+
+    internal void ShowStranger(bool isStranger, LocalizationService loc)
+    {
+        this.IsCustomerStranger = isStranger;
+        this.StrangerText = isStranger ? loc.Get("CustomerStrangerPill") : string.Empty;
+        this.AccessibleName = isStranger
+            ? string.Format(loc.ActiveCulture, loc.Get("CustomerStrangerNameFormat"), this.Title)
+            : this.Title;
     }
 
     private static string ChannelBadge(ChannelKind? externalChannel) => ChannelPresentationTable.For(externalChannel).BadgeText;

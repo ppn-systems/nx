@@ -9,6 +9,11 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
 
+/// <summary>Files that no stored message names any more, after a write.</summary>
+/// <param name="Withdrawn">Files of messages that were recalled or that an administrator removed: never kept again.</param>
+/// <param name="Dropped">Files of rows a short sync dropped: they can be fetched again with their message.</param>
+public sealed record ReleasedFiles(IReadOnlyList<Guid> Withdrawn, IReadOnlyList<Guid> Dropped);
+
 /// <summary>
 /// Per-account-scope local workspace store (rooms, messages, members, labels, drafts, saved attachments, sync cursors).
 /// Image/avatar bytes are never persisted here; they belong to the media disk cache.
@@ -25,6 +30,11 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     string ScopeKey { get; }
 
     /// <summary>
+    /// Raised after a committed write that left files no stored message names, on the thread that wrote.
+    /// </summary>
+    event Action<ReleasedFiles>? FilesReleased;
+
+    /// <summary>
     /// Loads all rooms ordered by last activity descending. A stored internal room holds no preview of a message that
     /// this store saw recalled, changed, removed, cleared or expired.
     /// </summary>
@@ -36,7 +46,16 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <summary>Call before asking the server for the room list; the result writes that list.</summary>
     IRoomListReplacement BeginRoomListReplacement();
 
-    /// <summary>Upserts one room.</summary>
+    /// <summary>
+    /// Marks each stored internal direct chat as a stranger's or not, by whether its peer is among
+    /// <paramref name="friendMemberIds"/>. In one transaction, only that flag of a stored room is written: no room is added,
+    /// and nothing else of one changes.
+    /// </summary>
+    Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Upserts one room. A stored stranger flag stays: only <see cref="SetStrangerFlagsAsync"/> takes it away.
+    /// </summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
 
     /// <summary>Removes a room with its messages, members, sync state, draft and saved paths. Saved files stay.</summary>
@@ -71,6 +90,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// It touches no cursor; a message that is not held, or was recalled, is left alone.
     /// </summary>
     Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default);
+
+    /// <summary>
+    /// Puts a newer state of a friend request card into a stored message, by <see cref="ChannelFriendInviteItem.Merge"/>.
+    /// A message that is not stored, or is no card, is left alone.
+    /// </summary>
+    Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default);
 
     /// <summary>
     /// Upserts one pushed message and advances the room cursor in one atomic unit: the cursor moves to

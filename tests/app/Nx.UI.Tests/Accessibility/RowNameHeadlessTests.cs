@@ -15,6 +15,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Composer;
@@ -63,6 +64,7 @@ public sealed class RowNameHeadlessTests
                 (new GroupWelcomeEntryViewModel("Phòng thu", "PT", 0, null, "Thêm người", "Nhắc tên", "Trả lời"), "Phòng thu. Nhắc tên. Trả lời"),
                 (new HistoryStartEntryViewModel("Đầu cuộc trò chuyện"), "Đầu cuộc trò chuyện"),
                 (gap, "Còn tin nhắn chưa tải"),
+                (Invite(), "Bạn nhận được lời mời kết bạn: Chào shop"),
                 (new DateSeparatorEntryViewModel("Hôm nay, 18/12"), "Hôm nay, 18/12"),
                 (new UnreadDividerEntryViewModel("Tin nhắn chưa đọc"), "Tin nhắn chưa đọc"),
                 (new SystemEventEntryViewModel("An đã vào nhóm", "09:00"), "An đã vào nhóm · 09:00"),
@@ -92,7 +94,7 @@ public sealed class RowNameHeadlessTests
                     word => word is "Phòng thu" or "Nhắc tên" or "Trả lời");
 
                 // These rows are their words alone: nothing under them is read on its own.
-                foreach (AutomationPeer row in new[] { read[1], read[3], read[4], read[5] })
+                foreach (AutomationPeer row in new[] { read[1], read[4], read[5], read[6] })
                 {
                     Assert.DoesNotContain(AutomationTree.Under(row).Skip(1), p => p.IsControlElement());
                 }
@@ -379,6 +381,16 @@ public sealed class RowNameHeadlessTests
         => [.. view.GetVisualDescendants().OfType<ComboBox>()
             .Select(AutomationTree.Peer)
             .Select(p => (p.GetName(), p.GetProvider<IValueProvider>()!.Value))];
+
+    private static FriendInviteEntryViewModel Invite()
+    {
+        FriendInviteCard card = new("Bạn nhận được lời mời kết bạn: Chào shop", "Lời mời kết bạn", "Bích Ngọc", "BN", 1, null,
+            "Đang chờ xác nhận", string.Empty, true, false, true, "Đồng ý", "Từ chối", "Đóng lời mời",
+            "Đồng ý lời mời kết bạn của Bích Ngọc", "Từ chối lời mời kết bạn của Bích Ngọc");
+        ConstructorInfo made = typeof(FriendInviteEntryViewModel).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single();
+        Action<FriendInviteEntryViewModel, ChannelFriendInviteAnswer> answer = static (_, _) => { };
+        return (FriendInviteEntryViewModel)made.Invoke([Guid.CreateVersion7(), Guid.CreateVersion7(), card, new ChannelFriendInviteItem(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, DateTimeOffset.UnixEpoch), answer]);
+    }
 
     // Only the timeline projector makes one, and only from a history with a hole in it.
     private static HistoryGapEntryViewModel Gap()

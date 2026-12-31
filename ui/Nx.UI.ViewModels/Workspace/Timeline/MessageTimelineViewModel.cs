@@ -9,6 +9,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -137,7 +138,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
-        }, () => _cache.ActiveMembers);
+        }, () => _cache.ActiveMembers, _cache.RemovedFileOf);
         this.WatchForLeaving();
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
         {
@@ -170,7 +171,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _room.IsRoomSharingBlocked,
             roomId => _cache.FindRoom(roomId) is null,
             _dispatcher,
-            _cache.IsOver);
+            _cache.IsOver,
+            _cache.RemovedFileOf);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.ShowRows, this.ShowStaleRows, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, this.InvalidateList, onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
@@ -184,6 +186,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
         _session.PollChanged += this.OnPollChanged;
         _session.ChannelPollChanged += this.OnChannelPollChanged;
+        this.WatchFriendInvites();
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
     }
@@ -193,6 +196,23 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Raised when messages left the member's view other than by ending, for what is open outside the timeline.</summary>
     internal event Action<MessageRemoval>? MessagesRemoved;
+
+    /// <summary>Raised when rows were learned of whose file an administrator removed, for what is open outside the timeline.</summary>
+    internal event Action<Guid, IReadOnlyList<ChatMessageItem>>? FilesRemoved;
+
+    // A removed file, learned from a push or by loading rows: the search hits and the open viewer stop showing it.
+    internal void ApplyRemovedFiles(Guid roomId, IReadOnlyList<ChatMessageItem> rows)
+    {
+        ChatMessageItem[] removed = [.. rows.Where(static m => m.RemovedFile != RemovedFileKind.None)];
+        if (removed.Length == 0)
+        {
+            return;
+        }
+
+        this.InChatSearch.ApplyRemovedFiles(removed);
+        this.RefreshPhotoViewer();
+        this.FilesRemoved?.Invoke(roomId, removed);
+    }
 
     // The one way a recall, a hide, a cleared history or a lost room reaches the search results.
     internal void RemoveFromSearches(MessageRemoval removal)
@@ -205,6 +225,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private void RemoveRecalledFromSearches(Guid roomId, IReadOnlyList<ChatMessageItem> rows)
     {
         _cache.NoteRecalled(rows);
+        this.ApplyRemovedFiles(roomId, rows);
         HashSet<Guid> recalled = [.. rows.Where(static m => m.IsRecalled).Select(static m => m.MessageId)];
         if (recalled.Count > 0)
         {
@@ -251,6 +272,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _pictures.Detach(this);
         _session.PollChanged -= this.OnPollChanged;
         _session.ChannelPollChanged -= this.OnChannelPollChanged;
+        this.UnwatchFriendInvites();
         _expiry.Dispose();
         _pollEnds.Dispose();
         _operations.Dispose();
@@ -352,7 +374,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         if (_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages)
             && messages is not null
-            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null)
+            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null || m.FriendInvite is not null)
             && _cache.FindRoom(_room.ActiveRoomId) is { } open)
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
@@ -526,6 +548,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,
             CanActOnChannelPolls = _session.CanActOnChannelPolls,
+            CanAnswerFriendInvites = (_session as IChannelFriendInviteWorkspaceSession)?.CanAnswerChannelFriendInvites,
+            FriendInviteAct = this.FindFriendInviteAct,
+            AnswerFriendInvite = this.AnswerFriendInvite,
             ChannelPollMemberName = _session.ChannelPollMemberName,
             MemberId = _session.Account.MemberId,
             Loc = _loc,

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -91,9 +92,9 @@ public sealed partial class MessageTimelineViewModel
     internal bool TryJumpToMessage(Guid targetMessageId)
     {
         this.ShowStaleRows();
-        MessageEntryViewModel? msg = targetMessageId == Guid.Empty
+        ITimelineMessageRow? msg = targetMessageId == Guid.Empty
             ? null
-            : this.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == targetMessageId);
+            : this.TimelineEntries.OfType<ITimelineMessageRow>().FirstOrDefault(m => m.MessageId == targetMessageId);
         if (msg is null)
         {
             return false;
@@ -109,7 +110,7 @@ public sealed partial class MessageTimelineViewModel
         msg.IsHighlighted = true;
         this.SetJumped(true);
         this.JumpStarted?.Invoke();
-        this.ScrollToEntryRequested?.Invoke(msg);
+        this.ScrollToEntryRequested?.Invoke((TimelineEntryViewModel)msg);
         return true;
     }
 
@@ -162,7 +163,7 @@ public sealed partial class MessageTimelineViewModel
     private void Unhighlight()
     {
         _highlightedMessageId = Guid.Empty;
-        foreach (MessageEntryViewModel row in this.TimelineEntries.OfType<MessageEntryViewModel>())
+        foreach (ITimelineMessageRow row in this.TimelineEntries.OfType<ITimelineMessageRow>())
         {
             row.IsHighlighted = false;
         }

@@ -37,6 +37,9 @@ public abstract partial class CustomerBoardColumnViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
+    /// <summary>What stands on screen while the column is read.</summary>
+    public abstract CustomerRowsScreen Waiting { get; }
+
     internal bool Reading { get; set; }
 
     internal bool LoadingMore { get; set; }
@@ -55,13 +58,23 @@ public abstract partial class CustomerBoardColumnViewModel : ObservableObject
 /// <summary>One column of the board: the customers of one step, paged by themselves. The list is one more.</summary>
 public sealed class CustomerColumnViewModel : CustomerBoardColumnViewModel
 {
-    internal CustomerColumnViewModel(Guid stageId) => this.StageId = stageId;
+    internal CustomerColumnViewModel(Guid stageId, TimeProvider time, Action<Action> post)
+    {
+        this.StageId = stageId;
+        this.Screen = new(time, post);
+    }
+
+    /// <summary>The cards on screen, and those of the question that is asked.</summary>
+    public CustomerRowsScreen<CustomerRowViewModel> Screen { get; }
+
+    /// <inheritdoc />
+    public override CustomerRowsScreen Waiting => this.Screen;
 
     /// <summary>The step; empty for the list without a step filter.</summary>
     public Guid StageId { get; internal set; }
 
     /// <summary>The cards, in the server's order.</summary>
-    public ObservableRangeList<CustomerRowViewModel> Rows { get; } = [];
+    public ObservableRangeList<CustomerRowViewModel> Rows => this.Screen.Items;
 
     internal CustomerListKey? Next { get; set; }
 

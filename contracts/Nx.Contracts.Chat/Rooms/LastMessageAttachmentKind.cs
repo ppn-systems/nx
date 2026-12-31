@@ -17,4 +17,10 @@ public enum LastMessageAttachmentKind : byte
 
     /// <summary>Any other file.</summary>
     File = 3,
+
+    /// <summary>A picture that an administrator removed.</summary>
+    RemovedPicture = 4,
+
+    /// <summary>Any other file that an administrator removed.</summary>
+    RemovedFile = 5,
 }

@@ -878,14 +878,28 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     // A quoted message that ended: the reply stays, its quoted text goes, here and in the draft of its room.
     internal void BlankQuote(Guid roomId, IReadOnlySet<Guid> ended)
+        => this.BlankQuote(roomId, ended, _loc.Get("QuoteOriginalSnippetFallback"));
+
+    // A quoted message whose file an administrator removed: a quote that showed only the file now says so.
+    internal void BlankRemovedQuotes(Guid roomId, IReadOnlyList<ChatMessageItem> removed)
     {
-        string neutral = _loc.Get("QuoteOriginalSnippetFallback");
-        if (_room.ActiveRoomId == roomId && this.ActiveQuoteReply is { } quote && ended.Contains(quote.TargetMessageId))
+        foreach (ChatMessageItem row in removed)
+        {
+            if (string.IsNullOrWhiteSpace(row.Body))
+            {
+                this.BlankQuote(roomId, new HashSet<Guid> { row.MessageId }, RoomPreviewText.RemovedFileNotice(row.RemovedFile, _loc));
+            }
+        }
+    }
+
+    private void BlankQuote(Guid roomId, IReadOnlySet<Guid> ids, string neutral)
+    {
+        if (_room.ActiveRoomId == roomId && this.ActiveQuoteReply is { } quote && ids.Contains(quote.TargetMessageId))
         {
             this.ActiveQuoteReply = quote with { Snippet = neutral };
         }
 
-        this.Drafts.BlankQuote(roomId, ended, neutral);
+        this.Drafts.BlankQuote(roomId, ids, neutral);
     }
 
     internal void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)

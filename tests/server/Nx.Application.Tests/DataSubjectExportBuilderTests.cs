@@ -96,6 +96,28 @@ public sealed class DataSubjectExportBuilderTests
     }
 
     [Fact]
+    public async Task Export_SaysThatAFileWasRemovedByAnAdministrator_AndWhen()
+    {
+        Fixture f = new();
+        Guid room = Guid.CreateVersion7();
+        f.Store.SeedMessages(
+            f.Organization,
+            f.Member,
+            [
+                new DataSubjectExportMessage(Guid.CreateVersion7(), room, 1, s_now, null, null, 0, null, "giữ nguyên", Guid.CreateVersion7()),
+                new DataSubjectExportMessage(Guid.CreateVersion7(), room, 2, s_now.AddSeconds(1), null, null, 0, null, "chữ còn lại", Guid.CreateVersion7(), s_now.AddDays(2)),
+            ]);
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        using JsonDocument messages = JsonDocument.Parse(entries["messages-0001.json"]);
+        List<JsonElement> written = [.. messages.RootElement.EnumerateArray()];
+        Assert.Equal(JsonValueKind.Null, written[0].GetProperty("attachmentRemovedByAdministratorAt").ValueKind);
+        Assert.Equal(s_now.AddDays(2), written[1].GetProperty("attachmentRemovedByAdministratorAt").GetDateTimeOffset());
+        Assert.Equal("chữ còn lại", written[1].GetProperty("body").GetString());
+    }
+
+    [Fact]
     public async Task Export_WritesTheSectionsAMemberHasNothingIn()
     {
         Fixture f = new();

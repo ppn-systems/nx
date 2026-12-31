@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace.State;
@@ -34,6 +35,9 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, Guid> _files = [];
     private readonly HashSet<Guid> _recalled = [];
 
+    // The messages whose file an administrator removed, held or not.
+    private readonly Dictionary<Guid, RemovedFileKind> _removedFiles = [];
+
     // The last sequence each room's history was cleared up to here: the server shows the member nothing at or below
     // it again, so a page that was asked for before the clear must not bring it back.
     private readonly Dictionary<Guid, long> _clearedUpTo = [];
@@ -51,19 +55,23 @@ internal sealed class RoomTimelines(KeptMessages kept)
     public DateTimeOffset? NextEnd => _untold.Count > 0 ? DateTimeOffset.MinValue : _ends.Count > 0 ? _ends.Min.End : null;
 
     /// <summary>
-    /// Whether the file belonged to a message that ended or was recalled, and no held row that has neither holds it.
+    /// Whether the file belonged to a message that ended, was recalled or lost its file, and no held row that has
+    /// none of these holds it.
     /// </summary>
     public bool HasEnded(Guid objectId)
         => objectId != Guid.Empty
             && (_ended.Values.Any(files => files.ContainsValue(objectId))
-                || _files.Any(file => file.Value == objectId && _recalled.Contains(file.Key)))
+                || _files.Any(file => file.Value == objectId && (_recalled.Contains(file.Key) || _removedFiles.ContainsKey(file.Key))))
             && !_roomMessages.Values.Any(rows => rows.Exists(row => row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
 
     /// <summary>Whether this message is known to have been recalled or to have ended, held or not.</summary>
     public bool IsOver(Guid messageId)
         => _recalled.Contains(messageId) || _ended.Values.Any(files => files.ContainsKey(messageId));
 
-    /// <summary>Records the recalls among rows that were read, also of messages that are not held.</summary>
+    /// <summary>What the file was that an administrator removed from this message, held or not.</summary>
+    public RemovedFileKind RemovedFileOf(Guid messageId) => _removedFiles.GetValueOrDefault(messageId);
+
+    /// <summary>Records the recalls and removed files among rows that were read, also of messages that are not held.</summary>
     public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows)
     {
         for (int i = 0; i < rows.Count; i++)
@@ -71,6 +79,15 @@ internal sealed class RoomTimelines(KeptMessages kept)
             if (rows[i].IsRecalled)
             {
                 _ = _recalled.Add(rows[i].MessageId);
+            }
+
+            if (rows[i].RemovedFile != RemovedFileKind.None)
+            {
+                _removedFiles[rows[i].MessageId] = rows[i].RemovedFile;
+                if (rows[i].RemovedFileObjectId != Guid.Empty)
+                {
+                    _files[rows[i].MessageId] = rows[i].RemovedFileObjectId;
+                }
             }
         }
     }
@@ -968,6 +985,35 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         list[index] = message with { ChannelPoll = merged };
+        return true;
+    }
+
+    /// <summary>Whether a held friend request card of the room is not closed yet.</summary>
+    public bool HasOpenFriendInvite(Guid roomId)
+        => _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            && list.Exists(static m => m is { FriendInvite.IsClosed: false, IsRecalled: false });
+
+    /// <summary>Shows a newer state of a held message's friend request card; false when nothing held changed.</summary>
+    public bool UpdateMessageFriendInvite(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return false;
+        }
+
+        int index = list.FindIndex(m => m.MessageId == messageId);
+        if (index < 0 || list[index] is not { FriendInvite: { } held, IsRecalled: false } message)
+        {
+            return false;
+        }
+
+        ChannelFriendInviteItem merged = ChannelFriendInviteItem.Merge(held, invite)!;
+        if (merged.Equals(held))
+        {
+            return false;
+        }
+
+        list[index] = message with { FriendInvite = merged };
         return true;
     }
 

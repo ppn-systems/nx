@@ -107,6 +107,7 @@ internal sealed class WorkspaceRefresher : IDisposable
         _list.OmnichannelLabels.CanManage = _customerInfo.CanAssignOmnichannel;
         _room.NotifyMarkerRightsChanged();
         _composer.NotifyPermissionsChanged();
+        _timeline.RefreshShownFriendInvites();
         if (_cache.FindRoom(_room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel } activeRoom)
         {
             _timeline.RebuildTimeline(activeRoom);

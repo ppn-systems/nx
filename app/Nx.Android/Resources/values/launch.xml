@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the system draws before the app has: the background of the app's own light theme, plain. -->
+    <color name="nx_launch_background">#EBEDF0</color>
+    <style name="Nx.Launch" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nx_launch_background</item>
+    </style>
+</resources>

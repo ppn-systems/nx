@@ -40,10 +40,10 @@ public sealed partial class SqliteLocalWorkspaceStore
         }, ct);
     }
 
-    private async Task<List<ConversationRoomItem>> ReadRoomsAsync(CancellationToken ct)
+    private async Task<List<ConversationRoomItem>> ReadRoomsAsync(CancellationToken ct, SqliteTransaction? tx = null)
     {
         List<ConversationRoomItem> result = [];
-        using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
+        using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id", tx);
         using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
@@ -136,13 +136,20 @@ public sealed partial class SqliteLocalWorkspaceStore
                 _ = keep.Add(Id(roomId));
             }
 
+            // No list from the server says who is a stranger, so the flag the store has for a room stays. The pass after an
+            // answered contacts read changes it, by writing the one room.
             List<string> existing = [];
-            using (SqliteCommand list = this.Command("SELECT room_id FROM rooms", tx))
+            HashSet<string> strangers = new(StringComparer.Ordinal);
+            using (SqliteCommand list = this.Command("SELECT room_id, instr(payload, '\"IsStranger\":true') FROM rooms", tx))
             using (SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
                 {
                     existing.Add(reader.GetString(0));
+                    if (reader.GetInt64(1) > 0)
+                    {
+                        _ = strangers.Add(reader.GetString(0));
+                    }
                 }
             }
 
@@ -154,7 +161,33 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.UpsertRoomsCoreAsync(fresh, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync(
+                    [.. fresh.Select(r => strangers.Contains(Id(r.RoomId)) ? r with { IsStranger = true } : r)],
+                    tx,
+                    workerCt)
+                .ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(friendMemberIds);
+        return _queue.RunAsync(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            List<ConversationRoomItem> changed = [];
+            foreach (ConversationRoomItem room in await this.ReadRoomsAsync(workerCt, tx).ConfigureAwait(false))
+            {
+                if (StrangerFlag.Changed(room, friendMemberIds) is { } marked)
+                {
+                    changed.Add(marked);
+                }
+            }
+
+            await this.UpsertRoomsCoreAsync(changed, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -168,9 +201,18 @@ public sealed partial class SqliteLocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.UpsertRoomsCoreAsync([room], tx, workerCt).ConfigureAwait(false);
+            // A room as the server gives it does not say who is a stranger: the flag the store has stays.
+            bool keeps = !room.IsStranger && await this.HoldsStrangerAsync(room.RoomId, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync([keeps ? room with { IsStranger = true } : room], tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
         }, ct);
+    }
+
+    private async Task<bool> HoldsStrangerAsync(Guid roomId, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command("SELECT instr(payload, '\"IsStranger\":true') FROM rooms WHERE room_id = $room", tx);
+        _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long at && at > 0;
     }
 
     /// <inheritdoc />

@@ -83,7 +83,7 @@ public sealed class ShellToastRouter
             _toast.ShowArrival(
                 scopeKey,
                 message.RoomId,
-                _loc.Format("ToastNewMessageTitleFormat", message.SenderName),
+                _loc.Format(message.IsFriendInvite ? "ToastFriendInviteTitleFormat" : "ToastNewMessageTitleFormat", message.SenderName),
                 _loc.Format("ToastNewMessageSubtitleFormat", message.RoomTitle),
                 playSound: _settings.EnableNotificationSound);
         }

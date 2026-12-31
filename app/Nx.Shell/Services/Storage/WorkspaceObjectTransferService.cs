@@ -12,6 +12,7 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Abstractions;
 
 namespace Nx.Shell.Services.Storage;
 
@@ -75,6 +76,21 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
     }
 
     public bool IsCached(Guid objectId) => _storageClient.Cache.Contains(objectId);
+
+    /// <summary>Takes the copies of files that no stored message names off this device.</summary>
+    public void Release(ReleasedFiles files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        foreach (Guid objectId in files.Withdrawn)
+        {
+            _storageClient.Cache.Forget(objectId);
+        }
+
+        foreach (Guid objectId in files.Dropped)
+        {
+            _storageClient.Cache.Drop(objectId);
+        }
+    }
 
     public Task<byte[]?> TryReadCachedAsync(Guid objectId, CancellationToken ct = default)
         => objectId == Guid.Empty

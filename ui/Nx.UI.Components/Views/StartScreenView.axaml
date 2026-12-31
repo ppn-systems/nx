@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.StartScreenView"
+             x:DataType="shell:AppShellViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <!-- What stands while the stored account is brought back: the logo, and nothing of any account. -->
+    <Border Width="72"
+            Height="72"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            CornerRadius="{DynamicResource Nx.RadiusExtraLarge}"
+            ClipToBounds="True"
+            Background="{DynamicResource Nx.BrandTile}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderThickness="1">
+        <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+               AutomationProperties.Name="{Binding L.WindowTitle}"
+               Stretch="UniformToFill"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+    </Border>
+</UserControl>

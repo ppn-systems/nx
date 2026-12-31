@@ -139,9 +139,17 @@
             </Grid>
         </Border>
 
+        <!-- Its line stays while rows are read, so that nothing under it moves. -->
         <TextBlock x:Name="BookCount" Grid.Row="1" Text="{Binding CustomerBook.CountText}" AutomationProperties.LiveSetting="Polite"
-                   IsVisible="{Binding CustomerBook.CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                   FontSize="12" Margin="16,4" Foreground="{DynamicResource Nx.TextMuted}" />
+                   FontSize="12" Margin="16,4" MinHeight="16" Foreground="{DynamicResource Nx.TextMuted}">
+            <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                    <Binding Path="CustomerBook.CountText" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                    <Binding Path="CustomerBook.Screen.IsOld" />
+                    <Binding Path="CustomerBook.Screen.IsSkeleton" />
+                </MultiBinding>
+            </TextBlock.IsVisible>
+        </TextBlock>
 
         <Border x:Name="BookHeads" Grid.Row="2" Classes="heads" Padding="16,0" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
@@ -180,7 +188,12 @@
             </Grid>
         </Border>
 
-        <ListBox x:Name="BookRows" Grid.Row="3" ItemsSource="{Binding CustomerBook.Rows}" SelectionMode="Single" Background="Transparent"
+        <controls:SkeletonRows x:Name="BookSkeleton" Grid.Row="3" Kind="BookRows" Margin="6,4"
+                               IsTouch="{Binding Navigation.IsCompactLayout}" Fill="{DynamicResource Nx.Skeleton}"
+                               IsVisible="{Binding CustomerBook.Screen.IsSkeleton}" />
+        <customerViews:AgedRows x:Name="BookAgedRows" Grid.Row="3" IsOld="{Binding CustomerBook.Screen.IsOld}"
+                                IsVisible="{Binding !CustomerBook.Screen.IsSkeleton}">
+        <ListBox x:Name="BookRows" ItemsSource="{Binding CustomerBook.Screen.Shown}" SelectionMode="Single" Background="Transparent"
                  BorderThickness="0" Padding="6,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutoScrollToSelectedItem="False"
                  AutomationProperties.Name="{Binding CustomerBook.TableName}">
             <ListBox.ItemsPanel>
@@ -239,10 +252,12 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        </customerViews:AgedRows>
 
         <StackPanel x:Name="BookStates" Grid.Row="3" IsHitTestVisible="False" VerticalAlignment="Center" Margin="24,0" Spacing="6">
+            <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
             <TextBlock x:Name="BookLoading" Text="{Binding CustomerBook.LoadingText}" IsVisible="{Binding CustomerBook.IsLoading}"
-                       HorizontalAlignment="Center" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                       Opacity="0" AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="BookEmpty" Text="{Binding CustomerBook.EmptyText}" IsVisible="{Binding CustomerBook.IsEmpty}"
                        TextAlignment="Center" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
             <TextBlock x:Name="BookNothing" Text="{Binding CustomerBook.NothingText}" IsVisible="{Binding CustomerBook.IsNothingFound}"

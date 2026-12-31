@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
@@ -148,6 +149,13 @@ internal static class TimelineEntryProjector
                 continue;
             }
 
+            // A received friend request is a line and a card of its own, and belongs to no group of bubbles.
+            if (msg.FriendInvite is { } invite && !msg.IsRecalled)
+            {
+                entries.Add(FriendInviteProjector.Row(room, msg, invite, ConversationPicture(room, context), context, previousRows.GetValueOrDefault(msg.MessageId)));
+                continue;
+            }
+
             bool isPlaceholder = MessageBodyDisplay.IsPlaceholder(msg.Body, room.ExternalChannel);
             string shownBody = MessageBodyDisplay.Resolve(msg.Body, room.ExternalChannel, loc);
 
@@ -156,6 +164,7 @@ internal static class TimelineEntryProjector
             {
                 ChatMessageItem prev = messages[i - 1];
                 isContinuation = !prev.IsSystem
+                    && prev.FriendInvite is null
                     && prev.SenderId == msg.SenderId
                     && prev.IsInternalNote == msg.IsInternalNote
                     && localDates[i - 1] == msgLocalDate
@@ -167,6 +176,7 @@ internal static class TimelineEntryProjector
             {
                 ChatMessageItem next = messages[i + 1];
                 isLastInGroup = next.IsSystem
+                    || next.FriendInvite is not null
                     || next.SenderId != msg.SenderId
                     || next.IsInternalNote != msg.IsInternalNote
                     || localDates[i + 1] != msgLocalDate
@@ -192,6 +202,8 @@ internal static class TimelineEntryProjector
                     string targetBody = MessageBodyDisplay.Resolve(target.Body, room.ExternalChannel, loc);
                     quoteSnippet = target.IsRecalled
                         ? labels.RecalledShort
+                        : target.RemovedFile != RemovedFileKind.None && targetBody.Length == 0
+                        ? target.RemovedFile == RemovedFileKind.Picture ? labels.PictureRemoved : labels.FileRemoved
                         : (targetBody.Length > QuoteSnippetMaxLength
                             ? string.Concat(targetBody.AsSpan(0, QuoteSnippetMaxLength), "…")
                             : targetBody);
@@ -335,6 +347,9 @@ internal static class TimelineEntryProjector
 
         return objectId == Guid.Empty ? null : context.PictureOf(objectId);
     }
+
+    private static byte[]? ConversationPicture(ConversationRoomItem room, TimelineProjectionContext context)
+        => context.RoomAvatarBytes ?? (room.AvatarObjectId == Guid.Empty ? null : context.PictureOf(room.AvatarObjectId));
 
     private static SenderTarget TargetOf(ConversationRoomItem room, ChatMessageItem msg)
         => room.Section == WorkspaceSection.Omnichannel && msg.IsFromCustomer

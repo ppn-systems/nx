@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Messages;
 
 namespace Nx.UI.Core.Models;
 
@@ -91,6 +92,17 @@ public sealed record ChatMessageItem
     /// <summary>Optional image or file attachment preview.</summary>
     public ChatAttachmentPreview? Attachment { get; init; }
 
+    /// <summary>
+    /// What an administrator removed from the message. The row then carries no <see cref="Attachment"/>, and no body
+    /// that was only generated from the file name.
+    /// </summary>
+    public RemovedFileKind RemovedFile { get; init; }
+
+    /// <summary>
+    /// The stored object of the removed file, or <see cref="Guid.Empty"/>. It only says which copy on the device to drop.
+    /// </summary>
+    public Guid RemovedFileObjectId { get; init; }
+
     /// <summary>Whether the current user is mentioned directly or via <c>@all</c>.</summary>
     public bool MentionsMe { get; init; }
 
@@ -128,6 +140,9 @@ public sealed record ChatMessageItem
     /// <summary>The poll of a platform's group this message asks, or <see langword="null"/>.</summary>
     public ChannelPollItem? ChannelPoll { get; init; }
 
+    /// <summary>The card of the friend request this message is, or <see langword="null"/>. Its greeting is the body.</summary>
+    public ChannelFriendInviteItem? FriendInvite { get; init; }
+
     /// <summary>Aggregated reactions on this message.</summary>
     public IReadOnlyList<ReactionSummaryItem> Reactions { get; init; } = [];
 
@@ -150,8 +165,8 @@ public sealed record ChatMessageItem
     public bool IsPinned { get; init; }
 
     /// <summary>
-    /// This snapshot as it replaces <paramref name="held"/>: a poll held stays unless this one says newer, and a recalled
-    /// message has none.
+    /// This snapshot as it replaces <paramref name="held"/>: a poll held stays unless this one says newer, a closed friend
+    /// request stays closed, and a recalled message has none of them.
     /// </summary>
     public ChatMessageItem KeepingPoll(ChatMessageItem? held)
     {
@@ -162,9 +177,10 @@ public sealed record ChatMessageItem
 
         PollItem? poll = PollItem.Merge(held?.Poll, this.Poll);
         ChannelPollItem? channelPoll = ChannelPollItem.Merge(held?.ChannelPoll, this.ChannelPoll);
-        return ReferenceEquals(poll, this.Poll) && ReferenceEquals(channelPoll, this.ChannelPoll)
+        ChannelFriendInviteItem? invite = ChannelFriendInviteItem.Merge(held?.FriendInvite, this.FriendInvite);
+        return ReferenceEquals(poll, this.Poll) && ReferenceEquals(channelPoll, this.ChannelPoll) && ReferenceEquals(invite, this.FriendInvite)
             ? this
-            : this with { Poll = poll, ChannelPoll = channelPoll };
+            : this with { Poll = poll, ChannelPoll = channelPoll, FriendInvite = invite };
     }
 
     /// <summary>

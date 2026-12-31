@@ -116,4 +116,11 @@ public sealed partial class MessageWire
     /// <summary>The poll of the message, one element or none.</summary>
     [SerializeOrder(24)]
     public PollWire[] Polls { get; set; } = [];
+
+    /// <summary>
+    /// What an administrator removed from the message. When it is not <see cref="RemovedFileKind.None"/>, no name, type or
+    /// size of the file is set, and the body is empty when it was only the text generated from the file name.
+    /// </summary>
+    [SerializeOrder(25)]
+    public RemovedFileKind RemovedFile { get; set; }
 }

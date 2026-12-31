@@ -162,8 +162,25 @@ public sealed partial class AppShellViewModel
             this.Forget(account);
             _restored[session] = isLookedAt ? _memberActions : account.AllowedAt;
             int? allowedAt = this.ScreenAllowance(session);
-            await this.AttachAsync(session, allowedAt).ConfigureAwait(true);
-            await this.GoBackAsync(scopeKey).ConfigureAwait(true);
+            // Back to the room it closed on, unless the member chose something else while nothing was stored to show. The
+            // attach starts it in the turn that shows the workspace, so that no choice made there can come before it.
+            int actions = _memberActions;
+            Task back = Task.CompletedTask;
+            await this.AttachAsync(session, allowedAt, () =>
+            {
+                if (actions == _memberActions)
+                {
+                    back = this.GoBackAsync(scopeKey);
+                }
+                else
+                {
+                    _ = _leftAt.Remove(scopeKey);
+                }
+            }).ConfigureAwait(true);
+            await back.ConfigureAwait(true);
+
+            // An attach that came to nothing leaves no room to go back to.
+            _ = _leftAt.Remove(scopeKey);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

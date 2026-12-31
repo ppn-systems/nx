@@ -95,6 +95,12 @@ public sealed record ConversationRoomItem
     public bool IsLastMessageSenderErased { get; init; }
 
     /// <summary>
+    /// Whether the preview was made from a message whose file an administrator had removed, so that it says nothing of
+    /// that file any more.
+    /// </summary>
+    public bool IsLastMessageFileRemoved { get; init; }
+
+    /// <summary>
     /// The room sequence of the message an internal room previews, which the head passes with every edit or reaction;
     /// 0 when there is none or the server has not numbered it.
     /// </summary>
@@ -206,6 +212,12 @@ public sealed record ConversationRoomItem
 
     /// <summary>True when this 1-1 direct conversation is with a colleague who is not in the caller's friend list.</summary>
     public bool IsStranger { get; init; }
+
+    /// <summary>
+    /// Whether the server says the customer asked to be a friend of the account and is not one. False means friend or not
+    /// known. It is not <see cref="IsStranger"/>, which is the client's own fact about a member.
+    /// </summary>
+    public bool IsCustomerStranger { get; init; }
 
     /// <summary>Stored per-member notification level.</summary>
     public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;

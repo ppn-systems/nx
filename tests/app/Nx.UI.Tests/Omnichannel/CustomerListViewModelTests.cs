@@ -19,6 +19,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
@@ -227,11 +228,15 @@ public sealed partial class CustomerListViewModelTests
         this._care.HoldList = hold;
         Show(vm);
 
-        Assert.True(vm.Customers.IsLoading);
+        // Loading is said only once a placeholder stands there.
+        Assert.False(vm.Customers.IsLoading);
         Assert.False(vm.Customers.IsEmpty);
+        this._time.Advance(LoadingPlaceholder.ShowDelay);
+        Assert.True(vm.Customers.IsLoading);
 
         hold.SetResult();
         await Task.Yield();
+        this._time.Advance(LoadingPlaceholder.MinimumShown);
 
         Assert.False(vm.Customers.IsLoading);
         Assert.True(vm.Customers.IsEmpty);
