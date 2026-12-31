@@ -22,7 +22,7 @@ public sealed class PostgresTestGroup : ICollectionFixture<PostgresFixture>
 public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+        .WithImage("postgres:18-alpine")
         .Build();
 
     private NpgsqlDataSource? _admin;

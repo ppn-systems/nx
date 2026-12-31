@@ -21,7 +21,7 @@ public sealed class PostgresRuntimeRoleGuardIntegrationTests : IAsyncLifetime
     private const string RuntimePassword = "nx_runtime_test";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+        .WithImage("postgres:18-alpine")
         .Build();
 
     private string _adminConnectionString = string.Empty;
