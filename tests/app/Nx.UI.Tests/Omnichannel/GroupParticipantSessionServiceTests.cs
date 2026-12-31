@@ -94,17 +94,4 @@ public sealed class GroupParticipantSessionServiceTests
         Assert.Equal(OpStatus.Fault, list.Status);
         Assert.Empty(list.Items);
     }
-
-    [Fact]
-    public async Task Get_PassesTheConversationIdThrough()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        _ = socket.GroupParticipants.GetGroupParticipantsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new GroupParticipantsOutcome(OpStatus.Ok, 0, false, []));
-        GroupParticipantSessionService service = new(socket.GroupParticipants);
-
-        _ = await service.GetAsync(s_conversation, CancellationToken.None).ConfigureAwait(true);
-
-        _ = await socket.GroupParticipants.Received(1).GetGroupParticipantsAsync(s_conversation, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
 }

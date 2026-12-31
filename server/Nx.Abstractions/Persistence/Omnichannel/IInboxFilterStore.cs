@@ -26,7 +26,10 @@ public interface IInboxFilterStore
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Counts the conversations of the given accounts (empty = all) under the same visibility.</summary>
+    /// <summary>
+    /// Counts the conversations of the given accounts (empty = all) under the same visibility. Each of the three figures is
+    /// at most 100: a larger number is returned as 100, which the clients show as "99+".
+    /// </summary>
     Task<InboxCounts> CountAsync(
         OrganizationId organizationId,
         MemberId memberId,

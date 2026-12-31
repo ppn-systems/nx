@@ -39,25 +39,23 @@ public sealed class ZaloFriendErrorMapTests
         Assert.Equal("provider_error", ZaloFriendErrorMap.ErrorCode(ZaloFriendOutcome.Transient));
     }
 
-    [Fact]
-    public void LooksLikeBlock_HandlesNullAndPlainText()
-    {
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock(null));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("all fine"));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("Rate Limit exceeded"));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("too many requests"));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("account blocked"));
-        Assert.True(ZaloFriendErrorMap.LooksLikeBlock("HTTP 429 Too Many Requests"));
-        Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("Too many requests", null)));
-        Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new HttpRequestException("rate limit")));
-    }
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("all fine", false)]
+    [InlineData("Rate Limit exceeded", false)]
+    [InlineData("too many requests", false)]
+    [InlineData("account blocked", false)]
+    [InlineData("user 14290 not found", false)]
+    [InlineData("error 4291", false)]
+    [InlineData("HTTP 429 Too Many Requests", true)]
+    public void LooksLikeBlock_ReadsOnlyAnchoredHttp429_NotWordsOrABareNumber(string? text, bool block)
+        => Assert.Equal(block, ZaloFriendErrorMap.LooksLikeBlock(text));
 
     [Fact]
-    public void LooksLikeBlock_ReadsOnlyAnchoredHttp429_NotABareNumber()
+    public void Classify_TakesABlockFromTheCodeOnly_NotFromWords()
     {
-        Assert.True(ZaloFriendErrorMap.LooksLikeBlock("HTTP 429 Too Many Requests"));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("user 14290 not found"));
-        Assert.False(ZaloFriendErrorMap.LooksLikeBlock("error 4291"));
+        Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("Too many requests", null)));
+        Assert.Equal(ZaloFriendOutcome.Transient, ZaloFriendErrorMap.Classify(new HttpRequestException("rate limit")));
         Assert.Equal(ZaloFriendOutcome.Rejected, ZaloFriendErrorMap.Classify(new ZaloApiException("account 42912 unknown", null)));
         Assert.Equal(ZaloFriendOutcome.Blocked, ZaloFriendErrorMap.Classify(new ZaloApiException("x", 429)));
     }

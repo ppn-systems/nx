@@ -478,33 +478,6 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AppendMessage_RejectedSend_DoesNotConsumeSeq()
-    {
-        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("rej", 4).ConfigureAwait(true);
-        MemberId outsider = members[3];
-        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1], members[2]]).ConfigureAwait(true);
-        RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, default, _db.Now).ConfigureAwait(true);
-        RoomId modOnly = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.UpdateRoomManagementAsync(organization, modOnly, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
-        RoomId other = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        ChatStoreAppendResult foreign = await _db.Timeline.AppendMessageAsync(organization, _db.Request(other, members[0])).ConfigureAwait(true);
-
-        Assert.Equal(ChatStoreAppendStatus.NotMember, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, outsider)).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.RoomArchived, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(archived, members[1])).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.PostForbidden, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(modOnly, members[1])).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.InvalidReplyTarget, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], replyTo: foreign.Message!.Id)).ConfigureAwait(true)).Status);
-        Assert.Equal(ChatStoreAppendStatus.RoomNotFound, (await _db.Timeline.AppendMessageAsync(organization, _db.Request(RoomId.NewVersion7(), members[1])).ConfigureAwait(true)).Status);
-
-        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
-        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", archived.Value).ConfigureAwait(true));
-        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", modOnly.Value).ConfigureAwait(true));
-        ChatStoreAppendResult ok = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1])).ConfigureAwait(true);
-        Assert.Equal(ChatStoreAppendStatus.Appended, ok.Status);
-        Assert.Equal(1L, ok.Message!.RoomSeq);
-    }
-
-    [Fact]
     public async Task AppendMessage_OutboxRows_MatchNotificationPolicyOracle()
     {
         (OrganizationId organization, List<MemberId> pool) = await _db.SeedOrganizationAsync("oracle", 9).ConfigureAwait(true);

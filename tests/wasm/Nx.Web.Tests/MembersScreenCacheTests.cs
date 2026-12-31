@@ -13,49 +13,33 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
+using static Nx.Web.Tests.MembersTestSupport;
 
 namespace Nx.Web.Tests;
 
 public sealed class MembersScreenCacheTests
 {
-    private static readonly Guid s_self = Guid.CreateVersion7();
     private static readonly Guid s_owner2 = Guid.CreateVersion7();
     private static readonly Guid s_owner3 = Guid.CreateVersion7();
-    private static readonly Guid s_other = Guid.CreateVersion7();
 
     private static AdminMemberSnapshot Row(Guid id, string name, string email, MemberStatus status, string role)
         => new(id, name, email, status, false, [RoleGrantWire.Permanent(role)], 1, 1, 1);
-
-    private static ISocketSession NewClient(params AdminMemberSnapshot[] rows)
-    {
-        ISocketSession client = Substitute.For<ISocketSession>();
-        IReadOnlyList<AdminMemberSnapshot> list = rows;
-        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, list)));
-        return client;
-    }
-
-    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
-    {
-        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
-        await screen.LoadAsync().ConfigureAwait(false);
-        return screen;
-    }
 
     [Fact]
     public async Task Filter_StillMatchesAfterRowReplacedByLock()
     {
         ISocketSession client = NewClient(
-            Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
-            Row(s_other, "Nguyễn Đức Thắng", "thang@acme.vn", MemberStatus.Active, "support"));
-        _ = client.Members.SetMemberDisabledAsync(s_other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
+            Row(Other, "Nguyễn Đức Thắng", "thang@acme.vn", MemberStatus.Active, "support"));
+        _ = client.Members.SetMemberDisabledAsync(Other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         MembersScreen screen = await LoadedAsync(client);
-        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
         Assert.True(await screen.Lock.ConfirmAsync());
 
         screen.Query = "nguyen duc";
 
         MemberRow row = Assert.Single(screen.Visible);
-        Assert.Equal(s_other, row.MemberId);
+        Assert.Equal(Other, row.MemberId);
         Assert.Equal(MemberStatus.Disabled, row.Status);
     }
 
@@ -63,14 +47,14 @@ public sealed class MembersScreenCacheTests
     public async Task CanErase_TracksActiveOwnerCountAcrossReloadAndLock()
     {
         ISocketSession client = NewClient(
-            Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "administrator"),
+            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "administrator"),
             Row(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, "owner"));
         MembersScreen screen = await LoadedAsync(client);
         Assert.False(screen.CanErase(Assert.Single(screen.Visible, r => r.MemberId == s_owner2)));
 
         IReadOnlyList<AdminMemberSnapshot> three =
         [
-            Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "administrator"),
+            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "administrator"),
             Row(s_owner2, "Second", "second@acme.vn", MemberStatus.Active, "owner"),
             Row(s_owner3, "Third", "third@acme.vn", MemberStatus.Active, "owner"),
         ];
@@ -89,23 +73,23 @@ public sealed class MembersScreenCacheTests
     public async Task StatusFilter_CombinedWithQuery_ReturnsIntersection()
     {
         MembersScreen screen = await LoadedAsync(NewClient(
-            Row(s_self, "An Active", "a1@acme.vn", MemberStatus.Active, "support"),
-            Row(s_other, "An Disabled", "a2@acme.vn", MemberStatus.Disabled, "support"),
+            Row(Self, "An Active", "a1@acme.vn", MemberStatus.Active, "support"),
+            Row(Other, "An Disabled", "a2@acme.vn", MemberStatus.Disabled, "support"),
             Row(s_owner2, "Binh Active", "b@acme.vn", MemberStatus.Active, "support")));
 
         screen.StatusFilter = MemberStatus.Active;
         screen.Query = "an";
 
         MemberRow row = Assert.Single(screen.Visible);
-        Assert.Equal(s_self, row.MemberId);
+        Assert.Equal(Self, row.MemberId);
     }
 
     [Fact]
     public async Task WhitespaceQuery_ShowsEveryRow()
     {
         MembersScreen screen = await LoadedAsync(NewClient(
-            Row(s_self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
-            Row(s_other, "Other", "o@acme.vn", MemberStatus.Active, "support")));
+            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
+            Row(Other, "Other", "o@acme.vn", MemberStatus.Active, "support")));
 
         screen.Query = "   ";
 

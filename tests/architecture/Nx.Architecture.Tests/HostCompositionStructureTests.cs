@@ -3,7 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -19,9 +18,7 @@ public sealed class HostCompositionStructureTests
     public void HostProjectFiles_UseNoReflectionServiceLocation()
     {
         string[] forbidden = ["Activator.CreateInstance", "GetTypes()", "Assembly.GetExecutingAssembly", "ServiceCollection", "AddScoped", "AddSingleton", "AddTransient"];
-        foreach (string path in Directory.EnumerateFiles(Host, "*.cs", SearchOption.AllDirectories)
-            .Where(static p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        foreach (string path in RepositoryLayout.SourceFiles(Host))
         {
             string text = File.ReadAllText(path);
             foreach (string token in forbidden)

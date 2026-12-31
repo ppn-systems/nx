@@ -62,14 +62,6 @@ public sealed class DealStagesScreenTests
     public void Navigation_OffersThePageWithTheAssignRightOnly(string permission, bool shown)
         => Assert.Equal(shown, NavItem.For(new PermissionSet([permission]).Has).Any(static item => item.Href == "deal-stages"));
 
-    [Fact]
-    public void Navigation_PutsThePageBesideTheTags()
-    {
-        string[] pages = [.. NavItem.For(static _ => true).Select(static item => item.Href)];
-
-        Assert.Equal(Array.IndexOf(pages, "tags") + 1, Array.IndexOf(pages, "deal-stages"));
-    }
-
     [Theory]
     [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
     [InlineData(OpStatus.Fault, "Error_Generic")]

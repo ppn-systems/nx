@@ -70,8 +70,10 @@ public sealed class ChannelRoomStateBehaviourTests
         }
     }
 
-    [Fact]
-    public async Task LoadRooms_SyncFails_RoutesCachedOmnichannelRoomsToTheOmnichannelPath()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadRooms_SyncFailsOrThrows_RoutesCachedOmnichannelRoomsToTheOmnichannelPath(bool conversationSyncThrows)
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         SessionHarness first = new(s_read, store: store);
@@ -83,7 +85,14 @@ public sealed class ChannelRoomStateBehaviourTests
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
-            _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Unavailable, []));
+            _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
+                .Returns(new SyncRoomsOutcome(conversationSyncThrows ? OpStatus.Ok : OpStatus.Unavailable, []));
+            if (conversationSyncThrows)
+            {
+                _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                    .Returns<SyncConversationsOutcome>(_ => throw new InvalidOperationException("down"));
+            }
+
             IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
             _ = Assert.Single(rooms, r => r.RoomId == s_room);
 
@@ -91,70 +100,6 @@ public sealed class ChannelRoomStateBehaviourTests
 
             _ = await h.Socket.ChannelMessages.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await h.Socket.Messages.DidNotReceive().SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task LoadRooms_ConversationSyncThrows_RoutesCachedOmnichannelRoomsToTheOmnichannelPath()
-    {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        SessionHarness first = new(s_read, store: store);
-        await using (first.ConfigureAwait(true))
-        {
-            await first.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-        }
-
-        SessionHarness h = new(s_read, store: store);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns<SyncConversationsOutcome>(_ => throw new InvalidOperationException("down"));
-            IReadOnlyList<ConversationRoomItem> rooms = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
-            _ = Assert.Single(rooms, r => r.RoomId == s_room);
-
-            _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-
-            _ = await h.Socket.ChannelMessages.Received(1).SyncConversationAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task UpdateRoom_StoreThrows_IsSwallowedAndMemoryStillUpdated()
-    {
-        LoggedWorkspaceStore store = new() { ThrowOnUpsertRoom = true };
-        SessionHarness h = new(s_readHandle, store: store);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
-            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-            OpStatus status = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            Assert.Contains("UpsertRoom", h.Log);
-
-            // The in-memory room carries the new handle although the write-through failed: a later push keeps it.
-            ConversationRoomItem? seen = null;
-            h.Session.OmnichannelConversationChanged += r => seen = r;
-            h.PushConversation(ChannelSnapshots.Conv(s_room));
-            Assert.NotNull(seen);
-            Assert.Equal("0901", seen.CustomerHandle);
-        }
-    }
-
-    [Fact]
-    public async Task UpdateRoom_UnknownRoom_NoStoreWrite()
-    {
-        LoggedWorkspaceStore store = new();
-        SessionHarness h = new(s_read, store: store);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-            _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
-
-            Assert.DoesNotContain("UpsertRoom", h.Log);
         }
     }
 

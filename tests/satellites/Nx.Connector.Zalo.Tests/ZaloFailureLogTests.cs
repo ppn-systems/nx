@@ -17,7 +17,6 @@ using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -66,64 +65,29 @@ public sealed class ZaloFailureLogTests
     [Fact]
     public async Task RefusedLoginAfterTheScan_IsLogged()
     {
-        IZaloClient client = Substitute.For<IZaloClient>();
-        IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
-        _ = clients.Create(Arg.Any<IWebProxy?>()).Returns(client);
+        using IZaloClient client = Substitute.For<IZaloClient>();
         Guid qrSession = Guid.NewGuid();
         ZaloSessionMaterial material = TestData.Material();
-        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
-            .Returns(new ZaloQrSession(qrSession, "qr", "code", _time.GetUtcNow().AddSeconds(100)));
-        _ = client.PollQrStatusAsync(qrSession, Arg.Any<CancellationToken>())
-            .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Connected, "name", null, null));
         _ = client.ConsumePendingMaterial(qrSession).Returns(material);
         _ = _api.LoginWithSessionAsync(material, Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException(Sentinel, null));
-        using SessionMaterialProtector protector = new(TestData.NewKey());
-        ZaloLoginCommandHandler handler = new(
-            Substitute.For<IChannelAccountStore>(),
-            clients,
-            _api,
-            protector,
-            Substitute.For<IZaloRuntimeController>(),
-            new ZaloAccountAuditor(null, _time, _logger),
-            new ZaloCommandResultWriter(_commands, _logger),
-            _time,
-            _logger);
 
-        await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
+        await this.LoginByQrAsync(client, new ZaloLoginState(qrSession, ZaloLoginStatus.Connected, "name", null, null)).ConfigureAwait(true);
 
         this.AssertProviderFailure("ZaloApiException");
-        client.Dispose();
     }
 
     [Fact]
     public async Task RefusedScan_LogsWhereItEndedAndNoText()
     {
-        IZaloClient client = Substitute.For<IZaloClient>();
-        IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
-        _ = clients.Create(Arg.Any<IWebProxy?>()).Returns(client);
-        Guid qrSession = Guid.NewGuid();
-        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
-            .Returns(new ZaloQrSession(qrSession, "qr", "code", _time.GetUtcNow().AddSeconds(100)));
-        _ = client.PollQrStatusAsync(qrSession, Arg.Any<CancellationToken>())
-            .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Failed, Sentinel, null, Sentinel, new ZaloLoginFailure(ZaloLoginStep.Confirm, -1025, 403, "ZaloApiException")));
-        using SessionMaterialProtector protector = new(TestData.NewKey());
-        ZaloLoginCommandHandler handler = new(
-            Substitute.For<IChannelAccountStore>(),
-            clients,
-            _api,
-            protector,
-            Substitute.For<IZaloRuntimeController>(),
-            new ZaloAccountAuditor(null, _time, _logger),
-            new ZaloCommandResultWriter(_commands, _logger),
-            _time,
-            _logger);
+        using IZaloClient client = Substitute.For<IZaloClient>();
 
-        await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
+        await this.LoginByQrAsync(
+            client,
+            new ZaloLoginState(Guid.NewGuid(), ZaloLoginStatus.Failed, Sentinel, null, Sentinel, new ZaloLoginFailure(ZaloLoginStep.Confirm, -1025, 403, "ZaloApiException"))).ConfigureAwait(true);
 
         _ = Assert.Single(_logger.Lines, l => l.Contains("at step Confirm (Zalo code -1025, HTTP 403, ZaloApiException)", StringComparison.Ordinal));
         Assert.DoesNotContain(_logger.Lines, l => l.Contains(Sentinel, StringComparison.Ordinal));
-        client.Dispose();
     }
 
     [Fact]
@@ -172,17 +136,29 @@ public sealed class ZaloFailureLogTests
         Assert.DoesNotContain(Sentinel, line, StringComparison.Ordinal);
     }
 
+    // A QR login begun on the client, answered by its first poll, and handled to its end.
+    private async Task LoginByQrAsync(IZaloClient client, ZaloLoginState polled)
+    {
+        IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
+        _ = clients.Create(Arg.Any<IWebProxy?>()).Returns(client);
+        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
+            .Returns(new ZaloQrSession(polled.SessionId, "qr", "code", _time.GetUtcNow().AddSeconds(100)));
+        _ = client.PollQrStatusAsync(polled.SessionId, Arg.Any<CancellationToken>()).Returns(polled);
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        ZaloLoginCommandHandler handler = new(
+            Substitute.For<IChannelAccountStore>(),
+            clients,
+            _api,
+            protector,
+            Substitute.For<IZaloRuntimeController>(),
+            new ZaloAccountAuditor(null, _time, _logger),
+            new ZaloCommandResultWriter(_commands, _logger),
+            _time,
+            _logger);
+
+        await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
+    }
+
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json)
-        => new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = _time.GetUtcNow().AddSeconds(60),
-        };
+        => TestData.Command(_organization, _account, kind, json, _time.GetUtcNow().AddSeconds(60));
 }

@@ -39,7 +39,7 @@ Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên 
 
 ## CRM trên cổng
 
-Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Quy trình`. Menu chỉ hiện `Quy trình` cho người có quyền `omnichannel.conversation.assign`; người khác mở địa chỉ của trang thì thấy các quy trình mà máy chủ gửi cho họ và không đổi được gì ngoài quyền của mình. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. Cổng không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số".
+Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Quy trình`. Menu chỉ hiện `Quy trình` cho người có quyền `omnichannel.conversation.assign`; người khác mở địa chỉ của trang thì thấy các quy trình mà máy chủ gửi cho họ và không đổi được gì ngoài quyền của mình. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. CRM không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số".
 
 Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prompt 709 trở đi):
 
@@ -49,9 +49,11 @@ Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prom
 
 ## Chuyển tệp: logo của tổ chức, tệp của hồ sơ nhân viên và ảnh đại diện
 
-Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân viên, chỉ tải về (không bao giờ tải lên) ảnh đại diện thành viên tự đặt, và không chuyển tệp nào khác, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
+Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân viên, chỉ tải về (không bao giờ tải lên) ảnh đại diện thành viên tự đặt và tệp của thư viện tệp, và không chuyển tệp nào khác, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
 
 Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
+
+Thư viện tệp được quyết định ngày 2026-12-31, đang được xây dựng, chưa có trong bản phát hành nào. Thư viện (các tệp tổ chức lưu trong kho, chỉ người được cấp quyền xem; tệp của nhóm riêng tư và của tin nhắn 1-1 thì không mở được, chỉ xóa được) dùng chính địa chỉ lưu trữ này; không có cài đặt mới.
 
 ### Ảnh đại diện
 

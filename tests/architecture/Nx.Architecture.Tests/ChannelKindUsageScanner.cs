@@ -3,7 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Nx.Architecture.Tests;
@@ -59,10 +58,7 @@ internal static partial class ChannelKindUsageScanner
 
     /// <summary>Every file matching <paramref name="searchPattern"/> under the given repository-relative roots, excluding build output.</summary>
     public static string[] EnumerateFiles(string searchPattern, params string[] relativeRoots)
-        => [.. relativeRoots
-            .SelectMany(r => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, r), searchPattern, SearchOption.AllDirectories))
-            .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))];
+        => RepositoryLayout.Files(searchPattern, relativeRoots);
 
     /// <summary>Repository-relative path with forward slashes.</summary>
     public static string Relative(string path)

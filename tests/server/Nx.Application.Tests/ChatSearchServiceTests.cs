@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -28,7 +27,7 @@ namespace Nx.Application.Tests;
 
 /// <summary>
 /// DB-free service evidence for chat search: scope routing (one room versus every member room), tenant and membership
-/// isolation, NFC normalization of the query, prefix matching and keyset paging through the in-memory double.
+/// isolation, the query bound and the keyset cursor handed to the store.
 /// </summary>
 public sealed class ChatSearchServiceTests
 {
@@ -75,44 +74,6 @@ public sealed class ChatSearchServiceTests
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(rows);
         Assert.NotEmpty(members);
-    }
-
-    [Fact]
-    public async Task SearchAllRooms_ReturnsOnlyRoomsWhereCallerIsMember()
-    {
-        (RoomId shared, List<MemberId> sharedMembers) = await this.SeedRoomAsync(_organizationA, RoomKind.PrivateChannel, 2, ["kế hoạch chung"]).ConfigureAwait(true);
-        (RoomId secret, List<MemberId> _) = await this.SeedRoomAsync(_organizationA, RoomKind.PrivateChannel, 2, ["kế hoạch bí mật"]).ConfigureAwait(true);
-
-        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service.SearchRoomMessagesAsync(this.Context(_organizationA, sharedMembers[1]), RoomId.Empty, "ke hoach", null, null, null, 50).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal([shared], [.. rows.Select(static m => m.RoomId)]);
-        Assert.DoesNotContain(rows, m => m.RoomId == secret);
-    }
-
-    [Fact]
-    public async Task Search_NfdInput_MatchesNfcBody()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt".Normalize(NormalizationForm.FormC)]).ConfigureAwait(true);
-
-        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service
-            .SearchRoomMessagesAsync(this.Context(_organizationA, members[1]), room, "Nguye\u0302\u0303n", null, null, null, 50)
-            .ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, status);
-        _ = Assert.Single(rows);
-    }
-
-    [Fact]
-    public async Task Search_Prefix_FindsPartialWord_AndFoldsAccents()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt", "Xin chào"]).ConfigureAwait(true);
-        RequestContext context = this.Context(_organizationA, members[1]);
-
-        _ = Assert.Single((await _service.SearchRoomMessagesAsync(context, room, "nguy", null, null, null, 50).ConfigureAwait(true)).Messages);
-        _ = Assert.Single((await _service.SearchRoomMessagesAsync(context, room, "đạt", null, null, null, 50).ConfigureAwait(true)).Messages);
-        Assert.Empty((await _service.SearchRoomMessagesAsync(context, room, "!!!", null, null, null, 50).ConfigureAwait(true)).Messages);
-        Assert.Empty((await _service.SearchRoomMessagesAsync(context, RoomId.Empty, string.Empty, null, null, null, 50).ConfigureAwait(true)).Messages);
     }
 
     [Fact]

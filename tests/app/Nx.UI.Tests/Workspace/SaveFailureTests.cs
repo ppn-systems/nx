@@ -529,6 +529,86 @@ public sealed class SaveFailureTests
         }
     }
 
+    [Fact]
+    public async Task MarkAllRead_OfManyRooms_RunsFourAtATimeAndRefreshesTheListOnce()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        ConversationRoomItem[] rooms = ManyUnreadRooms(50);
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        int refreshes = 0;
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), () => refreshes++);
+        await using (vm.ConfigureAwait(true))
+        {
+            // The first load shows a room and tries to mark it read; refused, so that all stay unread.
+            _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+            await vm.InitializeAsync().ConfigureAwait(true);
+            Queue<TaskCompletionSource<OpStatus>> waiting = HoldMarkReads(session);
+            refreshes = 0;
+            int most = 0;
+            // One refusal among them is an answer: the others stay four at a time.
+            OpStatus next = OpStatus.RateLimited;
+
+            Task all = vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
+            while (waiting.Count > 0)
+            {
+                most = Math.Max(most, waiting.Count);
+                waiting.Dequeue().SetResult(next);
+                next = OpStatus.Ok;
+            }
+
+            await all.ConfigureAwait(true);
+
+            Assert.Equal(4, most);
+            Assert.Equal(1, refreshes);
+            Assert.Equal(1, vm.ConversationList.InternalUnreadTotal);
+        }
+    }
+
+    // A guard: four at a time must not turn a silent server into one time limit for every four rooms.
+    [Fact]
+    public async Task MarkAllRead_WhenACallGetsNoAnswer_StartsAllTheRestAtOnce()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        ConversationRoomItem[] rooms = ManyUnreadRooms(9);
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        await using (vm.ConfigureAwait(true))
+        {
+            _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+            await vm.InitializeAsync().ConfigureAwait(true);
+            Queue<TaskCompletionSource<OpStatus>> waiting = HoldMarkReads(session);
+
+            Task all = vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
+            waiting.Dequeue().SetException(new TimeoutException());
+            await UntilAsync(() => waiting.Count == 8).ConfigureAwait(true);
+
+            while (waiting.Count > 0)
+            {
+                waiting.Dequeue().SetResult(OpStatus.Ok);
+            }
+
+            await all.ConfigureAwait(true);
+        }
+    }
+
+    private static ConversationRoomItem[] ManyUnreadRooms(int count)
+        => [.. Enumerable.Range(1, count).Select(_ => NewRoom() with { RoomId = Guid.CreateVersion7(), UnreadCount = 1, LastSeq = 1 })];
+
+    // Each later call waits in the queue until the test answers it.
+    private static Queue<TaskCompletionSource<OpStatus>> HoldMarkReads(IWorkspaceSession session)
+    {
+        Queue<TaskCompletionSource<OpStatus>> waiting = new();
+        _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            TaskCompletionSource<OpStatus> answer = new();
+            waiting.Enqueue(answer);
+            return answer.Task;
+        });
+        return waiting;
+    }
+
     private static async Task UntilAsync(Func<bool> condition)
     {
         for (int i = 0; i < 500 && !condition(); i++)

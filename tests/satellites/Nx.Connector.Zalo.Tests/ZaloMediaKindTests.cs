@@ -120,32 +120,22 @@ public sealed class ZaloMediaKindTests
         Assert.Equal("application/octet-stream", Assert.Single(_blobs.Objects.Values).ContentType);
     }
 
-    [Fact]
-    public async Task Rehost_VideoDeclaredButJpegBytes_IsPlaceholderAndNothingStored()
+    public static TheoryData<string, byte[]> WrongKinds => new()
     {
-        InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Jpeg)), "chat.video.msg").ConfigureAwait(true);
+        { "chat.video.msg", MediaBytes.Jpeg },
+        { "chat.photo", MediaBytes.Mp4 },
+        { "chat.voice", MediaBytes.Png },
+    };
+
+    [Theory]
+    [MemberData(nameof(WrongKinds))]
+    public async Task Rehost_BytesOfAnotherKindThanDeclared_IsPlaceholderAndNothingStored(string declared, byte[] bytes)
+    {
+        InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving(bytes)), declared).ConfigureAwait(true);
 
         AssertPlaceholder(result);
         Assert.Empty(_blobs.Objects);
         await _media.DidNotReceiveWithAnyArgs().InsertOmniMediaObjectAsync(default, default!, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Rehost_PhotoDeclaredButMp4Bytes_IsPlaceholder()
-    {
-        InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Mp4)), "chat.photo").ConfigureAwait(true);
-
-        AssertPlaceholder(result);
-        Assert.Empty(_blobs.Objects);
-    }
-
-    [Fact]
-    public async Task Rehost_VoiceDeclaredButPngBytes_IsPlaceholder()
-    {
-        InboundEventAttachment result = await this.RehostAsync(this.Rehoster(Serving(MediaBytes.Png)), "chat.voice").ConfigureAwait(true);
-
-        AssertPlaceholder(result);
-        Assert.Empty(_blobs.Objects);
     }
 
     [Fact]
@@ -165,6 +155,7 @@ public sealed class ZaloMediaKindTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("image/png", result.ContentType);
+        Assert.Equal("image/png", Assert.Single(_blobs.Objects.Values).ContentType);
     }
 
     [Fact]

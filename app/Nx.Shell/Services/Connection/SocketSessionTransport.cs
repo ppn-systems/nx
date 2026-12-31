@@ -50,6 +50,8 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         };
     }
 
+    public Task<bool> PingAsync(TimeSpan limit, CancellationToken ct = default) => socket.PingAsync(limit, ct);
+
     public async Task<SessionAuthReply> SignInWithPasswordAsync(
         string organizationSlug,
         string email,

@@ -87,7 +87,15 @@ public sealed partial class SocketWorkspaceSession : ILocalDataWorkspaceSession
                         return false;
                     case KeyShareStatus.TryAgain:
                     default:
-                        await Task.Delay(ReconnectBackoff.DelayFor(attempt++, Random.Shared.NextDouble()), _time, ct).ConfigureAwait(false);
+                        try
+                        {
+                            await changed.WaitAsync(ReconnectBackoff.DelayFor(attempt++, Random.Shared.NextDouble()), _time, ct).ConfigureAwait(false);
+                        }
+                        catch (TimeoutException)
+                        {
+                            // The pause is over.
+                        }
+
                         break;
                 }
             }

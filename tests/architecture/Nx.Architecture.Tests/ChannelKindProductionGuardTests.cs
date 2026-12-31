@@ -53,7 +53,10 @@ public sealed class ChannelKindProductionGuardTests
         }
 
         string[] portal = ChannelKindUsageScanner.EnumeratePortalFiles();
-        Assert.NotEmpty(portal);
+        // A scan that stopped reading the pages or the view models would pass without looking at them.
+        string[] relative = [.. portal.Select(ChannelKindUsageScanner.Relative)];
+        Assert.Contains("wasm/Nx.Web.ViewModels/Screens/ChannelAccountsScreen.cs", relative);
+        Assert.Contains("wasm/Nx.Web/Pages/Channels.razor", relative);
         offenders = [.. offenders, .. Offenders(portal)];
 
         Assert.Empty(offenders);
@@ -87,6 +90,23 @@ public sealed class ChannelKindProductionGuardTests
 
             Assert.Empty(offenders);
         }
+    }
+
+    [Fact]
+    public void Portal_NamesNoPlatformMember_OutsideThePresentationTable()
+    {
+        string[] offenders = [.. ChannelKindUsageScanner.EnumeratePortalFiles()
+            .Select(static f => (Path: f, Relative: ChannelKindUsageScanner.Relative(f)))
+            .Where(static f => f.Relative != "wasm/Nx.Web.ViewModels/Screens/ChannelPresentationTable.cs")
+            .Where(static f =>
+            {
+                string text = File.ReadAllText(f.Path);
+                return text.Contains("ChannelKind.ZaloPersonal", StringComparison.Ordinal)
+                    || text.Contains("ChannelKind.FacebookPage", StringComparison.Ordinal);
+            })
+            .Select(static f => f.Relative)];
+
+        Assert.Empty(offenders);
     }
 
     private static string[] Offenders(string[] files)

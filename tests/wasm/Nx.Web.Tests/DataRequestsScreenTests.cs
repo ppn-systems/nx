@@ -359,16 +359,6 @@ public sealed class DataRequestsScreenTests
     private static DataSubjectRequestSnapshot[] Many(int count)
         => [.. Enumerable.Range(0, count).Select(static i => About(Guid.CreateVersion7(), requested: TimeSpan.FromMinutes(-i)))];
 
-    private static async Task UntilAsync(Func<bool> met)
-    {
-        for (int step = 0; step < 3000 && !met(); step++)
-        {
-            await Task.Delay(10).ConfigureAwait(true);
-        }
-
-        Assert.True(met());
-    }
-
     [Theory]
     [InlineData("status")]
     [InlineData("rejection")]
@@ -450,7 +440,7 @@ public sealed class DataRequestsScreenTests
         Assert.Equal(SubjectState.Loading, screen.Subject(item).State);
 
         profile.SetResult(Profile(item.SubjectMemberId, "An"));
-        await UntilAsync(() => changes == 1);
+        await PortalPageHarness.UntilAsync(() => changes == 1);
 
         Assert.Equal("An", screen.Subject(item).Name);
     }
@@ -522,14 +512,14 @@ public sealed class DataRequestsScreenTests
         Assert.Equal(SubjectState.Loading, screen.Subject(items[^1]).State);
 
         time.Advance(TimeSpan.FromSeconds(1));
-        await UntilAsync(() => Lookups(client) == 20);
-        await UntilAsync(() =>
+        await PortalPageHarness.UntilAsync(() => Lookups(client) == 20);
+        await PortalPageHarness.UntilAsync(() =>
         {
             time.Advance(TimeSpan.FromSeconds(1));
             return Lookups(client) == 25;
         });
 
-        await UntilAsync(() => items.All(i => screen.Subject(i).State == SubjectState.Named));
+        await PortalPageHarness.UntilAsync(() => items.All(i => screen.Subject(i).State == SubjectState.Named));
         Assert.Null(screen.ErrorKey);
     }
 
@@ -551,7 +541,7 @@ public sealed class DataRequestsScreenTests
         screen.Changed += () => changes++;
         await screen.LoadAsync();
         late.SetResult(Profile(item.SubjectMemberId, "An"));
-        await UntilAsync(() => changes == 1);
+        await PortalPageHarness.UntilAsync(() => changes == 1);
 
         Assert.Equal("An", screen.Subject(item).Name);
         Assert.Equal(1, Lookups(client));
@@ -595,7 +585,7 @@ public sealed class DataRequestsScreenTests
         Assert.Equal(1, Lookups(client));
 
         time.Advance(SubjectProfiles.Window);
-        await UntilAsync(() => screen.Subject(item).State == SubjectState.Named);
+        await PortalPageHarness.UntilAsync(() => screen.Subject(item).State == SubjectState.Named);
 
         Assert.Equal(2, Lookups(client));
         Assert.Null(screen.ErrorKey);
@@ -640,7 +630,7 @@ public sealed class DataRequestsScreenTests
         await screen.RefreshAsync();
         late.SetResult(Profile(running.SubjectMemberId, "An"));
 
-        await UntilAsync(() => screen.Subject(running).State != SubjectState.Loading);
+        await PortalPageHarness.UntilAsync(() => screen.Subject(running).State != SubjectState.Loading);
         Assert.Equal(SubjectState.Erased, screen.Subject(running).State);
     }
 
@@ -653,7 +643,7 @@ public sealed class DataRequestsScreenTests
 
         // Stands for a page past the ones a load reads: only "load more" lists it.
         ServeOlder(client, first[^1].RequestId, OpStatus.Ok, older);
-        await UntilAsync(() =>
+        await PortalPageHarness.UntilAsync(() =>
         {
             time.Advance(TimeSpan.FromSeconds(1));
             return first.All(i => screen.Subject(i).State == SubjectState.Named);

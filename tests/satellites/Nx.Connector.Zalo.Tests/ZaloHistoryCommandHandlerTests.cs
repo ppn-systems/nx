@@ -3,12 +3,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -17,12 +15,12 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -65,7 +63,7 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await handler.RunAsync(this.Command(), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("\"disabled\"", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
@@ -76,7 +74,7 @@ public sealed class ZaloHistoryCommandHandlerTests
     {
         await this.Handler().RunAsync(this.Command(kind: ChannelConversationKind.Direct), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("not_supported", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
@@ -97,7 +95,7 @@ public sealed class ZaloHistoryCommandHandlerTests
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
         Assert.Equal(["msg:m-3", "msg:m-2", "msg:m-1"], _enqueuedKeys);
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Contains("\"loaded\"", json, StringComparison.Ordinal);
         _ = await _api.Received(1).GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Thread, Pivot, 50, Arg.Any<CancellationToken>());
@@ -110,7 +108,7 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Contains("\"exhausted\"", json, StringComparison.Ordinal);
         Assert.Empty(_enqueuedKeys);
@@ -125,7 +123,7 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
-        (_, string json) = this.Written();
+        (_, string json) = TestData.Written(_commands);
         Assert.Contains("\"exhausted\"", json, StringComparison.Ordinal);
     }
 
@@ -138,7 +136,7 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await handler.RunAsync(this.Command(), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Contains("\"throttled\"", json, StringComparison.Ordinal);
         Assert.True(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
@@ -147,7 +145,7 @@ public sealed class ZaloHistoryCommandHandlerTests
         _api.ClearReceivedCalls();
         await handler.RunAsync(this.Command(), CancellationToken.None);
 
-        (_, string second) = this.Written();
+        (_, string second) = TestData.Written(_commands);
         Assert.Contains("\"throttled\"", second, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
     }
@@ -163,7 +161,7 @@ public sealed class ZaloHistoryCommandHandlerTests
         _api.ClearReceivedCalls();
         await handler.RunAsync(this.Command(), CancellationToken.None);
 
-        (_, string json) = this.Written();
+        (_, string json) = TestData.Written(_commands);
         Assert.Contains("\"throttled\"", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
 
@@ -180,10 +178,10 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("provider_error", json, StringComparison.Ordinal);
-        string line = Assert.Single(_logger.Messages, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
+        string line = Assert.Single(_logger.Lines, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
         Assert.DoesNotContain("boom", line, StringComparison.Ordinal);
         _ = await _api.Received(1).GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
@@ -196,7 +194,7 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("account_not_active", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
@@ -207,7 +205,7 @@ public sealed class ZaloHistoryCommandHandlerTests
     {
         await this.Handler().RunAsync(this.Command(expiresAt: _time.GetUtcNow().AddSeconds(-1)), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Expired, state);
         Assert.Contains("\"expired\"", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
@@ -218,7 +216,7 @@ public sealed class ZaloHistoryCommandHandlerTests
     {
         await this.Handler().RunAsync(this.CommandWithJson("{\"threadId\":\"\",\"kind\":1,\"beforeMsgId\":\"x\",\"beforeTsMs\":5}"), CancellationToken.None);
 
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("invalid_request", json, StringComparison.Ordinal);
         _ = await _api.DidNotReceiveWithAnyArgs().GetOlderGroupMessagesAsync(default!, default!, default!, default, default);
@@ -231,11 +229,11 @@ public sealed class ZaloHistoryCommandHandlerTests
 
         await this.Handler().RunAsync(this.Command(), CancellationToken.None);
 
-        (_, string json) = this.Written();
+        (_, string json) = TestData.Written(_commands);
         Assert.DoesNotContain("secret message text", json, StringComparison.Ordinal);
         Assert.DoesNotContain("Sender Name", json, StringComparison.Ordinal);
         Assert.DoesNotContain(Thread, json, StringComparison.Ordinal);
-        string logged = string.Join('\n', _logger.Messages);
+        string logged = string.Join('\n', _logger.Lines);
         Assert.Contains("loaded", logged, StringComparison.Ordinal);
         Assert.DoesNotContain("secret message text", logged, StringComparison.Ordinal);
         Assert.DoesNotContain("Sender Name", logged, StringComparison.Ordinal);
@@ -250,48 +248,11 @@ public sealed class ZaloHistoryCommandHandlerTests
         => _ = _api.GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(entries));
 
-    private (ConnectorCommandState State, string Json) Written()
-    {
-        NSubstitute.Core.ICall[] calls = [.. _commands.ReceivedCalls().Where(static c => c.GetMethodInfo().Name == nameof(IConnectorCommandStore.UpdateConnectorCommandAsync))];
-        object?[] args = calls[^1].GetArguments();
-        return ((ConnectorCommandState)args[2]!, (string)args[3]!);
-    }
-
     private ConnectorCommandRecord Command(ChannelConversationKind kind = ChannelConversationKind.Group, DateTimeOffset? expiresAt = null)
         => this.CommandWithJson(
             JsonSerializer.Serialize(new { threadId = Thread, kind = (byte)kind, beforeMsgId = Pivot, beforeTsMs = PivotMs }),
             expiresAt);
 
     private ConnectorCommandRecord CommandWithJson(string json, DateTimeOffset? expiresAt = null)
-        => new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = ConnectorCommandKind.LoadOlderHistory,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = expiresAt ?? _time.GetUtcNow().AddSeconds(45),
-        };
-
-    private sealed class CapturingLogger : ILogger
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            _messages.Add(formatter(state, exception));
-        }
-    }
+        => TestData.Command(_organization, _account, ConnectorCommandKind.LoadOlderHistory, json, expiresAt ?? _time.GetUtcNow().AddSeconds(45));
 }

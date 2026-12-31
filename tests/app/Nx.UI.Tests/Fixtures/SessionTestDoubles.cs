@@ -19,6 +19,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Shell.Services.Abstractions;
+using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
@@ -282,22 +283,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     }
 
     public static ServerAccountDescriptor NewAccount(params string[] permissions)
-        => new()
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            OrganizationSlug = "organization",
-            MemberId = Me,
-            DisplayName = "Tôi",
-            EffectivePermissions = new HashSet<string>(permissions),
-        };
+        => TestAccounts.Descriptor(Me, permissions: new HashSet<string>(permissions));
 
     public static string RandomScope() => Guid.NewGuid().ToString("N")[..16];
 
@@ -360,6 +346,32 @@ internal sealed class SessionHarness : IAsyncDisposable
             _log.Add(entry);
         }
     }
+}
+
+/// <summary>The account a test signs a session in with.</summary>
+internal static class TestAccounts
+{
+    public static ServerAccountDescriptor Descriptor(
+        Guid memberId,
+        string displayName = "Tôi",
+        IReadOnlySet<string>? permissions = null,
+        string scopeKey = "0123456789abcdef")
+        => new()
+        {
+            ScopeKey = scopeKey,
+            Server = new PinnedServerEndpoint
+            {
+                HostKey = "chat.example.test:443",
+                WebSocketUrl = "wss://chat.example.test/ws/",
+                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            },
+            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
+            OrganizationName = "Organization",
+            OrganizationSlug = "organization",
+            MemberId = memberId,
+            DisplayName = displayName,
+            EffectivePermissions = permissions ?? new HashSet<string>(),
+        };
 }
 
 /// <summary>In-memory store that logs every room write into the harness log and can be told to fail it.</summary>
@@ -568,6 +580,22 @@ internal static class ChannelSnapshots
             Reaction.None,
             Reaction.None);
 
+    /// <summary>The message as the mapper shows it in a customer room.</summary>
+    public static ChatMessageItem Map(ChannelMessageSnapshot snapshot)
+        => OmnichannelModelMapper.MapMessage(
+            snapshot,
+            new ConversationRoomItem
+            {
+                RoomId = snapshot.ConversationId,
+                Section = WorkspaceSection.Omnichannel,
+                Kind = ConversationKind.ExternalCustomer,
+                ExternalChannel = ChannelKind.ZaloPersonal,
+                Title = "Khách",
+            },
+            Guid.NewGuid(),
+            "Tôi",
+            new Dictionary<Guid, string>());
+
     public static ChannelAccountSnapshot AccountSnap(ChannelAccountState state, Guid? id = null, Guid manager = default, string name = "Zalo A")
         => new(id ?? Account, ChannelKind.ZaloPersonal, name, state, string.Empty, 0, manager);
 }
@@ -577,6 +605,7 @@ internal static class RoomManagementPassThroughCases
 {
     public static readonly string[] Names =
     [
+        "AddRoomMembersAsync",
         "RemoveRoomMemberAsync",
         "SetRoomMemberRoleAsync",
         "UpdateRoomProfileAsync",
@@ -608,6 +637,11 @@ internal static class RoomManagementPassThroughCases
         Task<OpStatus> actual;
         switch (name)
         {
+            case "AddRoomMembersAsync":
+                _ = socket.Rooms.AddRoomMembersAsync(room, Arg.Is<Guid[]>(a => a.SequenceEqual(new[] { other })), ct).Returns(expected);
+                actual = target.AddRoomMembersAsync(room, [other], ct);
+                _ = socket.Rooms.Received(1).AddRoomMembersAsync(room, Arg.Is<Guid[]>(a => a.SequenceEqual(new[] { other })), ct);
+                break;
             case "RemoveRoomMemberAsync":
                 _ = socket.Rooms.RemoveRoomMemberAsync(room, other, ct).Returns(expected);
                 actual = target.RemoveRoomMemberAsync(room, other, ct);
