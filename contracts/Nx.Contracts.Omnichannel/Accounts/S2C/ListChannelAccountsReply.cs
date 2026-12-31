@@ -30,4 +30,8 @@ public sealed partial class ListChannelAccountsReply : PacketBase<ListChannelAcc
     /// <summary>Whether the caller holds channel account management.</summary>
     [SerializeOrder(2)]
     public bool CallerCanManage { get; set; }
+
+    /// <summary>What this server lets agents do with polls.</summary>
+    [SerializeOrder(3)]
+    public ChannelPollFeatures PollFeatures { get; set; }
 }

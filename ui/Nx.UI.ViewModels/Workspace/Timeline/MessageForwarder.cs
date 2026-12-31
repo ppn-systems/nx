@@ -136,7 +136,7 @@ internal sealed class MessageForwarder : IDisposable
     /// missing, and a file does not go along from a customer conversation.
     /// </summary>
     internal static bool IsOffered(ChatMessageItem message, bool sharingBlocked, bool isPlaceholder)
-        => !sharingBlocked && message.Poll is null && !isPlaceholder;
+        => !sharingBlocked && message.Poll is null && message.ChannelPoll is null && !isPlaceholder;
 
     private bool IsPlaceholder(ChatMessageItem message)
         => MessageBodyDisplay.IsPlaceholder(message.Body, _cache.FindRoom(message.RoomId)?.ExternalChannel);

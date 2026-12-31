@@ -11,21 +11,23 @@
     if (record.AccountMemberId == Guid.Empty)
     {
         <section class="card stack">
+            <div class="card__head">
+                <h2>@L["People_SignIn"]</h2>
+                @if (Screen.SignIn is null && Screen.CanGiveSignIn)
+                {
+                    <button id="staff-give-sign-in" type="button" class="btn btn--secondary btn--sm" @onclick="OpenAsync">@L["Person_GiveSignIn"]</button>
+                }
+            </div>
             <p id="staff-no-account">@L["Person_NotSigningIn"]</p>
             @if (Screen.SignIn is null && Screen.ActionErrorKey == "Person_Error_NeedsAdmin")
             {
                 <p id="staff-sign-in-closed" class="error" role="alert">@L[Screen.ActionErrorKey]</p>
             }
-            @if (Screen.SignIn is null && Screen.CanGiveSignIn)
-            {
-                <div class="cluster">
-                    <button id="staff-give-sign-in" type="button" class="btn btn--secondary" @onclick="OpenAsync">@L["Person_GiveSignIn"]</button>
-                </div>
-            }
         </section>
         @if (Screen.SignIn is { } form)
         {
             <form id="sign-in-form" class="card stack" @onsubmit="() => SubmitAsync(false)" @onsubmit:preventDefault autocomplete="off">
+                <h2>@L["Person_GiveSignIn"]</h2>
                 <div class="field">
                     <label class="field__label" for="si-name">@L["Person_AppName"]</label>
                     <input id="si-name" type="text" maxlength="128" value="@form.Name" @oninput="e => form.Name = Text(e)" />
@@ -78,22 +80,28 @@
                 <span>@L["Person_FirstPasswordCounts"]</span>
             </div>
         }
-        <section class="card stack">
-            <dl class="facts">
-                @if (record.AccountName != record.Personal.Name)
+        bool otherName = record.AccountName != record.Personal.Name;
+        bool visible = Session.Can(AdminPermissions.MemberRead);
+        @if (otherName || !visible)
+        {
+            <section class="card stack">
+                <h2>@L["Member_AccountTitle"]</h2>
+                <dl class="facts">
+                    @if (otherName)
+                    {
+                        <StaffFact Id="staff-account-name" Label="@L["Person_AppName"]" Value="@record.AccountName" />
+                    }
+                    @if (!visible && Screen.AccountEmail.Length > 0)
+                    {
+                        <StaffFact Label="@L["Person_SignInEmail"]" Value="@Screen.AccountEmail" />
+                    }
+                </dl>
+                @if (!visible)
                 {
-                    <StaffFact Id="staff-account-name" Label="@L["Person_AppName"]" Value="@record.AccountName" />
+                    <p class="field__help">@L["Staff_Account_NotVisible"]</p>
                 }
-                @if (!Session.Can(AdminPermissions.MemberRead) && Screen.AccountEmail.Length > 0)
-                {
-                    <StaffFact Label="@L["Person_SignInEmail"]" Value="@Screen.AccountEmail" />
-                }
-            </dl>
-            @if (!Session.Can(AdminPermissions.MemberRead))
-            {
-                <p class="field__help">@L["Staff_Account_NotVisible"]</p>
-            }
-        </section>
+            </section>
+        }
         @if (Session.Can(AdminPermissions.MemberRead))
         {
             <MemberAccountView @key="record.AccountMemberId" MemberId="record.AccountMemberId" Embedded="true"

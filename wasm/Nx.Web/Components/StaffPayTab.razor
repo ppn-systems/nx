@@ -45,8 +45,20 @@
     else
     {
         <section id="staff-insurance" class="card stack">
-            <h2>@L["Staff_Insurance"]</h2>
+            <div class="card__head">
+                <h2>@L["Staff_Insurance"]</h2>
+                @if (Screen.CanManage)
+                {
+                    <button id="staff-insurance-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditPayInsurance">@L["Common_Edit"]</button>
+                }
+            </div>
             <StaffProtectionNote State="record.Protection" />
+            @if (record.PayInsurance.SocialInsurance == StaffSocialInsurance.NotAnswered && record.PayInsurance.SocialInsuranceSince == 0 && !record.PayInsurance.HasTaxCode && record.PayInsurance.Bank.Length == 0 && !record.PayInsurance.HasAccountNumber)
+            {
+                <p class="section-none">@L["Staff_SectionEmpty"]</p>
+            }
+            else
+            {
             <dl class="facts">
                 <StaffFact Label="@L["Staff_SocialInsurance"]" Value="@(record.PayInsurance.SocialInsurance == StaffSocialInsurance.NotAnswered ? string.Empty : Social(record.PayInsurance.SocialInsurance))" />
                 <StaffFact Label="@L["Staff_SocialInsuranceSince"]" Value="@StaffDates.Show(record.PayInsurance.SocialInsuranceSince)" />
@@ -54,21 +66,28 @@
                 <StaffFact Label="@L["Staff_Bank"]" Value="@record.PayInsurance.Bank" />
                 <StaffSecretFact Screen="Screen" Field="StaffProtectedField.AccountNumber" Label="@L["Staff_AccountNumber"]" Entered="record.PayInsurance.HasAccountNumber" />
             </dl>
-            @if (Screen.CanReveal)
+            }
+            @if (Screen.CanReveal && (record.PayInsurance.HasTaxCode || record.PayInsurance.HasAccountNumber))
             {
                 <p class="field__help">@L["Staff_RevealNote"]</p>
-            }
-            @if (Screen.CanManage)
-            {
-                <div class="cluster">
-                    <button id="staff-insurance-edit" type="button" class="btn btn--secondary" @onclick="Screen.EditPayInsurance">@L["Common_Edit"]</button>
-                </div>
             }
         </section>
     }
 
     <section class="card stack">
-        <h2>@L["Staff_PayRows"]</h2>
+        <div class="card__head">
+            <h2>@L["Staff_PayRows"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-pay-add" type="button" class="btn btn--secondary btn--sm" disabled="@Full(record)" @onclick="() => Screen.EditPay()">@L["Staff_Pay_Add"]</button>
+            }
+        </div>
+        @if (record.Pay.Count == 0)
+        {
+            <p class="section-none">@L["Staff_PayRows_Empty"]</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table class="grid" id="staff-pay">
                 <thead>
@@ -116,8 +135,8 @@
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="record.Pay.Count == 0" EmptyText="@L["Staff_PayRows_Empty"]" />
         </div>
+        }
         @if (Screen.Revealed?.Field == StaffProtectedField.Salary)
         {
             <div class="cluster"><button type="button" class="btn btn--link btn--sm act-hide" @onclick="Screen.Hide">@L["Staff_Hide"]</button></div>
@@ -135,15 +154,9 @@
         {
             <p class="error" role="alert">@L[error]</p>
         }
-        @if (Screen.CanManage)
+        @if (Screen.CanManage && Full(record))
         {
-            @if (Full(record))
-            {
-                <p class="field__help">@L["Staff_Limit_Pay"]</p>
-            }
-            <div class="cluster">
-                <button id="staff-pay-add" type="button" class="btn btn--secondary" disabled="@Full(record)" @onclick="() => Screen.EditPay()">@L["Staff_Pay_Add"]</button>
-            </div>
+            <p class="field__help">@L["Staff_Limit_Pay"]</p>
         }
     </section>
     <StaffRowDialog Screen="Screen" />

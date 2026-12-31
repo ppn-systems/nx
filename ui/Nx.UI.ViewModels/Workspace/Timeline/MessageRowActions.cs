@@ -23,6 +23,9 @@ internal sealed class MessageRowActions(
 
     private readonly Dictionary<Guid, PollVoteState> _pollVotes = [];
 
+    // Kept across rooms: a read on its way stays on its way.
+    private readonly Dictionary<Guid, ChannelPollReadState> _channelPollReads = [];
+
     public bool CanCopyText => operations.CanCopyText;
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
@@ -49,6 +52,20 @@ internal sealed class MessageRowActions(
 
     public Task<bool> VotePollAsync(MessageEntryViewModel row, int optionMask)
         => operations.VotePollAsync(row.Model.Rights.RoomId, row.MessageId, optionMask);
+
+    public ChannelPollReadState ChannelPollRead(MessageEntryViewModel row)
+    {
+        if (!_channelPollReads.TryGetValue(row.MessageId, out ChannelPollReadState? state))
+        {
+            state = new ChannelPollReadState();
+            _channelPollReads.Add(row.MessageId, state);
+        }
+
+        return state;
+    }
+
+    public Task RefreshChannelPollAsync(MessageEntryViewModel row)
+        => operations.RefreshChannelPollAsync(row.Model.Rights.RoomId, row.MessageId, this.ChannelPollRead(row), row.Message.ChannelPoll?.Version ?? 0);
 
     public void AskClosePoll(MessageEntryViewModel row) => timeline.AskClosePoll(row.Model.Rights.RoomId, row.MessageId);
 
