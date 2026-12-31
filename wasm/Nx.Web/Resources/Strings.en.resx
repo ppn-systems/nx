@@ -2320,4 +2320,80 @@
   <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Audio</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Documents</value></data>
+  <data name="Nav_Files" xml:space="preserve"><value>File library</value></data>
+  <data name="Files_Recorded" xml:space="preserve"><value>Every look at the list, every opened file and every small picture is recorded in the activity log.</value></data>
+  <data name="Files_Totals" xml:space="preserve"><value>Stored in total</value></data>
+  <data name="Files_Total" xml:space="preserve"><value>{0} files · {1}</value></data>
+  <data name="Files_AsOf" xml:space="preserve"><value>Figures read at {0}</value></data>
+  <data name="Files_Figures_Failed" xml:space="preserve"><value>The figures could not be read.</value></data>
+  <data name="Files_Top" xml:space="preserve"><value>Largest senders and places</value></data>
+  <data name="Files_Top_Senders" xml:space="preserve"><value>Senders</value></data>
+  <data name="Files_Top_Places" xml:space="preserve"><value>Places</value></data>
+  <data name="Files_All" xml:space="preserve"><value>All</value></data>
+  <data name="Files_Filter_Kind" xml:space="preserve"><value>Kind of file</value></data>
+  <data name="Files_Filter_Where" xml:space="preserve"><value>Where</value></data>
+  <data name="Files_Filter_Sort" xml:space="preserve"><value>Order</value></data>
+  <data name="Files_Sort_Newest" xml:space="preserve"><value>Newest</value></data>
+  <data name="Files_Sort_Biggest" xml:space="preserve"><value>Biggest</value></data>
+  <data name="Files_Filter_From" xml:space="preserve"><value>From</value></data>
+  <data name="Files_Filter_To" xml:space="preserve"><value>To</value></data>
+  <data name="Files_Filter_Min" xml:space="preserve"><value>At least (MB)</value></data>
+  <data name="Files_Chip_Sender" xml:space="preserve"><value>Chosen sender</value></data>
+  <data name="Files_Chip_Room" xml:space="preserve"><value>Chosen channel</value></data>
+  <data name="Files_Clear" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Files_Kind_Picture" xml:space="preserve"><value>Picture</value></data>
+  <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
+  <data name="Files_Kind_Audio" xml:space="preserve"><value>Sound</value></data>
+  <data name="Files_Kind_Document" xml:space="preserve"><value>Document</value></data>
+  <data name="Files_Where_Direct" xml:space="preserve"><value>1-1 message</value></data>
+  <data name="Files_Where_Directs" xml:space="preserve"><value>1-1 messages</value></data>
+  <data name="Files_Where_Channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="Files_Where_Channels" xml:space="preserve"><value>Public and private channels</value></data>
+  <data name="Files_Where_Private" xml:space="preserve"><value>Private channel</value></data>
+  <data name="Files_Where_Customers" xml:space="preserve"><value>Customers</value></data>
+  <data name="Files_Where_Profile" xml:space="preserve"><value>Profile pictures and logo</value></data>
+  <data name="Files_Where_Staff" xml:space="preserve"><value>Staff records</value></data>
+  <data name="Files_Where_Export" xml:space="preserve"><value>Exports of data</value></data>
+  <data name="Files_Where_Unused" xml:space="preserve"><value>Not in use</value></data>
+  <data name="Files_Where_Closed" xml:space="preserve"><value>Private place</value></data>
+  <data name="Files_Sender_Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="Files_Sender_GroupMember" xml:space="preserve"><value>Group member</value></data>
+  <data name="Files_Sender_InGroup" xml:space="preserve"><value>Customers of a group</value></data>
+  <data name="Files_Sender_Unknown" xml:space="preserve"><value>Unknown sender</value></data>
+  <data name="Files_Archived" xml:space="preserve"><value>archived</value></data>
+  <data name="Files_Deleted" xml:space="preserve"><value>deleted</value></data>
+  <data name="Files_AlsoElsewhere" xml:space="preserve"><value>Also used elsewhere</value></data>
+  <data name="Files_PressToSee" xml:space="preserve"><value>Press to see</value></data>
+  <data name="Files_Empty" xml:space="preserve"><value>No file yet.</value></data>
+  <data name="Files_EmptyFiltered" xml:space="preserve"><value>No file matches the filters.</value></data>
+  <data name="Files_More" xml:space="preserve"><value>Load more</value></data>
+  <data name="Files_Budget" xml:space="preserve"><value>200 MB of small pictures were loaded. Press to go on.</value></data>
+  <data name="Files_Continue" xml:space="preserve"><value>Load more pictures</value></data>
+  <data name="Files_Limit" xml:space="preserve"><value>The limit of files for one hour is reached. Try again later.</value></data>
+  <data name="Files_NotSetUp" xml:space="preserve"><value>This portal has no storage address configured, so no file can be opened.</value></data>
+  <data name="Files_AddressUnknown" xml:space="preserve"><value>The configuration was not read, so no file can be opened yet. Reload the page.</value></data>
+  <data name="Files_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Files_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Files_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="Files_Fact_Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Files_Fact_Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Files_Fact_Pixels" xml:space="preserve"><value>Picture size</value></data>
+  <data name="Files_Fact_Sender" xml:space="preserve"><value>Sender</value></data>
+  <data name="Files_Fact_Where" xml:space="preserve"><value>Where</value></data>
+  <data name="Files_Fact_When" xml:space="preserve"><value>Time</value></data>
+  <data name="Files_Fact_Type" xml:space="preserve"><value>Format</value></data>
+  <data name="Files_HasText" xml:space="preserve"><value>The message also has text. The library never shows it.</value></data>
+  <data name="Files_Why_Closed" xml:space="preserve"><value>Files of private channels and of 1-1 messages are not opened here, by anybody.</value></data>
+  <data name="Files_Why_Staff" xml:space="preserve"><value>This file is opened in the staff record.</value></data>
+  <data name="Files_Why_Export" xml:space="preserve"><value>An export of data is downloaded where it was requested, not here.</value></data>
+  <data name="Files_Why_NoPreview" xml:space="preserve"><value>This kind of file has no preview here, only the download.</value></data>
+  <data name="Files_Why_TooLarge" xml:space="preserve"><value>The picture is too large to show here; download it.</value></data>
+  <data name="Files_Why_NoAddress" xml:space="preserve"><value>This picture cannot be shown here.</value></data>
+  <data name="Files_Error_Dates" xml:space="preserve"><value>The first day is after the last.</value></data>
+  <data name="Files_Error_Unreadable" xml:space="preserve"><value>This picture cannot be read. Download it to see it.</value></data>
+  <data name="Files_Error_OtherServer" xml:space="preserve"><value>The file is at another server than the configured address.</value></data>
+  <data name="Files_Error_Read" xml:space="preserve"><value>The file could not be loaded from the storage.</value></data>
+  <data name="Files_Error_Busy" xml:space="preserve"><value>The storage is busy. Try again in a moment.</value></data>
+  <data name="Files_Error_Gone" xml:space="preserve"><value>This file is no longer there.</value></data>
+  <data name="Files_Error_NoDownload" xml:space="preserve"><value>This channel does not allow downloading.</value></data>
 </root>

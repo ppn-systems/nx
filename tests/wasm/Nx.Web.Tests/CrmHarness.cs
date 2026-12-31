@@ -154,6 +154,8 @@ public abstract class CrmHarness : IAsyncLifetime
 
     internal PageFolds Folds { get; } = new();
 
+    internal FakeLibraryScript LibraryScript { get; } = new();
+
     private ISocketSession NewSession(string[] permissions)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -180,6 +182,7 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton(this.Transfer);
         _ = services.AddSingleton(this.Storage);
         _ = services.AddPortraits(this.Portraits);
+        _ = services.AddLibrary(this.LibraryScript);
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);

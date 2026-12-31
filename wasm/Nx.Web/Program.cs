@@ -99,6 +99,20 @@ internal static class Program
             session.Changed += portraits.Follow;
             return portraits;
         });
+        _ = builder.Services.AddSingleton<ILibraryScript>(static sp => new BrowserLibrary(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<StorageOptions>()));
+        _ = builder.Services.AddSingleton(static sp =>
+        {
+            AdminSession session = sp.GetRequiredService<AdminSession>();
+            ServerSelection selection = sp.GetRequiredService<ServerSelection>();
+            LibraryTileLoader tiles = new(
+                sp.GetRequiredService<ILibraryScript>(),
+                () => session.Library,
+                sp.GetRequiredService<StorageOptions>(),
+                sp.GetRequiredService<TimeProvider>(),
+                () => new PortraitContext(session.State == AdminState.SignedIn, session.IsOffline, session.MemberId, selection.HostKey));
+            session.Changed += tiles.Follow;
+            return tiles;
+        });
         _ = builder.Services.AddSingleton(static sp => new UpdateBridge(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<AdminSession>()));
         _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
         _ = builder.Services.AddScoped(static sp => new FileSaver(sp.GetRequiredService<IJSRuntime>()));

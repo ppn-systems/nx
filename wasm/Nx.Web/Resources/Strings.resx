@@ -2320,4 +2320,80 @@
   <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Âm thanh</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Tài liệu</value></data>
+  <data name="Nav_Files" xml:space="preserve"><value>Thư viện tệp</value></data>
+  <data name="Files_Recorded" xml:space="preserve"><value>Mỗi lần xem danh sách, mở tệp và tải ảnh nhỏ đều được ghi vào nhật ký.</value></data>
+  <data name="Files_Totals" xml:space="preserve"><value>Tổng số đang lưu</value></data>
+  <data name="Files_Total" xml:space="preserve"><value>{0} tệp · {1}</value></data>
+  <data name="Files_AsOf" xml:space="preserve"><value>Số liệu lúc {0}</value></data>
+  <data name="Files_Figures_Failed" xml:space="preserve"><value>Chưa đọc được số liệu.</value></data>
+  <data name="Files_Top" xml:space="preserve"><value>Người gửi và nơi chiếm nhiều nhất</value></data>
+  <data name="Files_Top_Senders" xml:space="preserve"><value>Người gửi</value></data>
+  <data name="Files_Top_Places" xml:space="preserve"><value>Nơi lưu</value></data>
+  <data name="Files_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Files_Filter_Kind" xml:space="preserve"><value>Loại tệp</value></data>
+  <data name="Files_Filter_Where" xml:space="preserve"><value>Nơi lưu</value></data>
+  <data name="Files_Filter_Sort" xml:space="preserve"><value>Sắp xếp</value></data>
+  <data name="Files_Sort_Newest" xml:space="preserve"><value>Mới nhất</value></data>
+  <data name="Files_Sort_Biggest" xml:space="preserve"><value>Lớn nhất</value></data>
+  <data name="Files_Filter_From" xml:space="preserve"><value>Từ ngày</value></data>
+  <data name="Files_Filter_To" xml:space="preserve"><value>Đến ngày</value></data>
+  <data name="Files_Filter_Min" xml:space="preserve"><value>Từ (MB)</value></data>
+  <data name="Files_Chip_Sender" xml:space="preserve"><value>Người gửi đã chọn</value></data>
+  <data name="Files_Chip_Room" xml:space="preserve"><value>Kênh đã chọn</value></data>
+  <data name="Files_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
+  <data name="Files_Kind_Picture" xml:space="preserve"><value>Ảnh</value></data>
+  <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
+  <data name="Files_Kind_Audio" xml:space="preserve"><value>Âm thanh</value></data>
+  <data name="Files_Kind_Document" xml:space="preserve"><value>Tài liệu</value></data>
+  <data name="Files_Where_Direct" xml:space="preserve"><value>Tin nhắn 1-1</value></data>
+  <data name="Files_Where_Directs" xml:space="preserve"><value>Tin nhắn 1-1</value></data>
+  <data name="Files_Where_Channel" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Files_Where_Channels" xml:space="preserve"><value>Kênh công khai và riêng tư</value></data>
+  <data name="Files_Where_Private" xml:space="preserve"><value>Kênh riêng</value></data>
+  <data name="Files_Where_Customers" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Files_Where_Profile" xml:space="preserve"><value>Ảnh đại diện và logo</value></data>
+  <data name="Files_Where_Staff" xml:space="preserve"><value>Hồ sơ nhân viên</value></data>
+  <data name="Files_Where_Export" xml:space="preserve"><value>Bản xuất dữ liệu</value></data>
+  <data name="Files_Where_Unused" xml:space="preserve"><value>Không dùng ở đâu</value></data>
+  <data name="Files_Where_Closed" xml:space="preserve"><value>Nơi riêng tư</value></data>
+  <data name="Files_Sender_Customer" xml:space="preserve"><value>Khách</value></data>
+  <data name="Files_Sender_GroupMember" xml:space="preserve"><value>Thành viên nhóm</value></data>
+  <data name="Files_Sender_InGroup" xml:space="preserve"><value>Khách trong nhóm</value></data>
+  <data name="Files_Sender_Unknown" xml:space="preserve"><value>Không rõ người gửi</value></data>
+  <data name="Files_Archived" xml:space="preserve"><value>đã lưu trữ</value></data>
+  <data name="Files_Deleted" xml:space="preserve"><value>đã xóa</value></data>
+  <data name="Files_AlsoElsewhere" xml:space="preserve"><value>Dùng ở nơi khác nữa</value></data>
+  <data name="Files_PressToSee" xml:space="preserve"><value>Nhấn để xem</value></data>
+  <data name="Files_Empty" xml:space="preserve"><value>Chưa có tệp nào.</value></data>
+  <data name="Files_EmptyFiltered" xml:space="preserve"><value>Không có tệp nào khớp bộ lọc.</value></data>
+  <data name="Files_More" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Files_Budget" xml:space="preserve"><value>Đã tải 200 MB ảnh nhỏ. Bấm để tải tiếp.</value></data>
+  <data name="Files_Continue" xml:space="preserve"><value>Tải tiếp ảnh</value></data>
+  <data name="Files_Limit" xml:space="preserve"><value>Đã đến giới hạn số tệp mở trong một giờ. Thử lại sau.</value></data>
+  <data name="Files_NotSetUp" xml:space="preserve"><value>Trang quản trị này chưa được cấu hình địa chỉ kho tệp, nên không mở được tệp nào.</value></data>
+  <data name="Files_AddressUnknown" xml:space="preserve"><value>Chưa đọc được cấu hình nên chưa mở được tệp. Tải lại trang.</value></data>
+  <data name="Files_Previous" xml:space="preserve"><value>Trước</value></data>
+  <data name="Files_Next" xml:space="preserve"><value>Sau</value></data>
+  <data name="Files_Download" xml:space="preserve"><value>Tải xuống</value></data>
+  <data name="Files_Fact_Kind" xml:space="preserve"><value>Loại</value></data>
+  <data name="Files_Fact_Size" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Files_Fact_Pixels" xml:space="preserve"><value>Kích thước ảnh</value></data>
+  <data name="Files_Fact_Sender" xml:space="preserve"><value>Người gửi</value></data>
+  <data name="Files_Fact_Where" xml:space="preserve"><value>Nơi lưu</value></data>
+  <data name="Files_Fact_When" xml:space="preserve"><value>Thời gian</value></data>
+  <data name="Files_Fact_Type" xml:space="preserve"><value>Định dạng</value></data>
+  <data name="Files_HasText" xml:space="preserve"><value>Tin nhắn có kèm chữ. Thư viện không hiện chữ.</value></data>
+  <data name="Files_Why_Closed" xml:space="preserve"><value>Tệp của kênh riêng và tin nhắn 1-1 không được mở ở đây, với bất kỳ ai.</value></data>
+  <data name="Files_Why_Staff" xml:space="preserve"><value>Tệp này được mở trong hồ sơ nhân viên.</value></data>
+  <data name="Files_Why_Export" xml:space="preserve"><value>Bản xuất dữ liệu được tải ở nơi đã yêu cầu xuất, không phải ở đây.</value></data>
+  <data name="Files_Why_NoPreview" xml:space="preserve"><value>Loại tệp này không xem trước được ở đây, chỉ tải xuống.</value></data>
+  <data name="Files_Why_TooLarge" xml:space="preserve"><value>Ảnh quá lớn để xem ở đây, chỉ tải xuống.</value></data>
+  <data name="Files_Why_NoAddress" xml:space="preserve"><value>Chưa xem được ảnh này ở đây.</value></data>
+  <data name="Files_Error_Dates" xml:space="preserve"><value>Ngày bắt đầu sau ngày kết thúc.</value></data>
+  <data name="Files_Error_Unreadable" xml:space="preserve"><value>Không đọc được ảnh này. Tải xuống để xem.</value></data>
+  <data name="Files_Error_OtherServer" xml:space="preserve"><value>Tệp nằm ở máy chủ khác với địa chỉ đã cấu hình.</value></data>
+  <data name="Files_Error_Read" xml:space="preserve"><value>Không tải được từ kho tệp.</value></data>
+  <data name="Files_Error_Busy" xml:space="preserve"><value>Kho tệp đang bận. Thử lại sau giây lát.</value></data>
+  <data name="Files_Error_Gone" xml:space="preserve"><value>Tệp này không còn nữa.</value></data>
+  <data name="Files_Error_NoDownload" xml:space="preserve"><value>Kênh này không cho tải tệp xuống.</value></data>
 </root>

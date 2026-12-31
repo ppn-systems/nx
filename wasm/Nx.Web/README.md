@@ -84,10 +84,16 @@ The repository policy keeps `ws://localhost:*` for development only; `deploy-adm
 
 **The one storage address.** `wwwroot/js/transfer.js` is the one exception to "no `HttpClient`" and to "do not relax the CSP": it sends
 and reads the organization's logo and the files of staff records directly to and from the origin in `Storage:Origin`, reads from it, but
-never uploads, the pictures members set of themselves, and moves no other file. When the GitHub Variable
+never uploads, the pictures members set of themselves and the files of the file library, and moves no other file. When the GitHub Variable
 `ADMIN_STORAGE_ORIGIN` is set, `deploy-admin.yml` writes it there and production sends exactly `connect-src 'self' wss: <origin>`;
 otherwise `connect-src 'self' wss:` and the portal sends nothing. A link is a credential that lasts 5 minutes: our code writes it
 nowhere, but the browser may print its own line about a failed request.
+
+**The file library** (`Pages/Files.razor`, only with `compliance.file.read`). `library.js` watches the cards on screen;
+`LibraryTileLoader` asks links for those that are pictures of at most 3 MB and may be opened, 12 to a packet, three transfers at once,
+200 MB for a sign-in. Every other file takes a press. Every link is audited, so it is used once and kept nowhere. `decode.js`, shared with
+`portraits.js`, reads one picture at a time into pixels; the small copies (240 px, at most 200) live in memory only. Each user of
+`transfer.js` has a group of its own, so stopping one leaves the others running.
 
 **Files of a staff record** (`Components/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
 list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word
@@ -181,7 +187,7 @@ sign-in pages). The number of channel accounts that need a new sign-in sits on t
 Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`, and the pages of an area stand in the order of its array there:
 overview (the landing page of a member who may open an administration page), customers (customers, tasks, figures, sales
 steps at `deal-stages`), people (employees, reminders of what is due for them at `staff-reminders`, roles, staff groups), channels (channel accounts, availability, customer tags,
-quick replies, proxies), company (settings, announcements, chat rooms, storage), log (activity log, personal data). An area
+quick replies, proxies), company (settings, announcements, chat rooms, storage, file library), log (activity log, personal data). An area
 is shown only when the member may open one of its pages and links to the first such page. Every area name fits one line of
 the bottom bar at 360 px.
 

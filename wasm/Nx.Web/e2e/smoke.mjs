@@ -4857,6 +4857,174 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     store.pageOrigin = origin;
 }
 
+// ----------------------------------------------- The file library (801). Invented rooms, names and pictures only.
+
+const LIBRARY_ROOMS = { open: '01930000-0000-7000-8000-000000008011', closed: '01930000-0000-7000-8000-000000008012', direct: '01930000-0000-7000-8000-000000008013' };
+
+// A drawn landscape of about the size a phone would send after shrinking: nobody is in it.
+async function drawnScene(page, number) {
+    const data = await page.evaluate(number => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280;
+        canvas.height = 960;
+        const pen = canvas.getContext('2d');
+        const hue = (number * 47) % 360;
+        const sky = pen.createLinearGradient(0, 0, 0, 960);
+        sky.addColorStop(0, `hsl(${hue}, 60%, 55%)`);
+        sky.addColorStop(1, `hsl(${(hue + 60) % 360}, 70%, 85%)`);
+        pen.fillStyle = sky;
+        pen.fillRect(0, 0, 1280, 960);
+        pen.fillStyle = 'hsl(45, 90%, 70%)';
+        pen.beginPath();
+        pen.arc(200 + (number * 131) % 880, 220, 90, 0, Math.PI * 2);
+        pen.fill();
+        let seed = number * 7919 + 1;
+        const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+        for (let hill = 0; hill < 3; hill += 1) {
+            pen.fillStyle = `hsl(${(hue + 120) % 360}, 35%, ${45 - hill * 10}%)`;
+            pen.beginPath();
+            pen.moveTo(0, 960);
+            for (let x = 0; x <= 1280; x += 80) { pen.lineTo(x, 540 + hill * 110 + random() * 120); }
+            pen.lineTo(1280, 960);
+            pen.fill();
+        }
+        for (let dot = 0; dot < 6000; dot += 1) {
+            pen.fillStyle = `hsla(${(hue + 100 + random() * 60) % 360}, 30%, ${20 + random() * 50}%, 0.6)`;
+            pen.fillRect(random() * 1280, 600 + random() * 360, 4, 4);
+        }
+        return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }, number);
+    return Buffer.from(data, 'base64');
+}
+
+function seedLibraryFile(pg, store, number, room, body, type, name, minutesAgo) {
+    const key = `smoke-801/${number}`;
+    psql(pg, 'nx_admin_smoke', `
+        WITH who AS (SELECT organization_id, id FROM member WHERE display_name = '${number % 2 === 0 ? PICTURE_OWNERS.png : PICTURE_OWNERS.turned}'),
+             stored AS (
+                 INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name,
+                                             content_type, size_bytes, status, created_at)
+                 SELECT organization_id, gen_random_uuid(), id, '${room}', 4, '${key}', '${name}', '${type}', ${body.length}, 2,
+                        now() - interval '${minutesAgo} minutes' FROM who
+                 RETURNING organization_id, id, uploader_id, created_at)
+        INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, attachment_count, attachment_object_id,
+                             attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height, created_at)
+        SELECT organization_id, gen_random_uuid(), '${room}', ${number}, ${number}, uploader_id, 0, 1, id, '${name}', '${type}',
+               ${body.length}, ${type === 'image/jpeg' ? 1280 : 0}, ${type === 'image/jpeg' ? 960 : 0}, created_at FROM stored`);
+    store.objects.set(`/object/${key}`, { body, type });
+}
+
+function clearLibrary(pg) {
+    const rooms = Object.values(LIBRARY_ROOMS).map(id => `'${id}'`).join(',');
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM message WHERE room_id IN (${rooms});
+        DELETE FROM storage_object WHERE object_key LIKE 'smoke-801/%';
+        DELETE FROM room WHERE id IN (${rooms})`);
+}
+
+async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
+    const origin = store.pageOrigin;
+    const linesBefore = consoleLines.length;
+    store.pageOrigin = base;
+    const context = await browser.newContext({
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, deviceScaleFactor: process.env.NX_SMOKE_SHOTS ? 2 : 1,
+        serviceWorkers: process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    });
+    const page = await context.newPage();
+    watch(page);
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+
+    psql(pg, 'nx_admin_smoke', `
+        WITH owner AS (SELECT organization_id, id FROM member WHERE email_normalized = '${OWNER_EMAIL}'),
+             other AS (SELECT id FROM member WHERE display_name = '${PICTURE_OWNERS.png}')
+        INSERT INTO room (organization_id, id, kind, name, dm_low, dm_high, created_by)
+        SELECT organization_id, r.id::uuid, r.kind, r.name,
+               CASE WHEN r.kind = 1 THEN LEAST(owner.id, other.id) END, CASE WHEN r.kind = 1 THEN GREATEST(owner.id, other.id) END, owner.id
+        FROM owner, other,
+             (VALUES ('${LIBRARY_ROOMS.open}', 2, 'Ảnh hoạt động thử'), ('${LIBRARY_ROOMS.closed}', 3, 'Nhóm kín thử'),
+                     ('${LIBRARY_ROOMS.direct}', 1, NULL)) AS r(id, kind, name)`);
+    let bytes = 0;
+    for (let number = 1; number <= 24; number += 1) {
+        const body = await drawnScene(page, number);
+        bytes += body.length;
+        seedLibraryFile(pg, store, number, LIBRARY_ROOMS.open, body, 'image/jpeg', `canh-thu-${number}.jpg`, 10 + number);
+    }
+    const paper = Buffer.from('%PDF-1.4\n% a stand-in document\n%%EOF\n');
+    seedLibraryFile(pg, store, 25, LIBRARY_ROOMS.open, paper, 'application/pdf', 'ke-hoach-thu.pdf', 3);
+    seedLibraryFile(pg, store, 26, LIBRARY_ROOMS.closed, paper, 'application/pdf', 'bi-mat-kin.pdf', 1);
+    seedLibraryFile(pg, store, 27, LIBRARY_ROOMS.direct, paper, 'application/pdf', 'bi-mat-rieng.pdf', 2);
+    log(`file library: 24 pictures of ${bytes} bytes in all`);
+
+    const asked = () => store.browser.filter(line => line.startsWith('GET /object/smoke-801/')).length;
+    const drawnCards = () => page.locator('#files-grid canvas').evaluateAll(all => all.filter(c => !c.hidden && c.width > 0).length);
+    const shots = async (label, fullPage) => {
+        const dir = process.env.NX_SMOKE_SHOTS;
+        if (!dir) { return; }
+        mkdirSync(dir, { recursive: true });
+        for (const colorScheme of ['light', 'dark']) {
+            for (const [width, height] of [[1920, 1080], [1366, 768], [390, 844]]) {
+                await page.emulateMedia({ colorScheme });
+                await page.setViewportSize({ width, height });
+                await sleep(2500);
+                await page.screenshot({ path: join(dir, `files-${label}-${colorScheme}-${width}.png`), fullPage });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                check(`files ${label} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+            }
+        }
+        await page.emulateMedia({ colorScheme: null });
+        await page.setViewportSize({ width: 1366, height: 768 });
+    };
+
+    await page.click('nav a[href="settings"]');
+    await page.click('.strip a[href="files"]');
+    await page.waitForSelector('#files-grid [data-card]', { timeout: 30000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('#files-grid canvas')].filter(c => !c.hidden && c.width > 0).length >= 3,
+        null, { timeout: 30000 });
+    check('the pictures on screen are drawn, and at most 240 px', await page.locator('#files-grid canvas').evaluateAll(
+        all => all.filter(c => !c.hidden).every(c => c.width <= 240 && c.height <= 240)), String(await drawnCards()));
+    const closed = page.locator('#files-grid .file-card:has(.file-mark--lock)');
+    check('the files of the private channel and of the 1-1 message are closed cards', (await closed.count()) === 2, String(await closed.count()));
+    check('and name neither the file nor the private room', !(await page.content()).includes('bi-mat')
+        && !(await closed.allInnerTexts()).join().includes('Nhóm kín thử'));
+    const beforeClosed = asked();
+    await closed.first().click();
+    await page.waitForSelector('#files-why', { timeout: 15000 });
+    check('a closed file offers no download and asks the store for nothing',
+        (await page.locator('#files-download, #files-picture').count()) === 0 && asked() === beforeClosed);
+    await shots('closed', false);
+    await page.click('#files-close');
+    await shots('page', false);
+
+    await page.selectOption('#files-kind', 'Picture').catch(async () => {
+        await page.click('#files-filter-toggle');
+        await page.selectOption('#files-kind', 'Picture');
+    });
+    await page.waitForURL(/files\?kind=picture$/, { timeout: 15000 });
+    await page.waitForSelector('#files-grid .file-mark--lock', { state: 'detached', timeout: 15000 });
+    // The run's other steps keep pictures of their own: this is the newest of the ones seeded here.
+    const card = page.locator('#files-grid [data-card]:has-text("Ảnh hoạt động thử")').first();
+    await card.click();
+    await page.waitForFunction(() => { const c = document.getElementById('files-picture'); return c && !c.hidden && c.width > 0; },
+        null, { timeout: 30000 });
+    check('the picture of the dialog is drawn', true);
+    await shots('dialog', false);
+    const download = page.waitForEvent('download', { timeout: 30000 });
+    await page.click('#files-download');
+    const saved = await download;
+    check('the download is saved under its name', saved.suggestedFilename() === 'canh-thu-1.jpg', saved.suggestedFilename());
+    await page.click('#files-close');
+    await page.waitForSelector('#files-picture', { state: 'detached' });
+    const kept = await page.evaluate(() => [location.href, document.title, JSON.stringify({ ...localStorage }),
+        JSON.stringify({ ...sessionStorage })].join('\n'));
+    check('the address, title and browser storage name no file, person or place',
+        !['canh-thu', PICTURE_OWNERS.png, PICTURE_OWNERS.turned, 'hoạt động thử', 'signature='].some(t => kept.includes(t)), kept);
+    check('the browser console shows no link', !consoleLines.slice(linesBefore).some(line => line.includes('smoke-801')));
+    await context.close();
+    clearLibrary(pg);
+    store.pageOrigin = origin;
+}
+
 async function main() {
     const pg = await startPostgres();
     const store = await startStorage();
@@ -5977,6 +6145,7 @@ async function main() {
         const remindersBase = process.env.NX_SMOKE_REMINDER_SHOTS && !process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : detailsSite.base;
         await staffRemindersFlow(browser, remindersBase, watch, pg);
         await memberPictures(browser, detailsSite.base, store, watch, pg, consoleLines);
+        await fileLibraryFlow(browser, detailsSite.base, store, watch, pg, consoleLines);
         await foldFlow(browser, site.base, watch);
         await layoutFlow(browser, site.base, watch, pg);
 

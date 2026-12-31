@@ -1,0 +1,110 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+@using Nx.Contracts.Storage
+@using Nx.Socket.Storage
+@using Nx.Web.ViewModels.Text
+
+@* The open file. A picture is drawn by js/library.js into a canvas of its own file only, so that the one before never
+   stands under these facts. Nothing else has a preview here. *@
+
+@if (Screen.Selected is { } file)
+{
+    LibraryAccess access = LibraryRules.Access(file);
+    string? name = access == LibraryAccess.Open && file.FileName.Length > 0 ? file.FileName : null;
+    <div class="backdrop">
+        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="files-detail-title" @onkeydown="KeyAsync">
+            <div class="dialog__header"><h2 id="files-detail-title" class="files-detail__name">@(name ?? LibraryText.Kind(L, file.Kind))</h2></div>
+            <div class="dialog__body stack stack--sm">
+                @if (access == LibraryAccess.Open && LibraryRules.HasShownPicture(file) && Screen.IsSetUp)
+                {
+                    @if (Screen.IsPictureLoading)
+                    {
+                        <p id="files-picture-loading" role="status">@L["State_Loading"]</p>
+                    }
+                    @if (Screen.PictureErrorKey is { } pictureError)
+                    {
+                        <div id="files-picture-error" class="notice notice--warning" role="alert">
+                            <span>@L[pictureError]</span>
+                            <button type="button" class="btn btn--secondary btn--sm act-picture-retry" @onclick="() => Screen.RetryPictureAsync()">@L["State_Retry"]</button>
+                        </div>
+                    }
+                    <div class="files-detail__view">
+                        <canvas @key="file.ObjectId" id="@FileLibraryScreen.PictureId" data-object="@file.ObjectId.ToString("D")" role="img" aria-label="@L["Files_Kind_Picture"]" hidden></canvas>
+                    </div>
+                }
+                else
+                {
+                    <div class="files-detail__mark"><span class="@("file-mark file-mark--" + LibraryText.Mark(file))" aria-hidden="true"></span></div>
+                    <p id="files-why">@L[Why(file, access)]</p>
+                }
+                <dl class="facts">
+                    <div><dt>@L["Files_Fact_Kind"]</dt><dd>@LibraryText.Kind(L, file.Kind)</dd></div>
+                    <div><dt>@L["Files_Fact_Size"]</dt><dd>@ByteText.Format(file.SizeBytes)</dd></div>
+                    @if (file.Width > 0 && file.Height > 0)
+                    {
+                        <div><dt>@L["Files_Fact_Pixels"]</dt><dd>@file.Width.ToString(CultureInfo.InvariantCulture) × @file.Height.ToString(CultureInfo.InvariantCulture)</dd></div>
+                    }
+                    @if (LibraryText.Who(L, file) is { } who)
+                    {
+                        <div><dt>@L["Files_Fact_Sender"]</dt><dd id="files-sender">@(file.SenderIsGroupMember && Screen.SenderName.Length > 0 ? Screen.SenderName : who)</dd></div>
+                    }
+                    <div><dt>@L["Files_Fact_Where"]</dt><dd>@LibraryText.Where(L, file)@(file.PlaceIsDeleted ? " (" + L["Files_Deleted"] + ")" : file.PlaceIsArchived ? " (" + L["Files_Archived"] + ")" : string.Empty)</dd></div>
+                    <div><dt>@L["Files_Fact_When"]</dt><dd>@TimeText.Format(file.CreatedAtUnixMs, TimeZoneInfo.Local)</dd></div>
+                    @if (access == LibraryAccess.Open && file.ContentType.Length > 0)
+                    {
+                        <div><dt>@L["Files_Fact_Type"]</dt><dd>@file.ContentType</dd></div>
+                    }
+                </dl>
+                @if (file.HasText)
+                {
+                    <p class="field__help">@L["Files_HasText"]</p>
+                }
+                @if (file.IsAlsoElsewhere)
+                {
+                    <p class="field__help">@L["Files_AlsoElsewhere"]</p>
+                }
+                @if (access == LibraryAccess.Open && !Screen.IsSetUp)
+                {
+                    <p class="field__help">@L[Screen.IsAddressUnknown ? "Files_AddressUnknown" : "Files_NotSetUp"]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button id="files-previous" type="button" class="btn btn--secondary" disabled="@(!Screen.HasPrevious)" @onclick="() => Screen.StepAsync(-1)">@L["Files_Previous"]</button>
+                <button id="files-next" type="button" class="btn btn--secondary" disabled="@(!Screen.HasNext)" @onclick="() => Screen.StepAsync(1)">@L["Files_Next"]</button>
+                @if (access == LibraryAccess.Open && Screen.IsSetUp)
+                {
+                    <button id="files-download" type="button" class="@("btn btn--secondary" + (Screen.IsDownloading ? " is-loading" : string.Empty))" disabled="@Screen.IsDownloading" aria-busy="@(Screen.IsDownloading ? "true" : "false")" @onclick="() => Screen.DownloadAsync(LibraryText.Kind(L, file.Kind))">@L["Files_Download"]</button>
+                }
+                <button id="files-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Screen.CloseDetail">@L["Common_Close"]</button>
+                @if (Screen.DownloadErrorKey is { } downloadError)
+                {
+                    <p id="files-download-error" class="error" role="alert">@L[downloadError]</p>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public FileLibraryScreen Screen { get; set; } = default!;
+
+    // One sentence on why there is no picture here.
+    private static string Why(LibraryFileSnapshot file, LibraryAccess access)
+        => access switch
+        {
+            LibraryAccess.Closed => "Files_Why_Closed",
+            LibraryAccess.Elsewhere => file.Place == LibraryPlace.StaffRecord ? "Files_Why_Staff" : "Files_Why_Export",
+            _ => file.Kind != LibraryFileKind.Picture ? "Files_Why_NoPreview"
+                : file.SizeBytes > LibraryRules.ShownPictureBytes ? "Files_Why_TooLarge"
+                : "Files_Why_NoAddress",
+        };
+
+    private Task KeyAsync(KeyboardEventArgs e)
+        => e.Key switch
+        {
+            "ArrowLeft" => Screen.StepAsync(-1),
+            "ArrowRight" => Screen.StepAsync(1),
+            _ => Task.CompletedTask,
+        };
+}

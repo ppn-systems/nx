@@ -1,0 +1,41 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Storage
+@using Nx.Web.ViewModels.Text
+
+@* One file. A picture that loads by itself is drawn over the mark by js/library.js. *@
+
+<button type="button" id="@("file-" + File.ObjectId.ToString("D"))" class="file-card" data-card="@File.ObjectId" @onclick="() => OnOpen.InvokeAsync(File)">
+    <span class="file-card__view" data-library-tile="@(Small ? "" : null)" data-object="@(Small ? File.ObjectId.ToString("D") : null)">
+        <span class="@("file-mark file-mark--" + LibraryText.Mark(File))" aria-hidden="true"></span>
+        @if (Small)
+        {
+            <canvas hidden></canvas>
+        }
+        else if (Press)
+        {
+            <span class="file-card__press">@L["Files_PressToSee"]</span>
+        }
+    </span>
+    <span class="file-card__size">@ByteText.Format(File.SizeBytes)</span>
+    <span class="file-card__kind">@LibraryText.Kind(L, File.Kind)</span>
+    @if (LibraryText.Who(L, File) is { } who)
+    {
+        <span class="file-card__who">@who</span>
+    }
+    <span class="file-card__where">@LibraryText.Where(L, File)</span>
+    <span class="file-card__when">@TimeText.Format(File.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
+    @if (File.IsAlsoElsewhere)
+    {
+        <span class="badge badge--neutral">@L["Files_AlsoElsewhere"]</span>
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public LibraryFileSnapshot File { get; set; } = default!;
+
+    [Parameter] public EventCallback<LibraryFileSnapshot> OnOpen { get; set; }
+
+    private bool Small => LibraryRules.HasSmallPicture(File);
+
+    private bool Press => LibraryRules.HasShownPicture(File) && !Small;
+}

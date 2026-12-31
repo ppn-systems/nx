@@ -105,15 +105,12 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
             reply.Status,
             [.. reply.Items.Select(static f => new LibraryFileSnapshot(
                 f.ObjectId,
-                f.MessageId,
                 f.Place,
                 f.Kind,
-                f.PlaceId,
                 f.PlaceName,
                 f.PlaceIsPrivate,
                 f.PlaceIsArchived,
                 f.PlaceIsDeleted,
-                f.SenderMemberId,
                 f.SenderName,
                 f.SenderIsErased,
                 f.SenderIsCustomer,
@@ -133,7 +130,6 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
         => new(
             reply.Status,
             [.. reply.Totals.Select(static t => new LibraryTotalSnapshot(
-                t.Place,
                 t.Kind,
                 t.Count,
                 t.SizeBytes))],

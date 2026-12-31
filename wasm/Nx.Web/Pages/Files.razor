@@ -1,0 +1,210 @@
+@page "/files"
+@inherits ReconnectingPage
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject ILibraryScript Script
+@inject LibraryTileLoader Loader
+@inject StorageOptions Storage
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Storage
+@using Nx.Web.ViewModels.Abstractions
+@using Nx.Web.ViewModels.Configuration
+
+<div class="page-header">
+    <h1>@L["Nav_Files"]</h1>
+</div>
+
+<div id="files-page" class="stack">
+    @if (_screen is { CanRead: true, IsRefused: true })
+    {
+        <div class="card">
+            <ListState ErrorKey="@("Error_Forbidden")" OnRetry="ReloadAsync" />
+        </div>
+    }
+    else if (_screen is { CanRead: true } screen)
+    {
+        <p id="files-recorded" class="field__help">@L["Files_Recorded"]</p>
+        <LibraryFigures Screen="screen" OnSender="id => Go(screen.Filter with { SenderId = id })" OnRoom="id => Go(screen.Filter with { RoomId = id })" />
+        <LibraryFilters Filter="screen.Filter" SenderName="SenderChip(screen)" RoomName="RoomChip(screen)" OnChange="Go" />
+
+        @if (!screen.IsSetUp)
+        {
+            <div id="files-not-set-up" class="notice notice--warning" role="status">@L[screen.IsAddressUnknown ? "Files_AddressUnknown" : "Files_NotSetUp"]</div>
+        }
+        @if (Loader.IsLimitReached)
+        {
+            <div id="files-limit" class="notice notice--warning" role="alert">@L["Files_Limit"]</div>
+        }
+        @if (Loader.IsStoreFailing)
+        {
+            <div id="files-store-failing" class="notice notice--warning" role="alert">
+                <span>@L["Files_Error_Read"]</span>
+                <button type="button" class="btn btn--secondary btn--sm act-continue" @onclick="Loader.Continue">@L["State_Retry"]</button>
+            </div>
+        }
+
+        @if (screen.Files.Count > 0)
+        {
+            <ul id="files-grid" class="file-grid">
+                @foreach (LibraryFileSnapshot file in screen.Files)
+                {
+                    <li @key="file.ObjectId"><LibraryCard File="file" OnOpen="chosen => screen.OpenAsync(chosen)" /></li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="card">
+                <ListState IsLoading="screen.IsLoading" SkeletonRows="4" ErrorKey="@screen.ErrorKey" OnRetry="ReloadAsync"
+                           IsEmpty="true" EmptyText="@L[screen.Filter.IsAny ? "Files_EmptyFiltered" : "Files_Empty"]" />
+            </div>
+        }
+
+        @if (Loader.IsBudgetReached)
+        {
+            <div id="files-budget" class="notice notice--info" role="status">
+                <span>@L["Files_Budget"]</span>
+                <button id="files-continue" type="button" class="btn btn--secondary btn--sm" @onclick="Loader.Continue">@L["Files_Continue"]</button>
+            </div>
+        }
+        @if (screen.MoreErrorKey is { } moreError)
+        {
+            <div id="files-more-error" class="notice notice--warning" role="alert"><span>@L[moreError]</span></div>
+        }
+        @if (screen.HasMore)
+        {
+            <div class="pager" data-library-more>
+                <button id="files-more" type="button" class="@("btn btn--secondary" + (screen.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@screen.IsLoadingMore" aria-busy="@(screen.IsLoadingMore ? "true" : "false")" @onclick="() => screen.LoadMoreAsync(true)">@L["Files_More"]</button>
+            </div>
+        }
+
+        <LibraryDetail Screen="screen" />
+    }
+</div>
+
+@code {
+    private FileLibraryScreen? _screen;
+
+    // The right was lost: nothing watches the cards until it is back.
+    private bool _lost;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.Can(AdminPermissions.FileLibraryRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+            return;
+        }
+
+        _screen = new FileLibraryScreen(() => Session.Library, Session.Can, Script, Storage, Time, TimeZoneInfo.Local);
+        _screen.Changed += OnScreenChanged;
+        Loader.Changed += OnScreenChanged;
+        Loader.Refused += OnRefused;
+        Session.Changed += OnAccessChanged;
+        Nav.LocationChanged += OnLocationChanged;
+        Loader.Refresh();
+        _ = _screen.LoadFiguresAsync();
+        await _screen.ShowAsync(LibraryFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (firstRender && _screen is { } screen)
+        {
+            await WatchAsync(screen);
+        }
+    }
+
+    protected override async Task ReloadAsync()
+    {
+        if (_screen is { CanRead: true } screen)
+        {
+            // A refusal and a lost right both ended the watch.
+            bool again = _lost || screen.IsRefused;
+            _lost = false;
+            _ = screen.LoadFiguresAsync();
+            Task loading = screen.ShowAsync(screen.Filter);
+            if (again)
+            {
+                await WatchAsync(screen);
+            }
+
+            await loading;
+
+            // After the list: what had stopped tries again, for the files that are listed now.
+            Loader.Refresh();
+        }
+    }
+
+    private Task WatchAsync(FileLibraryScreen screen)
+        => Loader.WatchAsync("files-page", screen.LoadsByItself, () => _ = InvokeAsync(() => screen.LoadMoreAsync(false)));
+
+    // A reload would close the file that is open.
+    protected override bool CanReload => _screen?.Selected is null;
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && _screen is { } screen)
+        {
+            screen.Changed -= OnScreenChanged;
+            Loader.Changed -= OnScreenChanged;
+            Loader.Refused -= OnRefused;
+            Session.Changed -= OnAccessChanged;
+            Nav.LocationChanged -= OnLocationChanged;
+            screen.Forget();
+            Loader.Leave();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnRefused() => _ = InvokeAsync(() => _screen?.Refused());
+
+    private void OnAccessChanged()
+    {
+        bool can = Session.Can(AdminPermissions.FileLibraryRead);
+        _ = InvokeAsync(async () =>
+        {
+            if (!can)
+            {
+                _lost = true;
+                _screen?.Forget();
+                Loader.Leave();
+            }
+            else if (_lost)
+            {
+                await ReloadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string relative = Nav.ToBaseRelativePath(e.Location);
+        if (_screen is { } screen && relative.Split('?', '#')[0].TrimEnd('/') == "files")
+        {
+            _ = InvokeAsync(async () =>
+            {
+                Task loading = screen.ShowAsync(LibraryFilter.FromAddress(relative));
+                StateHasChanged();
+                await loading;
+                Loader.Refresh();
+                StateHasChanged();
+            });
+        }
+    }
+
+    // The address is the state: a change of filter navigates, and the location change loads it.
+    private void Go(LibraryFilter filter) => Nav.NavigateTo(filter.ToAddress());
+
+    private string? SenderChip(FileLibraryScreen screen)
+        => screen.Figures?.Senders.FirstOrDefault(s => s.Id == screen.Filter.SenderId) is { } sender ? LibraryText.Sender(L, sender) : null;
+
+    private string? RoomChip(FileLibraryScreen screen)
+        => screen.Figures?.Places.FirstOrDefault(p => p.PlaceId == screen.Filter.RoomId) is { } place ? LibraryText.Place(L, place) : null;
+}

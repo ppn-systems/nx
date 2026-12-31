@@ -21,7 +21,7 @@ public sealed record NavItem(string Href, string LabelKey)
     {
         ArgumentNullException.ThrowIfNull(can);
         return can(AdminPermissions.ConversationRead)
-            && AdminPermissions.AccessNodes.Any(node => node is not (AdminPermissions.ConversationRead or AdminPermissions.StaffRecordRead) && can(node));
+            && AdminPermissions.AccessNodes.Any(node => node is not (AdminPermissions.ConversationRead or AdminPermissions.StaffRecordRead or AdminPermissions.FileLibraryRead) && can(node));
     }
 
     /// <summary>Returns the entries the signed-in member may see. The first is where the member lands; the menu orders them by area.</summary>
@@ -53,6 +53,12 @@ public sealed record NavItem(string Href, string LabelKey)
         {
             items.Add(new NavItem("settings", "Nav_Settings"));
             items.Add(new NavItem("storage", "Nav_Storage"));
+        }
+
+        // Right after the storage page in the area of the organization.
+        if (can(AdminPermissions.FileLibraryRead))
+        {
+            items.Add(new NavItem("files", "Nav_Files"));
         }
 
         if (can(AdminPermissions.ChatRoomAdminister))

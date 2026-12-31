@@ -110,7 +110,7 @@ const settle = () => new Promise(done => setImmediate(done));
             t.image(step.url, step.origin).then(r => results.push(r));
         } else if (step.type === 'fetchPicture') {
             // The bytes come as chunks; only their number is told.
-            t.picture(step.url, step.origin).then(r => results.push(typeof r === 'string' ? r : r.reduce((n, p) => n + p.length, 0)));
+            t.picture(step.url, step.origin, step.maxBytes, step.group).then(r => results.push(typeof r === 'string' ? r : r.reduce((n, p) => n + p.length, 0)));
         } else if (step.type === 'inspect') {
             results.push(t.inspect('file'));
         } else if (step.type === 'progress') {

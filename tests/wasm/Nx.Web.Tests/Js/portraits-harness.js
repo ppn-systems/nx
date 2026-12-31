@@ -97,7 +97,11 @@ const written = [];
 const console = Object.fromEntries(['log', 'info', 'warn', 'error', 'debug', 'trace'].map(k => [k, (...args) => written.push(args.join(' '))]));
 const window = { IntersectionObserver, MutationObserver, createImageBitmap, nxTransfer };
 const document = { getElementById: id => (id === 'table' ? table : null), createElement: () => new Element('canvas') };
-vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), { window, document, console, Blob });
+const context = vm.createContext({ window, document, console, Blob });
+// The reading of the bytes stands beside the script.
+for (const script of [require('node:path').join(require('node:path').dirname(scriptPath), 'decode.js'), scriptPath]) {
+    vm.runInContext(fs.readFileSync(script, 'utf8'), context);
+}
 const portraits = window.nxPortraits;
 
 const reported = [];
