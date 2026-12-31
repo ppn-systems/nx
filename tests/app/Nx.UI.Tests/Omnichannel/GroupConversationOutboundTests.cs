@@ -216,7 +216,7 @@ public sealed class GroupConversationOutboundTests
             DeliveryState = MessageDeliveryState.Sent,
             CreatedAtUtc = s_now.AddHours(-1),
         };
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0, 0)]).ConfigureAwait(false);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(message, 0)]).ConfigureAwait(false);
         IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
         return (new ChannelReactionSessionService(socket, rooms, store, 50), socket);
     }

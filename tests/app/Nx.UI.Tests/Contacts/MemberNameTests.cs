@@ -110,7 +110,7 @@ public sealed class MemberNameTests
     public async Task OfflineStart_StoredPlaceholder_ShowsTheRememberedName_AlsoOfAMemberWhoLeft()
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness earlier = new([], store: store);
         await using (earlier.ConfigureAwait(true))
         {
@@ -133,7 +133,7 @@ public sealed class MemberNameTests
     public async Task OfflineStart_WithNothingRemembered_TakesTheNameFromTheCachedRoomMembers()
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
@@ -417,7 +417,7 @@ public sealed class MemberNameTests
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         await store.SaveMemberNamesAsync([new MemberNameEntry(s_lan, "Lan", false)]).ConfigureAwait(true);
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         List<ChatMessageItem> received = [];
         h.Session.MessageReceived += received.Add;

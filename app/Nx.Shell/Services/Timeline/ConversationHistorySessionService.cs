@@ -211,7 +211,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
         List<StoredMessage> stored = new(items.Count);
         for (int i = 0; i < items.Count; i++)
         {
-            stored.Add(new StoredMessage(items[i], 0, 0));
+            stored.Add(new StoredMessage(items[i], 0));
         }
 
         await _store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);

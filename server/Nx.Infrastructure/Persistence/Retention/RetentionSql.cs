@@ -167,19 +167,31 @@ internal static class RetentionSql
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
               AND (s.room_id IS NULL OR NOT EXISTS (
                       SELECT 1 FROM room r WHERE r.organization_id = s.organization_id AND r.id = s.room_id AND r.legal_hold))
-              AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id)
+              AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id
+                                AND x.attachment_removed_at IS NULL)
               AND NOT EXISTS (SELECT 1 FROM omni_message o2 WHERE o2.organization_id = $1::uuid AND o2.attachment_object_id = s.id)
             ORDER BY s.purge_requested_at NULLS FIRST, s.id
             LIMIT $4::integer
             FOR UPDATE OF s SKIP LOCKED
+        ),
+        queued AS (
+            UPDATE storage_object s
+            SET status = {StorageObjectStatusPendingDelete},
+                purge_requested_at = COALESCE(s.purge_requested_at, $3::timestamptz),
+                purge_attempts = 0,
+                purge_next_attempt_at = $3::timestamptz
+            FROM due d
+            WHERE s.organization_id = $1::uuid AND s.id = d.id AND s.status = {StorageObjectStatusRecalled}
+            RETURNING s.id
+        ),
+        -- A message whose file was removed keeps the id until here, so that a device can still drop its copy.
+        released AS (
+            UPDATE message m
+            SET attachment_object_id = NULL
+            FROM queued q
+            WHERE m.organization_id = $1::uuid AND m.attachment_object_id = q.id AND m.attachment_removed_at IS NOT NULL
         )
-        UPDATE storage_object s
-        SET status = {StorageObjectStatusPendingDelete},
-            purge_requested_at = COALESCE(s.purge_requested_at, $3::timestamptz),
-            purge_attempts = 0,
-            purge_next_attempt_at = $3::timestamptz
-        FROM due d
-        WHERE s.organization_id = $1::uuid AND s.id = d.id AND s.status = {StorageObjectStatusRecalled};
+        SELECT count(*)::integer FROM queued;
         """;
 
     // "Nothing in this list holds the object", for a list that no index answers per object. The ids between the two halves are

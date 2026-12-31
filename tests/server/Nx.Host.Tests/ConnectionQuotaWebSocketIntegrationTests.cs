@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -92,9 +91,8 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-conn-quota-ws-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        ushort port = AllocateFreeTcpPort();
         ClientAddressOptions clientAddress = ClientAddressOptions.Parse("127.0.0.0/8", null);
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -108,11 +106,10 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
 
         // The connection guard is a process-wide Nalix singleton built once with the quota options; drop any guard left by an earlier host.
         RemoveGuard();
-        HostRuntime runtime = Startup.BuildHost(options, NullLogger.Instance);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), NullLogger.Instance)).ConfigureAwait(false);
         List<ClientWebSocket> sockets = [];
         try
         {
-            await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
             await WaitForGuardToTrustAsync(clientAddress).ConfigureAwait(false);
 
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
@@ -122,7 +119,7 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
                 socket.Options.SetRequestHeader("CF-Connecting-IP", forwarded);
                 try
                 {
-                    await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), timeout.Token).ConfigureAwait(false);
+                    await socket.ConnectAsync(uri, timeout.Token).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -182,14 +179,5 @@ public sealed class ConnectionQuotaWebSocketIntegrationTests
             timeout.Token.ThrowIfCancellationRequested();
             await Task.Yield();
         }
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

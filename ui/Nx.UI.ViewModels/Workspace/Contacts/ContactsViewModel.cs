@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Contacts;
@@ -30,11 +31,19 @@ public sealed partial class ContactsViewModel : ObservableObject
     private readonly Action _onSnapshotApplied;
     private readonly ActionNotice _notice;
 
+    // Reads overlap: they are numbered as they start, and an answer older than the one applied is dropped.
+    private int _readsStarted;
+    private int _readApplied;
+    private int _readsRunning;
+    private bool _lastReadFailed;
+    private bool _closed;
+
     /// <summary>Initializes a new <see cref="ContactsViewModel"/>.</summary>
     public ContactsViewModel(
         IContactWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,
+        Action<Action> post,
         Func<IReadOnlyList<ConversationRoomItem>> roomsProvider,
         Func<IReadOnlyList<ConversationLabelItem>> labelsProvider,
         Func<Guid, Task> onOpenDirectChat,
@@ -62,6 +71,8 @@ public sealed partial class ContactsViewModel : ObservableObject
         _labelsProvider = labelsProvider;
         _onSnapshotApplied = onSnapshotApplied;
         _notice = notice ?? new ActionNotice(localization);
+        this.Placeholder = new LoadingPlaceholder(time, post);
+        this.Placeholder.PropertyChanged += (_, _) => this.RaiseLoadState();
 
         ContactAvatarSource avatars = new(requestAvatar, tryGetAvatar);
         ContactLabelLookup labels = new(localization, roomsProvider, labelsProvider);
@@ -175,23 +186,143 @@ public sealed partial class ContactsViewModel : ObservableObject
     /// <summary>True once a contacts read of this session was answered: before that, nobody is known to be a stranger.</summary>
     public bool IsKnown { get; private set; }
 
+    /// <summary>The wait for the first answer: the tabs show that they load while it is shown.</summary>
+    public LoadingPlaceholder Placeholder { get; }
+
+    /// <summary>True when the last read ended without an answer and the contacts are not known.</summary>
+    public bool IsLoadFailed => !_closed && !this.IsKnown && _lastReadFailed;
+
+    // Rows show at once. A tab with nothing to show waits until the placeholder has had its time.
+
+    /// <summary>True while blocks stand where the friends will.</summary>
+    public bool ShowsFriendsLoading => this.Placeholder.IsShown && this.Friends.HasNoFriends;
+
+    /// <summary>True while the friend requests tab, or its received part, says that it loads.</summary>
+    public bool ShowsReceivedLoading => this.Placeholder.IsShown && this.Requests.HasNoIncomingRequests;
+
+    /// <summary>True while the sent part says that it loads; until the contacts are known the tab says it once.</summary>
+    public bool ShowsSentLoading => this.Placeholder.IsShown && this.IsKnown && this.Requests.HasNoOutgoingRequests;
+
+    /// <summary>True while the group invitations tab says that it loads.</summary>
+    public bool ShowsInvitationsLoading => this.Placeholder.IsShown && this.Requests.HasNoGroupInvitations;
+
+    /// <summary>True when it is known that there is no friend.</summary>
+    public bool SaysNoFriends => this.CanSayNone && this.Friends.HasNoFriends;
+
+    /// <summary>True when it is known that no friend request waits for an answer.</summary>
+    public bool SaysNoIncomingRequests => this.CanSayNone && this.Requests.HasNoIncomingRequests;
+
+    /// <summary>True when it is known that no friend request was sent.</summary>
+    public bool SaysNoOutgoingRequests => this.CanSayNone && this.Requests.HasNoOutgoingRequests;
+
+    /// <summary>True when it is known that there is no group invitation.</summary>
+    public bool SaysNoGroupInvitations => this.CanSayNone && this.Requests.HasNoGroupInvitations;
+
+    /// <summary>The heading of the friends, without a number until the contacts are known.</summary>
+    public string FriendsHeading => this.IsKnown ? this.Friends.FriendsHeaderText : _loc.ContactsTabFriends;
+
+    /// <summary>The heading of the group invitations, without a number until the contacts are known.</summary>
+    public string GroupInvitationsHeading
+        => this.IsKnown ? this.Requests.GroupInvitationsHeaderText : _loc.ContactsNavGroupInvitations;
+
+    private bool CanSayNone => !_closed && this.IsKnown && !this.Placeholder.IsShown;
+
     /// <summary>
     /// Loads contacts, requests, and invitations from the active session. A read that was not answered keeps what the last one said.
     /// </summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
-        ContactsSnapshot snapshot = await _session.LoadContactsAsync(ct).ConfigureAwait(true);
-        if (snapshot.IsAnswered)
+        int read = ++_readsStarted;
+        _readsRunning++;
+        if (!this.IsKnown)
         {
-            this.IsKnown = true;
-            this.Friends.Apply(snapshot.Friends);
-            this.Requests.Apply(snapshot);
-            this.PendingTotalCount = this.Requests.PendingTotalCount;
+            _lastReadFailed = false;
+            this.Placeholder.Begin();
+            this.RaiseLoadState();
         }
 
-        // Also after a read that was not answered: the rooms may have been read again, and the views and the list show them.
+        try
+        {
+            ContactsSnapshot snapshot = await _session.LoadContactsAsync(ct).ConfigureAwait(true);
+            if (!_closed && snapshot.IsAnswered && read > _readApplied)
+            {
+                _readApplied = read;
+                this.IsKnown = true;
+                this.Friends.Apply(snapshot.Friends);
+                this.Requests.Apply(snapshot);
+                this.PendingTotalCount = this.Requests.PendingTotalCount;
+            }
+        }
+        finally
+        {
+            this.EndRead();
+        }
+
+        // An answer that comes after sign-out touches nothing of the closed workspace.
+        if (_closed)
+        {
+            return;
+        }
+
+        // Also after a read that was not applied: the rooms may have been read again, and the views and the list show them.
         this.RebuildViews();
         _onSnapshotApplied();
+    }
+
+    /// <summary>
+    /// Reads the contacts for their page. While they are not known the page itself says that the read failed, so no
+    /// failure is let out to cover it with a notice; a cancellation goes on.
+    /// </summary>
+    public async Task ReadForPageAsync()
+    {
+        try
+        {
+            await this.RefreshAsync().ConfigureAwait(true);
+        }
+        catch (Exception exception) when (!this.IsKnown && SaveCall.IsFailure(exception))
+        {
+            SaveCall.Record(exception);
+        }
+    }
+
+    /// <summary>Takes the placeholder away for good: the workspace is closed.</summary>
+    public void Close()
+    {
+        _closed = true;
+        this.Placeholder.Close();
+        this.RaiseLoadState();
+    }
+
+    private void EndRead()
+    {
+        _readsRunning--;
+        if (this.IsKnown)
+        {
+            this.Placeholder.End();
+        }
+        else if (_readsRunning == 0)
+        {
+            _lastReadFailed = true;
+            this.Placeholder.Stop();
+        }
+
+        this.RaiseLoadState();
+    }
+
+    private void RaiseLoadState()
+    {
+        this.OnPropertyChanged(nameof(this.IsKnown));
+        this.OnPropertyChanged(nameof(this.IsLoadFailed));
+        this.OnPropertyChanged(nameof(this.ShowsFriendsLoading));
+        this.OnPropertyChanged(nameof(this.ShowsReceivedLoading));
+        this.OnPropertyChanged(nameof(this.ShowsSentLoading));
+        this.OnPropertyChanged(nameof(this.ShowsInvitationsLoading));
+        this.OnPropertyChanged(nameof(this.SaysNoFriends));
+        this.OnPropertyChanged(nameof(this.SaysNoIncomingRequests));
+        this.OnPropertyChanged(nameof(this.SaysNoOutgoingRequests));
+        this.OnPropertyChanged(nameof(this.SaysNoGroupInvitations));
+        this.OnPropertyChanged(nameof(this.FriendsHeading));
+        this.OnPropertyChanged(nameof(this.GroupInvitationsHeading));
     }
 
     /// <summary>Rebuilds filtered projections when rooms, labels, or locale change.</summary>
@@ -201,6 +332,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         this.Friends.Rebuild();
         this.Groups.Rebuild();
         this.Requests.Rebuild();
+        this.RaiseLoadState();
 
         this.OnPropertyChanged(nameof(this.ActiveTabTitle));
         this.OnPropertyChanged(nameof(this.AccessibleName));
@@ -250,6 +382,11 @@ public sealed partial class ContactsViewModel : ObservableObject
             this.OnPropertyChanged(nameof(this.GroupInvitationsAccessibleName));
         }
     }
+
+    // Once however often it is pressed: a read that runs answers for the press too.
+    [RelayCommand]
+    private Task RetryLoadAsync()
+        => _readsRunning > 0 ? Task.CompletedTask : this.ReadForPageAsync();
 
     [RelayCommand]
     private void SelectSubTab(ContactsSubTab tab) => this.ActiveSubTab = tab;

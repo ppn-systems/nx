@@ -202,6 +202,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             MentionAll = command.MentionAll,
             NowUtc = _time.GetUtcNow(),
             AttachmentObjectId = attachmentObj?.Id,
+            ForwardedObjectId = attachment.ForwardedObjectId,
             AttachmentFileName = attachmentObj?.OriginalFileName ?? string.Empty,
             AttachmentContentType = attachmentObj?.ContentType ?? string.Empty,
             AttachmentSizeBytes = attachmentObj?.SizeBytes ?? 0L,

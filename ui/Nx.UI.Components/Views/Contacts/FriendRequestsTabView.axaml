@@ -3,6 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
              x:Class="Nx.UI.Components.Views.Contacts.FriendRequestsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -58,12 +59,16 @@
                   VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="RequestsRoot" Spacing="18" Classes.touch="{Binding Navigation.IsCompactLayout}">
             <TextBlock Text="{Binding Contacts.Requests.RequestsReceivedHeaderText}"
+                       IsVisible="{Binding Contacts.IsKnown}"
                        FontSize="13.5"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
+            <parts:ContactsLoadStateView IsLoading="{Binding Contacts.ShowsReceivedLoading}"
+                                         IsFailed="{Binding Contacts.IsLoadFailed}" />
+
             <TextBlock Text="{Binding L.ContactsRequestsReceivedEmpty}"
-                       IsVisible="{Binding Contacts.Requests.HasNoIncomingRequests}"
+                       IsVisible="{Binding Contacts.SaysNoIncomingRequests}"
                        FontSize="13"
                        Foreground="{DynamicResource Nx.TextMuted}" />
 
@@ -160,13 +165,18 @@
             </ItemsControl>
 
             <TextBlock Text="{Binding Contacts.Requests.RequestsSentHeaderText}"
+                       IsVisible="{Binding Contacts.IsKnown}"
                        FontSize="13.5"
                        FontWeight="SemiBold"
                        Margin="0,6,0,0"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
+            <!-- Not announced: the tab has said that it loads. -->
+            <parts:ContactsLoadStateView IsQuiet="True"
+                                         IsLoading="{Binding Contacts.ShowsSentLoading}" />
+
             <TextBlock Text="{Binding L.ContactsRequestsSentEmpty}"
-                       IsVisible="{Binding Contacts.Requests.HasNoOutgoingRequests}"
+                       IsVisible="{Binding Contacts.SaysNoOutgoingRequests}"
                        FontSize="13"
                        Foreground="{DynamicResource Nx.TextMuted}" />
 

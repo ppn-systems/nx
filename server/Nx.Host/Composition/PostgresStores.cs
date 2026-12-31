@@ -31,6 +31,9 @@ internal sealed record PostgresStores
     /// <summary>Gets the file library store.</summary>
     public required PostgresFileLibraryStore Library { get; init; }
 
+    /// <summary>Deletion of files of chat messages.</summary>
+    public required PostgresFileDeletionStore FileDeletion { get; init; }
+
     /// <summary>Gets the omnichannel stores.</summary>
     public required OmnichannelStores Omnichannel { get; init; }
 
@@ -86,6 +89,7 @@ internal sealed record PostgresStores
             StorageObjects = storageObjects,
             StorageUsage = new PostgresStorageUsageStore(dataSource),
             Library = new PostgresFileLibraryStore(dataSource),
+            FileDeletion = new PostgresFileDeletionStore(dataSource),
             Omnichannel = omnichannel,
             Routing = routing,
             Tags = tags,

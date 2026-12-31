@@ -563,6 +563,7 @@ public sealed class ContactsFriendsProjectionTests
             session,
             _loc,
             _time,
+            static action => action(),
             () => rooms,
             () => labels,
             _ => Task.CompletedTask,

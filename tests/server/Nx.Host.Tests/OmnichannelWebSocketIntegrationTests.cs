@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -721,8 +719,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-omni-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         _organizationA = OrganizationId.NewVersion7();
         _organizationB = OrganizationId.NewVersion7();
@@ -753,7 +749,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         });
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -764,8 +760,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         };
 
         InMemoryRoutingStore routing = new(_omniStore, _time);
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -803,9 +799,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 null,
                 new InMemoryOmnichannelStore()),
             omniAudienceResolver: new EveryoneAudienceResolver(),
-            omniNotifiersCreated: created => _notifiers = created);
+            omniNotifiersCreated: created => _notifiers = created)).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -2138,15 +2133,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     private sealed class NoopListener : IPostgresNotificationListener

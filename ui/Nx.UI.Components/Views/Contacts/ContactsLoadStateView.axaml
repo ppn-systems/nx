@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Contacts.ContactsLoadStateView"
+             x:DataType="vm:WorkspaceViewModel"
+             x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.loading">
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        </Style>
+        <Style Selector="TextBlock.loading.quiet">
+            <Setter Property="AutomationProperties.LiveSetting" Value="Off" />
+        </Style>
+        <!-- Under the blocks it is said to a screen reader and not drawn. -->
+        <Style Selector="TextBlock.loading.unseen">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <!-- The first friend comes under its letter: the blocks start there. -->
+        <Style Selector="controls|SkeletonRows">
+            <Setter Property="Margin" Value="0,33,0,0" />
+        </Style>
+        <Style Selector="controls|SkeletonRows.touch">
+            <Setter Property="Margin" Value="0,31,0,0" />
+        </Style>
+        <Style Selector="Button.touch">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <controls:SkeletonRows x:Name="ContactsSkeleton"
+                               Kind="FriendRows"
+                               Classes.touch="{Binding Navigation.IsCompactLayout}"
+                               IsTouch="{Binding Navigation.IsCompactLayout}"
+                               Fill="{DynamicResource Nx.Skeleton}">
+            <controls:SkeletonRows.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="#Root.IsSkeleton" />
+                    <Binding Path="#Root.IsLoading" />
+                </MultiBinding>
+            </controls:SkeletonRows.IsVisible>
+        </controls:SkeletonRows>
+        <TextBlock x:Name="ContactsLoading"
+                   Classes="loading"
+                   Classes.quiet="{Binding #Root.IsQuiet}"
+                   Classes.unseen="{Binding #Root.IsSkeleton}"
+                   Text="{Binding L.Loading}"
+                   IsVisible="{Binding #Root.IsLoading}"
+                   IsHitTestVisible="False"
+                   FontSize="13"
+                   VerticalAlignment="Top"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <StackPanel IsVisible="{Binding #Root.IsFailed}"
+                    VerticalAlignment="Top"
+                    Margin="0,16"
+                    Spacing="10">
+            <TextBlock x:Name="ContactsLoadFailed"
+                       Text="{Binding L.ContactsLoadFailed}"
+                       AutomationProperties.LiveSetting="Polite"
+                       FontSize="13"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+            <Button x:Name="ContactsRetryButton"
+                    Classes.touch="{Binding Navigation.IsCompactLayout}"
+                    Command="{Binding Contacts.RetryLoadCommand}"
+                    Content="{Binding L.ConversationListRetry}"
+                    HorizontalAlignment="Center"
+                    Padding="14,7"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    FontSize="12.5"
+                    Background="{DynamicResource Nx.SurfacePill}"
+                    Foreground="{DynamicResource Nx.TextPrimary}" />
+        </StackPanel>
+    </Panel>
+</UserControl>

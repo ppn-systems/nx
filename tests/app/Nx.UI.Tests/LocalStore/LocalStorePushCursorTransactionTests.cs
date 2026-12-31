@@ -51,7 +51,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         ChatMessageItem message = Message(room, "five");
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
 
-        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(message, 5, 0)).ConfigureAwait(true);
+        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(message, 5)).ConfigureAwait(true);
 
         Assert.True(advanced);
         Assert.Equal(5L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -66,7 +66,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 2).ConfigureAwait(true);
 
-        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "four"), 4, 0)).ConfigureAwait(true);
+        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "four"), 4)).ConfigureAwait(true);
 
         Assert.False(advanced);
         Assert.Equal(2L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -80,7 +80,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
-        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0)).ConfigureAwait(true);
+        bool advanced = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5)).ConfigureAwait(true);
 
         Assert.False(advanced);
         Assert.Equal(10L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -95,7 +95,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
 
         _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0))).ConfigureAwait(true);
+            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5))).ConfigureAwait(true);
 
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
@@ -110,7 +110,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         this.Raw("CREATE TRIGGER fail_sync_upd BEFORE UPDATE ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
 
         _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0))).ConfigureAwait(true);
+            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5))).ConfigureAwait(true);
 
         Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -129,7 +129,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
             this.Raw($"CREATE TRIGGER log_upd_{table} AFTER UPDATE ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
         }
 
-        _ = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0)).ConfigureAwait(true);
+        _ = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5)).ConfigureAwait(true);
 
         Assert.Equal(1L, this.Count("messages"));
         Assert.Equal(1L, this.Count("room_sync_state"));
@@ -145,13 +145,13 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
             Guid room = Guid.NewGuid();
             await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
 
-            Assert.True(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5, 0)).ConfigureAwait(true));
+            Assert.True(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5)).ConfigureAwait(true));
             Assert.Equal(5L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
 
-            Assert.False(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "seven"), 7, 0)).ConfigureAwait(true));
+            Assert.False(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "seven"), 7)).ConfigureAwait(true));
             Assert.Equal(5L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
 
-            Assert.False(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "two"), 2, 0)).ConfigureAwait(true));
+            Assert.False(await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "two"), 2)).ConfigureAwait(true));
             Assert.Equal(5L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
             Assert.Equal(3, (await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Count);
         }

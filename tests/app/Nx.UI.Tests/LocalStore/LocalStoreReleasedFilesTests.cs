@@ -13,6 +13,7 @@ using Nx.Shell.Services.Session;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -132,7 +133,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
         }
         else
         {
-            await store.ApplyRoomSyncAsync(s_room, [Stored(newer, 90)], replaceRoomMessages: true).ConfigureAwait(true);
+            await store.ApplyRoomSyncAsync(s_room, [Stored(newer, 90)], replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
         }
 
         ReleasedFiles files = Assert.Single(_released);
@@ -148,7 +149,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2)]).ConfigureAwait(true);
 
-        await store.ApplyRoomSyncAsync(s_room, [Stored(Message(), 2)], replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(s_room, [Stored(Message(), 2)], replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         Assert.Empty(_released);
     }
@@ -176,7 +177,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     public async Task LoadRooms_PreviewOfTheRemovedFile_IsNotKept(bool sqlite)
     {
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
-        await store.ReplaceRoomsAsync(
+        await store.ReplaceRoomListAsync(
         [
             new ConversationRoomItem
             {
@@ -244,5 +245,5 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
         RemovedFileObjectId = s_object,
     };
 
-    private static StoredMessage Stored(ChatMessageItem message, long modSeq) => new(message, modSeq, 0);
+    private static StoredMessage Stored(ChatMessageItem message, long modSeq) => new(message, modSeq);
 }

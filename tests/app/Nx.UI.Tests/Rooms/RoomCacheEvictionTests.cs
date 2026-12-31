@@ -46,8 +46,7 @@ public sealed class RoomCacheEvictionTests
                 Body = "hi",
                 CreatedAtUtc = s_now,
             },
-            1,
-            0)]).ConfigureAwait(true);
+            1)]).ConfigureAwait(true);
     }
 
     [Theory]

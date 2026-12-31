@@ -51,7 +51,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
 
-        await store.ApplyRoomSyncAsync(room, Page(room, 3, 7, 5), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, Page(room, 3, 7, 5), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         Assert.Equal(7L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
         Assert.Equal(3, (await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Count);
@@ -64,7 +64,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
-        await store.ApplyRoomSyncAsync(room, Page(room, 2, 7), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, Page(room, 2, 7), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         Assert.Equal(10L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
@@ -74,9 +74,9 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.ApplyRoomSyncAsync(room, Page(room, 4), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, Page(room, 4), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
-        await store.ApplyRoomSyncAsync(room, [], replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, [], replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
         _ = Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
@@ -87,10 +87,10 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.ApplyRoomSyncAsync(room, Page(room, 1), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, Page(room, 1), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
         StoredMessage[] fresh = Page(room, 9);
 
-        await store.ApplyRoomSyncAsync(room, fresh, replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, fresh, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 10).ConfigureAwait(true);
         Assert.Equal([fresh[0].Message.MessageId], [.. loaded.Select(static m => m.MessageId)]);
@@ -102,9 +102,9 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
-        await store.ApplyRoomSyncAsync(room, Page(room, 6), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, Page(room, 6), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
-        await store.ApplyRoomSyncAsync(room, [], replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, [], replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
 
         Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Equal(6L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -119,7 +119,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
         this.FailCursorWrites();
 
         _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false)).ConfigureAwait(true);
+            () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false, new RoomRemovals(0, []))).ConfigureAwait(true);
 
         Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -131,11 +131,11 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         StoredMessage[] old = Page(room, 4);
-        await store.ApplyRoomSyncAsync(room, old, replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(room, old, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
         this.FailCursorWrites();
 
         _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.ApplyRoomSyncAsync(room, Page(room, 8), replaceRoomMessages: true)).ConfigureAwait(true);
+            () => store.ApplyRoomSyncAsync(room, Page(room, 8), replaceRoomMessages: true, new RoomRemovals(0, []))).ConfigureAwait(true);
 
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 10).ConfigureAwait(true);
         Assert.Equal([old[0].Message.MessageId], [.. loaded.Select(static m => m.MessageId)]);
@@ -151,7 +151,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
         this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
 
         _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false)).ConfigureAwait(true);
+            () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false, new RoomRemovals(0, []))).ConfigureAwait(true);
 
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
@@ -168,7 +168,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
             StoredMessage[] second = Page(room, 9);
             foreach (ILocalWorkspaceStore store in new ILocalWorkspaceStore[] { sqlite, memory })
             {
-                await store.ApplyRoomSyncAsync(room, first, replaceRoomMessages: false).ConfigureAwait(true);
+                await store.ApplyRoomSyncAsync(room, first, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
             }
 
             Assert.Equal<IEnumerable<Guid>>(
@@ -177,8 +177,8 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
             Assert.Equal(7L, await sqlite.GetHighestModSeqAsync(room).ConfigureAwait(true));
             Assert.Equal(7L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
 
-            await sqlite.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true).ConfigureAwait(true);
-            await memory.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true).ConfigureAwait(true);
+            await sqlite.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
+            await memory.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
 
             Assert.Equal<IEnumerable<Guid>>(
                 (await sqlite.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
@@ -200,8 +200,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
                 Body = $"m{seq}",
                 CreatedAtUtc = s_t0.AddSeconds(i),
             },
-            seq,
-            0))];
+            seq))];
 
     private void FailCursorWrites()
     {
