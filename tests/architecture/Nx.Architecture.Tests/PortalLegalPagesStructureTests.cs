@@ -19,7 +19,7 @@ public sealed class PortalLegalPagesStructureTests
     [Fact]
     public void DeployAdminWorkflow_RendersAndValidatesLegalPages()
     {
-        string workflow = Read(".github/workflows/deploy-admin.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy-admin.yml");
 
         foreach (string variable in s_variables)
         {
@@ -55,6 +55,4 @@ public sealed class PortalLegalPagesStructureTests
             }
         }
     }
-
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 }

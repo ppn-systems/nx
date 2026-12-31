@@ -36,15 +36,8 @@ public sealed class DockerBuildContextStructureTests
         List<string> checkedNames = [];
         List<string> failures = [];
 
-        foreach (string file in DockerfilePaths())
+        foreach ((string name, ParsedDockerfile parsed) in DotnetDockerfiles())
         {
-            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
-            if (parsed.PublishTarget is null)
-            {
-                continue;
-            }
-
-            string name = Path.GetFileName(file);
             checkedNames.Add(Path.GetFileNameWithoutExtension(name).Replace(".Dockerfile", string.Empty, StringComparison.Ordinal));
 
             if (!string.Equals(parsed.RestoreTarget, parsed.PublishTarget, StringComparison.Ordinal))
@@ -59,7 +52,6 @@ public sealed class DockerBuildContextStructureTests
             }
         }
 
-        Assert.True(checkedNames.Count >= 5, "Expected at least five .NET Dockerfiles to be checked.");
         foreach (string required in s_requiredDockerfiles)
         {
             Assert.Contains(required, checkedNames);
@@ -216,20 +208,10 @@ public sealed class DockerBuildContextStructureTests
     [Fact]
     public void EveryDotnetDockerfile_CopiesAllAnalyzerConfigBeforePublish()
     {
-        List<string> checkedNames = [];
         List<string> failures = [];
 
-        foreach (string file in DockerfilePaths())
+        foreach ((string name, ParsedDockerfile parsed) in DotnetDockerfiles())
         {
-            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
-            if (parsed.PublishTarget is null)
-            {
-                continue;
-            }
-
-            string name = Path.GetFileName(file);
-            checkedNames.Add(name);
-
             Assert.Contains(".editorconfig", AnalyzerConfigFiles(RepositoryLayout.Root, parsed));
 
             foreach (string missing in MissingBeforePublish(RepositoryLayout.Root, parsed))
@@ -238,29 +220,19 @@ public sealed class DockerBuildContextStructureTests
             }
         }
 
-        Assert.True(checkedNames.Count >= 5, "Expected at least five .NET Dockerfiles to be checked.");
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
     [Fact]
     public void EveryDotnetDockerfile_CopiesEachProjectFolderOfTheClosureAndNoOther()
     {
-        int checkedCount = 0;
         List<string> failures = [];
 
-        foreach (string file in DockerfilePaths())
+        foreach ((string name, ParsedDockerfile parsed) in DotnetDockerfiles())
         {
-            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
-            if (parsed.PublishTarget is null)
-            {
-                continue;
-            }
-
-            checkedCount++;
-            failures.AddRange(WrongSourceFolders(RepositoryLayout.Root, parsed).Select(wrong => $"{Path.GetFileName(file)}: {wrong}"));
+            failures.AddRange(WrongSourceFolders(RepositoryLayout.Root, parsed).Select(wrong => $"{name}: {wrong}"));
         }
 
-        Assert.True(checkedCount >= 5, "Expected at least five .NET Dockerfiles to be checked.");
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
@@ -297,17 +269,9 @@ public sealed class DockerBuildContextStructureTests
     {
         DockerIgnore ignore = DockerIgnore.Parse(File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".dockerignore")));
         List<string> failures = [];
-        int checkedCount = 0;
 
-        foreach (string file in DockerfilePaths())
+        foreach ((string name, ParsedDockerfile parsed) in DotnetDockerfiles())
         {
-            ParsedDockerfile parsed = ParseDockerfile(File.ReadAllText(file));
-            if (parsed.PublishTarget is null)
-            {
-                continue;
-            }
-
-            checkedCount++;
             foreach (string config in AnalyzerConfigFiles(RepositoryLayout.Root, parsed))
             {
                 if (ignore.IsExcluded(config))
@@ -317,7 +281,6 @@ public sealed class DockerBuildContextStructureTests
             }
         }
 
-        Assert.True(checkedCount >= 5, "Expected at least five .NET Dockerfiles to be checked.");
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
@@ -349,6 +312,20 @@ public sealed class DockerBuildContextStructureTests
     private static string[] DockerfilePaths()
         => [.. Directory.GetFiles(Path.Combine(RepositoryLayout.Root, "deploy", "docker"), "*.Dockerfile")
             .OrderBy(static p => p, StringComparer.Ordinal)];
+
+    // The Dockerfiles that publish a .NET project: fewer than five means the search went wrong, not the images.
+    private static List<(string Name, ParsedDockerfile Parsed)> DotnetDockerfiles()
+    {
+        List<(string Name, ParsedDockerfile Parsed)> found =
+        [
+            .. DockerfilePaths()
+                .Select(static file => (Name: Path.GetFileName(file), Parsed: ParseDockerfile(File.ReadAllText(file))))
+                .Where(static image => image.Parsed.PublishTarget is not null),
+        ];
+
+        Assert.True(found.Count >= 5, "Expected at least five .NET Dockerfiles to be checked.");
+        return found;
+    }
 
     private static ParsedDockerfile ParseDockerfile(string content)
     {

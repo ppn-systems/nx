@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -18,13 +17,10 @@ public sealed partial class DeployHardeningTests
 {
     private const string Workflow = ".github/workflows/deploy.yml";
 
-    private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative)).Replace("\r", string.Empty, StringComparison.Ordinal);
-
     [Fact]
     public void DeployWorkflow_PinsHostKey_NeverAcceptsNew()
     {
-        string workflow = Read(Workflow);
+        string workflow = RepositoryLayout.ReadText(Workflow);
         Assert.Contains("StrictHostKeyChecking yes", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("accept-new", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("ssh-keyscan", workflow, StringComparison.Ordinal);
@@ -37,7 +33,7 @@ public sealed partial class DeployHardeningTests
     [Fact]
     public void DeployWorkflow_UsesPerEnvironmentSshSecrets()
     {
-        string workflow = Read(Workflow);
+        string workflow = RepositoryLayout.ReadText(Workflow);
         foreach (string key in new[] { "DEPLOY_HOST", "DEPLOY_USER", "DEPLOY_SSH_KEY" })
         {
             Assert.Contains($"{key}: ${{{{ secrets.{key} }}}}", workflow, StringComparison.Ordinal);
@@ -50,10 +46,10 @@ public sealed partial class DeployHardeningTests
     [Fact]
     public void DeployWorkflow_GrantsOnlyPackagesRead()
     {
-        string workflow = Read(Workflow);
+        string workflow = RepositoryLayout.ReadText(Workflow);
         Assert.Contains("packages: read", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("packages: write", workflow, StringComparison.Ordinal);
-        string images = Read(".github/workflows/images.yml");
+        string images = RepositoryLayout.ReadText(".github/workflows/images.yml");
         int start = images.IndexOf("  deploy-staging:", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string block = images[start..];
@@ -64,14 +60,14 @@ public sealed partial class DeployHardeningTests
     [Fact]
     public void DeployWorkflow_RejectsLatestTag()
     {
-        string workflow = Read(Workflow);
+        string workflow = RepositoryLayout.ReadText(Workflow);
         Assert.Contains("::error::version must be one exact released tag, not 'latest'", workflow, StringComparison.Ordinal);
     }
 
     [Fact]
     public void DeployWorkflow_ValidatesWholeStrings_NotPerLine()
     {
-        string workflow = Read(Workflow);
+        string workflow = RepositoryLayout.ReadText(Workflow);
         foreach (string line in workflow.Split('\n'))
         {
             bool herestringGrep = line.Contains("grep", StringComparison.Ordinal) && line.Contains("<<<", StringComparison.Ordinal);
@@ -103,13 +99,13 @@ public sealed partial class DeployHardeningTests
     private static partial Regex CustomerEnvironment();
 
     private static string[] Choices()
-        => [.. TargetOptions().Match(Read(Workflow)).Groups["list"].Value.Split(',').Select(c => c.Trim())];
+        => [.. TargetOptions().Match(RepositoryLayout.ReadText(Workflow)).Groups["list"].Value.Split(',').Select(c => c.Trim())];
 
     // A GitHub expression runs only on GitHub, so its text is read and evaluated here.
     [Fact]
     public void DeployWorkflow_MapsEveryEnvironmentToItsTier_InOnePlace()
     {
-        Match assignment = Assert.Single(TierAssignment().Matches(Read(Workflow)));
+        Match assignment = Assert.Single(TierAssignment().Matches(RepositoryLayout.ReadText(Workflow)));
         Match tier = TierExpression().Match(assignment.Value);
         Assert.True(tier.Success, assignment.Value);
         Assert.Equal(
@@ -122,14 +118,14 @@ public sealed partial class DeployHardeningTests
     public void DeployScripts_NameACustomerEnvironmentOnlyInTheChoiceList()
     {
         string[] files = [Workflow, "deploy/remote-deploy.sh", "deploy/deploy-lib.sh", "deploy/backup/check-config.sh"];
-        string[] naming = [.. files.SelectMany(f => Read(f).Split('\n')).Where(l => CustomerEnvironment().IsMatch(l)).Select(l => l.Trim())];
+        string[] naming = [.. files.SelectMany(f => RepositoryLayout.ReadText(f).Split('\n')).Where(l => CustomerEnvironment().IsMatch(l)).Select(l => l.Trim())];
         Assert.Equal(["options: [staging, production, sto]"], naming);
     }
 
     // Shown by GitHub only: it cannot be run here.
     [Fact]
     public void DeployWorkflow_RunTitleShowsEnvironmentAndVersion()
-        => Assert.Contains("\nrun-name: Deploy ${{ inputs.target }} ${{ inputs.version }}\n", Read(Workflow), StringComparison.Ordinal);
+        => Assert.Contains("\nrun-name: Deploy ${{ inputs.target }} ${{ inputs.version }}\n", RepositoryLayout.ReadText(Workflow), StringComparison.Ordinal);
 
     private static (int Exit, string Output, string Error) RunStep(string step, string stubs, Dictionary<string, string> environment)
     {
@@ -180,7 +176,7 @@ public sealed partial class DeployHardeningTests
 
         Assert.True(exit == (valid ? 0 : 1), output + error);
         Assert.Equal(!valid, output.Contains("::error::Invalid environment name", StringComparison.Ordinal));
-        Assert.Contains("\n      ENVIRONMENT_NAME: ${{ inputs.target }}\n", Read(Workflow), StringComparison.Ordinal);
+        Assert.Contains("\n      ENVIRONMENT_NAME: ${{ inputs.target }}\n", RepositoryLayout.ReadText(Workflow), StringComparison.Ordinal);
     }
 
     [Fact]

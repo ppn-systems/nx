@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -116,14 +115,14 @@ public sealed class CiDailyReportTests
     [Fact]
     public void TheReportFollowsEveryDailyRunAndARunByHandOnMaster()
     {
-        string job = Job();
+        string job = WorkflowFile.Job(WorkflowFile.Read(), "daily-report");
 
         Assert.Contains(
             "\n    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))\n",
             job,
             StringComparison.Ordinal);
         Assert.Contains("\n          GATE: ${{ needs.gate.result }}\n", job, StringComparison.Ordinal);
-        Assert.Contains("\n  schedule:\n    # 02:41 in Vietnam.\n    - cron: \"41 19 * * *\"\n", Workflow(), StringComparison.Ordinal);
+        Assert.Contains("\n  schedule:\n    # 02:41 in Vietnam.\n    - cron: \"41 19 * * *\"\n", WorkflowFile.Read(), StringComparison.Ordinal);
     }
 
     // What the script asks for besides the list of the issues.
@@ -143,7 +142,7 @@ public sealed class CiDailyReportTests
                 Path.Combine(bin, "issues.json"),
                 JsonSerializer.Serialize(issues.Select(static i => new { number = i.Number, user = new { login = i.Login } }))).ConfigureAwait(true);
 
-            string job = Job();
+            string job = WorkflowFile.Job(WorkflowFile.Read(), "daily-report");
             const string marker = "\n        run: |\n";
             _ = await CiChangeFlagTests.RunAsync(
                 folder,
@@ -167,16 +166,5 @@ public sealed class CiDailyReportTests
         {
             Directory.Delete(folder, recursive: true);
         }
-    }
-
-    private static string Workflow()
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "ci.yml")).ReplaceLineEndings("\n");
-
-    private static string Job()
-    {
-        Match job = Regex.Match(Workflow(), @"^  daily-report:\n(?:(?:    .*| *)\n?)*", RegexOptions.Multiline, TimeSpan.FromSeconds(1));
-
-        Assert.True(job.Success, "No job 'daily-report' in the workflow.");
-        return job.Value;
     }
 }

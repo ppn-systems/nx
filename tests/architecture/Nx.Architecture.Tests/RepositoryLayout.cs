@@ -61,6 +61,10 @@ internal static class RepositoryLayout
             : throw new InvalidOperationException($"No {searchPattern} file under {string.Join(", ", folders)}.");
     }
 
+    /// <summary>The text of a repository file, with Unix line ends.</summary>
+    public static string ReadText(string relative)
+        => File.ReadAllText(Path.Combine(Root, relative)).Replace("\r", string.Empty, StringComparison.Ordinal);
+
     public static string? LayerOf(string projectPath)
     {
         string rel = Relative(projectPath);
