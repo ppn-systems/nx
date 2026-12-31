@@ -182,6 +182,9 @@ public sealed class ZaloPollActionTests
         // Nothing is thrown, so the command is not given back to be claimed again.
         await this.Handler().RunAsync(command, stop.Token);
         Assert.Equal(ChannelPollActionStatus.Unknown, _row!.Status);
+        Assert.Contains(
+            _commands.ReceivedCalls().SelectMany(static c => c.GetArguments()),
+            static a => a is ConnectorCommandState.Failed);
 
         // After a restart.
         await this.Handler().RunAsync(command, CancellationToken.None);

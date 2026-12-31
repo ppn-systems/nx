@@ -119,7 +119,13 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             return status;
         }
 
-        if (this.HasEnded(poll) || !poll.IsOwn)
+        // Ended since the member saw it: they are told it changed, not that sending failed.
+        if (this.HasEnded(poll))
+        {
+            return OpStatus.Stale;
+        }
+
+        if (!poll.IsOwn)
         {
             return OpStatus.Invalid;
         }

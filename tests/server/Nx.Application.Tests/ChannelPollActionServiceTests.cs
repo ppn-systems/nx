@@ -85,6 +85,18 @@ public sealed class ChannelPollActionServiceTests
         Assert.Equal(expected, status);
     }
 
+    [Fact]
+    public async Task AnEndOfAPollThatHasEnded_IsStale_AndQueuesNothing()
+    {
+        ChannelPollActionService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord poll = this.Seed(closed: true);
+
+        OpStatus status = await service.EndAsync(Context(), Guid.CreateVersion7(), _conversation, poll.Id, default).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Stale, status);
+        Assert.Empty(_store.Commands);
+    }
+
     [Theory]
     [InlineData("off", OpStatus.Unavailable)]
     [InlineData("inactive", OpStatus.Unavailable)]
@@ -169,6 +181,10 @@ public sealed class ChannelPollActionServiceTests
 
         Assert.Equal(OpStatus.RateLimited, await this.VoteOnANewPollAsync(service).ConfigureAwait(true));
         Assert.Equal(times, _store.Commands.Count);
+        AuditLogEntry refused = _identity.AuditEntriesSnapshot()[^1];
+        Assert.Equal(AuditAction.ChannelPollActionRefused, refused.Action);
+        Assert.Contains("\"pollLimit\":\"paused\"", refused.DetailJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Phở", refused.DetailJson, StringComparison.Ordinal);
 
         _time.Advance(TimeSpan.FromMinutes(2));
         Assert.Equal(OpStatus.Ok, await this.VoteOnANewPollAsync(service).ConfigureAwait(true));
@@ -217,7 +233,7 @@ public sealed class ChannelPollActionServiceTests
             ]),
         };
 
-    private ChannelMessageRecord Seed(bool isOwn = true, Guid? createdBy = null, bool recalled = false)
+    private ChannelMessageRecord Seed(bool isOwn = true, Guid? createdBy = null, bool recalled = false, bool closed = false)
         => _store.SeedMessage(new ChannelMessageRecord
         {
             OrganizationId = s_organization,
@@ -235,6 +251,7 @@ public sealed class ChannelPollActionServiceTests
                 OptionCounts = [0, 0],
                 OptionChosen = [false, false],
                 IsOwn = isOwn,
+                IsClosed = closed,
                 CreatedByMemberId = createdBy,
             },
         });
