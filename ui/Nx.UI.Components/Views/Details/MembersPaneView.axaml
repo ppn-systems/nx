@@ -3,6 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              x:Class="Nx.UI.Components.Views.Details.MembersPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
@@ -48,7 +49,8 @@
                             <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight">
-                                    <Border Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="4">
+                                    <Border behaviors:MenuBehavior.ClosesOnChoice="True"
+                                            Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="4">
                                         <StackPanel Spacing="2">
                                             <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                 <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionViewProfile}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
