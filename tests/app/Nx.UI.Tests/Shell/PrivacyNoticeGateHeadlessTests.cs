@@ -70,7 +70,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     [Fact]
     public async Task FreshSignIn_NotAcknowledged_BlocksUntilAccepted()
     {
-        _client.Status = new PrivacyNoticeStatus(1, 0);
+        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
         IWorkspaceSession session = CreateSession();
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
@@ -101,7 +101,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     [Fact]
     public async Task AcceptAfterTicking_AttachesWorkspaceAndHidesOverlay()
     {
-        _client.Status = new PrivacyNoticeStatus(1, 0);
+        _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, 0);
         IWorkspaceSession session = CreateSession();
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
@@ -117,8 +117,8 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     Assert.Same(session, shell.ActiveWorkspace!.Session);
                     Assert.False(shell.IsShowingChooseServer);
                     Assert.False(shell.PrivacyNotice.IsBlocking);
-                    Assert.Equal([1], _client.Acknowledged);
-                    Assert.Equal(new PrivacyAckRecord(1, _time.GetUtcNow().ToUnixTimeMilliseconds()), await _store.GetAsync(Scope).ConfigureAwait(true));
+                    Assert.Equal([PrivacyNoticeContent.CurrentVersion], _client.Acknowledged);
+                    Assert.Equal(new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, _time.GetUtcNow().ToUnixTimeMilliseconds()), await _store.GetAsync(Scope).ConfigureAwait(true));
                 }
 
                 return true;
@@ -158,7 +158,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     [Fact]
     public async Task OfflineAlreadyAcknowledged_RestoredWorkspaceIsNotBlocked()
     {
-        await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
+        await _store.SaveAsync(Scope, new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, 5)).ConfigureAwait(true);
         IWorkspaceSession session = CreateSession();
         ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
         _ = await SharedHeadlessSession.Instance.Dispatch(
@@ -173,7 +173,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                     Assert.NotNull(shell.ActiveWorkspace);
                     Assert.False(shell.PrivacyNotice.IsBlocking);
 
-                    _client.Status = new PrivacyNoticeStatus(1, 1);
+                    _client.Status = new PrivacyNoticeStatus(PrivacyNoticeContent.CurrentVersion, PrivacyNoticeContent.CurrentVersion);
                     int queriesBefore = this._counting.StatusQueries;
                     Task statusQueried = this._counting.ArmNextStatusQuery();
                     connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);

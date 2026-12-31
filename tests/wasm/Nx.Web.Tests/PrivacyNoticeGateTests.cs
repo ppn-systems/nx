@@ -51,7 +51,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         Assert.True(result.IsOk);
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Equal(1, admin.PrivacyNoticeVersion);
+        Assert.Equal(PrivacyNoticeText.Version, admin.PrivacyNoticeVersion);
         Assert.Null(this._vault.Local);
         Assert.Null(this._vault.SessionStore);
     }
@@ -59,7 +59,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     [Fact]
     public async Task SignIn_NoticeAcknowledged_GoesStraightToSignedIn()
     {
-        _ = this.QueueSignIn(mustChange: false, acknowledged: 1);
+        _ = this.QueueSignIn(mustChange: false, acknowledged: PrivacyNoticeText.Version);
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -83,7 +83,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal("nxs_signin", this._vault.Local!.Token);
-        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.Version, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -185,21 +185,71 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 s_deviceSession,
                 "Owner",
                 ["*"])));
-        // The server moved to version 2 while this member only acknowledged version 1.
+        // The server is at version 2 while this member only acknowledged version 1.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 1)));
         this._factory.Enqueue(session);
 
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Equal(2, admin.PrivacyNoticeVersion);
+        Assert.Equal(PrivacyNoticeText.Version, admin.PrivacyNoticeVersion);
 
         OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
-        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(2, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.Version, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task ServerWithAnotherVersion_SignIn_RecordsNothing(int offset)
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + offset, 0)));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.False(admin.CanShowPrivacyNotice);
+
+        OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
+
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.Null(this._vault.Local);
+        _ = session.Compliance.DidNotReceive().AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ServerWithAnotherVersion_Restore_RecordsNothing()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "nxs_rotated",
+                s_organization,
+                s_member,
+                s_deviceSession,
+                "Owner",
+                ["*"])));
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + 1, PrivacyNoticeText.Version)));
+        this._factory.Enqueue(session);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
+        Assert.False(admin.CanShowPrivacyNotice);
+        Assert.Equal(OpStatus.Invalid, await admin.AcknowledgePrivacyNoticeAsync());
+        _ = session.Compliance.DidNotReceive().AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     private AdminSession Create()
@@ -233,7 +283,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 mustChange,
                 string.Empty)));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, acknowledged)));
         _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         this._factory.Enqueue(session);
         return session;

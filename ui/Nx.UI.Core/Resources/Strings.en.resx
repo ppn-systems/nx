@@ -2227,7 +2227,9 @@
     <value>Version {0}</value>
   </data>
   <data name="PrivacyNoticeBody" xml:space="preserve">
-    <value>Your organization processes your personal data in this system: your account details, messages, files, and sign-in and security events. The purpose is internal communication and customer support for the organization. Only the organization's authorised administrators can see this data. It is kept according to the organization's retention policy. You have the right to access, correct and erase your data and to withdraw your consent; contact your organization's administrator to exercise these rights.</value>
+    <value>People the organization owner has authorised can view and delete the pictures you send in groups, in private 1-1 messages and to customers, including pictures you sent before. Every viewing and every deletion is recorded in the log.
+
+Your organization processes your personal data in this system: your account details, messages, files, and sign-in and security events. The purpose is internal communication and customer support for the organization. Only the organization's authorised administrators can see this data. It is kept according to the organization's retention policy. You have the right to access, correct and erase your data and to withdraw your consent; contact your organization's administrator to exercise these rights.</value>
   </data>
   <data name="PrivacyNoticeAccept" xml:space="preserve">
     <value>I have read and accept</value>

@@ -10,5 +10,5 @@ public static class PrivacyNoticeContent
     /// Version of the notice text shipped in <c>Strings*.resx</c>. Bump together with <c>PrivacyNoticePolicy.CurrentVersion</c>
     /// on the server and the portal text; a bump makes every member acknowledge again.
     /// </summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 }

@@ -165,7 +165,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetStatus_AfterSignIn_ReturnsCurrentVersionOneAndAcknowledgedZero()
+    public async Task GetStatus_AfterSignIn_ReturnsCurrentVersionAndAcknowledgedZero()
     {
         SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
@@ -175,24 +175,24 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             using GetPrivacyNoticeStatusReply reply = await session.RequestAsync<GetPrivacyNoticeStatusReply>(lease.Value).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, reply.Status);
-            Assert.Equal(1, reply.CurrentVersion);
+            Assert.Equal(PrivacyNoticePolicy.CurrentVersion, reply.CurrentVersion);
             Assert.Equal(0, reply.AcknowledgedVersion);
         }
     }
 
     [Fact]
-    public async Task Acknowledge_Current_ThenGetStatus_ReturnsAcknowledgedVersionOne()
+    public async Task Acknowledge_Current_ThenGetStatus_ReturnsThatVersion()
     {
         SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
 
-            Assert.Equal(OpStatus.Ok, await session.Compliance.AcknowledgePrivacyNoticeAsync(1).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await session.Compliance.AcknowledgePrivacyNoticeAsync(PrivacyNoticePolicy.CurrentVersion).ConfigureAwait(true));
 
             PrivacyNoticeStatusSnapshot? status = await session.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
             Assert.NotNull(status);
-            Assert.Equal(1, status.CurrentVersion);
-            Assert.Equal(1, status.AcknowledgedVersion);
+            Assert.Equal(PrivacyNoticePolicy.CurrentVersion, status.CurrentVersion);
+            Assert.Equal(PrivacyNoticePolicy.CurrentVersion, status.AcknowledgedVersion);
             Assert.False(status.NeedsAcknowledgement);
         }
     }

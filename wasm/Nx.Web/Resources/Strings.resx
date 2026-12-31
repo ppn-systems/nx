@@ -744,6 +744,9 @@
   <data name="PrivacyNotice_Title" xml:space="preserve"><value>Thông báo về quyền riêng tư</value></data>
   <data name="PrivacyNotice_Version" xml:space="preserve"><value>Phiên bản {0}</value></data>
   <data name="PrivacyNotice_Body" xml:space="preserve"><value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xóa dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value></data>
+  <data name="PrivacyNotice_Pictures" xml:space="preserve"><value>Người được chủ tổ chức cấp quyền có thể xem và xóa ảnh bạn gửi trong nhóm, trong tin nhắn riêng 1-1 và gửi cho khách, kể cả ảnh đã gửi trước đây. Mỗi lần xem hoặc xóa đều được ghi vào nhật ký.</value></data>
+  <data name="PrivacyNotice_Outdated" xml:space="preserve"><value>Trang đang mở không đúng phiên bản của thông báo hiện hành, nên chưa thể ghi nhận xác nhận. Hãy tải lại trang để cập nhật.</value></data>
+  <data name="PrivacyNotice_Reload" xml:space="preserve"><value>Tải lại trang</value></data>
   <data name="PrivacyNotice_Accept" xml:space="preserve"><value>Tôi đã đọc và đồng ý</value></data>
   <data name="PrivacyNotice_Continue" xml:space="preserve"><value>Tiếp tục</value></data>
   <data name="PrivacyNotice_Error" xml:space="preserve"><value>Không thể ghi nhận xác nhận. Vui lòng thử lại.</value></data>
