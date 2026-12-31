@@ -88,11 +88,21 @@ public sealed partial class StaffFilesScreen
         await this.RunAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Whether a failed file may be tried again. A store that takes no file is asked for no new upload; a file that was
+    /// sent already may still be filed.
+    /// </summary>
+    public bool MayRetry(StaffUpload upload)
+    {
+        ArgumentNullException.ThrowIfNull(upload);
+        return upload.CanRetry && this.CanManage && (upload.ObjectId != Guid.Empty || this.StoreEncrypts);
+    }
+
     /// <summary>Sends a failed file again, without choosing it anew.</summary>
     public Task RetryAsync(StaffUpload upload, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(upload);
-        if (this.IsRunning || !this.CanManage || !upload.CanRetry || !_uploads.Contains(upload))
+        if (this.IsRunning || !this.MayRetry(upload) || !_uploads.Contains(upload))
         {
             return Task.CompletedTask;
         }

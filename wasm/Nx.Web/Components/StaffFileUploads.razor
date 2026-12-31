@@ -32,7 +32,7 @@
                         default:
                             <p class="error file-item__wide" role="alert">@L[upload.ErrorKey ?? "StaffFile_Error_Transfer"]</p>
                             <div class="cluster file-item__wide">
-                                @if (upload.CanRetry)
+                                @if (files.MayRetry(upload))
                                 {
                                     <button type="button" class="btn btn--secondary btn--sm act-upload-retry" disabled="@files.IsRunning" @onclick="() => files.RetryAsync(upload)">@L["State_Retry"]</button>
                                 }

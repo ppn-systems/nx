@@ -646,6 +646,59 @@ public sealed class StaffFilesScreenTests
     }
 
     [Fact]
+    public async Task ReadAlone_HoldsNoName_FromTheFirstList()
+    {
+        _ = _nodes.Remove(AdminPermissions.StaffRecordManage);
+        _ = _nodes.Remove(AdminPermissions.StaffRecordReveal);
+
+        StaffFile file = await this.OpenWithFileAsync(StaffFileKind.Degree).ConfigureAwait(true);
+
+        Assert.Equal((string.Empty, string.Empty), (file.Name, file.UploaderName));
+    }
+
+    [Fact]
+    public async Task WithoutReveal_APressAsksForNoLink()
+    {
+        _ = _nodes.Remove(AdminPermissions.StaffRecordReveal);
+        StaffFile file = await this.OpenWithFileAsync(StaffFileKind.Degree, "image/png").ConfigureAwait(true);
+
+        await _files.OpenAsync(file).ConfigureAwait(true);
+        await _files.DownloadAsync(file, "x").ConfigureAwait(true);
+
+        Assert.Equal((0, 0), (_server.Opened, _server.Downloaded));
+        Assert.Null(_files.Preview);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnceTheStoreTakesNoFile_ATryAgainAsksForNoUpload_ButStillFilesWhatWasSent(bool sent)
+    {
+        await this.OpenAsync().ConfigureAwait(true);
+        this.Choose(("mot.pdf", "application/pdf", 10));
+        if (sent)
+        {
+            _server.CompleteStatus.Enqueue(OpStatus.Unavailable);
+        }
+        else
+        {
+            _transfer.Results.Enqueue(TransferResult.Failed);
+        }
+
+        await _files.ChooseAsync(StaffFileKind.Degree, "in", "x").ConfigureAwait(true);
+        _server.StoreEncrypts = false;
+        await _files.LoadAsync().ConfigureAwait(true);
+        StaffUpload failed = Assert.Single(_files.Uploads);
+
+        Assert.Equal(sent, _files.MayRetry(failed));
+        await _files.RetryAsync(failed).ConfigureAwait(true);
+
+        _ = Assert.Single(_server.Requested);
+        _ = Assert.Single(_transfer.Sent);
+        Assert.Equal(sent ? 2 : 0, _server.Completed.Count);
+    }
+
+    [Fact]
     public async Task WithoutTheAddress_NothingMoves()
     {
         _storage = new StorageOptions();

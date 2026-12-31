@@ -89,6 +89,18 @@ public sealed partial class StaffFilesPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task ReadAlone_ShowsEveryFileWithoutAName()
+    {
+        DomRenderer page = await this.OpenAsync([Read], StaffFileRules.Slots).ConfigureAwait(true);
+        IReadOnlyList<DomNode> all = await page.NodesAsync().ConfigureAwait(true);
+
+        Assert.Equal(StaffFileRules.Slots.Count, All(all, static n => n.HasClass("file-item")).Count);
+        Assert.Empty(All(all, static n => n.HasClass("file-item__name")));
+        Assert.DoesNotContain("tep-", all[0].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Người Thử thêm", all[0].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TwoIdFrontsAndOneOther_AreAllShown_EachDeletable()
     {
         DomRenderer page = await this.OpenAsync([Read, Manage], [StaffFileKind.IdCardFront, StaffFileKind.IdCardFront, StaffFileKind.Other]).ConfigureAwait(true);
