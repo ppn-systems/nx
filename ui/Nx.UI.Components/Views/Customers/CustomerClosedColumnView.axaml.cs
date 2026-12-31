@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -36,6 +37,17 @@ public partial class CustomerClosedColumnView : UserControl
         _drag = new CardDrag(this, CardList, _ => this.Workspace is { Customers.CanMove: true }, this.Drop);
     }
 
+    /// <summary>True where a line above already names the column and its count; the period is still said.</summary>
+    public static readonly StyledProperty<bool> HidesHeaderProperty =
+        AvaloniaProperty.Register<CustomerClosedColumnView, bool>(nameof(HidesHeader));
+
+    /// <summary>True where a line above already names the column and its count; the period is still said.</summary>
+    public bool HidesHeader
+    {
+        get => this.GetValue(HidesHeaderProperty);
+        set => this.SetValue(HidesHeaderProperty, value);
+    }
+
     /// <summary>The menu last opened for a card.</summary>
     public ContextMenu? CardMenu { get; private set; }
 
@@ -43,6 +55,17 @@ public partial class CustomerClosedColumnView : UserControl
 
     private static ListBoxItem? ItemOf(object? source)
         => (source as Control)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+        if (change.Property == HidesHeaderProperty)
+        {
+            ColumnTitle.IsVisible = !this.HidesHeader;
+        }
+    }
 
     private void OnListTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {

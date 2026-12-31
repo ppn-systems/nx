@@ -49,6 +49,34 @@
         <Style Selector=".touch Button.chip, .touch Button.quiet, .touch Button.filter, .touch CheckBox">
             <Setter Property="MinHeight" Value="44" />
         </Style>
+        <!-- A phone keeps the head low; no text of it is under 12. -->
+        <Style Selector="Grid#CustomerHead">
+            <Setter Property="Margin" Value="12,10,12,4" />
+        </Style>
+        <Style Selector=".touch Grid#CustomerHead">
+            <Setter Property="Margin" Value="12,6,12,2" />
+        </Style>
+        <Style Selector="Border#CustomerFilterLine">
+            <Setter Property="Padding" Value="10,6,8,6" />
+        </Style>
+        <Style Selector=".touch Border#CustomerFilterLine">
+            <Setter Property="Padding" Value="10,2,8,4" />
+        </Style>
+        <Style Selector="StackPanel#CustomerFilterRows">
+            <Setter Property="Spacing" Value="6" />
+        </Style>
+        <Style Selector=".touch StackPanel#CustomerFilterRows">
+            <Setter Property="Spacing" Value="4" />
+        </Style>
+        <Style Selector="TextBlock.count">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="TextBlock.fine">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector=".touch TextBlock.count, .touch TextBlock.fine">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
         <Style Selector="Button.view">
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -77,16 +105,18 @@
         </Style>
         <Style Selector=".touch Button.view">
             <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="Padding" Value="8,0" />
         </Style>
     </UserControl.Styles>
 
     <Grid x:Name="CustomerListRoot" ColumnDefinitions="*,Auto" Classes.touch="{Binding Navigation.IsCompactLayout}">
         <Panel x:Name="CustomerMain">
         <Grid RowDefinitions="Auto,*">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,10,12,4">
+            <Grid x:Name="CustomerHead" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                 <TextBlock x:Name="CustomerTitle" Text="{Binding Customers.TitleText}" AutomationProperties.HeadingLevel="1" VerticalAlignment="Center"
                            FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                <Border Grid.Column="1" Padding="3" Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.RadiusMedium}">
+                <Border Grid.Column="1" HorizontalAlignment="Right" Padding="3" Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.RadiusMedium}">
                     <StackPanel Orientation="Horizontal" Spacing="3">
                         <Button x:Name="BoardViewButton" Classes="view" Classes.selected="{Binding Customers.IsBoard}"
                                 Command="{Binding Customers.ShowBoardCommand}" Content="{Binding Customers.BoardText}">
@@ -130,8 +160,8 @@
 
             <Grid x:Name="CustomerWork" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto,Auto" IsVisible="{Binding !Customers.IsBook}">
                 <!-- One line of filters: the chips scroll, the button stays. -->
-                <Border Grid.Row="0" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="10,6,8,6">
-                    <StackPanel Spacing="6">
+                <Border x:Name="CustomerFilterLine" Grid.Row="0" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                    <StackPanel x:Name="CustomerFilterRows">
                     <!-- Which pipeline is shown, when there is something to choose. -->
                     <Button x:Name="CustomerPipelineButton" Classes="quiet" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
                             IsVisible="{Binding Customers.Chooser.IsVisible}"
@@ -168,7 +198,7 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                                                 <TextBlock Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                           HorizontalAlignment="Center" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                                                           HorizontalAlignment="Center" Classes="count" AutomationProperties.AccessibilityView="Raw" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -317,10 +347,10 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
-                        <customerViews:CustomerColumnView x:Name="CustomerStepColumn" Grid.Row="1" Classes="board" ShowsStep="True"
+                        <customerViews:CustomerColumnView x:Name="CustomerStepColumn" Grid.Row="1" Classes="board" ShowsStep="True" HidesHeader="True"
                                                           DataContext="{Binding Customers.SelectedStepColumn}"
                                                           IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedStepColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <customerViews:CustomerClosedColumnView x:Name="CustomerStepClosedColumn" Grid.Row="1"
+                        <customerViews:CustomerClosedColumnView x:Name="CustomerStepClosedColumn" Grid.Row="1" HidesHeader="True"
                                                                 DataContext="{Binding Customers.SelectedClosedColumn}"
                                                                 IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedClosedColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Grid>
@@ -401,7 +431,7 @@
                                             ClockIdentifier="24HourClock" SelectedTime="{Binding Customers.TaskForm.Own.Time, Mode=TwoWay}"
                                             AutomationProperties.Name="{Binding L.CareTaskTime}" />
                                 <TextBlock Text="{Binding L.CareReplyWindowNotice}" IsVisible="{Binding Customers.TaskForm.IsAfterReplyWindow}"
-                                           FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                                           Classes="fine" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                                 <TextBlock x:Name="CustomerRescheduleRefusal" Text="{Binding Customers.TaskForm.Refusal}"
                                            IsVisible="{Binding Customers.TaskForm.HasRefusal}" AutomationProperties.LiveSetting="Polite"
                                            FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />

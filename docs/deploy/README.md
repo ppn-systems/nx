@@ -7,7 +7,7 @@ Mỗi service là một image Native AOT riêng trên GHCR (`ghcr.io/<owner>/nx-
 
 ## Khi nào build
 
-Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay **Server images** (`images.yml`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build mobile head, không build image).
+Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay **Server images** (`images.yml`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build head Android, không build image). App iPhone được dựng riêng: [ios.md](ios.md).
 
 CI không chạy mọi test ở mỗi lần: một PR chỉ chạy phần mà thay đổi của nó có thể làm hỏng, một push lên `master` không chạy lại những gì PR đã chứng minh, và mỗi ngày (02:41 giờ Việt Nam) có một lần chạy toàn bộ. Test server trên Windows chỉ chạy trong lần chạy hằng ngày hoặc khi chạy tay CI. **Trước khi publish release, không được còn issue nào gắn nhãn `ci-daily` đang mở**: issue đó nghĩa là lần chạy hằng ngày đang đỏ.
 
@@ -142,7 +142,7 @@ scripts/gh-bootstrap-environments.sh --list                # chỉ in tên
 
 Script yêu cầu `gh` đã đăng nhập; bỏ trống = bỏ qua; không bao giờ in giá trị.
 
-Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
+Chi tiết release/image: `packages.md`. App iPhone (workflow **iOS app**, chỉ chạy trong simulator): [ios.md](ios.md). Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
 
 ## PostgreSQL: prepared statements và connection pooler
 
