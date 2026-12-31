@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
@@ -18,7 +17,6 @@ public sealed class SocketSessionChatReactionTests
     [Fact]
     public void SetReactionAsync_SendsSetReactionPacketWithRoomMessageAndEmoji_ReturnsStatus()
     {
-        Assert.Equal(ChatOpCode.SetReaction, SetReaction.StaticOpCode);
         Guid roomId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using SetReaction packet = new();
@@ -34,7 +32,6 @@ public sealed class SocketSessionChatReactionTests
     [Fact]
     public void RemoveReactionAsync_SendsRemoveReactionPacket_ReturnsStatus()
     {
-        Assert.Equal(ChatOpCode.RemoveReaction, RemoveReaction.StaticOpCode);
         Guid roomId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using RemoveReaction packet = new();

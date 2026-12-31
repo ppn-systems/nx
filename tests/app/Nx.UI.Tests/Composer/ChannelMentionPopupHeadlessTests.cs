@@ -14,7 +14,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -461,14 +460,7 @@ public sealed class ChannelMentionPopupHeadlessTests
 
         public TextPresenter Presenter => this.Composer.GetVisualDescendants().OfType<TextPresenter>().First();
 
-        public void Pump()
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public void Pump() => HeadlessPump.Run(6);
 
         public void Type(string text)
         {

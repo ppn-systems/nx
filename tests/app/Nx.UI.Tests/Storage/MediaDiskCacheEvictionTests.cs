@@ -9,10 +9,11 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Tests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Storage;
-using Xunit;
 using Nx.UI.Tests.Fixtures;
+using Xunit;
 
 namespace Nx.UI.Tests.Storage;
 
@@ -21,31 +22,18 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     private const string Scope = "0123456789abcdef";
     private static readonly string[] s_wipeWords = ["Delete", "Clear", "Wipe", "Purge"];
     private static readonly string[] s_productionFolders = ["app", "ui", "socket"];
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-mediaevict-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-mediaevict-");
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly FixedKeyStore _store = new();
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // best effort
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
-    private string Dir => Path.Combine(_root, Scope);
+    private string Dir => Path.Combine(_temp.Path, Scope);
 
     private long DirBytes() => Directory.Exists(this.Dir) ? new DirectoryInfo(this.Dir).GetFiles().Sum(static f => f.Length) : 0;
 
     private MediaDiskCache NewCache(long maxBytes = MediaDiskCache.DefaultMaxBytes, TimeSpan? maxAge = null)
-        => new(Scope, _root, _store, maxBytes, maxAge, _time);
+        => new(Scope, _temp.Path, _store, maxBytes, maxAge, _time);
 
     [Fact]
     public async Task Sweep_OverCap_EvictsOldestFirstDownToLowWater()
@@ -201,12 +189,12 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     [Fact]
     public async Task LocalStorageUsageService_MeasureAsync_MediaBytesEqualsEncryptedFilesOnDisk()
     {
-        MediaDiskCache cache = new(Scope, Path.Combine(_root, "media"), _store);
+        MediaDiskCache cache = new(Scope, _temp.File("media"), _store);
         await cache.WriteAsync(Guid.CreateVersion7(), RandomNumberGenerator.GetBytes(10_000));
         await cache.WriteAsync(Guid.CreateVersion7(), RandomNumberGenerator.GetBytes(10_000));
-        long expected = new DirectoryInfo(Path.Combine(_root, "media")).GetFiles("*", SearchOption.AllDirectories).Sum(static f => f.Length);
+        long expected = new DirectoryInfo(_temp.File("media")).GetFiles("*", SearchOption.AllDirectories).Sum(static f => f.Length);
 
-        LocalStorageUsageService usage = new(rootDirectory: _root);
+        LocalStorageUsageService usage = new(rootDirectory: _temp.Path);
         Nx.UI.Core.Models.StorageUsageSnapshot measured = await usage.MeasureAsync();
 
         Assert.True(expected > 20_000);
@@ -216,7 +204,7 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     private static string[] FilesContaining(string call)
     {
         return [.. s_productionFolders
-            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(RepositoryFolder.Root, folder), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(folder => Directory.EnumerateFiles(RepositoryFiles.PathOf(folder), "*.cs", SearchOption.AllDirectories))
             .Where(file => File.ReadAllText(file).Contains(call, StringComparison.Ordinal))
             .Select(static file => Path.GetFileName(file))];
     }

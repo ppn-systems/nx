@@ -68,6 +68,12 @@ internal static class InboxFilterSql
               ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
             """;
 
+        // A conversation that holds only friend request cards is no conversation waiting for an agent yet.
+        internal const string SomebodyWrote = """
+            (c.last_seq = 0 OR c.last_seq > (SELECT count(*) FROM omni_friend_invite AS i
+                                             WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id))
+            """;
+
         // $3 apply visibility, $4 accounts: what Count counts among.
         internal const string Countable = $"""
             c.organization_id = $1
@@ -161,6 +167,7 @@ internal static class InboxFilterSql
                 FROM (SELECT 1
                       {Conditions.From}
                       WHERE {Conditions.Countable} AND cardinality(c.assignee_member_ids) = 0
+                        AND {Conditions.SomebodyWrote}
                       LIMIT 100) AS n);
         """;
 }

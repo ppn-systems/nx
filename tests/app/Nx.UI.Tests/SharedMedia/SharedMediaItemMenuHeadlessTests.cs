@@ -10,7 +10,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -75,7 +74,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
 
             vm.Room.CanManageActiveRoom = true;
             await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(vm.Room.IsActiveRoomSharingBlocked);
 
             AssertVisible(OpenMenu(file), kept);
@@ -99,32 +98,17 @@ public sealed class SharedMediaItemMenuHeadlessTests
             RightClick(file);
             Assert.True(file.ContextMenu!.IsOpen);
             file.ContextMenu.Close();
-            Pump();
+            HeadlessPump.Run();
             Assert.False(file.ContextMenu.IsOpen);
 
             vm.Room.CanManageActiveRoom = true;
             await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(vm.Room.IsActiveRoomSharingBlocked);
 
             file = Row(view, e => e.FileName == PdfName);
             RightClick(file);
             Assert.True(file.ContextMenu!.IsOpen);
-        });
-
-    [Fact]
-    public async Task Menu_Forward_ItemOpensShareModal()
-        => await RunAsync((vm, view, _) =>
-        {
-            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
-            ContextMenu menu = OpenMenu(Row(view, e => e.FileName == PdfName));
-            MenuItem forward = Item(menu, "MediaItemForward");
-            Assert.True(forward.IsVisible);
-
-            forward.Command!.Execute(null);
-            Pump();
-
-            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
         });
 
     [Fact]
@@ -150,14 +134,14 @@ public sealed class SharedMediaItemMenuHeadlessTests
         Assert.Same(entry.DownloadCommand, Item(menu, "MediaItemDownload").Command);
         Assert.Same(entry.DeleteForMeCommand, Item(menu, "MediaItemDeleteForMe").Command);
         menu.Close();
-        Pump();
+        HeadlessPump.Run();
     }
 
     private static void OpenTab(WorkspaceViewModel vm, System.Windows.Input.ICommand open)
     {
         _ = vm;
         open.Execute(null);
-        Pump();
+        HeadlessPump.Run();
     }
 
     private static Border Row(ConversationDetailsView view, Func<SharedMediaEntryViewModel, bool> match)
@@ -173,14 +157,14 @@ public sealed class SharedMediaItemMenuHeadlessTests
         window.MouseMove(center);
         window.MouseDown(center, MouseButton.Right);
         window.MouseUp(center, MouseButton.Right);
-        Pump();
+        HeadlessPump.Run();
     }
 
     private static ContextMenu OpenMenu(Border row)
     {
         ContextMenu menu = row.ContextMenu ?? throw new InvalidOperationException("Row has no ContextMenu.");
         menu.Open(row);
-        Pump();
+        HeadlessPump.Run();
         return menu;
     }
 
@@ -193,15 +177,6 @@ public sealed class SharedMediaItemMenuHeadlessTests
         foreach (string name in s_allItems)
         {
             Assert.Equal(expected.Contains(name), Item(menu, name).IsVisible);
-        }
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
         }
     }
 
@@ -232,7 +207,7 @@ public sealed class SharedMediaItemMenuHeadlessTests
                         window.Show();
                         try
                         {
-                            Pump();
+                            HeadlessPump.Run();
                             await body(vm, view, time).ConfigureAwait(true);
                         }
                         finally

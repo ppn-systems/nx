@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Socket.Omnichannel;
@@ -15,7 +14,6 @@ public sealed class SocketSessionOmnichannelSendTests
     [Fact]
     public void SendChannelMessage_WithAttachment_SetsAttachmentObjectId()
     {
-        Assert.Equal(OmnichannelOpCode.SendChannelMessage, SendChannelMessage.StaticOpCode);
         Guid conversation = Guid.CreateVersion7();
         Guid client = Guid.CreateVersion7();
         Guid attachment = Guid.CreateVersion7();

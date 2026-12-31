@@ -9,12 +9,12 @@ using System.IO;
 using System.Resources;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Nx.Contracts.Tests;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Text;
 
@@ -50,6 +50,30 @@ public sealed partial class LocalizationResxTests
         }
     }
 
+    // The parity test cannot see a key that is missing from both files: the key itself is then shown.
+    [Theory]
+    [InlineData("MentionLimitExceededFormat", 1)]
+    [InlineData("RateLimitedNotice", 0)]
+    [InlineData("ErrorSignInRateLimitedMessage", 0)]
+    [InlineData("ErrorSignInServerBusyMessage", 0)]
+    [InlineData("ErrorSignInUpdateRequiredMessage", 0)]
+    [InlineData("ErrorSignInFailedMessage", 0)]
+    [InlineData("ErrorDeviceStorageMessage", 0)]
+    [InlineData("ErrorDeviceStorageTitle", 0)]
+    public void Key_HasItsOwnTextInBothLanguages(string key, int placeholders)
+    {
+        LocalizationService loc = new();
+        string vietnamese = loc.Get(key);
+        loc.Locale = AppLocale.English;
+        string english = loc.Get(key);
+
+        Assert.NotEqual(key, vietnamese);
+        Assert.NotEqual(key, english);
+        Assert.NotEqual(vietnamese, english);
+        Assert.Equal(placeholders, ExtractPlaceholders(vietnamese).Count);
+        Assert.Equal(placeholders, ExtractPlaceholders(english).Count);
+    }
+
     [Fact]
     public void LocalizationService_SetLocale_RaisesPropertyChangedAndSwitchesStrings()
     {
@@ -69,8 +93,7 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoAxamlViews_ContainHardcodedVietnameseText()
     {
-        string repoRoot = RepositoryFolder.Root;
-        string componentsDir = Path.Combine(repoRoot, "ui", "Nx.UI.Components");
+        string componentsDir = RepositoryFiles.PathOf("ui/Nx.UI.Components");
         List<string> violations = [];
 
         foreach (string file in Directory.EnumerateFiles(componentsDir, "*.axaml", SearchOption.AllDirectories))
@@ -85,7 +108,7 @@ public sealed partial class LocalizationResxTests
             string content = XmlCommentRegex().Replace(File.ReadAllText(file), string.Empty);
             if (VietnameseDiacriticRegex().IsMatch(content))
             {
-                violations.Add(Path.GetRelativePath(repoRoot, file).Replace('\\', '/'));
+                violations.Add(RepositoryFiles.Relative(file));
             }
         }
 
@@ -97,14 +120,13 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoViewModelsComponentsOrShell_ContainHardcodedVietnameseStrings()
     {
-        string repoRoot = RepositoryFolder.Root;
         string[] targetDirs =
         [
-            Path.Combine(repoRoot, "ui", "Nx.UI.ViewModels"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Components"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Core", "Text"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Core", "Localization"),
-            Path.Combine(repoRoot, "app", "Nx.Shell"),
+            RepositoryFiles.PathOf("ui/Nx.UI.ViewModels"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Components"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Core/Text"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Core/Localization"),
+            RepositoryFiles.PathOf("app/Nx.Shell"),
         ];
 
         List<string> violations = [];
@@ -122,7 +144,7 @@ public sealed partial class LocalizationResxTests
 
                 if (VietnameseDiacriticRegex().IsMatch(File.ReadAllText(file)))
                 {
-                    violations.Add(Path.GetRelativePath(repoRoot, file).Replace('\\', '/'));
+                    violations.Add(RepositoryFiles.Relative(file));
                 }
             }
         }

@@ -4,8 +4,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Socket.Omnichannel;
@@ -37,6 +39,39 @@ internal sealed class ChannelFriendSocketClient : IChannelFriendSocketClient
             req => PopulateUndoChannelFriendRequest(req, channelAccountId, sendRequestId),
             static reply => CopyChannelFriendStarted(reply),
             ct);
+
+    /// <inheritdoc />
+    public Task<AnswerChannelFriendInviteOutcome> AnswerChannelFriendInviteAsync(Guid conversationId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<AnswerChannelFriendInvite, AnswerChannelFriendInviteReply, AnswerChannelFriendInviteOutcome>(
+            req => PopulateAnswerChannelFriendInvite(req, conversationId, messageId, answer),
+            static reply => CopyAnswerChannelFriendInvite(reply),
+            ct);
+
+    /// <inheritdoc />
+    public IDisposable SubscribeChannelFriendInviteChanged(Action<ChannelFriendInviteChangedSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ChannelFriendInviteChangedEvent>(pkt =>
+        {
+            if (CopyChannelFriendInvite(pkt.Invite) is { } invite)
+            {
+                callback(new ChannelFriendInviteChangedSnapshot(pkt.ConversationId, pkt.MessageId, invite));
+            }
+        });
+    }
+
+    internal static void PopulateAnswerChannelFriendInvite(AnswerChannelFriendInvite req, Guid conversationId, Guid messageId, ChannelFriendInviteAnswer answer)
+    {
+        req.ConversationId = conversationId;
+        req.MessageId = messageId;
+        req.Answer = answer;
+    }
+
+    internal static AnswerChannelFriendInviteOutcome CopyAnswerChannelFriendInvite(AnswerChannelFriendInviteReply reply)
+        => new(reply.Status, reply.Refusal, CopyChannelFriendInvite(reply.Invite));
+
+    internal static ChannelFriendInviteSnapshot? CopyChannelFriendInvite(ChannelFriendInviteWire? w)
+        => w is null || !w.HasInvite ? null : new ChannelFriendInviteSnapshot(w.State, w.Note, w.RequestedAtUnixMs, w.ClosedAtUnixMs);
 
     /// <inheritdoc />
     public Task<ChannelFriendRequestPollOutcome> GetChannelFriendRequestAsync(Guid requestId, CancellationToken ct = default)

@@ -18,7 +18,7 @@ public sealed class WireManifestGoldenTests
     public void WireManifest_MatchesCheckedInGoldenFile()
     {
         string goldenPath = Path.Combine(
-            FindContractsTestDir(),
+            RepositoryFiles.PathOf("tests/contracts/Nx.Contracts.Tests"),
             "wire-manifest.v1.txt");
 
         Assert.True(File.Exists(goldenPath), $"Golden manifest missing: {goldenPath}");
@@ -59,22 +59,5 @@ public sealed class WireManifestGoldenTests
         }
 
         return string.Join("\n", rows.OrderBy(static r => r.OpCode).Select(static r => r.Line));
-    }
-
-    private static string FindContractsTestDir()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, "tests", "contracts", "Nx.Contracts.Tests");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate tests/contracts/Nx.Contracts.Tests.");
     }
 }

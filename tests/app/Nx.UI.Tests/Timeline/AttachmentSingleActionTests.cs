@@ -12,7 +12,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
@@ -50,7 +49,7 @@ public sealed class AttachmentSingleActionTests
                 window.Show();
                 try
                 {
-                    Pump();
+                    HeadlessPump.Run();
                     Button target = FindOpenTarget(control);
                     Click(target);
                     AssertAfterRowClick(picker);
@@ -79,7 +78,7 @@ public sealed class AttachmentSingleActionTests
                 window.Show();
                 try
                 {
-                    Pump();
+                    HeadlessPump.Run();
                     Button folder = control.GetVisualDescendants().OfType<Button>()
                         .First(b => Avalonia.Automation.AutomationProperties.GetName(b) == entry.OpenFolderTooltip);
                     Click(folder);
@@ -113,7 +112,7 @@ public sealed class AttachmentSingleActionTests
                 window.Show();
                 try
                 {
-                    Pump();
+                    HeadlessPump.Run();
                     Assert.False(entry.ShowAttachmentPreviewArea);
                     Assert.DoesNotContain(control.GetVisualDescendants(), v => v is Ellipse);
                     Assert.DoesNotContain(
@@ -353,15 +352,6 @@ public sealed class AttachmentSingleActionTests
         Point center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(center, MouseButton.Left);
         window.MouseUp(center, MouseButton.Left);
-        Pump();
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
+        HeadlessPump.Run();
     }
 }

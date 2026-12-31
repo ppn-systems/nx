@@ -37,6 +37,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
     private readonly IIdentityAuditWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelFriendRequestSettings _settings;
+    private readonly IChannelFriendInviteStore _invites;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -48,6 +49,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         IIdentityAuditWriter audit,
         CallerAccessGuard guard,
         ChannelFriendRequestSettings settings,
+        IChannelFriendInviteStore invites,
         TimeProvider time,
         ILogger logger)
     {
@@ -57,6 +59,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(invites);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -66,6 +69,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         _audit = audit;
         _guard = guard;
         _settings = settings;
+        _invites = invites;
         _time = time;
         _logger = logger;
     }
@@ -384,6 +388,12 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             }
 
             providerUserId = lookup.ProviderUserId;
+
+            // Sent to somebody who has asked, the request would count as accepting theirs: that is answered on its card.
+            if (await _invites.HasOpenCardAsync(context.OrganizationId, account.Id, providerUserId, ct).ConfigureAwait(false))
+            {
+                return this.Refuse(context, OpStatus.Conflict, ChannelFriendRequestRefusal.FriendRequestOpen);
+            }
         }
 
         Guid id = Guid.CreateVersion7();

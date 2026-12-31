@@ -4,10 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Xml.Linq;
-using Nx.UI.Tests.Fixtures;
+using Nx.Contracts.Tests;
 
 namespace Nx.UI.Tests.Theme;
 
@@ -19,8 +18,7 @@ internal sealed class ThemePalette
 
     private ThemePalette()
     {
-        this.Root = RepositoryFolder.Root;
-        XElement root = XDocument.Load(Path.Combine(this.Root, "ui", "Nx.UI.Components", "Themes", "ThemeResources.axaml")).Root!;
+        XElement root = XDocument.Load(RepositoryFiles.PathOf("ui/Nx.UI.Components/Themes/ThemeResources.axaml")).Root!;
         foreach (XElement theme in root.Descendants(s_ui + "ResourceDictionary").Where(static e => e.Attribute(s_x + "Key") is not null))
         {
             this.Themes[theme.Attribute(s_x + "Key")!.Value] = Colors(theme.Elements());
@@ -37,8 +35,6 @@ internal sealed class ThemePalette
     }
 
     public static ThemePalette Instance { get; } = new();
-
-    public string Root { get; }
 
     public Dictionary<string, Dictionary<string, Rgba>> Themes { get; } = new(StringComparer.Ordinal);
 

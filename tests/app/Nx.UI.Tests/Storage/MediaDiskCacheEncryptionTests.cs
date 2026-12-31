@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Storage;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
@@ -16,27 +17,14 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCacheEncryptionTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-mediaenc-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-mediaenc-");
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // best effort
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task WriteAsync_StoresNoPlaintext()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         byte[] marker = "Secret-Media-Marker"u8.ToArray();
 
@@ -61,13 +49,13 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     public async Task RoundTrip_AcrossSizes(int length)
     {
         FakeScopeKeyStore store = new(1);
-        MediaDiskCache writer = new(Scope, _root, store);
+        MediaDiskCache writer = new(Scope, _temp.Path, store);
         Guid id = Guid.CreateVersion7();
         byte[] data = RandomNumberGenerator.GetBytes(length);
 
         await writer.WriteAsync(id, data);
 
-        MediaDiskCache reader = new(Scope, _root, store);
+        MediaDiskCache reader = new(Scope, _temp.Path, store);
         Assert.Equal(data, await reader.TryReadAsync(id));
         long chunks = (length + 65535) / 65536;
         Assert.Equal(25 + length + (16 * chunks), new FileInfo(writer.GetPath(id)).Length);
@@ -76,22 +64,24 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task TryReadAsync_TamperedByte_ReturnsNullAndDeletesFile()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, RandomNumberGenerator.GetBytes(5000));
         await cache.WhenStartupSweepCompletedAsync();
         byte[] file = await File.ReadAllBytesAsync(cache.GetPath(id));
         file[100] ^= 0x01;
         await File.WriteAllBytesAsync(cache.GetPath(id), file);
+        Assert.True(cache.Contains(id));
 
         Assert.Null(await cache.TryReadAsync(id));
+        Assert.False(File.Exists(cache.GetPath(id)));
         Assert.False(cache.Contains(id));
     }
 
     [Fact]
     public async Task TryReadAsync_Truncated_ReturnsNullAndDeletesFile()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, RandomNumberGenerator.GetBytes(65536 + 1000));
         await cache.WhenStartupSweepCompletedAsync();
@@ -105,7 +95,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task TryReadAsync_FileCopiedToOtherObjectId_ReturnsNull()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid a = Guid.CreateVersion7();
         Guid b = Guid.CreateVersion7();
         await cache.WriteAsync(a, RandomNumberGenerator.GetBytes(3000));
@@ -121,9 +111,9 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     public async Task TryReadAsync_DifferentScopeKey_ReturnsNull()
     {
         Guid id = Guid.CreateVersion7();
-        MediaDiskCache writer = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache writer = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         await writer.WriteAsync(id, RandomNumberGenerator.GetBytes(3000));
-        MediaDiskCache other = new(Scope, _root, new FakeScopeKeyStore(2));
+        MediaDiskCache other = new(Scope, _temp.Path, new FakeScopeKeyStore(2));
 
         Assert.Null(await other.TryReadAsync(id));
         Assert.False(other.Contains(id));
@@ -132,12 +122,12 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task TryReadAsync_LegacyPlaintextFile_ReturnsNullAndDeletesIt()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
         // The startup sweep runs on the empty cache first, so it is the read that meets the legacy file.
         _ = cache.Contains(Guid.CreateVersion7());
         await cache.WhenStartupSweepCompletedAsync();
-        _ = Directory.CreateDirectory(Path.Combine(_root, Scope));
+        _ = Directory.CreateDirectory(Path.Combine(_temp.Path, Scope));
         await File.WriteAllBytesAsync(cache.GetPath(id), RandomNumberGenerator.GetBytes(4096));
 
         Assert.Null(await cache.TryReadAsync(id));
@@ -148,7 +138,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task WriteAsync_EmptyData_WritesNothing()
     {
-        MediaDiskCache cache = new(Scope, _root, new FakeScopeKeyStore(1));
+        MediaDiskCache cache = new(Scope, _temp.Path, new FakeScopeKeyStore(1));
         Guid id = Guid.CreateVersion7();
 
         await cache.WriteAsync(id, []);
@@ -159,7 +149,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task WriteAsync_KeyStoreThrows_DoesNotThrowAndWritesNothing()
     {
-        MediaDiskCache cache = new(Scope, _root, new ThrowingKeyStore());
+        MediaDiskCache cache = new(Scope, _temp.Path, new ThrowingKeyStore());
         Guid id = Guid.CreateVersion7();
 
         await cache.WriteAsync(id, [1, 2, 3]);
@@ -171,7 +161,7 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     [Fact]
     public async Task DefaultKeyStore_IsEphemeral_RoundTripsInProcessOnly()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
         byte[] marker = "Secret-Media-Marker-Ephemeral"u8.ToArray();
 
