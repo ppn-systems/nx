@@ -296,7 +296,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// The client's copy of the server's <c>RoomAuthorizer.CanAddMembers</c>, with closed and oversee: a room owner or
     /// moderator who holds the permission, or an organization admin in a public channel; never in a unit's group.
     /// </summary>
-    internal bool MayAddMembers(ConversationRoomItem? room)
+    /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
+    public bool MayAddMembers(ConversationRoomItem? room)
         => room is
         {
             Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel,
