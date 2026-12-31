@@ -1523,6 +1523,15 @@ async function checkListShape(page) {
             check('on a phone a person without trouble takes at most 120 px', found.rows > 0 && found.tallest <= 120, JSON.stringify(found));
         } else {
             check(`at ${width} px the list does not scroll inside`, found.inner <= 0, JSON.stringify(found));
+            const crooked = await page.evaluate(() => {
+                const spread = values => values.length ? Math.round(Math.max(...values) - Math.min(...values)) : 0;
+                const middle = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')];
+                const stacks = [...document.querySelectorAll('#people-table .person-marks .cluster')]
+                    .map(c => spread([...c.querySelectorAll('.badge')].filter((b, _, all) => b.offsetTop !== all[0].offsetTop || b === all[0]).map(b => b.getBoundingClientRect().left)));
+                return { headings: spread(headings.map(middle)), stacked: Math.max(0, ...stacks) };
+            });
+            check(`at ${width} px the headings share a line and stacked badges an edge`, crooked.headings <= 1 && crooked.stacked <= 1, JSON.stringify(crooked));
         }
     }
     await page.setViewportSize(size);

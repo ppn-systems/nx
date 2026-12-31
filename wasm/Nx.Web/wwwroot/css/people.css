@@ -151,7 +151,10 @@ table.grid.people-grid td { width: auto; min-width: 0; padding: 0; border: 0; ba
 .people-grid .actions { grid-column: 7; grid-row: 1 / span 2; justify-self: end; }
 table.grid.people-grid td.actions { margin: 0; }
 table.grid.people-grid td.actions > * { margin: 0; }
-table.grid.people-grid thead th { align-self: center; }
+/* One line for the headings: none of them spans the second row a body row has. */
+table.grid.people-grid thead th { grid-row: 1; align-self: center; }
+/* Badges stacked under one another start at the same edge: the gap of their cluster spaces them. */
+table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
 /* A name with nothing under it stands in the middle of its row. */
 @media (min-width: 900px) {
     table.grid.people-grid tbody tr:has(> .person-work:empty) > .cell-name { grid-row: 1 / span 2; align-self: center; }
