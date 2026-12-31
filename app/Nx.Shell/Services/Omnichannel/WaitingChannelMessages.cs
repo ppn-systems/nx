@@ -23,12 +23,6 @@ internal sealed class WaitingChannelMessages(TimeProvider time)
     /// <summary>A message that waited longer than this is no news any more.</summary>
     internal static readonly TimeSpan NewsFor = TimeSpan.FromMinutes(1);
 
-    /// <summary>
-    /// A message the platform dates this far back is history, not news. Wide, because this device's clock is compared
-    /// with the platform's.
-    /// </summary>
-    internal static readonly TimeSpan HistoryAfter = TimeSpan.FromMinutes(10);
-
     private readonly Dictionary<Guid, Conversation> _conversations = [];
     private long _arrivals;
 
@@ -93,12 +87,10 @@ internal sealed class WaitingChannelMessages(TimeProvider time)
                 .Select(held => new Released(held.Message, this.IsSilent(held.Message, held.Since)))]
             : [];
 
-    // A row placed before the stored history has no positive sequence; it was never news.
+    // A row placed before the stored history has no positive sequence and was never news. It is judged by that and not by
+    // its date, because a wrong clock of this device would silence a real first message.
     private bool IsSilent(ChannelMessageSnapshot message, long since)
-        => message.IsRecalled
-            || message.Seq <= 0
-            || time.GetElapsedTime(since) > NewsFor
-            || time.GetUtcNow() - DateTimeOffset.FromUnixTimeMilliseconds(message.CreatedAtUnixMs) > HistoryAfter;
+        => message.IsRecalled || message.Seq <= 0 || time.GetElapsedTime(since) > NewsFor;
 
     public void Forget(Guid conversationId) => _ = _conversations.Remove(conversationId);
 

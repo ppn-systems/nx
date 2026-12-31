@@ -8,7 +8,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
@@ -183,9 +182,7 @@ public sealed class ChannelRoomStateBehaviourTests
     [Fact]
     public async Task MessagePush_UnknownRoom_WaitsForIt_KnownRoom_UsesCachedNames()
     {
-        // The clock stands where the dates of the test messages are: an older one is history and is not received.
-        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000));
-        SessionHarness h = new(s_read, time: time) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
+        SessionHarness h = new(s_read) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
         await using (h.ConfigureAwait(true))
         {
             List<ChatMessageItem> received = [];

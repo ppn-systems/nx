@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
@@ -144,7 +145,7 @@ public sealed class FirstCustomerMessageTests
     [InlineData(61, false)]
     public async Task AMessageThatWaitedLongerThanAMinute_IsStoredAndNotReceived(int seconds, bool received)
     {
-        FakeTimeProvider time = Clock();
+        FakeTimeProvider time = new();
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         SessionHarness h = Harness(store, time);
         await using (h.ConfigureAwait(true))
@@ -297,7 +298,7 @@ public sealed class FirstCustomerMessageTests
     [Fact]
     public void AnOlderStateOfAWaitingMessage_ChangesNothing_AndARecallStays()
     {
-        WaitingChannelMessages waiting = new(Clock());
+        WaitingChannelMessages waiting = new(new FakeTimeProvider());
         ChannelMessageSnapshot first = ChannelSnapshots.Msg(s_customer, 1) with { ModSeq = 5 };
         waiting.Hold(first);
 
@@ -311,12 +312,9 @@ public sealed class FirstCustomerMessageTests
     }
 
     [Theory]
-    [InlineData(-1, 0, false)]
-    [InlineData(0, 0, false)]
-    [InlineData(1, 10, true)]
-    [InlineData(1, 11, false)]
-    [InlineData(1, 4320, false)]
-    public async Task HistoryThatArrivesBeforeItsConversation_IsStoredAndNotReceived(long seq, int minutesOld, bool received)
+    [InlineData(-1)]
+    [InlineData(0)]
+    public async Task HistoryThatArrivesBeforeItsConversation_IsStoredAndNotReceived(long seq)
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         SessionHarness h = Harness(store);
@@ -324,24 +322,91 @@ public sealed class FirstCustomerMessageTests
         {
             await h.SeedChannelRoomsAsync().ConfigureAwait(true);
             List<string> events = Watch(h);
-            ChannelMessageSnapshot old = ChannelSnapshots.Msg(s_customer, seq);
-            h.PushChannelMessage(old with { CreatedAtUnixMs = old.CreatedAtUnixMs - (long)TimeSpan.FromMinutes(minutesOld).TotalMilliseconds });
+            h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, seq));
             _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer, lastSeq: 1)]));
 
             _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
 
-            Assert.Equal(received ? ["room 0", $"message {seq}"] : ["room 0"], events);
+            Assert.Equal(["room 0"], events);
             _ = Assert.Single(await store.LoadMessagesAsync(s_customer, 10).ConfigureAwait(true));
         }
     }
 
-    // The clock stands where the dates of the test messages are.
-    private static FakeTimeProvider Clock() => new(DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000));
-
-    private static SessionHarness Harness(InMemoryLocalWorkspaceStore? store = null, TimeProvider? time = null)
+    [Fact]
+    public void ARoomAddedBeforeTheHold_IsReportedKnown_AndNothingWaits()
     {
-        SessionHarness h = new([OmnichannelPermissions.Read, OmnichannelPermissions.Handle], store: store, time: time ?? Clock());
+        ChannelRoomStore rooms = new(new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+        ChannelMessageSnapshot first = ChannelSnapshots.Msg(s_customer, 1);
+        _ = rooms.Add(CustomerRoom(), rooms.RemovalMark);
+
+        Assert.True(rooms.TryGetOrHold(first, countsAsUnread: true, out ConversationRoomItem? room));
+
+        Assert.Equal(s_customer, room.RoomId);
+        Assert.False(rooms.HasWaiting(s_customer));
+    }
+
+    [Fact]
+    public void ARoomThatIsNotHeld_KeepsAndCountsTheMessageInTheSameStep()
+    {
+        ChannelRoomStore rooms = new(new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+
+        Assert.False(rooms.TryGetOrHold(ChannelSnapshots.Msg(s_customer, 1), countsAsUnread: true, out _));
+
+        Assert.True(rooms.HasWaiting(s_customer));
+        // A room whose head is before the message: the count can only come from what was noted with the hold.
+        Assert.Equal(1, rooms.Add(CustomerRoom() with { LastSeq = 0 }, rooms.RemovalMark)?.UnreadCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMessagePushedWhileTheAskedConversationIsStored_IsReceivedOnce_AfterWhatWaited(bool waiting)
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = h.Socket.Conversations.GetConversationAsync(s_customer, Arg.Any<CancellationToken>())
+                .Returns(new GetConversationOutcome(OpStatus.Ok, ChannelSnapshots.Conv(s_customer, lastSeq: 1) with { UnreadCount = 1 }));
+            List<string> events = Watch(h);
+            if (waiting)
+            {
+                h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 1));
+            }
+
+            // The room is held and nobody has been told yet: the store is writing it.
+            bool pushed = false;
+            store.Sink = _ =>
+            {
+                if (!pushed)
+                {
+                    pushed = true;
+                    h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 2));
+                }
+            };
+            _ = await h.Session.MakeOmnichannelConversationKnownAsync(s_customer).ConfigureAwait(true);
+
+            Assert.True(pushed);
+            Assert.Equal(
+                waiting ? ["message 1", "message 2"] : ["message 2"],
+                events.Where(static e => e.StartsWith("message", StringComparison.Ordinal)));
+        }
+    }
+
+    private static ConversationRoomItem CustomerRoom()
+        => new()
+        {
+            RoomId = s_customer,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            Title = "Khách",
+            LastSeq = 1,
+        };
+
+    private static SessionHarness Harness(ILocalWorkspaceStore? store = null, TimeProvider? time = null)
+    {
+        SessionHarness h = new([OmnichannelPermissions.Read, OmnichannelPermissions.Handle], store: store, time: time);
         _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
         _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Ok, []));
