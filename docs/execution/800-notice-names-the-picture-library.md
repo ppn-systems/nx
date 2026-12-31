@@ -1,4 +1,4 @@
-# 800 — The notice members accept says that pictures can be seen and deleted
+# 800 — The notice members accept says that files can be seen and deleted
 
 > **Type:** feat
 > **Scope:** `identity`
@@ -11,9 +11,9 @@
 
 ## Context
 
-The owner decided on 2026-12-31 that administrators get a picture library in the portal ("Thư viện ảnh"): the pictures members sent, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. D12 in `AGENTS.md` is amended by 795 to:
+The owner decided on 2026-12-31 that administrators get a library in the portal ("Thư viện tệp"): first pictures, then, later the same day, **every file kept in the object storage**, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. This text replaces the first version of this prompt, which spoke of pictures only. D12 in `AGENTS.md` is amended by 795 to:
 
-> never shows the text of a message or a conversation's content, with one exception: the picture library, where whoever the owner grants it sees the pictures members sent in channels, in 1-1 messages and to customers, with sender, time and place, and with a second right deletes them; never a caption and never a picture a customer sent; every list, every link given out and every deletion is audited (amended 2026-12-31)
+> never shows the text of a message or a conversation, with one exception to showing its content: the file library, where whoever the owner grants it sees every file the organization keeps in its storage (pictures, videos and documents of channels, of 1-1 messages and of conversations with customers, profile pictures and logos), with who, when and where, and with a second right deletes those of messages; never the text beside a file; every list, every link given out and every deletion is audited (amended 2026-12-31)
 
 Members must know before the library works, so this merges before 797.
 
@@ -27,8 +27,8 @@ Read at `d07f8a00`.
 
 ## Decided
 
-1. Version **2**. The paragraph gains, in its own sentences: "Người được chủ tổ chức cấp quyền có thể xem và xóa ảnh bạn gửi trong nhóm, trong tin nhắn riêng 1-1 và gửi cho khách, kể cả ảnh đã gửi trước đây. Mỗi lần xem hoặc xóa đều được ghi vào nhật ký." English accordingly. Easy to find, not hidden in the long paragraph.
-2. The same fact in the privacy page and in clause 4.5, which names both ways: oversight (channels only) and the picture library. Nothing else in the legal texts changes, and nothing is called lawful or reviewed by counsel.
+1. Version **2**. The paragraph gains, in its own sentences: "Người được chủ tổ chức cấp quyền có thể xem, tải về và xóa ảnh, video và tệp trong nhóm, trong tin nhắn riêng 1-1 và trong hội thoại với khách, kể cả những gì đã gửi trước đây. Mỗi lần xem hoặc xóa đều được ghi vào nhật ký." English accordingly. Easy to find, not hidden in the long paragraph.
+2. The same fact in the privacy page and in clause 4.5, which names both ways: oversight (channels only) and the file library. Nothing else in the legal texts changes, and nothing is called lawful or reviewed by counsel.
 3. The portal has a version of its text and, when the server's differs, asks for a reload or update instead of recording an answer.
 
 ## Constraints
