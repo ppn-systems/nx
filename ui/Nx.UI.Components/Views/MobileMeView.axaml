@@ -85,6 +85,63 @@
                     </Button>
                 </Border>
 
+                <!-- Contacts: the phone has no tab for them -->
+                <Border Background="{DynamicResource Nx.SidebarBg}">
+                    <Button x:Name="MobileMeContactsButton"
+                            Command="{Binding ActiveWorkspace.SwitchSectionCommand}"
+                            CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
+                            AutomationProperties.Name="{Binding ActiveWorkspace.Contacts.AccessibleName}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Padding="16,14"
+                            Background="Transparent">
+                        <Grid ColumnDefinitions="28,12,*,8,Auto,Auto">
+                            <PathIcon Grid.Column="0"
+                                      Data="{DynamicResource Nx.Icon.ContactsBook}"
+                                      Width="20"
+                                      Height="20"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.Accent}" />
+                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding L.MobileTabContacts}"
+                                           Classes="row-title"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           TextWrapping="Wrap"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{Binding L.MobileMeContactsSubtitle}"
+                                           Classes="row-hint"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+                            <Border x:Name="MobileMeContactsBadge"
+                                    Grid.Column="4"
+                                    IsVisible="{Binding ActiveWorkspace.Contacts.HasAnyPendingInvites, FallbackValue=False}"
+                                    Background="{DynamicResource Nx.UnreadBadge}"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    MinWidth="22"
+                                    Height="22"
+                                    Padding="6,0"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ActiveWorkspace.Contacts.PendingTotalBadgeText}"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           FontSize="12"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Nx.TextOnDanger}" />
+                            </Border>
+                            <PathIcon Grid.Column="5"
+                                      Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.TextMuted}" />
+                        </Grid>
+                    </Button>
+                </Border>
+
                 <!-- Group 1: Workspaces & Conversation Labels -->
                 <Border Background="{DynamicResource Nx.SidebarBg}">
                     <StackPanel>
