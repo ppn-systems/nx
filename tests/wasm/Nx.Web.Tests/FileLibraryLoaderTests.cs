@@ -80,6 +80,19 @@ public sealed class FileLibraryLoaderTests : IDisposable
     }
 
     [Fact]
+    public async Task AWaitingCard_WhoseFileIsClosedByTheNextList_GetsNoLink()
+    {
+        bool open = true;
+        await this.WatchAsync(may: _ => open).ConfigureAwait(true);
+        _ = _script.Show(_files[0]);
+
+        open = false;
+        this.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Empty(_packets);
+    }
+
+    [Fact]
     public async Task ACopyIsDrawnAgain_WithoutAnotherLink()
     {
         await this.WatchAsync().ConfigureAwait(true);

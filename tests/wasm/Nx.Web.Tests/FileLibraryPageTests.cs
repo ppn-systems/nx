@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
+using Nx.Web.Layout;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
@@ -250,6 +251,18 @@ public sealed class FileLibraryPageTests : CrmHarness
         Assert.Empty(this.LibraryScript.Opens);
         Assert.Empty(this.LibraryScript.Loads);
         Assert.True(this.LibraryScript.Clears > 0);
+    }
+
+    [Fact]
+    public async Task LosingTheRight_TheShellLeavesThePage_SoARightThatComesBackStartsANewOne()
+    {
+        await this.SignInAsync([Right, AdminPermissions.MemberRead], "files").ConfigureAwait(true);
+        DomRenderer page = await this.RenderAsync<MainLayout>().ConfigureAwait(true);
+        Assert.Equal("https://admin.example.com/files", this.Navigation.Uri);
+
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);
+
+        Assert.NotEqual("https://admin.example.com/files", this.Navigation.Uri);
     }
 
     [Fact]
