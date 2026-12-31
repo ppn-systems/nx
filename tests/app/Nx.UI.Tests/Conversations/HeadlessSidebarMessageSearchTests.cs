@@ -10,7 +10,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -37,14 +36,14 @@ public sealed class HeadlessSidebarMessageSearchTests
         {
             Guid roomId = vm.Room.ActiveRoomId;
             _ = showcase.SimulateIncomingMessage(roomId, "An", "Đặng Quốc Việt đã gửi báo cáo tuần");
-            Pump();
+            HeadlessPump.Run();
 
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "dang quoc viet";
-            Pump();
+            HeadlessPump.Run();
             time.Advance(SidebarMessageSearchViewModel.Debounce);
             await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
 
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.True(results.IsVisible);
@@ -56,7 +55,7 @@ public sealed class HeadlessSidebarMessageSearchTests
 
             button.Command!.Execute(null);
             await Task.Yield();
-            Pump();
+            HeadlessPump.Run();
 
             Assert.Equal(hit.RoomId, vm.Room.ActiveRoomId);
             MessageEntryViewModel target = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.MessageId == hit.MessageId);
@@ -74,12 +73,12 @@ public sealed class HeadlessSidebarMessageSearchTests
             box.Text = "dang quoc viet";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
             await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.True(results.IsVisible);
 
             box.Text = string.Empty;
-            Pump();
+            HeadlessPump.Run();
 
             Assert.False(results.IsVisible);
             Assert.False(vm.ConversationList.MessageSearch.IsActive);
@@ -98,7 +97,7 @@ public sealed class HeadlessSidebarMessageSearchTests
             box.Text = "d";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
             await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
 
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.False(results.IsVisible);
@@ -120,10 +119,10 @@ public sealed class HeadlessSidebarMessageSearchTests
 
             TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
             box.Text = "bao cao tuan";
-            Pump();
+            HeadlessPump.Run();
             time.Advance(SidebarMessageSearchViewModel.Debounce);
             await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Button more = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SidebarSearchLoadMore");
             Assert.True(more.IsEffectivelyVisible);
             Assert.Equal(vm.L.SearchLoadMore, AutomationProperties.GetName(more));
@@ -133,23 +132,14 @@ public sealed class HeadlessSidebarMessageSearchTests
             Window window = (Window)TopLevel.GetTopLevel(view)!;
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Pump();
+            HeadlessPump.Run();
             time.Advance(TimeSpan.FromMilliseconds(1));
             await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
 
             Assert.Equal(SidebarMessageSearchViewModel.PageSize + 2, vm.ConversationList.MessageSearch.Results.Count);
             Assert.False(more.IsEffectivelyVisible);
         }).ConfigureAwait(true);
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
     }
 
     private static async Task RunAsync(Func<WorkspaceViewModel, ConversationListView, ShowcaseWorkspaceSession, FakeTimeProvider, Task> body)
@@ -177,7 +167,7 @@ public sealed class HeadlessSidebarMessageSearchTests
                         window.Show();
                         try
                         {
-                            Pump();
+                            HeadlessPump.Run();
                             await body(vm, view, showcase, time).ConfigureAwait(true);
                         }
                         finally

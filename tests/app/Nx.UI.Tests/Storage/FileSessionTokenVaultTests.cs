@@ -23,17 +23,11 @@ namespace Nx.UI.Tests.Storage;
 public sealed class FileSessionTokenVaultTests : IDisposable
 {
     private static readonly Guid s_member = Guid.Parse("01930000-0000-7000-8000-0000000000a1");
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-vault-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-vault-");
 
-    private string FilePath => Path.Combine(_dir, "sessions.bin");
+    private string FilePath => _temp.File("sessions.bin");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-        {
-            Directory.Delete(_dir, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task WriteThenRead_RoundTripsEntryAndDeviceId()
@@ -295,20 +289,20 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         Assert.Equal(a, await new FileSessionTokenVault(this.FilePath).ReadAsync(a.Key).ConfigureAwait(true));
 
         Assert.Equal(corrupt, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
     }
 
     [Fact]
     public async Task CorruptPrimary_NoBackup_QuarantinesAndReadsEmpty()
     {
-        _ = Directory.CreateDirectory(_dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         byte[] corrupt = Encoding.UTF8.GetBytes("{ not json");
         await File.WriteAllBytesAsync(this.FilePath, corrupt).ConfigureAwait(true);
         FileSessionTokenVault vault = new(this.FilePath);
 
         Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
 
-        string quarantined = Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        string quarantined = Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.Equal(corrupt, await File.ReadAllBytesAsync(quarantined).ConfigureAwait(true));
         Assert.False(File.Exists(this.FilePath));
         Assert.NotEqual(Guid.Empty, await vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
@@ -318,7 +312,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     [Fact]
     public async Task CorruptPrimary_KeepsAtMostThreeQuarantinedFiles()
     {
-        _ = Directory.CreateDirectory(_dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         FakeTimeProvider time = new();
         for (int round = 0; round < 4; round++)
         {
@@ -327,7 +321,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
             time.Advance(TimeSpan.FromMilliseconds(5));
         }
 
-        string[] kept = Directory.GetFiles(_dir, "sessions.bin.corrupt-*");
+        string[] kept = Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*");
         Assert.Equal(3, kept.Length);
         Assert.DoesNotContain(kept, f => File.ReadAllText(f).EndsWith(" 0", StringComparison.Ordinal));
     }
@@ -335,13 +329,13 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     [Fact]
     public async Task CorruptPrimary_NamesQuarantineFileFromInjectedClock()
     {
-        _ = Directory.CreateDirectory(_dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero));
         await File.WriteAllBytesAsync(this.FilePath, Encoding.UTF8.GetBytes("{ not json")).ConfigureAwait(true);
 
         Assert.Null(await new FileSessionTokenVault(this.FilePath, timeProvider: time).ReadMostRecentAsync().ConfigureAwait(true));
 
-        string quarantined = Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        string quarantined = Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.Equal(this.FilePath + ".corrupt-" + time.GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture), quarantined);
     }
 
@@ -379,7 +373,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Null(await vault.ReadMostRecentAsync().ConfigureAwait(true));
 
-        string quarantined = Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        string quarantined = Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.Equal(before, await File.ReadAllBytesAsync(quarantined).ConfigureAwait(true));
     }
 
@@ -393,7 +387,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Null(await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadMostRecentAsync().ConfigureAwait(true));
 
-        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
         Assert.Equal(1, hook.Calls);
         Assert.Empty(hook.Delays);
     }
@@ -405,7 +399,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Null(await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadMostRecentAsync().ConfigureAwait(true));
 
-        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
         Assert.Equal(1, hook.Calls);
         Assert.Empty(hook.Delays);
     }
@@ -422,14 +416,14 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Equal(a, await new FileSessionTokenVault(this.FilePath, Xor, hook.Unprotect, hook.Delay).ReadAsync(a.Key).ConfigureAwait(true));
 
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.Equal(primary, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Json_NotJson_NoRetry()
     {
-        _ = Directory.CreateDirectory(_dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         await File.WriteAllBytesAsync(this.FilePath, Encoding.UTF8.GetBytes("{ not json")).ConfigureAwait(true);
         ScriptedHook hook = new(this.FilePath, null, static _ => null);
 
@@ -450,7 +444,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Equal(3, hook.Calls);
         Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.True(hook.FileUntouched);
         Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
     }
@@ -475,7 +469,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         Assert.Equal(b, await healthy.ReadAsync(b.Key).ConfigureAwait(true));
         Assert.Equal(c, await healthy.ReadAsync(c.Key).ConfigureAwait(true));
         Assert.Equal(deviceId, await healthy.GetOrCreateDeviceIdAsync().ConfigureAwait(true));
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
     }
 
     [Fact]
@@ -488,7 +482,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Equal(3, hook.Calls);
         Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
-        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
+        Assert.Equal(before, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"))).ConfigureAwait(true));
         Assert.False(File.Exists(this.FilePath));
         FileSessionTokenVault fresh = new(this.FilePath, Xor, Xor);
         Assert.Null(await fresh.ReadMostRecentAsync().ConfigureAwait(true));
@@ -510,7 +504,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         Assert.Equal(3, hook.Calls);
         Assert.Equal(1, hook.OtherCalls);
         Assert.Equal([s_decryptDelay1, s_decryptDelay2], hook.Delays);
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
         Assert.Equal(primary, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
     }
 
@@ -533,7 +527,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.Equal(3, hook.Calls);
         Assert.Equal([TimeSpan.FromMilliseconds(25), s_decryptDelay1], hook.Delays);
-        Assert.Empty(Directory.GetFiles(_dir, "sessions.bin.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "sessions.bin.corrupt-*"));
     }
 
     // Writes one entry (Xor-protected) and returns the file bytes plus a hook that fails every call with the exception.
@@ -613,7 +607,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
             return;
         }
 
-        _ = Directory.CreateDirectory(_dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         string temp = this.FilePath + ".tmp";
         await File.WriteAllTextAsync(temp, "stale").ConfigureAwait(true);
         File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
@@ -636,7 +630,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         await vault.WriteAsync(Entry("a", "t", 1)).ConfigureAwait(true);
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(this.FilePath));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_dir));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_temp.Path));
     }
 
     private static byte[] Xor(byte[] data) => [.. data.Select(static b => (byte)(b ^ 0x5A))];
@@ -746,7 +740,7 @@ public sealed class FileSessionTokenVaultTests : IDisposable
 
         Assert.False(ex.IsPermanent);
         Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
-        Assert.Equal([this.FilePath], Directory.GetFiles(this._dir));
+        Assert.Equal([this.FilePath], Directory.GetFiles(_temp.Path));
     }
 
     [Fact]

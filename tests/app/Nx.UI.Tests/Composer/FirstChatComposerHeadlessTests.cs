@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Views;
@@ -45,22 +44,22 @@ public sealed class FirstChatComposerHeadlessTests
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(8);
                         Assert.False(workspace.Room.HasSelectedRoom);
                         Assert.False(Input(view)?.IsEffectivelyVisible ?? false);
 
                         await workspace.OpenDirectConversationWithMemberAsync(peer).ConfigureAwait(true);
-                        Pump();
+                        HeadlessPump.Run(8);
 
                         TextBox input = Assert.IsType<TextBox>(Input(view));
                         Assert.True(input.IsEffectivelyVisible);
                         _ = input.Focus();
                         window.KeyTextInput("xin chào");
-                        Pump();
+                        HeadlessPump.Run(8);
                         Assert.Equal("xin chào", workspace.MessageComposer.ComposerText);
 
                         session.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(direct.RoomId, false);
-                        Pump();
+                        HeadlessPump.Run(8);
 
                         Assert.False(workspace.Room.HasSelectedRoom);
                         Assert.False(input.IsEffectivelyVisible);
@@ -77,13 +76,4 @@ public sealed class FirstChatComposerHeadlessTests
 
     private static TextBox? Input(Control view)
         => view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static t => t.Name == "ComposerInput");
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
 }

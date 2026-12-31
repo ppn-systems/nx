@@ -14,7 +14,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
@@ -736,14 +735,7 @@ public sealed class BackHeadlessTests
             return e.Handled;
         }
 
-        public void Pump()
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public void Pump() => HeadlessPump.Run(4);
 
         public void AltLeft()
         {

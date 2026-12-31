@@ -10,7 +10,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -36,19 +35,19 @@ public sealed class SharedMediaMultiSelectHeadlessTests
         => await RunAsync((vm, view) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.Empty(Visible<Button>(view, "MediaItemSelectToggle"));
             Button enter = Assert.Single(Visible<Button>(view, "MediaSelectEnter"));
 
             enter.Command!.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.Empty(Visible<Button>(view, "MediaSelectEnter"));
 
             foreach (System.Windows.Input.ICommand open in new System.Windows.Input.ICommand[] { vm.Room.DetailsDrawer.OpenPhotosVideosCommand, vm.Room.DetailsDrawer.OpenFilesCommand, vm.Room.DetailsDrawer.OpenLinksCommand })
             {
                 open.Execute(null);
                 vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
-                Pump();
+                HeadlessPump.Run();
                 int rows = view.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "SharedMediaItemRow" && b.IsEffectivelyVisible);
                 Assert.True(rows > 0);
                 Assert.Equal(rows, Visible<CheckBox>(view, "MediaItemSelectCheck").Count);
@@ -58,12 +57,12 @@ public sealed class SharedMediaMultiSelectHeadlessTests
 
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Button toggle = Visible<Button>(view, "MediaItemSelectToggle").First();
             CheckBox check = toggle.GetVisualDescendants().OfType<CheckBox>().Single();
             Assert.False(check.IsChecked);
             toggle.Command!.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(check.IsChecked);
             Assert.Equal(1, vm.MessageTimeline.SharedMedia.SelectedCount);
             Assert.Equal("Đã chọn 1", Assert.Single(Visible<TextBlock>(view, "MediaSelectionCount")).Text);
@@ -77,7 +76,7 @@ public sealed class SharedMediaMultiSelectHeadlessTests
         {
             (links ? vm.Room.DetailsDrawer.OpenLinksCommand : vm.Room.DetailsDrawer.OpenFilesCommand).Execute(null);
             vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Button toggle = Visible<Button>(view, "MediaItemSelectToggle").First();
             SharedMediaEntryViewModel entry = Assert.IsType<SharedMediaEntryViewModel>(toggle.DataContext);
             AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(toggle);
@@ -85,7 +84,7 @@ public sealed class SharedMediaMultiSelectHeadlessTests
             Assert.Equal(vm.L.NotSelectedState, peer.GetItemStatus());
 
             toggle.Command!.Execute(null);
-            Pump();
+            HeadlessPump.Run();
 
             Assert.Equal(vm.L.SelectedState, peer.GetItemStatus());
         });
@@ -97,19 +96,19 @@ public sealed class SharedMediaMultiSelectHeadlessTests
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.Files.Single(e => e.FileName == PdfName).ToggleSelectionCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             _ = Assert.Single(Visible<Button>(view, "MediaSelectionDownload"));
             _ = Assert.Single(Visible<Button>(view, "MediaSelectionDeleteForMe"));
 
             vm.Room.CanManageActiveRoom = true;
             await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(vm.Room.IsActiveRoomSharingBlocked);
             Assert.Empty(Visible<Button>(view, "MediaSelectionDownload"));
             _ = Assert.Single(Visible<Button>(view, "MediaSelectionDeleteForMe"));
 
             await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.False(vm.Room.IsActiveRoomSharingBlocked);
             _ = Assert.Single(Visible<Button>(view, "MediaSelectionDownload"));
             _ = Assert.Single(Visible<Button>(view, "MediaSelectionDeleteForMe"));
@@ -121,7 +120,7 @@ public sealed class SharedMediaMultiSelectHeadlessTests
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Border file = view.GetVisualDescendants().OfType<Border>()
                 .First(b => b.Name == "SharedMediaItemRow" && b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel e && e.FileName == PdfName);
             Window window = Assert.IsType<Window>(TopLevel.GetTopLevel(file));
@@ -130,7 +129,7 @@ public sealed class SharedMediaMultiSelectHeadlessTests
             window.MouseMove(center);
             window.MouseDown(center, MouseButton.Right);
             window.MouseUp(center, MouseButton.Right);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(file.ContextMenu!.IsOpen);
         });
 
@@ -141,11 +140,11 @@ public sealed class SharedMediaMultiSelectHeadlessTests
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.EnterSelectionCommand.Execute(null);
             vm.MessageTimeline.SharedMedia.Files.Single(e => e.FileName == PdfName).ToggleSelectionCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             _ = Assert.Single(Visible<TextBlock>(view, "MediaSelectionCount"));
 
             vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.Empty(Visible<TextBlock>(view, "MediaSelectionCount"));
             _ = Assert.Single(Visible<Button>(view, "MediaSelectEnter"));
             Assert.Empty(Visible<CheckBox>(view, "MediaItemSelectCheck"));
@@ -154,15 +153,6 @@ public sealed class SharedMediaMultiSelectHeadlessTests
     private static System.Collections.Generic.List<T> Visible<T>(ConversationDetailsView view, string name)
         where T : Control
         => [.. view.GetVisualDescendants().OfType<T>().Where(c => c.Name == name && c.IsEffectivelyVisible)];
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
 
     private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, Task> body)
     {
@@ -191,7 +181,7 @@ public sealed class SharedMediaMultiSelectHeadlessTests
                         window.Show();
                         try
                         {
-                            Pump();
+                            HeadlessPump.Run();
                             await body(vm, view).ConfigureAwait(true);
                         }
                         finally

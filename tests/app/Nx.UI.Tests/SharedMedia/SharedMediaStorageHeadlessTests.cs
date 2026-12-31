@@ -10,7 +10,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
@@ -40,7 +39,7 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
 
             Assert.True(Named<StackPanel>(view, "MediaStoragePane").IsEffectivelyVisible);
             _ = Named<Button>(view, "MediaStorageTabPhotosVideos");
@@ -57,7 +56,7 @@ public sealed class SharedMediaStorageHeadlessTests
             Assert.Equal(vm.L.DetailsMediaStorageHeaderTitle, vm.Room.DetailsDrawer.HeaderTitle);
 
             vm.MessageTimeline.SharedMedia.FilesTab.Query = "khong-co-gi";
-            Pump();
+            HeadlessPump.Run();
 
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
             Assert.DoesNotContain(Texts(view), t => t == PdfName);
@@ -68,7 +67,7 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
 
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "MediaStorageSearchBox" && t.IsEffectivelyVisible);
             List<Button> tiles = [.. view.GetVisualDescendants().OfType<Button>()
@@ -81,7 +80,7 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
 
             List<string?> texts = Texts(view);
             Assert.Contains(texts, t => t == "https://tai-lieu.ppnsystems.vn/tien-do-thang");
@@ -101,26 +100,26 @@ public sealed class SharedMediaStorageHeadlessTests
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
             vm.MessageTimeline.SharedMedia.Rebuild(s_room);
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Button FileRow() => view.GetVisualDescendants().OfType<Button>()
                 .Single(b => b.IsEffectivelyVisible && b.DataContext is SharedMediaEntryViewModel { FileName: SentName });
             Assert.True(FileRow().IsEnabled);
 
             // Positive control: the same click saves the file while the room is not blocked.
             await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)FileRow().Command!).ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.Contains(SentName, picker.SavedFiles);
             int saved = picker.SavedFiles.Count;
 
             vm.Room.CanManageActiveRoom = true;
             await vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
 
             Assert.True(vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(((SharedMediaEntryViewModel)FileRow().DataContext!).CanDownload);
             Assert.True(FileRow().Opacity < 1);
             await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)FileRow().Command!).ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run();
             Assert.Equal(saved, picker.SavedFiles.Count);
             Assert.Empty(picker.RevealedFiles);
             Assert.Empty(picker.SavedToDownloads);
@@ -132,11 +131,11 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
 
             vm.Room.DetailsDrawer.OpenLinksCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<ComboBox>(), c => c.Name == "MediaStorageTypeFilter" && c.IsEffectivelyVisible);
         });
 
@@ -145,15 +144,15 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
 
             tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
-            Pump();
+            HeadlessPump.Run();
             Assert.Contains(Texts(view), t => t == PdfName);
 
             tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Word);
-            Pump();
+            HeadlessPump.Run();
             Assert.DoesNotContain(Texts(view), t => t == PdfName);
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
         });
@@ -163,11 +162,11 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
             tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
-            Pump();
+            HeadlessPump.Run();
 
             foreach ((string id, string label, string[] offered) in new (string, string, string[])[]
             {
@@ -180,12 +179,12 @@ public sealed class SharedMediaStorageHeadlessTests
                 Assert.False(string.IsNullOrWhiteSpace(peer.GetName()));
                 Assert.Equal(label, peer.GetProvider<IValueProvider>()!.Value);
                 box.IsDropDownOpen = true;
-                Pump();
+                HeadlessPump.Run();
                 ComboBoxItem[] items = [.. box.GetRealizedContainers().Cast<ComboBoxItem>()];
                 Assert.Equal(offered, items.Select(i => AutomationTree.Peer(i).GetName()));
                 Array.ForEach(items, i => AutomationTree.AssertSaidOnce(AutomationTree.Peer(i)));
                 box.IsDropDownOpen = false;
-                Pump();
+                HeadlessPump.Run();
             }
         });
 
@@ -194,24 +193,24 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             Assert.False(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible || tab.IsCustomRange);
 
             tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
-            Pump();
+            HeadlessPump.Run();
             Assert.True(Named<Grid>(view, "MediaStorageCustomRange").IsEffectivelyVisible);
             CalendarDatePicker from = Named<CalendarDatePicker>(view, "MediaStorageCustomFrom", visibleOnly: true);
             _ = Named<CalendarDatePicker>(view, "MediaStorageCustomTo", visibleOnly: true);
 
             DateTime pdfDay = TimeZoneInfo.ConvertTime(vm.MessageTimeline.SharedMedia.Files[0].CreatedAtUtc, time.LocalTimeZone).Date;
             tab.CustomFrom = pdfDay.AddDays(1);
-            Pump();
+            HeadlessPump.Run();
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
             Assert.DoesNotContain(Texts(view), t => t == PdfName);
 
             from.SelectedDate = pdfDay;
-            Pump();
+            HeadlessPump.Run();
             Assert.Equal(pdfDay, tab.CustomFrom);
             Assert.Contains(Texts(view), t => t == PdfName);
         });
@@ -221,13 +220,13 @@ public sealed class SharedMediaStorageHeadlessTests
         => await RunAsync((vm, view, time) =>
         {
             vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run();
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
 
             Button open = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
             open.Flyout!.ShowAt(open);
-            Pump();
+            HeadlessPump.Run();
             Assert.Equal(
                 tab.VisibleSenderOptions.Select(o => o.Label),
                 ((Control)((Flyout)open.Flyout).Content!).GetVisualDescendants().OfType<Button>()
@@ -236,7 +235,7 @@ public sealed class SharedMediaStorageHeadlessTests
             open.Flyout.Hide();
 
             tab.SelectedSender = sender;
-            Pump();
+            HeadlessPump.Run();
 
             Assert.NotEmpty(tab.Groups);
             Assert.Equal(
@@ -255,15 +254,6 @@ public sealed class SharedMediaStorageHeadlessTests
 
     private static List<string?> Texts(Control root)
         => [.. root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)];
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
 
     private static Task RunAsync(Action<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider> body)
         => RunAsync((vm, view, time) =>
@@ -292,7 +282,7 @@ public sealed class SharedMediaStorageHeadlessTests
                         window.Show();
                         try
                         {
-                            Pump();
+                            HeadlessPump.Run();
                             await body(vm, view, time).ConfigureAwait(true);
                         }
                         finally

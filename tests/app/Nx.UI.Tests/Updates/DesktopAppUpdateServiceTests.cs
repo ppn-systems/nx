@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Nx.Shell.Updates;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Updates;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;
@@ -26,12 +27,12 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     private readonly HttpClient _client;
     private readonly DesktopAppUpdateService _service;
     private readonly List<AppUpdateSnapshot> _snapshots = [];
-    private readonly string _staging = Path.Combine(Path.GetTempPath(), "nx-updates-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-updates-");
 
     public DesktopAppUpdateServiceTests()
     {
         _client = new HttpClient(_channel);
-        _service = new DesktopAppUpdateService(httpClient: _client, stagingDirOverride: _staging);
+        _service = new DesktopAppUpdateService(httpClient: _client, stagingDirOverride: _temp.Path);
         _service.SnapshotChanged += _snapshots.Add;
     }
 
@@ -39,10 +40,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     {
         _client.Dispose();
         _channel.Dispose();
-        if (Directory.Exists(_staging))
-        {
-            Directory.Delete(_staging, recursive: true);
-        }
+        _temp.Dispose();
     }
 
     [Fact]
@@ -127,14 +125,14 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     [Fact]
     public async Task Download_KeepsOnlyTheNewArchiveInTheStagingFolder()
     {
-        _ = Directory.CreateDirectory(_staging);
-        await File.WriteAllTextAsync(Path.Combine(_staging, "earlier.zip"), "old").ConfigureAwait(true);
+        _ = Directory.CreateDirectory(_temp.Path);
+        await File.WriteAllTextAsync(_temp.File("earlier.zip"), "old").ConfigureAwait(true);
         _channel.Publish("99.0.0");
         await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
 
         await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
 
-        string staged = Assert.Single(Directory.GetFiles(_staging));
+        string staged = Assert.Single(Directory.GetFiles(_temp.Path));
         Assert.Equal(ReleaseChannel.Archive, await File.ReadAllBytesAsync(staged).ConfigureAwait(true));
     }
 
@@ -374,7 +372,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         ManualTimeProvider clock = new();
         using StallingServer archive = new(ReleaseChannel.Archive, clock) { StallsLeft = 3 };
         _channel.ArchiveServer = archive;
-        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock, stagingDirOverride: _staging);
+        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock, stagingDirOverride: _temp.Path);
         await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
         await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
@@ -499,7 +497,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     [Fact]
     public async Task Apply_StartsTheInstallerBesideTheApp_AndAsksTheAppToShutDown()
     {
-        string app = Path.Combine(_staging, "app");
+        string app = _temp.File("app");
         string setup = Path.Combine(app, ClientBrand.InstallerExecutableFileName);
         _ = Directory.CreateDirectory(app);
         await File.WriteAllTextAsync(setup, "x").ConfigureAwait(true);
@@ -514,7 +512,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
                 started.Add(start);
                 return true;
             },
-            stagingDirOverride: Path.Combine(_staging, "downloads"));
+            stagingDirOverride: _temp.File("downloads"));
         _channel.Publish("99.0.0");
         await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
         await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);

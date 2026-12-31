@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -18,23 +19,14 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
 {
     private const string ScopeKey = "0123456789abcdef";
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-ws-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-ws-");
 
-    private string DbPath => Path.Combine(this._dir, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
 
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
     }
 
     [Theory]
@@ -42,8 +34,8 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     [InlineData(true)]
     public async Task RemovingARoom_LeavesNoRowForItInAnyTable_AndKeepsTheSavedFile(bool byRoomListReplace)
     {
-        _ = Directory.CreateDirectory(this._dir);
-        string savedFile = Path.Combine(this._dir, "saved.txt");
+        _ = Directory.CreateDirectory(_temp.Path);
+        string savedFile = _temp.File("saved.txt");
         await File.WriteAllTextAsync(savedFile, "x").ConfigureAwait(true);
         Seeded seeded;
         SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);

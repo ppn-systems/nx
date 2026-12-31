@@ -7,8 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Models;
@@ -55,7 +53,7 @@ public sealed class AttachmentAlignmentHeadlessTests
                 window.Show();
                 try
                 {
-                    Pump();
+                    HeadlessPump.Run();
                     StackPanel card = control.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "AttachmentCard");
                     double textLeft = text.TranslatePoint(new Point(0, 0), host)!.Value.X;
                     double cardLeft = card.TranslatePoint(new Point(0, 0), host)!.Value.X;
@@ -75,13 +73,4 @@ public sealed class AttachmentAlignmentHeadlessTests
     private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment)
         => TimelineRowFactory.Create(attachment);
 
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
 }

@@ -8,7 +8,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -75,13 +74,13 @@ public sealed class HeadlessWorkspaceViewTests
             for (int idx = 1; idx < shell.ActiveWorkspace.ConversationList.Conversations.Count; idx++)
             {
                 rooms.SelectedIndex = idx;
-                Pump(2);
+                HeadlessPump.Frames(2);
                 Assert.Equal(shell.ActiveWorkspace.ConversationList.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
                 Assert.Contains(shell.ActiveWorkspace.Room.ActiveRoomTitle, shell.ActiveWorkspace.MessageComposer.ComposerWatermark, StringComparison.Ordinal);
             }
 
             rooms.SelectedIndex = 0;
-            Pump(2);
+            HeadlessPump.Frames(2);
             Assert.Equal(firstRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
             Assert.Equal("Draft test", shell.ActiveWorkspace.MessageComposer.ComposerText);
 
@@ -150,7 +149,7 @@ public sealed class HeadlessWorkspaceViewTests
                     try
                     {
                         window.Show();
-                        Pump(3);
+                        HeadlessPump.Frames(3);
                         await body(view, shell).ConfigureAwait(true);
                     }
                     finally
@@ -168,21 +167,13 @@ public sealed class HeadlessWorkspaceViewTests
     private static async Task UntilAsync(Func<bool> done)
     {
         Stopwatch waited = Stopwatch.StartNew();
-        Pump(2);
+        HeadlessPump.Frames(2);
         while (!done() && waited.Elapsed < TimeSpan.FromSeconds(10))
         {
             await Task.Delay(10).ConfigureAwait(true);
-            Pump(1);
+            HeadlessPump.Frames(1);
         }
 
         Assert.True(done());
-    }
-
-    // A render tick alone does not run the posted layout and binding jobs.
-    private static void Pump(int frames)
-    {
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 }

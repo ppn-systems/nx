@@ -22,17 +22,11 @@ public sealed class FileScopeKeyStoreTests : IDisposable
 {
     private const string ScopeKey = "0123456789abcdef";
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-keystore-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-keystore-");
 
-    private string KeyFile => Path.Combine(this._root, ScopeKey, "db.key");
+    private string KeyFile => Path.Combine(_temp.Path, ScopeKey, "db.key");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(this._root))
-        {
-            Directory.Delete(this._root, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task SetAsideUnreadable_MovesAKeyThatNeverReads_AndNothingElse()
@@ -40,7 +34,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
         int failures = 0;
         FileScopeKeyStore store = new(
-            this._root,
+            _temp.Path,
             protect: static key => key,
             unprotect: _ =>
             {
@@ -62,7 +56,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     {
         _ = await this.WriteKeyAsync().ConfigureAwait(true);
         FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(
-            this._root,
+            _temp.Path,
             protect: static key => key,
             unprotect: static _ => throw new CryptographicException("bad"),
             retryDelay: static (_, _) => Task.CompletedTask));
@@ -87,7 +81,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
         int calls = 0;
         FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(
-            this._root,
+            _temp.Path,
             protect: static key => key,
             unprotect: stored => calls++ == 0 ? throw new CryptographicException("momentary") : stored,
             retryDelay: static (_, _) => Task.CompletedTask));
@@ -102,11 +96,11 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     {
         byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
         FileScopeKeyStore newer = Unlocked(new FileScopeKeyStore(
-            this._root,
+            _temp.Path,
             protect: static key => key,
             unprotect: static _ => throw new ScopeKeyUnavailableException("newer", null, isPermanent: true)));
         FileScopeKeyStore broken = Unlocked(new FileScopeKeyStore(
-            this._root,
+            _temp.Path,
             protect: static _ => throw new SecretStoreUnavailableException("locked"),
             unprotect: static _ => throw new CryptographicException("bad")));
 
@@ -129,7 +123,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     {
         Assert.False(File.Exists(this.KeyFile));
 
-        _ = await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        _ = await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
         Assert.True(File.Exists(this.KeyFile));
     }
@@ -137,27 +131,27 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     [Fact]
     public async Task UnreadableKeyFile_Transient_ThrowsAndKeepsFileBytes()
     {
-        byte[] key = await Unlocked(new FileScopeKeyStore(this._root, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] key = await Unlocked(new FileScopeKeyStore(_temp.Path, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         byte[] before = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
 
         Hook hook = new(always: true);
-        FileScopeKeyStore failing = Unlocked(new FileScopeKeyStore(this._root, Xor, hook.Unprotect, hook.DelayAsync));
+        FileScopeKeyStore failing = Unlocked(new FileScopeKeyStore(_temp.Path, Xor, hook.Unprotect, hook.DelayAsync));
         ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await failing.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.False(ex.IsPermanent);
         Assert.Equal(3, hook.Calls);
         Assert.Equal(before, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
-        Assert.Equal(key, await Unlocked(new FileScopeKeyStore(this._root, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
+        Assert.Equal(key, await Unlocked(new FileScopeKeyStore(_temp.Path, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task UnreadableKeyFile_RetriesThenSucceeds()
     {
-        byte[] key = await Unlocked(new FileScopeKeyStore(this._root, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] key = await Unlocked(new FileScopeKeyStore(_temp.Path, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
         Hook hook = new(failFirst: 2);
-        byte[] read = await Unlocked(new FileScopeKeyStore(this._root, Xor, hook.Unprotect, hook.DelayAsync)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] read = await Unlocked(new FileScopeKeyStore(_temp.Path, Xor, hook.Unprotect, hook.DelayAsync)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
         Assert.Equal(key, read);
         // The fourth is the look, after the first use, whether the file is in the current form.
@@ -172,7 +166,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] five = [1, 2, 3, 4, 5];
         await File.WriteAllBytesAsync(this.KeyFile, five).ConfigureAwait(true);
 
-        ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
+        ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.True(ex.IsPermanent);
         Assert.Equal(five, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
@@ -184,7 +178,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     {
         _ = await this.WriteKeyAsync().ConfigureAwait(true);
         byte[] before = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
-        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(this._root, unprotect: static _ => throw new System.Security.Cryptography.CryptographicException("different user")));
+        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(_temp.Path, unprotect: static _ => throw new System.Security.Cryptography.CryptographicException("different user")));
 
         ScopeKeyUnavailableException ex = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -199,7 +193,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         _ = await this.WriteKeyAsync().ConfigureAwait(true);
         byte[] before = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
         Hook hook = new();
-        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(this._root, retryDelay: hook.DelayAsync));
+        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(_temp.Path, retryDelay: hook.DelayAsync));
 
         using (FileStream held = new(this.KeyFile, FileMode.Open, FileAccess.Read, FileShare.None))
         {
@@ -214,8 +208,8 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     [Fact]
     public async Task AbsentKey_CreatesOnce_UnderRace()
     {
-        FileScopeKeyStore first = Unlocked(new FileScopeKeyStore(this._root));
-        FileScopeKeyStore second = Unlocked(new FileScopeKeyStore(this._root));
+        FileScopeKeyStore first = Unlocked(new FileScopeKeyStore(_temp.Path));
+        FileScopeKeyStore second = Unlocked(new FileScopeKeyStore(_temp.Path));
 
         byte[][] keys = await Task.WhenAll(
             Task.Run(() => first.GetOrCreateDatabaseKeyAsync(ScopeKey)),
@@ -223,13 +217,13 @@ public sealed class FileScopeKeyStoreTests : IDisposable
 
         Assert.Equal(32, keys[0].Length);
         Assert.Equal(keys[0], keys[1]);
-        Assert.Equal(keys[0], await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
+        Assert.Equal(keys[0], await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
     }
 
     [Fact]
     public async Task AbsentKey_BothCreatorsSeeAbsent_ThenRace_AgreeOnOneKey() =>
-        await this.RunForcedRaceAsync(this._root, ScopeKey).ConfigureAwait(true);
+        await this.RunForcedRaceAsync(_temp.Path, ScopeKey).ConfigureAwait(true);
 
     private async Task RunForcedRaceAsync(string root, string scopeKey)
     {
@@ -262,8 +256,8 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         TaskCompletionSource bMayRetry = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource bRetrying = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int bDelays = 0;
-        FileScopeKeyStore a = Unlocked(new FileScopeKeyStore(this._root, null, null, null, null, async _ => { aHoldsLock.SetResult(); await releaseA.Task.ConfigureAwait(false); }));
-        FileScopeKeyStore b = Unlocked(new FileScopeKeyStore(this._root, null, null, async (_, _) => { _ = Interlocked.Increment(ref bDelays); _ = bRetrying.TrySetResult(); await bMayRetry.Task.ConfigureAwait(false); }));
+        FileScopeKeyStore a = Unlocked(new FileScopeKeyStore(_temp.Path, null, null, null, null, async _ => { aHoldsLock.SetResult(); await releaseA.Task.ConfigureAwait(false); }));
+        FileScopeKeyStore b = Unlocked(new FileScopeKeyStore(_temp.Path, null, null, async (_, _) => { _ = Interlocked.Increment(ref bDelays); _ = bRetrying.TrySetResult(); await bMayRetry.Task.ConfigureAwait(false); }));
 
         Task<byte[]> ta = Task.Run(() => a.GetOrCreateDatabaseKeyAsync(ScopeKey));
         await aHoldsLock.Task.ConfigureAwait(true);
@@ -276,7 +270,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] keyB = await tb.ConfigureAwait(true);
 
         Assert.Equal(keyA, keyB);
-        Assert.Equal(keyA, await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
+        Assert.Equal(keyA, await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
         Assert.True(bDelays >= 1);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(this.KeyFile)!, "*.tmp"));
     }
@@ -287,7 +281,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         string dir = Path.GetDirectoryName(this.KeyFile)!;
         _ = Directory.CreateDirectory(dir);
         Hook hook = new();
-        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(this._root, retryDelay: hook.DelayAsync));
+        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(_temp.Path, retryDelay: hook.DelayAsync));
 
         using (FileStream held = new(Path.Combine(dir, "db.key.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
@@ -302,18 +296,18 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     [Fact]
     public async Task ExistingKey_IsReadWithoutTakingTheLock()
     {
-        byte[] key = await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] key = await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
         using FileStream held = new(Path.Combine(Path.GetDirectoryName(this.KeyFile)!, "db.key.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         Assert.True(held.CanWrite);
-        byte[] again = await Unlocked(new FileScopeKeyStore(this._root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] again = await Unlocked(new FileScopeKeyStore(_temp.Path)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         Assert.Equal(key, again);
     }
 
     [Fact]
     public async Task FailedWrite_LeavesNoTempFile()
     {
-        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(this._root, protect: static _ => throw new IOException("protect failed")));
+        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(_temp.Path, protect: static _ => throw new IOException("protect failed")));
 
         _ = await Assert.ThrowsAsync<IOException>(async () => await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -325,7 +319,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
 
     private FileScopeKeyStore Rewrapping(FakeProtector fake, Func<TimeSpan, CancellationToken, Task>? delay = null)
         => Unlocked(new FileScopeKeyStore(
-            this._root,
+            _temp.Path,
             protect: key => fake.Protect(key, SecretPurpose.DatabaseKey),
             unprotect: stored => fake.Unprotect(stored, SecretPurpose.DatabaseKey, out _),
             retryDelay: delay,
@@ -342,7 +336,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     public async Task Rewrap_LegacyKey_KeepsKeyValue_AndExistingEncryptedDatabaseStillOpens()
     {
         byte[] legacyKey = await this.WriteKeyAsync().ConfigureAwait(true);
-        string dbPath = Path.Combine(this._root, ScopeKey, "workspace.db");
+        string dbPath = Path.Combine(_temp.Path, ScopeKey, "workspace.db");
         SqliteLocalWorkspaceStore db = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {

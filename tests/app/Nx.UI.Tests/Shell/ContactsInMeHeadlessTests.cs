@@ -368,13 +368,6 @@ public sealed class ContactsInMeHeadlessTests
             return e.Handled;
         }
 
-        public void Pump()
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public void Pump() => HeadlessPump.Run(4);
     }
 }

@@ -44,7 +44,7 @@ public sealed class KeystoreFaultSignInTests : IDisposable
     private const string ServerKey = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-keystore-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-keystore-");
     private readonly ISocketSession _socket = Substitute.For<ISocketSession>();
     private readonly FakeKeystore _keystore = new();
 
@@ -62,22 +62,9 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         LocalDataKey.Answers(_socket.DeviceSessions);
     }
 
-    private string VaultPath => Path.Combine(_root, "sessions.bin");
+    private string VaultPath => _temp.File("sessions.bin");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            try
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-            catch (IOException)
-            {
-                // A still-closing SQLite handle must not fail the test run.
-            }
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Theory]
     [InlineData(30, "silent")]
@@ -214,7 +201,7 @@ public sealed class KeystoreFaultSignInTests : IDisposable
 
         foreach (string name in before.Keys.Where(static name => name.StartsWith("sessions.bin", StringComparison.Ordinal) || name.EndsWith("db.key", StringComparison.Ordinal)))
         {
-            Assert.Equal(before[name], await File.ReadAllBytesAsync(Path.Combine(_root, name + ".lost-key")).ConfigureAwait(true));
+            Assert.Equal(before[name], await File.ReadAllBytesAsync(Path.Combine(_temp.Path, name + ".lost-key")).ConfigureAwait(true));
         }
 
         Assert.Same(entry, _keystore.Entry);
@@ -251,9 +238,9 @@ public sealed class KeystoreFaultSignInTests : IDisposable
             () => ProtectedDataProbe.Exists(
                 static (header, _) => header.Scheme == SecretScheme.AndroidKeystore,
                 this.VaultPath,
-                Path.Combine(_root, "scopes")));
+                _temp.File("scopes")));
         FileScopeKeyStore scopeKeys = new(
-            Path.Combine(_root, "scopes"),
+            _temp.File("scopes"),
             key => protector.Protect(key, SecretPurpose.DatabaseKey),
             stored => protector.Unprotect(stored, SecretPurpose.DatabaseKey, out _),
             retryDelay: static (_, _) => Task.CompletedTask);
@@ -263,7 +250,7 @@ public sealed class KeystoreFaultSignInTests : IDisposable
             stored => protector.Unprotect(stored, SecretPurpose.SessionVault, out _),
             retryDelay: static _ => { });
         return new ServerConnectionGateway(
-            new JsonFileKnownHostStore(Path.Combine(_root, "known_hosts.json")),
+            new JsonFileKnownHostStore(_temp.File("known_hosts.json")),
             (_, _) => _socket,
             new FakeTimeProvider(),
             scopeKeyStore: scopeKeys,
@@ -317,9 +304,9 @@ public sealed class KeystoreFaultSignInTests : IDisposable
     }
 
     private Dictionary<string, byte[]> Snapshot()
-        => Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
+        => Directory.GetFiles(_temp.Path, "*", SearchOption.AllDirectories)
             .Where(static path => !path.EndsWith(".lock", StringComparison.Ordinal))
-            .ToDictionary(path => Path.GetRelativePath(_root, path).Replace('\\', '/'), File.ReadAllBytes, StringComparer.Ordinal);
+            .ToDictionary(path => Path.GetRelativePath(_temp.Path, path).Replace('\\', '/'), File.ReadAllBytes, StringComparer.Ordinal);
 
     // What the files hold, not the database files SQLite itself rewrites when a session opens them.
     private void AssertUnchanged(Dictionary<string, byte[]> before)

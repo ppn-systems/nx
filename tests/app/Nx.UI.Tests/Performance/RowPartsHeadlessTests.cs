@@ -9,9 +9,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Headless;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -47,7 +45,7 @@ public sealed class RowPartsHeadlessTests
             item.IsMuted = true;
             item.MuteText = "đã tắt tiếng";
             item.HasPrimaryLabel = true;
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.Contains(Texts(row), static text => text.EndsWith("nháp", StringComparison.Ordinal));
             Assert.DoesNotContain(Texts(row), static text => text.EndsWith("xem trước", StringComparison.Ordinal));
@@ -64,7 +62,7 @@ public sealed class RowPartsHeadlessTests
             item.HasPrimaryLabel = false;
             item.IsMarkedUnread = true;
             item.PreviewText = "chào";
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.DoesNotContain(Texts(row), static text => text.EndsWith("nháp", StringComparison.Ordinal));
             Assert.DoesNotContain("@", Texts(row));
@@ -96,7 +94,7 @@ public sealed class RowPartsHeadlessTests
                 window.Show();
                 try
                 {
-                    Pump();
+                    HeadlessPump.Run(4);
                     Assert.Null(Part(avatar, "ChannelBadgeHost"));
                     Assert.Null(Part(avatar, "AdminKeyBadge"));
 
@@ -106,7 +104,7 @@ public sealed class RowPartsHeadlessTests
                     string zalo = channel.BadgeText;
                     avatar.ChannelBadgeText = zalo;
                     avatar.ShowAdminKey = true;
-                    Pump();
+                    HeadlessPump.Run(4);
 
                     Control host = Part(avatar, "ChannelBadgeHost")!;
                     Assert.True(host.IsEffectivelyVisible);
@@ -126,20 +124,20 @@ public sealed class RowPartsHeadlessTests
 
                     // A badge no platform owns has no logo: its letters show instead.
                     avatar.ChannelBadgeText = "?";
-                    Pump();
+                    HeadlessPump.Run(4);
                     Assert.False(Assert.IsType<Border>(Part(avatar, "ChannelImageBorder")).IsVisible);
                     Assert.True(Assert.IsType<Border>(Part(avatar, "ChannelTextBorder")).IsVisible);
                     Assert.Equal("?", Assert.IsType<TextBlock>(Part(avatar, "ChannelBadgeLabel")).Text);
                     avatar.ChannelBadgeText = zalo;
-                    Pump();
+                    HeadlessPump.Run(4);
 
                     avatar.AvatarSize = 64;
-                    Pump();
+                    HeadlessPump.Run(4);
                     Assert.Equal(24, Part(avatar, "ChannelBadgeHost")!.Bounds.Width);
 
                     avatar.ChannelBadgeText = string.Empty;
                     avatar.ShowAdminKey = false;
-                    Pump();
+                    HeadlessPump.Run(4);
                     Assert.Null(Part(avatar, "ChannelBadgeHost"));
                     Assert.Null(Part(avatar, "AdminKeyBadge"));
                 }
@@ -160,15 +158,6 @@ public sealed class RowPartsHeadlessTests
             ? string.Concat(runs.OfType<Run>().Select(static run => run.Text))
             : text.Text ?? string.Empty)];
 
-    private static void Pump()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
-
     private static async Task RunAsync(ConversationRoomItem room, Action<ListBoxItem, ConversationListItemViewModel> test)
     {
         _ = await SharedHeadlessSession.Instance.Dispatch(
@@ -185,7 +174,7 @@ public sealed class RowPartsHeadlessTests
                     try
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
-                        Pump();
+                        HeadlessPump.Run(4);
                         ListBox list = view.GetVisualDescendants().OfType<ListBox>().First(static l => l.Name == "ConversationsListBox");
                         ListBoxItem row = list.GetVisualDescendants().OfType<ListBoxItem>().Single();
                         test(row, Assert.IsType<ConversationListItemViewModel>(row.DataContext));

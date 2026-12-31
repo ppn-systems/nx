@@ -16,6 +16,7 @@ using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.Trust;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 
@@ -31,19 +32,13 @@ public sealed class DamagedKnownHostsTests : IDisposable
     private const string ServerKey = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
     private const string HostKey = "chat.example.test:443";
     private const string Url = "wss://chat.example.test/ws/";
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-hosts-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-hosts-");
 
-    public DamagedKnownHostsTests() => _ = Directory.CreateDirectory(_root);
+    public DamagedKnownHostsTests() => _ = Directory.CreateDirectory(_temp.Path);
 
-    private string ListPath => Path.Combine(_root, "known_hosts.json");
+    private string ListPath => _temp.File("known_hosts.json");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Theory]
     [InlineData("")]
@@ -88,7 +83,7 @@ public sealed class DamagedKnownHostsTests : IDisposable
     public async Task ADamagedFile_WithAVaultWhoseKeyIsGone_StartsAgainEmpty()
     {
         await File.WriteAllTextAsync(this.ListPath, "[{").ConfigureAwait(true);
-        string vaultPath = Path.Combine(_root, "sessions.bin");
+        string vaultPath = _temp.File("sessions.bin");
         await File.WriteAllTextAsync(vaultPath, "{}").ConfigureAwait(true);
         FileSessionTokenVault vault = new(
             vaultPath,

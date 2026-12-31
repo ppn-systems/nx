@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
@@ -142,14 +141,14 @@ public sealed class ComposerFilePickerViewTests
                     window.Show();
                     try
                     {
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                        Pump(3);
+                        HeadlessPump.Frames(3);
 
                         ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();
                         ListBox convListBox = list.GetVisualDescendants().OfType<ListBox>().First();
                         convListBox.SelectedIndex = 0;
-                        Pump(2);
+                        HeadlessPump.Frames(2);
 
                         int Click()
                         {
@@ -158,22 +157,22 @@ public sealed class ComposerFilePickerViewTests
                                 && b.Command is IAsyncRelayCommand
                                 && string.Equals(AutomationProperties_Name(b), loc.ComposerAttachImageTooltip, StringComparison.Ordinal));
                             button.Command!.Execute(null);
-                            Pump(2);
+                            HeadlessPump.Frames(2);
                             return picker.PickImagesCalls;
                         }
 
                         Assert.Equal(1, Click());
 
                         window.Content = null;
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         window.Content = view;
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         Assert.Equal(2, Click());
 
                         view.DataContext = null;
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         view.DataContext = shell;
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         Assert.Equal(3, Click());
                         Assert.Equal(0, picker.PickImageCalls);
                     }
@@ -189,12 +188,4 @@ public sealed class ComposerFilePickerViewTests
     }
 
     private static string? AutomationProperties_Name(Control c) => Avalonia.Automation.AutomationProperties.GetName(c);
-
-    // A render tick alone does not run the posted layout and binding jobs.
-    private static void Pump(int frames)
-    {
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-    }
 }

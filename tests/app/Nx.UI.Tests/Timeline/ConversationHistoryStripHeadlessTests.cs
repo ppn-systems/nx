@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -142,13 +141,6 @@ public sealed class ConversationHistoryStripHeadlessTests
             this.Pump();
         }
 
-        public void Pump()
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public void Pump() => HeadlessPump.Run(6);
     }
 }

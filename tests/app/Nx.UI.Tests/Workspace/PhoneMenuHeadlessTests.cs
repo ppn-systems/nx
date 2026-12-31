@@ -12,7 +12,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
@@ -54,7 +53,7 @@ public sealed class PhoneMenuHeadlessTests
             Assert.True(name.IsFocused);
 
             vm.CreateGroupModal.CloseCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.True(plus.IsFocused, "the focus did not go back to the button of the menu");
         });
 
@@ -78,7 +77,7 @@ public sealed class PhoneMenuHeadlessTests
             Assert.True(Entry(window, vm.CreateGroupModal.OpenCommand).Focus(NavigationMethod.Tab));
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.True(vm.CreateGroupModal.IsOpen);
             Assert.Empty(Popups(window));
@@ -103,7 +102,7 @@ public sealed class PhoneMenuHeadlessTests
         {
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
             vm.Contacts.ActiveSubTab = tab;
-            Pump();
+            HeadlessPump.Run(4);
 
             Button More() => view.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains(menu) && b.IsEffectivelyVisible);
             Button[] Entries() => [.. ((Control)((Flyout)More().Flyout!).Content!).GetLogicalDescendants().OfType<Button>()];
@@ -112,21 +111,21 @@ public sealed class PhoneMenuHeadlessTests
             int count = Entries().Length;
             Assert.True(count >= 2);
             More().Flyout!.Hide();
-            Pump();
+            HeadlessPump.Run(4);
 
             // The last one first: it is what takes a friend or a group away, and it asks before it does.
             for (int i = count - 1; i >= 0; i--)
             {
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                 vm.Contacts.ActiveSubTab = tab;
-                Pump();
+                HeadlessPump.Run(4);
                 Button more = More();
                 Tap(window, more);
                 Button entry = Entries()[i];
                 if (!entry.IsEffectivelyVisible)
                 {
                     more.Flyout!.Hide();
-                    Pump();
+                    HeadlessPump.Run(4);
                     continue;
                 }
 
@@ -135,7 +134,7 @@ public sealed class PhoneMenuHeadlessTests
                 Assert.Empty(Popups(window));
                 for (int back = 0; back < 3 && DialogBehavior.CloseTop(view); back++)
                 {
-                    Pump();
+                    HeadlessPump.Run(4);
                 }
             }
         });
@@ -146,14 +145,14 @@ public sealed class PhoneMenuHeadlessTests
         {
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations[0];
-            Pump();
+            HeadlessPump.Run(4);
 
             // The record's button holds the panel in a flyout: it is opened from a button of its own.
             QuickLabelsPanelView panel = new();
             Flyout flyout = new() { Content = panel };
             Button opener = new() { Width = 44, Height = 44, Flyout = flyout, DataContext = vm };
             window.Content = new Panel { Children = { opener } };
-            Pump();
+            HeadlessPump.Run(4);
             Tap(window, opener);
             Button manage = Named<Button>(panel, "ManageRoomLabelsButton", logical: true);
             Assert.True(manage.IsEffectivelyVisible);
@@ -168,9 +167,9 @@ public sealed class PhoneMenuHeadlessTests
         => RunAsync(true, async (vm, view, window) =>
         {
             vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.PrivateChannel);
-            Pump();
+            HeadlessPump.Run(4);
             vm.Room.DetailsDrawer.OpenMembersCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run(4);
 
             MembersPaneView members = view.GetVisualDescendants().OfType<MembersPaneView>().Single(static pane => pane.IsEffectivelyVisible);
             Button more = members.GetVisualDescendants().OfType<Button>().First(static b => b.Flyout is Flyout && b.IsEffectivelyVisible);
@@ -215,16 +214,7 @@ public sealed class PhoneMenuHeadlessTests
         Point middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
-        Pump();
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
+        HeadlessPump.Run(4);
     }
 
     private static Task RunAsync(bool keepsSoftKeyboardClosed, Action<WorkspaceViewModel, AppShellView, Window> body)
@@ -255,7 +245,7 @@ public sealed class PhoneMenuHeadlessTests
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                         await body(vm, view, window).ConfigureAwait(true);
                     }
                     finally

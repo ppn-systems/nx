@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Storage;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
@@ -20,28 +21,15 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCacheSweepRaceTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-mediarace-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-mediarace-");
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // best effort
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     /// <summary>A cache whose one-time startup sweep has already finished, so only the test's sweeps run.</summary>
     private async Task<MediaDiskCache> StartedAsync(long maxBytes = MediaDiskCache.DefaultMaxBytes)
     {
-        MediaDiskCache cache = new(Scope, _root, new FixedKeyStore(), maxBytes, time: _time);
+        MediaDiskCache cache = new(Scope, _temp.Path, new FixedKeyStore(), maxBytes, time: _time);
         _ = cache.Contains(Guid.CreateVersion7());
         await cache.WhenStartupSweepCompletedAsync().ConfigureAwait(true);
         return cache;
@@ -138,7 +126,7 @@ public sealed class MediaDiskCacheSweepRaceTests : IDisposable
     private async Task<(MediaDiskCache Cache, Guid Id, FixedKeyStore Keys)> IdleFileAsync()
     {
         FixedKeyStore keys = new();
-        MediaDiskCache cache = new(Scope, _root, keys, time: _time);
+        MediaDiskCache cache = new(Scope, _temp.Path, keys, time: _time);
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, [1, 2, 3]).ConfigureAwait(true);
         await cache.WhenStartupSweepCompletedAsync().ConfigureAwait(true);

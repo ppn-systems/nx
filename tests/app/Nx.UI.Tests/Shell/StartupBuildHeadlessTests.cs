@@ -7,10 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
@@ -111,7 +109,7 @@ public sealed class StartupBuildHeadlessTests
         {
             MessageActionsViewModel actions = shell.ActiveWorkspace!.MessageTimeline.MessageActions;
             actions.Notice = "notice";
-            Pump();
+            HeadlessPump.Run(4);
             MessageDialogsView dialogs = view.GetVisualDescendants().OfType<MessageDialogsView>().Single();
             TextBlock notice = dialogs.GetVisualDescendants().OfType<TextBlock>().Single(static text => text.Text == "notice");
             Window window = (Window)TopLevel.GetTopLevel(view)!;
@@ -126,7 +124,7 @@ public sealed class StartupBuildHeadlessTests
                 actions.IsEditOpen = true;
             }
 
-            Pump();
+            HeadlessPump.Run(4);
 
             Visual hit = Assert.IsType<Visual>(window.InputHitTest(at), exactMatch: false);
             Assert.Contains(hit.GetSelfAndVisualAncestors().OfType<Control>(), DialogBehavior.GetIsDialog);
@@ -152,14 +150,14 @@ public sealed class StartupBuildHeadlessTests
         => RunAsync(Wide, (view, shell) =>
         {
             shell.Settings.IsOpen = true;
-            Pump();
+            HeadlessPump.Run(4);
             SettingsModalView settings = view.GetLogicalDescendants().OfType<SettingsModalView>().Single();
             KeptPart[] sections = SectionsOf<GeneralSettingsView>(view);
             _ = Assert.Single(sections, static section => section.Child is not null);
             GeneralSettingsView general = settings.GetLogicalDescendants().OfType<GeneralSettingsView>().Single();
 
             shell.Settings.ActiveSection = SettingsSection.Theme;
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Equal(2, sections.Count(static section => section.Child is not null));
             _ = Assert.Single(sections, static section => section.IsVisible);
             Assert.False(general.IsEffectivelyVisible);
@@ -167,7 +165,7 @@ public sealed class StartupBuildHeadlessTests
             shell.Settings.IsOpen = false;
             shell.Settings.IsOpen = true;
             shell.Settings.ActiveSection = SettingsSection.General;
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Same(settings, view.GetLogicalDescendants().OfType<SettingsModalView>().Single());
             Assert.Same(general, view.GetLogicalDescendants().OfType<GeneralSettingsView>().Single());
             Assert.True(general.IsEffectivelyVisible);
@@ -178,7 +176,7 @@ public sealed class StartupBuildHeadlessTests
         => RunAsync(Phone, (view, shell) =>
         {
             shell.Settings.IsOpen = true;
-            Pump();
+            HeadlessPump.Run(4);
 
             SettingsModalView settings = view.GetLogicalDescendants().OfType<SettingsModalView>().Single();
             Assert.Empty(settings.GetLogicalDescendants().OfType<GeneralSettingsView>());
@@ -192,11 +190,11 @@ public sealed class StartupBuildHeadlessTests
             _ = Assert.Single(SectionsOf<OverviewPaneView>(view), static section => section.Child is not null);
 
             vm.Room.DetailsDrawer.SubPane = DetailsSubPane.Members;
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Equal(2, SectionsOf<OverviewPaneView>(view).Count(static section => section.Child is not null));
 
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Contacts);
-            Pump();
+            HeadlessPump.Run(4);
             ContactsView contacts = view.GetLogicalDescendants().OfType<ContactsView>().Single();
             _ = Assert.Single(contacts.GetLogicalDescendants().OfType<KeptPart>(), static part => part.Child is not null);
         });
@@ -208,15 +206,6 @@ public sealed class StartupBuildHeadlessTests
         TFirst first = view.GetLogicalDescendants().OfType<TFirst>().Single();
         Panel list = Assert.IsType<Panel>(((ILogical)first).LogicalParent!.LogicalParent, exactMatch: false);
         return [.. list.Children.Select(static child => Assert.IsType<KeptPart>(child))];
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
     }
 
     private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true, bool shownLate = false, int height = 840, int sides = 0)
@@ -231,13 +220,13 @@ public sealed class StartupBuildHeadlessTests
                     Window window = HeadlessWindows.Track(new Window { Width = width, Height = height, Content = view });
                     if (shownLate)
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                     }
 
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                         body(view, shell);
                     }
                     finally

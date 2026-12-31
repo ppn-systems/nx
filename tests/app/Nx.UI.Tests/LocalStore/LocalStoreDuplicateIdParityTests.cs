@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,12 +11,14 @@ using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
 
 /// <summary>Both local stores collapse duplicate ids to the last occurrence, identically and deterministically.</summary>
 [Collection("Headless")]
+[SuppressMessage("Design", "CA1001", Justification = "DisposeAsync of IAsyncLifetime disposes the folder.")]
 public sealed class LocalStoreDuplicateIdParityTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
@@ -28,11 +31,11 @@ public sealed class LocalStoreDuplicateIdParityTests : IAsyncLifetime
 
     private static readonly Guid[] s_ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-ws-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-ws-");
 
     private SqliteLocalWorkspaceStore? _store;
 
-    private string DbPath => Path.Combine(this._dir, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
 
     public async Task InitializeAsync()
         => this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
@@ -45,16 +48,7 @@ public sealed class LocalStoreDuplicateIdParityTests : IAsyncLifetime
         }
 
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
     }
 
     public static TheoryData<int[]> Orders => new()

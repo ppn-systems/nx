@@ -236,7 +236,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     window.Show();
                     try
                     {
-                        Pump(3);
+                        HeadlessPump.Frames(3);
 
                         // 1. ChooseServerView outer card stretches wider than 950px on 1320px window.
                         ChooseServerView? chooseView = view.GetVisualDescendants().OfType<ChooseServerView>().FirstOrDefault();
@@ -247,10 +247,10 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                         // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
                         shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                        Pump(3);
+                        HeadlessPump.Frames(3);
 
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                        Pump(2);
+                        HeadlessPump.Frames(2);
                         ConversationListView convList = view.GetVisualDescendants().OfType<ConversationListView>().First();
                         TextBlock? lanAnhTitle = convList.GetVisualDescendants()
                             .OfType<TextBlock>()
@@ -277,7 +277,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         pvWindow.Show();
                         try
                         {
-                            Pump(3);
+                            HeadlessPump.Frames(3);
 
                             PhotoViewerView? pvView = pvWindow.GetVisualDescendants().OfType<PhotoViewerView>().FirstOrDefault();
                             Assert.NotNull(pvView);
@@ -324,7 +324,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         snipWindow.Show();
                         try
                         {
-                            Pump(2);
+                            HeadlessPump.Frames(2);
 
                             byte[]? croppedBytes = null;
                             bool cancelled = false;
@@ -333,7 +333,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                             snipControl.SetSelectionForTesting(new Rect(50, 40, 180, 120));
                             snipControl.AddStrokeForTesting(new ScreenSnipStroke(new Rect(60, 50, 80, 50)));
-                            Pump(2);
+                            HeadlessPump.Frames(2);
                             snipControl.ConfirmSelection();
 
                             Assert.NotNull(croppedBytes);
@@ -403,10 +403,10 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     window.Show();
                     try
                     {
-                        Pump(3);
+                        HeadlessPump.Frames(3);
 
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                        Pump(2);
+                        HeadlessPump.Frames(2);
 
                         Assert.Equal("Z", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
 
@@ -426,7 +426,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                         ConversationListItemViewModel fbConv = shell.ActiveWorkspace.ConversationList.Conversations.First(static c => c.ChannelBadgeText == "M");
                         await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                        Pump(2);
+                        HeadlessPump.Frames(2);
 
                         Assert.Equal("M", shell.ActiveWorkspace.Room.ActiveRoomChannelBadge);
                         Assert.True(headerLogo.IsVisible);
@@ -444,13 +444,5 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
-    }
-
-    // A render tick alone does not run the posted layout and binding jobs.
-    private static void Pump(int frames)
-    {
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 }

@@ -13,7 +13,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -86,12 +85,12 @@ public sealed class CustomerSectionShellTests
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
             vm.Customers.ShowListCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run(4);
 
             foreach (bool byKey in (bool[])[false, true])
             {
                 vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
-                Pump();
+                HeadlessPump.Run(4);
                 Assert.True(vm.Customers.Record.IsOpen);
 
                 Assert.True(Back(window, byKey));
@@ -128,7 +127,7 @@ public sealed class CustomerSectionShellTests
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             string scope = vm.Account.ScopeKey;
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
-            Pump();
+            HeadlessPump.Run(4);
 
             vm.Customers.ChoosePipelineCommand.Execute(vm.Customers.Chooser.Choices.Last(static c => c.PipelineId != Guid.Empty));
 
@@ -171,20 +170,20 @@ public sealed class CustomerSectionShellTests
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
             vm.Customers.ShowBookCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Equal(30, vm.CustomerBook.Rows.Count);
             vm.CustomerBook.OpenCommand.Execute(vm.CustomerBook.Rows.First(static r => r.Name == "Anh Minh Đức"));
-            Pump();
+            HeadlessPump.Run(4);
             Assert.NotEmpty(vm.RecordDetails.Phone);
 
             shell.IsWorkspaceLocked = true;
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.Empty(vm.CustomerBook.Rows);
             Assert.Empty(vm.RecordDetails.Phone);
 
             shell.IsWorkspaceLocked = false;
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.Equal(30, vm.CustomerBook.Rows.Count);
             Assert.NotEmpty(vm.RecordDetails.Phone);
@@ -203,7 +202,7 @@ public sealed class CustomerSectionShellTests
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
             vm.Customers.ShowListCommand.Execute(null);
             vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
-            Pump();
+            HeadlessPump.Run(4);
 
             string[] held = [.. vm.Room.QuickLabels.Items.Where(static i => i.IsAssigned).Select(static i => i.Name)];
             Assert.NotEmpty(held);
@@ -221,18 +220,18 @@ public sealed class CustomerSectionShellTests
         {
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             vm.SwitchSectionCommand.Execute(section);
-            Pump();
+            HeadlessPump.Run(4);
             if (section == WorkspaceSection.Crm)
             {
                 vm.Customers.ShowListCommand.Execute(null);
                 vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
-                Pump();
+                HeadlessPump.Run(4);
             }
 
             QuickLabelsPanelView panel = new() { DataContext = vm };
             Window host = HeadlessWindows.Track(new Window { Width = 300, Height = 500, Content = panel });
             host.Show();
-            Pump();
+            HeadlessPump.Run(4);
 
             Press(host, Named<Button>(panel, "ManageRoomLabelsButton"));
 
@@ -249,15 +248,15 @@ public sealed class CustomerSectionShellTests
         {
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
-            Pump();
+            HeadlessPump.Run(4);
             QuickLabelsPanelView panel = new() { DataContext = vm };
             Window host = HeadlessWindows.Track(new Window { Width = 300, Height = 500, Content = panel });
             host.Show();
-            Pump();
+            HeadlessPump.Run(4);
             Assert.True(Named<Button>(panel, "ManageRoomLabelsButton").IsVisible);
 
             vm.ConversationList.OmnichannelLabels.CanManage = false;
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.False(Named<Button>(panel, "ManageRoomLabelsButton").IsVisible);
             Assert.False(Named<Border>(panel, "ManageRoomLabelsLine").IsVisible);
@@ -294,10 +293,10 @@ public sealed class CustomerSectionShellTests
     private static void OpenRecordOfLan(WorkspaceViewModel vm)
     {
         vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
-        Pump();
+        HeadlessPump.Run(4);
         vm.Customers.ShowListCommand.Execute(null);
         vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
-        Pump();
+        HeadlessPump.Run(4);
     }
 
     [Fact]
@@ -311,12 +310,12 @@ public sealed class CustomerSectionShellTests
             {
                 WorkspaceViewModel vm = shell.ActiveWorkspace!;
                 vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
-                Pump();
+                HeadlessPump.Run(4);
                 _ = Named<Button>(view, "BoardViewButton").Focus();
 
                 window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
                 await Task.Yield();
-                Pump();
+                HeadlessPump.Run(4);
 
                 Assert.False(vm.MessageComposer.Attachments.HasPendingAttachment);
             },
@@ -332,7 +331,7 @@ public sealed class CustomerSectionShellTests
         _ = button.Focus();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Pump();
+        HeadlessPump.Run(4);
     }
 
     private static bool Back(Window window, bool byKey)
@@ -340,23 +339,14 @@ public sealed class CustomerSectionShellTests
         if (byKey)
         {
             window.KeyPress(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, null);
-            Pump();
+            HeadlessPump.Run(4);
             return true;
         }
 
         Avalonia.Interactivity.RoutedEventArgs e = new(TopLevel.BackRequestedEvent);
         window.RaiseEvent(e);
-        Pump();
+        HeadlessPump.Run(4);
         return e.Handled;
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
     }
 
     private static Task RunAsync(int width, Action<Window, AppShellView, AppShellViewModel> body)
@@ -379,11 +369,11 @@ public sealed class CustomerSectionShellTests
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                         if (width < 700)
                         {
                             shell.ActiveWorkspace!.BackToConversationListCommand.Execute(null);
-                            Pump();
+                            HeadlessPump.Run(4);
                         }
 
                         await body(window, view, shell).ConfigureAwait(true);

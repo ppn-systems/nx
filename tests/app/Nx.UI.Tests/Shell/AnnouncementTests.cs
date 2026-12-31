@@ -195,7 +195,7 @@ public sealed class AnnouncementTests
                     try
                     {
                         window.Show();
-                        Pump();
+                        HeadlessPump.Frames(3);
 
                         AnnouncementBannerView banner = view.GetVisualDescendants().OfType<AnnouncementBannerView>().Single();
                         Assert.True(banner.IsEffectivelyVisible);
@@ -205,7 +205,7 @@ public sealed class AnnouncementTests
                         Save(window, $"app-banner-{(dark ? "dark" : "light")}-{width}.png");
 
                         shell.Settings.OpenAt(SettingsSection.Announcements);
-                        Pump();
+                        HeadlessPump.Frames(3);
                         Assert.Equal(2, shell.Settings.Announcements!.Items.Count);
                         Save(window, $"app-settings-{(dark ? "dark" : "light")}-{width}.png");
                     }
@@ -228,13 +228,6 @@ public sealed class AnnouncementTests
         {
             await Task.Delay(10).ConfigureAwait(true);
         }
-    }
-
-    private static void Pump()
-    {
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
     private static void Save(Window window, string fileName)

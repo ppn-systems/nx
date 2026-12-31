@@ -11,12 +11,14 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
 
 /// <summary>A stored room never previews a message that was recalled, changed, removed, cleared or has expired.</summary>
 [Collection("Headless")]
+[SuppressMessage("Design", "CA1001", Justification = "DisposeAsync of IAsyncLifetime disposes the folder.")]
 public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
@@ -26,11 +28,11 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000d001");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-00000000d002");
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-ws-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-ws-");
     private readonly FakeTimeProvider _time = new(s_t0);
     private readonly List<ILocalWorkspaceStore> _stores = [];
 
-    private string DbPath => Path.Combine(_dir, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -42,16 +44,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         }
 
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(_dir))
-            {
-                Directory.Delete(_dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
     }
 
     public static TheoryData<bool, string, bool> Withdrawals()
