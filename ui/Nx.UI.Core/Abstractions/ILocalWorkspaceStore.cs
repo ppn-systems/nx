@@ -13,6 +13,12 @@ namespace Nx.UI.Core.Abstractions;
 /// Per-account-scope local workspace store (rooms, messages, members, labels, drafts, saved attachments, sync cursors).
 /// Image/avatar bytes are never persisted here; they belong to the media disk cache.
 /// </summary>
+/// <remarks>
+/// A store that lives on a device keeps about the newest 400 confirmed messages of a room: once after it is opened it
+/// removes older ones, never unconfirmed rows, drafts, sync cursors, room previews or the paths of saved files. So no
+/// caller may count on a message older than that being stored. The in-memory store lives as long as the process and
+/// loads nothing at the start, so it removes none.
+/// </remarks>
 public interface ILocalWorkspaceStore : IAsyncDisposable
 {
     /// <summary>Gets the scope key this store belongs to.</summary>
