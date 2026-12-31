@@ -166,13 +166,17 @@ internal static class PhoneRoom
         // They are read on the pool and posted back; a view shown before that has no picture to lay out.
         using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
         while (vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()
-                   .Any(static e => e.Message.Attachment is { IsImage: true, ImageBytes: null }))
+                   .Any(static e => e.Message.Attachment is { IsImage: true, ImageBytes: null } && !e.ShowsFailedPicture()))
         {
             await Task.Delay(5, bound.Token).ConfigureAwait(true);
         }
 
         return vm;
     }
+
+    // A download that failed brings no bytes, ever.
+    private static bool ShowsFailedPicture(this MessageEntryViewModel entry)
+        => entry is { ShowRenderedImagePreview: true, ShowsPhotoAlone: false };
 
     /// <summary>Gives a test window the palette and icons the application shell gives the workspace.</summary>
     public static void AddTheme(Window window)

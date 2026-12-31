@@ -7,7 +7,7 @@
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <Panel>
             <StackPanel IsVisible="{Binding !Navigation.IsCompactLayout}">
-                <controls:SectionHeaderButton x:Name="ToggleMembersSectionButton"
+                <controls:SectionHeaderButton Classes="section-header" x:Name="ToggleMembersSectionButton"
                                              Command="{Binding Room.DetailsDrawer.ToggleMembersCommand}"
                                              Title="{Binding L.SectionGroupMemberTitle}"
                                              IsExpanded="{Binding Room.DetailsDrawer.IsMembersExpanded}" />

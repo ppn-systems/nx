@@ -7,7 +7,7 @@
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <controls:SectionHeaderButton x:Name="TogglePhotosVideosSectionButton"
+            <controls:SectionHeaderButton Classes="section-header" x:Name="TogglePhotosVideosSectionButton"
                                          Command="{Binding Room.DetailsDrawer.TogglePhotosVideosCommand}"
                                          Title="{Binding L.SectionPhotosVideosTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsPhotosVideosExpanded}" />

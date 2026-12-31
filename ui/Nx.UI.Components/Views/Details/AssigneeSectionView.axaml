@@ -20,7 +20,7 @@
     </UserControl.Styles>
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <controls:SectionHeaderButton Command="{Binding Room.DetailsDrawer.ToggleAssigneeCommand}"
+            <controls:SectionHeaderButton Classes="section-header" Command="{Binding Room.DetailsDrawer.ToggleAssigneeCommand}"
                                          Title="{Binding L.DetailsAssigneeHeader}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsAssigneeExpanded}" />
 

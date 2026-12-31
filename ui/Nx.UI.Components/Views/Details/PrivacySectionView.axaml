@@ -6,7 +6,7 @@
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <controls:SectionHeaderButton x:Name="TogglePrivacySectionButton"
+            <controls:SectionHeaderButton Classes="section-header" x:Name="TogglePrivacySectionButton"
                                          Command="{Binding Room.DetailsDrawer.TogglePrivacyCommand}"
                                          Title="{Binding L.SectionPrivacySettingsTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsPrivacyExpanded}" />

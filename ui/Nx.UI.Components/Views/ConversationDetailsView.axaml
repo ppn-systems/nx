@@ -83,7 +83,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector=":is(UserControl).touch :is(controls|SectionHeaderButton)">
+        <Style Selector=":is(UserControl).touch Button.section-header">
             <Setter Property="MinHeight" Value="48" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
