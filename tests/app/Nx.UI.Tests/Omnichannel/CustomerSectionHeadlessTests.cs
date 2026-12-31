@@ -1525,8 +1525,8 @@ public sealed class CustomerSectionHeadlessTests
     [Theory]
     [InlineData(360, true, 100)]
     [InlineData(1320, false, 100)]
-    [InlineData(360, true, 450)]
-    [InlineData(1320, false, 450)]
+    [InlineData(360, true, 400)]
+    [InlineData(1320, false, 400)]
     public Task TheRecord_ShowsWhoItIsAtOnce_AndNothingMovesWhenTheCareArrives(int width, bool touch, int answeredAfter)
         => this.ShowAsync(width, async (vm, window, view) =>
         {
@@ -1580,6 +1580,8 @@ public sealed class CustomerSectionHeadlessTests
                 Assert.Equal(first, Measure());
                 Assert.Equal(1, Find<Control>(record, "CareSkeleton").Opacity);
                 ViewPictures.Save(window, $"crm-record-loading-{width}");
+                this._time.Advance(TimeSpan.FromMilliseconds(answeredAfter - 210));
+                Assert.Equal(first, Measure());
             }
             else
             {

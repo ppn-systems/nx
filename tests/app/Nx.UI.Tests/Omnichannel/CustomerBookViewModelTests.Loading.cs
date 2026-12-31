@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -90,28 +89,5 @@ public sealed partial class CustomerBookViewModelTests
         }
 
         Assert.Equal("Tên mới", vm.CustomerBook.Rows[1].PersonText);
-    });
-
-    [Fact]
-    public Task FromTheFirstLetterOfASearch_TheOldRowsAreOnlyToBeLookedAt() => this.RunAsync(async vm =>
-    {
-        this.Show(vm);
-        CustomerBookRowViewModel old = vm.CustomerBook.Rows[0];
-        this._book.Page = (_, _) => new(OpStatus.Ok, [Minh], null, 1);
-
-        vm.CustomerBook.SearchText = "Mi";
-        vm.CustomerBook.OpenCommand.Execute(old);
-
-        Assert.False(vm.Customers.Record.IsOpen);
-        Assert.Empty(vm.CustomerBook.Rows);
-        Assert.True(vm.CustomerBook.Screen.IsOld);
-        Assert.Equal(["Lan", "Minh"], vm.CustomerBook.Screen.Shown.Select(static r => r.Name));
-        Assert.False(vm.CustomerBook.IsNothingFound);
-
-        this._time.Advance(TimeSpan.FromMilliseconds(300));
-        await Task.Yield();
-
-        Assert.False(vm.CustomerBook.Screen.IsOld);
-        Assert.Equal(["Minh"], vm.CustomerBook.Screen.Shown.Select(static r => r.Name));
     });
 }

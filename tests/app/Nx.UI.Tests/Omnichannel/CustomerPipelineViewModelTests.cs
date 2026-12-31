@@ -96,33 +96,6 @@ public sealed partial class CustomerListViewModelTests
         Assert.Equal("Bảo hành", vm.Customers.Chooser.Title);
     });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task AnotherPipeline_KeepsTheOldCards_UntilItsOwnAreThere(bool phone) => this.RunAsync(async vm =>
-    {
-        this.Ship(Warranty());
-        this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
-        vm.Navigation.IsCompactLayout = phone;
-        Enter(vm);
-        // A phone starts with the list.
-        vm.Customers.ShowBoardCommand.Execute(null);
-        TaskCompletionSource hold = new();
-        this._care.HoldList = hold;
-
-        vm.Customers.ChoosePipelineCommand.Execute(Choice(vm, s_warranty));
-
-        CustomerColumnViewModel first = vm.Customers.Columns[0];
-        Assert.Equal("Tiếp nhận", first.Name);
-        Assert.True(first.Screen.IsOld);
-        Assert.Equal("Lan", Assert.Single(first.Screen.Shown).Name);
-        Assert.Empty(first.Rows);
-
-        hold.SetResult();
-        await UntilAsync(() => !first.Screen.IsOld).ConfigureAwait(true);
-        Assert.Empty(first.Screen.Shown);
-    });
-
     [Fact]
     public Task OnePipeline_HasNoChooser_AndAsksAsBefore() => this.RunAsync(async vm =>
     {

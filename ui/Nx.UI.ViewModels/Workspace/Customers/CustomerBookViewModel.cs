@@ -617,15 +617,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        // What is under way asked about another text, and so did the rows: from the first letter on they are only to
-        // be looked at.
+        // What is under way asked about another text.
         _generation++;
-        if (this.Rows.Count > 0)
-        {
-            this.DropPendingNames();
-            this.Clear(keep: true);
-        }
-
         _reading = false;
         _loadingMore = false;
         this.StopTyping();

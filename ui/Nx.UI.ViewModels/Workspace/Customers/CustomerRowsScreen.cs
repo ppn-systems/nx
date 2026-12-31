@@ -111,16 +111,6 @@ public sealed class CustomerRowsScreen<T> : CustomerRowsScreen
         }
     }
 
-    // A column that takes the place of another keeps showing what stood there.
-    internal void Adopt(CustomerRowsScreen<T> from)
-    {
-        if (from._old is { } old)
-        {
-            _old = old;
-            this.Tell();
-        }
-    }
-
     internal void Drop()
     {
         this.Stop();

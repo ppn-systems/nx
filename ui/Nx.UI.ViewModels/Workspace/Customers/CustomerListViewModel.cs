@@ -1494,7 +1494,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             }
         }
 
-        this.CarryOldCards(columns);
         foreach (CustomerColumnViewModel gone in this.Columns.Except(columns).ToArray())
         {
             foreach (CustomerRowViewModel row in gone.Rows.ToArray())
@@ -1524,27 +1523,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         this.Select(this.SelectedColumn is { } chosen && board.Contains(chosen) ? chosen : board.FirstOrDefault());
         this.ShowColumns();
-    }
-
-    // Another pipeline or step brings other columns: the old cards stay where they stood, under the new heads, until
-    // the answer or the placeholder. A phone shows one column, so the one it showed goes to the one it will show.
-    private void CarryOldCards(List<CustomerColumnViewModel> columns)
-    {
-        for (int i = 0; i < columns.Count; i++)
-        {
-            if (this.Columns.Contains(columns[i]))
-            {
-                continue;
-            }
-
-            CustomerColumnViewModel? from = i == 0 && _navigation.IsCompactLayout && this.SelectedColumn is CustomerColumnViewModel seen
-                ? seen
-                : i < this.Columns.Count ? this.Columns[i] : null;
-            if (from is not null && !columns.Contains(from))
-            {
-                columns[i].Screen.Adopt(from.Screen);
-            }
-        }
     }
 
     private CustomerColumnViewModel NewColumn(Guid stageId)
