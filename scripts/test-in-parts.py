@@ -13,9 +13,9 @@ heaviest first, each to the lightest part; the classes of serial collections, wh
 first, each to the part with the least of them. The step fails before a test runs unless every class is in one part, and
 after the run unless every listed test method has a result in its own part and in no other. Each process has its own
 temporary and Nalix folders. While they run, on Linux, the machine's free memory is written now and then, so that a
-runner that was shut down for lack of it says so in its log. Each log is printed whole, one after another, and after it the seconds of its classes and
-the line of its test database cluster. A process that runs too long is killed with its children, and what it wrote
-until then is printed.
+runner that was shut down for lack of it says so in its log. Each log is printed whole, one after another, and after it
+the seconds of its classes and the line of its test database cluster. A process that runs too long is killed with its
+children, and what it wrote until then is printed.
 
 --weigh writes test-seconds.json from the runs it is given, the median of each class, and marks the classes that the
 sources of their project put into a collection. Each argument is one run.
