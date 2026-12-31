@@ -10,14 +10,10 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.Tests.Fixtures;
@@ -61,50 +57,21 @@ public sealed class OmnichannelAccountManagerAssignTests
         return session;
     }
 
-    [Fact]
-    public async Task CanAssignActiveRoom_AssignHolder_IsTrueForEveryAccount()
+    // managed: the account the member manages (0 none, 1 the room's, 2 another one).
+    [Theory]
+    [InlineData(OmnichannelPermissions.Assign, 0, true)]
+    [InlineData(OmnichannelPermissions.Handle, 0, false)]
+    [InlineData(null, 1, true)]
+    [InlineData(null, 2, false)]
+    public async Task CanAssignActiveRoom_NeedsAssignOrManagingTheRoomsAccount(string? grant, int managed, bool expected)
     {
-        IWorkspaceSession session = CreateSession(Perms(OmnichannelPermissions.Read, OmnichannelPermissions.Assign), _ => false);
+        string[] grants = grant is null ? [OmnichannelPermissions.Read] : [OmnichannelPermissions.Read, grant];
+        IWorkspaceSession session = CreateSession(Perms(grants), id => (managed == 1 && id == s_account) || (managed == 2 && id == s_otherAccount));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
-            Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
-        }
-    }
-
-    [Fact]
-    public async Task CanAssignActiveRoom_AgentWithoutAssign_IsFalse()
-    {
-        IWorkspaceSession session = CreateSession(Perms(OmnichannelPermissions.Read, OmnichannelPermissions.Handle), _ => false);
-        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
-        await using (vm.ConfigureAwait(true))
-        {
-            Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
-            Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
-        }
-    }
-
-    [Fact]
-    public async Task CanAssignActiveRoom_ManagerOfTheRoomsAccount_IsTrue()
-    {
-        IWorkspaceSession session = CreateSession(Perms(OmnichannelPermissions.Read), id => id == s_account);
-        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
-        await using (vm.ConfigureAwait(true))
-        {
-            Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
-            Assert.True(vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
-        }
-    }
-
-    [Fact]
-    public async Task CanAssignActiveRoom_ManagerOfAnotherAccount_IsFalse()
-    {
-        IWorkspaceSession session = CreateSession(Perms(OmnichannelPermissions.Read), id => id == s_otherAccount);
-        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
-        await using (vm.ConfigureAwait(true))
-        {
-            Assert.False(vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.Equal(expected, vm.CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.Equal(expected, vm.CustomerInfo.OmnichannelAssignment.CanAssignToSelf);
         }
     }
 
@@ -163,56 +130,24 @@ public sealed class OmnichannelAccountManagerAssignTests
     [Fact]
     public async Task IsChannelAccountManager_UsesManagerFromListAndPush()
     {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        Action<ChannelAccountSnapshot>? push = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => push = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Members.DirectoryPageAsync()
-            .Returns(NameDirectory.Page((OpStatus.Ok, [])));
-        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
-        _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new SyncConversationsOutcome(OpStatus.Ok, []));
-        ChannelAccountSnapshot managed = new(s_account, ChannelKind.ZaloPersonal, "A", ChannelAccountState.Active, string.Empty, 0, ChannelSessionFixture.Me);
-        ChannelAccountSnapshot other = new(s_otherAccount, ChannelKind.ZaloPersonal, "B", ChannelAccountState.Active, string.Empty, 0, Guid.CreateVersion7());
-        _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [managed, other], false));
-
-        SocketWorkspaceSession session = new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = ChannelSessionFixture.Me,
-                DisplayName = "Tôi",
-                EffectivePermissions = new HashSet<string>(),
-            },
-            socket,
-            localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef"));
-        await using (session.ConfigureAwait(true))
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
         {
-            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            ChannelAccountSnapshot managed = new(s_account, ChannelKind.ZaloPersonal, "A", ChannelAccountState.Active, string.Empty, 0, SessionHarness.Me);
+            ChannelAccountSnapshot other = new(s_otherAccount, ChannelKind.ZaloPersonal, "B", ChannelAccountState.Active, string.Empty, 0, Guid.CreateVersion7());
+            _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [managed, other], false));
+            await h.SeedChannelRoomsAsync().ConfigureAwait(true);
 
-            Assert.True(session.IsChannelAccountManager(s_account));
-            Assert.False(session.IsChannelAccountManager(s_otherAccount));
-            Assert.False(session.IsChannelAccountManager(Guid.CreateVersion7()));
-            Assert.False(session.IsChannelAccountManager(Guid.Empty));
+            Assert.True(h.Session.IsChannelAccountManager(s_account));
+            Assert.False(h.Session.IsChannelAccountManager(s_otherAccount));
+            Assert.False(h.Session.IsChannelAccountManager(Guid.CreateVersion7()));
+            Assert.False(h.Session.IsChannelAccountManager(Guid.Empty));
 
-            push!(managed with { ManagerMemberId = Guid.Empty });
-            Assert.False(session.IsChannelAccountManager(s_account));
+            h.PushChannelAccount(managed with { ManagerMemberId = Guid.Empty });
+            Assert.False(h.Session.IsChannelAccountManager(s_account));
 
-            push(other with { ManagerMemberId = ChannelSessionFixture.Me });
-            Assert.True(session.IsChannelAccountManager(s_otherAccount));
+            h.PushChannelAccount(other with { ManagerMemberId = SessionHarness.Me });
+            Assert.True(h.Session.IsChannelAccountManager(s_otherAccount));
         }
     }
 }

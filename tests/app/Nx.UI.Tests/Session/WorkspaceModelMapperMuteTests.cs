@@ -22,31 +22,21 @@ public sealed class WorkspaceModelMapperMuteTests
             new LocalizationService(),
             s_now);
 
-    [Fact]
-    public void MapRoomSummary_ExpiredMutedUntil_IsNotMutedButKeepsTimestamp()
+    public static TheoryData<long, bool, DateTimeOffset?> MutedUntilCases() => new()
     {
-        DateTimeOffset past = s_now.AddSeconds(-1);
+        { s_now.AddSeconds(-1).ToUnixTimeMilliseconds(), false, s_now.AddSeconds(-1) },
+        { s_now.AddHours(1).ToUnixTimeMilliseconds(), true, s_now.AddHours(1) },
+        { -1, true, DateTimeOffset.MaxValue },
+        { 0, false, null },
+    };
 
-        ConversationRoomItem item = Map(past.ToUnixTimeMilliseconds());
-
-        Assert.False(item.IsMuted);
-        Assert.Equal(past, item.MutedUntilUtc);
-    }
-
-    [Fact]
-    public void MapRoomSummary_FutureMutedUntil_IsMuted()
-        => Assert.True(Map(s_now.AddHours(1).ToUnixTimeMilliseconds()).IsMuted);
-
-    [Fact]
-    public void MapRoomSummary_MinusOneSentinel_IsMuted()
-        => Assert.True(Map(-1).IsMuted);
-
-    [Fact]
-    public void MapRoomSummary_ZeroSentinel_IsNotMuted()
+    [Theory]
+    [MemberData(nameof(MutedUntilCases))]
+    public void MapRoomSummary_MutedUntil_SetsTheFlagAndKeepsTheTime(long mutedUntilUnixMs, bool muted, DateTimeOffset? until)
     {
-        ConversationRoomItem item = Map(0);
+        ConversationRoomItem item = Map(mutedUntilUnixMs);
 
-        Assert.False(item.IsMuted);
-        Assert.Null(item.MutedUntilUtc);
+        Assert.Equal(muted, item.IsMuted);
+        Assert.Equal(until, item.MutedUntilUtc);
     }
 }

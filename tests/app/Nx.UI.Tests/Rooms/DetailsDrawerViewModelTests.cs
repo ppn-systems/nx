@@ -86,16 +86,16 @@ public sealed class DetailsDrawerViewModelTests
     }
 
     [Theory]
-    [InlineData(DetailsSubPane.Overview, 0)]
-    [InlineData(DetailsSubPane.Members, 1)]
-    [InlineData(DetailsSubPane.ManageGroup, 2)]
-    [InlineData(DetailsSubPane.Board, 3)]
-    [InlineData(DetailsSubPane.PhotosVideos, 4)]
-    [InlineData(DetailsSubPane.Files, 5)]
-    [InlineData(DetailsSubPane.Links, 6)]
-    [InlineData(DetailsSubPane.MutualGroups, 7)]
-    [InlineData(DetailsSubPane.SearchInChat, 8)]
-    public void SubPane_Change_SetsExactlyOneFlag(DetailsSubPane pane, int index)
+    [InlineData(DetailsSubPane.Overview, 0, false, nameof(LocalizationService.GroupInfoHeaderTitle))]
+    [InlineData(DetailsSubPane.Members, 1, false, nameof(LocalizationService.DetailsMembersHeaderTitle))]
+    [InlineData(DetailsSubPane.ManageGroup, 2, false, nameof(LocalizationService.DetailsManageGroupHeaderTitle))]
+    [InlineData(DetailsSubPane.Board, 3, false, nameof(LocalizationService.DetailsGroupBoardHeaderTitle))]
+    [InlineData(DetailsSubPane.PhotosVideos, 4, true, nameof(LocalizationService.DetailsMediaStorageHeaderTitle))]
+    [InlineData(DetailsSubPane.Files, 5, true, nameof(LocalizationService.DetailsMediaStorageHeaderTitle))]
+    [InlineData(DetailsSubPane.Links, 6, true, nameof(LocalizationService.DetailsMediaStorageHeaderTitle))]
+    [InlineData(DetailsSubPane.MutualGroups, 7, false, nameof(LocalizationService.DetailsMutualGroupsHeaderTitle))]
+    [InlineData(DetailsSubPane.SearchInChat, 8, false, nameof(LocalizationService.DetailsSearchChatHeaderTitle))]
+    public void SubPane_Change_SetsOneFlag_TheMediaMark_AndTheTitle(DetailsSubPane pane, int index, bool media, string titleKey)
     {
         Harness h = new();
         h.Vm.SubPane = DetailsSubPane.Files;
@@ -107,6 +107,9 @@ public sealed class DetailsDrawerViewModelTests
         {
             Assert.Equal(i == index, flags[i]);
         }
+
+        Assert.Equal(media, h.Vm.IsMediaStorage);
+        Assert.Equal(h.Loc.Get(titleKey), h.Vm.HeaderTitle);
     }
 
     [Fact]
@@ -126,23 +129,6 @@ public sealed class DetailsDrawerViewModelTests
             names);
     }
 
-    [Theory]
-    [InlineData(DetailsSubPane.Overview, false)]
-    [InlineData(DetailsSubPane.Members, false)]
-    [InlineData(DetailsSubPane.ManageGroup, false)]
-    [InlineData(DetailsSubPane.Board, false)]
-    [InlineData(DetailsSubPane.PhotosVideos, true)]
-    [InlineData(DetailsSubPane.Files, true)]
-    [InlineData(DetailsSubPane.Links, true)]
-    [InlineData(DetailsSubPane.MutualGroups, false)]
-    [InlineData(DetailsSubPane.SearchInChat, false)]
-    public void IsMediaStorage_IsTrueOnlyForTheThreeMediaSubPanes(DetailsSubPane pane, bool expected)
-    {
-        Harness h = new();
-        h.Vm.SubPane = pane;
-        Assert.Equal(expected, h.Vm.IsMediaStorage);
-    }
-
     [Fact]
     public void HasBackButton_FollowsSubPaneAndCompactFlag()
     {
@@ -155,34 +141,6 @@ public sealed class DetailsDrawerViewModelTests
         h.Compact = false;
         h.Vm.SubPane = DetailsSubPane.Links;
         Assert.True(h.Vm.HasBackButton);
-    }
-
-    [Theory]
-    [InlineData(DetailsSubPane.Members)]
-    [InlineData(DetailsSubPane.ManageGroup)]
-    [InlineData(DetailsSubPane.Board)]
-    [InlineData(DetailsSubPane.PhotosVideos)]
-    [InlineData(DetailsSubPane.Files)]
-    [InlineData(DetailsSubPane.Links)]
-    [InlineData(DetailsSubPane.MutualGroups)]
-    [InlineData(DetailsSubPane.SearchInChat)]
-    public void HeaderTitle_PerSubPane_UsesTheLocalizedTitle(DetailsSubPane pane)
-    {
-        Harness h = new();
-        h.Vm.SubPane = pane;
-
-        string expected = pane switch
-        {
-            DetailsSubPane.Members => h.Loc.DetailsMembersHeaderTitle,
-            DetailsSubPane.ManageGroup => h.Loc.DetailsManageGroupHeaderTitle,
-            DetailsSubPane.Board => h.Loc.DetailsGroupBoardHeaderTitle,
-            DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links => h.Loc.DetailsMediaStorageHeaderTitle,
-            DetailsSubPane.MutualGroups => h.Loc.DetailsMutualGroupsHeaderTitle,
-            DetailsSubPane.SearchInChat => h.Loc.DetailsSearchChatHeaderTitle,
-            DetailsSubPane.Overview => h.Loc.GroupInfoHeaderTitle,
-            _ => string.Empty,
-        };
-        Assert.Equal(expected, h.Vm.HeaderTitle);
     }
 
     [Theory]
