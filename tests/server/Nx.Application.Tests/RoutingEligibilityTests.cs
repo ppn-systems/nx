@@ -93,42 +93,36 @@ public sealed class RoutingEligibilityTests
         Assert.Equal([s_b, s_c], result);
     }
 
-    [Fact]
-    public void ApplyPresence_OnlineOnly_NobodyOnline_ReturnsEmpty()
-        => Assert.Empty(RoutingEligibility.ApplyPresence([s_a, s_b], static _ => false, OnlinePolicy.OnlineOnly));
+    public static TheoryData<OnlinePolicy, Guid[], Guid[], Guid[]> Presence()
+        => new()
+        {
+            { OnlinePolicy.OnlineOnly, [s_a, s_b], [], [] },
+            { OnlinePolicy.PreferOnline, [s_a, s_b], [], [s_a, s_b] },
+            { OnlinePolicy.PreferOnline, [s_a, s_b, s_c], [s_a, s_c], [s_a, s_c] },
+            { OnlinePolicy.IgnoreOnline, [s_a, s_b], [], [s_a, s_b] },
+        };
 
-    [Fact]
-    public void ApplyPresence_PreferOnline_NobodyOnline_FallsBackToUnderCap()
-        => Assert.Equal([s_a, s_b], RoutingEligibility.ApplyPresence([s_a, s_b], static _ => false, OnlinePolicy.PreferOnline));
-
-    [Fact]
-    public void ApplyPresence_PreferOnline_SomeOnline_ReturnsOnlineInOrder()
-        => Assert.Equal([s_a, s_c], RoutingEligibility.ApplyPresence([s_a, s_b, s_c], id => id != s_b, OnlinePolicy.PreferOnline));
-
-    [Fact]
-    public void ApplyPresence_OtherPolicy_ReturnsUnderCapUnchanged()
+    [Theory]
+    [MemberData(nameof(Presence))]
+    public void ApplyPresence_NarrowsTheUnderCapListByPolicy(OnlinePolicy policy, Guid[] underCap, Guid[] online, Guid[] expected)
     {
-        List<Guid> underCap = [s_a, s_b];
-        Assert.Same(underCap, RoutingEligibility.ApplyPresence(underCap, static _ => false, OnlinePolicy.IgnoreOnline));
+        List<Guid> input = [.. underCap];
+
+        IReadOnlyList<Guid> result = RoutingEligibility.ApplyPresence(input, online.Contains, policy);
+
+        Assert.Equal(expected, result);
+        if (policy == OnlinePolicy.IgnoreOnline)
+        {
+            Assert.Same(input, result);
+        }
     }
 
-    [Fact]
-    public void IsStalled_EligibleNotLoaded_False()
-        => Assert.False(RoutingEligibility.IsStalled(Settings(), false, [], 0, static _ => false));
-
-    [Fact]
-    public void IsStalled_NoAvailableNoSticky_True()
-        => Assert.True(RoutingEligibility.IsStalled(Settings(), true, [], 0, static _ => true));
-
-    [Fact]
-    public void IsStalled_StickyPossible_False()
-        => Assert.False(RoutingEligibility.IsStalled(Settings(keep: true), true, [], 1, static _ => false));
-
-    [Fact]
-    public void IsStalled_OnlineOnlyNobodyOnline_True()
-        => Assert.True(RoutingEligibility.IsStalled(Settings(OnlinePolicy.OnlineOnly, keep: false), true, [s_a], 0, static _ => false));
-
-    [Fact]
-    public void IsStalled_PreferOnlineNobodyOnline_False()
-        => Assert.False(RoutingEligibility.IsStalled(Settings(keep: false), true, [s_a], 0, static _ => false));
+    [Theory]
+    [InlineData(OnlinePolicy.PreferOnline, true, false, 0, 0, false, false)]
+    [InlineData(OnlinePolicy.PreferOnline, true, true, 0, 0, true, true)]
+    [InlineData(OnlinePolicy.PreferOnline, true, true, 0, 1, false, false)]
+    [InlineData(OnlinePolicy.OnlineOnly, false, true, 1, 0, false, true)]
+    [InlineData(OnlinePolicy.PreferOnline, false, true, 1, 0, false, false)]
+    public void IsStalled_WhenNobodyCanTakeTheConversation(OnlinePolicy policy, bool keep, bool loaded, int available, int sticky, bool online, bool expected)
+        => Assert.Equal(expected, RoutingEligibility.IsStalled(Settings(policy, keep), loaded, available == 0 ? [] : [s_a], sticky, _ => online));
 }
