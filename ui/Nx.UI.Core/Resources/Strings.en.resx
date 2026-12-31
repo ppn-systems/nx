@@ -4098,4 +4098,43 @@
   <data name="ReplyModeSelected" xml:space="preserve">
     <value>Selected</value>
   </data>
+  <data name="ChannelPollTitle" xml:space="preserve">
+    <value>Poll in the {0} group</value>
+  </data>
+  <data name="ChannelPollNotRead" xml:space="preserve">
+    <value>Options not loaded yet</value>
+  </data>
+  <data name="ChannelPollRefresh" xml:space="preserve">
+    <value>Show results / Refresh</value>
+  </data>
+  <data name="ChannelPollUpdatedAt" xml:space="preserve">
+    <value>Updated at {0}</value>
+  </data>
+  <data name="ChannelPollOutdated" xml:space="preserve">
+    <value>Something changed. Refresh to see it</value>
+  </data>
+  <data name="ChannelPollCount" xml:space="preserve">
+    <value>{0} votes</value>
+  </data>
+  <data name="ChannelPollOwnChoice" xml:space="preserve">
+    <value>This account's choice</value>
+  </data>
+  <data name="ChannelPollHidden" xml:space="preserve">
+    <value>{0} hides the results of this poll</value>
+  </data>
+  <data name="ChannelPollCut" xml:space="preserve">
+    <value>Only the first 50 options are shown</value>
+  </data>
+  <data name="ChannelPollEnded" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="ChannelPollFailed" xml:space="preserve">
+    <value>The results could not be loaded from {0}. Try again later</value>
+  </data>
+  <data name="ChannelPollTooSoon" xml:space="preserve">
+    <value>Loaded just now. Try again in a few minutes</value>
+  </data>
+  <data name="ChannelPollShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
 </root>

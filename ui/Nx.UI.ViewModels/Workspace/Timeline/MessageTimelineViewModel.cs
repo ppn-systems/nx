@@ -182,6 +182,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
         _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
         _session.PollChanged += this.OnPollChanged;
+        _session.ChannelPollChanged += this.OnChannelPollChanged;
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
     }
@@ -248,6 +249,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _disposed = true;
         _pictures.Detach(this);
         _session.PollChanged -= this.OnPollChanged;
+        _session.ChannelPollChanged -= this.OnChannelPollChanged;
         _expiry.Dispose();
         _pollEnds.Dispose();
         _operations.Dispose();
@@ -322,6 +324,15 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             }
         });
 
+    private void OnChannelPollChanged(Guid roomId, Guid messageId, ChannelPollItem poll)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed && _cache.UpdateMessageChannelPoll(roomId, messageId, poll))
+            {
+                this.ScheduleRebuild(roomId, keepPlace: true);
+            }
+        });
+
     // Asks for the state of the newest polls held, and builds the rows again for what can be done with them now.
     internal Task RefreshShownPollsAsync()
     {
@@ -340,7 +351,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         if (_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages)
             && messages is not null
-            && messages.Exists(static m => m.Poll is not null)
+            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null)
             && _cache.FindRoom(_room.ActiveRoomId) is { } open)
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
@@ -483,7 +494,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         this.FollowPollOverlays(room.RoomId, entries);
 
-        _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc ? end : (DateTimeOffset?)null);
+        _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc
+            ? end
+            : m.ChannelPoll is { IsClosed: false, ClosesAtUtc: { } due } && due > context.NowUtc ? due : (DateTimeOffset?)null);
         _pollEnds.Rearm();
 
         // Every change of the rows passes here, so the shared media panel follows them all.
@@ -510,6 +523,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                 || connection.ConnectionState == WorkspaceConnectionState.Connected,
             IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
+            CanReadChannelPolls = _session.CanReadChannelPolls,
             Loc = _loc,
             Labels = _rowLabels,
             Actions = _rowActions,

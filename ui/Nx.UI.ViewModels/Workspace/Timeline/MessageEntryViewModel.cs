@@ -111,6 +111,18 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
                 option => actions.PollVoters(this, option));
         }
 
+        if (message.ChannelPoll is { } mirrored && !message.IsRecalled)
+        {
+            this.ChannelPoll = new ChannelPollCardViewModel(
+                mirrored,
+                model.Labels.ChannelPoll,
+                model.Rights.PlatformName,
+                model.Rights.IsPollClosed,
+                model.Rights.CanReadChannelPoll,
+                actions.ChannelPollRead(this),
+                () => actions.RefreshChannelPollAsync(this));
+        }
+
         ReactionChipViewModel[] chips = new ReactionChipViewModel[message.Reactions.Count];
         for (int i = 0; i < message.Reactions.Count; i++)
         {
@@ -140,6 +152,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Whether the row shows a poll card.</summary>
     public bool HasPoll => this.Poll is not null;
+
+    /// <summary>The card of a platform poll; <see langword="null"/> when the message asks none.</summary>
+    public ChannelPollCardViewModel? ChannelPoll { get; }
+
+    /// <summary>Whether the row shows the card of a platform poll.</summary>
+    public bool HasChannelPoll => this.ChannelPoll is not null;
 
     /// <summary>What the row was built from.</summary>
     public MessageRowModel Model { get; }

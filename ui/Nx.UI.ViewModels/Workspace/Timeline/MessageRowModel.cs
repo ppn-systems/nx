@@ -60,7 +60,9 @@ public sealed record MessageRowRights(
     bool CanVote = false,
     bool CanListVoters = false,
     bool CanClosePoll = false,
-    bool IsPollClosed = false);
+    bool IsPollClosed = false,
+    bool CanReadChannelPoll = false,
+    string PlatformName = "");
 
 /// <summary>Everything that decides what a message row shows; a row is reused while its model is the same.</summary>
 public sealed record MessageRowModel(

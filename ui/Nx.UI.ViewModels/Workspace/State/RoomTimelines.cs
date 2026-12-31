@@ -947,6 +947,30 @@ internal sealed class RoomTimelines(KeptMessages kept)
         return true;
     }
 
+    /// <summary>Shows a newer state of a held message's platform poll; false when nothing held changed.</summary>
+    public bool UpdateMessageChannelPoll(Guid roomId, Guid messageId, ChannelPollItem poll)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return false;
+        }
+
+        int index = list.FindIndex(m => m.MessageId == messageId);
+        if (index < 0 || list[index] is not { ChannelPoll: { } held, IsRecalled: false } message)
+        {
+            return false;
+        }
+
+        ChannelPollItem merged = ChannelPollItem.Merge(held, poll)!;
+        if (merged.Equals(held))
+        {
+            return false;
+        }
+
+        list[index] = message with { ChannelPoll = merged };
+        return true;
+    }
+
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
     {
         if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
