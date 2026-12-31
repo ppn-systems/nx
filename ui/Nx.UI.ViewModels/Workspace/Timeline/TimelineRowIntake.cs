@@ -14,6 +14,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

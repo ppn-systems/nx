@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
 /// <summary>A timeline row that stands for one message, so that a jump and the reader's place can find it.</summary>
 public interface ITimelineMessageRow

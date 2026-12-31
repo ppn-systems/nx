@@ -775,7 +775,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             _messages,
             _members,
             _quickReplies);
-        this.SeedShowcaseFriendInvite(now);
+        ShowcaseSeedCatalog.SeedFriendInvite(now, _rooms, _messages, _members);
 
         List<Guid> internalRoomIds = [];
         foreach (ConversationRoomItem item in _rooms.Values)
