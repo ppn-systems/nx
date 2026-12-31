@@ -8,13 +8,14 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
-using Nx.UI.Components.Views.Details;
+using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
@@ -109,13 +110,18 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
         {
             ViewModels.Workspace.WorkspaceViewModel vm = (ViewModels.Workspace.WorkspaceViewModel)details.DataContext!;
             vm.Room.DetailsDrawer.IsAssigneeExpanded = true;
-            CustomerMergeView merge = new() { DataContext = vm };
-            AssigneeSectionView assignees = new() { DataContext = vm };
-            foreach (Control host in (Control[])[details, new StackPanel { Children = { merge, assignees } }])
+            foreach (Control host in (Control[])[details, new CustomerRecordView { DataContext = vm }])
             {
                 if (host != details)
                 {
                     window.Content = host;
+                    Pump();
+                    // The record hides what it has no customer for; a hidden part is never laid out.
+                    foreach (Control part in host.GetLogicalDescendants().OfType<Control>().ToArray())
+                    {
+                        part.IsVisible = true;
+                    }
+
                     Pump();
                 }
 
