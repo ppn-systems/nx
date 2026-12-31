@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
@@ -112,12 +111,12 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
         await TypeAsync(page, "book-add-name", "Hoa").ConfigureAwait(true);
 
         await PushAsync(page, () => this.Data.PushPermissions!(Reader)).ConfigureAwait(true);
-        await this.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "book-add").ConfigureAwait(true) is null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "book-add").ConfigureAwait(true) is null).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-add-form").ConfigureAwait(true));
 
         // Given back, the form does not come back with the old words.
         await PushAsync(page, () => this.Data.PushPermissions!(Handler)).ConfigureAwait(true);
-        await this.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "book-add").ConfigureAwait(true) is not null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "book-add").ConfigureAwait(true) is not null).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-add-form").ConfigureAwait(true));
     }
 
@@ -209,15 +208,15 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
         await ClickAsync(page, "record-details-edit").ConfigureAwait(true);
 
         await PushAsync(page, () => this.Data.PushPermissions!(Reader)).ConfigureAwait(true);
-        await this.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details-form").ConfigureAwait(true) is null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details-form").ConfigureAwait(true) is null).ConfigureAwait(true);
 
         // Given back, the form does not come back with the old words.
         await PushAsync(page, () => this.Data.PushPermissions!(Handler)).ConfigureAwait(true);
-        await this.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details-edit").ConfigureAwait(true) is not null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details-edit").ConfigureAwait(true) is not null).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "record-details-form").ConfigureAwait(true));
 
         await PushAsync(page, () => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);
-        await this.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details").ConfigureAwait(true) is null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await page.FindAsync(static n => n.Attribute("id") == "record-details").ConfigureAwait(true) is null).ConfigureAwait(true);
     }
 
     // The record removes the card when it forgets; the card forgets for itself as well.
@@ -230,7 +229,7 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
 
         await PushAsync(card, () => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);
 
-        await this.UntilAsync(async () => await card.FindAsync(static n => n.Attribute("id") == "record-details").ConfigureAwait(true) is null).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => await card.FindAsync(static n => n.Attribute("id") == "record-details").ConfigureAwait(true) is null).ConfigureAwait(true);
     }
 
     [Fact]
@@ -251,7 +250,7 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
         };
         _ = this.Session.IsNegotiated.Returns(false);
 
-        await this.UntilAsync(async () =>
+        await PortalPageHarness.UntilAsync(async () =>
         {
             await this.PassAsync(page, TimeSpan.FromSeconds(3)).ConfigureAwait(true);
             return lost && this.Book.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == "GetDetailsAsync");
@@ -285,14 +284,4 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
 
     private string LastBusy(string key)
         => this.Js.Calls.Last(c => c.Identifier == "nxUpdate.setBusy" && c.Arguments.StartsWith(key + "|", StringComparison.Ordinal)).Arguments;
-
-    private async Task UntilAsync(Func<Task<bool>> condition)
-    {
-        Stopwatch watch = Stopwatch.StartNew();
-        while (!await condition().ConfigureAwait(true))
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "timed out");
-            await Task.Delay(1).ConfigureAwait(true);
-        }
-    }
 }

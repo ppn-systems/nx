@@ -25,7 +25,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -178,20 +177,11 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
 
     private ServiceProvider Services(AdminSession admin)
     {
-        Assembly portal = typeof(Members).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddLogging();
-        _ = services.AddLocalization();
-        _ = services.AddSingleton(admin);
+        ServiceCollection services = PortalPageHarness.Services(admin, this._time, this._navigation, Substitute.For<IJSRuntime>());
         _ = services.AddPortraits();
-        _ = services.AddSingleton<TimeProvider>(this._time);
-        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
-        _ = services.AddSingleton<NavigationManager>(this._navigation);
         // A factory, so that the provider disposes the screen.
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time));
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();
     }
 
@@ -218,13 +208,8 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         this._factory.Enqueue(session);
         this._session = session;
 
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, this._time, this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 

@@ -333,7 +333,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton(admin);
             _ = services.AddSingleton(time);
             _ = services.AddSingleton<IJSRuntime>(this.Js);
-            _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+            _ = services.AddSingleton<NavigationManager>(new FixedNavigation("members"));
             _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, time));
             _ = services.AddSingleton(this.Accounts);
             _ = services.AddSingleton<CrmViewState>();
@@ -359,24 +359,6 @@ public sealed class PageBusyTests : IAsyncLifetime
             this.Accounts.Dispose();
             await this._provider.DisposeAsync().ConfigureAwait(false);
         }
-    }
-
-    private sealed class RecordingJs : IJSRuntime
-    {
-        public List<(string Key, bool Busy)> Reports { get; } = [];
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
-        {
-            if (identifier == "nxUpdate.setBusy")
-            {
-                this.Reports.Add(((string)args![0]!, (bool)args[1]!));
-            }
-
-            return ValueTask.FromResult<TValue>(default!);
-        }
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
-            => this.InvokeAsync<TValue>(identifier, args);
     }
 
     private sealed class PageRenderer(IServiceProvider services) : Renderer(services, NullLoggerFactory.Instance)
@@ -409,18 +391,5 @@ public sealed class PageBusyTests : IAsyncLifetime
         protected override void HandleException(Exception exception) => this._failure ??= exception;
 
         protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/members");
-
-        protected override void NavigateToCore(string uri, NavigationOptions options)
-        {
-        }
-
-        protected override void SetNavigationLockState(bool value)
-        {
-        }
     }
 }

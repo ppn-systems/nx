@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -15,7 +14,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
-using Microsoft.JSInterop;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
@@ -24,7 +22,6 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Layout;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -497,59 +494,20 @@ public sealed class DealStagesPageTests : IAsyncLifetime
 
     private async Task<AdminSession> SignInAsync()
     {
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), new FakeTimeProvider(), InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, Guid.CreateVersion7(), new FakeTimeProvider(), this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 
     private ServiceProvider Services(AdminSession admin, NavigationManager navigation, bool translated = false)
     {
-        Assembly portal = typeof(Tags).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddLogging();
-        _ = services.AddLocalization(options => options.ResourcesPath = translated ? "Resources" : string.Empty);
-        _ = services.AddSingleton(admin);
-        _ = services.AddSingleton<TimeProvider>(this._clock);
-        _ = services.AddSingleton<IJSRuntime>(this._js);
-        _ = services.AddSingleton(navigation);
+        ServiceCollection services = PortalPageHarness.Services(admin, this._clock, navigation, this._js, translated ? "Resources" : string.Empty);
         ChannelAccountsScreen channels = new(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider());
         this._channels.Add(channels);
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._clock));
         _ = services.AddSingleton(channels);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.PortalBrand", throwOnError: true)!);
+        _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.PortalBrand", throwOnError: true)!);
         return services.BuildServiceProvider();
-    }
-
-    private sealed class RecordingJs : IJSRuntime
-    {
-        public List<(string Key, bool Busy)> Reports { get; } = [];
-
-        public List<string> Focused { get; } = [];
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
-        {
-            if (identifier == "nxUpdate.setBusy")
-            {
-                this.Reports.Add(((string)args![0]!, (bool)args[1]!));
-            }
-
-            if (identifier.EndsWith(".focus", StringComparison.Ordinal))
-            {
-                this.Focused.Add(((ElementReference)args![0]!).Id);
-            }
-
-            return ValueTask.FromResult<TValue>(default!);
-        }
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
-            => this.InvokeAsync<TValue>(identifier, args);
     }
 
     private sealed class RecordingNavigation : NavigationManager

@@ -20,7 +20,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -141,17 +140,8 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
 
     private static ServiceProvider Services(AdminSession admin, IComponentActivator activator)
     {
-        Assembly portal = typeof(UnitMembers).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddLogging();
-        _ = services.AddLocalization();
-        _ = services.AddSingleton(admin);
+        ServiceCollection services = PortalPageHarness.Services(admin, new FakeTimeProvider(), new FixedNavigation("units"), Substitute.For<IJSRuntime>());
         _ = services.AddSingleton(activator);
-        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
-        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();
     }
 
@@ -172,13 +162,8 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
 
     private async Task<AdminSession> SignInAsync()
     {
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Unit keeper");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), new FakeTimeProvider(), InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, new FakeTimeProvider(), this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 
@@ -192,10 +177,5 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
             this.Created.Add(component);
             return component;
         }
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/units");
     }
 }

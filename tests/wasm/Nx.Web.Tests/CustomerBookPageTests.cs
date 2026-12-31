@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
@@ -339,7 +338,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
         await this.PassAsync(page, TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
         await PushAsync(page, () => second.SetResult(Outcome([this.Minh]))).ConfigureAwait(true);
-        await this.UntilAsync(async () => (await NamesAsync(page).ConfigureAwait(true)).SequenceEqual(["Khách Minh"])).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => (await NamesAsync(page).ConfigureAwait(true)).SequenceEqual(["Khách Minh"])).ConfigureAwait(true);
     }
 
     [Fact]
@@ -441,7 +440,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
         await PushAsync(page, () => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);
 
-        await this.UntilAsync(async () => (await RowsAsync(page).ConfigureAwait(true)).Count == 0).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => (await RowsAsync(page).ConfigureAwait(true)).Count == 0).ConfigureAwait(true);
         Assert.Equal(string.Empty, (await page.ByIdAsync("book-search").ConfigureAwait(true)).Attribute("value"));
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-add-form").ConfigureAwait(true));
     }
@@ -453,7 +452,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
         await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
 
-        await this.UntilAsync(async () => (await RowsAsync(page).ConfigureAwait(true)).Count == 0).ConfigureAwait(true);
+        await PortalPageHarness.UntilAsync(async () => (await RowsAsync(page).ConfigureAwait(true)).Count == 0).ConfigureAwait(true);
         await ClickAsync(page, "crm-view-board").ConfigureAwait(true);
         this.ConversationSubscription.Received(1).Dispose();
     }
@@ -473,7 +472,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
             }
         };
         _ = this.Session.IsNegotiated.Returns(false);
-        await this.UntilAsync(
+        await PortalPageHarness.UntilAsync(
             async () =>
             {
                 await this.PassAsync(page, TimeSpan.FromSeconds(3)).ConfigureAwait(true);
@@ -591,14 +590,4 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
             (await page.FindAsync(n => n.Attribute("data-id") == id.ToString()).ConfigureAwait(true))!,
             "onchange",
             new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = true }).ConfigureAwait(true);
-
-    private async Task UntilAsync(Func<Task<bool>> condition)
-    {
-        Stopwatch watch = Stopwatch.StartNew();
-        while (!await condition().ConfigureAwait(true))
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "timed out");
-            await Task.Delay(1).ConfigureAwait(true);
-        }
-    }
 }

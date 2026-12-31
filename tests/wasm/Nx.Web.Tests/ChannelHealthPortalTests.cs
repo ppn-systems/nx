@@ -25,7 +25,6 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Layout;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -189,7 +188,7 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         _ = services.AddSingleton(channels);
         _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
-        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton<NavigationManager>(new FixedNavigation("channels"));
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.PortalBrand", throwOnError: true)!);
@@ -210,13 +209,8 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         // The shell starts the session once more when it is first shown.
         this._factory.Enqueue(NewSignedInSession());
         this._factory.Enqueue(NewSignedInSession());
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, Guid.CreateVersion7(), this._time, this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 
@@ -227,14 +221,5 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["*"])));
         return session;
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/channels");
-
-        protected override void NavigateToCore(string uri, NavigationOptions options)
-        {
-        }
     }
 }
