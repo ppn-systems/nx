@@ -656,6 +656,7 @@ internal static class ShowcaseSeedCatalog
     // One person whose request waits, so that the line and the card can be seen and answered.
     internal static void SeedFriendInvite(
         DateTimeOffset now,
+        Guid meId,
         Dictionary<Guid, ConversationRoomItem> rooms,
         Dictionary<Guid, List<ChatMessageItem>> messages,
         Dictionary<Guid, List<ConversationMemberItem>> members)
@@ -677,6 +678,8 @@ internal static class ShowcaseSeedCatalog
             Topic = "Zalo cá nhân",
             AvatarColorIndex = 4,
             IsCustomerStranger = true,
+            AssigneeMemberIds = [meId],
+            AssigneeName = "Nguyễn Văn Đạt",
             LastSeq = 1,
             UnreadCount = 1,
             LastMessagePreview = Greeting,

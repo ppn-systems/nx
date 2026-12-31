@@ -37,7 +37,11 @@ public sealed partial class FriendInviteEntryViewModel : TimelineEntryViewModel,
 
     /// <summary>What the row shows.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial FriendInviteCard Card { get; set; }
+
+    /// <summary>What a screen reader reads the row as: its line.</summary>
+    public string AccessibleName => this.Card.Line;
 
     /// <inheritdoc />
     [ObservableProperty]

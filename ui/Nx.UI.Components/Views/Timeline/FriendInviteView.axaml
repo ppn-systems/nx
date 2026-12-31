@@ -3,7 +3,8 @@
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Timeline.FriendInviteView"
-             x:DataType="timeline:FriendInviteEntryViewModel">
+             x:DataType="timeline:FriendInviteEntryViewModel"
+             AutomationProperties.Name="{Binding AccessibleName}">
     <UserControl.Styles>
         <Style Selector="Border.friend-invite-card">
             <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
@@ -25,7 +26,7 @@
     </UserControl.Styles>
 
     <StackPanel Spacing="8" Margin="0,8">
-        <TextBlock x:Name="FriendInviteLine" Text="{Binding Card.Line}" FontSize="12.5" TextWrapping="Wrap"
+        <TextBlock x:Name="FriendInviteLine" Text="{Binding Card.Line}" AutomationProperties.AccessibilityView="Raw" FontSize="12.5" TextWrapping="Wrap"
                    TextAlignment="Center" MaxLines="6" TextTrimming="CharacterEllipsis" MaxWidth="460"
                    Foreground="{DynamicResource Nx.TextSecondary}" />
 
