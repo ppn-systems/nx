@@ -274,6 +274,15 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
                 await page.NodesAsync().ConfigureAwait(true),
                 static n => n.Has("data-tick") || n.Attribute("id") is "files-delete-dialog" or "files-bar");
         }
+
+        if (how == "right")
+        {
+            // The right comes back: neither the choice nor the question does.
+            await page.Dispatcher.InvokeAsync(() => this.Data.PushPermissions!([Read, Delete, AdminPermissions.MemberRead])).ConfigureAwait(true);
+            IReadOnlyList<DomNode> nodes = [.. await page.NodesAsync().ConfigureAwait(true)];
+            Assert.Contains(nodes, static n => n.Has("data-tick"));
+            Assert.DoesNotContain(nodes, static n => n.Attribute("id") is "files-delete-dialog" or "files-bar");
+        }
     }
 
     [Fact]
