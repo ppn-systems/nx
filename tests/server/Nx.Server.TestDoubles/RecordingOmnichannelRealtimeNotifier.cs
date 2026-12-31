@@ -348,6 +348,37 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
         return Task.CompletedTask;
     }
 
+    /// <summary>Gets how the acts on platform polls that were told to their member ended.</summary>
+    public IReadOnlyList<(OrganizationId Organization, MemberId Member, Guid ClientRequestId, ChannelPollActionKind Kind, ChannelPollActionStatus Outcome)> PollActionsFinished
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _pollActionsFinished];
+            }
+        }
+    }
+
+    private readonly List<(OrganizationId Organization, MemberId Member, Guid ClientRequestId, ChannelPollActionKind Kind, ChannelPollActionStatus Outcome)> _pollActionsFinished = [];
+
+    public Task PublishChannelPollActionFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid clientRequestId,
+        ChannelPollActionKind kind,
+        ChannelPollActionStatus outcome,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _pollActionsFinished.Add((organizationId, requestedByMemberId, clientRequestId, kind, outcome));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
     public Task PublishChannelPollReadFinishedAsync(
         OrganizationId organizationId,
         MemberId requestedByMemberId,

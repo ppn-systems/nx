@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Omnichannel.Messages;
@@ -71,4 +72,16 @@ public sealed partial class ChannelPollWire
     /// <summary>Rises by one with every read that was stored; a lower value never replaces a higher one.</summary>
     [SerializeOrder(13)]
     public int Version { get; set; }
+
+    /// <summary>The member who created the poll from Nx; empty for one made elsewhere.</summary>
+    [SerializeOrder(14)]
+    public Guid CreatedByMemberId { get; set; }
+
+    /// <summary>The member who last voted from Nx; empty when nobody did.</summary>
+    [SerializeOrder(15)]
+    public Guid LastVoteMemberId { get; set; }
+
+    /// <summary>When that member voted, or 0.</summary>
+    [SerializeOrder(16)]
+    public long LastVoteAtUnixMs { get; set; }
 }

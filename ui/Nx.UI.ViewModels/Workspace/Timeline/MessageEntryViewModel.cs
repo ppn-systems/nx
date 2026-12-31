@@ -120,7 +120,15 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
                 model.Rights.IsPollClosed,
                 model.Rights.CanReadChannelPoll,
                 actions.ChannelPollRead(this),
-                () => actions.RefreshChannelPollAsync(this));
+                () => actions.RefreshChannelPollAsync(this),
+                new ChannelPollCardActions(
+                    actions.ChannelPollAct(this),
+                    model.Rights.CanVoteChannelPoll,
+                    model.Rights.CanEndChannelPoll,
+                    Named(model.Labels.ChannelPoll.VotedByFormat, model.Rights.ChannelPollVoterName, mirrored.LastVoteAtUtc, model.Labels.ChannelPoll),
+                    Named(model.Labels.ChannelPoll.CreatedByFormat, model.Rights.ChannelPollCreatorName, null, model.Labels.ChannelPoll),
+                    positions => actions.VoteChannelPollAsync(this, positions),
+                    () => actions.AskEndChannelPoll(this)));
         }
 
         ReactionChipViewModel[] chips = new ReactionChipViewModel[message.Reactions.Count];
@@ -142,6 +150,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         _pictureOnScreen = onScreen => actions.PictureOnScreen(this, onScreen);
         _isHandoffBlocked = () => actions.IsHandoffBlocked(this);
     }
+
+    private static string Named(string format, string name, DateTimeOffset? at, ChannelPollLabels labels)
+        => name.Length == 0
+            ? string.Empty
+            : string.Format(labels.Culture, format, name, at?.ToLocalTime().ToString("g", labels.Culture) ?? string.Empty);
 
     private readonly Func<Task> _loadPreview;
     private readonly Action<bool> _pictureOnScreen;

@@ -4200,4 +4200,61 @@
   <data name="ChannelPollShowMore" xml:space="preserve">
     <value>Show more</value>
   </data>
+  <data name="ChannelPollSend" xml:space="preserve">
+    <value>Send choice</value>
+  </data>
+  <data name="ChannelPollTakeBack" xml:space="preserve">
+    <value>Remove choice</value>
+  </data>
+  <data name="ChannelPollVoteAs" xml:space="preserve">
+    <value>You are voting as the account {0}</value>
+  </data>
+  <data name="ChannelPollPending" xml:space="preserve">
+    <value>Sending to {0}…</value>
+  </data>
+  <data name="ChannelPollVotedBy" xml:space="preserve">
+    <value>{0} chose at {1}</value>
+  </data>
+  <data name="ChannelPollCreatedBy" xml:space="preserve">
+    <value>{0} created this from Nx</value>
+  </data>
+  <data name="ChannelPollChangedNotice" xml:space="preserve">
+    <value>The poll has just changed. Check it and send again</value>
+  </data>
+  <data name="ChannelPollBusy" xml:space="preserve">
+    <value>Somebody is already sending a request for this poll</value>
+  </data>
+  <data name="ChannelPollRefused" xml:space="preserve">
+    <value>{0} did not accept this request</value>
+  </data>
+  <data name="ChannelPollUnknown" xml:space="preserve">
+    <value>It is not clear whether {0} received this. Refresh to check; do not send again yet</value>
+  </data>
+  <data name="ChannelPollNotSent" xml:space="preserve">
+    <value>Not sent to {0}</value>
+  </data>
+  <data name="ChannelPollLimit" xml:space="preserve">
+    <value>This account has used up its poll actions for now. Try again later</value>
+  </data>
+  <data name="ChannelPollEnd" xml:space="preserve">
+    <value>End poll</value>
+  </data>
+  <data name="ChannelPollEndQuestion" xml:space="preserve">
+    <value>End this poll? The group can no longer vote, and it cannot be reopened</value>
+  </data>
+  <data name="ChannelPollTooManyOptions" xml:space="preserve">
+    <value>This poll has too many options. Vote on the phone</value>
+  </data>
+  <data name="ChannelPollCreateNotice" xml:space="preserve">
+    <value>The whole {0} group will see this poll</value>
+  </data>
+  <data name="ChannelPollCreateDone" xml:space="preserve">
+    <value>The poll was sent to the group</value>
+  </data>
+  <data name="ChannelPollCreateUnknown" xml:space="preserve">
+    <value>It is not clear whether the poll was created. Look in the group before creating it again</value>
+  </data>
+  <data name="ChannelPollMarked" xml:space="preserve">
+    <value>marked</value>
+  </data>
 </root>

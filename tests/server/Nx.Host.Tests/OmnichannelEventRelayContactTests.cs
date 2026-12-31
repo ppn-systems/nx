@@ -93,7 +93,7 @@ public sealed class OmnichannelEventRelayContactTests
             Substitute.For<IConversationMarkerStore>(),
             _inbox,
             _contacts,
-            NullLogger.Instance);
+            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_contactId}");
 }
