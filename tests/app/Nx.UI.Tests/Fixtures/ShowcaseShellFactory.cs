@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Reflection;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Updates;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
@@ -38,6 +40,7 @@ internal static class ShowcaseShellFactory
         IPrivacyAckStore? privacyAckStore = null,
         IAppUpdateService? appUpdateService = null)
     {
+        LetGoOfEarlierShells();
         AppShellViewModel shell = new(
             dispatcher,
             connectionGateway ?? new ShowcaseServerConnectionGateway(),
@@ -66,4 +69,11 @@ internal static class ShowcaseShellFactory
 
         return shell;
     }
+
+    // NullAppUpdateService.Instance lives as long as the process and holds every shell that no test disposed, with its
+    // workspaces and views. Dropping its subscribers lets the garbage collector take the shells of finished tests.
+    private static void LetGoOfEarlierShells()
+        => (typeof(NullAppUpdateService).GetField(nameof(NullAppUpdateService.SnapshotChanged), BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException("NullAppUpdateService no longer holds its subscribers in a field."))
+            .SetValue(NullAppUpdateService.Instance, null);
 }

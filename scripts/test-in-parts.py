@@ -12,9 +12,10 @@ several processes: its classes are read from the built assembly and dealt by the
 heaviest first, each to the lightest part; the classes of serial collections, which run one after another, are dealt
 first, each to the part with the least of them. The step fails before a test runs unless every class is in one part, and
 after the run unless every listed test method has a result in its own part and in no other. Each process has its own
-temporary and Nalix folders. Each log is printed whole, one after another, and after it the seconds of its classes and
-the line of its test database cluster. A process that runs too long is killed with its children, and what it wrote
-until then is printed.
+temporary and Nalix folders. While they run, on Linux, the machine's free memory is written now and then, so that a
+runner that was shut down for lack of it says so in its log. Each log is printed whole, one after another, and after it
+the seconds of its classes and the line of its test database cluster. A process that runs too long is killed with its
+children, and what it wrote until then is printed.
 
 --weigh writes test-seconds.json from the runs it is given, the median of each class, and marks the classes that the
 sources of their project put into a collection. Each argument is one run.
@@ -30,6 +31,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree
 from datetime import datetime
@@ -59,6 +61,9 @@ REPORT_VARIABLE = "NX_TEST_REPORT_FILE"
 # An existing server of one's own, which a starting process sweeps of the databases of every other.
 EXTERNAL_VARIABLE = "NX_TEST_POSTGRES_ADMIN_CONNECTION"
 TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
+# How often the machine's free memory is written while the processes run. A whole run takes a few minutes.
+MEMORY_SECONDS = 15
+PRINTING = threading.Lock()
 # A project that runs whole prints only its slowest classes; one that runs in parts prints all, to deal them by.
 SLOWEST = 10
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-seconds.json")
@@ -109,6 +114,23 @@ def own_folders(folder):
     if os.name != "nt":
         environment["XDG_DATA_HOME"] = data
     return environment
+
+
+def write_memory():
+    """One line with the machine's free memory, or nothing where /proc/meminfo is not there to read it."""
+    try:
+        with open("/proc/meminfo", encoding="ascii") as file:
+            kilobytes = {name: int(value.split()[0]) for name, value in (line.split(":", 1) for line in file)}
+        with PRINTING:
+            print(f"[nx-memory] {kilobytes['MemAvailable'] // 1024} MB free of {kilobytes['MemTotal'] // 1024} MB", flush=True)
+    except (OSError, KeyError, ValueError):
+        pass
+
+
+def watch_memory(ended):
+    write_memory()
+    while not ended.wait(MEMORY_SECONDS):
+        write_memory()
 
 
 def list_methods(project, without_integration, folder):
@@ -282,10 +304,14 @@ def run(projects, without_integration, results):
                            "--logger", f"trx;LogFileName={file}.trx", "--results-directory", results, *arguments]
                 environment = {**own_folders(os.path.join(folder, str(number))), REPORT_VARIABLE: report}
                 runs.append((project, name, part, trx, report, pool.submit(dotnet, command, environment)))
+            ended = threading.Event()
+            watcher = threading.Thread(target=watch_memory, args=(ended,), daemon=True)
+            watcher.start()
             for project, name, part, trx, report, future in runs:
                 code, output, seconds = future.result()
-                show(f"{name}, {seconds:.0f} s", output)
-                seen[(project, part)] = show_measures(project, trx, report)
+                with PRINTING:  # no line of the watcher splits a log
+                    show(f"{name}, {seconds:.0f} s", output)
+                    seen[(project, part)] = show_measures(project, trx, report)
                 total = SUMMARY.search(output.decode("utf-8", "replace"))
                 if code is None:
                     failures.append(f"{name}: still running after {TIMEOUT_SECONDS} s, killed with its children")
@@ -295,6 +321,8 @@ def run(projects, without_integration, results):
                     ran[project] += int(total.group(1))
                 if code not in (0, None):
                     failures.append(f"{name}: dotnet test ended with {code}")
+            ended.set()
+            watcher.join()
 
         for project, methods in listed.items():
             missing = sorted(method for method, part in methods.items() if method not in seen.get((project, part), ()))

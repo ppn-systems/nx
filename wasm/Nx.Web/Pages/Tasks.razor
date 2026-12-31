@@ -50,7 +50,7 @@
     }
 }
 
-<ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+<ListState IsLoading="_screen.IsLoading && (!_screen.IsLoaded || mine.Count == 0)" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
            IsEmpty="_screen.IsLoaded && mine.Count == 0" EmptyText="@L["Crm_NoTasks"]" />
 
 @if (_screen.HasMore)
