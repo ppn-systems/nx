@@ -146,10 +146,17 @@ public static class Permissions
     /// <summary>Open the protected values of staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
     public const string StaffRecordReveal = "staff.record.reveal";
 
-    /// <summary>See the pictures members sent, 1-1 conversations included (never granted implicitly by wildcard or inheritance).</summary>
+    /// <summary>
+    /// See the list of every stored file in the file library and open those of public channels and of conversations with
+    /// customers, profile pictures and logos. Of a file of a private channel or of a 1-1 message only the sender, time, kind
+    /// and size show (never granted implicitly by wildcard or inheritance).
+    /// </summary>
     public const string ComplianceFileRead = "compliance.file.read";
 
-    /// <summary>Delete pictures in the library; works only with <see cref="ComplianceFileRead"/> (never granted implicitly).</summary>
+    /// <summary>
+    /// Delete files of messages in the file library, those that are not opened there included; works only with
+    /// <see cref="ComplianceFileRead"/> (never granted implicitly).
+    /// </summary>
     public const string ComplianceFileDelete = "compliance.file.delete";
 
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
