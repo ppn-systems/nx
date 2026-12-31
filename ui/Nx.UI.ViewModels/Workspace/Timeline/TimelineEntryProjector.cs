@@ -392,6 +392,11 @@ internal static class TimelineEntryProjector
                     context.IsCachedLocally);
             }
 
+            if (attachment.ImageBytes is not null)
+            {
+                card.IsPictureFailed = false;
+            }
+
             card.IsAttachmentPreviewLoaded = context.AutoPreloadMedia || context.ManuallyLoadedAttachments.Contains(msg.MessageId);
             card.LocalSavedPath = context.SavedPathOf(msg.MessageId);
         }

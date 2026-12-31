@@ -1917,9 +1917,6 @@
   <data name="MobileToolFormat" xml:space="preserve">
     <value>Định dạng</value>
   </data>
-  <data name="MobileDetailsInfoHeader" xml:space="preserve">
-    <value>Tùy chọn</value>
-  </data>
   <data name="QuickActionViewProfileLabel" xml:space="preserve">
     <value>Xem hồ sơ</value>
   </data>
@@ -4061,6 +4058,42 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>Đang còn khách ở "{0}". Chuyển họ đi đâu?</value>
+  </data>
+  <data name="QuickActionSearchShortLabel" xml:space="preserve">
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="QuickActionProfileShortLabel" xml:space="preserve">
+    <value>Hồ sơ</value>
+  </data>
+  <data name="QuickActionMuteShortLabel" xml:space="preserve">
+    <value>Tắt báo</value>
+  </data>
+  <data name="QuickActionUnmuteShortLabel" xml:space="preserve">
+    <value>Bật báo</value>
+  </data>
+  <data name="QuickActionPinShortLabel" xml:space="preserve">
+    <value>Ghim</value>
+  </data>
+  <data name="QuickActionUnpinShortLabel" xml:space="preserve">
+    <value>Bỏ ghim</value>
+  </data>
+  <data name="QuickActionAddShortLabel" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="QuickActionManageShortLabel" xml:space="preserve">
+    <value>Quản lý</value>
+  </data>
+  <data name="QuickActionCreateGroupShortLabel" xml:space="preserve">
+    <value>Tạo nhóm</value>
+  </data>
+  <data name="MembersRowFormat" xml:space="preserve">
+    <value>Thành viên ({0})</value>
+  </data>
+  <data name="AssigneeRemoveQuestionFormat" xml:space="preserve">
+    <value>Gỡ {0} khỏi hội thoại này?</value>
+  </data>
+  <data name="AssigneeRemoveConfirmButton" xml:space="preserve">
+    <value>Gỡ</value>
   </data>
   <data name="SignOutQuestionTitle" xml:space="preserve">
     <value>Đăng xuất?</value>

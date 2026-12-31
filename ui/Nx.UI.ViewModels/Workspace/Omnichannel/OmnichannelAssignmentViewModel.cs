@@ -37,6 +37,9 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     // The conversation the panel was last filled for.
     private Guid _filledFor;
 
+    // The assignee the member is being asked about, so that a rebuilt list still asks.
+    private Guid? _askingAbout;
+
     // Set when another conversation took the panel's place: the picker lists nobody until it is opened again.
     private bool _pickerDropped;
 
@@ -130,6 +133,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     /// <summary>Clears the panel for a room that is not an omnichannel conversation.</summary>
     public void Reset()
     {
+        _askingAbout = null;
         this.Search.Close();
         this.AssignedAgents.Clear();
         this.Candidates.Clear();
@@ -301,7 +305,10 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 memberId,
                 name ?? _loc.AgentAvailabilityUnknownMember,
                 AvatarPalette.FromId(memberId),
-                id => this.RemoveAgentAsync(room.RoomId, id)));
+                id => this.RemoveAgentAsync(room.RoomId, id),
+                this.AskAbout,
+                _askingAbout == memberId,
+                _loc.Format("AssigneeRemoveQuestionFormat", name ?? _loc.AgentAvailabilityUnknownMember)));
         }
 
         this.AssignedAgents.ReplaceAll(assigned);
@@ -310,6 +317,16 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         if (unknown.Count > 0)
         {
             this.NamesResolved = this.ResolveNamesAsync(unknown);
+        }
+    }
+
+    // One question at a time.
+    private void AskAbout(Guid? memberId)
+    {
+        _askingAbout = memberId;
+        foreach (OmnichannelAssignedAgentItemViewModel agent in this.AssignedAgents)
+        {
+            agent.IsAsking = agent.MemberId == memberId;
         }
     }
 
@@ -385,6 +402,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             return;
         }
 
+        _askingAbout = null;
         List<Guid> nextIds = [.. room.AssigneeMemberIds];
         _ = nextIds.Remove(memberId);
         await this.ApplyAssigneesAsync(room, nextIds).ConfigureAwait(true);

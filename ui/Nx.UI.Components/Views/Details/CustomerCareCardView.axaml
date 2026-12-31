@@ -75,7 +75,7 @@
     <Border x:Name="CareRoot" Background="{DynamicResource Nx.SidebarBg}" Classes.touch="{Binding Navigation.IsCompactLayout}">
         <Panel>
         <StackPanel>
-            <controls:SectionHeaderButton x:Name="CareSectionButton"
+            <controls:SectionHeaderButton Classes="section-header" x:Name="CareSectionButton"
                                          Command="{Binding Room.DetailsDrawer.ToggleCareCommand}"
                                          Title="{Binding L.CareSectionTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsCareExpanded}" />

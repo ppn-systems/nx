@@ -529,6 +529,16 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && !this.IsImageUndecodable
         && (this.AttachmentImageBytes is { Length: > 0 } || this.AttachmentImageWidth > 0);
 
+    /// <summary>
+    /// True when the picture is all a narrow layout needs: it is shown, or on its way. A picture whose download failed
+    /// keeps its file card.
+    /// </summary>
+    public bool ShowsPhotoAlone => this.ShowRenderedImagePreview
+        && (this.AttachmentImageBytes is { Length: > 0 } || this.Card is not { IsPictureFailed: true });
+
+    /// <summary>True when the storage state of the file is the ordinary one, which a narrow layout leaves out.</summary>
+    public bool IsStorageStateRoutine => this.Card is not { IsStorageStateRoutine: false };
+
     /// <summary>True when the rounded preview area (loaded thumbnail or video card) renders; documents have no preview area.</summary>
     public bool ShowAttachmentPreviewArea => this.ShowRenderedImagePreview || this.ShowVideoCard;
 
@@ -571,6 +581,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.OnPropertyChanged(nameof(this.IsImageUndecodable));
         this.OnPropertyChanged(nameof(this.ShowRenderedImagePreview));
         this.OnPropertyChanged(nameof(this.ShowAttachmentPreviewArea));
+        this.OnPropertyChanged(nameof(this.ShowsPhotoAlone));
     }
 
     private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
@@ -581,6 +592,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             this.OnPropertyChanged(nameof(this.ShowAttachmentLoadButton));
             this.OnPropertyChanged(nameof(this.ShowRenderedImagePreview));
             this.OnPropertyChanged(nameof(this.ShowAttachmentPreviewArea));
+        }
+
+        if (e.PropertyName is nameof(this.IsAttachmentPreviewLoaded) or nameof(AttachmentCardViewModel.IsPictureFailed))
+        {
+            this.OnPropertyChanged(nameof(this.ShowsPhotoAlone));
         }
     }
 

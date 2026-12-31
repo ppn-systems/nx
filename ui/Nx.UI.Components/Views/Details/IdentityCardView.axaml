@@ -6,7 +6,7 @@
              x:Class="Nx.UI.Components.Views.Details.IdentityCardView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- Identity Header + Quick Actions (+ Omnichannel section) -->
-    <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,14,14,12">
+    <Border x:Name="IdentityCard" Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel Spacing="14">
             <!-- Identity Header -->
             <StackPanel HorizontalAlignment="Center" Spacing="8">
@@ -26,12 +26,17 @@
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <controls:RoomInfoButton
-                                             IsVisible="{Binding Room.CanEditActiveRoomInfo}"
                                              Width="24"
                                              Height="24"
                                              Padding="0"
                                              CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                              Background="Transparent">
+                        <controls:RoomInfoButton.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!Navigation.IsCompactLayout" />
+                                <Binding Path="Room.CanEditActiveRoomInfo" />
+                            </MultiBinding>
+                        </controls:RoomInfoButton.IsVisible>
                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                   Width="12"
                                   Height="12"
@@ -43,7 +48,18 @@
                 <details:CustomerEditorView IsVisible="{Binding CustomerInfo.IsEditingCustomerInfo}" />
 
                 <!-- Merge customers (Omnichannel): the open customer is the survivor -->
-                <details:CustomerMergeView IsVisible="{Binding Room.IsOmnichannelRoom}" />
+                <!-- A narrow layout offers it last, at the foot of the page. -->
+                <controls:LazyPart>
+                    <controls:LazyPart.IsShown>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Room.IsOmnichannelRoom" />
+                            <Binding Path="!Navigation.IsCompactLayout" />
+                        </MultiBinding>
+                    </controls:LazyPart.IsShown>
+                    <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                        <details:CustomerMergeView />
+                    </DataTemplate>
+                </controls:LazyPart>
             </StackPanel>
 
             <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
