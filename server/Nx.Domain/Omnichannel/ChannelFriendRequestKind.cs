@@ -14,4 +14,10 @@ public enum ChannelFriendRequestKind : byte
 
     /// <summary>Withdraw one sent friend request.</summary>
     Undo = 3,
+
+    /// <summary>Accept one received friend request.</summary>
+    Accept = 4,
+
+    /// <summary>Decline one received friend request.</summary>
+    Decline = 5,
 }

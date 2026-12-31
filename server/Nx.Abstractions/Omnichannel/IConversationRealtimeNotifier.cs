@@ -57,4 +57,7 @@ public interface IConversationRealtimeNotifier
 
     /// <summary>Pushes a changed poll to everyone who sees the conversation; never a message, so nothing counts as unread.</summary>
     Task PublishChannelPollChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default);
+
+    /// <summary>Pushes a changed friend request card to everyone who sees the conversation; never a message.</summary>
+    Task PublishChannelFriendInviteChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default);
 }

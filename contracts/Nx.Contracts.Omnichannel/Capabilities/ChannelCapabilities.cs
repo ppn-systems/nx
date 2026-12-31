@@ -33,6 +33,7 @@ public sealed record ChannelCapabilities
     /// Two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
     /// </param>
     /// <param name="polls">Whether group polls of the platform are shown as polls and their results can be read.</param>
+    /// <param name="receivedFriendRequests">Whether the friend requests an account receives are shown and can be answered.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
@@ -54,7 +55,8 @@ public sealed record ChannelCapabilities
         bool quotes = false,
         bool quoteNeedsCliMessageId = false,
         string homeCountry = "",
-        bool polls = false)
+        bool polls = false,
+        bool receivedFriendRequests = false)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(homeCountry);
@@ -101,6 +103,7 @@ public sealed record ChannelCapabilities
         this.QuoteNeedsCliMessageId = quoteNeedsCliMessageId;
         this.HomeCountry = homeCountry;
         this.Polls = polls;
+        this.ReceivedFriendRequests = receivedFriendRequests;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -163,6 +166,9 @@ public sealed record ChannelCapabilities
 
     /// <summary>Gets a value indicating whether group polls of the platform are shown as polls and their results can be read.</summary>
     public bool Polls { get; }
+
+    /// <summary>Gets a value indicating whether the friend requests an account receives are shown and can be answered.</summary>
+    public bool ReceivedFriendRequests { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

@@ -75,6 +75,17 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             return;
         }
 
+        if (!result.Created)
+        {
+            // Only the conversation's row changed, as when a stranger became a friend without an open card.
+            if (result.SummaryChanged)
+            {
+                await this.PublishSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
         bool taken = false;
         if (result.Kind == ChannelConversationKind.Direct && !result.FromAccount)
         {
@@ -183,6 +194,25 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
                 .ConfigureAwait(false);
             ConversationSummary? summary = await this.ReadSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
             await _realtime.PublishMessageAndConversationAsync(organizationId, message, summary, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishSummaryAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        try
+        {
+            if (await this.ReadSummaryAsync(organizationId, result, ct).ConfigureAwait(false) is { } summary)
+            {
+                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

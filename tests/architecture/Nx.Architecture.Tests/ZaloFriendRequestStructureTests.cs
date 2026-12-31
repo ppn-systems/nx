@@ -18,8 +18,13 @@ public sealed partial class ZaloFriendRequestStructureTests
     private static readonly string[] s_sweepApis =
     [
         "GetAllFriendsAsync", "GetSentFriendRequestsAsync", "GetFriendRecommendationsAsync", "GetFriendRequestStatusAsync",
-        "AcceptFriendRequestAsync", "RejectFriendRequestAsync",
     ];
+
+    // Answering a received request (D16): the calls live in the session seam and the friend command handler only, and only
+    // an agent's command reaches that handler.
+    private static readonly string[] s_answerCalls = ["AcceptFriendRequestAsync", "RejectFriendRequestAsync"];
+
+    private static readonly string[] s_answerCallSites = ["Runtime/ZaloClientFactory.cs", "Commands/ZaloFriendCommandHandler.cs"];
 
     [Fact]
     public void ConnectorSources_NeverCallSweepOrInboxApis()
@@ -34,6 +39,46 @@ public sealed partial class ZaloFriendRequestStructureTests
             }
         }
     }
+
+    [Fact]
+    public void AnswersToFriendRequests_AreStartedByAnAgentsCommandOnly()
+    {
+        string dir = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
+        int sites = 0;
+        foreach (string path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(dir, path).Replace('\\', '/');
+            string text = File.ReadAllText(path);
+            if (s_answerCalls.Any(call => text.Contains(call, StringComparison.Ordinal)))
+            {
+                Assert.Contains(relative, s_answerCallSites);
+                sites++;
+            }
+
+            // Outside the two call sites above, neither the provider call nor the handler's answer is started by anything but
+            // the command processor: no inbound, runtime or timer code.
+            if (relative != "Commands/ZaloCommandProcessor.cs" && !s_answerCallSites.Contains(relative))
+            {
+                Assert.False(AnswerStart().IsMatch(text), relative + " starts an answer to a friend request");
+            }
+        }
+
+        Assert.Equal(s_answerCallSites.Length, sites);
+
+        // Nothing on the server queues an answer but the service of the agent's packet.
+        string server = Path.Combine(RepositoryLayout.Root, "server");
+        foreach (string path in Directory.EnumerateFiles(server, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(server, path).Replace('\\', '/');
+            if (File.ReadAllText(path).Contains(".ReserveAsync(", StringComparison.Ordinal) && relative.Contains("Friend", StringComparison.Ordinal))
+            {
+                Assert.Equal("Nx.Application/Omnichannel/Friends/ChannelFriendInviteService.cs", relative);
+            }
+        }
+    }
+
+    [GeneratedRegex(@"\.\s*(?:AcceptFriendRequestAsync|RejectFriendRequestAsync|AcceptAsync|DeclineAsync)\s*\(")]
+    private static partial Regex AnswerStart();
 
     [Fact]
     public void FriendRequestServiceAndPackets_TakeOneTargetAtATime()

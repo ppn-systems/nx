@@ -90,3 +90,11 @@ public sealed record DataSubjectExportContactFollowUp(
     DateTimeOffset? RemindedAt,
     DateTimeOffset? DoneAt,
     DateTimeOffset? CancelledAt);
+
+/// <summary>The card of one friend request the customer sent: its state and times only.</summary>
+public sealed record DataSubjectExportContactFriendRequest(
+    Guid ConversationId,
+    long Seq,
+    short State,
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? ClosedAt);

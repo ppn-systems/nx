@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
@@ -310,6 +311,43 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Assert.Equal(DataSubjectRequestStatus.Expired, (await ds.Requests.GetAsync(seed.Organization, zip).ConfigureAwait(true))!.Status);
         Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", zip)).ConfigureAwait(true));
         Assert.Equal(DataSubjectRequestStatus.Queued, (await other.Stores.DataSubjects.Requests.GetAsync(other.Organization, untouched).ConfigureAwait(true))!.Status);
+    }
+
+    [Fact]
+    public async Task ReceivedFriendRequests_AreExportedWithoutText_AndErasureClosesThemAndForgetsThePerson()
+    {
+        Seed seed = await this.SeedAsync("cx-friend").ConfigureAwait(true);
+        Seed other = await this.SeedAsync("cx-friend-other").ConfigureAwait(true);
+        Guid conversation = await this.AddConversationAsync(seed, seed.Account, seed.Contact, isGroup: false, "uid-friend").ConfigureAwait(true);
+        Guid theirs = await this.AddConversationAsync(other, other.Account, other.Contact, isGroup: false, "uid-friend").ConfigureAwait(true);
+        foreach ((Seed owner, Guid thread) in new[] { (seed, conversation), (other, theirs) })
+        {
+            await this.AddMessageAsync(owner, thread, 1, 1, "xin ket ban").ConfigureAwait(true);
+            await this.ExecAsync(
+                "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at) VALUES (@o, @v, 1, 1, 'ctl', now())",
+                ("o", owner.Organization.Value),
+                ("v", thread)).ConfigureAwait(true);
+            await this.AddMessageAsync(owner, thread, 2, 1, "lan truoc").ConfigureAwait(true);
+            await this.ExecAsync(
+                "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at, closed_at) VALUES (@o, @v, 2, 5, 'ctl-old', now(), now())",
+                ("o", owner.Organization.Value),
+                ("v", thread)).ConfigureAwait(true);
+            await this.ExecAsync("UPDATE omni_conversation SET is_stranger = true WHERE organization_id = @o", ("o", owner.Organization.Value)).ConfigureAwait(true);
+        }
+
+        PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
+        IReadOnlyList<DataSubjectExportContactFriendRequest> exported = await ds.Exports
+            .ListExportContactFriendRequestsAsync(seed.Organization, [conversation, theirs], Guid.Empty, 0, 10)
+            .ConfigureAwait(true);
+        await ds.Erasure.ScrubContactAsync(seed.Organization, seed.Contact, s_now).ConfigureAwait(true);
+
+        Assert.Equal([conversation, conversation], exported.Select(e => e.ConversationId));
+        const string ControlIds = "SELECT count(control_id) FROM omni_friend_invite WHERE organization_id = @o";
+        Assert.Equal(0L, await this.ScalarAsync<long>(ControlIds, ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>(ControlIds, ("o", other.Organization.Value)).ConfigureAwait(true));
+        const string Card = "SELECT concat_ws('|', i.state, i.control_id IS NULL, i.answer_request_id IS NULL, c.is_stranger) FROM omni_friend_invite i JOIN omni_conversation c ON c.organization_id = i.organization_id AND c.id = i.conversation_id WHERE i.organization_id = @o AND i.seq = 1";
+        Assert.Equal("6|t|t|f", await this.ScalarAsync<string>(Card, ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal("1|f|t|t", await this.ScalarAsync<string>(Card, ("o", other.Organization.Value)).ConfigureAwait(true));
     }
 
     [Fact]
