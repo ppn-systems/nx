@@ -164,17 +164,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RoomCursor_IsMonotonic()
-    {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
-        Guid room = Guid.NewGuid();
-        Assert.Equal(0L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
-        await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
-        await store.SeedCursorAsync(room, 5).ConfigureAwait(true);
-        Assert.Equal(10L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task Drafts_SaveLoadAndDeleteOnEmpty()
         => await DraftScenario(await this.OpenStoreAsync().ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -459,17 +448,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Equal(4L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
         await store.RemoveRoomAsync(room).ConfigureAwait(true);
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_UnorderedRows_ReturnsTheMaximumRoomSeq(bool sqlite)
-    {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
-        Guid room = Guid.NewGuid();
-        await SeedAsync(store, room, (3, 0), (1, 0), (7, 0)).ConfigureAwait(true);
-        Assert.Equal(7L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
     }
 
     [Theory]

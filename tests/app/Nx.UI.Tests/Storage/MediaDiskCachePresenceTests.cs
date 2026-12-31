@@ -82,32 +82,6 @@ public sealed class MediaDiskCachePresenceTests : IDisposable
     }
 
     [Fact]
-    public async Task Contains_AfterWrite_IsTrue()
-    {
-        (MediaDiskCache cache, _) = await this.WrittenAsync().ConfigureAwait(true);
-        Guid id = Guid.CreateVersion7();
-        Assert.False(cache.Contains(id));
-
-        await cache.WriteAsync(id, [4]).ConfigureAwait(true);
-
-        Assert.True(cache.Contains(id));
-    }
-
-    [Fact]
-    public async Task Contains_AfterTheCacheDeletesACorruptFile_IsFalse()
-    {
-        (MediaDiskCache cache, Guid id) = await this.WrittenAsync().ConfigureAwait(true);
-        byte[] bytes = await File.ReadAllBytesAsync(cache.GetPath(id)).ConfigureAwait(true);
-        bytes[^1] ^= 0xFF;
-        await File.WriteAllBytesAsync(cache.GetPath(id), bytes).ConfigureAwait(true);
-
-        Assert.Null(await cache.TryReadAsync(id).ConfigureAwait(true));
-
-        Assert.False(File.Exists(cache.GetPath(id)));
-        Assert.False(cache.Contains(id));
-    }
-
-    [Fact]
     public async Task Contains_AfterSweep_FollowsEvictionAndOutsideRemoval()
     {
         (MediaDiskCache cache, Guid evicted) = await this.WrittenAsync().ConfigureAwait(true);

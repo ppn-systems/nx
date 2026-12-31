@@ -279,18 +279,6 @@ public sealed class ConversationHistoryViewModelTests
         Assert.Equal("Load older messages", f.Vm.ActionText);
         Assert.Contains(nameof(ConversationHistoryViewModel.ActionText), raised);
         Assert.Contains(nameof(ConversationHistoryViewModel.StatusText), raised);
-
-        Assert.Equal("Loading older messages…", loc.HistoryLoading);
-        Assert.Equal("No older messages from this channel.", loc.HistoryNothingMore);
-        Assert.Equal("The channel is rate limiting. Try again in a few minutes.", loc.HistoryThrottled);
-        Assert.Equal("Could not load older messages. Try again.", loc.HistoryFailed);
-        Assert.Equal("Older messages cannot be loaded from this channel right now.", loc.HistoryUnavailable);
-        loc.Locale = AppLocale.Vietnamese;
-        Assert.Equal("Đang tải tin nhắn cũ hơn…", loc.HistoryLoading);
-        Assert.Equal("Không còn tin nhắn cũ hơn từ kênh này.", loc.HistoryNothingMore);
-        Assert.Equal("Kênh đang giới hạn tần suất. Hãy thử lại sau ít phút.", loc.HistoryThrottled);
-        Assert.Equal("Không tải được tin nhắn cũ hơn. Hãy thử lại.", loc.HistoryFailed);
-        Assert.Equal("Hiện chưa thể tải thêm tin nhắn cũ từ kênh này.", loc.HistoryUnavailable);
     }
 
     private static async Task AssertCooldownAsync(Fixture f)

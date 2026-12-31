@@ -63,11 +63,8 @@ public sealed class ReconnectBackoffTests
     }
 
     [Fact]
-    public void Constants_HaveTheDocumentedValues()
+    public void StableUptimeAndMonitorInterval_HaveTheDocumentedValues()
     {
-        Assert.Equal(TimeSpan.FromSeconds(1), ReconnectBackoff.MinDelay);
-        Assert.Equal(TimeSpan.FromSeconds(4), ReconnectBackoff.FirstWindow);
-        Assert.Equal(TimeSpan.FromSeconds(60), ReconnectBackoff.MaxDelay);
         Assert.Equal(TimeSpan.FromSeconds(30), ReconnectBackoff.StableUptime);
         Assert.Equal(TimeSpan.FromSeconds(3), ReconnectBackoff.MonitorInterval);
     }

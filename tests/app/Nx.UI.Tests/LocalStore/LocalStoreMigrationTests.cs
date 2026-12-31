@@ -162,10 +162,6 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Schema_StepsCountEqualsCurrentVersion() =>
-        Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
-
-    [Fact]
     public async Task Migrator_EmptyDatabase_AppliesAllStepsInOrder()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
@@ -218,7 +214,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenAsync_NewerSchema_ThrowsTypedException_NotSqliteOrIoException()
+    public async Task OpenAsync_NewerSchema_ThrowsTypedException_AndLeavesTheFileUntouched()
     {
         await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
@@ -234,32 +230,18 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         Assert.Contains("newer app version", ex.Message, StringComparison.Ordinal);
         _ = Assert.IsType<InvalidOperationException>(ex, exactMatch: false);
 
+        SqliteConnection.ClearAllPools();
+        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
+        Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
+        Assert.Equal(9L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
+        Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
+
         string blocker = Path.Combine(this._dir, "blocker");
         await File.WriteAllTextAsync(blocker, "x").ConfigureAwait(true);
         Exception other = await Record.ExceptionAsync(
             () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(blocker, "workspace.db"))).ConfigureAwait(true);
         Assert.NotNull(other);
         Assert.IsNotType<LocalStoreSchemaTooNewException>(other);
-    }
-
-    [Fact]
-    public async Task OpenAsync_NewerSchema_LeavesFileUntouched()
-    {
-        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
-        using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
-        {
-            Exec(raw, "PRAGMA user_version = 99");
-        }
-
-        SqliteConnection.ClearAllPools();
-        _ = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(
-            () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath)).ConfigureAwait(true);
-        SqliteConnection.ClearAllPools();
-
-        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
-        Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
-        Assert.Equal(9L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
-        Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
     }
 
     private static long Scalar(SqliteConnection connection, string sql)

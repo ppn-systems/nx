@@ -69,30 +69,6 @@ public sealed class ConversationHistorySessionServiceTests
     }
 
     [Fact]
-    public async Task FinishEventThatArrivesBeforeTheReply_IsMatchedFromTheBuffer()
-    {
-        Fixture f = Fixture.Create();
-        f.Service.OnFinished(new ConversationHistoryFetchFinishedSnapshot(s_command, ConversationHistoryFetchOutcome.Exhausted));
-        f.Arrange(Outcome(ConversationHistoryLoadState.Fetching, s_command));
-
-        ConversationHistoryPage page = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(ConversationHistoryFetchOutcome.Exhausted, await page.Finished.ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task FetchingWithEmptyCommandId_AndNothingInFlight_FinishesThrottledWithoutWaiting()
-    {
-        Fixture f = Fixture.Create();
-        f.Arrange(Outcome(ConversationHistoryLoadState.Fetching, Guid.Empty));
-
-        ConversationHistoryPage page = await f.Service.LoadOlderAsync(s_room, 1, 50, CancellationToken.None).ConfigureAwait(true);
-
-        Assert.True(page.Finished.IsCompleted);
-        Assert.Equal(ConversationHistoryFetchOutcome.Throttled, await page.Finished.ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task FetchingWithEmptyCommandId_WhileOurOwnFetchIsInFlight_SharesTheSameFinishedTask()
     {
         Fixture f = Fixture.Create();

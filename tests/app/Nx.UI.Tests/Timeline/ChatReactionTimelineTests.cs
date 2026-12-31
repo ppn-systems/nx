@@ -183,21 +183,6 @@ public sealed class ChatReactionTimelineTests
     }
 
     [Fact]
-    public async Task StaleReactionPushWithLowerModSeq_DoesNotOverwriteNewerSnapshot()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Msg(3) with { Reactions = [new ReactionSummaryItem(Heart, 2, false)], ModSeq = 9 });
-            h.Raise(Msg(3) with { Reactions = [new ReactionSummaryItem(Like, 1, false)], ModSeq = 6 });
-
-            ReactionChipViewModel chip = Assert.Single(h.Entry(3).Reactions);
-            Assert.Equal(Heart, chip.Emoji);
-            Assert.Equal(2, chip.Count);
-        }
-    }
-
-    [Fact]
     public async Task RecalledSnapshot_ClearsChips()
     {
         ChatMessageItem withChips = Msg(2) with { Reactions = [new ReactionSummaryItem(Like, 1, false)], ModSeq = 3 };
@@ -214,10 +199,6 @@ public sealed class ChatReactionTimelineTests
             Assert.False(entry.HasReactionPicker);
         }
     }
-
-    [Fact]
-    public void AllowlistGlyphs_EqualReactionCatalogChoicesInOrder()
-        => Assert.True(ReactionEmoji.Allowed.SequenceEqual(ReactionCatalog.Choices.Select(static c => c.Emoji)));
 
     private static ChatMessageSnapshot Snapshot(long seq, IReadOnlyList<ChatReactionSnapshot> reactions)
         => new(

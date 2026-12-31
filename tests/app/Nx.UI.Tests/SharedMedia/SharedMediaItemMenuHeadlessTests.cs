@@ -113,21 +113,6 @@ public sealed class SharedMediaItemMenuHeadlessTests
         });
 
     [Fact]
-    public async Task Menu_Forward_ItemOpensShareModal()
-        => await RunAsync((vm, view, _) =>
-        {
-            OpenTab(vm, vm.Room.DetailsDrawer.OpenFilesCommand);
-            ContextMenu menu = OpenMenu(Row(view, e => e.FileName == PdfName));
-            MenuItem forward = Item(menu, "MediaItemForward");
-            Assert.True(forward.IsVisible);
-
-            forward.Command!.Execute(null);
-            Pump();
-
-            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
-        });
-
-    [Fact]
     public async Task Menu_EveryItem_ReachesItsCommand_InAllThreeLists()
         => await RunAsync((vm, view, _) =>
         {

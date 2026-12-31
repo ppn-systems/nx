@@ -285,6 +285,12 @@ public sealed class SessionLifecycleTests
         Assert.NotNull(await h.Vault.ReadAsync(TestData.Key(otherServer)).ConfigureAwait(true));
         Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
         Assert.Equal(1, h.Vault.Deletes);
+
+        int connects = h.Transport.ConnectCalls;
+        h.Time.Advance(TimeSpan.FromSeconds(60));
+        await Spin.YieldManyAsync().ConfigureAwait(true);
+        Assert.Equal(1, h.EndedCount);
+        Assert.Equal(connects, h.Transport.ConnectCalls);
     }
 
     [Fact]

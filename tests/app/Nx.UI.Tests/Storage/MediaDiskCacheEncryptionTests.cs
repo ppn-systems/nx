@@ -83,8 +83,10 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
         byte[] file = await File.ReadAllBytesAsync(cache.GetPath(id));
         file[100] ^= 0x01;
         await File.WriteAllBytesAsync(cache.GetPath(id), file);
+        Assert.True(cache.Contains(id));
 
         Assert.Null(await cache.TryReadAsync(id));
+        Assert.False(File.Exists(cache.GetPath(id)));
         Assert.False(cache.Contains(id));
     }
 

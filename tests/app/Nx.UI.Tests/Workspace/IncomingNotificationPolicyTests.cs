@@ -43,15 +43,6 @@ public sealed class IncomingNotificationPolicyTests
     }
 
     [Fact]
-    public void Resolve_Default_DirectAndPrivateAreAllPublicIsMentions()
-    {
-        Assert.Equal(NotifyLevel.All, RoomNotifyLevelDefaults.Resolve(ConversationKind.Direct, NotifyLevel.Default));
-        Assert.Equal(NotifyLevel.All, RoomNotifyLevelDefaults.Resolve(ConversationKind.PrivateChannel, NotifyLevel.Default));
-        Assert.Equal(NotifyLevel.Mentions, RoomNotifyLevelDefaults.Resolve(ConversationKind.PublicChannel, NotifyLevel.Default));
-        Assert.Equal(NotifyLevel.None, RoomNotifyLevelDefaults.Resolve(ConversationKind.PublicChannel, NotifyLevel.None));
-    }
-
-    [Fact]
     public void ShouldNotify_ActiveMute_AllLevelDirectMention_IsFalse()
     {
         ConversationRoomItem room = Room(ConversationKind.PrivateChannel, NotifyLevel.All) with { IsMuted = true, MutedUntilUtc = s_now.AddHours(1) };

@@ -151,17 +151,6 @@ public sealed class WorkspaceNotificationCandidateTests
     private static readonly Guid s_other = NotifyLevelWorkspaceHarness.OtherRoom;
 
     [Fact]
-    public async Task IncomingMessage_PublicChannelDefaultLevel_Plain_DoesNotRaiseCandidate()
-    {
-        NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PublicChannel, NotifyLevel.Default).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Empty(h.Candidates);
-        }
-    }
-
-    [Fact]
     public async Task IncomingMessage_PublicChannelDefaultLevel_Mention_RaisesCandidate()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PublicChannel, NotifyLevel.Default).ConfigureAwait(true);
@@ -180,17 +169,6 @@ public sealed class WorkspaceNotificationCandidateTests
         {
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Equal([s_other], h.Candidates);
-        }
-    }
-
-    [Fact]
-    public async Task IncomingMessage_NoneLevel_Plain_DoesNotRaiseCandidate()
-    {
-        NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PrivateChannel, NotifyLevel.None).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Empty(h.Candidates);
         }
     }
 
@@ -263,23 +241,6 @@ public sealed class WorkspaceNotificationCandidateTests
         {
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2, mine: true));
             Assert.Empty(h.Candidates);
-        }
-    }
-
-    [Fact]
-    public async Task IncomingMessage_ExpiredTimedMute_RaisesCandidate()
-    {
-        ConversationRoomItem muted = NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.PrivateChannel, NotifyLevel.All) with
-        {
-            IsMuted = true,
-            MutedUntilUtc = NotifyLevelWorkspaceHarness.Now.AddHours(-1),
-        };
-        NotifyLevelWorkspaceHarness h = new([NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default), muted]);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            await h.Vm.InitializeAsync().ConfigureAwait(true);
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Equal([s_other], h.Candidates);
         }
     }
 

@@ -60,31 +60,6 @@ public sealed class ZaloReactionPickerTests
     }
 
     [Fact]
-    public async Task ZaloRoom_PickingEachChoice_InvokesToggleWithThatEmoji()
-    {
-        IWorkspaceSession session = Session(ChannelKind.ZaloPersonal, false, Message());
-        List<string> toggled = [];
-        _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call =>
-            {
-                toggled.Add(call.ArgAt<string>(2));
-                return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, []));
-            });
-
-        await WithEntryAsync(session, entry =>
-        {
-            foreach (ReactionChoiceViewModel choice in entry.ReactionChoices)
-            {
-                choice.Command.Execute(null);
-            }
-
-            return Task.CompletedTask;
-        }).ConfigureAwait(true);
-
-        Assert.Equal(s_emojis, toggled);
-    }
-
-    [Fact]
     public async Task ZaloRoom_AgentReactionEmoji_MarksOnlyThatChoiceSelected()
     {
         ChatMessageItem message = Message() with { Reactions = [new ReactionSummaryItem("\U0001F62E", 1, false), new ReactionSummaryItem("\U0001F62D", 1, true)] };

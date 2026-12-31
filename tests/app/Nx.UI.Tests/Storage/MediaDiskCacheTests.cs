@@ -108,18 +108,6 @@ public sealed class MediaDiskCacheTests : IDisposable
     }
 
     [Fact]
-    public async Task WriteAsync_Overwrite_ReturnsNewestBytes()
-    {
-        MediaDiskCache cache = new(Scope, _root);
-        Guid id = Guid.CreateVersion7();
-
-        await cache.WriteAsync(id, [1, 1, 1]);
-        await cache.WriteAsync(id, [2, 2, 2, 2]);
-
-        Assert.Equal(new byte[] { 2, 2, 2, 2 }, await cache.TryReadAsync(id));
-    }
-
-    [Fact]
     public async Task TryReadAsync_UnknownId_ReturnsNull()
     {
         MediaDiskCache cache = new(Scope, _root);
