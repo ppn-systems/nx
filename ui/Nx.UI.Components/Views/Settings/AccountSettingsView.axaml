@@ -8,7 +8,7 @@
              ClipToBounds="False">
     <StackPanel Spacing="16">
         <TextBlock Text="{Binding L.SettingsAccountActiveHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -29,9 +29,9 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding OrganizationName}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock FontSize="12" Foreground="{DynamicResource Nx.TextMuted}">
+                    <TextBlock Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}">
                         <Run Text="{Binding L.SettingsAccountServerPrefix}" />
                         <Run Text="{Binding ConnectedServerHost}" />
                     </TextBlock>
@@ -43,7 +43,7 @@
                     Spacing="16"
                     IsVisible="{Binding OrganizationLogo.Workspace.CanManageOrganizationProfile, FallbackValue=False}">
             <TextBlock Text="{Binding L.OrganizationLogoHeader}"
-                       FontSize="14"
+                       Classes="section-head"
                        FontWeight="Bold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -67,14 +67,14 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <TextBlock Text="{Binding L.OrganizationLogoHint}"
-                                       FontSize="12"
+                                       Classes="row-hint"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                         </StackPanel>
                     </Grid>
 
                     <WrapPanel Orientation="Horizontal">
-                        <Button Classes="primary"
+                        <Button Classes="primary tap"
                                 Command="{Binding OrganizationLogo.ChangeCommand}"
                                 Content="{Binding L.OrganizationLogoChange}"
                                 Margin="0,0,8,0"
@@ -84,21 +84,19 @@
                                 FontWeight="SemiBold"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
-                        <Button x:Name="RemoveOrganizationLogoButton"
+                        <Button Classes="tap secondary" x:Name="RemoveOrganizationLogoButton"
                                 Command="{Binding OrganizationLogo.RemoveCommand}"
                                 Content="{Binding L.OrganizationLogoRemove}"
                                 IsVisible="{Binding OrganizationLogo.Workspace.HasOrganizationLogo, FallbackValue=False}"
                                 Padding="14,8"
                                 CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 FontSize="13"
-                                FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.SurfacePill}"
-                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                                FontWeight="SemiBold" />
                     </WrapPanel>
 
                     <TextBlock Text="{Binding OrganizationLogo.ErrorText}"
                                IsVisible="{Binding OrganizationLogo.HasError, FallbackValue=False}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.Danger}" />
                 </StackPanel>
@@ -106,7 +104,7 @@
         </StackPanel>
 
         <TextBlock Text="{Binding L.SettingsSecurityHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,4,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -120,11 +118,11 @@
                 <Grid ColumnDefinitions="*,Auto" Margin="0,4">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsLockOnIdleLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsLockOnIdleLabel}" Grid.Column="1"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsLockOnIdleLabel}" Grid.Column="1"
                                   IsChecked="{Binding LockOnIdle, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -135,24 +133,22 @@
                 <Grid ColumnDefinitions="*,12,Auto" Margin="0,6,0,4">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsLockSessionRowLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Grid.Column="2"
+                    <Button Classes="tap secondary" Grid.Column="2"
                             Command="{Binding LockNowCommand}"
                             Content="{Binding L.SettingsLockNowButton}"
                             Padding="14,7"
                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             FontSize="12.5"
-                            FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.SurfacePill}"
-                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                            FontWeight="SemiBold" />
                 </Grid>
             </StackPanel>
         </Border>
 
         <TextBlock Text="{Binding L.SettingsPasswordHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,4,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -165,52 +161,109 @@
             <StackPanel Spacing="12">
                 <StackPanel Spacing="5">
                     <TextBlock Text="{Binding L.SettingsCurrentPasswordLabel}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBox Text="{Binding Password.CurrentPasswordInput, Mode=TwoWay}"
+                    <TextBox x:Name="CurrentBox"
+                             Classes="field"
+                             Text="{Binding Password.CurrentPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
                              CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             Foreground="{DynamicResource Nx.TextPrimary}"
+                             AutomationProperties.Name="{Binding L.SettingsCurrentPasswordLabel}"
+                             TextInputOptions.ContentType="Password"
+                             TextInputOptions.AutoCapitalization="False"
+                             TextInputOptions.ShowSuggestions="False"
+                             TextInputOptions.ReturnKeyType="Next"
+                             KeyDown="OnCurrentKeyDown">
+                        <TextBox.InnerRightContent>
+                            <ToggleButton Classes="reveal"
+                                          Width="44"
+                                          Height="44"
+                                          Padding="0"
+                                          AutomationProperties.Name="{Binding L.ShowPasswordButton}"
+                                          IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />
+                            </ToggleButton>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
                 </StackPanel>
 
                 <StackPanel Spacing="5">
                     <TextBlock Text="{Binding L.SettingsNewPasswordLabel}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBox Text="{Binding Password.NewPasswordInput, Mode=TwoWay}"
+                    <TextBox x:Name="NewBox"
+                             Classes="field"
+                             Text="{Binding Password.NewPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              PlaceholderText="{Binding L.SettingsNewPasswordPlaceholder}"
                              Padding="11,8"
                              CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             Foreground="{DynamicResource Nx.TextPrimary}"
+                             AutomationProperties.Name="{Binding L.SettingsNewPasswordLabel}"
+                             TextInputOptions.ContentType="Password"
+                             TextInputOptions.AutoCapitalization="False"
+                             TextInputOptions.ShowSuggestions="False"
+                             TextInputOptions.ReturnKeyType="Next"
+                             KeyDown="OnNewKeyDown">
+                        <TextBox.InnerRightContent>
+                            <ToggleButton Classes="reveal"
+                                          Width="44"
+                                          Height="44"
+                                          Padding="0"
+                                          AutomationProperties.Name="{Binding L.ShowPasswordButton}"
+                                          IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />
+                            </ToggleButton>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
                 </StackPanel>
 
                 <StackPanel Spacing="5">
                     <TextBlock Text="{Binding L.SettingsConfirmPasswordLabel}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBox Text="{Binding Password.ConfirmNewPasswordInput, Mode=TwoWay}"
+                    <TextBox x:Name="ConfirmBox"
+                             Classes="field"
+                             Text="{Binding Password.ConfirmNewPasswordInput, Mode=TwoWay}"
                              PasswordChar="●"
                              Padding="11,8"
                              CornerRadius="{DynamicResource Nx.RadiusMedium}"
                              Background="{DynamicResource Nx.Surface}"
                              BorderBrush="{DynamicResource Nx.ControlBorder}"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             Foreground="{DynamicResource Nx.TextPrimary}"
+                             AutomationProperties.Name="{Binding L.SettingsConfirmPasswordLabel}"
+                             TextInputOptions.ContentType="Password"
+                             TextInputOptions.AutoCapitalization="False"
+                             TextInputOptions.ShowSuggestions="False"
+                             TextInputOptions.ReturnKeyType="Done"
+                             KeyDown="OnConfirmKeyDown">
+                        <TextBox.InnerRightContent>
+                            <ToggleButton Classes="reveal"
+                                          Width="44"
+                                          Height="44"
+                                          Padding="0"
+                                          AutomationProperties.Name="{Binding L.ShowPasswordButton}"
+                                          IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />
+                            </ToggleButton>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsRevokeOtherSessionsLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsRevokeOtherSessionsLabel}" Grid.Column="1"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsRevokeOtherSessionsLabel}" Grid.Column="1"
                                   IsChecked="{Binding Password.RevokeOtherSessionsOnPasswordChange, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -220,7 +273,7 @@
                     <TextBlock Grid.Column="0"
                                Text="{Binding Password.PasswordChangeFeedback}"
                                IsVisible="{Binding Password.HasPasswordChangeFeedback}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Classes.ok="{Binding Password.IsPasswordChangeSucceeded}">
@@ -233,7 +286,7 @@
                             </Style>
                         </TextBlock.Styles>
                     </TextBlock>
-                    <Button Classes="primary" Grid.Column="2"
+                    <Button Classes="primary tap" Grid.Column="2"
                             Command="{Binding Password.ChangePasswordCommand}"
                             Content="{Binding L.SettingsChangePasswordButton}"
                             Padding="16,8"

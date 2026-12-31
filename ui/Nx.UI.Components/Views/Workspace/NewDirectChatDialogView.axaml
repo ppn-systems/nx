@@ -12,27 +12,52 @@
     <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"
             x:DataType="conversations:NewDirectChatModalViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
-        <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.RadiusDialog}"
-                Padding="20"
-                MaxWidth="410"
-                MaxHeight="520"
-                Margin="16"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Center"
-                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" Classes.page="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsCompactLayout}"
+            Classes.plain="True">
+        <Border x:Name="NewChatCard"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                Padding="20">
+            <Border.Styles>
+                <Style Selector="Border#NewChatCard">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusDialog}" />
+                    <Setter Property="MaxWidth" Value="410" />
+                    <Setter Property="MaxHeight" Value="520" />
+                    <Setter Property="Margin" Value="16" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
+                </Style>
+                <Style Selector=".phone Border#NewChatCard">
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="CornerRadius" Value="0" />
+                    <Setter Property="MaxWidth" Value="10000" />
+                    <Setter Property="MaxHeight" Value="10000" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="16,8,16,12" />
+                    <Setter Property="VerticalAlignment" Value="Stretch" />
+                    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+                </Style>
+                <!-- The greeting is read whole on a phone before it is sent. -->
+                <Style Selector=".phone TextBox#GreetingBox">
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                </Style>
+                <Style Selector="TextBox#GreetingBox">
+                    <Setter Property="FontSize" Value="12.5" />
+                </Style>
+            </Border.Styles>
             <Grid RowDefinitions="Auto,Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.NewDirectChatModalTitle}"
+                               TextWrapping="Wrap"
                                FontSize="16"
                                FontWeight="Bold"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <Button Grid.Column="1"
+                            Classes="tap"
+                            HorizontalContentAlignment="Center"
                             Command="{Binding CloseCommand}"
                             AutomationProperties.Name="{Binding L.CloseButton}"
                             Width="30"
@@ -59,7 +84,7 @@
                                   Margin="0,0,8,0"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Classes="search inline" Grid.Column="1"
+                        <TextBox Classes="search inline field" Grid.Column="1"
                                  Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                  PlaceholderText="{Binding L.NewDirectChatSearchPlaceholder}"
                                  FontSize="13" />
@@ -68,12 +93,15 @@
 
                 <StackPanel Grid.Row="2" Spacing="4" Margin="0,0,0,10">
                     <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                    <TextBlock Text="{Binding L.ContactsGreetingLabel}"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Greeting}"
-                             FontSize="12.5"
-                             Padding="8,5" />
+                    <!-- A greeting goes with a friend request: it is asked only when someone listed can be added. -->
+                    <StackPanel x:Name="GreetingPart" Spacing="4" IsVisible="{Binding HasSomeoneToAdd}">
+                        <TextBlock Text="{Binding L.ContactsGreetingLabel}"
+                                   Classes="mini"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBox x:Name="GreetingBox" Classes="field" Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Greeting}"
+                                 AutomationProperties.Name="{Binding L.ContactsGreetingLabel}"
+                                 Padding="8,5" />
+                    </StackPanel>
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
@@ -84,6 +112,7 @@
                                     <Border Padding="8,7" Margin="0,1" CornerRadius="{DynamicResource Nx.RadiusMedium}">
                                         <Grid ColumnDefinitions="*,8,Auto">
                                             <Button Grid.Column="0"
+                                                    Classes="tap"
                                                     Command="{Binding StartChatCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left"
@@ -103,12 +132,12 @@
                                                                                  InitialsFontSize="12.5" />
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                                                         <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw"
-                                                                   FontSize="13.5"
+                                                                   Classes="row-title"
                                                                    FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                                                         <TextBlock Text="{Binding Subtitle}" AutomationProperties.AccessibilityView="Raw"
-                                                                   FontSize="11.5"
+                                                                   Classes="mini"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource Nx.TextMuted}" />
                                                     </StackPanel>
@@ -121,34 +150,34 @@
                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="{DynamicResource Nx.SurfacePill}">
                                                     <TextBlock Text="{Binding L.ContactsFriendBadge}"
-                                                               FontSize="11.5"
+                                                               Classes="mini"
                                                                Foreground="{DynamicResource Nx.TextSecondary}" />
                                                 </Border>
-                                                <Button Classes="primary" Command="{Binding AddFriendCommand}"
+                                                <Button Classes="primary tap" Command="{Binding AddFriendCommand}"
                                                         IsVisible="{Binding CanAddFriend}"
                                                         Padding="10,5"
                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                                     <TextBlock Text="{Binding L.ContactsAddFriendButton}"
-                                                               FontSize="11.5"
+                                                               Classes="mini"
                                                                FontWeight="SemiBold" />
                                                 </Button>
-                                                <Button Classes="primary" Command="{Binding AcceptRequestCommand}"
+                                                <Button Classes="primary tap" Command="{Binding AcceptRequestCommand}"
                                                         IsVisible="{Binding IsPendingIncoming}"
                                                         Padding="10,5"
                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                                     <TextBlock Text="{Binding L.ContactsAcceptButton}"
-                                                               FontSize="11.5"
+                                                               Classes="mini"
                                                                FontWeight="SemiBold" />
                                                 </Button>
-                                                <Button Command="{Binding CancelRequestCommand}"
+                                                <Button Classes="tap" Command="{Binding CancelRequestCommand}"
                                                         IsVisible="{Binding IsPendingOutgoing}"
                                                         Padding="10,5"
                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="{DynamicResource Nx.SurfacePill}">
                                                     <TextBlock Text="{Binding L.ContactsCancelRequestButton}"
-                                                               FontSize="11.5"
+                                                               Classes="mini"
                                                                Foreground="{DynamicResource Nx.TextSecondary}" />
                                                 </Button>
                                             </StackPanel>

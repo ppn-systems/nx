@@ -12,26 +12,57 @@
     <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
             x:DataType="conversations:CreateGroupModalViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
-        <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.RadiusExtraLarge}"
-                Padding="20"
-                MaxWidth="440"
-                MaxHeight="600"
-                Margin="16"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Center"
-                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" Classes.page="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsCompactLayout}"
+            Classes.plain="True">
+        <Border x:Name="CreateGroupCard"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                Padding="20">
+            <Border.Styles>
+                <Style Selector="Border#CreateGroupCard">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusExtraLarge}" />
+                    <Setter Property="MaxWidth" Value="440" />
+                    <Setter Property="MaxHeight" Value="600" />
+                    <Setter Property="Margin" Value="16" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
+                </Style>
+                <Style Selector="ScrollViewer#CandidateScroll">
+                    <Setter Property="MaxHeight" Value="220" />
+                </Style>
+                <!-- A phone gives the dialog the whole screen, and its list what is left of it. -->
+                <Style Selector=".phone Border#CreateGroupCard">
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="CornerRadius" Value="0" />
+                    <Setter Property="MaxWidth" Value="10000" />
+                    <Setter Property="MaxHeight" Value="10000" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="16,8,16,12" />
+                    <Setter Property="VerticalAlignment" Value="Stretch" />
+                    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+                </Style>
+                <Style Selector=".phone ScrollViewer#CandidateScroll">
+                    <Setter Property="MaxHeight" Value="10000" />
+                </Style>
+                <Style Selector="StackPanel#CreateGroupFooter">
+                    <Setter Property="Orientation" Value="Horizontal" />
+                </Style>
+                <Style Selector=".phone StackPanel#CreateGroupFooter">
+                    <Setter Property="Orientation" Value="Vertical" />
+                </Style>
+            </Border.Styles>
             <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding L.CreateChannelModalTitle}"
+                               TextWrapping="Wrap"
                                FontSize="17"
                                FontWeight="Bold"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <Button Grid.Column="1"
+                            Classes="tap"
+                            HorizontalContentAlignment="Center"
                             Command="{Binding CloseCommand}"
                             AutomationProperties.Name="{Binding L.CloseButton}"
                             Width="30"
@@ -53,7 +84,7 @@
                                                          ImageBytes="{Binding AvatarBytes}"
                                                          AvatarSize="52"
                                                          InitialsFontSize="16" />
-                            <Button AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding PickAvatarCommand}"
+                            <Button Classes="tap" AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding PickAvatarCommand}"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Bottom"
                                     Width="22"
@@ -67,14 +98,14 @@
                             </Button>
                         </Grid>
                         <StackPanel Grid.Column="2" Spacing="8" behaviors:DialogBehavior.Confirm="{Binding ConfirmCommand}">
-                            <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
+                            <TextBox Classes="field" Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
                                      PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                      Padding="10,8"
                                      CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                      Background="{DynamicResource Nx.Surface}"
                                      BorderBrush="{DynamicResource Nx.ControlBorder}"
                                      Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
+                            <TextBox Classes="field" Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomTopic}"
                                      PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                      Padding="10,7"
                                      CornerRadius="{DynamicResource Nx.RadiusMedium}"
@@ -85,17 +116,18 @@
                     </Grid>
 
                     <CheckBox x:Name="PublicGroupChoice"
+                              Classes="tap"
                               IsChecked="{Binding IsPublic, Mode=TwoWay}"
                               IsVisible="{Binding CanCreatePublic}"
                               AutomationProperties.Name="{Binding L.PublicGroupChoice}">
                         <TextBlock Text="{Binding L.PublicGroupChoice}"
                                    TextWrapping="Wrap"
-                                   FontSize="12.5"
+                                   Classes="field-label"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                     </CheckBox>
 
                     <TextBlock Text="{Binding L.CreateGroupSelectMembersHeader}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
 
@@ -111,7 +143,7 @@
                                       Margin="0,0,8,0"
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
-                            <TextBox Classes="search inline" Grid.Column="1"
+                            <TextBox Classes="search inline field" Grid.Column="1"
                                      Text="{Binding MemberSearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                      PlaceholderText="{Binding L.CreateGroupSearchMembersPlaceholder}"
                                      FontSize="13" />
@@ -120,12 +152,13 @@
                 </StackPanel>
 
                 <!-- Colleague Invite Checklist -->
-                <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
+                <ScrollViewer x:Name="CandidateScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
                     <StackPanel>
                     <ItemsControl ItemsSource="{Binding Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
-                                <Button Command="{Binding ToggleSelectCommand}"
+                                <Button Classes="tap"
+                                        Command="{Binding ToggleSelectCommand}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         Padding="8,6"
@@ -150,8 +183,8 @@
                                                                      AvatarSize="34"
                                                                      InitialsFontSize="12" />
                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" Classes="mini" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                     </Grid>
                                 </Button>
@@ -162,7 +195,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <StackPanel x:Name="CreateGroupFooter" Grid.Row="3" Spacing="10" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding L.SaveFailedNotice}" IsVisible="{Binding SaveFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" VerticalAlignment="Center" MaxWidth="220" />
                     <TextBlock Text="{Binding L.GroupMayExistNotice}" IsVisible="{Binding MayAlreadyExist}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" VerticalAlignment="Center" MaxWidth="220" />
                     <TextBlock Text="{Binding SelectionLimitText}"
@@ -170,20 +203,22 @@
                                VerticalAlignment="Center"
                                FontSize="12"
                                Foreground="{DynamicResource Nx.TextMuted}" />
-                    <Button Command="{Binding CloseCommand}"
-                            Content="{Binding L.CancelButton}"
-                            Padding="14,8"
-                            CornerRadius="{DynamicResource Nx.Radius}"
-                            Background="{DynamicResource Nx.SurfacePill}"
-                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Classes="primary" Command="{Binding ConfirmCommand}"
-                            IsEnabled="{Binding CanConfirm}"
-                            Content="{Binding L.CreateChannelConfirmButton}"
-                            Padding="16,8"
-                            CornerRadius="{DynamicResource Nx.Radius}"
-                            FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}"
-                            Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                        <Button Classes="tap" Command="{Binding CloseCommand}"
+                                Content="{Binding L.CancelButton}"
+                                Padding="14,8"
+                                CornerRadius="{DynamicResource Nx.Radius}"
+                                Background="{DynamicResource Nx.SurfacePill}"
+                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Classes="primary tap" Command="{Binding ConfirmCommand}"
+                                IsEnabled="{Binding CanConfirm}"
+                                Content="{Binding L.CreateChannelConfirmButton}"
+                                Padding="16,8"
+                                CornerRadius="{DynamicResource Nx.Radius}"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>

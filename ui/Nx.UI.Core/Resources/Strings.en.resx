@@ -733,7 +733,7 @@
     <value>Automatically lock app when idle</value>
   </data>
   <data name="SettingsLockSessionRowLabel" xml:space="preserve">
-    <value>Lock active workspace screen</value>
+    <value>Lock the screen</value>
   </data>
   <data name="SettingsPasswordHeader" xml:space="preserve">
     <value>Change password</value>
@@ -4001,5 +4001,32 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>"{0}" still holds customers. Where should they go?</value>
+  </data>
+  <data name="SignOutQuestionTitle" xml:space="preserve">
+    <value>Sign out?</value>
+  </data>
+  <data name="SignOutQuestionBody" xml:space="preserve">
+    <value>This device stops getting notifications for this account. Its data stays on the device.</value>
+  </data>
+  <data name="SignOutQuestionConfirm" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="SignInBusyLabel" xml:space="preserve">
+    <value>Signing in…</value>
+  </data>
+  <data name="ConnectBusyLabel" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="ShowPasswordButton" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="SettingsRememberHeader" xml:space="preserve">
+    <value>Remembered account</value>
+  </data>
+  <data name="SettingsPhoneNotifLabel" xml:space="preserve">
+    <value>In-app alerts</value>
+  </data>
+  <data name="SettingsPhoneNotifHint" xml:space="preserve">
+    <value>Show new messages while the app is open</value>
   </data>
 </root>

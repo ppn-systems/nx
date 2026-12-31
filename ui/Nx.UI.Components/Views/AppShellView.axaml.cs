@@ -45,6 +45,8 @@ public sealed partial class AppShellView : UserControl
         this.AddHandler(PointerPressedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
         this.AddHandler(PointerMovedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
         this.AddHandler(KeyDownEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.WatchSafeArea();
+        this.WatchEdgeSwipe();
         DialogBehavior.SetFocusFallback(this, this.ComposerOfWideLayout);
     }
 
