@@ -2524,6 +2524,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>CareTaskNoNext</c>.</summary>
     public string CareTaskNoNext => this.Get(nameof(this.CareTaskNoNext));
 
+    /// <summary>Localized <c>CareTaskDoneShort</c>.</summary>
+    public string CareTaskDoneShort => this.Get(nameof(this.CareTaskDoneShort));
+
+    /// <summary>Localized <c>CustomerCopyPhone</c>.</summary>
+    public string CustomerCopyPhone => this.Get(nameof(this.CustomerCopyPhone));
+
     /// <summary>Localized <c>CareTaskDoneOffer</c>.</summary>
     public string CareTaskDoneOffer => this.Get(nameof(this.CareTaskDoneOffer));
 
@@ -2614,6 +2620,9 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>PipelineRestore</c>.</summary>
     public string PipelineRestore => this.Get(nameof(this.PipelineRestore));
+
+    /// <summary>Localized <c>PipelineStepOpenState</c>.</summary>
+    public string PipelineStepOpenState => this.Get(nameof(this.PipelineStepOpenState));
 
     /// <summary>Localized <c>PipelineArchived</c>.</summary>
     public string PipelineArchived => this.Get(nameof(this.PipelineArchived));

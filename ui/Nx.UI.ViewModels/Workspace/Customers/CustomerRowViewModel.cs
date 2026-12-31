@@ -70,6 +70,14 @@ public sealed partial class CustomerRowViewModel : ObservableObject
     [ObservableProperty]
     public partial string StepName { get; set; } = string.Empty;
 
+    /// <summary>The pipeline, when <see cref="StepName"/> says it too; empty otherwise.</summary>
+    [ObservableProperty]
+    public partial string PipelineName { get; set; } = string.Empty;
+
+    /// <summary>The step alone.</summary>
+    [ObservableProperty]
+    public partial string StageName { get; set; } = string.Empty;
+
     /// <summary>Colour of the step.</summary>
     [ObservableProperty]
     public partial uint StepColorArgb { get; set; }

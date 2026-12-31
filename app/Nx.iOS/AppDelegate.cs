@@ -39,8 +39,8 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
-        // Runs while the app launches, before the shell starts: install the push token source (registration with
-        // the server still happens only after sign-in) and ask the system for notification authorization.
+        // Runs while the app launches, before the shell starts: install the push token source. It asks the system for
+        // notification authorization only when a signed-in account asks for its token, so nobody is asked before sign-in.
         PushRegistrationHost.AppId = NSBundle.MainBundle.BundleIdentifier ?? string.Empty;
         PushRegistrationHost.TokenSource = IosApnsTokenSource.Instance;
         ContentProtectionHost.Service = IosContentProtectionService.Instance;
@@ -50,28 +50,8 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         PhoneDeviceNameHost.Name = PhoneDeviceName.ForIos(device.Model, device.SystemName, device.SystemVersion);
         // Set before the launch ends, or the tap that started the app is not delivered.
         UNUserNotificationCenter.Current.Delegate = PushTapDelegate.Instance;
-        RequestNotificationAuthorization(UIApplication.SharedApplication);
 
         return base.CustomizeAppBuilder(builder)
             .WithInterFont();
     }
-
-    private static void RequestNotificationAuthorization(UIApplication application)
-        => UNUserNotificationCenter.Current.RequestAuthorization(
-            UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound | UNAuthorizationOptions.Badge,
-            (granted, _) =>
-            {
-                if (!granted)
-                {
-                    IosApnsTokenSource.Instance.OnRegistrationFailed();
-                    return;
-                }
-
-                // A discarded registration comes back only when a signed-in account asks for a token.
-                if (!IosApnsTokenSource.IsDiscarded)
-                {
-                    // UIKit requires remote-notification registration on the main thread.
-                    NSRunLoop.Main.BeginInvokeOnMainThread(application.RegisterForRemoteNotifications);
-                }
-            });
 }

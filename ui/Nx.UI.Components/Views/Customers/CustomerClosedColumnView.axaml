@@ -24,6 +24,12 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
+        <Style Selector="TextBlock.fine">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector=".touch TextBlock.fine">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
         <Style Selector="Border.column.drop">
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
         </Style>
@@ -32,14 +38,14 @@
     <Border x:Name="ColumnFrame" Classes="column" BorderThickness="1" BorderBrush="Transparent" CornerRadius="{DynamicResource Nx.Radius}">
         <Grid RowDefinitions="Auto,*">
             <StackPanel x:Name="ColumnHeader" Margin="10,6" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Grid x:Name="ColumnTitle" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                     <TextBlock x:Name="ColumnName" Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw"
                                FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock x:Name="ColumnCount" Grid.Column="1" Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw"
                                FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                 </Grid>
-                <TextBlock x:Name="ColumnPeriod" Text="{Binding PeriodText}" AutomationProperties.AccessibilityView="Raw"
-                           FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock x:Name="ColumnPeriod" Classes="fine" Text="{Binding PeriodText}" AutomationProperties.AccessibilityView="Raw"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
             </StackPanel>
             <ListBox x:Name="CardList" Grid.Row="1" ItemsSource="{Binding Cards}" SelectionMode="Single" Background="Transparent"
                      BorderThickness="0" Padding="6,4,6,8" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

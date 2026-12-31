@@ -1734,12 +1734,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerDealStage? stage = deal is null ? null : _stages.Find(deal.StageId);
         row.HasStep = stage is not null;
         // Two pipelines may name a step alike.
-        row.StepName = stage is null
-            ? string.Empty
-            : this.IsList && _scope == Guid.Empty && this.Chooser.IsMulti
-                && _stages.Pipeline(_stages.PipelineOf(stage.StageId)) is { } named
-                    ? named.Name + " · " + stage.Name
-                    : stage.Name;
+        row.StageName = stage?.Name ?? string.Empty;
+        row.PipelineName = stage is not null && this.IsList && _scope == Guid.Empty && this.Chooser.IsMulti
+            ? _stages.Pipeline(_stages.PipelineOf(stage.StageId))?.Name ?? string.Empty
+            : string.Empty;
+        row.StepName = row.PipelineName.Length > 0 ? row.PipelineName + " · " + row.StageName : row.StageName;
         row.StepColorArgb = stage?.ColorArgb ?? 0;
 
         CustomerTask? task = row.NextTask;

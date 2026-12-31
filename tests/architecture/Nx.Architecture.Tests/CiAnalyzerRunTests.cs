@@ -15,7 +15,7 @@ namespace Nx.Architecture.Tests;
 /// One CI run analyzes the code once: a test shard builds <c>tests/Nx.Tests.slnx</c> with analyzers and the other builds
 /// only compile. That build is then the only check of code style, trimming and of reflection that nothing calls, so it
 /// has to hold every project and every C# file, and nothing may turn its analyzers off. The mobile heads are not in it:
-/// each is analyzed only where it is built, which for the iOS head is a run started by hand.
+/// each is analyzed only where it is built, which for the iOS head is the workflow ios.yml, run by hand or weekly.
 /// </summary>
 public sealed partial class CiAnalyzerRunTests
 {
@@ -85,20 +85,20 @@ public sealed partial class CiAnalyzerRunTests
     [Fact]
     public void TheStepsThatBuildAMobileHeadKeepTheirAnalyzers()
     {
-        string workflow = Workflow();
+        string[] workflows = [Workflow(), Workflow("ios.yml")];
         List<(string Job, string Step)> heads =
         [
-            .. JobKey().Matches(workflow[workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)..])
+            .. workflows.SelectMany(static workflow => JobKey().Matches(workflow[workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)..])
                 .Select(match => Job(workflow, match.Groups["key"].Value))
                 .SelectMany(static job => job.Split("\n      - ").Skip(1).Select(step => (job, step)))
-                .Where(static at => HeadBuild().IsMatch(at.step)),
+                .Where(static at => HeadBuild().IsMatch(at.step))),
         ];
 
         // Android alone, iOS, and the APK the emulator job publishes; another step would be checked with them.
         Assert.All(
             ["dotnet build app/Nx.Android/", "dotnet build app/Nx.iOS/", "dotnet publish app/Nx.Android/"],
             command => Assert.Contains(heads, at => at.Step.Contains(command, StringComparison.Ordinal)));
-        Assert.Empty(SwitchesIn(workflow[..workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)]));
+        Assert.All(workflows, static workflow => Assert.Empty(SwitchesIn(workflow[..workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)])));
         Assert.All(heads, static at =>
         {
             Assert.Empty(SwitchesIn(at.Step));
@@ -161,8 +161,8 @@ public sealed partial class CiAnalyzerRunTests
     private static IReadOnlyList<string> TargetsBuiltWith(string entry)
         => BuildList().Match(entry).Groups["targets"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-    private static string Workflow()
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", "ci.yml")).ReplaceLineEndings("\n");
+    private static string Workflow(string name = "ci.yml")
+        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", name)).ReplaceLineEndings("\n");
 
     private static string Job(string workflow, string key)
     {
