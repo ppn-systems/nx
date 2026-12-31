@@ -295,6 +295,19 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         Assert.Equal(b, result.AssignedMemberId);
     }
 
+    [Fact]
+    public async Task GetLoads_ADuplicateId_AskedOrStored_DoesNotDoubleACount()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("loads-duplicate").ConfigureAwait(true);
+        Guid a = Guid.CreateVersion7();
+        Guid conversation = await this.AssignedAsync(organization, account, "twice", a).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET assignee_member_ids = ARRAY['{a}', '{a}']::uuid[] WHERE organization_id = '{organization.Value}' AND id = '{conversation}';").ConfigureAwait(true);
+
+        IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(organization, [a, a]).ConfigureAwait(true);
+
+        Assert.Equal([new AgentLoad(a, 1)], loads);
+    }
+
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
 
     private static InboundMessageInput NewInbound(Guid account, string thread, string user, string messageId, string body, DateTimeOffset? sentAt = null)
