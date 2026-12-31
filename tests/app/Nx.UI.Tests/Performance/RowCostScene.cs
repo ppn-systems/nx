@@ -69,18 +69,6 @@ internal static class RowCostScene
         }
     }
 
-    /// <summary>Waits for what is decoded off the UI thread, then draws it.</summary>
-    public static async Task SettleAsync()
-    {
-        for (int i = 0; i < 10; i++)
-        {
-            Pump(2);
-            await Task.Delay(30).ConfigureAwait(true);
-        }
-
-        Pump();
-    }
-
     public static async Task<ListBox> MessagesAsync(WorkspaceViewModel workspace, AppShellView view)
     {
         await workspace.SelectRoomAsync(SectionScene.InternalId(0)).ConfigureAwait(true);

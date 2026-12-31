@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -69,6 +70,31 @@ public sealed class ProfileCoverHeadlessTests
                 Dispatcher.UIThread.RunJobs();
                 return cover.Source == pictures[1];
             }).ConfigureAwait(true);
+            return true;
+        }, CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ADecodeHeightSetAfterThePicture_DecodesItForTheNewBox()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
+        {
+            int asked = 0;
+            ThumbnailImage picture = new()
+            {
+                Codec = (_, width) =>
+                {
+                    Volatile.Write(ref asked, width ?? 0);
+                    return Bitmap(2, 2);
+                },
+                Stretch = Stretch.UniformToFill,
+                DecodeWidth = 420,
+                Bytes = Png(1800, 300),
+            };
+
+            picture.DecodeHeight = 132;
+
+            await PictureScene.UntilAsync(() => Volatile.Read(ref asked) == 792).ConfigureAwait(true);
             return true;
         }, CancellationToken.None).ConfigureAwait(true);
     }

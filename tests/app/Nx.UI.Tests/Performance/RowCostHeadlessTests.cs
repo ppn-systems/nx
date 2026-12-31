@@ -29,7 +29,7 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         {
             ListBox list = await RowCostScene.MessagesAsync(workspace, view).ConfigureAwait(true);
             ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-            this.Check("messages", list, scroll, scroll.Offset.Y, -Step, limit: 1120);
+            this.Check("messages", list, scroll, scroll.Offset.Y, -Step, limit: 1000);
         });
 
     [Fact]
