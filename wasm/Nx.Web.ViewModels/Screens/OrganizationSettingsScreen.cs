@@ -65,6 +65,9 @@ public sealed class OrganizationSettingsScreen
     /// <summary>Gets the localization key of why the last rename did not happen, or null.</summary>
     public string? NameErrorKey { get; private set; }
 
+    /// <summary>Forgets why the last rename did not happen.</summary>
+    public void ClearNameError() => this.NameErrorKey = null;
+
     /// <summary>
     /// Renames the organization. The name is trimmed and checked first, so an unusable one is explained without asking
     /// the server. Returns <see langword="true"/> when the server now holds it.

@@ -252,7 +252,7 @@ async function qrLoginFlow(page, pg, shotPrefix, qrPng) {
         await page.screenshot({ path: `${shotPrefix}-qr-${phase}.png` });
     };
     const before = commandCount(pg);
-    await page.click('#channels-add-ZaloPersonal');
+    await addAccount(page, 'ZaloPersonal');
     await page.waitForSelector('#qr-login-start');
     check(`${shotPrefix ?? 'smoke'}: #qr-login-start is disabled until the warning is acknowledged`, await page.locator('#qr-login-start').isDisabled());
     await shoot('warning');
@@ -314,7 +314,7 @@ async function qrFailureReasons(page, pg) {
         await page.waitForFunction(text => document.getElementById('qr-login-status')?.textContent.trim() === text, expected, { timeout: 15000 });
         check(`a sign-in that ends with ${reason} says why`, (await status()).trim() === expected, await status());
     };
-    await page.click('#channels-add-ZaloPersonal');
+    await addAccount(page, 'ZaloPersonal');
     await page.check('#qr-login-ack');
     await fail('provider_refused', 'Zalo từ chối lần đăng nhập này. Hãy thử lại sau ít phút.');
     await shoot('refused');
@@ -373,7 +373,7 @@ async function abroadFlow(browser, host, base, pg, watch) {
     await signIn(page, base);
     await page.waitForSelector('#overview-verdict', { timeout: 60000 });
     await page.goto(`${base}/channels`);
-    await page.locator('#channels-add-ZaloPersonal').click({ timeout: 60000 });
+    await addAccount(page, 'ZaloPersonal', { timeout: 60000 });
     await confirmAndFail('new', 'provider_refused');
     check('abroad new: the notice linked to the proxy page is not on the refusal', (await page.locator('#qr-login-status a[href="proxies"]').count()) === 0);
     await shoot('refused');
@@ -481,7 +481,7 @@ async function proxyFlow(page, pg) {
         !document.documentElement.outerHTML.includes(secret) && !location.href.includes(secret)
         && ![...Object.values(localStorage), ...Object.values(sessionStorage)].some(v => v.includes(secret)), PROXY_PASSWORD));
 
-    await row.locator('.act-edit').click();
+    await fromRowMenu(row, '.act-edit');
     await page.waitForSelector('#proxy-stored');
     check('a stored password shows as saved, without a password box', (await page.locator('#proxy-password').count()) === 0);
     await pasteHost(page, `proxy.example.com:8080:lan:${PROXY_PASSWORD}`);
@@ -490,7 +490,7 @@ async function proxyFlow(page, pg) {
         await page.inputValue('#proxy-host'));
     await page.click('.dialog button[data-dialog-cancel]');
     await page.waitForSelector('.backdrop', { state: 'detached' });
-    await row.locator('.act-edit').click();
+    await fromRowMenu(row, '.act-edit');
     await page.waitForSelector('#proxy-stored');
     await page.fill('#proxy-port', '9090');
     await page.waitForSelector('#proxy-retype');
@@ -515,7 +515,7 @@ async function proxyFlow(page, pg) {
     await follow(page, page.locator('.strip a[href="channels"]'));
     const account = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
     await account.waitFor({ timeout: 30000 });
-    await account.locator('.act-proxy').click();
+    await fromRowMenu(account, '.act-proxy');
     const choice = `${PROXY_NAME} (proxy.example.com:8080)`;
     await page.locator('#account-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
     await page.selectOption('#account-proxy', { label: choice });
@@ -537,7 +537,7 @@ async function proxyFlow(page, pg) {
     await page.waitForSelector('.backdrop', { state: 'detached' });
 
     await follow(page, page.locator('.strip a[href="channels"]'));
-    await page.click('#channels-add-ZaloPersonal');
+    await addAccount(page, 'ZaloPersonal');
     await page.locator('#qr-login-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
     check('a new account starts with no proxy', (await page.locator('#qr-login-proxy option:checked').innerText()) === 'Không dùng proxy');
     await page.selectOption('#qr-login-proxy', { label: choice });
@@ -555,7 +555,7 @@ async function proxyFlow(page, pg) {
     await page.click('#qr-login-close');
     await page.waitForSelector('.backdrop', { state: 'detached' });
 
-    await account.locator('.act-proxy').click();
+    await fromRowMenu(account, '.act-proxy');
     await page.locator('#account-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
     await page.selectOption('#account-proxy', { label: 'Không dùng proxy' });
     await awaitOwnToast(page, () => page.click('#account-proxy-save'));
@@ -1121,7 +1121,7 @@ async function logoFlow(browser, site, settings, store, elsewhere, watch) {
     // A store that sends the upload elsewhere.
     store.redirect = { method: 'PUT', to: elsewhere.url };
     await page.setInputFiles('#settings-logo-file', file);
-    check('an upload redirected elsewhere is shown as failed', (await failure()) === failed);
+    check('an upload redirected elsewhere is shown as not saved', (await failure()) === `Chưa lưu được. ${failed}`);
     check('and no byte arrives there', elsewhere.requests === 0, String(elsewhere.requests));
     store.redirect = null;
 
@@ -1208,6 +1208,90 @@ async function tallDialogClearOfToasts(page) {
 
 async function openRowMenu(row) {
     await row.locator('.menu__trigger').click();
+}
+
+// Connects an account of a platform: with more than one, the platforms are in the menu of one button.
+async function addAccount(page, kind, options) {
+    await page.locator('#channels-add, #channels-add-' + kind).first().waitFor(options);
+    if (await page.locator('#channels-add').count() > 0) { await page.click('#channels-add', options); }
+    await page.click(`#channels-add-${kind}`, options);
+}
+
+async function fromRowMenu(row, item) {
+    await openRowMenu(row);
+    await row.locator(item).click();
+}
+
+// How customers are shared out: every mode shows only what it uses.
+async function routingModes(page) {
+    const all = ['#routing-first-replier', '#routing-online', '#routing-more', '#routing-pool'];
+    const uses = { Manual: [], SelfClaim: ['#routing-first-replier'], RoundRobin: ['#routing-online', '#routing-more', '#routing-pool'], LoadBalanced: ['#routing-online', '#routing-more', '#routing-pool'] };
+    for (const [mode, expected] of Object.entries(uses)) {
+        await page.check(`#routing-mode-${mode}`);
+        await page.waitForFunction(([ids, shown]) => ids.every(id => !!document.querySelector(id) === shown.includes(id)), [all, expected], { timeout: 10000 });
+        check(`sharing by ${mode} shows only what it uses`, true);
+    }
+}
+
+// The settings page: one save for the name and the sign-in rules, with the question about stricter rules first.
+async function settingsOneSave(page) {
+    await page.fill('#settings-name', 'Cửa hàng Hoa Sen');
+    await page.selectOption('#sr-devices', '3');
+    check('the save bar names what is not saved', /Tên tổ chức/.test(await page.locator('#settings-unsaved').innerText())
+        && /Đăng nhập/.test(await page.locator('#settings-unsaved').innerText()));
+    await page.click('#settings-save');
+    await page.waitForSelector('#sr-confirm');
+    check('nothing is sent while the question is open', (await page.locator('#organization-name').innerText()).trim() === 'Trường THCS Lê Lợi');
+    await awaitOwnToast(page, () => page.click('#sr-confirm'));
+    await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
+    await page.reload();
+    await page.waitForSelector('#sr-devices', { timeout: 60000 });
+    check('one save stores the name and the sign-in rules', (await page.inputValue('#settings-name')) === 'Cửa hàng Hoa Sen'
+        && (await page.inputValue('#sr-devices')) === '3');
+    await page.fill('#settings-name', 'Trường THCS Lê Lợi');
+    await page.selectOption('#sr-devices', '5');
+    await awaitOwnToast(page, () => page.click('#settings-save'));
+    await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
+}
+
+// Leaving the settings asks only with a change, and on a phone the save bar covers neither a field nor the bottom bar.
+async function settingsLeaving(page) {
+    const asked = [];
+    let answer = false;
+    const listen = dialog => { asked.push(dialog.message()); return answer ? dialog.accept() : dialog.dismiss(); };
+    page.on('dialog', listen);
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#settings-name', 'Tên chưa lưu');
+    await page.waitForSelector('#settings-save-bar');
+    await page.focus('#sr-max');
+    await sleep(400);
+    const boxes = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+        return { bar: box('#settings-save-bar'), field: box('#sr-max'), tabs: box('.shell--tabbed .nav, .shell--tabbed nav') };
+    });
+    check('390px: the save bar leaves the field in focus uncovered', boxes.field.bottom <= boxes.bar.top || boxes.field.top >= boxes.bar.bottom, JSON.stringify(boxes));
+    check('390px: the save bar stays above the bottom bar', !boxes.tabs || boxes.tabs.top < 400 || boxes.bar.bottom <= boxes.tabs.top, JSON.stringify(boxes));
+    await page.setViewportSize(desktop);
+    await page.click('nav a[href="overview"]');
+    await sleep(500);
+    check('leaving with a change asks, and staying keeps it', asked.length === 1 && /\/settings$/.test(page.url())
+        && (await page.inputValue('#settings-name')) === 'Tên chưa lưu', `${asked.length} ${page.url()}`);
+    await page.click('#settings-discard');
+    await page.waitForSelector('#settings-save-bar', { state: 'detached' });
+    await page.click('nav a[href="overview"]');
+    await page.waitForSelector('#overview-verdict', { timeout: 30000 });
+    check('leaving without a change does not ask', asked.length === 1);
+    await page.click('nav a[href="settings"]');
+    await page.waitForSelector('#settings-name');
+    await page.fill('#settings-name', 'Tên chưa lưu');
+    answer = true;
+    await page.click('nav a[href="overview"]');
+    await page.waitForSelector('#overview-verdict', { timeout: 30000 });
+    check('leaving and dropping the change leaves', asked.length === 2);
+    page.off('dialog', listen);
+    await page.click('nav a[href="settings"]');
+    await page.waitForSelector('#settings-chat-receipts');
 }
 
 async function openBlock(page, block) {
@@ -2529,13 +2613,18 @@ async function keyboardDialogs(page, pg) {
 
     const unit = page.locator('tr:has(td.unit-name:has-text("Keyboard unit"))');
     const remove = unit.locator('.act-delete');
+    const more = unit.locator('.menu__trigger');
+    await more.press('Enter');
+    await remove.waitFor();
     await remove.press('Enter');
     await expectFocus(page, 'delete unit: a destructive confirmation starts on Cancel', CANCEL);
     await staysInside(page, 'delete unit');
     await page.keyboard.press('Escape');
     await closed(page);
-    check('delete unit: Escape returns focus to the opener', await remove.evaluate(b => b === document.activeElement), await focusedName(page));
+    check('delete unit: Escape returns focus to the opener', await more.evaluate(b => b === document.activeElement), await focusedName(page));
     await page.keyboard.press('Enter');
+    await remove.waitFor();
+    await remove.press('Enter');
     await tabTo(page, '.btn--danger');
     await page.keyboard.press('Enter');
     await unit.waitFor({ state: 'detached', timeout: 30000 });
@@ -2544,15 +2633,18 @@ async function keyboardDialogs(page, pg) {
 
     // The channel dialogs.
     await page.click('nav a[href="channels"]');
-    await page.waitForSelector('#channels-table .act-manager');
-    for (const [opener, first] of [['.act-manager', '#channel-manager-search'], ['#channels-add-ZaloPersonal', '#qr-login-ack'],
-        ['#channels-add-FacebookPage', '#access-token-external-id']]) {
-        await pressOn(page, opener);
-        await expectFocus(page, `${opener}: first focus`, first);
-        await staysInside(page, opener);
+    await page.waitForSelector('#channels-table .menu__trigger');
+    const firstRow = '#channels-table tbody tr:first-child .menu__trigger';
+    for (const [menu, item, first] of [[firstRow, '.act-manager', '#channel-manager-search'], ['#channels-add', '#channels-add-ZaloPersonal', '#qr-login-ack'],
+        ['#channels-add', '#channels-add-FacebookPage', '#access-token-external-id']]) {
+        await pressOn(page, menu);
+        await page.locator(`${item} >> visible=true`).waitFor();
+        await pressOn(page, `${item} >> visible=true`);
+        await expectFocus(page, `${item}: first focus`, first);
+        await staysInside(page, item);
         await page.keyboard.press('Escape');
         await closed(page);
-        await expectFocus(page, `${opener}: Escape returns focus to the opener`, opener);
+        await expectFocus(page, `${item}: Escape returns focus to the menu button`, menu);
     }
     await openAccounts(page);
     await page.waitForSelector('#people-table');
@@ -2610,6 +2702,11 @@ async function announcementsFlow(page, base) {
     const later = new Date(Date.now() + 3 * 86400000);
     const local = new Date(later.getTime() - later.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     await page.fill('#announcement-start', local);
+    const ends = () => page.locator('#announcement-ends').innerText();
+    const aWeek = await ends();
+    await page.click('#announcement-end-day');
+    check('choosing how long an announcement is shown moves the date it ends', (await ends()) !== aWeek, aWeek);
+    await page.click('#announcement-end-week');
     await page.click('#announcement-submit');
     await page.waitForSelector('#announcement-preview', { timeout: 15000 });
     await page.click('#announcement-submit');
@@ -2732,7 +2829,7 @@ async function catalogFlow(page, context, base) {
     await other.goto(`${base}/quick-replies`);
     await other.waitForSelector('#quick-replies-table tbody tr', { timeout: 60000 });
     await page.locator('#quick-replies-table .act-edit').click();
-    await other.locator('#quick-replies-table .act-delete').click();
+    await fromRowMenu(other.locator('#quick-replies-table tbody tr'), '.act-delete');
     await other.click('#quick-delete-confirm');
     await page.waitForSelector('#quick-deleted', { timeout: 15000 });
     check('a deletion by somebody else is announced to the open editor', await page.locator('#quick-save').isDisabled());
@@ -2740,7 +2837,7 @@ async function catalogFlow(page, context, base) {
     await page.click('#quick-save');
     await closed(page);
     await row('#quick-replies-table', 'td.quick-shortcut', '/hocphi').waitFor({ timeout: 15000 });
-    await page.locator('#quick-replies-table .act-delete').click();
+    await fromRowMenu(page.locator('#quick-replies-table tbody tr'), '.act-delete');
     await page.click('#quick-delete-confirm');
     await page.waitForSelector('#quick-replies-table tbody tr', { state: 'detached', timeout: 15000 });
     check('delete asks first and removes the reply', true);
@@ -4361,7 +4458,7 @@ async function main() {
         check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
         check('the overview comes first in the navigation', (await page.locator('.areas a').first().getAttribute('href')) === 'overview');
         const verdict = (await page.innerText('#overview-verdict')).trim();
-        check('with nothing wrong the verdict names what it checked', verdict === 'Kênh và hệ thống đang ổn', verdict);
+        check('with no channel account the green line speaks of the system alone', verdict === 'Hệ thống đang ổn', verdict);
         const team = await page.innerText('#overview-members');
         check('the team card counts the owner as active', team.includes('0 kênh và 1 nhân viên đang hoạt động'), team);
         check('on a first day both first steps are offered',
@@ -4374,7 +4471,7 @@ async function main() {
         await page.waitForSelector('#overview-care .notice', { timeout: 60000 });
         await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
         check('a failing customer block leaves the verdict green and offers no retry of it',
-            (await page.innerText('#overview-verdict')).trim() === 'Kênh và hệ thống đang ổn' && (await page.locator('#overview-verdict-retry').count()) === 0);
+            (await page.innerText('#overview-verdict')).trim() === 'Hệ thống đang ổn' && (await page.locator('#overview-verdict-retry').count()) === 0);
         psql(pg, 'nx_admin_smoke', 'GRANT SELECT ON omni_care_count TO nx_app');
         await page.click('#overview-care .act-retry');
         await page.waitForSelector('#overview-care .stat', { timeout: 30000 });
@@ -4544,8 +4641,7 @@ async function main() {
             check('the 60 s poll lowers the badge back to 1 when the account is gone', true);
 
             await page.click('nav a[href="channels"]');
-            await page.waitForSelector('#channels-add-ZaloPersonal');
-            await page.click('#channels-add-ZaloPersonal');
+            await addAccount(page, 'ZaloPersonal');
             await page.waitForSelector('#qr-login-start');
             check('#qr-login-start is disabled until the warning is acknowledged', await page.locator('#qr-login-start').isDisabled());
             await page.check('#qr-login-ack');
@@ -4563,10 +4659,11 @@ async function main() {
 
 
             // Routing settings: edit, save, reload and see the saved values come back from the real server.
-            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await fromRowMenu(page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))'), '.act-routing');
             await page.waitForSelector('#routing-form', { timeout: 30000 });
             check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
-            await page.check('#routing-mode-LoadBalanced');
+            await routingModes(page);
+            await page.check('#routing-mode-RoundRobin');
             // More than one page of people for the box, removed again below.
             psql(pg, 'nx_admin_smoke',
                 'INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status) ' +
@@ -4609,6 +4706,7 @@ async function main() {
             check('the routing page finds a member by search and adds them', (await page.locator('#routing-pool tbody tr').count()) === 1);
             await closeAfterFocusMoved();
             check('after a pick focus is back in the box', await addBoxFocused());
+            await page.click('#routing-more > summary');
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
             await awaitOwnToast(page, () => page.click('#routing-save'));
@@ -4616,7 +4714,7 @@ async function main() {
             await page.reload();
             await page.waitForSelector('#routing-form', { timeout: 60000 });
             check('the saved routing settings come back from the server',
-                await page.locator('#routing-mode-LoadBalanced').isChecked()
+                await page.locator('#routing-mode-RoundRobin').isChecked()
                 && (await page.inputValue('#routing-max-unreplied')) === '7'
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
                 && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
@@ -4624,7 +4722,7 @@ async function main() {
 
             // The manager dialog keeps focus in its search when the next page is loaded.
             await page.click('nav a[href="channels"]');
-            await page.locator('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-manager').click();
+            await fromRowMenu(page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))'), '.act-manager');
             await page.locator('#channel-manager-dialog .pick').nth(29).waitFor();
             await page.locator('.member-search-load-more').press('Enter');
             await page.locator('#channel-manager-dialog .pick').nth(30).waitFor();
@@ -4673,7 +4771,7 @@ async function main() {
             await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });
             await stateShots('nobody');
             await page.click('.strip a[href="channels"]');
-            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await fromRowMenu(page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))'), '.act-routing');
             await page.waitForSelector('#routing-nobody-warning', { timeout: 30000 });
             check('the routing page marks the away agent and warns about the whole list',
                 (await page.locator('#routing-pool .agent-blocked').count()) === 1);
@@ -4762,11 +4860,11 @@ async function main() {
             const header = async () => (await page.locator('#organization-name').innerText()).trim();
             check('the header shows the organization name', (await header()) === 'Acme', await header());
             await page.fill('#settings-name', '   ');
-            await page.click('#settings-name-save');
+            await page.click('#settings-save');
             await page.waitForSelector('#settings-name-error');
             check('a blank organization name is explained and changes nothing', (await header()) === 'Acme');
             await page.fill('#settings-name', '  Trường THCS Lê Lợi ');
-            await page.click('#settings-name-save');
+            await page.click('#settings-save');
             await page.waitForFunction(() => document.getElementById('organization-name').textContent.trim() === 'Trường THCS Lê Lợi', null, { timeout: 15000 });
             check('saving the name shows it, trimmed, in the header', true);
             await page.reload();
@@ -4777,7 +4875,7 @@ async function main() {
             // The longest name the server takes neither pushes the page sideways nor squeezes the account button.
             const saveName = async name => {
                 await page.fill('#settings-name', name);
-                await page.click('#settings-name-save');
+                await page.click('#settings-save');
                 await page.waitForFunction(v => document.getElementById('organization-name').textContent.trim() === v, name, { timeout: 15000 });
             };
             const desktop = page.viewportSize();
@@ -4827,13 +4925,13 @@ async function main() {
             await shootRules('sign-in-rules');
             await page.fill('#sr-password', '12');
             await page.locator('#sr-password').blur();
-            await page.click('#sr-save');
-            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
+            await page.click('#settings-save');
+            await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
             await page.reload();
             await page.waitForSelector('#sr-password', { timeout: 60000 });
             check('the changed sign-in rule is still there after reload', (await page.inputValue('#sr-password')) === '12');
             await page.selectOption('#sr-devices', '5');
-            await page.click('#sr-save');
+            await page.click('#settings-save');
             await page.waitForSelector('#sr-confirm');
             check('a device limit is confirmed before it is saved', true);
             await shootRules('sign-in-rules-confirm');
@@ -4845,8 +4943,13 @@ async function main() {
             await page.fill('#sr-password', '8');
             await page.locator('#sr-password').blur();
             await page.selectOption('#sr-devices', '0');
-            await page.click('#sr-save');
-            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
+            await page.click('#settings-save');
+            await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
+            await settingsOneSave(page);
+            await settingsLeaving(page);
+            await page.selectOption('#sr-devices', '0');
+            await page.click('#settings-save');
+            await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
             await openAccounts(page);
             await page.waitForSelector('#people-table');
         }
@@ -4857,10 +4960,12 @@ async function main() {
             await page.click('nav a[href="settings"]');
             await page.click('.strip a[href="storage"]');
             await page.waitForSelector('#storage-total', { timeout: 30000 });
+            await page.click('#storage-by-rooms');
             const rooms = await page.locator('#storage-rooms').innerText();
             check('storage names a public room and folds a private one the owner is not in into the other rooms',
                 rooms.includes('Thông báo toàn trường') && !(await page.content()).includes('Họp kín'), rooms);
             check('storage shows no warning without a limit', (await page.locator('#storage-warning').count()) === 0);
+            await page.click('#storage-limit-more > summary');
             await page.fill('#storage-limit-input', '5');
             await page.click('#storage-limit-save');
             await page.waitForSelector('#storage-warning', { timeout: 15000 });
@@ -4870,7 +4975,7 @@ async function main() {
             check('the overview shows the storage warning', true);
             await page.click('nav a[href="settings"]');
             await page.click('.strip a[href="storage"]');
-            await page.waitForSelector('#storage-limit-input');
+            await page.click('#storage-limit-more > summary');
             await page.fill('#storage-limit-input', '');
             await page.click('#storage-limit-save');
             await page.waitForSelector('#storage-warning', { state: 'detached', timeout: 15000 });
@@ -5140,6 +5245,7 @@ async function main() {
                     check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
                     await shot.click('nav a[href="settings"]');
                     await shot.click('.strip a[href="storage"]');
+                    await shot.click('#storage-by-rooms', { timeout: 30000 });
                     await shot.waitForSelector('#storage-rooms', { timeout: 30000 });
                     await sleep(400);
                     await shot.screenshot({ path: join(dir, `${name}-storage.png`), fullPage: true });
@@ -5168,8 +5274,8 @@ async function main() {
                         check(`${name} ${view}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
                     await shot.click('nav a[href="channels"]');
-                    await shot.waitForSelector('.act-routing');
-                    await shot.click('.act-routing');
+                    await shot.waitForSelector('#channels-table .menu__trigger');
+                    await fromRowMenu(shot.locator('#channels-table tbody tr').first(), '.act-routing');
                     await shot.waitForSelector('#routing-form');
                     await sleep(400);
                     await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
@@ -5269,7 +5375,7 @@ async function main() {
                     await snap('qr-mismatch', false);
                     await sp.click('#qr-login-close');
                     await sp.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
-                    await sp.click('tr:has(td.channel-name:has-text("Zalo Hoat Dong")) .act-routing');
+                    await fromRowMenu(sp.locator('tr:has(td.channel-name:has-text("Zalo Hoat Dong"))'), '.act-routing');
                     await sp.waitForSelector('#routing-form', { timeout: 30000 });
                     await snap('routing');
                     await ctx.close();

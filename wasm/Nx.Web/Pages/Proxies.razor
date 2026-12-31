@@ -85,8 +85,8 @@ else
                         </td>
                         <td class="actions">
                             <button type="button" class="btn btn--secondary btn--sm act-check" disabled="@(_screen.IsBusy || progress == ProxyCheckProgress.Running)" @onclick="() => _screen.CheckAsync(row)">@L["Proxy_Check"]</button>
-                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(row)">@L["Common_Edit"]</button>
                             <ActionMenu Id="@("proxy-menu-" + row.ProxyId.ToString("N"))" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, row.Name)">
+                                <button type="button" class="menu__item act-edit" @onclick="() => _screen.OpenEdit(row)">@L["Common_Edit"]</button>
                                 <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(row)">@L["Common_Delete"]</button>
                             </ActionMenu>
                         </td>
@@ -170,7 +170,7 @@ else
                 }
                 @if (_screen.EditorErrorKey is not null)
                 {
-                    <p id="proxy-error" class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                    <p id="proxy-error" class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
                 }
                 @if (draft.PasswordDropped && !_screen.IsBusy && draft.ShowsCredentialFields)
                 {

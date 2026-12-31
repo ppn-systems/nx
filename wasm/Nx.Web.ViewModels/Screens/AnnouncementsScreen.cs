@@ -166,7 +166,9 @@ public sealed class AnnouncementsScreen : IDisposable
         this.Open(new AnnouncementDraftForm
         {
             StartText = this.ToInput(now.AddHours(1)),
+            // A week ahead, so that choosing an own date starts from there.
             EndText = this.ToInput(now.AddDays(7)),
+            End = AnnouncementEnd.OneWeek,
         });
     }
 
@@ -184,6 +186,34 @@ public sealed class AnnouncementsScreen : IDisposable
             StartText = this.ToInput(announcement.StartsAt),
             EndText = this.ToInput(announcement.EndsAt),
         });
+    }
+
+    /// <summary>Gets when the draft would end if it were sent now, or null while that cannot be told.</summary>
+    public DateTimeOffset? EndOf(AnnouncementDraftForm draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft.End == AnnouncementEnd.OwnDate)
+        {
+            return this.FromInput(draft.EndText);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        DateTimeOffset? start = draft.StartsNow ? null : this.FromInput(draft.StartText);
+        if (!draft.StartsNow && start is null)
+        {
+            return null;
+        }
+
+        // The days count from the start; a start in the past means now.
+        DateTimeOffset from = start is { } planned && planned > now ? planned : now;
+        int days = draft.End switch
+        {
+            AnnouncementEnd.OneDay => 1,
+            AnnouncementEnd.ThreeDays => 3,
+            AnnouncementEnd.OneWeek or AnnouncementEnd.OwnDate => 7,
+            _ => 7,
+        };
+        return from.AddDays(days);
     }
 
     /// <summary>Closes the editor.</summary>
@@ -369,7 +399,7 @@ public sealed class AnnouncementsScreen : IDisposable
             }
         }
 
-        if (this.FromInput(draft.EndText) is not { } end)
+        if (this.EndOf(draft) is not { } end)
         {
             errorKey = "Announcements_Error_End";
             return null;

@@ -63,6 +63,20 @@ public sealed class QuickRepliesScreenTests
     }
 
     [Fact]
+    public void Draft_ShortCode_FollowsTheTitle_UntilItIsEdited()
+    {
+        QuickReplyDraft draft = new() { Title = "Học phí tháng 9" };
+        Assert.Equal("hoc-phi-thang-9", draft.Shortcut);
+        draft.Title = "Lịch khai giảng";
+        Assert.Equal("lich-khai-giang", draft.Shortcut);
+
+        draft.Shortcut = "lich";
+        draft.Title = "Lịch nghỉ";
+
+        Assert.Equal("lich", draft.Shortcut);
+    }
+
+    [Fact]
     public async Task Load_DropsPersonalReplies_FromListSearchAndCount()
     {
         (QuickRepliesScreen screen, _) = await LoadAsync();
