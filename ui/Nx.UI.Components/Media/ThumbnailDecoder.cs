@@ -67,13 +67,20 @@ public static class ThumbnailDecoder
     /// <param name="side">Side of the square in device pixels.</param>
     /// <returns>The width, or zero when the shape is too narrow for any width to stay within the pixel limit.</returns>
     public static int FillWidth(int sourceWidth, int sourceHeight, int side)
+        => FillWidth(sourceWidth, sourceHeight, side, side);
+
+    /// <summary>As <see cref="FillWidth(int, int, int)"/>, for a box that is not a square.</summary>
+    /// <param name="sourceWidth">Header width.</param>
+    /// <param name="sourceHeight">Header height.</param>
+    /// <param name="boxWidth">Width of the box in device pixels.</param>
+    /// <param name="boxHeight">Height of the box in device pixels.</param>
+    /// <returns>The width, or zero when the shape is too narrow for any width to stay within the pixel limit.</returns>
+    public static int FillWidth(int sourceWidth, int sourceHeight, int boxWidth, int boxHeight)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceHeight);
 
-        long covering = sourceWidth > sourceHeight
-            ? (((long)side * sourceWidth) + sourceHeight - 1) / sourceHeight
-            : side;
+        long covering = Math.Max(boxWidth, (((long)boxHeight * sourceWidth) + sourceHeight - 1) / sourceHeight);
         long limit = (long)Math.Sqrt((double)MaxFillPixels * sourceWidth / sourceHeight);
         return (int)Math.Min(Math.Min(covering, limit), MaxDecodeDimension);
     }
