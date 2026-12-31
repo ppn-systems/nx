@@ -19,7 +19,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime;
