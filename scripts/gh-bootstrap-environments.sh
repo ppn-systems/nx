@@ -49,6 +49,7 @@ CATALOG=(
   "variable|CLOUDFLARED_VERSION|optional"
   "variable|NX_ENVIRONMENT|optional"
   "variable|NX_WS_PORT|optional"
+  "variable|NX_POSTGRES_COPY_TIMEOUT|optional"
   "variable|FCM_PROJECT_ID|optional"
   "variable|APNS_KEY_ID|optional"
   "variable|APNS_TEAM_ID|optional"

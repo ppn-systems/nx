@@ -5,7 +5,7 @@
 # Build context = repository root.
 # The base major version MUST equal the `postgres` image major in deploy/docker-compose.yml:
 # pg_dump refuses to dump a server that is newer than itself.
-FROM postgres:17-alpine
+FROM postgres:18-alpine
 ARG VERSION=0.0.0
 ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/ppn-systems/nx" \

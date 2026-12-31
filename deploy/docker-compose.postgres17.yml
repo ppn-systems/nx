@@ -1,0 +1,10 @@
+# The whole stack on PostgreSQL 17, for a server that has not moved to 18 yet: remote-deploy.sh adds this file by itself.
+# By hand: docker compose -f docker-compose.yml -f docker-compose.postgres17.yml --env-file .env up -d
+# See docs/deploy/postgres-18.md.
+services:
+  postgres:
+    image: postgres:17-alpine
+    entrypoint: ["docker-entrypoint.sh"]
+    command: ["postgres"]
+    volumes: !override
+      - nx_postgres_data:/var/lib/postgresql/data

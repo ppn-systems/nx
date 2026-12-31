@@ -71,6 +71,16 @@ public sealed partial class DeploymentLayoutTests
         Assert.True(missing.Count == 0, "Bind mount sources not found: " + string.Join(", ", missing));
     }
 
+    // A missing script mounted the short way becomes an empty directory, and postgres would start without its guard.
+    [Fact]
+    public void ComposeFiles_MountTheUpgradeScriptSoThatAMissingFileFails()
+    {
+        string compose = File.ReadAllText(Path.Combine(DeployDir, ProdFile)).Replace("\r", string.Empty, System.StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"-\s+\./postgres/upgrade\.sh:", compose);
+        Assert.Matches(@"source: \./postgres/upgrade\.sh\n(\s+[^\n]*\n){1,4}?\s+create_host_path: false", compose);
+        Assert.True(File.Exists(Path.Combine(DeployDir, "postgres", "upgrade.sh")), "deploy/postgres/upgrade.sh");
+    }
+
     [Fact]
     public void ComposeFiles_DeclareProjectNameNx()
     {
