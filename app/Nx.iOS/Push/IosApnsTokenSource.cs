@@ -54,7 +54,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
             return current;
         }
 
-        this.AuthorizeAndRegister();
+        this.AuthorizeAndRegister(ct);
 
         // Wait (bounded) for the system to hand us a token after RegisterForRemoteNotifications.
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -104,8 +104,9 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     /// <summary>Called when remote-notification registration failed or was denied: no token is available.</summary>
     public void OnRegistrationFailed() => _ = _first.TrySetResult(null);
 
-    // The system shows its question once; later calls answer with what the member chose.
-    private void AuthorizeAndRegister()
+    // The system shows its question once; later calls answer with what the member chose. The asker cancels its token when
+    // the account signs out or the session closes, also before there is anything to discard.
+    private void AuthorizeAndRegister(CancellationToken asker)
         => UNUserNotificationCenter.Current.RequestAuthorization(
             UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound | UNAuthorizationOptions.Badge,
             (granted, _) =>
@@ -116,8 +117,8 @@ public sealed class IosApnsTokenSource : IPushTokenSource
                     return;
                 }
 
-                // A sign-out while the question was open discards: nothing is registered then.
-                if (!IsDiscarded)
+                // Signed out or discarded while the question was open: nothing is registered.
+                if (!asker.IsCancellationRequested && !IsDiscarded)
                 {
                     // UIKit requires remote-notification registration on the main thread.
                     NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.RegisterForRemoteNotifications());
