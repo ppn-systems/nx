@@ -213,6 +213,7 @@ services:
       NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER: ${NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER:-}
       NX_RESUME_MAX_CONCURRENT: ${NX_RESUME_MAX_CONCURRENT:-}
       NX_STORAGE_CEILING_GB: ${NX_STORAGE_CEILING_GB:-}
+      # Zalo feature switches, here and in connector-zalo: leave empty: on; 0 turns one off.
       NX_CHANNEL_POLL_READ_ENABLED: ${NX_CHANNEL_POLL_READ_ENABLED:-}
       NX_CHANNEL_POLL_ACTIONS_ENABLED: ${NX_CHANNEL_POLL_ACTIONS_ENABLED:-}
       # Root of every Nalix directory, as in migrate-init. Deliberately not a volume: what Nalix keeps there is
@@ -299,6 +300,7 @@ services:
       NX_S3_SSE: ${NX_S3_SSE:-}
       NX_ZALO_MEDIA_MAX_BYTES: ${NX_ZALO_MEDIA_MAX_BYTES:-}
       NX_ZALO_MEDIA_HOST_SUFFIXES: ${NX_ZALO_MEDIA_HOST_SUFFIXES:-}
+      # Leave empty: on; 0 turns it off.
       NX_ZALO_HISTORY_LOAD: ${NX_ZALO_HISTORY_LOAD:-}
       NX_ZALO_CONVERSATION_MARKER_SYNC: ${NX_ZALO_CONVERSATION_MARKER_SYNC:-}
       NX_ZALO_LOG_CONTENT_SHAPES: ${NX_ZALO_LOG_CONTENT_SHAPES:-}

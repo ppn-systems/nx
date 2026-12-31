@@ -9,7 +9,7 @@ namespace Nx.Domain.Omnichannel;
 /// <summary>Server settings of the friend lookup and friend request flow.</summary>
 public sealed record ChannelFriendRequestSettings
 {
-    /// <summary>Environment variable that switches the feature on.</summary>
+    /// <summary>Environment variable that switches the feature; unset or empty is on.</summary>
     public const string EnabledVariable = "NX_FRIEND_REQUEST_ENABLED";
 
     /// <summary>Environment variable that sets the per-account daily limit.</summary>
@@ -22,7 +22,7 @@ public sealed record ChannelFriendRequestSettings
     public const int MaxDailyCap = 100;
 
     /// <summary>Initializes the settings.</summary>
-    /// <param name="enabled">Whether the feature is on (default off).</param>
+    /// <param name="enabled">Whether the feature is on (default on).</param>
     /// <param name="dailyCap">Lookups and sends allowed per channel account in 24 hours, each counted separately.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="dailyCap"/> is outside the bounds.</exception>
     public ChannelFriendRequestSettings(bool enabled, int dailyCap)
@@ -36,8 +36,8 @@ public sealed record ChannelFriendRequestSettings
         this.DailyCap = dailyCap;
     }
 
-    /// <summary>Gets the disabled, 30 per day default.</summary>
-    public static ChannelFriendRequestSettings Default { get; } = new(false, 30);
+    /// <summary>Gets the enabled, 30 per day default.</summary>
+    public static ChannelFriendRequestSettings Default { get; } = new(true, 30);
 
     /// <summary>Gets a value indicating whether the feature is on.</summary>
     public bool Enabled { get; }

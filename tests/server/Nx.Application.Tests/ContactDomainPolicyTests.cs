@@ -9,60 +9,46 @@ namespace Nx.Application.Tests;
 
 public sealed class ContactDomainPolicyTests
 {
-    [Fact]
-    public void TryNormalizeRequestMetadata_TrimsBothFields()
-    {
-        bool ok = ContactDomainPolicy.TryNormalizeRequestMetadata("  hi  ", " chat ", out string greeting, out string source);
+    private static readonly MemberId s_caller = MemberId.NewVersion7();
 
-        Assert.True(ok);
-        Assert.Equal("hi", greeting);
-        Assert.Equal("chat", source);
+    // The expected greeting is null where the input is rejected.
+    public static TheoryData<string?, string?, string?, string> RequestMetadata()
+        => new()
+        {
+            { "  hi  ", " chat ", "hi", "chat" },
+            { null, null, string.Empty, string.Empty },
+            { "  " + new string('a', 300) + "        ", null, new string('a', 300), string.Empty },
+            { new string('a', 301), null, null, string.Empty },
+            { null, new string('s', 80), string.Empty, new string('s', 80) },
+            { null, new string('s', 81), null, string.Empty },
+        };
+
+    [Theory]
+    [MemberData(nameof(RequestMetadata))]
+    public void TryNormalizeRequestMetadata_TrimsAndBoundsBothFields(string? greeting, string? source, string? expectedGreeting, string expectedSource)
+    {
+        bool ok = ContactDomainPolicy.TryNormalizeRequestMetadata(greeting, source, out string normalized, out string normalizedSource);
+
+        Assert.Equal(expectedGreeting is not null, ok);
+        if (ok)
+        {
+            Assert.Equal((expectedGreeting, expectedSource), (normalized, normalizedSource));
+        }
     }
 
-    [Fact]
-    public void TryNormalizeRequestMetadata_Nulls_BecomeEmpty()
+    [Theory]
+    [InlineData("nobody", false)]
+    [InlineData("caller", false)]
+    [InlineData("other", true)]
+    public void IsValidPeer_IsAnotherMember(string who, bool expected)
     {
-        bool ok = ContactDomainPolicy.TryNormalizeRequestMetadata(null, null, out string greeting, out string source);
+        MemberId peer = who switch
+        {
+            "caller" => s_caller,
+            "other" => MemberId.NewVersion7(),
+            _ => default,
+        };
 
-        Assert.True(ok);
-        Assert.Equal(string.Empty, greeting);
-        Assert.Equal(string.Empty, source);
+        Assert.Equal(expected, ContactDomainPolicy.IsValidPeer(s_caller, peer));
     }
-
-    [Fact]
-    public void TryNormalizeRequestMetadata_Greeting300Chars_IsAccepted()
-    {
-        string greeting = "  " + new string('a', 300) + "        ";
-
-        Assert.True(ContactDomainPolicy.TryNormalizeRequestMetadata(greeting, null, out string normalized, out _));
-        Assert.Equal(300, normalized.Length);
-    }
-
-    [Fact]
-    public void TryNormalizeRequestMetadata_Greeting301Chars_IsRejected()
-        => Assert.False(ContactDomainPolicy.TryNormalizeRequestMetadata(new string('a', 301), null, out _, out _));
-
-    [Fact]
-    public void TryNormalizeRequestMetadata_Source80Chars_IsAccepted()
-        => Assert.True(ContactDomainPolicy.TryNormalizeRequestMetadata(null, new string('s', 80), out _, out string source) && source.Length == 80);
-
-    [Fact]
-    public void TryNormalizeRequestMetadata_Source81Chars_IsRejected()
-        => Assert.False(ContactDomainPolicy.TryNormalizeRequestMetadata(null, new string('s', 81), out _, out _));
-
-    [Fact]
-    public void IsValidPeer_EmptyPeer_IsFalse()
-        => Assert.False(ContactDomainPolicy.IsValidPeer(MemberId.NewVersion7(), default));
-
-    [Fact]
-    public void IsValidPeer_Self_IsFalse()
-    {
-        MemberId caller = MemberId.NewVersion7();
-
-        Assert.False(ContactDomainPolicy.IsValidPeer(caller, caller));
-    }
-
-    [Fact]
-    public void IsValidPeer_OtherMember_IsTrue()
-        => Assert.True(ContactDomainPolicy.IsValidPeer(MemberId.NewVersion7(), MemberId.NewVersion7()));
 }
