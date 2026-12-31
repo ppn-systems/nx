@@ -39,6 +39,7 @@ public sealed class PhoneMessageTouchHeadlessTests
         {
             // The bubble is hit only when it is painted, as the application paints it.
             PhoneRoom.AddTheme(host.Window);
+            ShowBothRows(host);
             MessageActionSheetView sheet = MountSheet(host);
             Control message = Rows(host)[row];
             Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
@@ -205,7 +206,7 @@ public sealed class PhoneMessageTouchHeadlessTests
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")), host =>
         {
             PhoneRoom.AddTheme(host.Window);
-            host.Pump();
+            ShowBothRows(host);
             Control message = Rows(host)[row];
             Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
             SelectableTextBlock text = message.GetVisualDescendants().OfType<SelectableTextBlock>().First(static t => t.IsEffectivelyVisible && t.Name == "TextHost");
@@ -235,6 +236,7 @@ public sealed class PhoneMessageTouchHeadlessTests
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: fromBubble, session: session), host =>
         {
             PhoneRoom.AddTheme(host.Window);
+            ShowBothRows(host);
             MessageActionSheetView? sheet = fromBubble ? MountSheet(host) : null;
             host.Pump();
             Control message = Rows(host)[row];
@@ -322,6 +324,13 @@ public sealed class PhoneMessageTouchHeadlessTests
     {
         host.Window.MouseDown(at, MouseButton.Right);
         host.Window.MouseUp(at, MouseButton.Right);
+        host.Pump();
+    }
+
+    // Two long messages in the type of a phone are higher than the window, and the list builds only the rows in it.
+    private static void ShowBothRows(ConversationViewHost host)
+    {
+        host.Window.Height = 1400;
         host.Pump();
     }
 

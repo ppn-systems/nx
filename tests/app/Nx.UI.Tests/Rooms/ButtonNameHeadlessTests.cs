@@ -82,15 +82,20 @@ public sealed class ButtonNameHeadlessTests
     public async Task ReplyModeSwitch_TellsWhichModeIsOn()
         => await RunAsync(ConversationKind.ExternalCustomer, (vm, timeline, _) =>
         {
-            Button mode = timeline.GetVisualDescendants().OfType<Button>()
-                .Single(b => ReferenceEquals(b.Command, vm.MessageComposer.ToggleOmnichannelComposerModeCommand));
-            AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(mode);
-            Assert.Equal(vm.L.PublicReplyModeTooltip, peer.GetItemStatus());
+            Button Mode(System.Windows.Input.ICommand command) => timeline.GetVisualDescendants().OfType<Button>()
+                .Single(b => ReferenceEquals(b.Command, command) && b.Name is "CompactReplyModeCustomer" or "CompactReplyModeNote");
+            Button reply = Mode(vm.MessageComposer.SetPublicReplyModeCommand);
+            Button note = Mode(vm.MessageComposer.SetInternalNoteModeCommand);
+            AutomationPeer replyPeer = ControlAutomationPeer.CreatePeerForElement(reply);
+            AutomationPeer notePeer = ControlAutomationPeer.CreatePeerForElement(note);
+            Assert.Equal(vm.L.ReplyModeSelected, replyPeer.GetItemStatus());
+            Assert.Equal(string.Empty, notePeer.GetItemStatus());
 
-            mode.Command!.Execute(null);
+            note.Command!.Execute(null);
             Pump();
 
-            Assert.Equal(vm.L.InternalNoteModeTooltip, peer.GetItemStatus());
+            Assert.Equal(string.Empty, replyPeer.GetItemStatus());
+            Assert.Equal(vm.L.ReplyModeSelected, notePeer.GetItemStatus());
         }).ConfigureAwait(true);
 
     [Fact]

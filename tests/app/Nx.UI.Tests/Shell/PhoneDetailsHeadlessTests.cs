@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
@@ -97,6 +98,45 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
             Assert.All(sections, static b => Assert.Equal(13.5, Title(b).FontSize));
             Assert.DoesNotContain(buttons, static b => b.Name is "DetailsHeaderEditButton" or "CompactMembersRow" or "CompactBoardRow");
         });
+
+    /// <summary>
+    /// The customer record shows the merge block and the assignee section without the details panel around them: their
+    /// desktop sizes are their own.
+    /// </summary>
+    [Fact]
+    public Task OnADesktop_TheMergeBlockAndTheAssignees_HaveTheirSizes_AlsoOutsideThePanel()
+        => RunAsync(1366, language: 0, customer: true, static (window, details) =>
+        {
+            ViewModels.Workspace.WorkspaceViewModel vm = (ViewModels.Workspace.WorkspaceViewModel)details.DataContext!;
+            vm.Room.DetailsDrawer.IsAssigneeExpanded = true;
+            CustomerMergeView merge = new() { DataContext = vm };
+            AssigneeSectionView assignees = new() { DataContext = vm };
+            foreach (Control host in (Control[])[details, new StackPanel { Children = { merge, assignees } }])
+            {
+                if (host != details)
+                {
+                    window.Content = host;
+                    Pump();
+                }
+
+                Sizes(host, "merge-label", 12);
+                Sizes(host, "merge-meta", 11, mayBeNone: true);
+                Sizes(host, "merge-notice", 11.5);
+                Sizes(host, "assignee-name", 12.5);
+                Sizes(host, "assign-error", 11.5);
+                TextBlock[] actions = [.. host.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("assign-action"))
+                    .SelectMany(static b => b.GetVisualDescendants().OfType<TextBlock>())];
+                Assert.NotEmpty(actions);
+                Assert.All(actions, static t => Assert.Equal(11.5, t.FontSize));
+            }
+        });
+
+    private static void Sizes(Control host, string name, double size, bool mayBeNone = false)
+    {
+        TextBlock[] texts = [.. host.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains(name))];
+        Assert.True(mayBeNone || texts.Length > 0, $"No {name}");
+        Assert.All(texts, t => Assert.Equal(size, t.FontSize));
+    }
 
     private static TextBlock Title(SectionHeaderButton header)
         => header.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Name == "SectionTitle");

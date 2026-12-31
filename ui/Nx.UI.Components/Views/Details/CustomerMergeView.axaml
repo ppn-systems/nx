@@ -4,6 +4,32 @@
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Details.CustomerMergeView"
              x:DataType="vm:WorkspaceViewModel">
+    <!-- Here and not in a host: the details panel and the customer record both show this view. -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.merge-label">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.merge-meta">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="TextBlock.merge-notice">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.merge-button">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.merge-label">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.merge-meta">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.merge-notice">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Styles>
     <StackPanel Spacing="8">
         <Button Command="{Binding CustomerInfo.OmnichannelMerge.OpenMergeCustomerCommand}"
                 IsVisible="{Binding CustomerInfo.CanMergeCustomer}"
@@ -63,7 +89,7 @@
                 <TextBlock Text="{Binding L.OmnichannelMergeSameAccountWarning}"
                            IsVisible="{Binding CustomerInfo.OmnichannelMerge.HasSameAccountWarning}"
                            TextWrapping="Wrap"
-                           Classes="merge-meta"
+                           Classes="merge-notice"
                            Foreground="{DynamicResource Nx.TextSecondary}" />
                 <TextBlock Text="{Binding L.OmnichannelMergeConfirmText}"
                            IsVisible="{Binding CustomerInfo.OmnichannelMerge.IsConfirming}"
@@ -73,7 +99,7 @@
                 <TextBlock Text="{Binding CustomerInfo.OmnichannelMerge.ErrorText}"
                            IsVisible="{Binding CustomerInfo.OmnichannelMerge.HasError}"
                            TextWrapping="Wrap"
-                           Classes="merge-meta"
+                           Classes="merge-notice"
                            Foreground="{DynamicResource Nx.Danger}" />
                 <Grid ColumnDefinitions="*,6,*">
                     <Button Grid.Column="0" Classes="merge-button"

@@ -377,7 +377,7 @@ public sealed class PhoneKeyboardHeadlessTests
         });
 
     [Fact]
-    public Task InADirectChat_TheLabelIconStandsAtTheLeftEdgeOfTheName()
+    public Task InADirectChat_WithNothingUnderTheName_TheNameStandsAloneInTheMiddle()
         => PhoneKeyboardScene.RunAsync(s =>
         {
             s.Vm.BackToConversationListCommand.Execute(null);
@@ -387,12 +387,10 @@ public sealed class PhoneKeyboardHeadlessTests
             s.Vm.Room.ActiveRoomSubtitle = string.Empty;
             s.Pump();
 
-            Button tag = s.View.GetVisualDescendants().OfType<Button>().Single(
-                b => b.IsEffectivelyVisible && b.Flyout is not null
-                    && Avalonia.Automation.AutomationProperties.GetName(b) == s.Shell.L.HeaderLabelTagTooltip);
-            TextBlock title = s.View.GetVisualDescendants().OfType<TextBlock>().First(
-                t => t.IsEffectivelyVisible && t.Text == s.Vm.Room.ActiveRoomTitle && t.FontSize == 15);
-            Assert.Equal(s.InView(title).Left, s.InView(tag).Left);
+            Button header = s.Named<Button>("CompactTitleButton");
+            TextBlock title = s.Named<TextBlock>("CompactTitle");
+            Assert.Equal(15, title.FontSize);
+            Assert.Equal(s.InView(header).Center.Y, s.InView(title).Center.Y, 1.0);
             Assert.DoesNotContain(
                 s.View.GetVisualDescendants().OfType<ChannelLogoControl>(),
                 logo => logo.IsEffectivelyVisible && logo.Bounds.Width > 0 && s.InView(logo).Top > s.InView(title).Top

@@ -57,6 +57,71 @@
                 <Style Selector="ListBox.compact Border.msg-actions-slot">
                     <Setter Property="IsVisible" Value="False" />
                 </Style>
+                <!-- The type of a message. The values live here so that the compact ones below can replace them. -->
+                <Style Selector="TextBlock.msg-sender">
+                    <Setter Property="FontSize" Value="12.5" />
+                </Style>
+                <Style Selector="TextBlock.quote-author">
+                    <Setter Property="FontSize" Value="11.5" />
+                </Style>
+                <Style Selector="TextBlock.quote-snippet">
+                    <Setter Property="FontSize" Value="12" />
+                </Style>
+                <Style Selector="TextBlock.msg-time">
+                    <Setter Property="FontSize" Value="10.5" />
+                </Style>
+                <Style Selector="TextBlock.msg-quiet">
+                    <Setter Property="FontSize" Value="13.5" />
+                </Style>
+                <Style Selector="TextBlock.note-head">
+                    <Setter Property="FontSize" Value="12" />
+                </Style>
+                <Style Selector="TextBlock.note-time, TextBlock.send-line, TextBlock.note-send-line, TextBlock.pill-line">
+                    <Setter Property="FontSize" Value="11" />
+                </Style>
+                <Style Selector="Button.send-action">
+                    <Setter Property="FontSize" Value="11" />
+                </Style>
+                <Style Selector="TextBlock.history-line, TextBlock.day-line">
+                    <Setter Property="FontSize" Value="11.5" />
+                </Style>
+                <Style Selector="TextBlock.unread-line">
+                    <Setter Property="FontSize" Value="11" />
+                </Style>
+                <Style Selector="TextBlock.reaction-emoji">
+                    <Setter Property="FontSize" Value="12" />
+                </Style>
+                <Style Selector="TextBlock.reaction-count">
+                    <Setter Property="FontSize" Value="11.5" />
+                </Style>
+
+                <!-- A phone is read at arm's length: body 16, names and quotes 13, everything else 12 and up. -->
+                <Style Selector="ListBox.compact SelectableTextBlock">
+                    <Setter Property="FontSize" Value="16" />
+                    <Setter Property="LineHeight" Value="22" />
+                </Style>
+                <Style Selector="ListBox.compact TextBlock.msg-quiet">
+                    <Setter Property="FontSize" Value="16" />
+                </Style>
+                <Style Selector="ListBox.compact TextBlock.msg-sender, ListBox.compact TextBlock.quote-author, ListBox.compact TextBlock.quote-snippet, ListBox.compact TextBlock.note-head, ListBox.compact TextBlock.reaction-emoji">
+                    <Setter Property="FontSize" Value="13" />
+                </Style>
+                <Style Selector="ListBox.compact TextBlock.msg-time, ListBox.compact TextBlock.note-time, ListBox.compact TextBlock.send-line, ListBox.compact TextBlock.note-send-line, ListBox.compact TextBlock.pill-line, ListBox.compact TextBlock.history-line, ListBox.compact TextBlock.day-line, ListBox.compact TextBlock.unread-line, ListBox.compact TextBlock.reaction-count">
+                    <Setter Property="FontSize" Value="12" />
+                </Style>
+                <Style Selector="ListBox.compact Button.send-action">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="MinWidth" Value="44" />
+                    <Setter Property="MinHeight" Value="44" />
+                </Style>
+                <!-- A bubble of words leaves room on the side of the other speaker, so that whose it is shows at once. -->
+                <Style Selector="ListBox.compact Grid.bubble-in:not(.att):not(.poll)">
+                    <Setter Property="Margin" Value="0,0,34,0" />
+                </Style>
+                <Style Selector="ListBox.compact Grid.bubble-out:not(.att):not(.poll)">
+                    <Setter Property="Margin" Value="34,0,0,0" />
+                </Style>
+
                 <Style Selector="TextBlock.send-line">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
                 </Style>
@@ -84,9 +149,6 @@
                 </Style>
                 <Style Selector="Border.msg-meta-box.mine PathIcon.pinned">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
-                </Style>
-                <Style Selector="TextBlock.meta-small">
-                    <Setter Property="FontSize" Value="10.5" />
                 </Style>
                 <!-- A phone lays the time on the picture, on a dark pill. -->
                 <Style Selector="ListBox.compact Border.msg-meta-box.picture">
@@ -171,11 +233,11 @@
                 <!-- The start of a conversation paged back to it, and where messages are missing -->
                 <DataTemplate x:DataType="timeline:HistoryStartEntryViewModel">
                     <TextBlock Name="HistoryStartText"
+                               Classes="history-line"
                                Text="{Binding Label}"
                                AutomationProperties.AccessibilityView="Raw"
                                HorizontalAlignment="Center"
                                Margin="0,4,0,8"
-                               FontSize="11.5"
                                Foreground="{DynamicResource Nx.TextMuted}" />
                 </DataTemplate>
                 <DataTemplate x:DataType="timeline:HistoryGapEntryViewModel">
@@ -221,7 +283,7 @@
                             BorderThickness="1">
                         <TextBlock Text="{Binding Label}"
                                    AutomationProperties.AccessibilityView="Raw"
-                                   FontSize="11.5"
+                                   Classes="day-line"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </Border>
@@ -238,7 +300,7 @@
                                 Background="{DynamicResource Nx.DangerBg}">
                             <TextBlock Text="{Binding Label}"
                                        AutomationProperties.AccessibilityView="Raw"
-                                       FontSize="11"
+                                       Classes="unread-line"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource Nx.Danger}" />
                         </Border>
@@ -287,23 +349,51 @@
             </ListBox.DataTemplates>
         </ListBox>
 
-        <!-- Floating pill when scrolled up: new messages, or after a jump the way back to the newest -->
-        <Border IsVisible="{Binding MessageTimeline.ShowsFloatingPill}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Margin="0,0,0,14"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
-                BoxShadow="{DynamicResource Nx.ShadowFloat}">
-            <Button Classes="primary" Command="{Binding MessageTimeline.ScrollToBottomCommand}"
-                    Padding="14,7"
+        <!-- The way back to the newest message, with a count of what arrived below. It never scrolls by itself. -->
+        <Grid IsVisible="{Binding MessageTimeline.ShowsFloatingPill}"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Bottom"
+              Margin="0,0,14,12">
+            <Border Margin="0,8,0,0"
                     CornerRadius="{DynamicResource Nx.RadiusPill}"
-                    Background="{DynamicResource Nx.PrimaryButtonBg}"
-                    Foreground="{DynamicResource Nx.TextOnAccent}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="14" Height="14" />
-                    <TextBlock Text="{Binding MessageTimeline.FloatingNewMessagesText}" FontSize="12.5" FontWeight="SemiBold" />
-                </StackPanel>
-            </Button>
-        </Border>
+                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                <Button x:Name="BackToNewestButton"
+                        Command="{Binding MessageTimeline.ScrollToBottomCommand}"
+                        AutomationProperties.Name="{Binding MessageTimeline.FloatingNewMessagesText}"
+                        ToolTip.Tip="{Binding MessageTimeline.FloatingNewMessagesText}"
+                        Width="44"
+                        Height="44"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        Background="{DynamicResource Nx.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.Accent}" />
+                </Button>
+            </Border>
+            <Border x:Name="BackToNewestBadge"
+                    IsVisible="{Binding MessageTimeline.HasFloatingNewMessages}"
+                    IsHitTestVisible="False"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    MinWidth="20"
+                    Height="20"
+                    Padding="6,0"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    Background="{DynamicResource Nx.PrimaryButtonBg}">
+                <TextBlock Text="{Binding MessageTimeline.FloatingNewMessagesBadge}"
+                           AutomationProperties.AccessibilityView="Raw"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

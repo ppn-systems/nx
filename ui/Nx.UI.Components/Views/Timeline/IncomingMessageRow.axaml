@@ -51,7 +51,7 @@
                 IsVisible="{Binding ShowAvatarSpacer}" />
 
         <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
-            <Grid Grid.Column="0" MaxWidth="620">
+            <Grid Grid.Column="0" MaxWidth="620" Classes="bubble-in" Classes.att="{Binding HasAttachment}" Classes.poll="{Binding HasPoll}">
                 <Border x:Name="Bubble"
                         Background="{DynamicResource Nx.BubbleOther}"
                         BorderBrush="{DynamicResource Nx.BubbleOtherBorder}"
@@ -65,7 +65,7 @@
                               IsVisible="{Binding ShowSenderHeader}">
                             <TextBlock Text="{Binding SenderName}"
                                        TextTrimming="CharacterEllipsis"
-                                       FontSize="12.5"
+                                       Classes="msg-sender"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource Nx.Link}" />
                             <PathIcon Grid.Column="1"
@@ -113,8 +113,7 @@
                             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <TextBlock Text="{Binding RecalledText}"
                                            FontStyle="Italic"
-                                           Classes="italic-line"
-                                           FontSize="13.5"
+                                           Classes="italic-line msg-quiet"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
                             </DataTemplate>
                         </controls:LazyPart>
@@ -123,8 +122,7 @@
                             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <TextBlock Text="{Binding PlaceholderText}"
                                            FontStyle="Italic"
-                                           Classes="italic-line"
-                                           FontSize="13.5"
+                                           Classes="italic-line msg-quiet"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
                             </DataTemplate>
                         </controls:LazyPart>
@@ -155,10 +153,10 @@
                                     </controls:LazyPart>
                                     <controls:LazyPart IsShown="{Binding IsEdited}">
                                         <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                            <TextBlock Text="{Binding EditedText}" Classes="meta-small" />
+                                            <TextBlock Text="{Binding EditedText}" Classes="msg-time" />
                                         </DataTemplate>
                                     </controls:LazyPart>
-                                    <TextBlock Text="{Binding TimestampText}" Classes="meta-small" />
+                                    <TextBlock Text="{Binding TimestampText}" Classes="msg-time" />
                                 </StackPanel>
                             </ThemeVariantScope>
                         </Border>
@@ -171,7 +169,7 @@
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
-                                      Margin="0,0,6,-9">
+                                      Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                         <parts:QuickReactButton Margin="0" />
                     </DataTemplate>
@@ -183,7 +181,7 @@
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
-                                      Margin="0,0,6,-9">
+                                      Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                         <controls:ReactionPickerControl />
                     </DataTemplate>
