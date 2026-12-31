@@ -136,7 +136,11 @@ internal static class RoomMessageAppender
             {
                 NpgsqlBatchCommand fileCmd = new(StorageSql.LockCommittedObjects);
                 _ = fileCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = fileCmd.Parameters.AddWithValue(new[] { attachmentId.Value });
+                // A forward also holds the object it was made from: a deletion of that one meanwhile refuses it.
+                _ = fileCmd.Parameters.AddWithValue(
+                    request.ForwardedObjectId is { } source && source != attachmentId
+                        ? (Guid[])[attachmentId.Value, source.Value]
+                        : [attachmentId.Value]);
                 batch.BatchCommands.Add(fileCmd);
             }
 
@@ -203,7 +207,14 @@ internal static class RoomMessageAppender
                 if (request.AttachmentObjectId is not null)
                 {
                     _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    attachmentGone = !await reader.ReadAsync(ct).ConfigureAwait(false);
+                    int committed = 0;
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        committed++;
+                    }
+
+                    attachmentGone = committed
+                        < (request.ForwardedObjectId is { } source && source != request.AttachmentObjectId ? 2 : 1);
                 }
 
                 return new LockedSnapshot(

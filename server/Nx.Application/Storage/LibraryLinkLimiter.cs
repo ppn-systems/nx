@@ -15,7 +15,7 @@ namespace Nx.Application.Storage;
 internal sealed record LibraryGrant(IReadOnlySet<Guid> Allowed, IReadOnlyList<Guid> NewlyCounted, bool ReportLimit);
 
 /// <summary>
-/// The most different files one member is given links to in any hour, over all their connections. Held in memory: an
+/// The most different files one member is given links to, or deletes, in any hour, over all their connections. Held in memory: an
 /// organization lives on one node, and a restart starts the hour again.
 /// </summary>
 internal sealed class LibraryLinkLimiter
@@ -27,8 +27,13 @@ internal sealed class LibraryLinkLimiter
 
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), Window> _windows = new();
     private readonly TimeProvider _time;
+    private readonly int _limit;
 
-    public LibraryLinkLimiter(TimeProvider time) => _time = time;
+    public LibraryLinkLimiter(TimeProvider time, int limit = Limit)
+    {
+        _time = time;
+        _limit = limit;
+    }
 
     /// <summary>Counts the files of <paramref name="objectIds"/> that still fit. One already counted costs nothing.</summary>
     public LibraryGrant Take(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> objectIds)
@@ -48,7 +53,7 @@ internal sealed class LibraryLinkLimiter
                 {
                     _ = allowed.Add(id);
                 }
-                else if (window.Given.Count < Limit && window.Given.TryAdd(id, now))
+                else if (window.Given.Count < _limit && window.Given.TryAdd(id, now))
                 {
                     counted.Add(id);
                     _ = allowed.Add(id);

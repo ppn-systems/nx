@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
+using Nx.Application.Storage;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
@@ -106,6 +107,14 @@ internal static class PostgresHost
                 storageService: storage.Service,
                 storageUsageService: storage.Usage,
                 fileLibraryService: storage.Library,
+                fileDeletionFactory: (realtime, permissions) => new FileDeletionService(
+                    stores.FileDeletion,
+                    stores.Library,
+                    stores.Members,
+                    permissions,
+                    realtime,
+                    storage.ForgetFigures,
+                    TimeProvider.System),
                 omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
                     stores.Members,

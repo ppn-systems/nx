@@ -75,6 +75,31 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
             ct);
     }
 
+    /// <inheritdoc />
+    public Task<LibraryDeletionSnapshot> DeleteAsync(
+        IReadOnlyList<Guid> objectIds,
+        bool withCopies,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        return _channel.RequestPooledAsync<DeleteLibraryFiles, DeleteLibraryFilesReply, LibraryDeletionSnapshot>(
+            packet =>
+            {
+                packet.ObjectIds = [.. objectIds];
+                packet.WithCopies = withCopies;
+            },
+            static reply => ToDeletion(reply),
+            ct);
+    }
+
+    internal static LibraryDeletionSnapshot ToDeletion(DeleteLibraryFilesReply reply)
+        => new(
+            reply.Status,
+            [.. reply.Items.Select(static i => new LibraryDeletionItemSnapshot(i.ObjectId, i.Status))],
+            reply.CopiesDeleted,
+            reply.FreedBytes,
+            reply.KeptElsewhere);
+
     internal static LibraryPageSnapshot ToPage(ListLibraryFilesReply reply)
         => new(
             reply.Status,

@@ -371,6 +371,23 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>One file that was deleted from a message: ids and its size, never its name.</summary>
+    public static string FileDeleted(Guid objectId, Guid messageId, Guid roomId, long sizeBytes)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("objectId", objectId);
+            w.WriteString("messageId", messageId);
+            w.WriteString("roomId", roomId);
+            w.WriteNumber("sizeBytes", sizeBytes);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>The hour's limit of files was reached.</summary>
     public static string FileLimitReached(int limit)
     {

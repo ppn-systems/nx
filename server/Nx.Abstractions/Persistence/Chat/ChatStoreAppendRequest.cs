@@ -50,6 +50,12 @@ public sealed record ChatStoreAppendRequest
     /// <summary>Optional committed S3 attachment object identifier.</summary>
     public StorageObjectId? AttachmentObjectId { get; init; }
 
+    /// <summary>
+    /// The object a forward was asked for, when <see cref="AttachmentObjectId"/> is its copy: the append is refused when that
+    /// one is no longer committed either.
+    /// </summary>
+    public StorageObjectId? ForwardedObjectId { get; init; }
+
     /// <summary>Attachment original file name.</summary>
     public string AttachmentFileName { get; init; } = string.Empty;
 

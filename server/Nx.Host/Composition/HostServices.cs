@@ -26,6 +26,9 @@ internal sealed record HostServices
     /// <summary>Gets the file library.</summary>
     public IFileLibraryService? FileLibrary { get; init; }
 
+    /// <summary>Deletion of files of chat messages.</summary>
+    public IFileDeletionService? FileDeletion { get; init; }
+
     /// <summary>Gets the omnichannel service.</summary>
     public IOmnichannelService? Omnichannel { get; init; }
 

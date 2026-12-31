@@ -96,6 +96,7 @@ public static class AuditText
         AuditAction.RoomDeleted,
         AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
         AuditAction.FileFiguresViewed,
+        AuditAction.FileDeleted,
         AuditAction.DealStagesChanged,
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
@@ -150,7 +151,7 @@ public static class AuditText
         AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
         AuditAction.FriendInviteAccepted, AuditAction.FriendInviteDeclined, AuditAction.FriendInviteDismissed,
         AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
-        AuditAction.FileFiguresViewed,
+        AuditAction.FileFiguresViewed, AuditAction.FileDeleted,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -164,7 +165,7 @@ public static class AuditText
     public static string? UnnamedSentenceKey(AuditAction action)
         => action is (>= AuditAction.OrganizationUnitCreated and <= AuditAction.OrganizationUnitMembersChanged)
             or (>= AuditAction.TagCreated and <= AuditAction.QuickReplyDeleted)
-            or (>= AuditAction.FileLinksGiven and <= AuditAction.FileDownloaded)
+            or (>= AuditAction.FileLinksGiven and <= AuditAction.FileDeleted)
             ? $"Audit_SentenceUnnamed_{(byte)action}"
             : null;
 
