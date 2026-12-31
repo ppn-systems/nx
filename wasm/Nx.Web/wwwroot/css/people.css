@@ -85,3 +85,73 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
 .file-preview img { display: block; max-width: 100%; margin: 0 auto; }
 .file-preview img:not([src]) { display: none; }
 .file-preview.is-large img { width: 250%; max-width: none; }
+
+/* The circle of a person, and over its initials the picture they set of themselves. */
+.portrait {
+    position: relative;
+}
+
+.portrait--lg {
+    width: 48px;
+    height: 48px;
+}
+
+.portrait > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.portrait > canvas[hidden] {
+    display: none;
+}
+
+.page-header__who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.portrait-head {
+    display: contents;
+}
+
+.portrait + .task-row__text {
+    flex: 1 1 0;
+}
+
+#pa-matches li .portrait {
+    margin-inline-end: var(--space-2);
+    vertical-align: middle;
+}
+
+table.grid td.cell-portrait {
+    width: 1%;
+    padding-right: 0;
+}
+
+/* Rows are cards here: the circle stands left of the name, and clear of the box that selects the row. */
+@media (max-width: 899.98px) {
+    table.grid td.cell-portrait {
+        float: left;
+        width: auto;
+        margin-right: var(--space-3);
+    }
+
+    table.grid td.cell-portrait ~ td.cell-name {
+        display: flex;
+        align-items: center;
+        min-height: 32px;
+    }
+
+    table.grid tr:has(> td.cell-select input:enabled) > td.cell-portrait {
+        margin-left: 32px;
+    }
+
+    table.grid tr:has(> td.cell-select input:enabled) > td.cell-portrait ~ td.cell-name {
+        padding-left: 0;
+    }
+}

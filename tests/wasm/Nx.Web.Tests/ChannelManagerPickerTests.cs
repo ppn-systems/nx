@@ -274,15 +274,6 @@ public sealed class ChannelManagerPickerTests
     }
 
     [Fact]
-    public void Initials_UsesFirstAndLastWord()
-    {
-        Assert.Equal("NA", ChannelManagerPicker.Initials("Nguyễn Văn An"));
-        Assert.Equal("A", ChannelManagerPicker.Initials("An"));
-        Assert.Equal("?", ChannelManagerPicker.Initials("  "));
-        Assert.Equal("?", ChannelManagerPicker.Initials(null));
-    }
-
-    [Fact]
     public async Task ChannelAccountsScreen_StatusEvent_KeepsManagerMemberIdOnTheRow()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);

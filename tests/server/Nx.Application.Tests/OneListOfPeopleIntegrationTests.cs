@@ -271,6 +271,51 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Pictures_GoWithTheirAccounts_WithinOneOrganization_ThroughTheRuntimeRole()
+    {
+        Organization a = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        Organization b = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        Guid pictured = await this.MemberAsync(a, "Bình", "binh@example.test").ConfigureAwait(true);
+        Guid locked = await this.MemberAsync(a, "Khoá", "khoa@example.test", MemberStatus.Disabled).ConfigureAwait(true);
+        Guid without = await this.MemberAsync(a, "Dung", "dung@example.test").ConfigureAwait(true);
+        Guid erased = await this.MemberAsync(a, "Đã Xoá", "xoa@example.test").ConfigureAwait(true);
+        Guid foreign = await this.MemberAsync(b, "Lạ", "la@example.test").ConfigureAwait(true);
+        Guid record = await this.RecordAsync(a, "Bình Hồ Sơ", pictured).ConfigureAwait(true);
+        Guid alone = await this.RecordAsync(a, "Không Đăng Nhập").ConfigureAwait(true);
+        Guid keptRecord = await this.RecordAsync(a, "Giữ Lại", erased).ConfigureAwait(true);
+        Dictionary<Guid, Guid> pictures = new()
+        {
+            [pictured] = Guid.CreateVersion7(),
+            [locked] = Guid.CreateVersion7(),
+            [erased] = Guid.CreateVersion7(),
+            [foreign] = Guid.CreateVersion7(),
+        };
+        foreach ((Guid member, Guid picture) in pictures)
+        {
+            await this.ExecAsync($"UPDATE member SET avatar_object_id = '{picture}' WHERE id = '{member}'").ConfigureAwait(true);
+        }
+
+        // Erasure empties the picture; marked alone too, so that the read does not depend on that.
+        await this.ExecAsync($"UPDATE member SET erased_at = now() WHERE id = '{erased}'").ConfigureAwait(true);
+
+        MemberPicturesOutcome read = await this.Accounts()
+            .GetMemberPicturesAsync(Caller(a, "member"), [new(pictured), new(locked), new(without), new(erased), new(foreign), MemberId.NewVersion7()])
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, read.Status);
+        Assert.Equal(
+            Sorted([(pictured, pictures[pictured]), (locked, pictures[locked])]),
+            Sorted(read.Pictures.Select(static p => (p.Key.Value, p.Value.Value))));
+
+        PeopleOutcome all = await this.Service().ListPeopleAsync(Caller(a, "owner"), Query()).ConfigureAwait(true);
+        Assert.Equal(pictures[pictured], Assert.Single(all.Rows, r => r.RecordId == record).AccountAvatarObjectId);
+        Assert.Equal(pictures[locked], Assert.Single(all.Rows, r => r.AccountMemberId == locked).AccountAvatarObjectId);
+        Assert.Equal(Guid.Empty, Assert.Single(all.Rows, r => r.AccountMemberId == without).AccountAvatarObjectId);
+        Assert.Equal(Guid.Empty, Assert.Single(all.Rows, r => r.RecordId == alone).AccountAvatarObjectId);
+        Assert.Equal(Guid.Empty, Assert.Single(all.Rows, r => r.RecordId == keptRecord).AccountAvatarObjectId);
+    }
+
+    [Fact]
     public async Task SignInChoices_FollowThePortalsRulesAtTheirLimits()
     {
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);

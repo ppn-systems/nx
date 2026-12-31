@@ -119,7 +119,7 @@ public sealed class StorageService : IStorageService
         }
 
         // The closed list of links, before every other check of the purpose: no way to files of chats or customers.
-        if (!IsLinkPurpose(command.Purpose))
+        if (!IsUploadLinkPurpose(command.Purpose))
         {
             return new RequestObjectUploadLinkOutcome { Status = OpStatus.Invalid };
         }
@@ -127,7 +127,11 @@ public sealed class StorageService : IStorageService
         return await this.IssueUploadLinkAsync(context, command, ct).ConfigureAwait(false);
     }
 
-    private static bool IsLinkPurpose(StorageObjectPurpose purpose) => purpose == StorageObjectPurpose.OrganizationLogo;
+    private static bool IsUploadLinkPurpose(StorageObjectPurpose purpose) => purpose == StorageObjectPurpose.OrganizationLogo;
+
+    // The pictures members set of themselves are loaded and never uploaded by this way.
+    private static bool IsDownloadLinkPurpose(StorageObjectPurpose purpose)
+        => purpose is StorageObjectPurpose.OrganizationLogo or StorageObjectPurpose.UserAvatar;
 
     /// <summary>
     /// The checks of an upload, then the link and only then the pending row, so that a link that cannot be had leaves
@@ -440,7 +444,7 @@ public sealed class StorageService : IStorageService
             return new RequestObjectDownloadLinkOutcome { Status = status };
         }
 
-        if (!IsLinkPurpose(record.Purpose))
+        if (!IsDownloadLinkPurpose(record.Purpose))
         {
             return new RequestObjectDownloadLinkOutcome { Status = OpStatus.Invalid };
         }

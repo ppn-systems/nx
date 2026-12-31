@@ -123,6 +123,49 @@ public sealed class PostgresMemberDirectory : IMemberDirectoryReader
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<MemberId, StorageObjectId>> GetMemberPicturesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        if (memberIds.Count == 0)
+        {
+            return new Dictionary<MemberId, StorageObjectId>();
+        }
+
+        Guid[] ids = new Guid[memberIds.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = memberIds[i].Value;
+        }
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.GetMemberPictures);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.Add(new NpgsqlParameter
+            {
+                Value = ids,
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+            });
+
+            Dictionary<MemberId, StorageObjectId> pictures = new(ids.Length);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    pictures[new MemberId(reader.GetGuid(0))] = new StorageObjectId(reader.GetGuid(1));
+                }
+            }
+
+            return pictures;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
         OrganizationId organizationId,
         string text,

@@ -699,6 +699,9 @@ public sealed class SessionResumeCharacterizationTests
                 : inner.GetMemberAsync(organizationId, memberId, ct);
         }
 
+        public Task<IReadOnlyDictionary<MemberId, StorageObjectId>> GetMemberPicturesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+            => inner.GetMemberPicturesAsync(organizationId, memberIds, ct);
+
         public Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
         {
             log.Add(nameof(this.GetMemberStatusesAsync));
