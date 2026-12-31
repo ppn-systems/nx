@@ -6,26 +6,26 @@
     <Border Background="{DynamicResource Nx.SidebarBg}"
             Padding="10,6">
         <StackPanel Spacing="2">
-            <Button Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
+            <Button Classes="detail-row"
+                    Command="{Binding Room.DetailsDrawer.OpenBoardCommand}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
-                    Padding="8,7"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding L.SectionReminderBoardLabel}" Foreground="{DynamicResource Nx.TextPrimary}" />
                 </StackPanel>
             </Button>
-            <Button Command="{Binding Room.DetailsDrawer.OpenMutualGroupsCommand}"
+            <Button Classes="detail-row"
+                    Command="{Binding Room.DetailsDrawer.OpenMutualGroupsCommand}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
-                    Padding="8,7"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Text="{Binding Room.ActiveRoomMutualGroupsCountText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding Room.ActiveRoomMutualGroupsCountText}" Foreground="{DynamicResource Nx.TextPrimary}" />
                 </StackPanel>
             </Button>
         </StackPanel>

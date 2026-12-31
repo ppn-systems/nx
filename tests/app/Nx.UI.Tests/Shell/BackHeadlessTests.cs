@@ -492,7 +492,17 @@ public sealed class BackHeadlessTests
             RowPointer.OverEveryRow(scene.Window, scene.View);
             MessageActionsBar actions = scene.View.GetVisualDescendants().OfType<MessageActionsBar>()
                 .First(bar => bar.IsEffectivelyVisible || bar.GetVisualParent() is not null);
+            // A phone has the sheet in place of a menu beside the bubble.
             Assert.True(actions.ShowBubbleMenu(actions, byFinger: true));
+            scene.Pump();
+            Assert.True(scene.Vm.MessageTimeline.ActionSheet.IsOpen);
+            Assert.True(scene.Back());
+            scene.Pump();
+            Assert.False(scene.Vm.MessageTimeline.ActionSheet.IsOpen);
+            Assert.True(scene.Vm.Navigation.IsMobileConversationOpen);
+
+            Button more = actions.GetVisualDescendants().OfType<Button>().First(b => b.Name == "MoreButton");
+            more.Flyout!.ShowAt(scene.View);
             scene.Pump();
             _ = Assert.Single(scene.Popups());
 

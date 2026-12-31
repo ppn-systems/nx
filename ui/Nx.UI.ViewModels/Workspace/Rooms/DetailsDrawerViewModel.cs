@@ -111,11 +111,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         DetailsSubPane.PhotosVideos or DetailsSubPane.Files or DetailsSubPane.Links => _loc.DetailsMediaStorageHeaderTitle,
         DetailsSubPane.MutualGroups => _loc.DetailsMutualGroupsHeaderTitle,
         DetailsSubPane.SearchInChat => _loc.DetailsSearchChatHeaderTitle,
-        DetailsSubPane.Overview or _ => _isCompactLayout()
-            ? _loc.MobileDetailsInfoHeader
-            : (_room.IsOmnichannelRoom
-                ? _loc.OmnichannelCustomerInfoHeaderTitle
-                : (_isDirectRoom() ? _loc.ConversationInfoHeaderTitle : _loc.GroupInfoHeaderTitle)),
+        DetailsSubPane.Overview or _ => _room.IsOmnichannelRoom
+            ? _loc.OmnichannelCustomerInfoHeaderTitle
+            : (_isDirectRoom() ? _loc.ConversationInfoHeaderTitle : _loc.GroupInfoHeaderTitle),
     };
 
     /// <summary>True when the Group member overview card is expanded.</summary>
