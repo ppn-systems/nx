@@ -35,9 +35,9 @@
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1"
+                            <Button Classes="tap" AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1"
                                     Command="{Binding CloseCommand}"
-                                    Width="28"
+                                    Width="28" HorizontalContentAlignment="Center"
                                     Height="28"
                                     Padding="0"
                                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -138,10 +138,10 @@
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <Button AutomationProperties.Name="{Binding L.EditProfileButtonName}" Grid.Column="2"
+                                    <Button Classes="tap" AutomationProperties.Name="{Binding L.EditProfileButtonName}" Grid.Column="2"
                                             Command="{Binding BeginEditCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
-                                            Width="26"
+                                            Width="26" HorizontalContentAlignment="Center"
                                             Height="26"
                                             Padding="0"
                                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -155,7 +155,7 @@
 
                                 <TextBlock Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !IsOwnProfile}">
-                                    <Button Classes="primary" Grid.Column="0"
+                                    <Button Classes="primary tap" Grid.Column="0"
                                             Command="{Binding Actions.SendMessageToMemberCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
@@ -167,7 +167,7 @@
                                                    FontWeight="SemiBold" />
                                     </Button>
 
-                                    <Button Grid.Column="1"
+                                    <Button Classes="tap" Grid.Column="1"
                                             Command="{Binding Actions.SendFriendRequestToMemberCommand}"
                                             IsVisible="{Binding Actions.CanSendFriendRequestToMember}"
                                             Margin="8,0,0,0"
@@ -210,7 +210,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Grid>
-                                <Button Command="{Binding BeginEditCommand}"
+                                <Button Classes="tap" Command="{Binding BeginEditCommand}"
                                         IsVisible="{Binding IsOwnProfile}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
@@ -246,7 +246,7 @@
                                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Card.Email}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Grid>
 
-                                <Button Command="{Binding BeginEditCommand}"
+                                <Button Classes="tap" Command="{Binding BeginEditCommand}"
                                         IsVisible="{Binding IsOwnProfile}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
@@ -272,9 +272,9 @@
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="Auto,8,*,Auto">
-                            <Button AutomationProperties.Name="{Binding L.BackTooltip}" Grid.Column="0"
+                            <Button Classes="tap" AutomationProperties.Name="{Binding L.BackTooltip}" Grid.Column="0"
                                     Command="{Binding CancelEditCommand}"
-                                    Width="28"
+                                    Width="28" HorizontalContentAlignment="Center"
                                     Height="28"
                                     Padding="0"
                                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -290,9 +290,9 @@
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="3"
+                            <Button Classes="tap" AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="3"
                                     Command="{Binding CloseCommand}"
-                                    Width="28"
+                                    Width="28" HorizontalContentAlignment="Center"
                                     Height="28"
                                     Padding="0"
                                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -362,7 +362,7 @@
                                               SelectedItem="{Binding Form.SelectedBirthYear}"
                                               HorizontalAlignment="Stretch" />
                                 </Grid>
-                                <Button x:Name="RemoveBirthdayButton"
+                                <Button Classes="tap" x:Name="RemoveBirthdayButton"
                                         Command="{Binding Form.RemoveBirthdayCommand}"
                                         HorizontalAlignment="Left"
                                         Padding="8,4"
@@ -390,7 +390,7 @@
                         <StackPanel Spacing="8">
                             <TextBlock x:Name="EditNotice" Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                                <Button Command="{Binding CancelEditCommand}"
+                                <Button Classes="tap" Command="{Binding CancelEditCommand}"
                                         Padding="16,8"
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="{DynamicResource Nx.Elevated}">
@@ -398,7 +398,7 @@
                                                FontSize="13"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
                                 </Button>
-                                <Button Classes="primary" Command="{Binding Changes.SaveEditCommand}"
+                                <Button Classes="primary tap" Command="{Binding Changes.SaveEditCommand}"
                                         IsEnabled="{Binding !IsBusy}"
                                         Padding="16,8"
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"

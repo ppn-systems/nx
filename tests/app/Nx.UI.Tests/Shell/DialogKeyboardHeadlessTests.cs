@@ -107,6 +107,7 @@ public sealed class DialogKeyboardHeadlessTests
         Dialog("edit message", (s, v) => s.Vm.MessageTimeline.MessageActions.IsEditOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsEditOpen),
         Dialog("recall", (s, v) => s.Vm.MessageTimeline.MessageActions.IsRecallOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsRecallOpen),
         Dialog("photo viewer", (s, v) => s.Vm.MessageTimeline.PhotoViewer.IsOpen = v, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
+        Dialog("sign out", (s, v) => s.Shell.IsAskingSignOut = v, s => s.Shell.IsAskingSignOut),
         Dialog("receive status", (s, v) => s.Vm.AgentStatus.IsDialogOpen = v, s => s.Vm.AgentStatus.IsDialogOpen),
     ];
 
@@ -316,7 +317,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(26, scrims.Length);
+            Assert.Equal(27, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));

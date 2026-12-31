@@ -6,7 +6,7 @@
              ClipToBounds="False">
     <StackPanel Spacing="16">
         <TextBlock Text="{Binding L.SettingsSyncHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -21,13 +21,13 @@
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0"
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock TextWrapping="Wrap" Grid.Column="0"
                                Text="{Binding LastSyncedText}"
-                               FontSize="12"
+                               Classes="row-hint"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextMuted}" />
-                    <Button Classes="primary" Grid.Column="1"
+                    <Button Classes="primary tap" Grid.Column="1"
                             Command="{Binding SyncNowCommand}"
                             Content="{Binding L.SettingsSyncNowButton}"
                             Padding="14,8"
@@ -47,11 +47,11 @@
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsAutoPreloadMediaLabel}"
-                           FontSize="13.5"
+                           Classes="row-title"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsAutoPreloadMediaLabel}" Grid.Column="1"
+                <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsAutoPreloadMediaLabel}" Grid.Column="1"
                               IsChecked="{Binding AutoPreloadMediaOnSync, Mode=TwoWay}"
                               OnContent=""
                               OffContent="" />
