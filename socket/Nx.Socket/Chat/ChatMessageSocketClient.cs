@@ -60,13 +60,15 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         Guid roomId,
         long upToRoomSeq,
         CancellationToken ct = default)
-        => _channel.SendMutationAsync<MarkRoomRead>(
+        => _channel.RequestPooledAsync<MarkRoomRead, MutationResult, OpStatus>(
             p =>
             {
                 p.RoomId = roomId;
                 p.UpToRoomSeq = upToRoomSeq;
             },
-            ct);
+            static reply => reply.Status,
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Synchronizes state-based timeline deltas (<c>mod_seq &gt; sinceModSeq</c>) for a room.</summary>
     public async Task<SyncRoomOutcome> SyncRoomAsync(

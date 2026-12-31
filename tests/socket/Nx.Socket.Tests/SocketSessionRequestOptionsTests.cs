@@ -54,6 +54,8 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Messages.GetRoomHistoryAsync(id, 10),
             s => s.Rooms.ListPublicChannelsAsync("a", id),
             s => s.Messages.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
+            s => s.Messages.MarkRoomReadAsync(id, 1),
+            s => s.Conversations.MarkConversationReadAsync(id, 1),
         ];
 
         foreach (Func<SocketSession, Task> call in calls)
@@ -74,7 +76,6 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "n"),
             s => s.Rooms.JoinPublicChannelAsync(id),
             s => s.Rooms.LeaveRoomAsync(id),
-            s => s.Messages.MarkRoomReadAsync(id, 1),
             s => s.Labels.UpsertConversationLabelAsync(id, "n", 0, 0),
             s => s.Labels.SetRoomConversationLabelsAsync(id),
             s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),

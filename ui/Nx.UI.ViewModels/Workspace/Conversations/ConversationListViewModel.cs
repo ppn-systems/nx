@@ -31,6 +31,8 @@ namespace Nx.UI.ViewModels.Workspace.Conversations;
 /// </summary>
 public sealed partial class ConversationListViewModel : ObservableObject
 {
+    private const int MarkReadAtOnce = 4;
+
     private readonly IWorkspaceSession _session;
     private readonly RoomStateCache _cache;
     private readonly RoomDraftStore _draftStore;
@@ -198,22 +200,25 @@ public sealed partial class ConversationListViewModel : ObservableObject
             }
         }
 
-        // After one call got no answer the rest run together, so a silent server costs one more time limit, not one per room.
-        List<Task<bool>> together = [];
-        bool silent = false;
+        // After one call got no answer the rest run together, so a silent server costs one more wait, not one per room.
+        List<Task<bool>> running = [];
+        int atOnce = MarkReadAtOnce;
         for (int i = 0; i < unread.Count; i++)
         {
-            if (silent)
+            while (running.Count >= atOnce)
             {
-                together.Add(this.MarkRoomReadAsync(unread[i], ct));
+                Task<bool> done = await Task.WhenAny(running).ConfigureAwait(true);
+                _ = running.Remove(done);
+                if (!await done.ConfigureAwait(true))
+                {
+                    atOnce = int.MaxValue;
+                }
             }
-            else
-            {
-                silent = !await this.MarkRoomReadAsync(unread[i], ct).ConfigureAwait(true);
-            }
+
+            running.Add(this.MarkRoomReadAsync(unread[i], ct));
         }
 
-        _ = await Task.WhenAll(together).ConfigureAwait(true);
+        _ = await Task.WhenAll(running).ConfigureAwait(true);
         this.RefreshConversationList();
     }
 
@@ -235,7 +240,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
         }
 
         _ = _cache.UpdateRoomReadState(room.RoomId, Math.Max(room.LastReadSeq, room.LastSeq), 0);
-        this.RefreshConversationList();
         return true;
     }
 

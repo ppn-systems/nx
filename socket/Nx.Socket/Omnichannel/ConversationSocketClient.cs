@@ -114,13 +114,15 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         Guid conversationId,
         long upToSeq,
         CancellationToken ct = default)
-        => _channel.SendMutationAsync<MarkConversationRead>(
+        => _channel.RequestPooledAsync<MarkConversationRead, MutationResult, OpStatus>(
             req =>
             {
                 req.ConversationId = conversationId;
                 req.UpToSeq = upToSeq;
             },
-            ct);
+            static reply => reply.Status,
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default)
