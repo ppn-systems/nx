@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
@@ -127,6 +128,35 @@ public sealed partial class StaffDetailsPageTests
 
         await page.SetAsync(FoldOf(needs: false)).ConfigureAwait(true);
         Assert.True(await FoldedAsync(page, "part").ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData("personal", "reveal-IdNumber", "staff.papers", "fold-staff-papers")]
+    [InlineData("pay", "reveal-Salary", "staff.pay", "fold-staff-pay")]
+    public async Task ARefusedReveal_OpensItsFoldedPart(string tab, string button, string kind, string heading)
+    {
+        this.Folds.Set(true, kind);
+        DomRenderer page = await this.OpenAsync(
+            [Read, Reveal], tab, arrange: () => _ = this._staff.EnterSalary(this._person, 8_000_000, 20250101)).ConfigureAwait(true);
+        _ = this.Session.StaffRecords.RevealAsync(default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult(new StaffRevealOutcome(OpStatus.Unavailable, string.Empty, [])));
+        Assert.True((await page.ByIdAsync(heading + "-body").ConfigureAwait(true)).Has("hidden"));
+
+        await page.ClickAsync(await page.ByIdAsync(button).ConfigureAwait(true)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+
+        Assert.False((await page.ByIdAsync(heading + "-body").ConfigureAwait(true)).Has("hidden"));
+    }
+
+    [Fact]
+    public async Task SigningOut_EmptiesTheMemoryOfFolds()
+    {
+        await this.SignInAsync([Read], "members").ConfigureAwait(true);
+        this.Folds.Set(true, "staff.personal");
+
+        await this.Admin.SignOutAsync().ConfigureAwait(true);
+
+        Assert.False(this.Folds.IsFolded("staff.personal"));
     }
 
     [Fact]

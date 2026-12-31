@@ -46,7 +46,8 @@
 /* The way back stands on the left edge of the title below it, and is only as wide as its words. */
 .content > .back-link { display: flex; width: fit-content; margin-inline: max(0px, (100% - var(--content-max)) / 2) auto; }
 
-/* One rhythm: --space-4 between blocks that belong together. Where a wrapper has a gap, that gap is the whole space. */
+/* One rhythm: --space-4 between blocks that belong together. A block in a wrapper with a gap adds no margin of its own;
+   the gap of .stack--sm is half a step, so the second of two blocks in it adds the other half. */
 :is(.stack, .person-sections, .record, .fold__body) > :is(.card, .fold, .table-wrap, .notice, .toolbar, .filter-panel, .chips) { margin-block: 0; }
 .stack--sm > :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) + :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) { margin-top: var(--space-2); }
 /* A dialog backdrop is fixed to the viewport: it must not inherit the content column width. */

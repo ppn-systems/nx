@@ -15,6 +15,21 @@ public sealed class PageFolds
 {
     private readonly Dictionary<string, bool> _chosen = new(StringComparer.Ordinal);
 
+    /// <summary>Returns the folds of <paramref name="session"/>.</summary>
+    public static PageFolds For(AdminSession session)
+    {
+        PageFolds folds = new();
+        folds.Watch(session);
+        return folds;
+    }
+
+    /// <summary>Forgets everything from now on whenever <paramref name="session"/> signs out.</summary>
+    public void Watch(AdminSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        session.Changed += () => this.Follow(session.State);
+    }
+
     /// <summary>Raised when a part may look different.</summary>
     public event Action? Changed;
 
