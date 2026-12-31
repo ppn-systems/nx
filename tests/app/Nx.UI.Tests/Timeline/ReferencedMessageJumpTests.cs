@@ -340,6 +340,11 @@ public sealed class ReferencedMessageJumpTests
 
         vm.MessageTimeline.UpdateScrollAtBottom(false);
 
+        // Within one screen of the end there is nothing to lead back from; further away there is.
+        Assert.False(vm.MessageTimeline.ShowsFloatingPill);
+        vm.MessageTimeline.UpdateScrollAtBottom(false, isFar: true);
+        Assert.True(vm.MessageTimeline.ShowsFloatingPill);
+        vm.MessageTimeline.UpdateScrollAtBottom(true);
         Assert.False(vm.MessageTimeline.ShowsFloatingPill);
     }
 
