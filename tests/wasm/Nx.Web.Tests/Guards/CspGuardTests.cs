@@ -1,0 +1,123 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Nx.Web.Tests.Guards;
+
+/// <summary>
+/// Keeps the portal compatible with its strict Content-Security-Policy: same-origin styles only, no inline style,
+/// no inline script, no third-party host.
+/// </summary>
+public sealed partial class CspGuardTests
+{
+    [Fact]
+    public void NoInlineStyleAttribute_InWwwrootOrRazor()
+    {
+        foreach (string file in PortalAssets.RazorFiles().Concat(PortalAssets.WwwrootFiles("*.html")))
+        {
+            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), @"\sstyle\s*=");
+            Assert.True(hit is null, "inline style attribute: " + hit);
+        }
+    }
+
+    [Fact]
+    public void NoInlineStyleOrScriptElement_InIndexHtml()
+    {
+        string html = PortalAssets.ReadWwwroot("index.html");
+
+        Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
+        foreach (Match script in ScriptTag().Matches(html))
+        {
+            Assert.Contains("src=", script.Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void NoInlineEventHandlerAttributes_InIndexHtml()
+    {
+        string html = PortalAssets.ReadWwwroot("index.html");
+
+        Assert.DoesNotMatch(@"\son[a-z]+\s*=", html);
+    }
+
+    [Fact]
+    public void Css_HasNoRemoteImportsOrDataUrls()
+    {
+        foreach (string file in PortalAssets.WwwrootFiles("*.css"))
+        {
+            string css = File.ReadAllText(file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)url\(\s*[""']?(https?:)?//") is null, "remote url() in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)@import\s+(url\()?\s*[""']?(https?:)?//") is null, "remote @import in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)url\(\s*[""']?data:") is null, "data: url in " + file);
+        }
+    }
+
+    // One policy line in the whole file, compared whole: a second, looser one under a path block fails here too.
+    [Fact]
+    public void Headers_CspIsExactlyTheDecidedPolicy()
+    {
+        string line = Assert.Single(
+            PortalAssets.ReadWwwroot("_headers").Split('\n'),
+            static line => line.Contains("Content-Security-Policy", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(
+            "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+            line.Trim());
+    }
+
+    [Fact]
+    public void Headers_HasPermissionsPolicyAndCrossOriginIsolation()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains("Permissions-Policy:", headers, StringComparison.Ordinal);
+        Assert.Contains("Cross-Origin-Opener-Policy: same-origin", headers, StringComparison.Ordinal);
+        Assert.Contains("Cross-Origin-Resource-Policy: same-origin", headers, StringComparison.Ordinal);
+        Assert.Contains("X-Content-Type-Options: nosniff", headers, StringComparison.Ordinal);
+        Assert.Contains("Referrer-Policy: no-referrer", headers, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoThirdPartyHostsInWwwroot()
+    {
+        foreach (string name in new[] { "index.html", "manifest.webmanifest" })
+        {
+            string text = PortalAssets.ReadWwwroot(name);
+            foreach (Match m in HostPattern().Matches(text))
+            {
+                Assert.StartsWith("localhost", m.Groups[1].Value, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [GeneratedRegex(@"<script\b[^>]*>")]
+    private static partial Regex ScriptTag();
+
+    [GeneratedRegex(@"https?://([^/""'\s]+)")]
+    private static partial Regex HostPattern();
+
+    [Fact]
+    public void PortalSources_NeverRenderTextAsMarkup()
+    {
+        string[] files = [.. PortalAssets.WasmSourceFiles()];
+
+        // Positive control: the scan covers both portal projects, and the pattern finds what it forbids.
+        Assert.Contains(files, static f => f.EndsWith(Path.Combine("wasm", "Nx.Web", "App.razor"), StringComparison.Ordinal));
+        Assert.Contains(files, static f => f.Contains(Path.Combine("wasm", "Nx.Web.ViewModels", string.Empty), StringComparison.Ordinal));
+        Assert.NotNull(PortalAssets.FirstMatch(files[0], "@((MarkupString)text)", MarkupPattern));
+        Assert.NotNull(PortalAssets.FirstMatch(files[0], "builder.AddMarkupContent(0, text);", MarkupPattern));
+
+        foreach (string file in files)
+        {
+            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), MarkupPattern);
+            Assert.True(hit is null, hit);
+        }
+    }
+
+    private const string MarkupPattern = @"\bMarkupString\b|\bAddMarkupContent\b";
+}
