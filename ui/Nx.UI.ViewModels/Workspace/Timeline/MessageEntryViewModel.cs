@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -21,6 +22,10 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// </summary>
 public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 {
+    // The cards of pictures whose size was not known when first shown. A card outlives its rows, and a picture that
+    // was let go comes back with a size, so this is remembered beside it.
+    private static readonly ConditionalWeakTable<AttachmentCardViewModel, object> s_unsizedPictures = [];
+
     // What the body tokens of this row were made from.
     internal BodyTokensKey? TokensKey { get; set; }
 
@@ -38,6 +43,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.Attachment = message.Attachment is { } attachment ? MessageAttachmentPart.From(attachment) : null;
         this.Card = this.Attachment is null ? null : card ?? throw new ArgumentNullException(nameof(card));
         this.Card?.RelayTo(this.OnCardChanged);
+        if (this.Attachment is { IsImage: true } picture && (picture.ImageWidth <= 0 || picture.ImageHeight <= 0))
+        {
+            s_unsizedPictures.AddOrUpdate(this.Card!, s_unsizedPictures);
+        }
 
         this.ReplyCommand = new RelayCommand(() => actions.Reply(this));
         this.JumpToQuoteCommand = new RelayCommand(() => actions.JumpToQuote(this));
@@ -540,17 +549,23 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         && (this.AttachmentImageBytes is { Length: > 0 } || this.AttachmentImageWidth > 0);
 
     /// <summary>
-    /// True when the picture is all a narrow layout needs: it is shown, or on its way. A picture whose download failed
-    /// keeps its file card.
+    /// True when the picture stands in a tile of one fixed shape, because its size was not known: the row keeps its
+    /// height while the picture waits, when it arrives and when it fails.
     /// </summary>
-    public bool ShowsPhotoAlone => this.ShowRenderedImagePreview
-        && (this.AttachmentImageBytes is { Length: > 0 } || this.Card is not { IsPictureFailed: true });
+    public bool HasFixedPictureTile => this.Card is { } card && s_unsizedPictures.TryGetValue(card, out _);
+
+    /// <summary>
+    /// True when the picture is all a narrow layout needs: it is shown, or on its way. A picture whose download failed
+    /// keeps its file card, unless it has a fixed tile, which says so itself.
+    /// </summary>
+    public bool ShowsPhotoAlone => this.HasFixedPictureTile || (this.ShowRenderedImagePreview
+        && (this.AttachmentImageBytes is { Length: > 0 } || this.Card is not { IsPictureFailed: true }));
 
     /// <summary>True when the storage state of the file is the ordinary one, which a narrow layout leaves out.</summary>
     public bool IsStorageStateRoutine => this.Card is not { IsStorageStateRoutine: false };
 
     /// <summary>True when the rounded preview area (loaded thumbnail or video card) renders; documents have no preview area.</summary>
-    public bool ShowAttachmentPreviewArea => this.ShowRenderedImagePreview || this.ShowVideoCard;
+    public bool ShowAttachmentPreviewArea => this.HasFixedPictureTile || this.ShowRenderedImagePreview || this.ShowVideoCard;
 
     /// <summary>Local filesystem path when the attachment has been saved to disk.</summary>
     public string? LocalSavedPath => this.Card?.LocalSavedPath;
@@ -570,7 +585,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             return;
         }
 
-        if (this.ShowAttachmentLoadButton && this.IsImageAttachment && !this.IsImageUndecodable)
+        // A tile whose download failed offers to load it again; it has no file card to do that from on a phone.
+        if ((this.ShowAttachmentLoadButton || (this.HasFixedPictureTile && card.IsPictureFailed)) && this.IsImageAttachment && !this.IsImageUndecodable)
         {
             await _loadPreview().ConfigureAwait(true);
             return;
