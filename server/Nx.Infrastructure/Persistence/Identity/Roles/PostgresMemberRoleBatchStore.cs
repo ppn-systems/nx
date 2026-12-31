@@ -9,9 +9,9 @@ using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Roles;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMemberRoleBatchStore"/>: batched, organization-scoped refresh

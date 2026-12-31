@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.DataSubjects;
 
 /// <summary>
 /// One data-subject request row (export or erasure). Holds ids, enums, counters and timestamps only; never a name,

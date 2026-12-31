@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Sessions;
 
 /// <summary>Gives the caller, and nobody else, the server's share of the key of the data on their devices.</summary>
 public interface ILocalDataKeyShareService

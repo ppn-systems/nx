@@ -6,15 +6,18 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Organizations;
 
 /// <summary>
 /// Organization settings administration (chat privacy, name, logo). Every operation first requires an authenticated organization context

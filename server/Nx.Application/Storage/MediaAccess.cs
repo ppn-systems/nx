@@ -10,7 +10,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;

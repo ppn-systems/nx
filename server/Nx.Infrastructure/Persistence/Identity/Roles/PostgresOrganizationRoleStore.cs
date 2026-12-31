@@ -9,9 +9,12 @@ using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Roles;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IOrganizationRoleStore"/> using hand-written AOT-safe Npgsql commands

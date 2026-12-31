@@ -13,7 +13,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbound;

@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Roles;
 
 /// <summary>
 /// Reads the role assignments of several members and the organization's role catalog, as two commands of a batch the

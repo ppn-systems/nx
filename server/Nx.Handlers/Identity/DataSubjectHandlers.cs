@@ -12,7 +12,7 @@ using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.DataSubjects.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 

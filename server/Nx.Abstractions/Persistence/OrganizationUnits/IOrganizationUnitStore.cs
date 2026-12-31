@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 
 namespace Nx.Abstractions.Persistence.OrganizationUnits;
 

@@ -12,9 +12,10 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// Resumable, idempotent erasure of one member's or one customer contact's personal data, or anonymisation of one Zalo group sender. Authored chat messages are anonymised,

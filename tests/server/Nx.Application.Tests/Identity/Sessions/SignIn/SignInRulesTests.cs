@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions.SignIn;

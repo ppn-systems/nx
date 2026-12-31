@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Handlers.Session;
 

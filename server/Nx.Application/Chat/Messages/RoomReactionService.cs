@@ -15,7 +15,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Chat.Messages;
 

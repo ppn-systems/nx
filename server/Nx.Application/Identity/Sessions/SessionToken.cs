@@ -9,7 +9,7 @@ using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>
 /// Mints, derives and hashes (Keccak-256) opaque <c>nxs_</c> device session tokens using Nalix cryptography.

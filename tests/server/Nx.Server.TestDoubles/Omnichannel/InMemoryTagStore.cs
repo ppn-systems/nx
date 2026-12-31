@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles.Omnichannel;

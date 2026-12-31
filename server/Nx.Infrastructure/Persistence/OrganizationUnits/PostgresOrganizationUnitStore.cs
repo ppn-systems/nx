@@ -14,10 +14,11 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.OrganizationUnits;
 

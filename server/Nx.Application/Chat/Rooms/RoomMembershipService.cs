@@ -16,7 +16,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Chat.Rooms;
 

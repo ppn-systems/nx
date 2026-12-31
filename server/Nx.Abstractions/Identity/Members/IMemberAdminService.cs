@@ -7,9 +7,10 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>
 /// Organization administration commands over member accounts: full list, disable/enable, admin edit,

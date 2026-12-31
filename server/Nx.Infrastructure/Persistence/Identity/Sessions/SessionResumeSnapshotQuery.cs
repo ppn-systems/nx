@@ -7,9 +7,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
+using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Roles;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Sessions;
 
 /// <summary>
 /// Reads the whole session-resume snapshot (session, member, organization, role assignments, role catalog)

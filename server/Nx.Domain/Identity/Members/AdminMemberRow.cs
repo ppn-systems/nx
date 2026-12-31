@@ -5,8 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Members;
 
 /// <summary>
 /// Read model of one member as shown in the organization administration list

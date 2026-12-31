@@ -5,7 +5,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using Nalix.Codec.Security.Primitives;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 

@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
@@ -20,10 +20,14 @@ using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Storage;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Members;
 
 /// <summary>
 /// Manages pre-provisioned member creation and self-service password updates inside an organization.

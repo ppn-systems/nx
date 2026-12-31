@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Roles;
 
 /// <summary>
 /// Application service managing organization system/custom RBAC roles, inheritance DAG validation,

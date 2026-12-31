@@ -4,9 +4,9 @@
 using System;
 using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// Mints the opaque token that replaces an erased Zalo group sender's provider id.

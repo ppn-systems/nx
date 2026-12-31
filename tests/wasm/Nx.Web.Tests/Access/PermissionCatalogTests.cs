@@ -8,7 +8,7 @@ using System.Xml.Linq;
 using Nalix.Abstractions.Security;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Web.ViewModels.Screens.Access;
 using Xunit;
 

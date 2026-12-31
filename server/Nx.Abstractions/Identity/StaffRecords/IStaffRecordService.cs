@@ -5,11 +5,12 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.StaffRecords;
 
 /// <summary>Staff records of the caller's organization, open only to whom the owner grants them.</summary>
 public interface IStaffRecordService

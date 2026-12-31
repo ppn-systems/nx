@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Organizations;
 
 /// <summary>
 /// Command for first-run server bootstrap of an organization and its initial owner account.

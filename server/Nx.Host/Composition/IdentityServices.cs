@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.Roles;
+using Nx.Abstractions.Identity.Sessions;
 
 namespace Nx.Host.Composition;
 

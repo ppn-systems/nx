@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Organizations;
 
 /// <summary>
 /// Organization-unit administration (class, campus, team). Every operation requires <c>organization.unit.manage</c>.

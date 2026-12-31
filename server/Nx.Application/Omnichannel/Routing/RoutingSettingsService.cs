@@ -13,7 +13,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Routing;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Routing;
 

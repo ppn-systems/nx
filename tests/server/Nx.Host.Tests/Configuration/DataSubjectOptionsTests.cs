@@ -18,7 +18,7 @@ public sealed class DataSubjectOptionsTests
         Assert.Equal(7, o.ExportTtlDays);
         Assert.Equal(536870912L, o.ExportMaxBytes);
         Assert.Equal(TimeSpan.FromSeconds(10), o.PollInterval);
-        Assert.Equal(new Nx.Domain.Identity.DataSubjectSettings(15, 7, 536870912L), o.ToSettings());
+        Assert.Equal(new Nx.Domain.Identity.DataSubjects.DataSubjectSettings(15, 7, 536870912L), o.ToSettings());
     }
 
     [Fact]

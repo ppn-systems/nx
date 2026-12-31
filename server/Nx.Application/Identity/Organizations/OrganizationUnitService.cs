@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
@@ -17,9 +17,10 @@ using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Organizations;
 
 /// <summary>
 /// Organization-unit administration. Every operation first requires an authenticated organization context and the explicit

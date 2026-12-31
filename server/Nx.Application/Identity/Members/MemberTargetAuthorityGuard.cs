@@ -3,11 +3,12 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Contracts.Common;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Members;
 
 /// <summary>
 /// Shared "caller may act on target member" authority decision: resolves the target's effective permissions once and

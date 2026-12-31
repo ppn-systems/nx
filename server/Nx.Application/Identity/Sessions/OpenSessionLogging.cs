@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>Log definitions of the open-session pass (ids and exception type names only; EventId 3401).</summary>
 internal static class OpenSessionLogging

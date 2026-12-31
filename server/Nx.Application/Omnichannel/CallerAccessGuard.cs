@@ -9,7 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Contracts.Common;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 

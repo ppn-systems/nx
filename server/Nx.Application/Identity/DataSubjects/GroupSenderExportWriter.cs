@@ -10,9 +10,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// Writes <c>group-sender-export-&lt;requestId&gt;.zip</c>: <c>manifest.json</c>, <c>messages-NNNN.json</c> and

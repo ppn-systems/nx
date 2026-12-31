@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Roles;
 
 /// <summary>
 /// Result of upserting an organization RBAC role.

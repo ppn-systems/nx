@@ -8,15 +8,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.StaffRecords;
 
 /// <summary>
 /// Staff records. The permission node alone decides, also for one's own record; deleting a record and changing the retention

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Audit;
 
 /// <summary>An audit entry plus display names resolved at read time (never stored in the log).</summary>
 public sealed record AuditLogListItem

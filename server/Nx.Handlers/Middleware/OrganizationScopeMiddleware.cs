@@ -10,7 +10,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Security;
 using Nalix.Runtime.Extensions;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Sessions.C2S;
@@ -73,7 +73,7 @@ internal sealed class OrganizationScopeMiddleware(
 
         if (_rbacService is not null)
         {
-            Nx.Domain.Identity.EffectivePermissionSet? refreshed = await _rbacService
+            Nx.Domain.Identity.Roles.EffectivePermissionSet? refreshed = await _rbacService
                 .RefreshPermissionsIfExpiredAsync(
                     principal.OrganizationId,
                     principal.MemberId,

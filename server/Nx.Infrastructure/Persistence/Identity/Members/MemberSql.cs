@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Members;
 
 /// <summary>Member accounts: directory reads, credentials, profile and administration.</summary>
 internal static class MemberSql

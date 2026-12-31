@@ -3,8 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>A role a member holds, by slug, with the instant it ends.</summary>
 /// <param name="Slug">Role slug.</param>

@@ -4,7 +4,7 @@
 using System;
 using System.Text;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Members;
 
 /// <summary>
 /// Normalizes email addresses using trim + Unicode NFC + invariant lowercase without provider-specific dot-stripping.

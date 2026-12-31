@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>
 /// Segregated application service managing member provisioning, password self-service, and member profiles.

@@ -5,16 +5,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Organizations;
 
 /// <summary>
 /// Creates an <see cref="OrganizationRecord"/>, seeds its built-in RBAC system roles and creates its first

@@ -5,9 +5,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Roles;
 
 /// <summary>
 /// Segregated application service resolving and refreshing runtime effective RBAC permissions.

@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
 /// <summary>Writes audit log rows inside an already-open <see cref="OrganizationDbSession"/> transaction; shared by every identity store.</summary>
 internal static class AuditLogWriter

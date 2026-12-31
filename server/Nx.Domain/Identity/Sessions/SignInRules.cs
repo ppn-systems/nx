@@ -2,8 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Sessions;
 
 /// <summary>
 /// The sign-in rules an organization sets for itself. They can only be stricter than the built-in values, which are

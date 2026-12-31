@@ -11,9 +11,13 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Sessions;
+using Nx.Infrastructure.Persistence.Identity.Audit;
+using Nx.Infrastructure.Persistence.Identity.Members;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Sessions;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IDeviceSessionStore"/> using hand-written AOT-safe Npgsql commands

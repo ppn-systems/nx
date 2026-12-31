@@ -8,7 +8,7 @@ using System.Collections.Immutable;
 using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Pre-flattened O(1), Native AOT-safe RBAC role evaluator compiled from <see cref="OrganizationRoleDefinition"/>.

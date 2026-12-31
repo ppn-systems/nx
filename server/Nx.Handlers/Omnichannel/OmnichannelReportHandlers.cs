@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Reports;
 using Nx.Contracts.Omnichannel.Reports.C2S;
 using Nx.Contracts.Omnichannel.Reports.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Reports;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;

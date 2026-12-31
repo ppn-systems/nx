@@ -11,7 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;

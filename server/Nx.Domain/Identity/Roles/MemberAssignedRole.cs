@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Hydrated role assignment pairing an <see cref="OrganizationRoleDefinition"/> with its optional expiration timestamp.

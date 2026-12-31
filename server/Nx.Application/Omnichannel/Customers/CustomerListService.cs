@@ -10,7 +10,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Application.Omnichannel.Customers;

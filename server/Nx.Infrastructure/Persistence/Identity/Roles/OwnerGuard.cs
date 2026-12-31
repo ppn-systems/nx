@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Roles;
 
 /// <summary>Serializes last-owner decisions inside an organization transaction.</summary>
 internal static class OwnerGuard

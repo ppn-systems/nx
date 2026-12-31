@@ -7,16 +7,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Roles;
 
 /// <summary>
 /// Manages organization system/custom RBAC roles, inheritance DAG validation, permission-subset

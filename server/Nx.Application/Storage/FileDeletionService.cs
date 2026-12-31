@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
@@ -18,7 +18,9 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Storage;
 

@@ -13,7 +13,7 @@ using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Handlers.Realtime;

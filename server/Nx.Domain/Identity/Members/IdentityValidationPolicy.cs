@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Members;
 
 /// <summary>
 /// Pure domain validation and normalization invariants for organization slugs,

@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Sessions;
 
 /// <summary>
 /// Application service orchestrating standalone password sign-in, device session issuance/rotation,

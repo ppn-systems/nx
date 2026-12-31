@@ -11,9 +11,10 @@ using NpgsqlTypes;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.StaffRecords;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 // Reminders: what is due comes from the dates of the records; only what was hidden is stored.
 public sealed partial class PostgresStaffRecordStore

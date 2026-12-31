@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Organizations;
 
 /// <summary>Domain representation of an organization unit and the managed room that mirrors it.</summary>
 /// <param name="OrganizationId">Owning organization.</param>

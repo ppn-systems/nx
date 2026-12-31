@@ -7,12 +7,12 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Sessions;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions.S2C;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>Reads the caller's local data key share, which is made at the first request.</summary>
 public sealed class LocalDataKeyShareService : ILocalDataKeyShareService

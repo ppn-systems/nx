@@ -5,7 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Organizations;
 
 /// <summary>Rules for the display name of an organization.</summary>
 public static class OrganizationNamePolicy

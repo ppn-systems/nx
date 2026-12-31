@@ -5,8 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Pure domain RBAC anti-escalation, strict-priority authority, and role-assignment policy.

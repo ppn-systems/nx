@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.StaffRecords;
 
 /// <summary>Log definitions of staff records (ids and field numbers only; EventIds 3420–3421).</summary>
 internal static class StaffRecordLogging

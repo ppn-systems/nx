@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Persisted role assignment entry linking a member to an organization role with an optional expiration timestamp.

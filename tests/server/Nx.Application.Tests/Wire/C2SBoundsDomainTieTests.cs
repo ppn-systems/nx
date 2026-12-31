@@ -3,7 +3,7 @@
 
 using System;
 using System.Reflection;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Sessions;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.QuickReplies;
@@ -37,7 +37,11 @@ using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Storage.C2S;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Contacts;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Omnichannel.Messaging;

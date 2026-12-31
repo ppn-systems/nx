@@ -7,7 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.StaffRecords;
 
 namespace Nx.Abstractions.Persistence.Identity;
 

@@ -13,7 +13,8 @@ using Nx.Application.Chat;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel;

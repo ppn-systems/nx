@@ -6,7 +6,7 @@ using System.Text;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Organizations;
 
 /// <summary>Pure rules for organization units and their managed rooms.</summary>
 public static class OrganizationUnitRules

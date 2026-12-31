@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Roles;
 
 /// <summary>
 /// A write that rests on a decision about the role catalog. No lock is held while deciding: the write names the catalog

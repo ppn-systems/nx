@@ -4,8 +4,9 @@
 using System;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Sessions;
 
 /// <summary>
 /// Organization-scoped per-device session with token rotation overlap and retired token reuse tracking.

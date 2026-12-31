@@ -7,7 +7,7 @@ using Nalix.Framework.Injection;
 using Nalix.Hosting;
 using Nalix.Runtime.Middleware.Standard;
 using Nalix.Runtime.Throttling;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Middleware;
 using Nx.Handlers.Session;

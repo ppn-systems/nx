@@ -22,7 +22,8 @@ using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
 using Nx.Server.TestDoubles.Identity;
 
 namespace Nx.Server.TestDoubles.Chat;

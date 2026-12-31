@@ -5,9 +5,9 @@ using System;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Sessions;
 
 /// <summary>
 /// Result of authenticating an existing <c>nxs_</c> device session token.

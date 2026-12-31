@@ -13,9 +13,15 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
+using Nx.Infrastructure.Persistence.Identity.Audit;
+using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Roles;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 /// <summary>
 /// PostgreSQL <see cref="IStaffRecordStore"/> under forced RLS. A write locks the linked member, then the record, decides

@@ -10,7 +10,7 @@ using System.Text.Json;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Storage;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Sessions;
 
 namespace Nx.Application.Identity;
 

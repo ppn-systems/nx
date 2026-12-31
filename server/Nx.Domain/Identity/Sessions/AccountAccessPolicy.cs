@@ -3,8 +3,9 @@
 
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Domain.Identity.Organizations;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Sessions;
 
 /// <summary>
 /// Pure domain policy deciding which organization and member states may authenticate or act as themselves.

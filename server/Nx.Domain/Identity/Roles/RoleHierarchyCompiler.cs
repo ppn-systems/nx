@@ -8,7 +8,7 @@ using System.IO;
 using System.Linq;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Native AOT-safe DAG validator and recursive permission flattener for <see cref="OrganizationRoleDefinition.Inherits"/>.

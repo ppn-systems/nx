@@ -4,6 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Conversations;
@@ -17,7 +18,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Abstractions.Storage;
 using Nx.Application.Omnichannel.Polls;
-using Nx.Abstractions.Identity;
 using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Deals;

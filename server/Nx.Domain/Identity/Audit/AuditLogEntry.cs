@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Audit;
 
 /// <summary>
 /// Append-only organization-scoped audit entry containing identifiers only (no PII or secrets).

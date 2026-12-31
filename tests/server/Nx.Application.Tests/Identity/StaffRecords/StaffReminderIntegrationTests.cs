@@ -12,18 +12,23 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Abstractions.Security;
 using Npgsql;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
-using Nx.Application.Identity;
+using Nx.Abstractions.Identity.StaffRecords;
+using Nx.Application.Identity.Members;
+using Nx.Application.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Roles;
+using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Server.TestDoubles;
 using Xunit;
 using Xunit.Abstractions;
@@ -464,7 +469,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     // The statement with its parameters written in, so that EXPLAIN takes it as sent.
     private static string Sql(string name, Organization organization)
     {
-        Type statements = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecordSql", throwOnError: true)!;
+        Type statements = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecords.StaffRecordSql", throwOnError: true)!;
         string sql = (string)statements
             .GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .GetRawConstantValue()!;

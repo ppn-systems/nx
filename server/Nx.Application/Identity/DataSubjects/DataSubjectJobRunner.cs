@@ -15,10 +15,11 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Storage;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// One worker tick for one organization: expires old exports, claims at most one due request (lease based, so a crashed worker's

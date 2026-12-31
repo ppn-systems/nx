@@ -7,7 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Sessions;
 
 namespace Nx.Abstractions.Persistence.Identity;
 

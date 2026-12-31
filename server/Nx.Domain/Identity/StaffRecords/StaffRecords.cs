@@ -6,8 +6,10 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.StaffRecords;
 
 /// <summary>
 /// A staff record as stored. The protected values are ciphertext; <see langword="null"/> is "not entered". Printing it

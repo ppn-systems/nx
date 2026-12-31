@@ -85,7 +85,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     [Fact]
     public void ClientPermissionNodeAndGreetingBound_MatchTheServer()
     {
-        Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Omnichannel.OmnichannelPermissions.FriendRequestSend);
+        Assert.Equal(Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend, UI.Core.Omnichannel.OmnichannelPermissions.FriendRequestSend);
         Assert.Equal(Domain.Omnichannel.Friends.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
     }
 

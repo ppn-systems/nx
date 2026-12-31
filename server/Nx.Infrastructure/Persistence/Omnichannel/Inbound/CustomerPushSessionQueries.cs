@@ -10,9 +10,9 @@ using Npgsql;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Inbound;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Roles;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 

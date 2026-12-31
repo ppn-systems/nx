@@ -14,7 +14,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
 
 namespace Nx.Handlers.Session;

@@ -12,9 +12,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>Outcome of a successful export build.</summary>
 public readonly record struct DataSubjectExportResult(long MessageCount, long SizeBytes);

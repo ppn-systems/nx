@@ -7,7 +7,8 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
 using Nx.Server.TestDoubles.Identity;
 
 namespace Nx.Application.Tests.Chat;

@@ -10,7 +10,7 @@ using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel.Inbox;

@@ -13,7 +13,7 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;

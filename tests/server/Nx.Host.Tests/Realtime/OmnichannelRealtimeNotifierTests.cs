@@ -15,7 +15,7 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
 using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Handlers.Realtime;

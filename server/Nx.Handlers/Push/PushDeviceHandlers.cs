@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Push.C2S;
 using Nx.Contracts.Identity.Push.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Push;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;

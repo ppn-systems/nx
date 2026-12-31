@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>Result of creating or updating a custom role in the persistence layer.</summary>
 /// <param name="CatalogChanged">The catalog is not the one the change was decided on; nothing was written.</param>

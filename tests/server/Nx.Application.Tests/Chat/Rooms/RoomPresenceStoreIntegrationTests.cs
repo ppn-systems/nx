@@ -9,7 +9,7 @@ using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms;

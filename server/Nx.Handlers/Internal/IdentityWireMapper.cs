@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Members;
@@ -13,7 +13,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Units;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 
 namespace Nx.Handlers.Internal;
 

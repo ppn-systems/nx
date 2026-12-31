@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 /// <summary>
 /// Statements of the files of staff records. <c>$1</c> is the organization. Lock order: member, record, file, object.

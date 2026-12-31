@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Members;
 
 /// <summary>Result of an atomic member administration mutation in the persistence layer.</summary>
 public enum MemberMutationStatus

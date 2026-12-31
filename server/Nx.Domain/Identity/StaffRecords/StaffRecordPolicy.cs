@@ -5,7 +5,7 @@ using System;
 using System.Globalization;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.StaffRecords;
 
 /// <summary>Limits of staff records and the checks of their values.</summary>
 public static class StaffRecordPolicy

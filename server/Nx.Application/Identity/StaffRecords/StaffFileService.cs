@@ -7,16 +7,18 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.StaffRecords;
 
 /// <summary>
 /// The files of staff records. The permission nodes alone decide. No file is taken in unless the operator stated that the

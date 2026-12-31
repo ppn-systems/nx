@@ -8,7 +8,7 @@ using Nalix.Abstractions.Security;
 using NSubstitute;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Session;
 using Nx.Host.Tests.Realtime;
 using Xunit;

@@ -15,7 +15,8 @@ using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Inbox;
 

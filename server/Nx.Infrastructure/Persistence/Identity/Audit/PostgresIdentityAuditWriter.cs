@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
 /// <summary>PostgreSQL <see cref="IIdentityAuditWriter"/>: one tenant-pinned transaction per appended entry.</summary>
 public sealed class PostgresIdentityAuditWriter : IIdentityAuditWriter

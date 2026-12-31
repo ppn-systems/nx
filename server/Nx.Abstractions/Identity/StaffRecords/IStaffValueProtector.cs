@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.StaffRecords;
 
 /// <summary>
 /// Encrypts the protected values of staff records. A value is bound to the organization, the record, the pay row and the

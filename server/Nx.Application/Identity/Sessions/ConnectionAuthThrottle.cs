@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>
 /// Tracks failed authentication attempts per connection key and signals disconnect past <see cref="MaxFailedAttemptsPerConnection"/>.

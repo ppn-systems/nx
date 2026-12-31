@@ -11,8 +11,8 @@ using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Storage;
 

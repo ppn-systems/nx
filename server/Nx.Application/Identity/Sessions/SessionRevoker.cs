@@ -10,9 +10,9 @@ using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>
 /// The one place that ends device sessions: revoke in the store, then invalidate push devices (when a registry is

@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Infrastructure.Migrations;

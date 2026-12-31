@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// The stored inputs needed to compute one member's <see cref="EffectivePermissionSet"/>:

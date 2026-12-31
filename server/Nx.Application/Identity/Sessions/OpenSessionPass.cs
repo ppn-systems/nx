@@ -11,9 +11,10 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>
 /// One pass over the open connections of this host: an open connection counts as use of its session, and the connections of

@@ -8,7 +8,7 @@ using System.Collections.Immutable;
 using Nalix.Abstractions.Security;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Immutable O(1) effective RBAC snapshot compiled from all roles assigned to a member in an organization.

@@ -9,9 +9,9 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Routing;
 

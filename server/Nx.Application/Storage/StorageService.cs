@@ -13,7 +13,8 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
 
 namespace Nx.Application.Storage;

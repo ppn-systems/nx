@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Sessions;
 
 /// <summary>The server's share of the key of the data on a member's devices.</summary>
 internal static class LocalDataKeyShareSql

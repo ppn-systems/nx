@@ -8,19 +8,24 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Storage;
+using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.DataSubjects;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// PDP data-subject requests created by organization administrators: member export and erasure, customer-contact export and erasure.

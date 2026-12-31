@@ -10,9 +10,13 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Audit;
+using Nx.Infrastructure.Persistence.Identity.Roles;
+using Nx.Infrastructure.Persistence.Identity.Sessions;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Members;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMemberAdministrationStore"/> using hand-written AOT-safe Npgsql commands

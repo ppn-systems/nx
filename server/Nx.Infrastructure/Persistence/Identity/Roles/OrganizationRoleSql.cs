@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Roles;
 
 /// <summary>Organization roles, role assignments and the permission epoch they move.</summary>
 internal static class OrganizationRoleSql

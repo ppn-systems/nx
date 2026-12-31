@@ -20,7 +20,7 @@ using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;

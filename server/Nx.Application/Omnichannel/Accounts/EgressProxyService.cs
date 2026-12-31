@@ -11,7 +11,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Proxies;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Application.Omnichannel.Accounts;

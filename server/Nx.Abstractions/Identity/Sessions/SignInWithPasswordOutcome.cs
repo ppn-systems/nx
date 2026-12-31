@@ -6,9 +6,9 @@ using System.Diagnostics.CodeAnalysis;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Sessions;
 
 /// <summary>
 /// Result of signing in with organization slug, email, and password.

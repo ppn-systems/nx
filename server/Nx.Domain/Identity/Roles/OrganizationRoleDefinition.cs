@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Persisted organization-scoped RBAC role definition (built-in system role or organization-admin custom role).

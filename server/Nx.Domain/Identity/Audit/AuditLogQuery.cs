@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Audit;
 
 /// <summary>Filter and keyset cursor for listing the organization audit log (newest first).</summary>
 public sealed record AuditLogQuery

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>The pictures of the members asked about.</summary>
 /// <param name="Status">Outcome.</param>

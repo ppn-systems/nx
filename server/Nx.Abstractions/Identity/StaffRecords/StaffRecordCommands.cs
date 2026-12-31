@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.StaffRecords;
 
 /// <summary>One write of a staff record. Dates are <c>yyyymmdd</c>; printing a command gives its name only.</summary>
 public abstract record StaffWriteCommand

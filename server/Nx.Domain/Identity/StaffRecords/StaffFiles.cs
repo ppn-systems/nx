@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.StaffRecords;
 
 /// <summary>One file of a staff record. The id is the file's own; the object's id stays on the server.</summary>
 public sealed record StaffRecordFile

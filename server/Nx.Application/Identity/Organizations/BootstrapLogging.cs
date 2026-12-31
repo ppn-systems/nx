@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Organizations;
 
 /// <summary>Log definitions of the server bootstrap (variable names only; EventId 3410-3411).</summary>
 public static class BootstrapLogging

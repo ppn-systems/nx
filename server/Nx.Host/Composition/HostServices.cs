@@ -2,6 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.Organizations;
+using Nx.Abstractions.Identity.Sessions;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Friends;

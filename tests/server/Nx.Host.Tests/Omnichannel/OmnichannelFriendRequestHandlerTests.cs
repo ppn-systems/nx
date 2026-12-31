@@ -24,7 +24,8 @@ using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Handlers.Omnichannel;
@@ -134,8 +135,8 @@ public sealed class OmnichannelFriendRequestHandlerTests
     {
         OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
         TestConnection asking = this.Agent();
-        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
-        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
+        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
 
         _ = await this.FindAsync(handlers, asking, s_zalo, "+84 912 345 678").ConfigureAwait(true);
 
@@ -149,7 +150,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
         ChannelFriendRequestStartedReply started = await this.FindAsync(handlers, this.Agent(), s_zalo, "+84 912 345 678").ConfigureAwait(true);
 
-        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
         GetChannelFriendRequestReply reply = await this.GetAsync(handlers, colleague, started.RequestId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, reply.Status);
@@ -175,7 +176,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
         ChannelFriendRequestStartedReply started = await this.FindAsync(handlers, this.Agent(), s_zalo, "+84 912 345 678").ConfigureAwait(true);
 
-        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
         GetChannelFriendRequestReply reply = await this.GetAsync(handlers, foreign, started.RequestId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, reply.Status);
@@ -321,8 +322,8 @@ public sealed class OmnichannelFriendRequestHandlerTests
         OmnichannelFriendRequestHandlers handlers = await this.CreateAsync(true).ConfigureAwait(true);
         Guid sent = this.SeedSent("uid-1");
         TestConnection asking = this.Agent();
-        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
-        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
+        TestConnection foreign = _kit.Connect(s_organizationB, s_outsider, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
 
         _ = await this.UndoAsync(handlers, asking, s_zalo, sent).ConfigureAwait(true);
 
@@ -337,7 +338,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         Guid sent = this.SeedSent("uid-1");
         ChannelFriendRequestStartedReply started = await this.UndoAsync(handlers, this.Agent(), s_zalo, sent).ConfigureAwait(true);
 
-        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+        TestConnection colleague = _kit.Connect(s_organizationA, s_otherAgent, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
         GetChannelFriendRequestReply reply = await this.GetAsync(handlers, colleague, started.RequestId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, reply.Status);
@@ -393,7 +394,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         return Assert.IsType<TReply>(reply());
     }
 
-    private TestConnection Agent() => _kit.Connect(s_organizationA, s_agent, Nx.Domain.Identity.Permissions.OmnichannelFriendRequestSend);
+    private TestConnection Agent() => _kit.Connect(s_organizationA, s_agent, Nx.Domain.Identity.Roles.Permissions.OmnichannelFriendRequestSend);
 
     private async Task<ChannelFriendRequestStartedReply> FindAsync(OmnichannelFriendRequestHandlers handlers, TestConnection connection, Guid account, string phone)
     {

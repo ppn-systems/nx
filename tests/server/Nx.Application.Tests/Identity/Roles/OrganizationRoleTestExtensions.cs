@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Roles;
 using Nx.Contracts.Common;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Tests.Identity.Roles;
 

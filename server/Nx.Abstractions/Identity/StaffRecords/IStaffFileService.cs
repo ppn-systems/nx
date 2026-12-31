@@ -9,9 +9,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.StaffRecords;
 
 /// <summary>The files of a record as one caller may see them. <c>StoreEncrypts</c> says whether uploads are taken.</summary>
 public sealed record StaffFileListOutcome(OpStatus Status, bool StoreEncrypts, IReadOnlyList<StaffFileRow> Files)

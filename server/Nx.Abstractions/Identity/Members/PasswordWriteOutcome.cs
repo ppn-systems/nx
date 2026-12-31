@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>Result of setting a password.</summary>
 /// <param name="Status">Outcome.</param>

@@ -14,7 +14,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
 
 namespace Nx.Application.Chat;
 

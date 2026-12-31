@@ -4,8 +4,9 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Organizations;
 
 /// <summary>
 /// Organization tenant record.

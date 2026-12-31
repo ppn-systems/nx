@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Roles;
 
 /// <summary>
 /// Command to create or update an organization RBAC role inside an organization.

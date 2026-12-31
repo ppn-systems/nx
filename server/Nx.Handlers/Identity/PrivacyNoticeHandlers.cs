@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Privacy.C2S;
 using Nx.Contracts.Identity.Privacy.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 

@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Organizations;
 
 /// <summary>What every member of an organization sees about it.</summary>
 /// <param name="Name">Display name.</param>

@@ -6,11 +6,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
-using Nx.Application.Identity;
+using Nx.Application.Identity.DataSubjects;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
+using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
 

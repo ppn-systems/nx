@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.DataSubjects;
 
 /// <summary>A member's recorded acknowledgement of one privacy-notice version.</summary>
 /// <param name="Version">Acknowledged notice version.</param>

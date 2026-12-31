@@ -7,15 +7,19 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Sessions;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Internal;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.Sessions;
 
 /// <summary>Session-token resume: overlap acceptance, rotation, and retired token-reuse theft revocation.</summary>
 internal sealed class SessionResumeFlow

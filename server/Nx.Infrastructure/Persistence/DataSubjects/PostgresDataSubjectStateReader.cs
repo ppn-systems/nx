@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Domain.Identity.DataSubjects;
+using Nx.Infrastructure.Persistence.Identity.Roles;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
 

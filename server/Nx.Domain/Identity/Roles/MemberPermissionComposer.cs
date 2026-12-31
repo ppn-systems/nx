@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>The one rule for what a member may do, for every part of the server that has to judge it.</summary>
 public static class MemberPermissionComposer

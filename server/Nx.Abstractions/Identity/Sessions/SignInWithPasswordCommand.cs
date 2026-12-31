@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Sessions;
 
 /// <summary>
 /// Command to sign in using a pre-provisioned organization slug, email, and password.

@@ -3,8 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Application.Identity;
-using Nx.Domain.Identity;
+using Nx.Application.Identity.DataSubjects;
+using Nx.Domain.Identity.DataSubjects;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.DataSubjects;

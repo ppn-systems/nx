@@ -14,7 +14,7 @@ using Nx.Contracts.Omnichannel.Deals.S2C;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Routing;

@@ -8,9 +8,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>Reads and records the caller's own privacy-notice acknowledgement.</summary>
 public sealed class PrivacyNoticeService : IPrivacyNoticeService

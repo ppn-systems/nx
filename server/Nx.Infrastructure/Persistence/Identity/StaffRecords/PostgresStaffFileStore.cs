@@ -11,10 +11,12 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.StaffRecords;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Storage;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 /// <summary>
 /// PostgreSQL <see cref="IStaffFileStore"/> under forced RLS. A <see cref="PostgresException"/> quotes row values, a file

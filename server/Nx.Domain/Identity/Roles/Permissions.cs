@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Frozen;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Canonical hierarchical RBAC permission nodes evaluated in O(1) by <see cref="CompiledRole"/> and <see cref="EffectivePermissionSet"/>.

@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>
 /// Result of pre-provisioning a member inside an organization.

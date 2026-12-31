@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>One member whose stored role summary was computed and written together with a <c>permission_epoch</c> bump.</summary>
 /// <param name="MemberId">The member.</param>

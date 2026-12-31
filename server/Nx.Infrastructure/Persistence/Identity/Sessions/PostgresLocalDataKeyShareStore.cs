@@ -9,7 +9,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Sessions;
 
 /// <summary>PostgreSQL <see cref="ILocalDataKeyShareStore"/> over the force-RLS <c>local_data_key_share</c> table.</summary>
 public sealed class PostgresLocalDataKeyShareStore : ILocalDataKeyShareStore

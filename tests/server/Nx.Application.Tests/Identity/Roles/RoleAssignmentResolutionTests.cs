@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -203,7 +203,7 @@ public sealed class RoleAssignmentResolutionTests
     public async Task EnsureSystemRolesSeeded_RejectsBadNodeBeforeOpeningSession(string node)
     {
         await using Npgsql.NpgsqlDataSource dataSource = Npgsql.NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Timeout=1");
-        Nx.Infrastructure.Persistence.Identity.PostgresOrganizationRoleStore store = new(dataSource);
+        Nx.Infrastructure.Persistence.Identity.Roles.PostgresOrganizationRoleStore store = new(dataSource);
         List<OrganizationRoleDefinition> roles = Catalog();
         roles[0] = roles[0] with { Permissions = [node] };
 
@@ -214,7 +214,7 @@ public sealed class RoleAssignmentResolutionTests
     [Fact]
     public void JoinNewlineDelimited_NormalNodes_AreJoinedAndEmptyListIsEmptyString()
     {
-        Assert.Equal("a.b\nc.*", Nx.Infrastructure.Persistence.Identity.PostgresOrganizationRoleStore.JoinNewlineDelimited(["a.b", "c.*"]));
-        Assert.Equal(string.Empty, Nx.Infrastructure.Persistence.Identity.PostgresOrganizationRoleStore.JoinNewlineDelimited([]));
+        Assert.Equal("a.b\nc.*", Nx.Infrastructure.Persistence.Identity.Roles.PostgresOrganizationRoleStore.JoinNewlineDelimited(["a.b", "c.*"]));
+        Assert.Equal(string.Empty, Nx.Infrastructure.Persistence.Identity.Roles.PostgresOrganizationRoleStore.JoinNewlineDelimited([]));
     }
 }

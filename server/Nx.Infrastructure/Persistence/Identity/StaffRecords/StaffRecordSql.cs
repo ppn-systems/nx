@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
 /// <summary>Statements of staff records. <c>$1</c> is the organization and, where a record is named, <c>$2</c> it.</summary>
 internal static class StaffRecordSql

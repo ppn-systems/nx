@@ -10,9 +10,9 @@ using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IIdentityAuditReader"/> using hand-written AOT-safe Npgsql commands

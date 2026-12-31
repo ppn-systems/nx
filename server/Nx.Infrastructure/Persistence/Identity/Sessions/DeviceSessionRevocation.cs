@@ -9,7 +9,7 @@ using Npgsql;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Sessions;
 
 /// <summary>Revokes all active device sessions of a member inside an already-open <see cref="OrganizationDbSession"/> transaction; shared by session and administration stores.</summary>
 internal static class DeviceSessionRevocation

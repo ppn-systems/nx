@@ -9,7 +9,7 @@ using Nalix.Abstractions.Networking;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;

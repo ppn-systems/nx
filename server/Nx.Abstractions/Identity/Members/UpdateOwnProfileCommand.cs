@@ -4,7 +4,7 @@
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Identity.Members;
 
 /// <summary>
 /// Command updating the authenticated member's own profile details.

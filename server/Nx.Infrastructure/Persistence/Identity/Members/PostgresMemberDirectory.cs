@@ -10,9 +10,9 @@ using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Members;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Members;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMemberDirectoryReader"/> using hand-written AOT-safe Npgsql commands

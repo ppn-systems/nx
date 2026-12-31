@@ -9,7 +9,7 @@ using Nalix.Abstractions.Security;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Identity;
+namespace Nx.Domain.Identity.Roles;
 
 /// <summary>
 /// Built-in Rocket.Chat-inspired organization system roles seeded per organization.

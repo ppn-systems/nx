@@ -6,13 +6,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.StaffRecords;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.StaffRecords;
 
 // What is due: computed on read, by the server's date. Nothing is sent and nothing runs by itself.
 public sealed partial class StaffRecordService

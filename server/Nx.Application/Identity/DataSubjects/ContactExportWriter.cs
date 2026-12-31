@@ -17,9 +17,9 @@ using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// Writes <c>customer-export-&lt;requestId&gt;.zip</c> for one customer contact and those merged into it: <c>contacts.json</c>,
