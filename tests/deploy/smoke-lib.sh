@@ -40,7 +40,8 @@ compose() {
     ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
     ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} \
     docker compose -p "$project" --env-file "$work/env" \
-    -f "$smoke_root/deploy/docker-compose.yml" -f "$work/override.yml" "$@"
+    -f "$smoke_root/deploy/docker-compose.yml" -f "$work/override.yml" \
+    ${smoke_postgres17:+-f "$smoke_root/deploy/docker-compose.postgres17.yml"} "$@"
 }
 
 smoke_cleanup() {
