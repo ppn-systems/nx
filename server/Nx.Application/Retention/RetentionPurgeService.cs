@@ -68,7 +68,6 @@ public sealed class RetentionPurgeService
     /// </summary>
     public const int ObjectsPerBatch = 20;
 
-
     /// <summary>Deletions of stored objects that run side by side.</summary>
     public const int ObjectsSideBySide = 4;
 
