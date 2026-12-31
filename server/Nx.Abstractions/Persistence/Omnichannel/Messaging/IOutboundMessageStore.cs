@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Messaging;
 
 /// <summary>
 /// Persistence port for appending agent-authored outbound messages and internal notes.

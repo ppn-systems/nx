@@ -81,7 +81,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     public void ClientPermissionNodeAndGreetingBound_MatchTheServer()
     {
         Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Models.OmnichannelPermissions.FriendRequestSend);
-        Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
+        Assert.Equal(Domain.Omnichannel.Friends.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
     }
 
     [GeneratedRegex(@"\b(FindByPhoneAsync|FindChannelFriendByPhoneAsync)\b")]

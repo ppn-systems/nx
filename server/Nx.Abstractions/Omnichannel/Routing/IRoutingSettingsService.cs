@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>Routing settings administration: reads and replaces the per-account routing settings and pool, and restarts the weighted cycle.</summary>
 public interface IRoutingSettingsService

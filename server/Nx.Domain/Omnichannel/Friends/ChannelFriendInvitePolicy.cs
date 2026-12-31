@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>Pure rules of received friend requests and of the answers to them.</summary>
 public static class ChannelFriendInvitePolicy

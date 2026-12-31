@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Polls;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbound;
 
 /// <summary>Normalized inbound (or self-sent) provider message applied to a conversation.</summary>
 public sealed record InboundMessageInput

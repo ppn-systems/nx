@@ -7,13 +7,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;
 

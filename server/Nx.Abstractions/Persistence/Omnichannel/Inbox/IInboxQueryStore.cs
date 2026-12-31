@@ -7,12 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Inbox;
 
 /// <summary>Result of folding contacts into a survivor.</summary>
 /// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Invalid"/> (nothing to merge, or a contact with a group conversation).</param>

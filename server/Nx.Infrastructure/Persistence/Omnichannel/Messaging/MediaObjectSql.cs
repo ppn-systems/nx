@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for the stored objects behind message media.</summary>
 internal static class MediaObjectSql

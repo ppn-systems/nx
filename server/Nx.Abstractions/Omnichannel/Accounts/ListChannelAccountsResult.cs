@@ -4,9 +4,9 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Result of listing channel accounts.</summary>
 /// <param name="Status">Operation status.</param>

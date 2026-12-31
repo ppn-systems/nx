@@ -8,9 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Xunit;
 using Zalo.Net.Contracts;
 

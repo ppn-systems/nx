@@ -6,11 +6,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IGroupParticipantStore"/>, deriving participants from inbound group messages

@@ -17,7 +17,7 @@ using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Customers;
 
 /// <summary>PostgreSQL implementation of <see cref="ICustomerBookStore"/>, under forced row-level security.</summary>
 public sealed class PostgresCustomerBookStore : ICustomerBookStore

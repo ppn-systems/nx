@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Friends;
 
 /// <summary>Result of starting a friend lookup or friend request.</summary>
 /// <param name="Status">Operation status.</param>

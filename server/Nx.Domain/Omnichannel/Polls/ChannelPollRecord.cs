@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>
 /// The stored mirror of a provider poll, beside its message. It holds no voter and no creator of the provider; the two members it names are members of Nx who acted. The four option lists have the same

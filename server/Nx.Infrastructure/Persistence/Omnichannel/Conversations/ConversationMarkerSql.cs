@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 
 /// <summary>Hand-written SQL of the conversation marker stores; every statement filters or inserts <c>organization_id</c> as <c>$1</c>.</summary>
 internal static class ConversationMarkerSql

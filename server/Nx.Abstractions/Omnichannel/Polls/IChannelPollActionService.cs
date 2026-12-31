@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Polls;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Polls;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Polls;
 
 /// <summary>Result of asking for a vote.</summary>
 /// <param name="Status">Operation status.</param>

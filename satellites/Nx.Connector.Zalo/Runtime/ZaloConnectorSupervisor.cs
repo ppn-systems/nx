@@ -8,14 +8,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Hosting;
 

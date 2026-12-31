@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;

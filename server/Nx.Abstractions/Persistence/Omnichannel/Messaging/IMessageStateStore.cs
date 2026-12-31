@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Messaging;
 
 /// <summary>What a recall by provider id found.</summary>
 public enum RecallByProviderIdResult

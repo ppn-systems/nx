@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>Server switch of answering received friend requests. Showing them has no switch.</summary>
 /// <param name="Enabled">Whether an agent may accept and decline (default on).</param>

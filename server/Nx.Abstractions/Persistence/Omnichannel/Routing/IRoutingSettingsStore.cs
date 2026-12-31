@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Routing;
 
 /// <summary>
 /// Persistence port for the routing settings concern: per-account settings, the agent pool and the persisted weighted cycle.

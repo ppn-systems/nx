@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Customers;

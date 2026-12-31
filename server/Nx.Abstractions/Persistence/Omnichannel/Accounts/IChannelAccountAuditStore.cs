@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// Persistence port for channel account lifecycle audit rows written outside <c>Nx.Host</c> (for example by the isolated Zalo connector).

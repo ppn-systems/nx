@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 
 /// <summary>The columns of a follow-up, in the order <c>FollowUpSessionQueries.ReadAsync</c> reads them.</summary>
 internal static class FollowUpSqlColumns

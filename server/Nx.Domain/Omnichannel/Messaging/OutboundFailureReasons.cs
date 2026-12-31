@@ -6,7 +6,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Messages;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>The one table that turns a stored reason code into what the agent can do about it.</summary>
 public static class OutboundFailureReasons

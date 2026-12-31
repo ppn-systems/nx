@@ -5,7 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Runtime;

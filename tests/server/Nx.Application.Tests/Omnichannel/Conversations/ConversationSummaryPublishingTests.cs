@@ -8,11 +8,11 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 

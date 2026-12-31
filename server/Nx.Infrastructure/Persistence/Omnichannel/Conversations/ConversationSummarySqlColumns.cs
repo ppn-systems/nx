@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 
 /// <summary>
 /// The projection of a conversation summary that the conversation and inbox statements select, in the column order of

@@ -10,11 +10,12 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Server.TestDoubles;
 using Xunit;
 

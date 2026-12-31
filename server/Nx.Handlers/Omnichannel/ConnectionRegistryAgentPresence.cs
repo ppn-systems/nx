@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Session;
 

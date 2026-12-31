@@ -13,7 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>Omnichannel conversation: one provider thread of one channel account.</summary>
 public sealed record ConversationRecord

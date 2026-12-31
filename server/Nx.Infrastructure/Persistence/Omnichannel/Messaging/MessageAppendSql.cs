@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for what the inbound and outbound message stores both run after they append a message.</summary>
 internal static class MessageAppendSql

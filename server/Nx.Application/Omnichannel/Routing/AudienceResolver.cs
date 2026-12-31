@@ -5,11 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Routing;

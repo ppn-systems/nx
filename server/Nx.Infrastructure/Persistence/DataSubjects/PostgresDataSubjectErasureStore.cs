@@ -11,7 +11,7 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Persistence.Storage;
 

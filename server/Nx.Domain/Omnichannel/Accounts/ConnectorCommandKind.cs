@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>Command kind sent from Nx.Host to a connector process.</summary>
 public enum ConnectorCommandKind : short

@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for reactions and recalls written onto a stored message.</summary>
 internal static class MessageStateSql

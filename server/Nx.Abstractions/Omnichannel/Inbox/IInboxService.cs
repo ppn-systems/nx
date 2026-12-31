@@ -9,7 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Inbox;
 
 /// <summary>Result of reading a contact profile.</summary>
 /// <param name="Status">Outcome.</param>

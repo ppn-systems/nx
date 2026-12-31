@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbound;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Inbound;

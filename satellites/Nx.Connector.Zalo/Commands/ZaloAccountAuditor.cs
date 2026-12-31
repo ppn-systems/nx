@@ -5,10 +5,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Identity.Audit;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Commands;

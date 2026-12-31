@@ -11,10 +11,12 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Polls;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
 /// <summary>PostgreSQL implementation of <see cref="IOmniPollActionStore"/>.</summary>
 public sealed class PostgresOmniPollActionStore : IOmniPollActionStore

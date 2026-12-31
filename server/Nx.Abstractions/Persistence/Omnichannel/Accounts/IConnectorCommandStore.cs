@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// Persistence port for connector commands exchanged between the host and the connector satellites.

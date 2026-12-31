@@ -5,11 +5,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMessageStateStore"/> for recall (customer undo) and reaction state of stored messages, using hand-written AOT-safe Npgsql commands

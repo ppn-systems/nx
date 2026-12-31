@@ -6,11 +6,12 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 /// <summary>PostgreSQL implementation of <see cref="IInboxFilterStore"/>.</summary>
 public sealed class PostgresInboxFilterStore : IInboxFilterStore

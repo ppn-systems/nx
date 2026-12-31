@@ -7,11 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Application.Omnichannel.Tags;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel;

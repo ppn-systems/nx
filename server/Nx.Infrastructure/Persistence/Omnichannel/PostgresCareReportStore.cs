@@ -9,6 +9,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Reports;
+using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 

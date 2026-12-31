@@ -6,7 +6,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>Connected external channel account (metadata only; session material is read separately).</summary>
 public sealed record ChannelAccountRecord

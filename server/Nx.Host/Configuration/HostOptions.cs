@@ -5,7 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Polls;
 using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host.Configuration;

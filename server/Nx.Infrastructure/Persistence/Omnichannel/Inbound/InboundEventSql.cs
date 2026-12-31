@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>Hand-written PostgreSQL statements for the inbound event queue and its media re-hosting hold.</summary>
 internal static class InboundEventSql

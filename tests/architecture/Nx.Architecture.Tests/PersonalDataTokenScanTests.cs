@@ -19,7 +19,7 @@ public sealed class PersonalDataTokenScanTests
     {
         // Group participants: the path of a name from the database to the client.
         { "ILogger LoggerMessage Console. Debug. Trace. File. LocalStore Preferences Storage", """
-            server/Nx.Infrastructure/Persistence/Omnichannel/PostgresGroupParticipantStore.cs
+            server/Nx.Infrastructure/Persistence/Omnichannel/Conversations/PostgresGroupParticipantStore.cs
             server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs
             socket/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs
             app/Nx.Shell/Services/Omnichannel/GroupParticipantSessionService.cs

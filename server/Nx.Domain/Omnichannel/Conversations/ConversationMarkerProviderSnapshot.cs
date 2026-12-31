@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>The marker lists read from the provider in one pull; <see langword="null"/> means that list was not fetched this pass.</summary>
 /// <param name="PinnedThreadIds">Provider thread ids that are pinned.</param>

@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Outbound;

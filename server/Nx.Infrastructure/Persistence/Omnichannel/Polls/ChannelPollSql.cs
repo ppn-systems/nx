@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
 /// <summary>Hand-written PostgreSQL statements for channel polls.</summary>
 internal static class ChannelPollSql

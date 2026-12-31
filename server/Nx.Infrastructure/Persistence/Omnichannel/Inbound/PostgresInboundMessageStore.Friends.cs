@@ -10,9 +10,12 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Friends;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>Applies the friend events of a channel account.</summary>
 public sealed partial class PostgresInboundMessageStore

@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Proxies;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>A proxy as an administrator typed it. The user name and password are write-only.</summary>
 /// <param name="ProxyId"><see cref="Guid.Empty"/> to create.</param>

@@ -6,13 +6,15 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IConversationStore"/> for omnichannel conversations, using hand-written AOT-safe Npgsql commands

@@ -4,7 +4,10 @@
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Inbound;
+using Nx.Domain.Omnichannel.Polls;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 

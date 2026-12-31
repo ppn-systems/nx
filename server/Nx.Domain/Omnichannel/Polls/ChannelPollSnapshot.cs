@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>The results of a poll as one provider read gave them, already cleaned and cut to what is stored.</summary>
 public sealed record ChannelPollSnapshot

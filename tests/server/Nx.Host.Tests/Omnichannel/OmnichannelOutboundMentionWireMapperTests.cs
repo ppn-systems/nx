@@ -2,10 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Handlers.Internal;
 using Xunit;
 

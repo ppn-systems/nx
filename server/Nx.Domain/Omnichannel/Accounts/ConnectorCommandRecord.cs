@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>Command sent from Nx.Host to a connector process.</summary>
 public sealed record ConnectorCommandRecord

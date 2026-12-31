@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Result of appending an agent-authored outbound message.</summary>
 /// <param name="Created">True when this call inserted the message; false when the client id was already used.</param>

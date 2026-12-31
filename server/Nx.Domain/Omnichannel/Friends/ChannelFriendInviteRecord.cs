@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>The card of one friend request a channel account received. It holds no name, greeting or provider id of the person.</summary>
 /// <param name="State">Where the request stands.</param>

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Outbound delivery job for one agent-authored message.</summary>
 public sealed record OutboundJobRecord

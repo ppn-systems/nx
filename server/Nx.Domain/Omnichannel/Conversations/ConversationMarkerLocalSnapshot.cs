@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>The local marker states of one channel account together with the database time of the read.</summary>
 /// <param name="ReadAt">The database clock (<c>now()</c> of the reading transaction), never the connector clock.</param>

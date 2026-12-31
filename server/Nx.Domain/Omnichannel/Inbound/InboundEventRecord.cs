@@ -6,7 +6,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbound;
 
 /// <summary>Raw provider event queued by a connector for Nx.Host processing.</summary>
 public sealed record InboundEventRecord

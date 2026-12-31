@@ -7,10 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 
 namespace Nx.Application.Omnichannel;
 

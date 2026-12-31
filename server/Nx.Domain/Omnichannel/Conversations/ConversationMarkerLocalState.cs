@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>The Nx-side marker values of one conversation as read before a provider pull, with which kinds still have an undelivered local intent.</summary>
 public sealed record ConversationMarkerLocalState

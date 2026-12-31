@@ -1,9 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for inbox rows, visibility and the contact profile. Every

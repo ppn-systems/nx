@@ -16,8 +16,9 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 
 /// <summary>PostgreSQL <see cref="IFollowUpStore"/> under forced row-level security.</summary>
 public sealed class PostgresFollowUpStore : IFollowUpStore

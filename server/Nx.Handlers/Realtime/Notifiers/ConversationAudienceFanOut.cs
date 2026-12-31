@@ -10,11 +10,11 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Runtime.Extensions;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Session;
 

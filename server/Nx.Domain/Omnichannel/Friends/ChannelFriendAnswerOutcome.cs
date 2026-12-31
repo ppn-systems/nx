@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>How the one provider call of an answer ended.</summary>
 public enum ChannelFriendAnswerOutcome

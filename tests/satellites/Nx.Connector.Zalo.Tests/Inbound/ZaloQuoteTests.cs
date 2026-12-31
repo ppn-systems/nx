@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;

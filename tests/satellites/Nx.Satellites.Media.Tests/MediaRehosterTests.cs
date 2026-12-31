@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using Amazon.S3;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;

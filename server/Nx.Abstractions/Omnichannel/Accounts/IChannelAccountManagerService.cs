@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Appointment of the member who re-assigns one channel account's conversations. Permissions are re-checked server-side.</summary>
 public interface IChannelAccountManagerService

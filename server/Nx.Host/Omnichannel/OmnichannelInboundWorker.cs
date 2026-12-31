@@ -9,11 +9,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Inbound;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.Inbound;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbound;
 
 namespace Nx.Host.Omnichannel;
 

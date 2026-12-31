@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>The effective Nx value of the pin, mute and manual-unread markers of one conversation.</summary>
 public sealed record ConversationMarkerState

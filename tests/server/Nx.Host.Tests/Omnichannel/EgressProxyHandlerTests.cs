@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using NSubstitute;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Domain.Identity;
 using Nx.Handlers.Omnichannel;

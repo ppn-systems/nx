@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>
 /// Pushes changes of routing settings and agent availability to connected agents. Implementations deliver only after the change committed

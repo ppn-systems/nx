@@ -4,7 +4,7 @@
 using Nx.Infrastructure.Persistence.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for the push rows about a customer conversation. Only single customers and only

@@ -9,9 +9,9 @@ using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Polls;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
 /// <summary>PostgreSQL implementation of <see cref="IOmniPollStore"/>.</summary>
 public sealed class PostgresOmniPollStore : IOmniPollStore

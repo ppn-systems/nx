@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>Pure rules of the manual friend lookup and friend request flow.</summary>
 public static class ChannelFriendRequestPolicy

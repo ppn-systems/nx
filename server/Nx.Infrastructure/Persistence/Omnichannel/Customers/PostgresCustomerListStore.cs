@@ -13,8 +13,10 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Customers;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
+using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Customers;
 
 /// <summary>PostgreSQL implementation of <see cref="ICustomerListStore"/>: one statement a read, under forced row-level security.</summary>
 public sealed class PostgresCustomerListStore : ICustomerListStore

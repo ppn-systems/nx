@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Result of starting a QR login.</summary>
 /// <param name="Status">Operation status.</param>

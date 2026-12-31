@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>
 /// One outbound @mention: a provider user addressed by a span of the message body.

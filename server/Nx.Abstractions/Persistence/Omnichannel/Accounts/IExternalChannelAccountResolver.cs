@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// Resolves the organization and channel account that owns a provider account uid (for example a Facebook Page id)

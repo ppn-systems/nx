@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
 /// <summary>Hand-written PostgreSQL statements of the ledger of poll acts; every statement filters by <c>organization_id = $1</c>.</summary>
 internal static class ChannelPollActionSql

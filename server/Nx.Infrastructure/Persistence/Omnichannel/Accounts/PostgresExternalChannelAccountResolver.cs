@@ -5,11 +5,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IExternalChannelAccountResolver"/> reading the cross-organization registry.

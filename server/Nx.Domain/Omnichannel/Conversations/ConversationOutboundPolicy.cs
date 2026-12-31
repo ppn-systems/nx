@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>
 /// The single decision of which conversation kinds an agent may act on outbound. A direct conversation accepts every

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>A proxy of one organization that channel accounts may send their provider traffic through.</summary>
 public sealed record EgressProxyRecord

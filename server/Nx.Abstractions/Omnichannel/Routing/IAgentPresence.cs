@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>
 /// Reports whether a member is online (has at least one live authenticated connection). Implemented by the

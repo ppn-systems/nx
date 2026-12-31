@@ -8,13 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Deals;
 
 /// <summary>PostgreSQL implementation of <see cref="IDealStageStore"/> under forced row-level security.</summary>
 public sealed class PostgresDealStageStore : IDealStageStore

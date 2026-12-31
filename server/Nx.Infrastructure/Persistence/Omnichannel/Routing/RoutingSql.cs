@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Routing;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for omnichannel routing. Every statement is scoped by <c>organization_id</c>

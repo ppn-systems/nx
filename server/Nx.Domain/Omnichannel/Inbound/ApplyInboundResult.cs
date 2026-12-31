@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 
 using Nx.Domain.Omnichannel.Deals;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbound;
 
 /// <summary>Result of applying one inbound provider message.</summary>
 /// <param name="Created">True when this call inserted the message; false on a replay.</param>

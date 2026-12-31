@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
 /// <summary>Hand-written PostgreSQL statements for connector commands.</summary>
 internal static class ConnectorCommandSql

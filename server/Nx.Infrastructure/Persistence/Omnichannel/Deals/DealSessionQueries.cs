@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Deals;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Deals;
 
 /// <summary>A pipeline as stored. <c>Usable</c> says whether the member it was read for may put a customer into it.</summary>
 internal sealed record PipelineRow(

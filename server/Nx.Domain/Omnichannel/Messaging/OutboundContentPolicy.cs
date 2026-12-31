@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Capabilities;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Outcome of the outbound attachment gate.</summary>
 public enum OutboundContentDecision

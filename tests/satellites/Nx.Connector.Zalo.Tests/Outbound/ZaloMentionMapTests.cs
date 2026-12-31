@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Xunit;
 using Zalo.Net.Contracts;
 

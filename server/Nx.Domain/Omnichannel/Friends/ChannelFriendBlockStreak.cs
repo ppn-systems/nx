@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>Blocked friend attempts of one channel account inside a window.</summary>
 /// <param name="Count">Number of blocked rows in the window.</param>

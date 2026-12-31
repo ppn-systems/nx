@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Routing;
 
 /// <summary>
 /// Persistence port for the transactional auto-assignment concern: first assignment under the account advisory lock.

@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>An agent reply to a customer conversation.</summary>
 /// <param name="ConversationId">The target conversation.</param>

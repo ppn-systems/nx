@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;

@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>Result of loading older history of one conversation.</summary>
 /// <param name="Status">Operation outcome.</param>

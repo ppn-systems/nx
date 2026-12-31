@@ -11,10 +11,10 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbound;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>
 /// Queues the push rows of a customer conversation inside the transaction that stored the message or the assignees, so

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Capabilities;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>Pure rules of the time in which a platform accepts a reply after the customer's last message.</summary>
 public static class ReplyWindowPolicy

@@ -12,10 +12,14 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Inbox;

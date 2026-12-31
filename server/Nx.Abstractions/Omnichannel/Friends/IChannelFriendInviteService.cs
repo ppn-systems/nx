@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Friends;
 
 /// <summary>Result of one answer to a received friend request.</summary>
 /// <param name="Status">Operation outcome.</param>

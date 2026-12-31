@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>Agent availability: lists receive status, presence and workload, and sets an agent's receive status.</summary>
 public interface IAgentAvailabilityService

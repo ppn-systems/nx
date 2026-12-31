@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Connector.Zalo.Runtime;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Connector.Zalo.Commands;

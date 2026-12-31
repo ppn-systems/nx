@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Linking;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>
 /// One QR login progress update. <see cref="QrImagePngBase64"/> is a credential: it is delivered only to the

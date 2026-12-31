@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Friends;
 
 /// <summary>Hand-written statements of the answers to received friend requests; every one filters by <c>organization_id = $1</c>.</summary>
 internal static class FriendInviteAnswerSql

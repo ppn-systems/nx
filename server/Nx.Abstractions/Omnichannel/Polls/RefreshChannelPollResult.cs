@@ -3,9 +3,9 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Polls;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Polls;
 
 /// <summary>Result of asking for the results of a poll.</summary>
 /// <param name="Status">Operation status.</param>

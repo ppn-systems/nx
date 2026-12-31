@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbound;
 
 /// <summary>The stored row with the lowest <c>seq</c> of one conversation.</summary>
 /// <param name="Seq">Sequence of that row.</param>

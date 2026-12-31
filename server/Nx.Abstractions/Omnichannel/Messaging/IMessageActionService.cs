@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>Provider-visible message actions and read position: reaction and mark-read.</summary>
 public interface IMessageActionService

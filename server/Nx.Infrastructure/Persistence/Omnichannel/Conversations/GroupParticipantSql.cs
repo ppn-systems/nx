@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 
 /// <summary>Hand-written SQL of the group participants read; every statement filters by <c>organization_id = $1</c>.</summary>
 internal static class GroupParticipantSql

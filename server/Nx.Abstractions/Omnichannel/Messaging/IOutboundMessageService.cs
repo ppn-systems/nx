@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>Agent-authored conversation messages: replies queued for provider delivery and internal notes.</summary>
 public interface IOutboundMessageService

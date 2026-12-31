@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>Server switches of channel polls.</summary>
 /// <param name="ReadEnabled">Whether an agent may ask the provider for the results of a poll (default on).</param>

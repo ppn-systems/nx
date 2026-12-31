@@ -4,9 +4,9 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbound;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>
 /// Post-commit effects of one created inbound message. Called only after the apply committed and the inbound event was

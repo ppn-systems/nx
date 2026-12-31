@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>Conversation workflow: assignees and state.</summary>
 public interface IConversationWorkflowService

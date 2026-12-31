@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>The stored provider row used as the pivot of an older-history fetch.</summary>
 /// <param name="ProviderMessageId">Provider message identifier of the row.</param>

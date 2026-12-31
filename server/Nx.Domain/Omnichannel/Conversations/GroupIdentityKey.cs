@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>Builds the contact identity key of a group conversation, so a user identity can never be reused as a group contact.</summary>
 public static class GroupIdentityKey

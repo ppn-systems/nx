@@ -11,7 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
@@ -36,7 +36,8 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
@@ -432,7 +433,7 @@ public sealed class MemberTargetValidationCharacterizationTests
                 });
     }
 
-    private sealed class NobodyOnline : Nx.Abstractions.Omnichannel.IAgentPresence
+    private sealed class NobodyOnline : Nx.Abstractions.Omnichannel.Routing.IAgentPresence
     {
         public bool IsOnline(OrganizationId organizationId, MemberId memberId) => false;
     }

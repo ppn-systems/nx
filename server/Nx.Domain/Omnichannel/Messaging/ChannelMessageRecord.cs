@@ -4,8 +4,10 @@
 using System;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Polls;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Committed omnichannel message in a conversation timeline.</summary>
 public sealed record ChannelMessageRecord

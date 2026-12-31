@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>Automatic distribution engine used by the inbound pipeline and the background routing worker: routes and drains the queue.</summary>
 public interface IRoutingEngine

@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Deals;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Deals;
 
 /// <summary>Result of a write of one deal.</summary>
 /// <param name="Status">Outcome.</param>

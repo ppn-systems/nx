@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Messaging;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>
 /// Pushes changes of conversations and their messages to connected agents. Implementations deliver only after the change committed

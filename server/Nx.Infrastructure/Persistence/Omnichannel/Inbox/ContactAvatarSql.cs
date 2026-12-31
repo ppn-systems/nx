@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 /// <summary>Hand-written PostgreSQL statements for contact avatars.</summary>
 internal static class ContactAvatarSql

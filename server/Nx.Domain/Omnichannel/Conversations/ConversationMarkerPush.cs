@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>A claimed marker push row as the connector sees it. The provider ids it carries never reach a log or a string form.</summary>
 public sealed record ConversationMarkerPush

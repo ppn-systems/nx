@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>Server settings of the friend lookup and friend request flow.</summary>
 public sealed record ChannelFriendRequestSettings

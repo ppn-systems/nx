@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// SQL for <see cref="PostgresExternalChannelAccountResolver"/>. The registry has no row-level security; this is a global

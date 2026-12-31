@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Connects channel accounts of platforms linked by access token. Re-checks permissions server-side.</summary>
 public interface IAccessTokenAccountService

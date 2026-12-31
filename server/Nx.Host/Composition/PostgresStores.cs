@@ -5,6 +5,9 @@ using Npgsql;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
+using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Storage;
 

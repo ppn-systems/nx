@@ -9,10 +9,11 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Friends;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IChannelFriendRequestStore"/>. The cooldown check, the daily count and the insert run in one

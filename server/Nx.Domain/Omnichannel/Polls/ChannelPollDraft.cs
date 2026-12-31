@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>A new poll as an agent typed it, cleaned and checked.</summary>
 public sealed record ChannelPollDraft(string Question, IReadOnlyList<string> Options)

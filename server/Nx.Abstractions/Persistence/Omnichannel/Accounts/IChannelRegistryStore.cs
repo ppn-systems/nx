@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
 
 /// <summary>
 /// Persistence port for the cross-organization channel registry read by connector supervisors and fallback sweeps.

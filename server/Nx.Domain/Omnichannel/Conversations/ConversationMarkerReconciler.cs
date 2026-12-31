@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Omnichannel.Capabilities;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>
 /// Pure reconcile rules of the provider pull: turns the provider's pin, mute and manual-unread lists into changes of the local

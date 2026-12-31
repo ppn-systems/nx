@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>
 /// One friend lookup or friend request of a channel account. It never holds a phone, a display name or a greeting.

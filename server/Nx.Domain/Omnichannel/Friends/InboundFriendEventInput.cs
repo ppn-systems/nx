@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Friends;
 
 /// <summary>One friend event of a channel account, applied to the inbox.</summary>
 /// <param name="ChannelAccountId">The account.</param>

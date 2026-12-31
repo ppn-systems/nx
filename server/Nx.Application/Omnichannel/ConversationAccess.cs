@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Chat;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
@@ -16,7 +16,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Application.Omnichannel.Tags;
+namespace Nx.Application.Omnichannel;
 
 /// <summary>The one caller gate shared by the routing and caller access guards and the inbox, tag and quick-reply services.</summary>
 internal static class ConversationAccess

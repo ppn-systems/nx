@@ -6,14 +6,14 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Application.Omnichannel.Conversations;
+namespace Nx.Application.Omnichannel.Inbox;
 
 /// <summary>
 /// The filtered inbox. Without the assign permission a caller reads only what the visibility mode of each account shows,

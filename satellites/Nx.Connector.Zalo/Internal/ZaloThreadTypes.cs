@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Internal;

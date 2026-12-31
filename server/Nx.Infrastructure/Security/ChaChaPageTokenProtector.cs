@@ -4,7 +4,7 @@
 using System;
 using System.Text;
 using Nalix.Codec.Security.Primitives;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Infrastructure.Security;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Deals;
 
 /// <summary>
 /// Statements of the steps of deals. Every statement is scoped by <c>organization_id</c>. A pipeline's key is the value its

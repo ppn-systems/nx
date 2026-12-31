@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>
 /// One person who has written in a group conversation. Derived read-only from the stored sender of inbound group messages; it is not the provider roster.

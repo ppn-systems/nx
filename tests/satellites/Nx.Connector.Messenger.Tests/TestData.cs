@@ -7,13 +7,14 @@ using System.Collections.Generic;
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Infrastructure.Security;
 
 namespace Nx.Connector.Messenger.Tests;

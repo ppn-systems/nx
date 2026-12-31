@@ -2,6 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Routing;
 
 namespace Nx.Host.Composition;
 

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>One requested change of a conversation marker: pin, mute or manual unread, switched on or off.</summary>
 public sealed record ConversationMarkerChange

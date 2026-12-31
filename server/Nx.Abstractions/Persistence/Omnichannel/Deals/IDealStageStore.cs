@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Deals;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Deals;
 
 /// <summary>Result of creating or updating a step.</summary>
 /// <param name="Status">Outcome.</param>

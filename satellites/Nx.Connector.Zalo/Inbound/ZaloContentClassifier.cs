@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Polls;
 using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
 

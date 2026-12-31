@@ -8,7 +8,7 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.FollowUps;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 
 /// <summary>Follow-up reads and merge writes that run inside a transaction of their caller.</summary>
 internal static class FollowUpSessionQueries

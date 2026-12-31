@@ -4,9 +4,10 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Inbound;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Inbound;
 
 /// <summary>
 /// Persistence port that applies one inbound provider message exactly once.

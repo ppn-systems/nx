@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Attachment metadata for an agent-authored message.</summary>
 /// <param name="ObjectId">Committed storage object identifier.</param>

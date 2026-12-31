@@ -9,7 +9,7 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Routing;
 
 /// <summary>Session-level reads and writes shared by the routing stores; every statement comes from <see cref="RoutingSql"/>.</summary>
 internal static class RoutingSessionQueries

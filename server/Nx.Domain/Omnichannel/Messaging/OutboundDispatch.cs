@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Everything a connector needs to deliver one outbound job to the provider.</summary>
 /// <param name="ChannelAccountId">Channel account that sends the message.</param>

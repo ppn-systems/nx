@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Messaging;
 
 /// <summary>Which claimed jobs of an account count as abandoned, and what becomes of them.</summary>
 /// <param name="ClaimLease">Age at which a claim whose send never started is stale.</param>

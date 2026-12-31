@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Zalo.Net;
 using Zalo.Net.Auth;
 using Zalo.Net.Contracts;

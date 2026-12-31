@@ -8,7 +8,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Pure rules for omnichannel outbound messages, internal notes, quotes and sendable attachments.</summary>
 public static class OutboundMessageRules

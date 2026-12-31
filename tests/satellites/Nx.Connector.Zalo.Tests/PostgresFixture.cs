@@ -6,7 +6,11 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Testcontainers.PostgreSql;
 using Xunit;
 

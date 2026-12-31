@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>Read-side synchronization of the omnichannel conversation list and of one conversation's messages.</summary>
 public interface IConversationSyncService

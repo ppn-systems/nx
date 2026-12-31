@@ -3,7 +3,7 @@
 
 using System;
 using System.Threading;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Connector.Zalo.Runtime;
 

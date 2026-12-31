@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Routing;
 
 /// <summary>
 /// Persistence port for routing work discovery: the unassigned queue and auto-routed accounts.

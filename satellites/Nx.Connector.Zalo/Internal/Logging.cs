@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Internal;

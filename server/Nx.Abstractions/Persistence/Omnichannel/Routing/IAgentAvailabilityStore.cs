@@ -10,7 +10,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Persistence.Omnichannel;
+namespace Nx.Abstractions.Persistence.Omnichannel.Routing;
 
 /// <summary>
 /// Persistence port for the agent availability concern: per-member receive status and the unreplied-conversation load counts.

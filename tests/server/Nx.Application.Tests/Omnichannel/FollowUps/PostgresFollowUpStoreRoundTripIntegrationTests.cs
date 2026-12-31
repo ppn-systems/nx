@@ -7,7 +7,7 @@ using Npgsql;
 using Nx.Application.Tests.Fixtures;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 using Nx.Server.TestDoubles;
 using Xunit;
 

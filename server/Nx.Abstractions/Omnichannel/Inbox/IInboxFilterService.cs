@@ -8,9 +8,10 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Inbox;
 
 /// <summary>A request for a page of the filtered inbox, as it came over the wire.</summary>
 public sealed record InboxListRequest(

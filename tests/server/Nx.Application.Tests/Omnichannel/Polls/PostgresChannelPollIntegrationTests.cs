@@ -15,12 +15,15 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identity;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Inbound;
+using Nx.Domain.Omnichannel.Polls;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.DataSubjects;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Polls;
 using Nx.Server.TestDoubles;
 using Xunit;
 

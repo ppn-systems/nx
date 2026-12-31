@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>Result of reading routing settings together with the agent pool.</summary>
 /// <param name="Status">Operation status.</param>

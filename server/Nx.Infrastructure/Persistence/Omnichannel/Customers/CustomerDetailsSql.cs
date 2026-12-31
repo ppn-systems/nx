@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Customers;
 
 /// <summary>Statements of what a member records about a customer. Every statement is scoped by <c>organization_id</c>.</summary>
 internal static class CustomerDetailsSql

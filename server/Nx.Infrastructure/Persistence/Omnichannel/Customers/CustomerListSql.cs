@@ -1,9 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
+using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Customers;
 
 /// <summary>
 /// The customers in care. Every statement is scoped by <c>organization_id</c>, and who sees a contact is part of it, so a

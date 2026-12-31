@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Channel account management: QR login and connect, disconnect and reconnect commands. Every operation re-checks permissions server-side.</summary>
 public interface IChannelAccountService

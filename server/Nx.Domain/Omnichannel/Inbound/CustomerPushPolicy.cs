@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbound;
 
 /// <summary>When a customer message alerts the phones of the assignees.</summary>
 public static class CustomerPushPolicy

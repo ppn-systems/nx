@@ -3,9 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>Result of synchronizing the caller's conversation list.</summary>
 /// <param name="Status">Operation status.</param>

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Messages;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Outcome of the agent-recall decision for one stored message.</summary>
 public enum RecallDecision

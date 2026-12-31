@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>
 /// Pushes changes of channel accounts and the work their members asked of them to connected agents. Implementations deliver only after the change committed

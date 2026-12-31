@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Polls;
 
 /// <summary>Reads the results of a channel poll when an agent asks.</summary>
 public interface IChannelPollService

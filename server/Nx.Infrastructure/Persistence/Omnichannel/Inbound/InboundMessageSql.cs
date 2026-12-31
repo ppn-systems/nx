@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>Hand-written PostgreSQL statements for applying an inbound message: contact, identity, conversation and message rows.</summary>
 internal static class InboundMessageSql

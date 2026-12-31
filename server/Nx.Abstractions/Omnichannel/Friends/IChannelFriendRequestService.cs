@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Friends;
 
 /// <summary>
 /// Manual, one-at-a-time friend lookup and friend request. Each method re-checks the explicit permission server-side;

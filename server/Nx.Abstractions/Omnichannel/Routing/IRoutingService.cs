@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Routing;
 
 /// <summary>
 /// Omnichannel auto-distribution: routing settings, agent availability, self-claim, automatic assignment

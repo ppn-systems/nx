@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Conversations;
 
 /// <summary>Loads older history of one conversation: stored rows first, then one provider fetch when nothing older is stored.</summary>
 public interface IConversationHistoryService

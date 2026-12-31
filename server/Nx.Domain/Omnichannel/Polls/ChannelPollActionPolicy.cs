@@ -5,8 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Omnichannel.Polls;
+using Nx.Domain.Omnichannel.Friends;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>The part of an earlier act that the limits look at.</summary>
 /// <param name="Kind">What was asked for.</param>

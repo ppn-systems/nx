@@ -6,7 +6,7 @@ using System.Buffers;
 using System.Text;
 using Nx.Contracts.Omnichannel.Proxies;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>Limits and shape rules of egress proxies.</summary>
 public static class EgressProxyRules

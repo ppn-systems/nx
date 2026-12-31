@@ -17,7 +17,8 @@ using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Customers;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Server.TestDoubles;
 using Xunit;
 

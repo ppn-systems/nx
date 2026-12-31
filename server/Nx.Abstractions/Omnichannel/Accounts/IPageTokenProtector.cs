@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Accounts;
 
 /// <summary>Encrypts and decrypts the access token of a channel account, binding the blob to its organization and channel account.</summary>
 public interface IPageTokenProtector

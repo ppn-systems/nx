@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Application.Identity;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
@@ -22,7 +22,7 @@ using Nx.Host.Reminders;
 using Nx.Host.Retention;
 using Nx.Host.Sessions;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;

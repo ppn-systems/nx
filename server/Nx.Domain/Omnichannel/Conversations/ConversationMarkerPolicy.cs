@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>Pure rules of conversation marker (pin, mute, manual unread) sync: limits, back-off and acceptance.</summary>
 public static class ConversationMarkerPolicy

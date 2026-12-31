@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Omnichannel.Capabilities;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Accounts;
 
 /// <summary>Pure format rules for a pasted external account id, access token and display name.</summary>
 public static class AccessTokenCredentials

@@ -2,8 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Inbound;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 namespace Nx.Application.Tests.Omnichannel;
 

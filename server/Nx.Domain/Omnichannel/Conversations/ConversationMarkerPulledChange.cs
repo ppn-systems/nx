@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Conversations;
 
 /// <summary>One marker change read from the provider that is to be written to a conversation.</summary>
 /// <param name="ConversationId">The conversation identifier.</param>

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Abstractions.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>Result of appending a reply or an internal note.</summary>
 /// <param name="Status">Operation status.</param>

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>
 /// What a connector needs to quote a message: the thread, the quoted message ids and a short excerpt.

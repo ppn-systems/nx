@@ -8,7 +8,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
-using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;

@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Storage location of the object attached to an outbound message, read by the connector to deliver it.</summary>
 /// <param name="ObjectKey">Private bucket object key.</param>

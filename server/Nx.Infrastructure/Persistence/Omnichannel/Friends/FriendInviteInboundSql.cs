@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Friends;
 
 /// <summary>Statements that apply a friend event: the card and the stranger mark. All run under the conversation lock.</summary>
 internal static class FriendInviteInboundSql

@@ -5,15 +5,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Deals;
+using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Polls;
+using Nx.Infrastructure.Persistence.Omnichannel.Deals;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
-namespace Nx.Infrastructure.Persistence.Omnichannel;
+namespace Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IInboundMessageStore"/> for applying inbound provider messages, using hand-written AOT-safe Npgsql commands

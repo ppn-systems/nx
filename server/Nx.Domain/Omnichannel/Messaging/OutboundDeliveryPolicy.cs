@@ -4,7 +4,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Messaging;
 
 /// <summary>Pure rules of outbound omnichannel delivery shared by the connector senders: limits, leases, back-off and part handling.</summary>
 public static class OutboundDeliveryPolicy

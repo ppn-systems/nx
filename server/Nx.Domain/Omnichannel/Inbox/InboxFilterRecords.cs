@@ -3,8 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Domain.Omnichannel.Conversations;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Inbox;
 
 /// <summary>The filters of one read of the inbox; every one set must hold.</summary>
 public sealed record InboxFilter

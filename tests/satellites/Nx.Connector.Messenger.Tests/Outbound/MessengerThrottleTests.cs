@@ -11,12 +11,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Infrastructure.Security;
 using Xunit;
 

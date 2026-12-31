@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Omnichannel;
+namespace Nx.Domain.Omnichannel.Polls;
 
 /// <summary>One row of the ledger of poll acts. Its id is also the id of the connector command. It holds no question, option or choice.</summary>
 public sealed record ChannelPollActionRecord
