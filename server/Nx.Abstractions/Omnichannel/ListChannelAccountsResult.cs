@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -11,4 +12,5 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Status">Operation status.</param>
 /// <param name="Accounts">The accounts of the caller's organization; state reason and last connection time are cleared for callers who cannot manage channel accounts.</param>
 /// <param name="CallerCanManage">Whether the caller holds channel account management.</param>
-public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts, bool CallerCanManage);
+/// <param name="PollFeatures">What this server lets agents do with polls.</param>
+public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts, bool CallerCanManage, ChannelPollFeatures PollFeatures = ChannelPollFeatures.None);

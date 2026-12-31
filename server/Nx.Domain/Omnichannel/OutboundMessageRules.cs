@@ -58,7 +58,7 @@ public static class OutboundMessageRules
         return !string.IsNullOrEmpty(message.ProviderMessageId) && !string.IsNullOrEmpty(message.ProviderCliMessageId);
     }
 
-    /// <summary>Checks that a message may be quoted: same conversation, not a note, not recalled, provider-addressable.</summary>
+    /// <summary>Checks that a message may be quoted: same conversation, not a note, not recalled, not a poll, provider-addressable.</summary>
     /// <param name="message">The candidate quoted message.</param>
     /// <param name="conversationId">The conversation being replied in.</param>
     /// <param name="platform">The capability row of the conversation's platform: whether it quotes, and by which ids.</param>
@@ -72,6 +72,7 @@ public static class OutboundMessageRules
             && message.ConversationId == conversationId
             && message.Direction != MessageDirection.InternalNote
             && message.RecalledAt is null
+            && message.Poll is null
             && !string.IsNullOrEmpty(message.ProviderMessageId)
             && (!platform.QuoteNeedsCliMessageId || !string.IsNullOrEmpty(message.ProviderCliMessageId));
     }

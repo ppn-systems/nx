@@ -27,15 +27,16 @@ Owner decisions that apply: D3, D4, D14, D15, D16, D17. The two below are writte
 
 When a platform differs, add a field to `ChannelCapabilities`, a value in every platform row and a default that means "unsupported", then read the capability. Architecture guard tests turn a `ChannelKind` branch red; this is the remedy they expect. The practical file list for a new platform is in [reference/new-platform.md](reference/new-platform.md).
 
-## Zalo personal scope (D16, complete; owner decision 2026-12-20)
+## Zalo personal scope (D16, complete; owner decision 2026-12-20, amended 2026-12-31)
 
 Allowed, each as its own later prompt, always agent-initiated and rate-limited per account:
 
 - Zalo group chat: receive and reply in groups the connected account already belongs to, and see the participants.
+- Polls of a Zalo group the account already belongs to: see them, vote, create, and end the account's own. One poll and one group per agent action, limits enforced on the server, an audit row with ids only. Who voted is never stored or shown.
 - Friend requests and find-by-phone: manual, one at a time (one target per agent action, no UI that accepts a list), with per-account daily caps and cooldowns enforced on the server and recorded in an audit row with ids only; never bulk, never scanning.
 - Conversation pin, mute and labels sync: off by default, enabled per account only after it was verified on a real account.
 
-Still forbidden: bulk or marketing messaging, bots and auto-replies, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
+Still forbidden: bulk or marketing messaging, bots and auto-replies, automatic votes, one poll sent to several groups, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
 
 These features carry Zalo account-ban risk and Vietnam PDP exposure. Phone numbers and group member data are personal data: no phone number, member name or message text in logs, push payloads or audit payloads; list views mask them by default; PDP export and erase cover them.
 

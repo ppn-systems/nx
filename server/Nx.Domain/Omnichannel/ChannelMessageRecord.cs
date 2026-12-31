@@ -81,4 +81,7 @@ public sealed record ChannelMessageRecord
 
     /// <summary>Gets the change cursor the database stamped on the last insert or visible change of the row.</summary>
     public long ModSeq { get; init; }
+
+    /// <summary>Gets the poll the message stands for, or <see langword="null"/> for any other message.</summary>
+    public ChannelPollRecord? Poll { get; init; }
 }

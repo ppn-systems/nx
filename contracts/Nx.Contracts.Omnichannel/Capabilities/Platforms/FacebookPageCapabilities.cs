@@ -33,5 +33,6 @@ internal static class FacebookPageCapabilities
         externalAccountIdFormat: ExternalAccountIdFormat.Digits,
         unofficialInterface: false,
         replyWindow: TimeSpan.FromHours(24),
-        quotes: true);
+        quotes: true,
+        polls: false);
 }

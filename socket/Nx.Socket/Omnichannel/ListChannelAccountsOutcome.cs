@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Accounts;
 
 namespace Nx.Socket.Omnichannel;
 
@@ -12,7 +13,8 @@ namespace Nx.Socket.Omnichannel;
 public sealed record ListChannelAccountsOutcome(
     OpStatus Status,
     IReadOnlyList<ChannelAccountSnapshot> Accounts,
-    bool CallerCanManage)
+    bool CallerCanManage,
+    ChannelPollFeatures PollFeatures = ChannelPollFeatures.None)
 {
     /// <summary>Gets a value indicating whether the list succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

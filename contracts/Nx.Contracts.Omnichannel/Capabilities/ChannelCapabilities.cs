@@ -32,6 +32,7 @@ public sealed record ChannelCapabilities
     /// <param name="homeCountry">
     /// Two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
     /// </param>
+    /// <param name="polls">Whether group polls of the platform are shown as polls and their results can be read.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
@@ -52,7 +53,8 @@ public sealed record ChannelCapabilities
         bool egressProxy = false,
         bool quotes = false,
         bool quoteNeedsCliMessageId = false,
-        string homeCountry = "")
+        string homeCountry = "",
+        bool polls = false)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(homeCountry);
@@ -98,6 +100,7 @@ public sealed record ChannelCapabilities
         this.Quotes = quotes;
         this.QuoteNeedsCliMessageId = quoteNeedsCliMessageId;
         this.HomeCountry = homeCountry;
+        this.Polls = polls;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -157,6 +160,9 @@ public sealed record ChannelCapabilities
     /// Gets the two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
     /// </summary>
     public string HomeCountry { get; }
+
+    /// <summary>Gets a value indicating whether group polls of the platform are shown as polls and their results can be read.</summary>
+    public bool Polls { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

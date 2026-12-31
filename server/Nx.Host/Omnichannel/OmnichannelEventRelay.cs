@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
@@ -45,6 +46,9 @@ internal sealed class OmnichannelEventRelay
 
     /// <summary>Notification channel fired when the connector writes a contact's picture or name (ids only).</summary>
     public const string ContactChannel = "nx_omni_contact";
+
+    /// <summary>Notification channel fired when a stored poll changes (ids only).</summary>
+    public const string PollChannel = "nx_omni_poll";
 
     /// <summary>How many organizations are relayed at once.</summary>
     public const int MaxParallelOrganizations = 4;
@@ -124,7 +128,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel],
+                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel, PollChannel],
                     (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
@@ -214,6 +218,13 @@ internal sealed class OmnichannelEventRelay
             {
                 await this.RelayContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
             }
+            else if (string.Equals(channel, PollChannel, StringComparison.Ordinal)
+                && parts.Length >= 3
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid pollConversationId)
+                && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long pollSeq))
+            {
+                await this.RelayPollAsync(organizationId, pollConversationId, pollSeq, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -256,6 +267,12 @@ internal sealed class OmnichannelEventRelay
         if (command is { Kind: ConnectorCommandKind.LoadOlderHistory })
         {
             await this.RelayHistoryFetchFinishedAsync(organizationId, command, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (command is { Kind: ConnectorCommandKind.ReadConversationPoll })
+        {
+            await this.RelayPollReadFinishedAsync(organizationId, command, ct).ConfigureAwait(false);
             return;
         }
 
@@ -326,6 +343,47 @@ internal sealed class OmnichannelEventRelay
         await _accountEvents
             .PublishConversationHistoryFetchFinishedAsync(organizationId, command.RequestedByMemberId, command.Id, outcome, ct)
             .ConfigureAwait(false);
+    }
+
+    // Sent once to the requester when a read reaches a terminal state; the result carries a code only.
+    private async Task RelayPollReadFinishedAsync(OrganizationId organizationId, ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.State is not (ConnectorCommandState.Succeeded or ConnectorCommandState.Failed or ConnectorCommandState.Expired or ConnectorCommandState.Cancelled))
+        {
+            return;
+        }
+
+        string? status = null;
+        try
+        {
+            status = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+        }
+        catch (JsonException)
+        {
+            // An unreadable result is a failed read.
+        }
+
+        ChannelPollReadOutcome outcome = status switch
+        {
+            "ok" => ChannelPollReadOutcome.Ok,
+            "throttled" => ChannelPollReadOutcome.Throttled,
+            _ => ChannelPollReadOutcome.Failed,
+        };
+        await _accountEvents
+            .PublishChannelPollReadFinishedAsync(organizationId, command.RequestedByMemberId, command.Id, outcome, ct)
+            .ConfigureAwait(false);
+    }
+
+    // The poll and not the message: clients count a pushed message as unread. A recalled message shows no poll any more.
+    private async Task RelayPollAsync(OrganizationId organizationId, Guid conversationId, long seq, CancellationToken ct)
+    {
+        ChannelMessageRecord? message = await _messages
+            .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
+            .ConfigureAwait(false);
+        if (message is { Poll: not null, RecalledAt: null })
+        {
+            await _realtime.PublishChannelPollChangedAsync(organizationId, message, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task RelayMarkerAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)

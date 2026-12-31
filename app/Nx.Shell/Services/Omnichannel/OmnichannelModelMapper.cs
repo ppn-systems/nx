@@ -161,6 +161,7 @@ internal static class OmnichannelModelMapper
             IsAgentSent = !inbound && m.Direction != MessageDirection.InternalNote && m.SenderMemberId != Guid.Empty,
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
+            ChannelPoll = m.IsRecalled || m.Poll is null ? null : ChannelPollSessionService.Map(m.Poll),
             QuoteReply = m.QuotedMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(m.QuotedMessageId, loc?.Get("QuoteOriginalAuthorFallback") ?? string.Empty, string.Empty),

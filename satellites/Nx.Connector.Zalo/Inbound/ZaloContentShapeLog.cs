@@ -13,7 +13,7 @@ namespace Nx.Connector.Zalo.Inbound;
 
 /// <summary>
 /// Optional, default-off recorder of the shape (message type, action, JSON property names) of content the classifier could not
-/// show, so real shapes can be learned from a live account. It never reads a property value.
+/// show, and of polls, whose real shape is not confirmed, so real shapes can be learned from a live account. It never reads a property value.
 /// </summary>
 internal sealed class ZaloContentShapeLog(ILogger logger, bool enabled)
 {
@@ -32,6 +32,20 @@ internal sealed class ZaloContentShapeLog(ILogger logger, bool enabled)
 
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(classified);
+        if (classified.Kind == ZaloContentKind.Poll)
+        {
+            (JsonElement body, JsonElement parameters) = ZaloPollContent.Read(message.Content);
+            List<string> poll = EnumerateNames(body);
+            foreach (string name in parameters.ValueKind == JsonValueKind.Object ? EnumerateNames(parameters) : [])
+            {
+                poll.Add("params." + name);
+            }
+
+            string parameterNames = Join(poll);
+            _logger.ContentShapeObserved(classified.MsgType, classified.Action, "poll", parameterNames);
+            return;
+        }
+
         if (classified.Kind is not (ZaloContentKind.Unsupported or ZaloContentKind.SkippedHistory))
         {
             return;

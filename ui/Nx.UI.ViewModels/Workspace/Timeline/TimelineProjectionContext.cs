@@ -25,6 +25,9 @@ internal sealed class TimelineProjectionContext
     /// <summary>Whether the member administers the organization.</summary>
     public required bool IsOrganizationAdmin { get; init; }
 
+    /// <summary>Whether the server reads the results of platform polls.</summary>
+    public bool CanReadChannelPolls { get; init; }
+
     public required LocalizationService Loc { get; init; }
 
     public required TimelineLabels Labels { get; init; }

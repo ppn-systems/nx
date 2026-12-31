@@ -26,7 +26,8 @@ public interface IWorkspaceSession
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
       IChannelMessageRecallWorkspaceSession,
-      IPollWorkspaceSession
+      IPollWorkspaceSession,
+      IChannelPollWorkspaceSession
 {
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

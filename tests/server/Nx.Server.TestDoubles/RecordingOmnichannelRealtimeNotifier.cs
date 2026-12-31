@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -319,6 +320,44 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
         lock (_gate)
         {
             _quickReplyChanges.Add((organizationId, scope, ownerMemberId));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
+    private readonly List<(OrganizationId OrganizationId, ChannelMessageRecord Message)> _pollChanges = [];
+    private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ChannelPollReadOutcome Outcome)> _pollReadsFinished = [];
+
+    /// <summary>Gets the messages whose poll was published as changed.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, ChannelMessageRecord Message)> PollChanges
+        => this.Snapshot(_pollChanges);
+
+    /// <summary>Gets the published ends of poll reads.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ChannelPollReadOutcome Outcome)> PollReadsFinished
+        => this.Snapshot(_pollReadsFinished);
+
+    public Task PublishChannelPollChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _pollChanges.Add((organizationId, message));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
+    public Task PublishChannelPollReadFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid commandId,
+        ChannelPollReadOutcome outcome,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _pollReadsFinished.Add((organizationId, requestedByMemberId, commandId, outcome));
         }
 
         this.SignalChange();

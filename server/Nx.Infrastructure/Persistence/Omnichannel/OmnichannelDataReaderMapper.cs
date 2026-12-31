@@ -121,6 +121,34 @@ internal static class OmnichannelDataReaderMapper
             SenderDisplayName = await reader.ReadNullableStringAsync(21, ct).ConfigureAwait(false) ?? string.Empty,
             ModSeq = reader.GetInt64(22),
             FailureReason = (DeliveryFailureReason)(byte)reader.GetInt16(23),
+            Poll = await ReadPollAsync(reader, 24, ct).ConfigureAwait(false),
+        };
+    }
+
+    // The columns of MessageSql's poll join; all of them are NULL for a message that is no poll.
+    private static async Task<ChannelPollRecord?> ReadPollAsync(NpgsqlDataReader reader, int first, CancellationToken ct)
+    {
+        if (await reader.IsDBNullAsync(first, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return new ChannelPollRecord
+        {
+            ProviderPollId = reader.GetInt64(first),
+            OptionTexts = await reader.GetFieldValueAsync<string[]>(first + 1, ct).ConfigureAwait(false),
+            OptionCounts = await reader.GetFieldValueAsync<int[]>(first + 2, ct).ConfigureAwait(false),
+            OptionChosen = await reader.GetFieldValueAsync<bool[]>(first + 3, ct).ConfigureAwait(false),
+            OptionsCut = reader.GetBoolean(first + 4),
+            IsMultiple = reader.GetBoolean(first + 5),
+            IsAnonymous = reader.GetBoolean(first + 6),
+            IsResultHidden = reader.GetBoolean(first + 7),
+            IsOwn = reader.GetBoolean(first + 8),
+            IsClosed = reader.GetBoolean(first + 9),
+            IsOutdated = reader.GetBoolean(first + 10),
+            ClosesAt = await reader.ReadNullableDateTimeOffsetAsync(first + 11, ct).ConfigureAwait(false),
+            RefreshedAt = await reader.ReadNullableDateTimeOffsetAsync(first + 12, ct).ConfigureAwait(false),
+            Version = reader.GetInt32(first + 13),
         };
     }
 

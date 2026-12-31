@@ -31,7 +31,7 @@
                 </controls:PointerPart>
             </Border>
 
-            <Grid Grid.Column="1" MaxWidth="620" Classes="bubble-out" Classes.att="{Binding HasAttachment}" Classes.poll="{Binding HasPoll}">
+            <Grid Grid.Column="1" MaxWidth="620" Classes="bubble-out" Classes.att="{Binding HasAttachment}" Classes.poll="{Binding HasPoll}" Classes.channelpoll="{Binding HasChannelPoll}">
                 <Border x:Name="Bubble"
                         Background="{DynamicResource Nx.BubbleMine}"
                         BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
@@ -66,6 +66,19 @@
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:PollCardViewModel">
                                             <parts:PollCardView />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
+                            </DataTemplate>
+                        </controls:LazyPart>
+
+                        <!-- The poll of a platform group the message asks; the body above is its question. -->
+                        <controls:LazyPart IsShown="{Binding HasChannelPoll}">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                <ContentControl Content="{Binding ChannelPoll}" HorizontalAlignment="Stretch">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate DataType="timeline:ChannelPollCardViewModel">
+                                            <parts:ChannelPollCardView />
                                         </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                 </ContentControl>

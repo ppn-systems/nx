@@ -116,6 +116,9 @@ internal sealed class HostOptions
     /// <summary>Zalo friend lookup and friend request settings (<c>NX_FRIEND_REQUEST_*</c>); disabled by default.</summary>
     public ChannelFriendRequestSettings FriendRequests { get; init; } = ChannelFriendRequestSettings.Default;
 
+    /// <summary>Channel poll switches (<c>NX_CHANNEL_POLL_*</c>); off by default.</summary>
+    public ChannelPollSettings ChannelPolls { get; init; } = ChannelPollSettings.Default;
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -180,6 +183,7 @@ internal sealed class HostOptions
             Retention = RetentionOptions.FromEnvironment(),
             DataSubjects = DataSubjectOptions.FromEnvironment(),
             FriendRequests = ChannelFriendRequestSettings.Parse(ReadOptional(ChannelFriendRequestSettings.EnabledVariable), ReadOptional(ChannelFriendRequestSettings.DailyCapVariable)),
+            ChannelPolls = ChannelPollSettings.Parse(ReadOptional(ChannelPollSettings.ReadEnabledVariable)),
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };
