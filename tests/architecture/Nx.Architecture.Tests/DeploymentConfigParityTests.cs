@@ -180,6 +180,7 @@ public sealed partial class DeploymentConfigParityTests
             .Select(m => m.Groups["path"].Value)];
         Assert.Contains("postgres/runtime-role.sql", mounted);
         Assert.Contains("seaweedfs/entrypoint.sh", mounted);
+        Assert.Contains("postgres/upgrade.sh", mounted);
 
         string[] scripts = [.. ScriptRunByRemoteDeploy().Matches(Read("deploy/remote-deploy.sh").Replace("\r", string.Empty, StringComparison.Ordinal))
             .Select(m => m.Groups["path"].Value)];
@@ -211,7 +212,7 @@ public sealed partial class DeploymentConfigParityTests
             _ = uploaded.Add(copy[2]["/srv/nx/".Length..] + Path.GetFileName(copy[1]));
         }
 
-        string[] read = [.. mounted, .. scripts, "docker-compose.yml", "remote-deploy.sh"];
+        string[] read = [.. mounted, .. scripts, "docker-compose.yml", "docker-compose.postgres17.yml", "remote-deploy.sh"];
         AssertNone(read.Where(m => !uploaded.Contains(m)), "files the host reads that 'Upload stack files' does not upload");
     }
 
