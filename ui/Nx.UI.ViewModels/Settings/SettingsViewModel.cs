@@ -247,7 +247,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLightThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsDarkThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsSystemThemeSelected))]
-    public partial ThemePreference Theme { get; set; } = ThemePreference.Dark;
+    public partial ThemePreference Theme { get; set; } = ThemePreference.System;
 
     /// <summary>Whether to apply a subtle conversation tint to the chat background.</summary>
     [ObservableProperty]

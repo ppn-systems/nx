@@ -48,6 +48,9 @@ public sealed class ShellApplication : Application
     private AppShellView? _rootView;
     private Window? _mainWindow;
 
+    /// <summary>The preferences file; <see langword="null"/> is the per-user one.</summary>
+    internal string? PreferencesFilePath { get; init; }
+
     /// <summary>The exception boundary of the process, installed by <see cref="Initialize"/>.</summary>
     internal UIFaultBoundary? FaultBoundary { get; private set; }
 
@@ -65,6 +68,9 @@ public sealed class ShellApplication : Application
             () => _shellViewModel?.NotifyUnexpectedFailure(),
             () => _shellViewModel?.NotifyNotAllowed());
         ClientTheme.Install(this);
+
+        // Read here, before any window or view exists: the load the shell does later would show a frame in another theme.
+        this.ApplyThemePreference(new JsonFileUserPreferencesStore(this.PreferencesFilePath).ReadTheme());
     }
 
     /// <inheritdoc />
@@ -81,7 +87,7 @@ public sealed class ShellApplication : Application
         JsonFileKnownHostStore knownHosts = new();
         ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVault.Create();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create(), sessionVault: vault);
-        JsonFileUserPreferencesStore preferencesStore = new();
+        JsonFileUserPreferencesStore preferencesStore = new(this.PreferencesFilePath);
         JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
 
@@ -141,10 +147,7 @@ public sealed class ShellApplication : Application
             _ = _shellViewModel.RestoreLastSessionAsync();
         }
 
-        _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
-        _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
-        this.ApplyThemePreference(_shellViewModel.ThemePreference);
-        _ = this.LoadPreferencesAsync(_shellViewModel);
+        this.FollowShell(_shellViewModel);
 
         _rootView = CreateRootView(_shellViewModel);
 
@@ -219,6 +222,18 @@ public sealed class ShellApplication : Application
         AppShellView root = new() { DataContext = shell };
         _ = KeyboardBinder.Bind(root);
         return root;
+    }
+
+    /// <summary>
+    /// Follows what <paramref name="shell"/> chooses from now on and loads its preferences. Its theme is not applied
+    /// before they are loaded: until then it is only the default, and <see cref="Initialize"/> applied the stored one.
+    /// </summary>
+    internal void FollowShell(AppShellViewModel shell)
+    {
+        _shellViewModel = shell;
+        shell.PropertyChanged += this.OnShellPropertyChanged;
+        shell.L.LocaleChanged += this.OnLocaleChanged;
+        _ = this.LoadPreferencesAsync(shell);
     }
 
     private void ApplyContentProtectionLevel()
