@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Socket.Connection;
 using Xunit;
 
@@ -63,6 +65,23 @@ public sealed class SocketSessionRequestOptionsTests
             RequestOptions options = await CaptureAsync(call).ConfigureAwait(true);
             Assert.True(options.RetryOnRejection);
             Assert.True(options.FailOnDirective);
+        }
+    }
+
+    [Fact]
+    public async Task MarkConversationRead_RefusedAfterItsRetries_IsAnAnswer()
+    {
+        SocketSession session = new(new SocketSessionOptions
+        {
+            WebSocketUri = new Uri("wss://nx.example.com/ws/"),
+            ServerPublicKeyHex = new string('a', 64),
+            // Stands for the rejection the SDK throws once its retries are used up.
+            RequestOptionsObserver = static _ => throw new RequestRejectedException(
+                ProtocolReason.RATE_LIMITED, ProtocolAdvice.RETRY, 0, 0, TimeSpan.FromSeconds(1), 0),
+        });
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Equal(OpStatus.RateLimited, await session.Conversations.MarkConversationReadAsync(Guid.CreateVersion7(), 1).ConfigureAwait(true));
         }
     }
 

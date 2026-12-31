@@ -546,19 +546,22 @@ public sealed class SaveFailureTests
             Queue<TaskCompletionSource<OpStatus>> waiting = HoldMarkReads(session);
             refreshes = 0;
             int most = 0;
+            // One refusal among them is an answer: the others stay four at a time.
+            OpStatus next = OpStatus.RateLimited;
 
             Task all = vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
             while (waiting.Count > 0)
             {
                 most = Math.Max(most, waiting.Count);
-                waiting.Dequeue().SetResult(OpStatus.Ok);
+                waiting.Dequeue().SetResult(next);
+                next = OpStatus.Ok;
             }
 
             await all.ConfigureAwait(true);
 
             Assert.Equal(4, most);
             Assert.Equal(1, refreshes);
-            Assert.Equal(0, vm.ConversationList.InternalUnreadTotal);
+            Assert.Equal(1, vm.ConversationList.InternalUnreadTotal);
         }
     }
 
