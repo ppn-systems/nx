@@ -18,6 +18,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -107,6 +108,35 @@ public sealed class UnansweredContactsTests
         Assert.Equal(0, vm.Contacts.Friends.TotalFriendsCount);
         Assert.Empty(Listed(vm));
         Assert.All(await _store.LoadRoomsAsync().ConfigureAwait(true), static room => Assert.True(room.IsStranger));
+    }
+
+    [Fact]
+    public async Task AReadThatEndsAfterTheSessionClosed_WritesNothing()
+    {
+        await this.StoreRoomsFromServerAsync().ConfigureAwait(true);
+        this.ServerAnswers(OpStatus.Ok);
+        FakeWorkspaceSessionState state = new() { IsDisposed = true };
+        ContactSessionService contacts = new(_socket, _store, state);
+
+        ContactsSnapshot read = await contacts.LoadContactsAsync().ConfigureAwait(true);
+
+        Assert.Equal(6, read.Friends.Count);
+        Assert.All(await _store.LoadRoomsAsync().ConfigureAwait(true), static room => Assert.False(room.IsStranger));
+    }
+
+    [Fact]
+    public async Task AStoreThatCannotWrite_DoesNotFailTheRead()
+    {
+        this.ServerAnswers(OpStatus.Ok);
+        ILocalWorkspaceStore broken = Substitute.For<ILocalWorkspaceStore>();
+        _ = broken.SetStrangerFlagsAsync(Arg.Any<IReadOnlySet<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("disk full")));
+        ContactSessionService contacts = new(_socket, broken);
+
+        ContactsSnapshot read = await contacts.LoadContactsAsync().ConfigureAwait(true);
+
+        Assert.True(read.IsAnswered);
+        Assert.Equal(6, read.Friends.Count);
     }
 
     [Theory]

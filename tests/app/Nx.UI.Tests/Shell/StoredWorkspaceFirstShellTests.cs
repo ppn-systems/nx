@@ -97,7 +97,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
             account.Rooms.SetCanceled();
 
             Assert.True(shell.IsShowingWorkspace);
@@ -113,7 +113,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
             await shell.ActiveWorkspace!.SelectRoomAsync(s_second).ConfigureAwait(true);
 
             account.Answer(s_first, s_second);
@@ -129,7 +129,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
 
             await shell.OpenPushTargetAsync(new RoomPushTarget(s_organization, s_second)).ConfigureAwait(true);
 
@@ -144,7 +144,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
             Guid open = shell.ActiveWorkspace!.Room.ActiveRoomId;
 
             await shell.OpenPushTargetAsync(new RoomPushTarget(s_organization, s_new)).ConfigureAwait(true);
@@ -162,7 +162,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
             await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             account.Answer(s_first, s_second);
@@ -180,7 +180,7 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, account).ConfigureAwait(true);
             ((ISessionConnectionWorkspaceSession)account.Session).SessionEnded += Raise.Event<Action>();
 
             account.Rooms.SetException(new ObjectDisposedException("session"));
@@ -198,8 +198,8 @@ public sealed class StoredWorkspaceFirstShellTests
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
-            await shell.AttachSessionAsync(older.Session).ConfigureAwait(true);
-            await shell.AttachSessionAsync(newer.Session).ConfigureAwait(true);
+            await AttachStoredAsync(shell, older).ConfigureAwait(true);
+            await AttachStoredAsync(shell, newer).ConfigureAwait(true);
 
             older.Answer(s_new);
 
@@ -214,7 +214,7 @@ public sealed class StoredWorkspaceFirstShellTests
     {
         Account account = new(Scope, stored: true);
         AppShellViewModel shell = this.Shell();
-        await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+        await AttachStoredAsync(shell, account).ConfigureAwait(true);
         await shell.DisposeAsync().ConfigureAwait(true);
 
         account.Rooms.SetException(new ObjectDisposedException("session"));
@@ -238,7 +238,7 @@ public sealed class StoredWorkspaceFirstShellTests
             // Past the idle time of the lock, short of the time without a connection that closes the data.
             _time.Advance(TimeSpan.FromMinutes(6));
             store.SetResult([Room(s_first), Room(s_second)]);
-            await restore.ConfigureAwait(true);
+            await restore.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             // The lists are still held: the workspace is there, and already locked.
             Assert.False(account.Rooms.Task.IsCompleted);
@@ -258,7 +258,7 @@ public sealed class StoredWorkspaceFirstShellTests
         await using (shell.ConfigureAwait(true))
         {
             shown.Answer(s_first);
-            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await shell.RestoreLastSessionAsync().WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
             Assert.Same(shown.Session, shell.ActiveWorkspace!.Session);
             _ = quiet.Session.Received(1).LoadRoomsAsync(Arg.Any<CancellationToken>());
@@ -267,6 +267,14 @@ public sealed class StoredWorkspaceFirstShellTests
             shell.Servers.Single(static item => item.ScopeKey == "fedcba9876543210").SelectCommand.Execute(null);
             Assert.Equal([s_new], Listed(shell));
         }
+    }
+
+    // Fails rather than waits when the attach needs the server's lists.
+    private static Task AttachStoredAsync(AppShellViewModel shell, Account account)
+    {
+        Task attach = shell.AttachSessionAsync(account.Session);
+        Assert.True(attach.IsCompletedSuccessfully, "The workspace waited for the server.");
+        return attach;
     }
 
     private static List<Guid> Listed(AppShellViewModel shell)
