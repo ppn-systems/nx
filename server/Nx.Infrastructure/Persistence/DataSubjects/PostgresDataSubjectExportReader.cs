@@ -89,7 +89,8 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 r.GetInt16(6),
                 r.IsDBNull(7) ? null : r.GetGuid(7),
                 r.IsDBNull(8) ? null : r.GetString(8),
-                r.IsDBNull(9) ? null : r.GetGuid(9)),
+                r.IsDBNull(9) ? null : r.GetGuid(9),
+                r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10)),
             ct);
 
     /// <inheritdoc />
