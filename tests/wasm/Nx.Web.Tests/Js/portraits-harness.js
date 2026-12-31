@@ -131,7 +131,7 @@ const scenarios = {
     async whatIsNoPictureOrTooLargeIsNeverDecoded() {
         const [[element, key]] = show('m');
         const refused = {
-            svg: ascii('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>'),
+            svg: ascii('<svg width="1" height="1"></svg>'),
             heic: [...be(24, 4), ...ascii('ftypheic'), ...Array(20).fill(0)],
             html: ascii('<!doctype html><title>image</title>'),
             cutShort: png(96, 96).slice(0, 20),
