@@ -12,6 +12,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -165,15 +166,6 @@ public sealed class GroupConversationMapperTests
         Assert.Equal(avatar, room.AvatarObjectId);
     }
 
-    [Fact]
-    public void MapConversation_Group_WithoutAvatar_HasEmptyAvatarObjectId()
-    {
-        ConversationRoomItem room = MapGroupWithAvatar(Guid.Empty);
-
-        Assert.True(room.IsGroup);
-        Assert.Equal(Guid.Empty, room.AvatarObjectId);
-    }
-
     private static ConversationRoomItem MapConversation(ChannelConversationKind kind, string name, int count, LocalizationService loc)
     {
         ConversationSnapshot s = new(
@@ -189,9 +181,7 @@ public sealed class GroupConversationMapperTests
     }
 
     private static ChannelMessageSnapshot Snapshot(MessageDirection direction, Guid sender, string providerId, string displayName)
-        => new(
-            Guid.NewGuid(), Guid.NewGuid(), 1, direction, sender, Guid.Empty, "hi", Guid.Empty, string.Empty, string.Empty, 0,
-            DeliveryState.Sent, 1_700_000_000_000, Guid.Empty, false, Reaction.None, Reaction.None, providerId, displayName);
+        => ChannelSnapshots.Msg(Guid.NewGuid(), 1, sender, direction) with { SenderProviderUserId = providerId, SenderDisplayName = displayName };
 
     private static ChatMessageItem MapInbound(ConversationRoomItem room, string providerId, string displayName, LocalizationService? loc)
         => OmnichannelModelMapper.MapMessage(

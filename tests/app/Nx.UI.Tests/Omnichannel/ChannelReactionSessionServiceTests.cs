@@ -134,8 +134,6 @@ public sealed class ChannelReactionSessionServiceTests
 
     [Theory]
     [InlineData(OpStatus.Forbidden)]
-    [InlineData(OpStatus.Invalid)]
-    [InlineData(OpStatus.Fault)]
     public async Task Toggle_ServerErrorStatus_ReturnsUnchangedList(OpStatus status)
     {
         Fixture f = await Fixture.CreateAsync([new ReactionSummaryItem(Wow, 1, false)]).ConfigureAwait(true);

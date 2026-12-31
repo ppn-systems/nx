@@ -34,7 +34,9 @@ Allowed, each as its own later prompt, always agent-initiated and rate-limited p
 - Zalo group chat: receive and reply in groups the connected account already belongs to, and see the participants.
 - Polls of a Zalo group the account already belongs to: see them, vote, create, and end the account's own. One poll and one group per agent action, limits enforced on the server, an audit row with ids only. Who voted is never stored or shown.
 - Friend requests and find-by-phone: manual, one at a time (one target per agent action, no UI that accepts a list), with per-account daily caps and cooldowns enforced on the server and recorded in an audit row with ids only; never bulk, never scanning.
-- Conversation pin, mute and labels sync: off by default, enabled per account only after it was verified on a real account.
+- Conversation pin, mute and labels sync.
+
+**Built features are on** (owner decision 2026-12-31): every built Zalo personal feature works without setting anything. A new Zalo feature the owner approved ships on by default, with a variable that turns it off.
 
 Still forbidden: bulk or marketing messaging, bots and auto-replies, automatic votes, one poll sent to several groups, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
 
@@ -54,6 +56,7 @@ Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching th
 - **A provider media URL is never kept.** Media is re-hosted into Nx storage and the URL is removed from the stored payload on every outcome.
 - **Every change a client shows moves the message's change cursor** (`omni_message_change`), and database triggers do it at commit time; no statement writes the cursor itself. A column of `omni_message` is counted unless the trigger's ignore list names it; put only columns no client sees on that list. While the stamp holds the organization's counter row, no row with a foreign key may be written and no other row locked: PostgreSQL re-checks the keys of a row a transaction updates twice, which locks the parent and deadlocks against send, inbound apply and erasure. Chunk any mass update of messages (commit time grows with the square of the row count).
 - **A reply leaves only through the channel account of its conversation**, never through another account's session.
+- **The file library (D12, D14) holds the files of customer conversations, whoever sent them.** Deleting one removes Nx's copy only: the platform keeps its own, so no connector is asked to remove it. When the sender of a file is a member of a customer group chat and not the contact of the conversation, the list never carries the name, only "a member of the group" (D17); the name comes with the reply that opens the file, which is audited. A contact of a direct conversation is shown by the shown name, as in the CRM, and no phone number appears anywhere. The rights and the audit are in `identity-and-privacy`.
 - **Provider credentials are write-only**: Zalo session material and Facebook Page tokens are stored encrypted, bound to organization and account, never returned to a client, logged, audited or placed in a notification.
 - **Lock order: conversation, then contact; several rows of one table in id order.** A contact merge, inbound apply and tag writes rely on it. A writer that holds a contact must not then lock a conversation, and a writer that creates a conversation for an existing contact first locks that contact (`FOR NO KEY UPDATE`) and checks that it was neither merged away nor erased. Nothing is merged onto an erased contact.
 - **Tags and quick replies belong to Nx.** They are never synchronised with a provider's own labels or quick messages.

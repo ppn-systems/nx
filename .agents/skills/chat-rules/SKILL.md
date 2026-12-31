@@ -47,7 +47,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 - What one member no longer sees (deleted for me, cleared history) is not a row change and moves no modification sequence. The room sync request names the lowest room sequence the client holds; the reply carries the sequence the member cleared up to and the ids they hid from there up, also in a limited result. Past `SyncRoomReply.MaxHiddenMessageIds` it names none and answers as a limited result. The client removes, in the transaction that applies the messages, the named and cleared rows and, for a limited result, the rows it held before the request that are not in the page; a row that arrived later stays.
 - A hide or clear that changed something sends `RoomListChangeKind.HistoryHidden` to that member's other connections only. No other member, log or push notification learns of it. A client syncs the room only if it holds any of it; otherwise the next load of the room removes the rows.
 - A clear for everybody (`ClearRoomHistoryForEveryone`; in a group its owner or an organization administrator, in a direct chat either of its two members and no one else; never a closed room) raises `history_floor_seq` and every member's `cleared_before_seq` in one transaction, never lowering, then posts `history.cleared` and audits. It also records `room.cleared_for_all_seq`, the only floor the purge may erase up to (a floor raised by adding a member erases nothing), even with `allow_new_member_history`; a legal hold keeps it.
-- A member gets no file of a message they cleared, by either clear: forwarding it answers `NotFound`. The overseer still reads it until the purge.
+- A member gets no file of a message they cleared, by either clear: forwarding it answers `NotFound`. The overseer still reads it until the purge, and only a clear for everybody takes its file out of the file library.
 
 ## Edit, recall, retention
 
@@ -55,6 +55,12 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 - Recall erases, it does not delete: the row stays as a tombstone with the body cleared, the pin is removed, the attachment object is marked recalled, mention rows and pending notifications are deleted and mention counts recomputed, all in one transaction. No edit history is kept.
 - The author's recall window and the other limits are constants in `ChatDomainPolicy`. A holder of the delete-any permission has no window, cannot remove messages in DMs, and is audited with ids only.
 - Retention purge also tombstones; see `identity-and-privacy`.
+
+## Files an administrator can see or remove
+
+- The file library (D12, being built, not yet in a release; rights and audit in `identity-and-privacy`) is never sent the text beside a file. A history cleared for all, a recalled and an expired message are not in it.
+- A message can lose its file and keep its text (D13). It is not a recall, and the message cannot be edited afterwards.
+- `compliance.file.delete` reaches the files of private channels and of 1-1 messages too, which the library never opens (D12). It removes a file, never a message, so the delete-any permission still removes no message in a DM.
 
 ## Mentions, receipts, notifications
 

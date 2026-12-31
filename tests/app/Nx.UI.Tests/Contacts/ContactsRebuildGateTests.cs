@@ -24,20 +24,14 @@ public sealed class ContactsRebuildGateTests
     private static readonly Guid s_newest = Guid.Parse("01930000-0000-7000-8000-00000000c002");
     private static readonly Guid s_older = Guid.Parse("01930000-0000-7000-8000-00000000c003");
 
-    [Fact]
-    public Task IncomingMessage_InDirectRoom_DoesNotRebuildContacts()
+    [Theory]
+    [InlineData("01930000-0000-7000-8000-00000000c002", false)]
+    [InlineData("01930000-0000-7000-8000-00000000c001", false)]
+    [InlineData("01930000-0000-7000-8000-00000000c001", true)]
+    public Task IncomingMessageUnreadOrMention_DoesNotRebuildContacts(string roomId, bool mention)
         => RunAsync(async (h, counter) =>
         {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_dm, 2));
-            Assert.Equal(0, counter.Count);
-            await Task.CompletedTask.ConfigureAwait(true);
-        });
-
-    [Fact]
-    public Task IncomingMessage_InNewestChannel_DoesNotRebuildContacts()
-        => RunAsync(async (h, counter) =>
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_newest, 2));
+            h.Push(NotifyLevelWorkspaceHarness.Incoming(Guid.Parse(roomId), 2, mentionsMe: mention, direct: mention));
             Assert.Equal(0, counter.Count);
             await Task.CompletedTask.ConfigureAwait(true);
         });
@@ -49,15 +43,6 @@ public sealed class ContactsRebuildGateTests
             ChatMessageItemFactory.PushAt(h, s_older, 2, NotifyLevelWorkspaceHarness.Now.AddMinutes(30));
             Assert.Equal(1, counter.Count);
             Assert.Equal(s_older, h.Vm.Contacts.Groups.JoinedGroups[0].RoomId);
-            await Task.CompletedTask.ConfigureAwait(true);
-        });
-
-    [Fact]
-    public Task UnreadAndMentionChange_DoesNotRebuildContacts()
-        => RunAsync(async (h, counter) =>
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_dm, 2, mentionsMe: true, direct: true));
-            Assert.Equal(0, counter.Count);
             await Task.CompletedTask.ConfigureAwait(true);
         });
 

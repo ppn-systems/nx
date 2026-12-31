@@ -113,6 +113,7 @@ public sealed class ChatReadPathGuardTests
         MemberId outsider = this.SeedMember("Outsider");
 
         Assert.Equal(OpStatus.NotFound, await this.RunAsync(operation, this.Context(outsider), room).ConfigureAwait(true));
+        await this.AssertSingleLookupAsync(room, outsider).ConfigureAwait(true);
     }
 
     [Theory]
@@ -123,6 +124,7 @@ public sealed class ChatReadPathGuardTests
         MemberId outsider = this.SeedMember("Outsider");
 
         Assert.Equal(OpStatus.Forbidden, await this.RunAsync(operation, this.Context(outsider), room).ConfigureAwait(true));
+        await this.AssertSingleLookupAsync(room, outsider).ConfigureAwait(true);
     }
 
     [Theory]
@@ -131,7 +133,10 @@ public sealed class ChatReadPathGuardTests
     {
         (RoomId _, MemberId caller) = await this.SeedRoomAsync(RoomKind.PublicChannel).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.NotFound, await this.RunAsync(operation, this.Context(caller), RoomId.NewVersion7()).ConfigureAwait(true));
+        RoomId unknown = RoomId.NewVersion7();
+
+        Assert.Equal(OpStatus.NotFound, await this.RunAsync(operation, this.Context(caller), unknown).ConfigureAwait(true));
+        await this.AssertSingleLookupAsync(unknown, caller).ConfigureAwait(true);
     }
 
     [Theory]

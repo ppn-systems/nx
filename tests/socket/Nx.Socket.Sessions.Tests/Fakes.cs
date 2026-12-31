@@ -23,6 +23,17 @@ namespace Nx.Socket.Sessions.Tests;
 internal sealed class TrackingTimeProvider : FakeTimeProvider
 {
     private int _timers;
+    private long? _stoppedAt;
+
+    /// <summary>The running clock stands still from here on, as it does while a phone sleeps; the date goes on.</summary>
+    public void StopRunningClock() => _stoppedAt = base.GetTimestamp();
+
+    public override long GetTimestamp() => _stoppedAt ?? base.GetTimestamp();
+
+    /// <summary>Moves the date alone: no timer comes due and the running clock stays.</summary>
+    public TimeSpan DateChange { get; set; }
+
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.DateChange;
 
     public int TimersCreated => Volatile.Read(ref _timers);
 
@@ -149,6 +160,19 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
         IsConnectedValue = status == TransportConnectStatus.Connected;
         return Task.FromResult(status);
+    }
+
+    private int _pingCalls;
+
+    public int PingCalls => Volatile.Read(ref _pingCalls);
+
+    /// <summary>What a ping does; without one it is answered.</summary>
+    public Func<Task<bool>>? Ping { get; set; }
+
+    public Task<bool> PingAsync(TimeSpan limit, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _pingCalls);
+        return this.Ping?.Invoke() ?? Task.FromResult(true);
     }
 
     public Task<SessionAuthReply> SignInWithPasswordAsync(string organizationSlug, string email, string password, Guid deviceId, string deviceName, CancellationToken ct = default)

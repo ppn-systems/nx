@@ -24,6 +24,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -280,10 +281,10 @@ public sealed class CustomerRowsHeadlessTests
                 return Pictures(host).Length == 1;
             }).ConfigureAwait(true);
 
-            Border key = Assert.Single(
-                host.View.GetVisualDescendants().OfType<Border>(),
-                static b => b.Name == "SenderPictureAdminKey" && b.FindAncestorOfType<Button>()?.IsEffectivelyVisible == true);
-            Assert.Equal(keyed, key.IsEffectivelyVisible);
+            Assert.Equal(
+                keyed ? 1 : 0,
+                host.View.GetVisualDescendants().OfType<Border>().Count(
+                    static b => b.Name == "AdminKeyBadge" && b.IsEffectivelyVisible && b.FindAncestorOfType<SenderAvatarView>() is not null));
         }).ConfigureAwait(true);
     }
 
@@ -397,19 +398,21 @@ public sealed class CustomerRowsHeadlessTests
             {
                 SenderAvatarView avatar = Shown();
                 return [.. avatar.GetVisualDescendants().OfType<Control>()
-                    .Where(static c => c is AvatarBadgeControl || c.Name is "SenderPicture" or "SenderPictureAdminKey" or "AdminKeyBadge")
+                    .Where(static c => c is AvatarBadgeControl || c.Name is "AvatarImage" or "AdminKeyBadge")
                     .Where(static c => c.IsEffectivelyVisible)
                     .Select(c => new Rect(c.TranslatePoint(default, row)!.Value, c.Bounds.Size))];
             }
 
             Rect[] inTheButton = Drawn();
-            Button button = Shown().FindAncestorOfType<Button>()!;
-            SenderAvatarView plain = row.GetVisualDescendants().OfType<SenderAvatarView>().Single(a => a.FindAncestorOfType<Button>() is null);
-            button.IsVisible = false;
-            plain.IsVisible = true;
+            MessageEntryViewModel entry = (MessageEntryViewModel)row.DataContext!;
+            row.DataContext = new MessageEntryViewModel(
+                entry.Model with { Header = entry.Model.Header with { Target = SenderTarget.None } },
+                null,
+                Substitute.For<IMessageRowActions>());
             host.Pump();
+            SenderAvatarView plain = Shown();
 
-            Assert.Same(plain, Shown());
+            Assert.Null(plain.FindAncestorOfType<Button>());
             Assert.Equal(inTheButton, Drawn());
         }).ConfigureAwait(true);
     }
@@ -576,7 +579,7 @@ public sealed class CustomerRowsHeadlessTests
 
     private static Image[] Pictures(ConversationViewHost host)
         => [.. host.View.GetVisualDescendants().OfType<Image>()
-            .Where(static i => i.Name == "SenderPictureImage" && i.IsEffectivelyVisible && i.Source is not null)];
+            .Where(static i => i.Name == "AvatarImage" && i.FindAncestorOfType<SenderAvatarView>() is not null && i.IsEffectivelyVisible && i.Source is not null)];
 
     private static Button AvatarButton(ConversationViewHost host)
         => host.View.GetVisualDescendants().OfType<AvatarBadgeControl>()
