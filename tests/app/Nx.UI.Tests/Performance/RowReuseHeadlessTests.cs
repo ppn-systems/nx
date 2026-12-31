@@ -19,8 +19,10 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
+using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -145,7 +147,7 @@ public sealed class RowReuseHeadlessTests
 
                     break;
                 default:
-                    // A room that is left, and an account or a lock that drops the rows.
+                    // A room that is left or opened: its rows are cleared.
                     timeline.TimelineEntries.Clear();
                     break;
             }
@@ -165,6 +167,56 @@ public sealed class RowReuseHeadlessTests
 
             await Task.CompletedTask.ConfigureAwait(true);
         });
+
+    [Fact]
+    public async Task TheLockAndAClosedAccount_LeaveNoContentInAPooledRow()
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher());
+                await using (shell.ConfigureAwait(true))
+                {
+                    Window window = HeadlessWindows.Track(new Window { Width = 1320, Height = 700, Content = new AppShellView { DataContext = shell } });
+                    PhoneRoom.AddTheme(window);
+                    window.Show();
+                    try
+                    {
+                        RowCostScene.Pump();
+                        WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+                        await workspace.SelectRoomAsync(workspace.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+                        RowCostScene.Pump();
+                        MessageTimelineViewModel timeline = workspace.MessageTimeline;
+                        MessageEntryViewModel gone = timeline.TimelineEntries.OfType<MessageEntryViewModel>().Last(static e => e.Message.Body.Length > 0);
+                        RowStackPanel[] panels = [.. window.GetVisualDescendants().OfType<RowStackPanel>()];
+                        Assert.Equal(2, panels.Length);
+                        _ = timeline.TimelineEntries.Remove(gone);
+                        RowCostScene.Pump();
+
+                        shell.IsWorkspaceLocked = true;
+                        RowCostScene.Pump();
+
+                        Control[] pooled = [.. panels.SelectMany(static p => p.Children).Where(static c => !c.IsVisible)];
+                        Assert.NotEmpty(pooled);
+                        Assert.All(pooled, static row => Assert.Null(row.DataContext));
+                        Assert.DoesNotContain(
+                            panels.SelectMany(static p => p.GetVisualDescendants()).OfType<TextBlock>(),
+                            t => t.Text?.Contains(gone.Message.Body, StringComparison.Ordinal) == true);
+
+                        // What a closed account does to the screen: nothing of it is shown any more.
+                        shell.ActiveWorkspace = null;
+                        RowCostScene.Pump();
+
+                        Assert.All(panels, static p => Assert.Empty(p.Children));
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
 
     [Fact]
     public Task APictureOfARowThatIsGivenBack_IsDropped()

@@ -242,7 +242,7 @@ public sealed class RowStackPanel : VirtualizingPanel
                 break;
         }
 
-        // An emptied list is a room or an account that was left, or a locked shell: it keeps no rows either.
+        // An emptied list is a room or an account that was left: it keeps no rows either.
         if (this.Items.Count == 0)
         {
             this.DropPool();
