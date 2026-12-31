@@ -179,6 +179,61 @@ public sealed class UnansweredContactsTests
         }
     }
 
+    // The path of the app: the contacts read writes to the database, which is closed and opened again between the reads.
+    [Fact]
+    public async Task AContactsRead_WritesTheFlagToTheDatabase_BothWays()
+    {
+        string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
+        string path = Path.Combine(folder, "workspace.db");
+        try
+        {
+            Guid friendRoom = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
+            await InDatabaseAsync(path, async store =>
+            {
+                await store.UpsertRoomAsync(Direct(friendRoom, s_friends[0])).ConfigureAwait(true);
+                await store.UpsertRoomAsync(Direct(s_strangerRoom, s_stranger)).ConfigureAwait(true);
+                this.ServerAnswers(OpStatus.Ok);
+                _ = await new ContactSessionService(_socket, store).LoadContactsAsync().ConfigureAwait(true);
+            }).ConfigureAwait(true);
+
+            await InDatabaseAsync(path, async store =>
+            {
+                Assert.Equal([s_strangerRoom], await StrangersAsync(store).ConfigureAwait(true));
+                using IRoomListReplacement replacement = store.BeginRoomListReplacement();
+                await replacement.ReplaceAsync([Direct(friendRoom, s_friends[0]), Direct(s_strangerRoom, s_stranger)]).ConfigureAwait(true);
+            }).ConfigureAwait(true);
+
+            await InDatabaseAsync(path, async store =>
+            {
+                Assert.Equal([s_strangerRoom], await StrangersAsync(store).ConfigureAwait(true));
+
+                // Now a friend: the next answered read takes the flag away.
+                _ = _socket.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new SyncContactsOutcome(
+                    OpStatus.Ok, true, [new FriendContactSnapshot(s_stranger, "Bạn", "ban@example.test", Guid.Empty)], [], [], [])));
+                _ = await new ContactSessionService(_socket, store).LoadContactsAsync().ConfigureAwait(true);
+            }).ConfigureAwait(true);
+
+            await InDatabaseAsync(path, async store => Assert.Equal([friendRoom], await StrangersAsync(store).ConfigureAwait(true)))
+                .ConfigureAwait(true);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static async Task InDatabaseAsync(string path, Func<SqliteLocalWorkspaceStore, Task> body)
+    {
+        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            await body(store).ConfigureAwait(true);
+        }
+    }
+
+    private static async Task<List<Guid>> StrangersAsync(SqliteLocalWorkspaceStore store)
+        => [.. (await store.LoadRoomsAsync().ConfigureAwait(true)).Where(static r => r.IsStranger).Select(static r => r.RoomId)];
+
     private static ConversationRoomItem Direct(Guid roomId, Guid peer) => new()
     {
         RoomId = roomId,

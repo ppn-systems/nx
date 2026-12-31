@@ -111,7 +111,7 @@ public sealed class WorkspaceRefreshOrderTests
         Task load = vm.InitializeAsync();
         Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
 
-        contacts.SetResult(ContactsSnapshot.Empty);
+        contacts.SetResult(new ContactsSnapshot());
         await load.ConfigureAwait(true);
         Assert.Equal(s_room, vm.Room.ActiveRoomId);
     }
@@ -177,7 +177,7 @@ public sealed class WorkspaceRefreshOrderTests
         Task load = vm.InitializeAsync();
 
         Assert.Equal(s_room, Assert.Single(vm.ConversationList.Conversations).RoomId);
-        contacts.SetResult(ContactsSnapshot.Empty);
+        contacts.SetResult(new ContactsSnapshot());
         await load.ConfigureAwait(true);
     }
 
@@ -218,7 +218,7 @@ public sealed class WorkspaceRefreshOrderTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(stranger ? [room, direct] : [room]));
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
         return session;
     }
 }
