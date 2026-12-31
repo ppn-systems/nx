@@ -62,7 +62,7 @@ internal static class HeadlessWindows
     {
         lock (s_lock)
         {
-            s_windows.Remove((Window)sender!);
+            _ = s_windows.Remove((Window)sender!);
         }
     }
 
