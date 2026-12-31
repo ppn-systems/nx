@@ -7,7 +7,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Notifications;
 
 /// <summary>Decides which shell events show a toast, what it says and which conversation it opens.</summary>
 /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>

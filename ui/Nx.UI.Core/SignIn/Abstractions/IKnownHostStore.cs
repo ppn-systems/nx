@@ -3,9 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.SignIn.Abstractions;
 
 /// <summary>
 /// Store for SSH-style TOFU-pinned X25519 server public keys keyed by <c>host:port</c>.

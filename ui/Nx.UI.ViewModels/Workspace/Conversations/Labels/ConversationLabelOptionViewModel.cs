@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 /// <summary>
 /// Conversation label row shared by the sidebar <c>Labels</c> filter flyout and the Manage Labels modal.

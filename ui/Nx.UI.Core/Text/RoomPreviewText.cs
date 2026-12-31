@@ -6,7 +6,8 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Text.MessageText;
 
 namespace Nx.UI.Core.Text;
 

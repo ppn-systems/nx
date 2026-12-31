@@ -8,11 +8,12 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Notices;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

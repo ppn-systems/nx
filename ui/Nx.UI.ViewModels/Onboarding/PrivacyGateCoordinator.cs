@@ -5,11 +5,15 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Shell.Scopes;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>Holds a session out of the workspace until the privacy notice gate lets it through, then attaches it.</summary>
 /// <remarks>

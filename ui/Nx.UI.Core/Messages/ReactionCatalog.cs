@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Messages;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>One reaction a user can pick on a message: the contract kind, its glyph and its localized name key.</summary>
 /// <param name="Reaction">Contract reaction kind.</param>

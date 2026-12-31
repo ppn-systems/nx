@@ -7,10 +7,14 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
 
 /// <summary>Builds what the row of a received friend request shows.</summary>
 internal static class FriendInviteProjector

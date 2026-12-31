@@ -9,9 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

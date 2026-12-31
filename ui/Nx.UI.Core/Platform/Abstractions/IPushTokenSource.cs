@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Push;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>
 /// Platform source of the push token for this device (FCM on Android, APNs device token on iOS).

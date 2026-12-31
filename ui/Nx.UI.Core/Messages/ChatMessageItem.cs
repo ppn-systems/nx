@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>
 /// Immutable client representation of a chat message or internal agent note.

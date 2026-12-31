@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
 
 namespace Nx.UI.ViewModels.Settings;
 

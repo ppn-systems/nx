@@ -9,7 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Timeline;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

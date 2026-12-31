@@ -8,8 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

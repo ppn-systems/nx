@@ -7,7 +7,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 namespace Nx.UI.Components.Views.Composer;
 

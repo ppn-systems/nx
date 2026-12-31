@@ -1,9 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 /// <summary>What a message says about its own send, under the message and in its details.</summary>
 internal static class DeliveryStateText

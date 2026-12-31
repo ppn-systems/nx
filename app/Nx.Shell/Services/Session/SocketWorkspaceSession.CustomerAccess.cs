@@ -5,8 +5,8 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

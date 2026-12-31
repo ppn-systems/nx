@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Workspace;
 
 /// <summary>One place where the signed-in member is signed in.</summary>
 /// <param name="DeviceSessionId">Identity of the sign-in, used to end it.</param>

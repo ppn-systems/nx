@@ -3,9 +3,9 @@
 
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
 
 /// <summary>
 /// What the member pressed on one card and what came of it, kept while its row is built again or another

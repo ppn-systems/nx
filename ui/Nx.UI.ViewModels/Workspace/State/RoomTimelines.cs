@@ -5,7 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
 
 namespace Nx.UI.ViewModels.Workspace.State;
 

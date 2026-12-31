@@ -7,14 +7,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>
 /// Participant picker opened by typing <c>@</c> in the composer of an omnichannel group conversation. It never writes

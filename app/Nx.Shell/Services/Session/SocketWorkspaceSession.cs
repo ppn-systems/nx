@@ -21,9 +21,17 @@ using Nx.Socket.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Sessions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

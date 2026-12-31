@@ -8,12 +8,12 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 /// <summary>
 /// The "search people" part of every place that picks a colleague: the first page when it opens, a search shortly after

@@ -5,7 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 
 /// <summary>
 /// Editable option row inside <see cref="CreatePollModalViewModel"/>.

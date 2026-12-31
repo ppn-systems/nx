@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Tests.Fixtures;
 

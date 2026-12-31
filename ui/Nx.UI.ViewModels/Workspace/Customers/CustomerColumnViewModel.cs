@@ -5,7 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;

@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>One step of the organization's deals.</summary>
 /// <param name="StageId">Step identifier.</param>

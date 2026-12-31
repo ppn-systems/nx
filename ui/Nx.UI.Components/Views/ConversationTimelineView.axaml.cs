@@ -12,7 +12,7 @@ using Avalonia.Threading;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
 
 namespace Nx.UI.Components.Views;
 

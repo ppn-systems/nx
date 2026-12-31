@@ -6,10 +6,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 /// <summary>
 /// Adapts organization-shared omnichannel label methods on <see cref="IOmnichannelWorkspaceSession"/>

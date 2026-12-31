@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Pictures;
 
 /// <summary>
 /// Per-workspace avatar loader: reads each avatar object from the local disk cache (0 network) when present and

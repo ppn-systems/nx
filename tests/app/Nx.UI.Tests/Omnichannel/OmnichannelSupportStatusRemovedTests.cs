@@ -3,7 +3,8 @@
 
 using System;
 using System.Text.Json;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

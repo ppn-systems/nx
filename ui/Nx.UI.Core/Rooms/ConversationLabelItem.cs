@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Immutable client representation of a personal conversation label and its tagged room IDs.

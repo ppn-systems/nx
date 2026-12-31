@@ -18,10 +18,12 @@ using NSubstitute;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -167,7 +169,7 @@ public sealed class PhoneDuplicateCardHeadlessTests
                     TextBlock[] counts =
                     [
                         .. panel.GetVisualDescendants().OfType<TextBlock>()
-                            .Where(static t => t.DataContext is Nx.UI.ViewModels.Workspace.Omnichannel.OmnichannelMergeCandidateViewModel c && t.Text == c.CountText),
+                            .Where(static t => t.DataContext is Nx.UI.ViewModels.Workspace.Omnichannel.Contacts.OmnichannelMergeCandidateViewModel c && t.Text == c.CountText),
                     ];
                     Assert.Equal(count, counts.Length);
                     Assert.All(counts, static t => Assert.False(t.IsVisible));

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>The notifications of the operating system, on a platform that has them.</summary>
 public interface IDesktopNotifier

@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Chat.Rooms;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Whether the signed-in member may post in a room, for what the client offers. It mirrors the room part (kind, role,

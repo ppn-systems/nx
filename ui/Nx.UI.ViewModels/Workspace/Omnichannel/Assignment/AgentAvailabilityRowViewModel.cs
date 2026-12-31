@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Routing;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 
 /// <summary>Immutable team row: one agent's receive status and load.</summary>
 public sealed class AgentAvailabilityRowViewModel

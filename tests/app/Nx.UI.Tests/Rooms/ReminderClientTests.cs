@@ -22,11 +22,12 @@ using Nx.Socket.Chat;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Board;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

@@ -3,9 +3,8 @@
 
 using System;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>Evaluates a timed room mute against the clock instead of trusting the stored flag.</summary>
 public static class RoomMuteState

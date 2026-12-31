@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Members;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              x:Class="Nx.UI.Components.Views.Details.MembersPaneView"

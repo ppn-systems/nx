@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;

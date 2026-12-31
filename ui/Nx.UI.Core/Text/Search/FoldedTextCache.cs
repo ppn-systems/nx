@@ -4,7 +4,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.Search;
 
 /// <summary>
 /// Keeps the folded form of each string a search looks through, for as long as that string itself is held, so that the

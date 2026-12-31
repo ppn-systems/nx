@@ -7,10 +7,11 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 /// <summary>
 /// Fire-and-forget background loader that fills image-message bytes from the local disk cache

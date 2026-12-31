@@ -4,9 +4,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>The filtered customer inbox of the server. Nothing it answers is stored on the device.</summary>
 public interface IInboxClient

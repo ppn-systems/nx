@@ -9,13 +9,20 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
+using Nx.UI.ViewModels.Workspace.Notices;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
+using Nx.UI.ViewModels.Workspace.State;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>
 /// The customer behind an omnichannel room: inline edit and copy, the member's omnichannel rights, the error line,

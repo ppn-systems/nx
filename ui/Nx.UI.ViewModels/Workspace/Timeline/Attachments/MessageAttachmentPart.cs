@@ -2,10 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 /// <summary>The unchanging presentation of a row's attachment.</summary>
 public sealed record MessageAttachmentPart(

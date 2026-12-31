@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 /// <summary>
 /// The rows of a multi-select colleague list across searches: a row is made once per member and kept, so a tick

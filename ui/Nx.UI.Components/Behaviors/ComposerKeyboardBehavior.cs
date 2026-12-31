@@ -8,6 +8,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 namespace Nx.UI.Components.Behaviors;
 

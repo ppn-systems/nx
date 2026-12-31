@@ -5,15 +5,19 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
+using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 /// <summary>What a member does to one message: pin, star, react, copy, send again, remove unsent, delete for me.</summary>
 internal sealed class MessageOperations(

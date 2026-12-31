@@ -24,26 +24,26 @@ public sealed class PersonalDataTokenScanTests
             socket/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs
             app/Nx.Shell/Services/Omnichannel/GroupParticipantSessionService.cs
             socket/Nx.Socket/Abstractions/IGroupParticipantSocketClient.cs
-            ui/Nx.UI.Core/Abstractions/IGroupParticipantClient.cs
+            ui/Nx.UI.Core/Omnichannel/Abstractions/IGroupParticipantClient.cs
             """ },
 
         // Names in the participant panel, the mention picker and the draft.
         { NoLogNoStore, """
-            ui/Nx.UI.ViewModels/Workspace/Omnichannel/GroupParticipantsViewModel.cs
-            ui/Nx.UI.ViewModels/Workspace/Omnichannel/GroupParticipantItemViewModel.cs
-            ui/Nx.UI.ViewModels/Workspace/Composer/ComposerMentionDraft.cs
-            ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionPickerViewModel.cs
-            ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionCandidateViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/GroupParticipantsViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/GroupParticipantItemViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/Suggestions/ComposerMentionDraft.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/Suggestions/ChannelMentionPickerViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/Suggestions/ChannelMentionCandidateViewModel.cs
             """ },
 
         // The phone number of a friend request.
         { NoLogNoStore + " Telemetry Activity", """
             socket/Nx.Socket/Abstractions/IChannelFriendSocketClient.cs
             socket/Nx.Socket/Omnichannel/ChannelFriendSocketClient.cs
-            ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs
+            ui/Nx.UI.Core/Omnichannel/Abstractions/IChannelFriendRequestClient.cs
             app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs
-            ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestModalViewModel.cs
-            ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestPoller.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestModalViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestPoller.cs
             """ },
     };
 

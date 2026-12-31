@@ -4,7 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>
 /// Registers or unregisters the client application to launch automatically on system startup.

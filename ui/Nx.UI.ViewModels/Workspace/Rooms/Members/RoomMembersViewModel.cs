@@ -8,13 +8,15 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Notices;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Members;
 
 /// <summary>Members sub-pane of the details drawer: entries, count label, role changes and removals.</summary>
 public sealed partial class RoomMembersViewModel : ObservableObject

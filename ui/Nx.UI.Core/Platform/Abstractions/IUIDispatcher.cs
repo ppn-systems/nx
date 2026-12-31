@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>
 /// UI-thread marshaling abstraction so ViewModels remain independent of the UI framework dispatcher.

@@ -5,7 +5,7 @@ using System;
 using System.Globalization;
 using System.Text;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.SignIn;
 
 /// <summary>
 /// Computes the deterministic per-(server, organization, member) isolation key used for storage and secure-store prefixes.

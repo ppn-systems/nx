@@ -3,8 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// One page of an internal room's history: the newest rows below the sequence asked for, oldest first.

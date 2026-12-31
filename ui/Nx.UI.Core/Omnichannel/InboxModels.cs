@@ -5,8 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>What the inbox asks the server for; every filter set must hold.</summary>
 public sealed record InboxFilter

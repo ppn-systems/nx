@@ -17,12 +17,12 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Components.Views.Timeline;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Rooms;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

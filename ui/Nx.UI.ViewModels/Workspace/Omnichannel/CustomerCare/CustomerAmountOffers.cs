@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>
 /// What a deal is closed with, on the care card and on the board: what typed digits may mean, and the reasons of a lost

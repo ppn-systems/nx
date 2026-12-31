@@ -6,10 +6,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Platform;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Fixtures;

@@ -8,14 +8,15 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Omnichannel.FollowUps;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
+using Nx.UI.ViewModels.Workspace.Rooms.Board;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>The small form that sets the next task: kind, note, member and a time.</summary>
 public sealed partial class CustomerTaskFormViewModel : ObservableObject

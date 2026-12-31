@@ -6,14 +6,16 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Conversations.Labels;
+using Nx.UI.ViewModels.Workspace.Notices;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Details;
 
 /// <summary>
 /// The quick-assign label toggles of the active room: personal labels for an internal room, organization tags for a

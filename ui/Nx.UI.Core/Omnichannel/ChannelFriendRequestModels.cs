@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>Answer to a lookup, send or undo start packet. Carries no phone number.</summary>
 public sealed record ChannelFriendRequestStart(OpStatus Status, ChannelFriendRequestRefusal Refusal, Guid RequestId);

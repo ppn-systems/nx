@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>One member who voted for an option.</summary>
 /// <param name="MemberId">Voter.</param>

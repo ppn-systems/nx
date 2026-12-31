@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
 /// Optional capability of an <see cref="IWorkspaceSession"/> that reports a call finally rejected as rate limited.

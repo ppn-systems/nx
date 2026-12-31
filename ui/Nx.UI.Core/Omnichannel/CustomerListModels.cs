@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>Which customers in care to read.</summary>
 /// <param name="EndOfDayUtc">The end of the device's local day.</param>

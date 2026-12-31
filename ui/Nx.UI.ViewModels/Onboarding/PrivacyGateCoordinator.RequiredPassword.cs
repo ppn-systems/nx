@@ -4,10 +4,12 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>
 /// Holds a session with a temporary password in front of the privacy notice, in the same single hold: it is replaced,

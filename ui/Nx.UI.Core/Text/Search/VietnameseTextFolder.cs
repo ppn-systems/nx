@@ -5,7 +5,7 @@ using System;
 using System.Globalization;
 using System.Text;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.Search;
 
 /// <summary>
 /// Vietnamese-aware text normalization, diacritic folding, and avatar initials extraction.

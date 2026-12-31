@@ -7,9 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for per-member conversation preferences, history clearing, and leaving rooms.

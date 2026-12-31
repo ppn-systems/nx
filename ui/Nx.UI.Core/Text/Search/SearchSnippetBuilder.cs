@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.Search;
 
 /// <summary>A message body split around the matched span so the UI can highlight it.</summary>
 /// <param name="Before">Original text before the match (may start with an ellipsis).</param>

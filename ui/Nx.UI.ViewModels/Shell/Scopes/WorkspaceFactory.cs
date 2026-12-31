@@ -3,12 +3,14 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Pictures;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Scopes;
 
 /// <summary>Creates the workspace of a session, wired to the host services and to the shell.</summary>
 /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>

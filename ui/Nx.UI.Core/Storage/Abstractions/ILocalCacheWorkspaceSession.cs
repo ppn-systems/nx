@@ -5,9 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for the per-scope local cache: disk-only reads (never the network)

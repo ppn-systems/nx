@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
 
 /// <summary>The strings of the card of a received friend request, resolved once per language.</summary>
 public sealed record FriendInviteLabels(

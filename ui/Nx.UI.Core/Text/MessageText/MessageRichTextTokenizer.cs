@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Splits a chat message body into <see cref="MessageTextSpan"/> segments for <c>@mention</c> and URL/email highlighting.

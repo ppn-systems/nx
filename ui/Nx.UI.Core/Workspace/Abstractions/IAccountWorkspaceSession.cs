@@ -6,9 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for self-service account credential management.

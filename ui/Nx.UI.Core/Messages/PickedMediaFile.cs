@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>
 /// File payload selected by the user via a platform file picker.

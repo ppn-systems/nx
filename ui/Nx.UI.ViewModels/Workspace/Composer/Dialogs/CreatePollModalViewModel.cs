@@ -9,11 +9,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.ViewModels.Collections;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 
 /// <summary>
 /// ViewModel for the Create Poll modal launched from the composer <c>...</c> menu. It stays open until the server

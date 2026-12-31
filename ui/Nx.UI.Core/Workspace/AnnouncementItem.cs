@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Workspace;
 
 /// <summary>An announcement of the organization that is running now, as the signed-in member sees it.</summary>
 /// <param name="AnnouncementId">The announcement.</param>

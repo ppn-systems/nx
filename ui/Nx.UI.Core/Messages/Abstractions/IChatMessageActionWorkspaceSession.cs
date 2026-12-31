@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Messages.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for editing and recalling existing chat messages. The row itself converges through the room timeline push.

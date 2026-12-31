@@ -10,7 +10,8 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

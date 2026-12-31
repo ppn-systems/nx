@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 /// <summary>One row of the list of public groups.</summary>
 /// <param name="channel">The group.</param>

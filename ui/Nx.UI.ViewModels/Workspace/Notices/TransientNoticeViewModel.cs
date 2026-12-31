@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Notices;
 
 /// <summary>Neutral notice that shows for a while and then hides itself.</summary>
 public sealed partial class TransientNoticeViewModel : ObservableObject, IDisposable

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Inline formatting flags applied to a <see cref="MessageTextSpan"/>.

@@ -5,7 +5,8 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Shell;

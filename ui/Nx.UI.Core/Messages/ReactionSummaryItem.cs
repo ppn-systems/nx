@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>
 /// Aggregated emoji reaction pill attached to a message.

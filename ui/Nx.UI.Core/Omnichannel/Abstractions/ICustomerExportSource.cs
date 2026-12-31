@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>A workspace session that can ask the server for the export of one customer's personal data.</summary>
 public interface ICustomerExportSource

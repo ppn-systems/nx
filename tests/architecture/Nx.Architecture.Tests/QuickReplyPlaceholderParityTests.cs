@@ -5,7 +5,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nx.Domain.Omnichannel.QuickReplies;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 using Xunit;
 
 namespace Nx.Architecture.Tests;

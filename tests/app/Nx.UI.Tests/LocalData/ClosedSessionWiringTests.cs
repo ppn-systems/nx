@@ -13,7 +13,9 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Sessions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

@@ -7,8 +7,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Members;
 
 /// <summary>
 /// Presentation row for a member inside the <c>&lt; Members</c> sub-pane with role and moderation actions.

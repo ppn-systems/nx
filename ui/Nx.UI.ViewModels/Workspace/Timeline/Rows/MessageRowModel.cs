@@ -5,11 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Text.MessageText;
 using Nx.UI.ViewModels.Workspace.State;
-using Nx.UI.Core.Text;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 /// <summary>What a click on a row's avatar opens.</summary>
 public enum SenderTarget

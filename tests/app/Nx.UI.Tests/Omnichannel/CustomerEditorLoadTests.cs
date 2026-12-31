@@ -14,11 +14,13 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

@@ -11,7 +11,7 @@ using Avalonia.Threading;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 namespace Nx.UI.Components.Views.Details;
 

@@ -6,11 +6,11 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Settings;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>
 /// The full-window screen of an account with a temporary password: the change of the password and the sign-out, and

@@ -23,10 +23,11 @@ using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
+using Nx.UI.Core.Updates.Abstractions;
 using Nx.UI.Storage;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Privacy;
@@ -81,7 +82,7 @@ public sealed class ShellApplication : Application
     public override void OnFrameworkInitializationCompleted()
     {
         // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
-        PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Abstractions.NullPushTokenSource();
+        PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Platform.Abstractions.NullPushTokenSource();
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();

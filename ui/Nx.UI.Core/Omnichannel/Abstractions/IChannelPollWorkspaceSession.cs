@@ -5,9 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>The polls of a platform's groups: read, voted, ended and created only when a member asks.</summary>
 public interface IChannelPollWorkspaceSession

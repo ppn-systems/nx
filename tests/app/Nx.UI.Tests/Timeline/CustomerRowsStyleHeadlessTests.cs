@@ -16,9 +16,10 @@ using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Composer;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -49,7 +50,7 @@ public sealed class CustomerRowsStyleHeadlessTests
             // The model keeps the provider's text.
             ChatMessageItem message = CustomerRowsScene.Map(room, 1, token, MessageDirection.Inbound, loc: loc);
             Assert.Equal(token, message.Body);
-            Assert.Equal(listed, Nx.UI.Core.Text.MessageBodyDisplay.Resolve(message.Body, room.ExternalChannel, loc));
+            Assert.Equal(listed, Nx.UI.Core.Text.MessageText.MessageBodyDisplay.Resolve(message.Body, room.ExternalChannel, loc));
         }
     }
 

@@ -6,12 +6,12 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 
 /// <summary>"Block sharing" privacy toggle of the active internal room (deterrence only, honest-client enforcement).</summary>
 public sealed partial class RoomSharingBlockedViewModel : ObservableObject

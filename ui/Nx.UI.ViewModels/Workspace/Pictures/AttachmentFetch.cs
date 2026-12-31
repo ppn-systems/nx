@@ -6,12 +6,11 @@ using System.IO;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Pictures;
 
 /// <summary>Fetches the bytes of an attachment that is about to be saved or copied, or says why there are none.</summary>
 internal static class AttachmentFetch

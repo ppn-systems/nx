@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
 /// Port for ephemeral room presence: other members' typing and read positions. Events may be raised on any thread and

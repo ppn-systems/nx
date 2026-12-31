@@ -3,9 +3,9 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>One step of the open deal as a button.</summary>
 /// <param name="StageId">Step identifier.</param>

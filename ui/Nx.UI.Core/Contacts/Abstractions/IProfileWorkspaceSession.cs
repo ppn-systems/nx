@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Contacts.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for viewing and updating member profiles and uploading S3 profile images.

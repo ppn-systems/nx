@@ -5,7 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Board;
 
 /// <summary>The date and time fields of a reminder, in the device's time zone.</summary>
 public sealed partial class ReminderTimeViewModel : ObservableObject

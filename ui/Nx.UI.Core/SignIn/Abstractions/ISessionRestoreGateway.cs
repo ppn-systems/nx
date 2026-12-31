@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.SignIn.Abstractions;
 
 /// <summary>What came of restoring one stored account.</summary>
 public enum AccountRestoreStatus

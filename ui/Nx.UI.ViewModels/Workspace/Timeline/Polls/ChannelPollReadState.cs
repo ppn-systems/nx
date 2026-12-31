@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>What the last press of a results button came to.</summary>
 public enum ChannelPollReadNotice

@@ -6,7 +6,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Maps the <see cref="MessagePlaceholders"/> words a channel connector stores for calls and unrenderable provider

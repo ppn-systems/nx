@@ -4,7 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 
 /// <summary>One customer the agent may fold into the open customer: name, channel badge and conversation count text.</summary>
 public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObject

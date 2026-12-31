@@ -4,7 +4,7 @@
 using System.Globalization;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>The strings of the card of a platform poll, resolved once per language.</summary>
 public sealed record ChannelPollLabels(

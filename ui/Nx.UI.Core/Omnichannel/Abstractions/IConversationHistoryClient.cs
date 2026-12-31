@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>Loads older history of an omnichannel conversation on demand. Implementations keep no message text.</summary>
 public interface IConversationHistoryClient

@@ -5,13 +5,16 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Notices;
+using Nx.UI.ViewModels.Workspace.Pictures;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 /// <summary>
 /// Saves, reveals and opens attachments; does nothing in a room that blocks sharing. A file is written only from the

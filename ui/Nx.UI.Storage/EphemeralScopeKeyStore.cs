@@ -5,7 +5,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Storage;
 

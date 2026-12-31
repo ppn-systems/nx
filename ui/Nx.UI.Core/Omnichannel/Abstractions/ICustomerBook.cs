@@ -5,9 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>The book of all customers. Nothing of it is stored on the device.</summary>
 public interface ICustomerBook

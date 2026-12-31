@@ -12,8 +12,9 @@ using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
+using Nx.UI.Core.Messages;
 
 namespace Nx.Shell.Services.Contacts;
 

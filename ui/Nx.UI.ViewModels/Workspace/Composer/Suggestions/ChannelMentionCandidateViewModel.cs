@@ -2,10 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>Read-only row of one person offered by the mention picker. Held in memory only.</summary>
 public sealed class ChannelMentionCandidateViewModel

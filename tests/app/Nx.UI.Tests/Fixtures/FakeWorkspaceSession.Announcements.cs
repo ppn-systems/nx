@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 

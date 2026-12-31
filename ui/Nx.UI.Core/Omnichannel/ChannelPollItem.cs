@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>One option of a poll of a platform's group, as it was last read.</summary>
 public sealed record ChannelPollOptionItem(string Text, int Votes, bool Chosen);

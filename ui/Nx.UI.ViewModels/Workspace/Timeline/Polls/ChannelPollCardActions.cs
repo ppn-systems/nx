@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>What the card of a platform poll offers beside reading it.</summary>
 /// <param name="State">What the member marked and asked for.</param>

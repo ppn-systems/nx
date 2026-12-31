@@ -5,7 +5,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Nx.Contracts.Common.Server;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.SignIn;
 
 /// <summary>
 /// Pinned WebSocket server endpoint ready for authentication.

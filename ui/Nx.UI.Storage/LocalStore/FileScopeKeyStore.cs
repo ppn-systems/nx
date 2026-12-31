@@ -9,8 +9,8 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Storage;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Storage.LocalStore;
 

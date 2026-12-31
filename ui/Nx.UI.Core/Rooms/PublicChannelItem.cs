@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>A public group the member can find and join.</summary>
 public sealed record PublicChannelItem(Guid RoomId, string Name, string Topic, int MemberCount, bool IsJoined);

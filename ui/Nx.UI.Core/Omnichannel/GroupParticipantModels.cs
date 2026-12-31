@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>One person who has written in a group conversation. Carries no phone and no avatar.</summary>
 public sealed record GroupParticipantItem(string ProviderUserId, string DisplayName, DateTimeOffset LastMessageAt);

@@ -21,10 +21,11 @@ using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using Nx.Socket.Trust;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.Trust;
 

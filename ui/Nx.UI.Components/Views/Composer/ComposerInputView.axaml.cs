@@ -17,6 +17,8 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
+using Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 namespace Nx.UI.Components.Views.Composer;
 

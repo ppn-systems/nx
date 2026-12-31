@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>
 /// The poll of a message row. Counts and bars are those of one state of the server and never move before its answer;

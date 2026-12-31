@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
 
 namespace Nx.Shell.Services.Connection;
 

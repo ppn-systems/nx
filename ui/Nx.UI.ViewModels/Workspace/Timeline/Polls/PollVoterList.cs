@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>
 /// The names of who chose one option of one poll. It outlives the message row, which is built again at every change: an

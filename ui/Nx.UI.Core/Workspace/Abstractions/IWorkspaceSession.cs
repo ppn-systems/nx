@@ -6,9 +6,15 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts.Abstractions;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
 /// Isolated per-scope workspace session abstraction backed by a live socket, or in memory by tests.

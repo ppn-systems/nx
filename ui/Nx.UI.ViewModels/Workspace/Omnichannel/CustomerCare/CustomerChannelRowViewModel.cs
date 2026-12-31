@@ -4,7 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>One linked conversation of the customer channels card.</summary>
 public sealed partial class CustomerChannelRowViewModel : ObservableObject

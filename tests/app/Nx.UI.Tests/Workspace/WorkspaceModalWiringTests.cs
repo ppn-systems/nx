@@ -3,10 +3,11 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Xunit;
 using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
 

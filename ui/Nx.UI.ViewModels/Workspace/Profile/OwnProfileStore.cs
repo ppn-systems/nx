@@ -6,8 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Contacts;
 
 namespace Nx.UI.ViewModels.Workspace.Profile;
 

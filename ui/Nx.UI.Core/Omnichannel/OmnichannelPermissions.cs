@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>
 /// Omnichannel permission node names. Duplicated from <c>server/Nx.Domain/Identity/Permissions.cs</c>

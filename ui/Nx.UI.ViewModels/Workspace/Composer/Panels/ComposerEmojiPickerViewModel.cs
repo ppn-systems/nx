@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
 
 /// <summary>
 /// ViewModel for the tabbed Sticker / Emoji picker flyout in the message composer.

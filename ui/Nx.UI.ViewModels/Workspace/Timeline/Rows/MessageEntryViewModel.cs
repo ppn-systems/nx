@@ -11,12 +11,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
 
+using Nx.UI.Core.Text.MessageText;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
+using Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
+using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 /// <summary>
 /// Presentation ViewModel of an incoming, outgoing, or internal-note message bubble. It is immutable apart from the

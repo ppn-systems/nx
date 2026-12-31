@@ -7,9 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.SignIn;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Messages.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for internal chat rooms, messages, reactions, typing, and read cursors.

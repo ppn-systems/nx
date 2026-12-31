@@ -5,10 +5,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
+using Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
+using Nx.UI.ViewModels.Workspace.Timeline.Polls;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 /// <summary>The row actions of the live timeline.</summary>
 internal sealed class MessageRowActions(

@@ -9,9 +9,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
-using Nx.UI.ViewModels.Workspace.Rooms;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Notices;
 
 /// <summary>
 /// What became of the last action of one place on screen: nothing to say when it was done, the reason when it was

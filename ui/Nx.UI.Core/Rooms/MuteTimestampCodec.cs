@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Converts between nullable mute-expiration timestamps and the wire <c>mutedUntilUnixMs</c> sentinel

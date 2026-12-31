@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Other members' read positions for one room. Small rooms carry identities; large rooms are aggregate and carry

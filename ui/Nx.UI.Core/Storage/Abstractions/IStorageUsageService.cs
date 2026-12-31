@@ -3,9 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
 /// Measures and clears local client cache for the Storage Management settings screen.

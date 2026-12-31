@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Foundation;
 using Nx.Contracts.Identity.Push;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 using UIKit;
 using UserNotifications;
 

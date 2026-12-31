@@ -4,7 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
 /// Holds the random 256-bit database key of each account scope. The key survives sign-out.

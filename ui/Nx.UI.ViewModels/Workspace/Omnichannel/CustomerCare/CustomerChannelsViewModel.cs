@@ -10,12 +10,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>
 /// "Customer channels" card of the omnichannel details pane: the open conversation and the other loaded conversations

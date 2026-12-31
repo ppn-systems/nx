@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:core="clr-namespace:Nx.UI.Core.Workspace;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.Workspace.MobileTabBarView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">

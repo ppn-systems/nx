@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>
 /// Inline quote-reply reference rendered inside a message bubble and above the composer.

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Workspace;
 
 /// <summary>
 /// Categories in the multi-section Settings modal.

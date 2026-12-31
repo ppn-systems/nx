@@ -3,7 +3,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 /// <summary>
 /// Base ViewModel for typed items rendered inside the virtualized conversation timeline.

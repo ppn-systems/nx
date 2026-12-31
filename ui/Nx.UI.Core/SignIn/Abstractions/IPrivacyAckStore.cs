@@ -3,9 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.SignIn.Abstractions;
 
 /// <summary>
 /// Per-scope local record of the acknowledged privacy notice version. There is deliberately no delete method:

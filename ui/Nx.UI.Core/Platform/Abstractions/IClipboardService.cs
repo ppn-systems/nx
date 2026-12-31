@@ -4,9 +4,9 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>
 /// Reads text from the host system clipboard for link suggestion detection.

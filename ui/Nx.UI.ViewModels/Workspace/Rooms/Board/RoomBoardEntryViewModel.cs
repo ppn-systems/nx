@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Board;
 
 /// <summary>
 /// Presentation item for a note or reminder on the Group / 1-1 Board sub-pane.

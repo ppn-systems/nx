@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Avalonia.Data.Converters;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Components.Views.Timeline;
 

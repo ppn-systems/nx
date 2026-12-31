@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 
 namespace Nx.UI.Components.Views;
 

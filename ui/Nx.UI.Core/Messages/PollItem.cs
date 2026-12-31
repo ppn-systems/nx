@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>The state of a poll as the client holds it, kept with its message. The question is the message text.</summary>
 public sealed record PollItem

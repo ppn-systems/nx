@@ -15,11 +15,11 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;

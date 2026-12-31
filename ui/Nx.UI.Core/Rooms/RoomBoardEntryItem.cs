@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Board;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Client representation of a note or reminder on a room's shared board.

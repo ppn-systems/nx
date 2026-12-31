@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

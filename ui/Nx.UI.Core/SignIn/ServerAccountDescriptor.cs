@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.SignIn;
 
 /// <summary>
 /// Signed-in account descriptor bound to a verified server and organization scope.

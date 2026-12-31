@@ -4,9 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>A pipeline a deal can go to, and the step it starts on there.</summary>
 /// <param name="PipelineId">The pipeline.</param>

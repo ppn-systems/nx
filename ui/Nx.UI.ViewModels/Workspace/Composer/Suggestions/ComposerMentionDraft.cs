@@ -7,7 +7,7 @@ using System.Text;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>
 /// Tracks the @mention spans picked into the composer text of an omnichannel group conversation. Spans follow the text

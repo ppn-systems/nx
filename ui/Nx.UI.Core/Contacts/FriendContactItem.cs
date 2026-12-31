@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>
 /// Accepted intra-organization friend contact entry.

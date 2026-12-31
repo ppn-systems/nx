@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>One page of public groups; the rows are empty unless <see cref="Status"/> is <see cref="OpStatus.Ok"/>.</summary>
 public sealed record PublicChannelPage(OpStatus Status, IReadOnlyList<PublicChannelItem> Channels, bool HasMore);

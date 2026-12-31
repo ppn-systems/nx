@@ -30,8 +30,8 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     {
         string[] allowed =
         [
-            "ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs",
-            "ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestModalViewModel.cs",
+            "ui/Nx.UI.Core/Omnichannel/Abstractions/IChannelFriendRequestClient.cs",
+            "ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestModalViewModel.cs",
             "app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs",
         ];
         List<string> offenders = [];
@@ -80,7 +80,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
     [Fact]
     public void ClientPermissionNodeAndGreetingBound_MatchTheServer()
     {
-        Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Models.OmnichannelPermissions.FriendRequestSend);
+        Assert.Equal(Domain.Identity.Permissions.OmnichannelFriendRequestSend, UI.Core.Omnichannel.OmnichannelPermissions.FriendRequestSend);
         Assert.Equal(Domain.Omnichannel.ChannelFriendRequestPolicy.MaxGreetingChars, UI.Core.Channels.FriendRequestAvailability.MaxGreetingChars);
     }
 

@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for downloading private S3 object bytes.

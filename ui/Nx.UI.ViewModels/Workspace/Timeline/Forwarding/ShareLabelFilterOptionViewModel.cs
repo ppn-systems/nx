@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
 
 /// <summary>
 /// Label filter toggle inside <see cref="ShareMessageModalViewModel"/>.

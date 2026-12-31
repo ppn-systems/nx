@@ -3,11 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 
 /// <summary>
 /// Keeps timed room mutes honest: one timer armed at the earliest expiry (never per room, never polling) and a

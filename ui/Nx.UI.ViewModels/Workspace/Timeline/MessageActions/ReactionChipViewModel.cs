@@ -3,7 +3,7 @@
 
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 /// <summary>
 /// Interactive emoji reaction chip attached to a message bubble.

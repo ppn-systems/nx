@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:core="clr-namespace:Nx.UI.Core.Workspace;assembly=Nx.UI.Core"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             xmlns:labels="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
@@ -556,7 +557,7 @@
 
                                     <ItemsControl ItemsSource="{Binding ConversationList.ActiveLabels.Items}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="conversations:ConversationLabelOptionViewModel">
+                                            <DataTemplate x:DataType="labels:ConversationLabelOptionViewModel">
                                                 <CheckBox IsChecked="{Binding IsFilterChecked, Mode=TwoWay}"
                                                           Margin="4,2"
                                                           Foreground="{DynamicResource Nx.TextPrimary}">

@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Socket.Sessions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

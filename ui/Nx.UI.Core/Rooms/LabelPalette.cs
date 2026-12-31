@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// The eight colours a member can give a tag or a step: the numbers the server stores. <c>Nx.LabelColor0..7</c> of the

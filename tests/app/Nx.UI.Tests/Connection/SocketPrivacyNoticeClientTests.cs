@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
 using Xunit;
 
 namespace Nx.UI.Tests.Connection;

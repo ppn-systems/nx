@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Identity.Members;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
 
 namespace Nx.UI.ViewModels.Workspace.Profile;
 

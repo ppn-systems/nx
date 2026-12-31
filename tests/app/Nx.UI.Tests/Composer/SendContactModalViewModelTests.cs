@@ -6,10 +6,10 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 using Xunit;
 using Nx.UI.Tests.Fixtures;
 

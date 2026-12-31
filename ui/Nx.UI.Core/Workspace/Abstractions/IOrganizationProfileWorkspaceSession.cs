@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>The organization's own name and logo; both are read from the session's account.</summary>
 public interface IOrganizationProfileWorkspaceSession

@@ -5,9 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>Files that no stored message names any more, after a write.</summary>
 /// <param name="Withdrawn">Files of messages that were recalled or that an administrator removed: never kept again.</param>

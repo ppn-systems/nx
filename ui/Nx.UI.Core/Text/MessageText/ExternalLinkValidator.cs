@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Normalizes and validates user-supplied or message-extracted links so only safe external schemes

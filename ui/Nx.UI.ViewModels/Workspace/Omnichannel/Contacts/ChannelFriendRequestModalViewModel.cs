@@ -11,14 +11,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
 using Nx.UI.ViewModels.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 
 /// <summary>Step of the friend request modal.</summary>
 public enum FriendRequestPhase

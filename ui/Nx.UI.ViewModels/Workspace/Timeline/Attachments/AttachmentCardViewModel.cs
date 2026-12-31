@@ -5,9 +5,9 @@ using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 /// <summary>
 /// Changing state of one attachment card: preview, local copies and video opening. It outlives the message row, so a

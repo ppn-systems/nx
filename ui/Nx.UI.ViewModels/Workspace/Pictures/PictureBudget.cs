@@ -4,9 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.UI.ViewModels.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Pictures.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Pictures;
 
 /// <summary>
 /// The one limit on the picture bytes that rows hold, over every attached account. Rooms that are not open lose theirs

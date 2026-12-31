@@ -3,7 +3,8 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
+             xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Timeline.MessageActionSheetView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
@@ -133,7 +134,7 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="timeline:ReactionChoiceViewModel">
+                                <DataTemplate x:DataType="messageActions:ReactionChoiceViewModel">
                                     <Button Classes="sheet-reaction"
                                             Classes.mine="{Binding IsSelected}"
                                             Content="{Binding Emoji}"

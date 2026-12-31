@@ -3,9 +3,10 @@
 
 using System;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Decides whether a new incoming message may raise a desktop notification candidate. Mirrors the server

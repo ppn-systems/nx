@@ -3,8 +3,9 @@
 
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
 /// Optional capability of an <see cref="IWorkspaceSession"/> whose stored data opens only with a value the server gives a

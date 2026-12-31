@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Abstractions;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Details;
 
 /// <summary>Navigation of the right details drawer: the active sub-pane, its header and the overview-card expanders.</summary>
 public sealed partial class DetailsDrawerViewModel : ObservableObject

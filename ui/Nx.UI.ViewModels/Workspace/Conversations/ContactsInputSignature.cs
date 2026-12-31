@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 

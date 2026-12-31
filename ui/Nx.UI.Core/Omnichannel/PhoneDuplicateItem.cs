@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>Another customer with the same phone number, and the newest of its conversations the member may see.</summary>
 public sealed record PhoneDuplicateItem(Guid ContactId, string Name, Guid RoomId, Guid ChannelAccountId, ChannelKind Channel);

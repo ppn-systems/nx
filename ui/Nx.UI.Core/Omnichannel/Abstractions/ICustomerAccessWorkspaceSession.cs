@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>
 /// Whether the server's latest permission set leaves the member without the right to read customer conversations.

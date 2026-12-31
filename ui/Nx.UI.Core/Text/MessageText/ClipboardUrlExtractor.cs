@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Extracts the first valid HTTP/HTTPS URL from clipboard text for composer link suggestions.

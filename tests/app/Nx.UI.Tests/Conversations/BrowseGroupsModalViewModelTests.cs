@@ -10,10 +10,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;

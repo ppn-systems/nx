@@ -5,9 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>The friend requests a channel account received: the card's changes and an agent's one answer.</summary>
 public interface IChannelFriendInviteWorkspaceSession

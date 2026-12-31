@@ -4,7 +4,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>
 /// What the member asked of one poll and the server has not shown yet. It outlives the message row, which is built

@@ -15,12 +15,12 @@ using Nx.Shell.Platform;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

@@ -8,7 +8,7 @@ using System.Text;
 using System.Xml;
 using Avalonia.Labs.Notifications;
 using Avalonia.Logging;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Desktop.Notifications;
 

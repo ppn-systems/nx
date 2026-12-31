@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;

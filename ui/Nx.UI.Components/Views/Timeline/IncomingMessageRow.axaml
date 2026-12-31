@@ -1,12 +1,13 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
+        xmlns:rows="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
         xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
         xmlns:views="clr-namespace:Nx.UI.Components.Views"
         xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
         x:Class="Nx.UI.Components.Views.Timeline.IncomingMessageRow"
-        x:DataType="timeline:MessageEntryViewModel"
+        x:DataType="rows:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
         CornerRadius="{DynamicResource Nx.RadiusLarge}"
@@ -20,11 +21,11 @@
           HorizontalAlignment="Left"
           MaxWidth="760">
         <controls:LazyPart Grid.Column="0" IsShown="{Binding ShowAvatar}">
-            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                 <!-- One picture: in a button when there is a profile to open, plain when not. -->
                 <Panel VerticalAlignment="Bottom">
                     <controls:LazyPart IsShown="{Binding HasSenderProfileAction}">
-                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
                             <Button Command="{Binding OpenSenderProfileCommand}"
                                     Padding="0"
                                     CornerRadius="{DynamicResource Nx.RadiusPill}"
@@ -42,7 +43,7 @@
                     <!-- Nothing to open: no tab stop, no pointer and no button. The margin stands where the button has its
                          border, so both lie in the same place. -->
                     <controls:LazyPart IsShown="{Binding !HasSenderProfileAction}">
-                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
                             <parts:SenderAvatarView HorizontalAlignment="Left"
                                                     Margin="1"
                                                     IsHitTestVisible="False"
@@ -86,7 +87,7 @@
 
                         <!-- Inline Quote-Reply Snippet -->
                         <controls:LazyPart IsShown="{Binding HasQuoteReply}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <controls:QuoteReplyCardControl />
                             </DataTemplate>
                         </controls:LazyPart>
@@ -98,7 +99,7 @@
 
                         <!-- The poll the message asks; the body above is its question. -->
                         <controls:LazyPart IsShown="{Binding HasPoll}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <ContentControl Content="{Binding Poll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:PollCardViewModel">
@@ -111,7 +112,7 @@
 
                         <!-- The poll of a platform group the message asks; the body above is its question. -->
                         <controls:LazyPart IsShown="{Binding HasChannelPoll}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <ContentControl Content="{Binding ChannelPoll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:ChannelPollCardViewModel">
@@ -124,13 +125,13 @@
 
                         <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
                         <controls:LazyPart IsShown="{Binding HasAttachment}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <controls:AttachmentPreviewControl />
                             </DataTemplate>
                         </controls:LazyPart>
 
                         <controls:LazyPart IsShown="{Binding IsFileRemoved}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <TextBlock Text="{Binding RemovedFileText}"
                                            FontStyle="Italic"
                                            TextWrapping="Wrap"
@@ -140,7 +141,7 @@
                         </controls:LazyPart>
 
                         <controls:LazyPart IsShown="{Binding IsRecalled}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <TextBlock Text="{Binding RecalledText}"
                                            FontStyle="Italic"
                                            Classes="italic-line msg-quiet"
@@ -149,7 +150,7 @@
                         </controls:LazyPart>
 
                         <controls:LazyPart IsShown="{Binding IsPlaceholderBody}">
-                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                 <TextBlock Text="{Binding PlaceholderText}"
                                            FontStyle="Italic"
                                            Classes="italic-line msg-quiet"
@@ -168,21 +169,21 @@
                                             Orientation="Horizontal"
                                             Spacing="5">
                                     <controls:LazyPart IsShown="{Binding IsPinned}">
-                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                             <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
                                                       Width="10"
                                                       Height="10" />
                                         </DataTemplate>
                                     </controls:LazyPart>
                                     <controls:LazyPart IsShown="{Binding IsStarred}">
-                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                             <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
                                                       Width="10"
                                                       Height="10" />
                                         </DataTemplate>
                                     </controls:LazyPart>
                                     <controls:LazyPart IsShown="{Binding IsEdited}">
-                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
                                             <TextBlock Text="{Binding EditedText}" Classes="msg-time" />
                                         </DataTemplate>
                                     </controls:LazyPart>
@@ -200,7 +201,7 @@
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
                                       Margin="0,0,-10,-9">
-                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                    <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:QuickReactButton Margin="0" />
                     </DataTemplate>
                 </controls:PointerPart>
@@ -212,7 +213,7 @@
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
                                       Margin="0,0,-10,-9">
-                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                    <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <controls:ReactionPickerControl />
                     </DataTemplate>
                 </controls:PointerPart>
@@ -226,7 +227,7 @@
                                       ButtonSize="28"
                                       Gap="4"
                                       Margin="8,0,0,4">
-                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                    <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:MessageActionsBar />
                     </DataTemplate>
                 </controls:PointerPart>
@@ -235,7 +236,7 @@
 
         <!-- Under the bubble and not beside the picture, so that the picture stands at the foot of the bubble. -->
         <controls:LazyPart Grid.Row="1" Grid.Column="2" IsShown="{Binding HasReactions}">
-            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+            <DataTemplate x:DataType="rows:MessageEntryViewModel">
                 <controls:ReactionBarControl Margin="2,6,0,0" />
             </DataTemplate>
         </controls:LazyPart>

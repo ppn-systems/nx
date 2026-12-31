@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Domain.Identity;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 

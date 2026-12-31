@@ -3,9 +3,13 @@
 
 using System;
 using System.Reflection;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Updates;
+using Nx.UI.Core.Updates.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Tests.Fixtures;

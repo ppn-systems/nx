@@ -7,9 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
 /// Keyset cursor for message-search paging: the next page holds only hits strictly older than this row.

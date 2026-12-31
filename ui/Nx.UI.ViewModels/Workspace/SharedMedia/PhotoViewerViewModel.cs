@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Notices;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 

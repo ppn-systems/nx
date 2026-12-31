@@ -3,9 +3,8 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>A session that learns what the member removed from their own view, on this device or another.</summary>
 public interface IRoomHistoryWorkspaceSession

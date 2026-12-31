@@ -3,10 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>
 /// Stateless autocomplete matcher for <c>@</c> mentions and <c>/</c> omnichannel quick replies.

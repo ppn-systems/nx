@@ -13,10 +13,11 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views.Composer;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -162,7 +163,7 @@ public sealed class QuickReplyInsertionHeadlessTests
                 box.SelectionStart = 5;
                 box.SelectionEnd = 5;
                 Button[] buttons = [.. view.GetVisualDescendants().OfType<Button>().Where(static b => b.Tag is string)];
-                Assert.Equal(Nx.UI.Core.Text.QuickReplyPlaceholders.All, buttons.Select(static b => (string)b.Tag!));
+                Assert.Equal(Nx.UI.Core.Text.MessageText.QuickReplyPlaceholders.All, buttons.Select(static b => (string)b.Tag!));
 
                 buttons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Dispatcher.UIThread.RunJobs();

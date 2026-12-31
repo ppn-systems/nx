@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Notifications;
 
 /// <summary>
 /// What a tapped phone notification points at: ids only. A later target is one new case here,

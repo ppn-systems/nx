@@ -5,7 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
 
 /// <summary>The panels below the composer in the compact layout: tool grid, sticker drawer and quick-reply drawer, one at a time.</summary>
 public sealed partial class ComposerPanelsViewModel : ObservableObject

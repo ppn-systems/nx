@@ -9,12 +9,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
 
 /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
 public sealed partial class QuickReplyLibraryViewModel : ObservableObject

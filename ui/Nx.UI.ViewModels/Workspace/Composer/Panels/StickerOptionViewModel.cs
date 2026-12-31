@@ -4,7 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
 
 /// <summary>
 /// Built-in sticker card option inside the composer sticker/emoji picker.

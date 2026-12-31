@@ -4,7 +4,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.Components.Controls;
 

@@ -3,13 +3,13 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.State;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Notifications;
 
 /// <summary>
 /// The operating system's notifications of incoming messages: who wrote, and the text when the member wants it shown.

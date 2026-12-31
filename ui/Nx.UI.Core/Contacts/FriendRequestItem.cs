@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>
 /// Pending incoming or outgoing intra-organization friend request.

@@ -7,8 +7,9 @@ using System.Text.Json.Serialization;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Immutable client representation of an internal chat room or omnichannel customer conversation.

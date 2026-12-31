@@ -4,7 +4,8 @@
 using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.ViewModels.Shell.Notifications;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;

@@ -7,9 +7,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>One option of a platform poll as the card shows it.</summary>
 /// <param name="Text">The option.</param>

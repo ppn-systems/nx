@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>What the book of customers is asked for; every filter set must hold.</summary>
 public sealed record CustomerBookRequest

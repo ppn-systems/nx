@@ -12,8 +12,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nx.UI.Components.Media;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Core.Messages;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 namespace Nx.UI.Components.Controls;
 

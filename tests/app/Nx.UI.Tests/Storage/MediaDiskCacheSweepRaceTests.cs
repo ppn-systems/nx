@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

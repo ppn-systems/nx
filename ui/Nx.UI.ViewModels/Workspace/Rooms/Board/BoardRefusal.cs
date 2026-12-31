@@ -5,7 +5,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace.Composer;
 
-namespace Nx.UI.ViewModels.Workspace.Rooms;
+namespace Nx.UI.ViewModels.Workspace.Rooms.Board;
 
 /// <summary>What the board says of its own when the server refuses to add an item.</summary>
 internal static class BoardRefusal

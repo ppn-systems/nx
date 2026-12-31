@@ -2,9 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Resolves a stored notification level to the effective level, mirroring the server notification policy defaults.

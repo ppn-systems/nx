@@ -4,7 +4,7 @@
 using System;
 using Nx.Shell.Platform.Abstractions;
 using Nx.Shell.Services.Storage;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Shell.Platform;
 

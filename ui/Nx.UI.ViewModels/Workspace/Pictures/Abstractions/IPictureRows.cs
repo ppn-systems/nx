@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.UI.ViewModels.Workspace.Abstractions;
+namespace Nx.UI.ViewModels.Workspace.Pictures.Abstractions;
 
 /// <summary>A room whose rows hold picture bytes.</summary>
 internal readonly record struct PictureRoom(Guid RoomId, bool IsOpen, long Bytes);

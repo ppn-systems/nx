@@ -3,7 +3,7 @@
 
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 /// <summary>One entry of the reaction picker flyout of a message bubble.</summary>
 public sealed class ReactionChoiceViewModel

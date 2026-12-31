@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Tests;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -195,7 +195,7 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         long expected = new DirectoryInfo(_temp.File("media")).GetFiles("*", SearchOption.AllDirectories).Sum(static f => f.Length);
 
         LocalStorageUsageService usage = new(rootDirectory: _temp.Path);
-        Nx.UI.Core.Models.StorageUsageSnapshot measured = await usage.MeasureAsync();
+        Nx.UI.Core.Storage.StorageUsageSnapshot measured = await usage.MeasureAsync();
 
         Assert.True(expected > 20_000);
         Assert.Equal(expected, measured.MediaBytes);

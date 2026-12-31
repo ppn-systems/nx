@@ -5,9 +5,10 @@ using System;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Identity.Members;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
 namespace Nx.UI.ViewModels.Workspace.Profile;
 

@@ -3,11 +3,12 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Scopes;
 
 /// <summary>
 /// The life of one attached session: its workspace and the shell's subscriptions to the session's connection, which end

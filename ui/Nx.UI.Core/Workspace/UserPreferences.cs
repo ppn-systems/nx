@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Platform;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Workspace;
 
 /// <summary>
 /// Persisted user preferences for language, appearance, privacy, notifications, messaging, and shortcuts.

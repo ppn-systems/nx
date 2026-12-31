@@ -4,7 +4,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 /// <summary>
 /// Image payloads whose decode has failed. Keyed by the array itself and held weakly: the state lasts as long as the

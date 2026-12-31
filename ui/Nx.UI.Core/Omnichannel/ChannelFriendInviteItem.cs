@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>
 /// The card of a friend request a channel account received, as the server last said. The client only repeats it.

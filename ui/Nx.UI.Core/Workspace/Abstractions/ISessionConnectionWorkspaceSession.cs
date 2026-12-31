@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Workspace.Abstractions;
 
 /// <summary>
 /// Optional capability of an <see cref="IWorkspaceSession"/> whose connection can drop, be restored, or be ended by the server.

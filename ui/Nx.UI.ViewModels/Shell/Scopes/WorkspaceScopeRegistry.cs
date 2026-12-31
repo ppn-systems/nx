@@ -6,13 +6,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.SignIn.Abstractions;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Scopes;
 
 /// <summary>The attached workspace scopes and the server rail that mirrors them.</summary>
 internal sealed class WorkspaceScopeRegistry

@@ -16,11 +16,12 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Notices;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Updates;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Updates.Abstractions;
 
 /// <summary>Platform update coordinator exposed to shell and settings view models.</summary>
 public interface IAppUpdateService

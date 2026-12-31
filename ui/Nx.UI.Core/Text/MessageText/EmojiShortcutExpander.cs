@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>
 /// Expands common ASCII emoticons into Unicode emoji when user preferences enable emoji shortcuts.

@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;

@@ -3,9 +3,9 @@
 
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Core.SignIn;
 
 /// <summary>
 /// Outcome of signing in to a pinned server with organization slug, email, and password.

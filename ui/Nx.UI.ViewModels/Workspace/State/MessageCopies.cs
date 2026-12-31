@@ -4,7 +4,7 @@
 using System;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.ViewModels.Workspace.State;
 

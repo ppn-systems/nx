@@ -5,9 +5,9 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 
 /// <summary>
 /// Assigned colleague chip displayed in the omnichannel details drawer with an individual remove action.

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Shell;
 

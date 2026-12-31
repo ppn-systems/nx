@@ -2,8 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>
 /// Complete snapshot of a member's intra-organization contacts, friend requests,

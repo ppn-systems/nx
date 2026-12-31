@@ -5,9 +5,9 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Shell.Notifications;
 
 /// <summary>In-app notification toast banner: its text, visibility and the conversation it opens.</summary>
 public sealed partial class NotificationToastViewModel : ObservableObject

@@ -4,8 +4,8 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.ViewModels.Workspace;
 

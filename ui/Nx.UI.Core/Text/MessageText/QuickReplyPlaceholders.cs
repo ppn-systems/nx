@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Nx.UI.Core.Text;
+namespace Nx.UI.Core.Text.MessageText;
 
 /// <summary>The names the placeholders of a quick reply stand for; <see langword="null"/> or empty when the client has none.</summary>
 /// <param name="ContactName">The customer of the conversation.</param>

@@ -8,10 +8,12 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
 /// <summary>One member in the list of who voted.</summary>
 public sealed record PollVoterRow(string Name, string Initials, int ColorIndex, byte[]? Picture);

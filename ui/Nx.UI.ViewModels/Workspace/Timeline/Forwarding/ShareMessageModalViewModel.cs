@@ -9,11 +9,13 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Text.Search;
 using Nx.UI.ViewModels.Collections;
 
-namespace Nx.UI.ViewModels.Workspace.Timeline;
+namespace Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
 
 /// <summary>
 /// ViewModel for the Zalo-style multi-destination Forward / Share message modal.

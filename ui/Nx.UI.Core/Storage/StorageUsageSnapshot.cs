@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Storage;
 
 /// <summary>
 /// Snapshot of local storage consumption for the Storage Management settings view.

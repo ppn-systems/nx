@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Members;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>
 /// Client representation of a member's personal and business profile.

@@ -3,10 +3,10 @@
 
 using System.Collections.Generic;
 using System.Globalization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.Notices;
 
 /// <summary>One running announcement as the banner and the settings list show it.</summary>
 public sealed class AnnouncementItemViewModel

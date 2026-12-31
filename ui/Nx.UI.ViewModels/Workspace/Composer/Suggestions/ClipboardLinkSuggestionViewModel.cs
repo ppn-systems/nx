@@ -5,9 +5,9 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>Offers the link on the clipboard above the composer, until it is inserted or dismissed.</summary>
 public sealed partial class ClipboardLinkSuggestionViewModel : ObservableObject

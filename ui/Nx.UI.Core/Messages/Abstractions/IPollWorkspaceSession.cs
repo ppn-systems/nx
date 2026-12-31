@@ -6,9 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Messages.Abstractions;
 
 /// <summary>Polls of internal rooms. A refusal is its status; a call that got no answer throws.</summary>
 public interface IPollWorkspaceSession

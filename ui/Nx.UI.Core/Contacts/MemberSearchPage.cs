@@ -4,8 +4,9 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>Where one page of a member search ended; passed back to get the next one.</summary>
 public sealed record MemberSearchCursor(string SortName, Guid MemberId);

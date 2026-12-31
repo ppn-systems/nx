@@ -7,9 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages.Abstractions;
+using Nx.UI.Core.Rooms;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>
 /// Segregated workspace session port for omnichannel agent inbox capabilities.

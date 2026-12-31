@@ -6,10 +6,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.State;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Workspace.State;
 
 /// <summary>
 /// Isolated per-scope in-memory cache: the owner of its parts, with the operations that cross them. It holds no state

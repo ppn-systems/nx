@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.ViewModels.Shell;
+namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>
 /// The screen of an account whose data is closed until the server answers. It holds the name of the organization and

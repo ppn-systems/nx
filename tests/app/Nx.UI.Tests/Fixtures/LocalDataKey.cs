@@ -10,7 +10,8 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 using Xunit;
 
 namespace Nx.UI.Tests.Fixtures;

@@ -7,13 +7,14 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -41,7 +42,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 Assert.Same(vm.ConversationList.OmnichannelLabels, vm.ConversationList.ActiveLabels);
                 Assert.True(vm.ConversationList.ActiveLabels.IsOrganizationScoped);
-                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Workspace.Timeline.GroupWelcomeEntryViewModel);
+                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, e => e is Nx.UI.ViewModels.Workspace.Timeline.Rows.GroupWelcomeEntryViewModel);
                 Assert.Contains(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "VIP");
                 Assert.DoesNotContain(vm.ConversationList.OmnichannelLabels.Items, l => l.Name == "Communicate");
 

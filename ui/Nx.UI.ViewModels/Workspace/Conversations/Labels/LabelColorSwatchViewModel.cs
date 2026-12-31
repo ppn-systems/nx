@@ -5,7 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace Nx.UI.ViewModels.Workspace.Conversations;
+namespace Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 /// <summary>
 /// Selectable color swatch option (<c>0..7</c>) in the Add/Edit conversation label picker.

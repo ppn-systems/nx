@@ -7,9 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.Omnichannel.Abstractions;
 
 /// <summary>Sales care of customers: their deals, the steps of a deal and the next task of an agent.</summary>
 public interface ICustomerCareClient

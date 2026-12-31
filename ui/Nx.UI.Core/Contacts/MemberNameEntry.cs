@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Contacts;
 
 /// <summary>What the client remembers about the name of one organization member.</summary>
 /// <param name="MemberId">The member.</param>

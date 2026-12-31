@@ -3,7 +3,7 @@
 
 using System.Collections.Specialized;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;

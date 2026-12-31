@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Text;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Messages;
 
 /// <summary>
 /// Metadata and preview summary for a message image or file attachment.

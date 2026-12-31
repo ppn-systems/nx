@@ -10,7 +10,8 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.ViewModels.Workspace.Omnichannel;
+namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>How amounts, task times, task kinds and lost reasons are written.</summary>
 public static class CustomerCareText

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Details.CustomerMergeView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- Here and not in a host: the details panel and the customer record both show this view. -->

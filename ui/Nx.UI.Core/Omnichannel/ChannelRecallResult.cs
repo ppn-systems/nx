@@ -4,7 +4,7 @@
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>Outcome of recalling an agent-sent channel message.</summary>
 /// <param name="Status">The server's answer to the request.</param>

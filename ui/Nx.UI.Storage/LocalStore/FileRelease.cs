@@ -5,8 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Chat.Messages;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Storage.LocalStore;
 

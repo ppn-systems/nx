@@ -4,7 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 

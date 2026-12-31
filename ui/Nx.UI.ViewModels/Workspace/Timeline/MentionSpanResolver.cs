@@ -3,8 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.MessageText;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

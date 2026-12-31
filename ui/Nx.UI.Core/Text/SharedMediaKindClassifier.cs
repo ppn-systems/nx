@@ -3,7 +3,7 @@
 
 using System;
 using System.IO;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Core.Text;
 

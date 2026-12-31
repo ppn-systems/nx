@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Routing;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>Receive status and load of one agent as shown by the client.</summary>
 public sealed record AgentAvailabilityItem(Guid MemberId, AgentAvailability Availability, bool IsOnline, int Unreplied);

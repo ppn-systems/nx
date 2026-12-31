@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.ViewModels.Workspace.Composer;
+namespace Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 
 /// <summary>
 /// Item in the composer <c>@</c> mention or <c>/</c> quick-reply autocomplete popup.

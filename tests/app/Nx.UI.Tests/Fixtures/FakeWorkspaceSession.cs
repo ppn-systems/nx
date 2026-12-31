@@ -9,9 +9,16 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 
 namespace Nx.UI.Tests.Fixtures;

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.UI.Core.Models;
+namespace Nx.UI.Core.Rooms;
 
 /// <summary>
 /// Participant directory entry for mention autocomplete and room member lists.

@@ -3,10 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.SignIn.Abstractions;
 
 /// <summary>
 /// Client gateway for direct WebSocket probing, SSH-style TOFU key pinning, and standalone sign-in. Every call throws

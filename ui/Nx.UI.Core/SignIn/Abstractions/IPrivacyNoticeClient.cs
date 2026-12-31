@@ -4,9 +4,8 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Abstractions;
+namespace Nx.UI.Core.SignIn.Abstractions;
 
 /// <summary>Privacy notice calls of one signed-in session; never throws for transport failures.</summary>
 public interface IPrivacyNoticeClient

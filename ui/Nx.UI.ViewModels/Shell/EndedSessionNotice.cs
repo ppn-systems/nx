@@ -5,7 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
+using Nx.UI.ViewModels.Shell.Notifications;
 
 namespace Nx.UI.ViewModels.Shell;
 
