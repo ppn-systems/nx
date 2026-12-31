@@ -4477,6 +4477,8 @@ const near = (pixel, colour) => pixel !== null && pixel.every((value, i) => Math
 
 async function drawn(where, canvas, x, y, colour) {
     let pixel = null;
+    // Only a circle on screen has a picture, and the list may have been left scrolled.
+    await canvas.evaluate(element => element.parentElement.scrollIntoView({ block: 'center' }), undefined, { timeout: 30000 });
     for (let tries = 0; tries < 100 && !near(pixel, colour); tries++) {
         await sleep(100);
         pixel = await circlePixel(canvas, x, y).catch(() => null);
@@ -4484,7 +4486,7 @@ async function drawn(where, canvas, x, y, colour) {
     check(`${where}: the picture is drawn`, near(pixel, colour), JSON.stringify(pixel));
 }
 
-async function pictureShots(page, name) {
+async function pictureShots(page, name, top) {
     const dir = process.env.NX_SMOKE_SHOTS;
     if (!dir) { return; }
     mkdirSync(join(dir, 'pictures'), { recursive: true });
@@ -4492,6 +4494,8 @@ async function pictureShots(page, name) {
         for (const [width, height] of [[1366, 768], [390, 844], [360, 800], [1280, 800]]) {
             await page.emulateMedia({ colorScheme });
             await page.setViewportSize({ width, height });
+            // On a phone the rows start below the filters: the picture is taken from the first row on.
+            if (top) { await top.evaluate(element => element.scrollIntoView({ block: 'start' })); }
             await sleep(900);
             await page.screenshot({ path: join(dir, 'pictures', `${name}-${colorScheme}-${width}.png`) });
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -4544,12 +4548,11 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await last.scrollIntoViewIfNeeded();
     await drawn('the row scrolled to', rowCircle('#people-table', PICTURE_OWNERS.below), 5, 5, orange);
     check('it was transferred once', asked(3) === 1, String(asked(3)));
-    await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 1366, height: 768 });
     await drawn('the one list', rowCircle('#people-table', PICTURE_OWNERS.png), 5, 5, green);
     await drawn('the one list, turned as the file says, its top', rowCircle('#people-table', PICTURE_OWNERS.turned), 48, 5, red);
     await drawn('the one list, turned as the file says, its bottom', rowCircle('#people-table', PICTURE_OWNERS.turned), 48, 90, blue);
-    await pictureShots(page, 'list');
+    await pictureShots(page, 'list', page.locator('#people-table tbody tr').first());
 
     await page.locator(`#people-table td.cell-name a:text-is("${PICTURE_OWNERS.png}")`).click();
     await page.waitForSelector('#staff-tabs', { timeout: 30000 });
@@ -4561,7 +4564,6 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await page.click('#sw-manager-pick');
     await page.waitForSelector('#pp-results li', { timeout: 30000 });
     const found = page.locator('#pp-results li', { hasText: PICTURE_OWNERS.turned }).first().locator('.portrait canvas');
-    await found.scrollIntoViewIfNeeded().catch(() => { });
     await drawn('the search for a manager', found, 48, 5, red);
     await pictureShots(page, 'manager-search');
     await page.locator('.dialog [data-dialog-cancel]').click();
@@ -4581,7 +4583,7 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     const account = admin.locator(`#members-table tbody tr:has(td.cell-name a:text-is("${PICTURE_OWNERS.png}"))`);
     await account.waitFor({ timeout: 30000 });
     await drawn('the table of accounts', account.locator('.portrait canvas'), 5, 5, green);
-    await pictureShots(admin, 'accounts');
+    await pictureShots(admin, 'accounts', admin.locator('#members-table tbody tr').first());
     await account.locator('td.cell-name a').click();
     await drawn('the page of an account', admin.locator('#person-head canvas'), 5, 5, green);
     await other.close();
@@ -4601,7 +4603,6 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     check('pictures raised no policy message', !consoleLines.some(line => /Content Security Policy/i.test(line) && line.includes('smoke-719')));
     await own.close();
     store.pageOrigin = origin;
-    psql(pg, 'nx_admin_smoke', `DELETE FROM member WHERE display_name = '${PICTURE_OWNERS.below}' AND password_hash IS NULL`);
 }
 
 async function main() {

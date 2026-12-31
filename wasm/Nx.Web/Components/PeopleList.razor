@@ -2,6 +2,7 @@
 @inject AdminSession Session
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@inject PortraitLoader Portraits
 @using Microsoft.AspNetCore.Components.Routing
 @using Nx.Contracts.Identity.Members
 @using Nx.Contracts.Identity.StaffRecords
@@ -189,7 +190,7 @@
             }
         </tbody>
     </table>
-    <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="() => People.LoadAsync()"
+    <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="RetryAsync"
                IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]" />
 </div>
 <PortraitWatch For="people-table" />
@@ -230,6 +231,13 @@
         return OnSelected.InvokeAsync();
     }
 
+    // A retry is a load: what had stopped for the pictures tries again.
+    private Task RetryAsync()
+    {
+        Portraits.Refresh();
+        return People.LoadAsync();
+    }
+
     private bool Admin => AdminRights.ListsAccounts(Session.Can);
 
     private bool Selects => Admin && Accounts.Bulk.CanSelect;
@@ -249,7 +257,11 @@
         string relative = Nav.ToBaseRelativePath(e.Location);
         if (AccountChecks.IsListAddress(relative))
         {
-            _ = InvokeAsync(() => People.ShowAsync(StaffListFilter.FromAddress(relative)));
+            _ = InvokeAsync(() =>
+            {
+                Portraits.Refresh();
+                return People.ShowAsync(StaffListFilter.FromAddress(relative));
+            });
         }
     }
 

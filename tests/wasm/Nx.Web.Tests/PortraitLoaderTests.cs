@@ -147,6 +147,31 @@ public sealed class PortraitLoaderTests : IDisposable
     }
 
     [Fact]
+    public async Task OfFiveThousandRows_OnlyThoseOnScreenAreAskedFor_AndScrollingBackAsksNothingAgain()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        List<PortraitSighting> rows = [.. Enumerable.Range(0, 5000).Select(_ => _script.Sighting(this.Member()))];
+        PortraitSighting[] first = [.. rows.Take(12)];
+        _script.Report("table", first);
+        this.Wait();
+
+        // Down three hundred rows without stopping, and back.
+        this.Hide(first);
+        foreach (PortraitSighting[] passing in rows.Skip(12).Take(300).Chunk(12))
+        {
+            _script.Report("table", passing);
+            _time.Advance(PortraitLoader.Dwell / 4);
+            this.Hide(passing);
+        }
+
+        _script.Report("table", first);
+        this.Wait();
+
+        Assert.Equal(1, this.IdRequests);
+        Assert.Equal(12, this.LinkRequests);
+    }
+
+    [Fact]
     public async Task ARowThatSaysItsPicture_AsksForNoIds()
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
