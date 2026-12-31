@@ -40,13 +40,13 @@
             <Setter Property="Background" Value="{DynamicResource Nx.UnreadBadge}" />
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="MinWidth" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Padding" Value="3,0" />
-            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="Margin" Value="1,0,0,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.contacts-tab Border.contacts-tab-badge TextBlock">
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -57,13 +57,19 @@
     <StackPanel
                 IsVisible="{Binding Navigation.IsCompactLayout}"
                 Background="{DynamicResource Nx.SidebarBg}">
-        <Grid ColumnDefinitions="*,8,Auto,6,Auto" Margin="14,10,12,8" MinHeight="40">
+        <Grid x:Name="MobileContactsHead" ColumnDefinitions="*,8,Auto,0,Auto" Margin="16,8,4,8" MinHeight="44">
+            <!-- A tab without a search says where the member is. -->
+            <TextBlock x:Name="MobileContactsTitle" Grid.Column="0" IsVisible="{Binding !Contacts.IsSearchableTab}"
+                       Text="{Binding Contacts.ActiveTabTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
             <Border Classes="field-frame" Grid.Column="0"
                     x:Name="MobileContactsSearchBox"
                     IsVisible="{Binding Contacts.IsSearchableTab}"
                     Background="{DynamicResource Nx.Surface}"
                     BorderThickness="1"
-                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    MinHeight="44"
                     Padding="10,3">
                 <Grid ColumnDefinitions="Auto,*">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}"
@@ -77,20 +83,22 @@
                              IsVisible="{Binding Contacts.IsFriendsTab}"
                              Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
-                             FontSize="13.5" />
+                             FontSize="14" />
                     <TextBox Classes="search inline" x:Name="MobileContactsGroupsSearch"
                              Grid.Column="1"
                              IsVisible="{Binding Contacts.IsGroupsTab}"
                              Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
-                             FontSize="13.5" />
+                             FontSize="14" />
                 </Grid>
             </Border>
             <Button Grid.Column="2"
                     Command="{Binding CreateGroupModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
-                    Width="34"
-                    Height="34"
+                    Width="44"
+                    Height="44"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
                     Padding="0"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent"
@@ -100,8 +108,10 @@
             <Button Grid.Column="4"
                     Command="{Binding NewDirectChatModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
-                    Width="34"
-                    Height="34"
+                    Width="44"
+                    Height="44"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
                     Padding="0"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     Background="Transparent"
@@ -120,7 +130,7 @@
                     ToolTip.Tip="{Binding L.ContactsNavFriends}"
                     AutomationProperties.Name="{Binding L.ContactsNavFriends}">
                 <Panel>
-                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabFriends}" />
                     </DockPanel>
                     <Border Classes="contacts-tab-underline" />
@@ -136,7 +146,7 @@
                     ToolTip.Tip="{Binding L.ContactsNavGroups}"
                     AutomationProperties.Name="{Binding L.ContactsNavGroups}">
                 <Panel>
-                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Classes="contacts-tab-label" Text="{Binding L.ContactsTabGroups}" />
                     </DockPanel>
                     <Border Classes="contacts-tab-underline" />
@@ -152,7 +162,7 @@
                     ToolTip.Tip="{Binding L.ContactsNavFriendRequests}"
                     AutomationProperties.Name="{Binding Contacts.FriendRequestsAccessibleName}">
                 <Panel>
-                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border DockPanel.Dock="Right"
                                 Classes="contacts-tab-badge"
                                 IsVisible="{Binding Contacts.Requests.HasPendingFriendRequests}">
@@ -173,7 +183,7 @@
                     ToolTip.Tip="{Binding L.ContactsNavGroupInvitations}"
                     AutomationProperties.Name="{Binding Contacts.GroupInvitationsAccessibleName}">
                 <Panel>
-                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0">
+                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border DockPanel.Dock="Right"
                                 Classes="contacts-tab-badge"
                                 IsVisible="{Binding Contacts.Requests.HasPendingGroupInvitations}">

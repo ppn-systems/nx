@@ -82,6 +82,25 @@ public sealed class BackHeadlessTests
     ];
 
     [Fact]
+    public Task TheFilterSheet_ClosesFirst_AndATapInItHasAlreadyApplied()
+        => RunAsync(Phone, scene =>
+        {
+            scene.SwitchTo(WorkspaceSection.Omnichannel);
+            scene.Vm.FilterSheet.Open(FilterSheetKind.Inbox);
+            scene.Pump();
+            scene.Vm.ConversationList.Inbox.ChargeChoices[1].SelectCommand.Execute(null);
+            scene.Pump();
+            Assert.True(scene.Vm.FilterSheet.IsOpen);
+            Assert.True(scene.Vm.ConversationList.Inbox.HasChoices);
+
+            Assert.True(scene.Back());
+
+            Assert.False(scene.Vm.FilterSheet.IsOpen);
+            Assert.True(scene.Vm.ConversationList.Inbox.HasChoices);
+            Assert.Equal(WorkspaceSection.Omnichannel, scene.Vm.Navigation.ActiveSection);
+        });
+
+    [Fact]
     public Task TheInboxFilters_GoInOnePress_BeforeTheTab()
         => RunAsync(Phone, scene =>
         {

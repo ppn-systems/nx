@@ -31,6 +31,11 @@ public sealed partial class ConversationListView : UserControl
     private SmoothWheelScrollBehavior? _smoothScroll;
     private ScrollViewer? _scrollViewer;
     private readonly SectionEntrance _entrance;
+    private readonly FilterSheetButton _inboxFilter;
+    private WorkspaceNavigationViewModel? _layout;
+
+    // Below this width the words and counts of the filter line don't fit side by side on a phone.
+    private const double NarrowLine = 350;
 
     /// <summary>Initializes a new <see cref="ConversationListView"/>.</summary>
     public ConversationListView()
@@ -39,10 +44,12 @@ public sealed partial class ConversationListView : UserControl
         _entrance = new SectionEntrance(this, showsConversation: false);
         ConversationsListBox.TemplateApplied += this.OnListTemplateApplied;
         InboxFilterButton.Flyout!.Closed += (_, _) => _workspace?.ConversationList.Inbox.ClosePanel();
+        _inboxFilter = new(InboxFilterButton, FilterSheetKind.Inbox);
         _smoothScroll = new SmoothWheelScrollBehavior(ConversationsListBox);
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.DataContextChanged += this.OnDataContextChanged;
+        this.SizeChanged += (_, e) => FilterLine.Classes.Set("narrow", e.NewSize.Width < NarrowLine);
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -52,6 +59,14 @@ public sealed partial class ConversationListView : UserControl
     {
         _smoothScroll?.Detach();
         _smoothScroll = null;
+    }
+
+    private void OnLayoutChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.IsCompactLayout), StringComparison.Ordinal))
+        {
+            _inboxFilter.Follow(_workspace);
+        }
     }
 
     private void OnListTemplateApplied(object? sender, TemplateAppliedEventArgs e)
@@ -87,6 +102,10 @@ public sealed partial class ConversationListView : UserControl
         }
 
         _entrance.Follow(_workspace);
+        _layout?.PropertyChanged -= this.OnLayoutChanged;
+        _layout = _workspace?.Navigation;
+        _layout?.PropertyChanged += this.OnLayoutChanged;
+        _inboxFilter.Follow(_workspace);
         _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
         _tags?.PropertyChanged -= this.OnLabelsPropertyChanged;
@@ -160,6 +179,7 @@ public sealed partial class ConversationListView : UserControl
             && _browse?.IsOpen == true)
         {
             MobileListPlusButton.Flyout?.Hide();
+            ConversationMoreButton.Flyout?.Hide();
         }
     }
 
@@ -171,6 +191,7 @@ public sealed partial class ConversationListView : UserControl
             InboxFilterButton.Flyout?.Hide();
             LabelsFilterButton.Flyout?.Hide();
             ConversationMoreButton.Flyout?.Hide();
+            _workspace?.FilterSheet.CloseCommand.Execute(null);
         }
     }
 }
