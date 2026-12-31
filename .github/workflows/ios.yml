@@ -1,0 +1,100 @@
+name: iOS app
+
+# Builds the iPhone head and starts it in a simulator, on a Mac. GitHub's Macs are often busy, so this is the only
+# workflow that asks for one and nothing waits for it: not CI, not its gate, not a release. Run it by hand, and once a week
+# it runs by itself so that the head cannot break unnoticed.
+# Never add push, pull_request, release, workflow_call or workflow_run triggers here (IosWorkflowTests).
+# The file keeps its name: the build number Apple asks for will be the count of its runs.
+on:
+  # TEMPORARY (prompt 749, task 8): the one proof on a Mac before the merge. Removed before the report.
+  push:
+    branches: [ci/749-ios-workflow]
+    paths: [.github/workflows/ios.yml, scripts/ios.sh, app/Nx.iOS/**]
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: "Client brand slug under brands/ (nx or e.g. sto)"
+        required: false
+        default: sto
+        type: string
+  schedule:
+    # Sunday 03:23 in Vietnam.
+    - cron: "23 20 * * 6"
+
+run-name: iOS app (${{ inputs.brand || 'sto' }})
+
+# A newer run of a branch replaces the older one, waiting or running.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # A pair: each iOS workload builds only with one Xcode. Workload set 10.0.401 holds iOS 26.5.10318, which needs Xcode 26.6.
+  # Without the pin the newest workload is installed, which asks for an Xcode the runner does not have.
+  XCODE_VERSION: "26.6"
+  IOS_WORKLOAD_SET: "10.0.401"
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+  NUGET_XMLDOC_MODE: skip
+
+jobs:
+  # On Linux, so that a mistyped brand is refused before a Mac is waited for.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      brand: ${{ steps.plan.outputs.brand }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            brands
+            scripts
+
+      - id: plan
+        env:
+          BRAND: ${{ inputs.brand }}
+        run: bash scripts/ios.sh plan
+
+  check:
+    name: Build and start in a simulator
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      BRAND: ${{ needs.plan.outputs.brand }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Install the iOS workload
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          dotnet workload install ios --version "$IOS_WORKLOAD_SET"
+
+      # Whether the head compiles and starts, so trimming and AOT are off to keep it quick: MtouchLink=None and
+      # UseInterpreter are the iOS forms of the two switches of the Android build in ci.yml. Without the interpreter every
+      # untrimmed assembly is AOT compiled, which does not end within the time limit.
+      - name: Build (simulator, unsigned)
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true -p:Brand="$BRAND"
+
+      - name: Start it in a simulator
+        timeout-minutes: 20
+        run: bash scripts/ios.sh simulator "$RUNNER_TEMP/ios"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulator
+          path: ${{ runner.temp }}/ios
+          if-no-files-found: ignore
+          retention-days: 7
