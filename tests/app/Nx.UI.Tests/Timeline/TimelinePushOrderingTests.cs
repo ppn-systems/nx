@@ -7,16 +7,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -34,40 +29,16 @@ public sealed class TimelinePushOrderingTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 13, 30, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task PushSeq6ThenSeq5_TimelineShowsSeq5BeforeSeq6()
+    public async Task PushSeq6ThenSeq5_ShowsSeq5First_KeepsThePreviewOnSeq6_AndCountsBoth()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(6));
             h.Raise(Msg(5));
 
             Assert.Equal(["m1", "m2", "m3", "m4", "m5", "m6"], h.Bodies());
-        }
-    }
-
-    [Fact]
-    public async Task PushSeq6ThenSeq5_RoomPreviewStaysOnSeq6()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Msg(6));
-            h.Raise(Msg(5));
-
             Assert.Equal("m6", h.Vm.ConversationList.Conversations.Single().PreviewText);
-        }
-    }
-
-    [Fact]
-    public async Task PushSeq6ThenSeq5_UnreadCountIsTwo_LastSeqIsSix()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Msg(6));
-            h.Raise(Msg(5));
-
             Assert.Equal(2, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             // Marking the room read reports the room's LastSeq to the session.
@@ -79,7 +50,7 @@ public sealed class TimelinePushOrderingTests
     [Fact]
     public async Task AckForSeq5AfterPushOfSeq6_IsPlacedBeforeSeq6()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             _ = h.Session.SendMessageAsync(
@@ -105,7 +76,7 @@ public sealed class TimelinePushOrderingTests
     [Fact]
     public async Task PinRepublishOfOlderMessage_DoesNotBumpUnreadOrOverwritePreview()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(5));
@@ -124,7 +95,7 @@ public sealed class TimelinePushOrderingTests
     [Fact]
     public async Task UnsequencedFailedMessage_KeepsArrivalOrder_WhenLaterPushArrives()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             ChatMessageItem failed = Msg(0, "failed", isMine: true) with { DeliveryState = MessageDeliveryState.Failed };
@@ -139,7 +110,7 @@ public sealed class TimelinePushOrderingTests
     [Fact]
     public async Task SameSeqRedelivery_ReplacesInPlace_NoDuplicate()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(5));
@@ -167,64 +138,18 @@ public sealed class TimelinePushOrderingTests
             CreatedAtUtc = s_now.AddMinutes(seq),
         };
 
-    private sealed class Harness
+    private static Task<TimelineHarness> CreateAsync()
     {
-        private readonly Action<ChatMessageItem> _raise;
-
-        private Harness(IWorkspaceSession session, WorkspaceViewModel vm, Action<ChatMessageItem> raise)
+        ConversationRoomItem room = new()
         {
-            this.Session = session;
-            this.Vm = vm;
-            _raise = raise;
-        }
-
-        public IWorkspaceSession Session { get; }
-
-        public WorkspaceViewModel Vm { get; }
-
-        public void Raise(ChatMessageItem message) => _raise(message);
-
-        public List<string> Bodies()
-            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Model.Content.ShownBody)];
-
-        public static async Task<Harness> CreateAsync()
-        {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            });
-            ConversationRoomItem room = new()
-            {
-                RoomId = s_room,
-                Section = WorkspaceSection.InternalChat,
-                Kind = ConversationKind.PublicChannel,
-                Title = "kênh",
-                LastSeq = 4,
-                LastReadSeq = 4,
-                LastActivityAtUtc = s_now,
-            };
-            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-            _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Msg(1), Msg(2), Msg(3), Msg(4)]));
-
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
-            await vm.InitializeAsync().ConfigureAwait(true);
-            vm.MessageTimeline.UpdateScrollAtBottom(false);
-            return new Harness(session, vm, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
-        }
+            RoomId = s_room,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PublicChannel,
+            Title = "kênh",
+            LastSeq = 4,
+            LastReadSeq = 4,
+            LastActivityAtUtc = s_now,
+        };
+        return TimelineHarness.OpenAsync(s_me, room, [Msg(1), Msg(2), Msg(3), Msg(4)], s_now);
     }
 }

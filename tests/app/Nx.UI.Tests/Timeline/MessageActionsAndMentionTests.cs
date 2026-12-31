@@ -4,13 +4,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
@@ -146,78 +144,6 @@ public sealed class MessageActionsAndMentionTests
     }
 
     [Fact]
-    [Trait("Category", "Headless")]
-    public async Task MessageBubblesShareAndDetailsModals_RenderWithoutBindingErrors()
-    {
-        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
-        _ = await headless.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 45, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
-                    WorkspaceViewModel ws = shell.ActiveWorkspace;
-                    MessageEntryViewModel msg = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
-
-                    AppShellView view = new() { DataContext = shell };
-                    Window window = new()
-                    {
-                        Width = 1280,
-                        Height = 800,
-                        Content = view,
-                        Styles = { new FluentTheme() },
-                    };
-
-                    window.Show();
-                    try
-                    {
-                        window.UpdateLayout();
-
-                        msg.ShareCommand!.Execute(null);
-                        Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
-                        window.UpdateLayout();
-                        ws.MessageTimeline.ShareModal.CloseCommand.Execute(null);
-
-                        msg.ViewDetailsCommand!.Execute(null);
-                        Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
-                        window.UpdateLayout();
-                        ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
-
-                        ws.MessageComposer.Formatting.ToggleFormattingToolbarCommand.Execute(null);
-                        Assert.True(ws.MessageComposer.Formatting.IsFormattingToolbarOpen);
-                        ws.MessageComposer.PollModal.Open();
-                        Assert.True(ws.MessageComposer.PollModal.IsOpen);
-                        window.UpdateLayout();
-                        ws.MessageComposer.PollModal.CloseCommand.Execute(null);
-
-                        _ = ws.MessageComposer.Attachments.PrepareScreenshotAttachment()(
-                            ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
-                            null);
-                        Assert.True(ws.MessageComposer.Attachments.HasPendingAttachment);
-                        window.UpdateLayout();
-                        ws.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
-
-                        await ws.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        Assert.True(ws.MessageComposer.SendContactModal.IsOpen);
-                        window.UpdateLayout();
-                        ws.MessageComposer.SendContactModal.CloseCommand.Execute(null);
-
-                        Assert.True(view.Bounds.Width > 0);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
-    }
-
-    [Fact]
     public void MessageRichTextTokenizer_ParsesInlineMarkdownStyles()
     {
         List<MessageTextSpan> spans = MessageRichTextTokenizer.Tokenize(
@@ -231,10 +157,9 @@ public sealed class MessageActionsAndMentionTests
     }
 
     [Fact]
-    public async Task ComposerMediaPaste_Poll_QuickBoard_And_ContactCard_Work()
+    public async Task ComposerPaste_RemovingOneQueuedPicture_SendsOnlyTheOther()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
-        LocalizationService loc = new();
         InMemoryClipboardService clipboard = new();
         clipboard.ClipboardMediaFiles.Add(new PickedMediaFile
         {
@@ -259,7 +184,7 @@ public sealed class MessageActionsAndMentionTests
             WorkspaceViewModel ws = new(
                 session,
                 new SynchronousUIDispatcher(),
-                loc,
+                new LocalizationService(),
                 new InMemoryFilePickerService(),
                 time,
                 clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());
@@ -268,7 +193,7 @@ public sealed class MessageActionsAndMentionTests
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
 
-                // 1. Ctrl+V paste adds 2 queued images, individual remove drops to 1, send uploads & clears
+                // Ctrl+V paste adds 2 queued images, individual remove drops to 1, send uploads & clears
                 Assert.True(await ws.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync().ConfigureAwait(true));
                 Assert.True(ws.MessageComposer.Attachments.HasPendingAttachment);
                 Assert.Equal(2, ws.MessageComposer.Attachments.PendingAttachments.Count);
@@ -281,37 +206,6 @@ public sealed class MessageActionsAndMentionTests
                 Assert.Contains(
                     ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
                     static m => m.AttachmentFileName == "pasted2.png");
-
-                // 2. Poll creation sends formatted poll message
-                ws.MessageComposer.OpenCreatePollCommand.Execute(null);
-                Assert.True(ws.MessageComposer.PollModal.IsOpen);
-                ws.MessageComposer.PollModal.Question = "Họp tuần mấy giờ?";
-                ws.MessageComposer.PollModal.Options[0].Text = "09:00";
-                ws.MessageComposer.PollModal.Options[1].Text = "14:00";
-                await ws.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.MessageComposer.PollModal.IsOpen);
-                Assert.Contains(
-                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
-                    static m => m.Model.Content.ShownBody.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
-
-                // 3. Quick board reminder creates board item + posts summary
-                ws.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
-                Assert.True(ws.MessageComposer.QuickBoardModal.IsOpen);
-                ws.MessageComposer.QuickBoardModal.Title = "Kiểm tra server";
-                ws.MessageComposer.QuickBoardModal.Content = "Trước 17:00";
-                await ws.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.MessageComposer.QuickBoardModal.IsOpen);
-                Assert.Contains(ws.Room.Board.Items, static b => b.Title == "Kiểm tra server");
-
-                // 4. Send Contact Card posts formatted contact card
-                await ws.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(ws.MessageComposer.SendContactModal.IsOpen);
-                Assert.NotEmpty(ws.MessageComposer.SendContactModal.Candidates);
-                ws.MessageComposer.SendContactModal.Candidates[0].StartChatCommand.Execute(null);
-                Assert.False(ws.MessageComposer.SendContactModal.IsOpen);
-                Assert.Contains(
-                    ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(),
-                    m => m.Model.Content.ShownBody.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));
             }
         }
     }

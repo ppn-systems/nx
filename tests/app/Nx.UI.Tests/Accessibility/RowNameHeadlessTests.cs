@@ -12,8 +12,6 @@ using Avalonia.LogicalTree;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -106,13 +104,13 @@ public sealed class RowNameHeadlessTests
                 AutomationTree.AssertNamed(window);
 
                 gap.IsLoading = true;
-                Pump();
+                HeadlessPump.Run();
                 Assert.Equal(vm.L.HistoryLoading, read[2].GetName());
                 AutomationTree.AssertSaidOnce(read[2]);
 
                 gap.IsLoading = false;
                 gap.HasFailed = true;
-                Pump();
+                HeadlessPump.Run();
                 Assert.Equal(vm.L.HistoryFailed, read[2].GetName());
                 AutomationTree.AssertSaidOnce(read[2]);
             });
@@ -136,14 +134,14 @@ public sealed class RowNameHeadlessTests
 
                 Border row = list.GetVisualDescendants().OfType<Border>().First(b => b.ContextMenu is not null);
                 row.ContextMenu!.Open(row);
-                Pump();
+                HeadlessPump.Run();
                 Assert.Equal(
                     [vm.L.QuickActionPinLabel, vm.L.QuickActionUnpinLabel, vm.L.MarkUnreadMenuLabel, vm.L.MarkReadMenuLabel, vm.L.QuickActionMuteLabel, vm.L.QuickActionUnmuteLabel],
                     row.ContextMenu.Items.OfType<MenuItem>().Select(m => AutomationTree.Peer(m).GetName()));
                 row.ContextMenu.Close();
 
                 view.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchInput").Text = "an";
-                Pump();
+                HeadlessPump.Run();
                 ListBox results = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SidebarRoomResults");
                 Assert.True(results.IsEffectivelyVisible);
                 List<AutomationPeer> found = AutomationTree.Rows(results);
@@ -319,12 +317,12 @@ public sealed class RowNameHeadlessTests
             {
                 Button more = list.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ConversationMoreButton");
                 more.Flyout!.ShowAt(more);
-                Pump();
+                HeadlessPump.Run();
                 Button toggle = ((Control)((Flyout)more.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
                     .Single(i => i.Command == vm.ConversationList.ToggleShowHiddenConversationsCommand);
                 Assert.Equal(vm.L.ShowHiddenConversationsMenu, AutomationTree.Peer(toggle).GetName());
                 vm.ConversationList.ShowHiddenConversations = true;
-                Pump();
+                HeadlessPump.Run();
                 Assert.Equal(vm.L.HideHiddenConversationsMenu, AutomationTree.Peer(toggle).GetName());
                 more.Flyout.Hide();
             });
@@ -334,7 +332,7 @@ public sealed class RowNameHeadlessTests
                 Assert.Equal(vm.L.QuickActionMuteLabel, Name(window, vm.Room.MuteModal.OpenOrUnmuteCommand));
                 Assert.Equal(vm.L.QuickActionPinLabel, Name(window, vm.Room.RoomActions.TogglePinCommand));
                 vm.Room.RoomActions.IsPinned = true;
-                Pump();
+                HeadlessPump.Run();
                 Assert.Equal(vm.L.QuickActionUnpinLabel, Name(window, vm.Room.RoomActions.TogglePinCommand));
                 vm.Room.RoomActions.IsPinned = false;
             }
@@ -368,7 +366,7 @@ public sealed class RowNameHeadlessTests
                 AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
-                    Pump();
+                    HeadlessPump.Run();
                     await body(shell).ConfigureAwait(true);
                 }
 
@@ -402,20 +400,11 @@ public sealed class RowNameHeadlessTests
         return (HistoryGapEntryViewModel)made.Invoke([1, loc.Get("HistoryGapRowName"), loc.Get("HistoryGapLoad"), loc.HistoryLoading, loc.HistoryFailed, true, null]);
     }
 
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
-
     private static Window Open(Control view, int width, int height)
     {
         Window window = HeadlessWindows.Track(new Window { Width = width, Height = height, Content = view });
         window.Show();
-        Pump();
+        HeadlessPump.Run();
         return window;
     }
 

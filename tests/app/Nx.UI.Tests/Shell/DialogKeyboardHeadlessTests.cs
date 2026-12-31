@@ -1010,14 +1010,7 @@ public sealed class DialogKeyboardHeadlessTests
 
         public IInputElement? Focused => window.FocusManager?.GetFocusedElement();
 
-        public void Pump()
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public void Pump() => HeadlessPump.Run(4);
 
         public Control[] Roots() => [.. view.GetLogicalDescendants().OfType<Control>().Where(DialogBehavior.GetIsDialog)];
 

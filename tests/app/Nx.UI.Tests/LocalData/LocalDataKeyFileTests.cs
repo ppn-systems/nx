@@ -19,19 +19,13 @@ public sealed class LocalDataKeyFileTests : IDisposable
     private const string ScopeKey = "0123456789abcdef";
     private const string OtherScopeKey = "fedcba9876543210";
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-datakey-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-datakey-");
 
-    private string Folder => Path.Combine(_root, ScopeKey);
+    private string Folder => Path.Combine(_temp.Path, ScopeKey);
 
     private string KeyFile => Path.Combine(this.Folder, "db.key");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task AnOlderKeyFile_IsSealedAtTheFirstOpen_AndNoCopyOfItIsLeft()
@@ -39,7 +33,7 @@ public sealed class LocalDataKeyFileTests : IDisposable
         byte[] key = await this.WriteOldFormAsync().ConfigureAwait(true);
         await File.WriteAllBytesAsync(this.KeyFile + ".bak", key).ConfigureAwait(true);
         await File.WriteAllBytesAsync(this.KeyFile + ".0123.tmp", key).ConfigureAwait(true);
-        FileScopeKeyStore store = new(_root);
+        FileScopeKeyStore store = new(_temp.Path);
 
         using (store.Unlock(ScopeKey, LocalDataKey.Share))
         {
@@ -56,9 +50,9 @@ public sealed class LocalDataKeyFileTests : IDisposable
     public async Task WithoutTheValue_NeitherFormOpens_AndTheFileStaysAsItIs()
     {
         _ = await this.WriteOldFormAsync().ConfigureAwait(true);
-        await this.AssertClosedAsync(new FileScopeKeyStore(_root), isPermanent: false).ConfigureAwait(true);
+        await this.AssertClosedAsync(new FileScopeKeyStore(_temp.Path), isPermanent: false).ConfigureAwait(true);
 
-        FileScopeKeyStore store = new(_root);
+        FileScopeKeyStore store = new(_temp.Path);
         using (store.Unlock(ScopeKey, LocalDataKey.Share))
         {
             _ = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
@@ -66,19 +60,19 @@ public sealed class LocalDataKeyFileTests : IDisposable
 
         // The lease is gone, and so is the value.
         await this.AssertClosedAsync(store, isPermanent: false).ConfigureAwait(true);
-        await this.AssertClosedAsync(new FileScopeKeyStore(_root), isPermanent: false).ConfigureAwait(true);
+        await this.AssertClosedAsync(new FileScopeKeyStore(_temp.Path), isPermanent: false).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task TheValueOfAnotherMemberOrAnotherAccount_DoesNotOpen()
     {
-        FileScopeKeyStore first = new(_root);
+        FileScopeKeyStore first = new(_temp.Path);
         using (first.Unlock(ScopeKey, LocalDataKey.Share))
         {
             _ = await first.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         }
 
-        FileScopeKeyStore other = new(_root);
+        FileScopeKeyStore other = new(_temp.Path);
         using IDisposable wrong = other.Unlock(ScopeKey, [.. LocalDataKey.Share.Select(static b => (byte)(b + 1))]);
         using IDisposable elsewhere = other.Unlock(OtherScopeKey, LocalDataKey.Share);
 
@@ -88,7 +82,7 @@ public sealed class LocalDataKeyFileTests : IDisposable
     [Fact]
     public async Task AChangedByte_DoesNotOpen()
     {
-        FileScopeKeyStore store = new(_root);
+        FileScopeKeyStore store = new(_temp.Path);
         using IDisposable lease = store.Unlock(ScopeKey, LocalDataKey.Share);
         _ = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         byte[] bytes = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
@@ -101,7 +95,7 @@ public sealed class LocalDataKeyFileTests : IDisposable
     [Fact]
     public async Task TheValue_StaysWhileAnyOfItsHoldersDoes()
     {
-        FileScopeKeyStore store = new(_root);
+        FileScopeKeyStore store = new(_temp.Path);
         IDisposable first = store.Unlock(ScopeKey, LocalDataKey.Share);
         using IDisposable second = store.Unlock(ScopeKey, LocalDataKey.Share);
         byte[] key = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
@@ -115,10 +109,10 @@ public sealed class LocalDataKeyFileTests : IDisposable
     [Fact]
     public async Task TheMediaCache_IsReadOnlyWhileTheValueIsHere()
     {
-        FileScopeKeyStore store = new(_root);
+        FileScopeKeyStore store = new(_temp.Path);
         Guid objectId = Guid.CreateVersion7();
         byte[] picture = RandomNumberGenerator.GetBytes(64);
-        MediaDiskCache cache = new(ScopeKey, Path.Combine(_root, "media"), store);
+        MediaDiskCache cache = new(ScopeKey, _temp.File("media"), store);
 
         using (store.Unlock(ScopeKey, LocalDataKey.Share))
         {
@@ -139,7 +133,7 @@ public sealed class LocalDataKeyFileTests : IDisposable
     [Fact]
     public async Task AValueThatOpensNothing_SetsTheFilesAsideOnlyWhenAsked()
     {
-        FileScopeKeyStore first = new(_root);
+        FileScopeKeyStore first = new(_temp.Path);
         using (first.Unlock(ScopeKey, LocalDataKey.Share))
         {
             _ = await first.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
@@ -152,7 +146,7 @@ public sealed class LocalDataKeyFileTests : IDisposable
         }
 
         byte[] sealedFile = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
-        FileScopeKeyStore store = new(_root, retryDelay: static (_, _) => Task.CompletedTask);
+        FileScopeKeyStore store = new(_temp.Path, retryDelay: static (_, _) => Task.CompletedTask);
 
         // Without a value nothing can be judged, so nothing moves.
         await store.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);

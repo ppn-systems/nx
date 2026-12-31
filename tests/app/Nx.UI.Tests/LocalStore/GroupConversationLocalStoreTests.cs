@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -9,31 +10,24 @@ using Microsoft.Data.Sqlite;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
 
 /// <summary>Group flags persist, legacy cached rooms load as non-group and the raw provider id is never stored.</summary>
+[SuppressMessage("Design", "CA1001", Justification = "DisposeAsync of IAsyncLifetime disposes the folder.")]
 public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-grp-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-grp-");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public Task DisposeAsync()
     {
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
 
         return Task.CompletedTask;
     }
@@ -42,7 +36,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
     public async Task Room_RoundTrips_IsGroupAndMemberCount()
     {
         Guid roomId = Guid.NewGuid();
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "a", "workspace.db")).ConfigureAwait(true);
+        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "a", "workspace.db")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertRoomAsync(
@@ -97,7 +91,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
         Assert.DoesNotContain("SenderProviderUserId", json, StringComparison.Ordinal);
         Assert.DoesNotContain("provider-secret-id", json, StringComparison.Ordinal);
 
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "b", "workspace.db")).ConfigureAwait(true);
+        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "b", "workspace.db")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(roomId, [new StoredMessage(item, 0, 0)]).ConfigureAwait(true);
