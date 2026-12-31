@@ -67,9 +67,9 @@
                 @foreach (CustomerBookEntry row in _screen.Customers)
                 {
                     string channels = string.Join(", ", row.ChannelKinds.Select(k => L[ChannelPresentationTable.For(k).KindLabelKey].Value).Distinct());
-                    string step = CrmPipelineText.Step(L, row.StageId, _screen.Pipelines, _screen.Names) ?? string.Empty;
+                    string step = DealPipelineText.Stage(L, row.StageId, _screen.Pipelines, _screen.Names) ?? string.Empty;
                     IReadOnlyList<TagSnapshot> tags = _screen.TagsOf(row);
-                    string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : string.Empty;
+                    string people = row.AssigneeMemberIds.Count > 0 ? _screen.Names.NamesOrDashes(row.AssigneeMemberIds) : string.Empty;
                     string bought = Bought(row);
                     <tr @key="row.ContactId">
                         <td class="cell-name book__name">
@@ -144,7 +144,7 @@
     private string? _asked;
     private bool _filtering;
 
-    [Parameter, EditorRequired] public CustomerBookAddress Address { get; set; } = new();
+    [Parameter, EditorRequired] public CustomerBookQuery Address { get; set; } = new();
 
     protected override string BusyKey => "customer-add";
 
@@ -167,7 +167,7 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
+        _screen = new CustomerBookScreen(() => Session.Book, new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
         _import = new CustomerImport(() => Session.CustomerBook, Session.Can, PauseAsync);
@@ -225,12 +225,12 @@
     {
         get
         {
-            CustomerBookAddress address = _screen.Address;
+            CustomerBookQuery address = _screen.Address;
             List<CustomerFilterBar.Chip> chips = [];
-            void Add(string label, CustomerBookAddress without) => chips.Add(new(label, () => Ask(without)));
+            void Add(string label, CustomerBookQuery without) => chips.Add(new(label, () => Ask(without)));
             if (address.StageId != Guid.Empty)
             {
-                Add(CrmPipelineText.Step(L, address.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value, address with { StageId = Guid.Empty });
+                Add(DealPipelineText.Stage(L, address.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value, address with { StageId = Guid.Empty });
             }
 
             foreach (Guid tag in address.TagIds)
@@ -238,11 +238,11 @@
                 Add($"{L["Crm_Tags"]}: {_screen.TagName(tag) ?? "…"}", address with { TagIds = [.. address.TagIds.Where(t => t != tag)] });
             }
 
-            if (address.Unassigned || address.PersonId != Guid.Empty)
+            if (address.Unassigned || address.AssigneeMemberId != Guid.Empty)
             {
                 string person = address.Unassigned ? L["Book_Nobody"].Value
-                    : address.PersonId == Session.MemberId ? L["Crm_Me"].Value : _screen.Names.Of(address.PersonId);
-                Add($"{L["Crm_Assignee"]}: {person}", address with { Unassigned = false, PersonId = Guid.Empty });
+                    : address.AssigneeMemberId == Session.MemberId ? L["Crm_Me"].Value : _screen.Names.NameOrDash(address.AssigneeMemberId);
+                Add($"{L["Crm_Assignee"]}: {person}", address with { Unassigned = false, AssigneeMemberId = Guid.Empty });
             }
 
             if (address.Phone != InboxPhoneFilter.Any)
@@ -250,10 +250,10 @@
                 Add(L[address.Phone == InboxPhoneFilter.WithPhone ? "Book_WithPhone" : "Book_WithoutPhone"], address with { Phone = InboxPhoneFilter.Any });
             }
 
-            foreach (Guid channel in address.ChannelIds)
+            foreach (Guid channel in address.ChannelAccountIds)
             {
                 Add($"{L["Crm_Channel"]}: {_screen.Accounts.FirstOrDefault(a => a.ChannelAccountId == channel)?.DisplayName ?? "…"}",
-                    address with { ChannelIds = [.. address.ChannelIds.Where(c => c != channel)] });
+                    address with { ChannelAccountIds = [.. address.ChannelAccountIds.Where(c => c != channel)] });
             }
 
             if (address.Bought != CustomerBoughtFilter.Any)
@@ -295,7 +295,7 @@
 
     private string Day(long unixMs) => unixMs == 0 ? string.Empty : CrmText.Date(unixMs, Time);
 
-    private void Ask(CustomerBookAddress address) => Nav.NavigateTo(address.ToAddress());
+    private void Ask(CustomerBookQuery address) => Nav.NavigateTo(address.ToAddress());
 
     private async Task ImportAsync()
     {
@@ -326,9 +326,9 @@
         await _screen.Names.ReadAsync(customers.SelectMany(static c => c.AssigneeMemberIds), ct);
         ct.ThrowIfCancellationRequested();
         CustomerExportNames names = new(
-            stage => CrmPipelineText.Step(L, stage, _screen.Pipelines, _screen.Names),
+            stage => DealPipelineText.Stage(L, stage, _screen.Pipelines, _screen.Names),
             _screen.TagName,
-            _screen.Names.Of,
+            _screen.Names.NameOrDash,
             kind => L[ChannelPresentationTable.For(kind).KindLabelKey].Value);
         string[] header =
         [

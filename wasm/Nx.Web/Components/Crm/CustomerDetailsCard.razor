@@ -24,7 +24,7 @@
         else
         {
             <dl class="facts">
-                <div><dt>@L["Crm_Birthday"]</dt><dd id="record-birthday">@Shown(CustomerForm.Birthday(details))</dd></div>
+                <div><dt>@L["Crm_Birthday"]</dt><dd id="record-birthday">@Shown(CustomerDetailsForm.Birthday(details))</dd></div>
                 <div><dt>@L["Crm_Email"]</dt><dd id="record-email">@Shown(details.Email)</dd></div>
                 <div><dt>@L["Crm_Gender"]</dt><dd id="record-gender">@(details.Gender == default ? "—" : L[CustomerDetailFields.GenderKey(details.Gender)].Value)</dd></div>
             </dl>

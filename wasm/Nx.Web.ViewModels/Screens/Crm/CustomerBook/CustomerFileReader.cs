@@ -15,7 +15,7 @@ using Nx.Web.ViewModels.Text;
 namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>Reads a file of customers and names the problem of each line. The rules repeat the server's; it decides.</summary>
-public static class CustomerFile
+public static class CustomerFileReader
 {
     /// <summary>Most customer lines of one file.</summary>
     public const int MaxLines = 2000;

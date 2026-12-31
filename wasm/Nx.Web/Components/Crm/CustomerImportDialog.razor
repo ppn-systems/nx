@@ -24,7 +24,7 @@
                     }
                     break;
                 default:
-                    <p>@Format("Book_Import_Help", CustomerFile.MaxLines)</p>
+                    <p>@Format("Book_Import_Help", CustomerFileReader.MaxLines)</p>
                     <div class="cluster file-row">
                         <label class="btn btn--secondary btn--sm file-pick">
                             @L["Import_File"]
@@ -35,7 +35,7 @@
                     </div>
                     @if (Import.ErrorKey is not null)
                     {
-                        <p id="book-import-error" class="error" role="alert">@Format(Import.ErrorKey, CustomerFile.MaxLines)</p>
+                        <p id="book-import-error" class="error" role="alert">@Format(Import.ErrorKey, CustomerFileReader.MaxLines)</p>
                     }
                     @if (Import.Phase == ImportPhase.Preview)
                     {
@@ -113,7 +113,7 @@
         _fileName = e.File.Name;
         try
         {
-            if (e.File.Size > CustomerFile.MaxBytes)
+            if (e.File.Size > CustomerFileReader.MaxBytes)
             {
                 Import.Reject("Book_Import_TooBig");
                 return;
@@ -123,7 +123,7 @@
             await Import.LoadFileAsync(async ct =>
             {
                 using System.IO.MemoryStream buffer = new();
-                await using System.IO.Stream stream = e.File.OpenReadStream(CustomerFile.MaxBytes, ct);
+                await using System.IO.Stream stream = e.File.OpenReadStream(CustomerFileReader.MaxBytes, ct);
                 await stream.CopyToAsync(buffer, ct);
                 return buffer.ToArray();
             });

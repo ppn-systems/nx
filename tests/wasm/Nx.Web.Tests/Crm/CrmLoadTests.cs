@@ -54,9 +54,9 @@ public sealed class CrmLoadTests : CustomerBookHarness
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(_ => this.Hold("book", Outcome(this.Entries)));
         using CustomerBookScreen screen = new(
             () => new CustomerBookClients(this.Book, this.Data.Deals, this.Data.Tags, this.Session.ChannelAccounts, this.Data.Contacts, this.Data.Conversations),
-            new CrmNames(() => this.Data.Members, this.Admin.Can), new CrmPipelines(() => Me), this.Admin.Can, this.Time);
+            new MemberNames(() => this.Data.Members, this.Admin.Can), new DealPipelineCatalog(() => Me), this.Admin.Can, this.Time);
 
-        Task load = screen.LoadAsync(new CustomerBookAddress());
+        Task load = screen.LoadAsync(new CustomerBookQuery());
 
         await this.AskedAsync("pipelines", "tags", "accounts", "book").ConfigureAwait(true);
         this.Answer();
@@ -174,7 +174,7 @@ public sealed class CrmLoadTests : CustomerBookHarness
     private CustomerListScreen Screen()
         => new(
             () => this.Data.Customers, () => this.Data.Deals, () => this.Data.FollowUps,
-            new CrmNames(() => this.Data.Members, this.Admin.Can), new CrmPipelines(() => Me), this.Admin.Can, this.Time);
+            new MemberNames(() => this.Data.Members, this.Admin.Can), new DealPipelineCatalog(() => Me), this.Admin.Can, this.Time);
 
     private Task<T> Hold<T>(string name, T answer)
     {

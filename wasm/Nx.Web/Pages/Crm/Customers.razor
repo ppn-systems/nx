@@ -41,7 +41,7 @@ else
                 <button @key="filter" type="button" id="@("crm-filter-" + filter)" aria-pressed="@(_screen.Query.Filter == filter ? "true" : "false")" @onclick="() => Ask(View.Query with { Filter = filter })">@L[key]@(number is { } n ? " " + n.ToString(CultureInfo.InvariantCulture) : string.Empty)</button>
             }
         </span>
-        @if (_screen.Pipelines.Several)
+        @if (_screen.Pipelines.HasSeveral)
         {
             <div class="field">
                 <select id="crm-pipeline" aria-label="@L["Crm_Pipeline"]" value="@_screen.Query.PipelineId" @onchange="ChoosePipeline">
@@ -63,12 +63,12 @@ else
                 <label class="field__label" for="crm-step">@L["Crm_Step"]</label>
                 <select id="crm-step" value="@_screen.Query.StageId" @onchange="ChooseStep">
                     <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-                    @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.Several)
+                    @if (_screen.Query.PipelineId == Guid.Empty && _screen.Pipelines.HasSeveral)
                     {
                         @foreach (DealPipelineSnapshot pipeline in _screen.Pipelines.Active)
                         {
                             <optgroup @key="pipeline.PipelineId" label="@NameOf(pipeline)">
-                                @foreach (DealStageSnapshot stage in _screen.Pipelines.Steps(pipeline.PipelineId))
+                                @foreach (DealStageSnapshot stage in _screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
                                 {
                                     <option @key="stage.StageId" value="@stage.StageId">@StepOption(stage)</option>
                                 }
@@ -123,7 +123,7 @@ else
                 <ul class="board__cards">
                     @foreach (CustomerSnapshot row in _screen.Column(stage.StageId))
                     {
-                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Pipelines.Steps(_screen.ShownPipelineId)" Names="_screen.Names"
+                        <CustomerCard @key="row.ContactId" @ref="_cards[row.ContactId]" Row="row" Stages="_screen.Pipelines.ActiveStagesOf(_screen.ShownPipelineId)" Names="_screen.Names"
                                       CanMove="_screen.CanHandle" CanMoveAway="_screen.Pipelines.Targets(stage.StageId).Count > 0"
                                       OnDrag="id => _dragged = id" OnMove="target => MoveAsync(row.ContactId, target)"
                                       OnClose="outcome => _screen.AskClose(row.ContactId, outcome)" OnMoveAway="() => _screen.AskMoveAway(row.ContactId)" />
@@ -178,7 +178,7 @@ else
                             <span>
                                 @if (row.FollowUp is { } task)
                                 {
-                                    @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDay.Overdue)
+                                    @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDueState.Overdue)
                                     {
                                         <span class="badge badge--danger">@L["Crm_Overdue"]</span>
                                     }
@@ -191,7 +191,7 @@ else
                             </span>
                         </td>
                         <td data-label="@L["Crm_Channel"]"><span>@L[ChannelPresentationTable.For(row.ChannelKind).KindLabelKey]</span></td>
-                        <td data-label="@L["Crm_Assignee"]"><span>@(row.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(row.AssigneeMemberIds) : "—")</span></td>
+                        <td data-label="@L["Crm_Assignee"]"><span>@(row.AssigneeMemberIds.Count > 0 ? _screen.Names.NamesOrDashes(row.AssigneeMemberIds) : "—")</span></td>
                     </tr>
                 }
             </tbody>
@@ -298,7 +298,7 @@ else
             List<CustomerFilterBar.Chip> chips = [];
             if (_screen.Query.StageId != Guid.Empty)
             {
-                string step = CrmPipelineText.Step(L, _screen.Query.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value;
+                string step = DealPipelineText.Stage(L, _screen.Query.StageId, _screen.Pipelines, _screen.Names) ?? L["Crm_Step"].Value;
                 chips.Add(new(step, () => Ask(View.Query with { StageId = Guid.Empty })));
             }
 
@@ -325,9 +325,9 @@ else
             : stage.Name;
 
     private string StepName(DealSnapshot? deal)
-        => deal is null ? "—" : CrmPipelineText.Step(L, deal.StageId, _screen.Pipelines, _screen.Names) ?? "—";
+        => deal is null ? "—" : DealPipelineText.Stage(L, deal.StageId, _screen.Pipelines, _screen.Names) ?? "—";
 
-    private string NameOf(DealPipelineSnapshot pipeline) => CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
+    private string NameOf(DealPipelineSnapshot pipeline) => DealPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
 
     private static string OutcomeKey(DealOutcome outcome) => outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost";
 
@@ -341,18 +341,18 @@ else
     {
         CustomerListScreen screen = new(
             () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
-            new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
+            new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId), Session.Can, Time);
         screen.Changed += OnScreenChanged;
         return screen;
     }
 
     private Task LoadAsync()
     {
-        _isBook = CustomerBookAddress.IsBook(Nav.Uri);
+        _isBook = CustomerBookQuery.IsBook(Nav.Uri);
         View.ShowsBook = _isBook;
         if (_isBook)
         {
-            View.Book = CustomerBookAddress.Parse(Nav.Uri);
+            View.Book = CustomerBookQuery.Parse(Nav.Uri);
 
             // The board holds its customers only while it is shown.
             _screen.Changed -= OnScreenChanged;

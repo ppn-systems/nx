@@ -49,7 +49,7 @@ public sealed partial class DealStagesScreen : IDisposable
         Func<IDealSocketClient?> client,
         Func<string, bool> can,
         Func<IMemberSocketClient?> members,
-        CrmNames names,
+        MemberNames names,
         Func<Guid> me,
         TimeProvider time)
     {
@@ -64,7 +64,7 @@ public sealed partial class DealStagesScreen : IDisposable
         _members = members;
         _time = time;
         this.Names = names;
-        this.Pipelines = new CrmPipelines(me);
+        this.Pipelines = new DealPipelineCatalog(me);
         _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _push = new(pushing => pushing.SubscribeDealStagesChanged(this.OnStagesChanged));
     }
@@ -73,10 +73,10 @@ public sealed partial class DealStagesScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the pipelines listed.</summary>
-    public CrmPipelines Pipelines { get; }
+    public DealPipelineCatalog Pipelines { get; }
 
     /// <summary>Gets the names of members.</summary>
-    public CrmNames Names { get; }
+    public MemberNames Names { get; }
 
     /// <summary>Gets or sets the pipeline named in the address; empty chooses the default.</summary>
     public Guid SelectedId { get; set; }
@@ -184,7 +184,7 @@ public sealed partial class DealStagesScreen : IDisposable
 
         // A page that waits for this draws itself afterwards; only names that came later are announced.
         Guid[] owners = [.. this.Pipelines.Owners];
-        if (owners.Any(id => this.Names.Known(id) is null))
+        if (owners.Any(id => this.Names.NameOf(id) is null))
         {
             await this.Names.ReadAsync(owners, ct).ConfigureAwait(false);
             this.Changed?.Invoke();
@@ -456,9 +456,9 @@ public sealed partial class DealStagesScreen : IDisposable
         return this.StepsOf(pipelineId).Any(s => s.StageId != except && VietnameseText.Fold(s.Name) == folded);
     }
 
-    private IReadOnlyList<DealStageSnapshot> StepsOf(Guid pipelineId) => this.Pipelines.Steps(pipelineId);
+    private IReadOnlyList<DealStageSnapshot> StepsOf(Guid pipelineId) => this.Pipelines.ActiveStagesOf(pipelineId);
 
-    private DealStageSnapshot? Find(Guid stageId) => this.Pipelines.Stage(stageId);
+    private DealStageSnapshot? Find(Guid stageId) => this.Pipelines.FindStage(stageId);
 
     // The event is only a signal: one read for a burst, and one more for a signal that comes during it.
     private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)

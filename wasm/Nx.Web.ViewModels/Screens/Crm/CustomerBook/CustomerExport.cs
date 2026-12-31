@@ -253,7 +253,7 @@ public sealed class CustomerExport
             .. entries.Select(e => (IReadOnlyList<string>)
             [
                 e.DisplayName,
-                CustomerFile.PhoneCell(e.PhoneNumber),
+                CustomerFileReader.PhoneCell(e.PhoneNumber),
                 string.Join(", ", e.ChannelKinds.Select(names.Channel).Distinct()),
                 names.Stage(e.StageId) ?? string.Empty,
                 string.Join(", ", e.TagIds.Select(names.Tag).Where(static n => n is not null)),

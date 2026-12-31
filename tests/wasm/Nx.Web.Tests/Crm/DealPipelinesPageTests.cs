@@ -193,7 +193,7 @@ public sealed class DealPipelinesPageTests : CrmHarness
     {
         await this.SignInAsync(Lead).ConfigureAwait(true);
         using DealStagesScreen screen = new(
-            () => this.Session.Deals, this.Admin.Can, () => this.Session.Members, new CrmNames(() => this.Session.Members, this.Admin.Can),
+            () => this.Session.Deals, this.Admin.Can, () => this.Session.Members, new MemberNames(() => this.Session.Members, this.Admin.Can),
             static () => Me, this.Time);
         screen.OpenEditPipeline(Support(false, [.. Enumerable.Range(0, already).Select(static _ => Guid.CreateVersion7())]));
 

@@ -9,7 +9,7 @@ using Nx.Socket.Omnichannel;
 namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>Birthday, e-mail and gender as typed. The year may stay empty.</summary>
-public sealed class CustomerForm
+public sealed class CustomerDetailsForm
 {
     /// <summary>Gets or sets the day as typed.</summary>
     public string Day { get; set; } = string.Empty;
@@ -27,10 +27,10 @@ public sealed class CustomerForm
     public MemberGender Gender { get; set; }
 
     /// <summary>Returns the form of details as stored.</summary>
-    public static CustomerForm Of(CustomerDetailsSnapshot details)
+    public static CustomerDetailsForm Of(CustomerDetailsSnapshot details)
     {
         ArgumentNullException.ThrowIfNull(details);
-        return new CustomerForm
+        return new CustomerDetailsForm
         {
             Day = Number(details.BirthDay),
             Month = Number(details.BirthMonth),

@@ -4,7 +4,7 @@
 namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>What the record of a customer is being asked for.</summary>
-public enum CrmEditor
+public enum CustomerRecordEditor
 {
     /// <summary>Nothing.</summary>
     None = 0,

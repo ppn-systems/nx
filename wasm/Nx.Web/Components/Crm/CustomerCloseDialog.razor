@@ -41,7 +41,7 @@
     private static readonly DealLostReason[] Reasons =
         [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
 
-    [Parameter, EditorRequired] public CrmCloseDraft Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public DealCloseDraft Draft { get; set; } = default!;
 
     [Parameter] public string? ErrorKey { get; set; }
 

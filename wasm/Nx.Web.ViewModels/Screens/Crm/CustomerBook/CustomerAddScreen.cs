@@ -44,7 +44,7 @@ public sealed class CustomerAddScreen
     public bool ShowsMore { get; set; }
 
     /// <summary>Gets the birthday, e-mail and gender as typed.</summary>
-    public CustomerForm Details { get; private set; } = new();
+    public CustomerDetailsForm Details { get; private set; } = new();
 
     /// <summary>Gets the localization key of why the customer was not added, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -73,7 +73,7 @@ public sealed class CustomerAddScreen
         this.Name = string.Empty;
         this.Phone = string.Empty;
         this.ShowsMore = false;
-        this.Details = new CustomerForm();
+        this.Details = new CustomerDetailsForm();
         this.ErrorKey = null;
         this.HolderId = Guid.Empty;
     }

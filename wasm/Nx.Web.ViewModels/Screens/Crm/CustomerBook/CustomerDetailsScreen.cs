@@ -40,7 +40,7 @@ public sealed class CustomerDetailsScreen
     public CustomerDetailsSnapshot? Details { get; private set; }
 
     /// <summary>Gets the form, or null while nothing is edited.</summary>
-    public CustomerForm? Form { get; private set; }
+    public CustomerDetailsForm? Form { get; private set; }
 
     /// <summary>Gets the localization key of why the details could not be read, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -103,7 +103,7 @@ public sealed class CustomerDetailsScreen
     {
         if (this.CanEdit && this.Details is { } details)
         {
-            this.Form = CustomerForm.Of(details);
+            this.Form = CustomerDetailsForm.Of(details);
             _version = details.Version;
             this.ActionErrorKey = null;
         }
@@ -157,7 +157,7 @@ public sealed class CustomerDetailsScreen
         else if (answer?.Status == OpStatus.Stale)
         {
             this.Details = answer.Details;
-            this.Form = CustomerForm.Of(answer.Details);
+            this.Form = CustomerDetailsForm.Of(answer.Details);
             _version = answer.Details.Version;
         }
 

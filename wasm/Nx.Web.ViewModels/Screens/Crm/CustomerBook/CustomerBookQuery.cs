@@ -16,7 +16,7 @@ namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 /// The table of all customers as it stands in the address: the view, the filters and the order, so that Back and a
 /// reload keep them. Ids, words and days only. The search text is never part of it: it can be a name or a number.
 /// </summary>
-public sealed record CustomerBookAddress
+public sealed record CustomerBookQuery
 {
     private const string DayFormat = "yyyy-MM-dd";
     private const string ViewPair = "view=all";
@@ -39,7 +39,7 @@ public sealed record CustomerBookAddress
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 
     /// <summary>Gets the member in charge asked for, or empty.</summary>
-    public Guid PersonId { get; init; }
+    public Guid AssigneeMemberId { get; init; }
 
     /// <summary>Gets whether only customers nobody is in charge of are asked for.</summary>
     public bool Unassigned { get; init; }
@@ -48,7 +48,7 @@ public sealed record CustomerBookAddress
     public InboxPhoneFilter Phone { get; init; }
 
     /// <summary>Gets the channel accounts, any of which is asked for.</summary>
-    public IReadOnlyList<Guid> ChannelIds { get; init; } = [];
+    public IReadOnlyList<Guid> ChannelAccountIds { get; init; } = [];
 
     /// <summary>Gets whether a purchase is asked for.</summary>
     public CustomerBoughtFilter Bought { get; init; }
@@ -71,21 +71,21 @@ public sealed record CustomerBookAddress
         {
             this.StageId != Guid.Empty,
             this.TagIds.Count > 0,
-            this.PersonId != Guid.Empty || this.Unassigned,
+            this.AssigneeMemberId != Guid.Empty || this.Unassigned,
             this.Phone != InboxPhoneFilter.Any,
-            this.ChannelIds.Count > 0,
+            this.ChannelAccountIds.Count > 0,
             this.Bought != CustomerBoughtFilter.Any,
             this.From is not null || this.To is not null,
         }.Count(static set => set);
 
     /// <summary>Returns the same order with no filter.</summary>
-    public CustomerBookAddress WithoutFilters() => new() { Order = this.Order, Ascending = this.Ascending };
+    public CustomerBookQuery WithoutFilters() => new() { Order = this.Order, Ascending = this.Ascending };
 
     /// <summary>
     /// Returns the order a click on a column head gives: the other direction when it is the order already, else names
     /// from A and numbers and days from the largest. The last message is newest first only.
     /// </summary>
-    public CustomerBookAddress OrderedBy(CustomerBookOrder order)
+    public CustomerBookQuery OrderedBy(CustomerBookOrder order)
         => this with
         {
             Order = order,
@@ -101,10 +101,10 @@ public sealed record CustomerBookAddress
     }
 
     /// <summary>Reads an address; what it does not know is left out.</summary>
-    public static CustomerBookAddress Parse(string address)
+    public static CustomerBookQuery Parse(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
-        CustomerBookAddress read = new();
+        CustomerBookQuery read = new();
         foreach (string pair in Pairs(address))
         {
             string[] parts = pair.Split('=', 2);
@@ -113,10 +113,10 @@ public sealed record CustomerBookAddress
             {
                 "step" when Guid.TryParse(value, out Guid step) => read with { StageId = step },
                 "tags" => read with { TagIds = Ids(value, ListCustomerBook.MaxTagIds) },
-                "person" when value == "none" => read with { Unassigned = true, PersonId = Guid.Empty },
-                "person" when Guid.TryParse(value, out Guid person) => read with { PersonId = person, Unassigned = false },
+                "person" when value == "none" => read with { Unassigned = true, AssigneeMemberId = Guid.Empty },
+                "person" when Guid.TryParse(value, out Guid person) => read with { AssigneeMemberId = person, Unassigned = false },
                 "phone" => read with { Phone = value == "yes" ? InboxPhoneFilter.WithPhone : value == "no" ? InboxPhoneFilter.WithoutPhone : InboxPhoneFilter.Any },
-                "channel" => read with { ChannelIds = Ids(value, ListCustomerBook.MaxChannelAccountIds) },
+                "channel" => read with { ChannelAccountIds = Ids(value, ListCustomerBook.MaxChannelAccountIds) },
                 "bought" => read with { Bought = value == "yes" ? CustomerBoughtFilter.Bought : value == "no" ? CustomerBoughtFilter.NotBought : CustomerBoughtFilter.Any },
                 "from" => read with { From = Day(value) },
                 "to" => read with { To = Day(value) },
@@ -143,9 +143,9 @@ public sealed record CustomerBookAddress
             pairs.Add("tags=" + Join(this.TagIds));
         }
 
-        if (this.Unassigned || this.PersonId != Guid.Empty)
+        if (this.Unassigned || this.AssigneeMemberId != Guid.Empty)
         {
-            pairs.Add("person=" + (this.Unassigned ? "none" : this.PersonId.ToString("D")));
+            pairs.Add("person=" + (this.Unassigned ? "none" : this.AssigneeMemberId.ToString("D")));
         }
 
         if (this.Phone != InboxPhoneFilter.Any)
@@ -153,9 +153,9 @@ public sealed record CustomerBookAddress
             pairs.Add(this.Phone == InboxPhoneFilter.WithPhone ? "phone=yes" : "phone=no");
         }
 
-        if (this.ChannelIds.Count > 0)
+        if (this.ChannelAccountIds.Count > 0)
         {
-            pairs.Add("channel=" + Join(this.ChannelIds));
+            pairs.Add("channel=" + Join(this.ChannelAccountIds));
         }
 
         if (this.Bought != CustomerBoughtFilter.Any)
@@ -195,10 +195,10 @@ public sealed record CustomerBookAddress
             text.Trim(),
             this.StageId,
             this.TagIds,
-            this.PersonId,
+            this.AssigneeMemberId,
             this.Unassigned,
             this.Phone,
-            this.ChannelIds,
+            this.ChannelAccountIds,
             this.Bought,
             this.From is { } from ? StartOfDay(from, time.LocalTimeZone) : 0,
             this.To is { } to && to < DateOnly.MaxValue ? StartOfDay(to.AddDays(1), time.LocalTimeZone) : 0,
