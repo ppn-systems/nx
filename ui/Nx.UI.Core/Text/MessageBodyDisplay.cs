@@ -49,6 +49,7 @@ public static class MessageBodyDisplay
         MessagePlaceholders.Sticker => "ChannelBodySticker",
         MessagePlaceholders.Link => "ChannelBodyLink",
         MessagePlaceholders.Unsupported => "ChannelBodyUnsupported",
+        MessagePlaceholders.FriendRequest => "ChannelBodyFriendRequest",
         _ => null,
     };
 }

@@ -2508,6 +2508,9 @@
   <data name="ChannelBodyUnsupported" xml:space="preserve">
     <value>Unsupported message — view it on your phone</value>
   </data>
+  <data name="ChannelBodyFriendRequest" xml:space="preserve">
+    <value>Friend request</value>
+  </data>
   <data name="ChannelBodySticker" xml:space="preserve">
     <value>Sticker — view it on your phone</value>
   </data>
