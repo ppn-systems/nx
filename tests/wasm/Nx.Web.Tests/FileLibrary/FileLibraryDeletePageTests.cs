@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -75,28 +76,37 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
     [Fact]
     public async Task TheBox_StandsBesideTheCard_IsNamedByKindSizeAndTime_AndTheBarAddsUp()
     {
-        this.Translated = true;
-        _files = [LibraryData.File(size: 1024, name: Name, sender: Sender), LibraryData.File(size: 2048)];
-        DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            _files = [LibraryData.File(size: 1024, name: Name, sender: Sender), LibraryData.File(size: 2048)];
+            DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
 
-        DomNode box = await BoxAsync(page, _files[0]).ConfigureAwait(true);
-        Assert.Equal(("button", "checkbox", "false"), (box.Tag, box.Attribute("role"), box.Attribute("aria-checked")));
-        string label = box.Attribute("aria-label")!;
-        Assert.Contains("Ảnh", label, StringComparison.Ordinal);
-        Assert.Contains("1", label, StringComparison.Ordinal);
-        Assert.Contains("2026", label, StringComparison.Ordinal);
-        Assert.DoesNotContain(Name, label, StringComparison.Ordinal);
-        Assert.DoesNotContain(Sender, label, StringComparison.Ordinal);
-        Assert.DoesNotContain((await CardAsync(page, _files[0]).ConfigureAwait(true)).All(), static n => n.Has("data-tick"));
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-bar").ConfigureAwait(true));
+            DomNode box = await BoxAsync(page, _files[0]).ConfigureAwait(true);
+            Assert.Equal(("button", "checkbox", "false"), (box.Tag, box.Attribute("role"), box.Attribute("aria-checked")));
+            string label = box.Attribute("aria-label")!;
+            Assert.Contains("Ảnh", label, StringComparison.Ordinal);
+            Assert.Contains("1", label, StringComparison.Ordinal);
+            Assert.Contains("2026", label, StringComparison.Ordinal);
+            Assert.DoesNotContain(Name, label, StringComparison.Ordinal);
+            Assert.DoesNotContain(Sender, label, StringComparison.Ordinal);
+            Assert.DoesNotContain((await CardAsync(page, _files[0]).ConfigureAwait(true)).All(), static n => n.Has("data-tick"));
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-bar").ConfigureAwait(true));
 
-        await page.ClickAsync(box).ConfigureAwait(true);
-        await page.RaiseAsync(await BoxAsync(page, _files[1]).ConfigureAwait(true), "onclick", new MouseEventArgs { ShiftKey = true }).ConfigureAwait(true);
+            await page.ClickAsync(box).ConfigureAwait(true);
+            await page.RaiseAsync(await BoxAsync(page, _files[1]).ConfigureAwait(true), "onclick", new MouseEventArgs { ShiftKey = true }).ConfigureAwait(true);
 
-        Assert.Equal("true", (await BoxAsync(page, _files[0]).ConfigureAwait(true)).Attribute("aria-checked"));
-        Assert.Equal("Đã chọn 2 tệp · 3 KB", (await page.ByIdAsync("files-bar-count").ConfigureAwait(true)).Text);
-        await page.ClickAsync(await page.ByIdAsync("files-bar-clear").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-bar").ConfigureAwait(true));
+            Assert.Equal("true", (await BoxAsync(page, _files[0]).ConfigureAwait(true)).Attribute("aria-checked"));
+            Assert.Equal("Đã chọn 2 tệp · 3 KB", (await page.ByIdAsync("files-bar-count").ConfigureAwait(true)).Text);
+            await page.ClickAsync(await page.ByIdAsync("files-bar-clear").ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-bar").ConfigureAwait(true));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
@@ -114,35 +124,44 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
     [Fact]
     public async Task TheQuestion_GivesTheNumbers_NamesNothing_AndStartsOnCancel()
     {
-        this.Translated = true;
-        _files =
-        [
-            LibraryData.File(size: 1024, name: Name, sender: Sender, placeName: Room),
-            LibraryData.File(isPrivate: true, mayOpen: false, size: 1024),
-            LibraryData.File(LibraryPlace.Direct, mayOpen: false, size: 2048),
-        ];
-        DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
-        await page.ClickAsync(await page.ByIdAsync("files-choose-all").ConfigureAwait(true)).ConfigureAwait(true);
-        await page.ClickAsync(await page.ByIdAsync("files-bar-delete").ConfigureAwait(true)).ConfigureAwait(true);
-
-        Assert.Equal("3 tệp · 4 KB", (await page.ByIdAsync("files-delete-count").ConfigureAwait(true)).Text);
-        Assert.Contains("2 tệp từ kênh riêng và tin nhắn 1-1", (await page.ByIdAsync("files-delete-private").ConfigureAwait(true)).Text, StringComparison.Ordinal);
-        Assert.Equal("Không thể hoàn tác.", (await page.ByIdAsync("files-delete-undo").ConfigureAwait(true)).Text);
-        Assert.False((await page.ByIdAsync("files-delete-copies").ConfigureAwait(true)).Has("checked"));
-        DomNode dialog = await page.ByIdAsync("files-delete-dialog").ConfigureAwait(true);
-        foreach (string name in new[] { Name, Sender, Room })
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
         {
-            Assert.DoesNotContain(name, dialog.Text, StringComparison.Ordinal);
+            this.Translated = true;
+            _files =
+            [
+                LibraryData.File(size: 1024, name: Name, sender: Sender, placeName: Room),
+                LibraryData.File(isPrivate: true, mayOpen: false, size: 1024),
+                LibraryData.File(LibraryPlace.Direct, mayOpen: false, size: 2048),
+            ];
+            DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
+            await page.ClickAsync(await page.ByIdAsync("files-choose-all").ConfigureAwait(true)).ConfigureAwait(true);
+            await page.ClickAsync(await page.ByIdAsync("files-bar-delete").ConfigureAwait(true)).ConfigureAwait(true);
+
+            Assert.Equal("3 tệp · 4 KB", (await page.ByIdAsync("files-delete-count").ConfigureAwait(true)).Text);
+            Assert.Contains("2 tệp từ kênh riêng và tin nhắn 1-1", (await page.ByIdAsync("files-delete-private").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+            Assert.Equal("Không thể hoàn tác.", (await page.ByIdAsync("files-delete-undo").ConfigureAwait(true)).Text);
+            Assert.False((await page.ByIdAsync("files-delete-copies").ConfigureAwait(true)).Has("checked"));
+            DomNode dialog = await page.ByIdAsync("files-delete-dialog").ConfigureAwait(true);
+            foreach (string name in new[] { Name, Sender, Room })
+            {
+                Assert.DoesNotContain(name, dialog.Text, StringComparison.Ordinal);
+            }
+
+            // dialog.js puts the focus of a confirmation on the control marked as cancel.
+            Assert.True(dialog.HasClass("dialog--confirm"));
+            Assert.Equal("files-delete-cancel", Assert.Single(dialog.All(), static n => n.Has("data-dialog-cancel")).Attribute("id"));
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-delete-number").ConfigureAwait(true));
+
+            await page.ClickAsync(await page.ByIdAsync("files-delete-cancel").ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-delete-dialog").ConfigureAwait(true));
+            Assert.Empty(_sent);
         }
-
-        // dialog.js puts the focus of a confirmation on the control marked as cancel.
-        Assert.True(dialog.HasClass("dialog--confirm"));
-        Assert.Equal("files-delete-cancel", Assert.Single(dialog.All(), static n => n.Has("data-dialog-cancel")).Attribute("id"));
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-delete-number").ConfigureAwait(true));
-
-        await page.ClickAsync(await page.ByIdAsync("files-delete-cancel").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-delete-dialog").ConfigureAwait(true));
-        Assert.Empty(_sent);
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
@@ -165,40 +184,49 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
     [Fact]
     public async Task WhileItRuns_NothingCancels_AndTheResultSaysWhatHappened()
     {
-        this.Translated = true;
-        TaskCompletionSource<LibraryDeletionSnapshot> held = new();
-        _answer = _ => held.Task;
-        _files = [.. Enumerable.Range(0, 5).Select(static _ => LibraryData.File())];
-        DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
-        await AskAboutAllAsync(page).ConfigureAwait(true);
-        Task running = page.ClickAsync(await page.ByIdAsync("files-delete-confirm").ConfigureAwait(true));
-
-        DomNode dialog = await page.ByIdAsync("files-delete-dialog").ConfigureAwait(true);
-        Assert.Contains(dialog.All(), static n => n.Attribute("aria-busy") == "true");
-        Assert.DoesNotContain(dialog.All(), static n => n.Has("data-dialog-cancel"));
-        _ = await page.ByIdAsync("files-stop").ConfigureAwait(true);
-
-        OpStatus[] statuses = [OpStatus.Ok, OpStatus.Ok, OpStatus.Forbidden, OpStatus.Conflict, OpStatus.NotFound];
-        await page.Dispatcher.InvokeAsync(() => held.SetResult(new LibraryDeletionSnapshot(
-            OpStatus.Ok, [.. _sent[0].Ids.Select((id, i) => new LibraryDeletionItemSnapshot(id, statuses[i]))], 3, 1_500_000, true))).ConfigureAwait(true);
-        await running.ConfigureAwait(true);
-
-        Assert.Equal("Đã xóa 2 tệp.", (await page.ByIdAsync("files-result-deleted").ConfigureAwait(true)).Text);
-        string freed = (await page.ByIdAsync("files-result-freed").ConfigureAwait(true)).Text;
-        Assert.StartsWith("Khoảng ", freed, StringComparison.Ordinal);
-        Assert.Contains("sẽ được giải phóng", freed, StringComparison.Ordinal);
-        Assert.Contains("một giờ", freed, StringComparison.Ordinal);
-        Assert.Contains("3 bản", (await page.ByIdAsync("files-result-copies").ConfigureAwait(true)).Text, StringComparison.Ordinal);
-        _ = await page.ByIdAsync("files-result-elsewhere").ConfigureAwait(true);
-        foreach (string id in new[] { "files-result-refused", "files-result-held", "files-result-gone" })
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
         {
-            Assert.Contains("1 tệp", (await page.ByIdAsync(id).ConfigureAwait(true)).Text, StringComparison.Ordinal);
-        }
+            this.Translated = true;
+            TaskCompletionSource<LibraryDeletionSnapshot> held = new();
+            _answer = _ => held.Task;
+            _files = [.. Enumerable.Range(0, 5).Select(static _ => LibraryData.File())];
+            DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
+            await AskAboutAllAsync(page).ConfigureAwait(true);
+            Task running = page.ClickAsync(await page.ByIdAsync("files-delete-confirm").ConfigureAwait(true));
 
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") is "files-result-unreached" or "files-result-end").ConfigureAwait(true));
-        Assert.Equal(2, (await page.NodesAsync().ConfigureAwait(true)).Count(static n => n.Has("data-card")));
-        await page.ClickAsync(await page.ByIdAsync("files-result-close").ConfigureAwait(true)).ConfigureAwait(true);
-        Assert.Equal("Đã chọn 1 tệp · 1,000 B", (await page.ByIdAsync("files-bar-count").ConfigureAwait(true)).Text);
+            DomNode dialog = await page.ByIdAsync("files-delete-dialog").ConfigureAwait(true);
+            Assert.Contains(dialog.All(), static n => n.Attribute("aria-busy") == "true");
+            Assert.DoesNotContain(dialog.All(), static n => n.Has("data-dialog-cancel"));
+            _ = await page.ByIdAsync("files-stop").ConfigureAwait(true);
+
+            OpStatus[] statuses = [OpStatus.Ok, OpStatus.Ok, OpStatus.Forbidden, OpStatus.Conflict, OpStatus.NotFound];
+            await page.Dispatcher.InvokeAsync(() => held.SetResult(new LibraryDeletionSnapshot(
+                OpStatus.Ok, [.. _sent[0].Ids.Select((id, i) => new LibraryDeletionItemSnapshot(id, statuses[i]))], 3, 1_500_000, true))).ConfigureAwait(true);
+            await running.ConfigureAwait(true);
+
+            Assert.Equal("Đã xóa 2 tệp.", (await page.ByIdAsync("files-result-deleted").ConfigureAwait(true)).Text);
+            string freed = (await page.ByIdAsync("files-result-freed").ConfigureAwait(true)).Text;
+            Assert.StartsWith("Khoảng ", freed, StringComparison.Ordinal);
+            Assert.Contains("sẽ được giải phóng", freed, StringComparison.Ordinal);
+            Assert.Contains("một giờ", freed, StringComparison.Ordinal);
+            Assert.Contains("3 bản", (await page.ByIdAsync("files-result-copies").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+            _ = await page.ByIdAsync("files-result-elsewhere").ConfigureAwait(true);
+            foreach (string id in new[] { "files-result-refused", "files-result-held", "files-result-gone" })
+            {
+                Assert.Contains("1 tệp", (await page.ByIdAsync(id).ConfigureAwait(true)).Text, StringComparison.Ordinal);
+            }
+
+            Assert.Null(await page.FindAsync(static n => n.Attribute("id") is "files-result-unreached" or "files-result-end").ConfigureAwait(true));
+            Assert.Equal(2, (await page.NodesAsync().ConfigureAwait(true)).Count(static n => n.Has("data-card")));
+            await page.ClickAsync(await page.ByIdAsync("files-result-close").ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Equal("Đã chọn 1 tệp · 1,000 B", (await page.ByIdAsync("files-bar-count").ConfigureAwait(true)).Text);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
