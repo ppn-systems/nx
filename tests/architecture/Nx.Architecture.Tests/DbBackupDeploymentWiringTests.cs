@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -131,6 +132,18 @@ public sealed partial class DbBackupDeploymentWiringTests
         string fromLine = dockerfile.Split('\n').Single(l => l.StartsWith("FROM ", StringComparison.Ordinal));
         string composeMajor = PostgresMajor().Match(Service("postgres")).Groups[1].Value;
         Assert.Equal(composeMajor, PostgresMajor().Match(fromLine).Groups[1].Value);
+    }
+
+    // The roles are written and the database is copied by the tools of the server's own major; only the override goes back.
+    [Fact]
+    public void Compose_UsesOneServerMajor_AndTheOverrideThePreviousOne()
+    {
+        string[] majors = [.. PostgresMajor().Matches(Read("deploy/docker-compose.yml")).Select(m => m.Groups[1].Value)];
+        Assert.Equal(3, majors.Length);
+        string major = Assert.Single(majors.Distinct(StringComparer.Ordinal));
+        string previous = Assert.Single(PostgresMajor().Matches(Read("deploy/docker-compose.postgres17.yml"))).Groups[1].Value;
+        Assert.Equal(int.Parse(major, CultureInfo.InvariantCulture) - 1, int.Parse(previous, CultureInfo.InvariantCulture));
+        Assert.Equal(major, PostgresMajor().Match(Read("deploy/docker-compose.dev.yml")).Groups[1].Value);
     }
 
     [Fact]

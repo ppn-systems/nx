@@ -64,7 +64,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
 
 1. **Chuẩn bị host:** cài Docker, tạo user `deploy` (xem `host-hardening.md`).
 2. **Cấu hình:** Secrets/Variables trong GitHub Environment đã có sẵn (cùng `NX_OMNI_SECRET_KEY`!). Cập nhật `DEPLOY_HOST` và `DEPLOY_SSH_KNOWN_HOSTS` trỏ vào host mới.
-3. **Chọn release:** schema của dump không được mới hơn migration của release (migration chỉ đi tới), nên dùng release đang chạy lúc tạo dump hoặc **mới hơn, không bao giờ cũ hơn**. Để tránh migration và traffic trước khi dữ liệu về, **không chạy ngay `deploy.yml` đầy đủ**: đưa `docker-compose.yml`, `postgres/runtime-role.sql` và `.env` lên host như workflow làm, rồi chỉ chạy Postgres và tạo role:
+3. **Chọn release:** schema của dump không được mới hơn migration của release (migration chỉ đi tới), nên dùng release đang chạy lúc tạo dump hoặc **mới hơn, không bao giờ cũ hơn**. Để tránh migration và traffic trước khi dữ liệu về, **không chạy ngay `deploy.yml` đầy đủ**: đưa `docker-compose.yml`, `docker-compose.postgres17.yml`, `postgres/runtime-role.sql`, `postgres/upgrade.sh` và `.env` lên host như workflow làm, rồi chỉ chạy Postgres và tạo role:
    ```bash
    cd <path>
    docker compose -f docker-compose.yml --env-file .env up -d postgres
@@ -83,6 +83,8 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
    docker compose -f docker-compose.yml --env-file .env exec -T postgres \
      pg_restore -U nx -d nx --exit-on-error --clean --if-exists < nx.dump
    ```
+   Dump lấy từ PostgreSQL 17 khôi phục được vào 18 theo đúng các bước này. Sau khi khôi phục, chạy `... exec -T postgres psql -U nx -d nx -c 'ANALYZE'`. Nếu khôi phục dừng ở một chỉ mục `ux_*_name_active` (hai tên mà 18 coi là trùng): làm lại từ database trống, `pg_restore --section=pre-data`, rồi `--section=data`, đổi tên một trong hai mục, rồi `--section=post-data` (cách này chưa được thử).
+
    Kiểm tra số dòng và migration đã ghi nhận:
    ```bash
    docker compose -f docker-compose.yml --env-file .env exec -T postgres psql -U nx -d nx -c \
@@ -228,7 +230,7 @@ Thay `<path>` bằng `DEPLOY_PATH`. Không dán giá trị thật vào chat ho�
 
 ### Lệnh diễn tập
 
-`backup.sh replay` và `check` chỉ kết nối tới host `postgres`, nên bản khôi phục được dựng bằng chính file compose, dưới **project riêng `nx-drill`** (volume và mạng riêng). Máy cách ly cần Docker, quyền pull image `ghcr.io/ppn-systems/nx-*`, và một thư mục chứa `docker-compose.yml`, `postgres/runtime-role.sql`, `nx.dump` và `erasure-journal/` (lấy như bước 4) và `nx-backup.key`. Máy này không được chạy sẵn stack `nx` (trùng subnet).
+`backup.sh replay` và `check` chỉ kết nối tới host `postgres`, nên bản khôi phục được dựng bằng chính file compose, dưới **project riêng `nx-drill`** (volume và mạng riêng). Máy cách ly cần Docker, quyền pull image `ghcr.io/ppn-systems/nx-*`, và một thư mục chứa `docker-compose.yml`, `postgres/runtime-role.sql`, `postgres/upgrade.sh`, `nx.dump` và `erasure-journal/` (lấy như bước 4) và `nx-backup.key`. Máy này không được chạy sẵn stack `nx` (trùng subnet).
 
 1. File môi trường chỉ dùng cho diễn tập. **Không** chép `.env` thật và không đặt `NX_BACKUP_*`, `NX_S3_*` thật: stack diễn tập không được chạm vào bucket nào. `<release>` là tag đang chạy lúc tạo dump hoặc mới hơn:
    ```bash
