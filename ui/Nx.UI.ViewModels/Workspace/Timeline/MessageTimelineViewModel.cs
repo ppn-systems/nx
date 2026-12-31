@@ -131,6 +131,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
         this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
+        this.PollVoters = new PollVotersViewModel(_loc, this.MemberPicture);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
@@ -481,6 +482,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             this.TimelineEntries.ReplaceAll(entries);
         }
 
+        this.FollowPollOverlays(room.RoomId, entries);
+
         _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc ? end : (DateTimeOffset?)null);
         _pollEnds.Rearm();
 
@@ -653,6 +656,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // The rows go together with what they were built from, so that no message of a closed room is held.
     internal void ClearRows()
     {
+        this.FollowPollOverlays(Guid.Empty, []);
         this.TimelineEntries.Clear();
         _builtMessages = [];
         _builtMembers = [];
@@ -714,6 +718,36 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
 
         return pictures;
+    }
+
+    /// <summary>The list of who voted in one poll.</summary>
+    public PollVotersViewModel PollVoters { get; }
+
+    private byte[]? MemberPicture(Guid memberId)
+        => this.MemberPictureIds().TryGetValue(memberId, out Guid picture) ? this.SenderPicture(picture) : null;
+
+    internal void ShowPollVoters(MessageEntryViewModel row)
+    {
+        if (row.Poll is { } card)
+        {
+            this.PollVoters.Show(row.Message, card);
+        }
+    }
+
+    internal void AskClosePoll(Guid roomId, Guid messageId)
+    {
+        if (_cache.FindRoom(roomId) is { } room)
+        {
+            _room.RoomActions.Confirmation.AskClosePoll(room, messageId, () => _operations.ClosePollAsync(roomId, messageId));
+        }
+    }
+
+    // The list of voters and the question before ending go when their poll does, or can no longer be changed.
+    private void FollowPollOverlays(Guid roomId, IReadOnlyList<TimelineEntryViewModel> entries)
+    {
+        this.PollVoters.Follow(roomId, entries);
+        _room.RoomActions.Confirmation.CloseIfPollGone(
+            [.. entries.OfType<MessageEntryViewModel>().Where(static e => e.Poll?.CanClose == true).Select(static e => e.MessageId)]);
     }
 
     /// <summary>Raised when a click on a customer's avatar asks for the customer's details.</summary>
@@ -871,6 +905,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         ConversationRoomItem? unpinned = _cache.ForgetEnded(roomId, ended, _loc);
         this.MessageDetails.CloseIfShowing(gone);
+        this.PollVoters.CloseIfShowing(gone);
         this.MessageActions.EndOf(gone);
         if (_room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } open)
         {
@@ -903,6 +938,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
 
         this.MessageDetails.CloseIfHidden(roomId, upToSeq, gone);
+        this.PollVoters.CloseIfHidden(roomId, upToSeq, gone);
         this.RemoveFromSearches(new MessageRemoval(roomId, gone, upToSeq));
         bool removed = false;
         foreach (Guid messageId in gone)

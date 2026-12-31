@@ -103,8 +103,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
                 poll,
                 model.Rights,
                 model.Labels.Poll,
+                actions.PollVote(this),
                 mask => actions.VotePollAsync(this, mask),
-                () => actions.ClosePollAsync(this),
+                () => actions.AskClosePoll(this),
+                () => actions.ShowPollVoters(this),
                 (option, after) => actions.ListPollVotersAsync(this, option, after),
                 option => actions.PollVoters(this, option));
         }
