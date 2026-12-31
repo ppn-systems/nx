@@ -33,6 +33,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action? _onSignOutRequested;
 
     private bool _isApplyingSnapshot;
+
+    // Until the stored preferences are loaded the screen holds defaults, and saving it would replace the file with them.
+    // What is changed meanwhile waits here, to be laid over the loaded values.
+    private bool _isLoaded;
+    private readonly List<Func<UserPreferences, UserPreferences>> _changedBeforeLoad = [];
     private DateTimeOffset? _lastSyncedAtUtc;
     private string _lastServerHost = string.Empty;
     private string _lastOrganizationSlug = string.Empty;
@@ -247,7 +252,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsLightThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsDarkThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsSystemThemeSelected))]
-    public partial ThemePreference Theme { get; set; } = ThemePreference.Dark;
+    public partial ThemePreference Theme { get; set; } = ThemePreference.System;
 
     /// <summary>Whether to apply a subtle conversation tint to the chat background.</summary>
     [ObservableProperty]
@@ -449,7 +454,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task LoadAsync()
     {
         UserPreferences loaded = await _preferencesStore.LoadAsync().ConfigureAwait(true);
+        bool changedMeanwhile = _changedBeforeLoad.Count > 0;
+        foreach (Func<UserPreferences, UserPreferences> change in _changedBeforeLoad)
+        {
+            loaded = change(loaded);
+        }
+
+        _changedBeforeLoad.Clear();
+        _isLoaded = true;
         this.ApplySnapshot(loaded);
+        if (changedMeanwhile)
+        {
+            _ = _preferencesStore.SaveAsync(this.ToPreferences());
+        }
 
         // Written again when it is wanted: the app may have moved since, or an earlier build wrote another kind of entry.
         if (this.StartOnSystemStartup || await _startupService.IsRegisteredAsync().ConfigureAwait(true))
@@ -575,6 +592,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Removes <paramref name="scopeKey"/> when it is stored as the account shown last.</summary>
     public void ForgetShownAccount(string scopeKey)
     {
+        if (!_isLoaded)
+        {
+            _changedBeforeLoad.Add(p => string.Equals(p.LastShownScopeKey, scopeKey, StringComparison.Ordinal)
+                ? p with { LastShownScopeKey = string.Empty }
+                : p);
+        }
+
         if (string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
         {
             this.StoreShownAccount(string.Empty);
@@ -598,13 +622,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _customerBoardChoices[scopeKey] = shown;
             _ = _customerBookChoices.Remove(scopeKey);
+            this.NotifyAndSave(p => p with
+            {
+                CustomerBoardChoices = With(p.CustomerBoardChoices, scopeKey, shown),
+                CustomerBookChoices = Without(p.CustomerBookChoices, scopeKey),
+            });
         }
         else
         {
             _customerBookChoices[scopeKey] = true;
+            this.NotifyAndSave(p => p with { CustomerBookChoices = With(p.CustomerBookChoices, scopeKey, true) });
         }
-
-        this.NotifyAndSave();
     }
 
     /// <summary>Keeps the pipeline an account looks at, and whether its list shows that one alone.</summary>
@@ -628,16 +656,32 @@ public sealed partial class SettingsViewModel : ObservableObject
             _ = _customerListOnePipelineChoices.Remove(scopeKey);
         }
 
-        this.NotifyAndSave();
+        this.NotifyAndSave(p => p with
+        {
+            CustomerPipelineChoices = pipelineId == Guid.Empty
+                ? Without(p.CustomerPipelineChoices, scopeKey)
+                : With(p.CustomerPipelineChoices, scopeKey, pipelineId),
+            CustomerListOnePipelineChoices = onePipelineList
+                ? With(p.CustomerListOnePipelineChoices, scopeKey, true)
+                : Without(p.CustomerListOnePipelineChoices, scopeKey),
+        });
     }
 
     /// <summary>Removes that choice, when the member is no longer signed in.</summary>
     internal void ForgetCustomerView(string scopeKey)
     {
+        // Before the load the choices are in the file only, so the removal is kept whether or not one is shown here.
         if (_customerBoardChoices.Remove(scopeKey) | _customerBookChoices.Remove(scopeKey)
-            | _customerPipelineChoices.Remove(scopeKey) | _customerListOnePipelineChoices.Remove(scopeKey))
+            | _customerPipelineChoices.Remove(scopeKey) | _customerListOnePipelineChoices.Remove(scopeKey)
+            | !_isLoaded)
         {
-            this.NotifyAndSave();
+            this.NotifyAndSave(p => p with
+            {
+                CustomerBoardChoices = Without(p.CustomerBoardChoices, scopeKey),
+                CustomerBookChoices = Without(p.CustomerBookChoices, scopeKey),
+                CustomerPipelineChoices = Without(p.CustomerPipelineChoices, scopeKey),
+                CustomerListOnePipelineChoices = Without(p.CustomerListOnePipelineChoices, scopeKey),
+            });
         }
     }
 
@@ -650,7 +694,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         _knowsItKeepsRunning = true;
-        _ = _preferencesStore.SaveAsync(this.ToPreferences());
+        this.Save(static p => p with { KnowsItKeepsRunning = true });
         return true;
     }
 
@@ -660,26 +704,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (!string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
         {
             _lastShownScopeKey = scopeKey;
-            _ = _preferencesStore.SaveAsync(this.ToPreferences());
+            this.Save(p => p with { LastShownScopeKey = scopeKey });
         }
     }
 
     /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
     public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
     {
-        if (!this.RememberLastSignIn)
-        {
-            _lastServerHost = string.Empty;
-            _lastOrganizationSlug = string.Empty;
-            _lastEmail = string.Empty;
-            this.NotifyAndSave();
-            return;
-        }
+        bool remember = this.RememberLastSignIn;
+        string host = remember ? (serverHost ?? string.Empty).Trim() : string.Empty;
+        string slug = remember ? (organizationSlug ?? string.Empty).Trim() : string.Empty;
+        string address = remember ? (email ?? string.Empty).Trim() : string.Empty;
+        _lastServerHost = host;
+        _lastOrganizationSlug = slug;
+        _lastEmail = address;
 
-        _lastServerHost = (serverHost ?? string.Empty).Trim();
-        _lastOrganizationSlug = (organizationSlug ?? string.Empty).Trim();
-        _lastEmail = (email ?? string.Empty).Trim();
-        this.NotifyAndSave();
+        // The file may say not to remember when the screen, not loaded yet, still says to.
+        this.NotifyAndSave(p => p.RememberLastSignIn
+            ? p with { LastServerHost = host, LastOrganizationSlug = slug, LastEmail = address }
+            : p with { LastServerHost = string.Empty, LastOrganizationSlug = string.Empty, LastEmail = string.Empty });
     }
 
     /// <summary>Updates the active account summary displayed in Account &amp; Security.</summary>
@@ -814,9 +857,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         int expected = _loc.Locale == AppLocale.English ? 1 : 0;
         if (this.SelectedLanguageIndex != expected)
         {
+            if (!_isLoaded && !_isApplyingSnapshot)
+            {
+                AppLocale chosen = _loc.Locale;
+                _changedBeforeLoad.Add(p => p with { Locale = chosen });
+            }
+
+            // Restored, not cleared: a load that changes the language is still applying the rest.
+            bool applying = _isApplyingSnapshot;
             _isApplyingSnapshot = true;
             this.SelectedLanguageIndex = expected;
-            _isApplyingSnapshot = false;
+            _isApplyingSnapshot = applying;
         }
 
         this.OnPropertyChanged(nameof(this.LastSyncedText));
@@ -833,10 +884,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         AppLocale target = value == 1 ? AppLocale.English : AppLocale.Vietnamese;
         _loc.Locale = target;
-        this.NotifyAndSave();
+        this.NotifyAndSave(p => p with { Locale = target });
     }
 
-    partial void OnCloseToTrayChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnCloseToTrayChanged(bool value) => this.NotifyAndSave(p => p with { QuitsOnClose = !value });
 
     partial void OnStartOnSystemStartupChanged(bool value)
     {
@@ -845,7 +896,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _ = _startupService.SetRegisteredAsync(value);
         }
 
-        this.NotifyAndSave();
+        this.NotifyAndSave(p => p with { StartsWithSystem = value });
     }
 
     partial void OnRememberLastSignInChanged(bool value)
@@ -857,11 +908,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             _lastEmail = string.Empty;
         }
 
-        this.NotifyAndSave();
+        this.NotifyAndSave(p => value
+            ? p with { RememberLastSignIn = true }
+            : p with { RememberLastSignIn = false, LastServerHost = string.Empty, LastOrganizationSlug = string.Empty, LastEmail = string.Empty });
     }
 
-    partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnLockOnIdleChanged(bool value) => this.NotifyAndSave(p => p with { LockOnIdle = value });
+    partial void OnSendTypingIndicatorChanged(bool value) => this.NotifyAndSave(p => p with { SendTypingIndicator = value });
     partial void OnAllowStrangerMessagesChanged(bool value)
     {
         if (_isShowingStrangerMessages)
@@ -872,41 +925,63 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.StrangerSaveFailed = false;
         this.StrangerMessagesChosen?.Invoke(value);
     }
-    partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
-    partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnEnableNotificationsChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnShowMessageInNotificationChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAutoPreloadMediaOnSyncChanged(bool value) => this.NotifyAndSave(p => p with { AutoPreloadMediaOnSync = value });
+    partial void OnThemeChanged(ThemePreference value) => this.NotifyAndSave(p => p with { Theme = value });
+    partial void OnUseConversationTintBackgroundChanged(bool value) => this.NotifyAndSave(p => p with { UseConversationTintBackground = value });
+    partial void OnEnableNotificationsChanged(bool value) => this.NotifyAndSave(p => p with { EnableNotifications = value });
+    partial void OnShowMessageInNotificationChanged(bool value) => this.NotifyAndSave(p => p with { HideMessageInNotification = !value });
 
-    partial void OnEnableNotificationSoundChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnSendOnEnterChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnAutoRestoreDraftsChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnQuickSearchCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnQuickSearchAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnQuickSearchShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnQuickSearchKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureWindowCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureWindowAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureWindowShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureWindowKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureCleanCtrlChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureCleanAltChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureCleanShiftChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnCaptureCleanKeyChanged(string value) { _ = value; this.NotifyAndSave(); }
-    partial void OnSuggestClipboardLinksChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnEnableMentionSuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnEnableQuickReplySuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnEnableEmojiShortcutsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableNotificationSoundChanged(bool value) => this.NotifyAndSave(p => p with { EnableNotificationSound = value });
+    partial void OnSendOnEnterChanged(bool value) => this.NotifyAndSave(p => p with { SendOnEnter = value });
+    partial void OnAutoRestoreDraftsChanged(bool value) => this.NotifyAndSave(p => p with { AutoRestoreDrafts = value });
+    partial void OnQuickSearchCtrlChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchCtrl = value });
+    partial void OnQuickSearchAltChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchAlt = value });
+    partial void OnQuickSearchShiftChanged(bool value) => this.NotifyAndSave(p => p with { QuickSearchShift = value });
+    partial void OnQuickSearchKeyChanged(string value) => this.NotifyAndSave(p => p with { QuickSearchKey = value });
+    partial void OnCaptureWindowCtrlChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowCtrl = value });
+    partial void OnCaptureWindowAltChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowAlt = value });
+    partial void OnCaptureWindowShiftChanged(bool value) => this.NotifyAndSave(p => p with { CaptureWindowShift = value });
+    partial void OnCaptureWindowKeyChanged(string value) => this.NotifyAndSave(p => p with { CaptureWindowKey = value });
+    partial void OnCaptureCleanCtrlChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanCtrl = value });
+    partial void OnCaptureCleanAltChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanAlt = value });
+    partial void OnCaptureCleanShiftChanged(bool value) => this.NotifyAndSave(p => p with { CaptureCleanShift = value });
+    partial void OnCaptureCleanKeyChanged(string value) => this.NotifyAndSave(p => p with { CaptureCleanKey = value });
+    partial void OnSuggestClipboardLinksChanged(bool value) => this.NotifyAndSave(p => p with { SuggestClipboardLinks = value });
+    partial void OnEnableMentionSuggestionsChanged(bool value) => this.NotifyAndSave(p => p with { EnableMentionSuggestions = value });
+    partial void OnEnableQuickReplySuggestionsChanged(bool value) => this.NotifyAndSave(p => p with { EnableQuickReplySuggestions = value });
+    partial void OnEnableEmojiShortcutsChanged(bool value) => this.NotifyAndSave(p => p with { EnableEmojiShortcuts = value });
 
-    private void NotifyAndSave()
+    // The change is what this call did to the preferences, told again for the case that they are not loaded yet.
+    private void NotifyAndSave(Func<UserPreferences, UserPreferences> change)
     {
         if (_isApplyingSnapshot)
         {
             return;
         }
 
-        UserPreferences snapshot = this.ToPreferences();
-        this.PreferencesChanged?.Invoke(snapshot);
-        _ = _preferencesStore.SaveAsync(snapshot);
+        this.PreferencesChanged?.Invoke(this.ToPreferences());
+        this.Save(change);
+    }
+
+    private void Save(Func<UserPreferences, UserPreferences> change)
+    {
+        if (_isLoaded)
+        {
+            _ = _preferencesStore.SaveAsync(this.ToPreferences());
+        }
+        else
+        {
+            _changedBeforeLoad.Add(change);
+        }
+    }
+
+    private static Dictionary<string, T> With<T>(IReadOnlyDictionary<string, T> choices, string scopeKey, T choice)
+        => new(choices) { [scopeKey] = choice };
+
+    private static Dictionary<string, T> Without<T>(IReadOnlyDictionary<string, T> choices, string scopeKey)
+    {
+        Dictionary<string, T> rest = new(choices);
+        _ = rest.Remove(scopeKey);
+        return rest;
     }
 }
