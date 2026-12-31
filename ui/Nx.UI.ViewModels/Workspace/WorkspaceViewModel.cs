@@ -486,6 +486,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
+    /// <summary>The sheet that holds a list's filters on a phone.</summary>
+    public FilterSheetViewModel FilterSheet => field ??= new(this);
+
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
     public AgentAvailabilityViewModel AgentStatus => field ??= new(_session, _dispatcher);
 

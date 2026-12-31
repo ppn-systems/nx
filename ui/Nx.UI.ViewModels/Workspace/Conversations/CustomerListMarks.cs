@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -51,6 +52,7 @@ internal sealed class CustomerListMarks : IDisposable
         CustomerDealStage? stage = stageId == Guid.Empty ? null : _stages.Find(stageId);
         row.StageColorArgb = stage?.ColorArgb ?? 0;
         row.StageText = stage is null ? string.Empty : _loc.Format("CareListStepFormat", stage.Name);
+        row.StageName = stage?.Name ?? string.Empty;
         row.HasStage = stage is not null;
 
         DateTimeOffset now = _time.GetUtcNow();
@@ -59,6 +61,9 @@ internal sealed class CustomerListMarks : IDisposable
         bool today = due is { } at && this.LocalDate(at) == this.LocalDate(now);
         row.IsTaskOverdue = overdue;
         row.TaskDueText = overdue ? _loc.Get("CareListTaskOverdue") : today ? _loc.Get("CareListTaskToday") : string.Empty;
+        row.TaskDueLine = due is { } time && (overdue || today)
+            ? _loc.Format(overdue ? "CareListDueOverdueFormat" : "CareListDueTodayFormat", this.DueText(time, now))
+            : string.Empty;
         row.HasTaskBell = overdue || today;
     }
 
@@ -70,6 +75,11 @@ internal sealed class CustomerListMarks : IDisposable
         _stages.Changed -= this.ShowAll;
         _clock.Dispose();
     }
+
+    // The hour of a task of today, the day of an older one.
+    private string DueText(DateTimeOffset due, DateTimeOffset now)
+        => TimeZoneInfo.ConvertTime(due, _time.LocalTimeZone)
+            .ToString(this.LocalDate(due) == this.LocalDate(now) ? "HH:mm" : "dd/MM", CultureInfo.InvariantCulture);
 
     private DateTime LocalDate(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, _time.LocalTimeZone).Date;
 

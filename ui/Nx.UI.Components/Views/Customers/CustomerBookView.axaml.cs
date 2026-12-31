@@ -8,7 +8,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
@@ -35,6 +34,7 @@ public partial class CustomerBookView : UserControl
     /// <summary>The narrowest width that shows the person in charge.</summary>
     public const double PersonWidth = 648;
 
+    private readonly FilterSheetButton _filterButton;
     private WorkspaceNavigationViewModel? _navigation;
 
     /// <summary>Creates the view.</summary>
@@ -44,7 +44,7 @@ public partial class CustomerBookView : UserControl
         BookRows.TemplateApplied += this.OnListTemplateApplied;
         BookRows.AddHandler(TappedEvent, this.OnTapped);
         BookRows.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
-        BookFilterPanel.AddHandler(ToggleButton.IsCheckedChangedEvent, OnBoxChecked);
+        _filterButton = new(BookFilterButton, FilterSheetKind.CustomerBook);
         this.DataContextChanged += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.AttachedToVisualTree += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.DetachedFromVisualTree += (_, _) => this.Follow(null);
@@ -64,15 +64,6 @@ public partial class CustomerBookView : UserControl
         this.Classes.Set("no-person", width < PersonWidth);
     }
 
-    // A tag or channel too many is refused while the box is still telling: the box is set again once it has finished.
-    private static void OnBoxChecked(object? sender, RoutedEventArgs e)
-    {
-        if (e.Source is CheckBox { DataContext: CustomerBookChoiceViewModel choice } box)
-        {
-            Dispatcher.UIThread.Post(() => box.SetCurrentValue(ToggleButton.IsCheckedProperty, choice.IsSelected));
-        }
-    }
-
     private static CustomerBookRowViewModel? RowOf(object? source)
         => (source as Control)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext as CustomerBookRowViewModel;
 
@@ -81,14 +72,20 @@ public partial class CustomerBookView : UserControl
         _navigation?.PropertyChanged -= this.OnNavigationChanged;
         _navigation = navigation;
         _navigation?.PropertyChanged += this.OnNavigationChanged;
+        this.ShowLayout();
+    }
+
+    private void ShowLayout()
+    {
         this.Classes.Set("compact", _navigation?.IsCompactLayout ?? false);
+        _filterButton.Follow(this.DataContext as WorkspaceViewModel);
     }
 
     private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsCompactLayout))
         {
-            this.Classes.Set("compact", _navigation?.IsCompactLayout ?? false);
+            this.ShowLayout();
         }
     }
 
