@@ -86,7 +86,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
-        _channelRoomStore = new ChannelRoomStore(_store);
+        _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
         _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
@@ -285,11 +285,19 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private string QuoteAuthorFallback => _loc.Get("QuoteOriginalAuthorFallback");
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
     {
         // A list reload is also when a renamed member is picked up: nothing pushes a rename.
         _memberDirectory.Refresh();
-        return _roomSync.LoadRoomsAsync(ct);
+        IReadOnlyList<ConversationRoomItem> rooms = await _roomSync.LoadRoomsAsync(ct).ConfigureAwait(false);
+
+        // A list, also a cached one, makes conversations known without a push.
+        foreach (Guid waiting in _channelRoomStore.WaitingRoomIds())
+        {
+            this.AnnounceWaiting(waiting);
+        }
+
+        return rooms;
     }
 
     /// <inheritdoc />

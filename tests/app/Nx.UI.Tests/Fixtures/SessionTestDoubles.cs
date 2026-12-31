@@ -151,7 +151,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     private Action<ChatRoomListPush>? _roomList;
     private Action<Guid>? _roomMembers;
 
-    public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null, bool mustChangePassword = false)
+    public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null, bool mustChangePassword = false, TimeProvider? time = null)
     {
         this.Socket = Substitute.For<ISocketSession>();
         _ = this.Socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>())
@@ -258,6 +258,7 @@ internal sealed class SessionHarness : IAsyncDisposable
             NewAccount(permissions),
             this.Socket,
             localStore: workspaceStore,
+            time: time,
             storageClient: http is null ? null : new SidecarStorageHttpClient(RandomScope(), http),
             mustChangePassword: mustChangePassword);
     }

@@ -360,8 +360,12 @@ internal sealed class OmnichannelRoomSessionService(
     public Task<IReadOnlyList<ChatMessageItem>> LoadCachedAsync(Guid roomId, CancellationToken ct)
         => this.ShownAsync(roomId, new Answer(), ct);
 
-    /// <summary>Forgets every kept answer, at sign-out.</summary>
-    public void ForgetUnstored() => _unstored.Clear();
+    /// <summary>Forgets every kept answer and every message that waits for its conversation, at sign-out.</summary>
+    public void ForgetUnstored()
+    {
+        _unstored.Clear();
+        channelRooms.ForgetWaiting();
+    }
 
     // The stored rows, with what the server answered and the store did not take over them.
     private async Task<IReadOnlyList<ChatMessageItem>> ShownAsync(Guid roomId, Answer answer, CancellationToken ct)

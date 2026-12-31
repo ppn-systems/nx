@@ -77,10 +77,52 @@ public sealed partial class SocketWorkspaceSession
     private void OnChannelMessagePush(ChannelMessageSnapshot push)
     {
         _channelRecall.OnChannelMessage(push.MessageId, push.IsRecalled);
+
+        // The conversation can be held before anybody was told: what waited goes first, with this state of it.
+        if (_channelRoomStore.Contains(push.ConversationId) && _channelRoomStore.HasWaiting(push.ConversationId))
+        {
+            bool waited = _channelRoomStore.TryMergeWaiting(push);
+            this.AnnounceWaiting(push.ConversationId);
+            if (waited)
+            {
+                return;
+            }
+        }
+
+        this.TakeChannelMessage(push, isSilent: false);
+    }
+
+    private void TakeChannelMessage(ChannelMessageSnapshot push, bool isSilent)
+    {
         if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
         {
             _ = this.PersistPushAsync(new StoredMessage(item, item.ChangeSeq, 0));
-            this.MessageReceived?.Invoke(item);
+            if (!isSilent)
+            {
+                this.MessageReceived?.Invoke(item);
+            }
+        }
+    }
+
+    // Tells the listeners of a held conversation that messages wait for, which releases them.
+    private void AnnounceWaiting(Guid conversationId)
+    {
+        if (_channelRoomStore.HasWaiting(conversationId) && _channelRoomStore.TryGet(conversationId, out ConversationRoomItem? room))
+        {
+            _channelRoomStore.RaiseRoomChanged(room);
+        }
+    }
+
+    private void ReleaseWaiting(Guid conversationId)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        foreach (WaitingChannelMessages.Released waiting in _channelRoomStore.TakeWaiting(conversationId))
+        {
+            this.TakeChannelMessage(waiting.Message, waiting.IsSilent);
         }
     }
 
