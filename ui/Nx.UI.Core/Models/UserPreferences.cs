@@ -40,7 +40,13 @@ public sealed record UserPreferences
     public bool AutoPreloadMediaOnSync { get; init; } = true;
 
     /// <summary>Preferred Light/Dark/System theme.</summary>
-    public ThemePreference Theme { get; init; } = ThemePreference.Dark;
+    public ThemePreference Theme { get; init; } = ThemePreference.System;
+
+    /// <summary>
+    /// Whether a stored <see cref="ThemePreference.Dark"/> is the member's own. The file store sets it on every save: a
+    /// file without it was written when dark was the default, so its dark cannot be told from a choice.
+    /// </summary>
+    public bool IsThemeChosen { get; init; }
 
     /// <summary>Whether to tint the timeline background subtly per conversation.</summary>
     public bool UseConversationTintBackground { get; init; }
