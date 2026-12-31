@@ -87,6 +87,12 @@ public sealed class OverseeViewHeadlessTests
                 }
 
                 Press(window, entry);
+                if (compact)
+                {
+                    // The menu goes with the choice: what its entry says now is read in the menu opened again.
+                    Assert.False(menu.Flyout!.IsOpen);
+                    Press(window, menu);
+                }
 
                 string label = open ? vm.L.OverseeCloseLabel : vm.L.OverseeEntryLabel;
                 Assert.Equal(label, AutomationProperties.GetName(entry));

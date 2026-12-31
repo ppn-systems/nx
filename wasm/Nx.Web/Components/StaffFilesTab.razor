@@ -8,6 +8,10 @@
 {
     <div id="staff-files" class="stack">
         <p id="sf-logged" class="field__help">@L["StaffFile_Logged"]</p>
+        @if (files.CanReveal && files.Files is { } listed && listed.Any(static f => !StaffFileRules.IsPicture(f.ContentType)))
+        {
+            <p id="sf-no-preview" class="field__help">@L["StaffFile_NoPreview"]</p>
+        }
         @if (!files.CanReveal)
         {
             <p id="sf-no-reveal" class="notice notice--info" role="status">@L["StaffFile_NoReveal"]</p>
@@ -46,19 +50,21 @@
             IReadOnlyList<StaffFileKind> missing = StaffFileRules.Missing(all.Select(static f => f.Kind), record.Papers.Kind);
             @if (missing.Count > 0)
             {
-                <p id="sf-missing" class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Missing"].Value, string.Join(", ", missing.Select(k => StaffFileText.Kind(L, k))))</p>
+                <p id="sf-missing" class="field__help" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Missing"].Value, string.Join(", ", missing.Select(k => StaffFileText.Kind(L, k))))</p>
             }
 
             @foreach (StaffFileKind kind in StaffFileRules.Slots)
             {
                 List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
                 <section @key="kind" class="card stack stack--sm file-slot" id="@("sf-slot-" + (int)kind)" aria-labelledby="@("sf-title-" + (int)kind)">
-                    <h2 id="@("sf-title-" + (int)kind)">@StaffFileText.Kind(L, kind)</h2>
-                    @if (there.Count == 0)
-                    {
-                        <p class="field__help file-none">@L["StaffFile_None"]</p>
-                    }
-                    else
+                    <div class="card__head">
+                        <h2 id="@("sf-title-" + (int)kind)">@StaffFileText.Kind(L, kind)</h2>
+                        @if (there.Count == 0)
+                        {
+                            <span class="field__help file-none">@L["StaffFile_None"]</span>
+                        }
+                    </div>
+                    @if (there.Count > 0)
                     {
                         @if (StaffFileRules.IsSingle(kind) && there.Count > 1)
                         {
@@ -77,10 +83,6 @@
                                         @if (StaffFileText.Row(L, record, file.ContractRowId, file.EventRowId) is { Length: > 0 } row)
                                         {
                                             <span class="field__help file-item__row">@row</span>
-                                        }
-                                        @if (files.CanReveal && !StaffFileRules.IsPicture(file.ContentType))
-                                        {
-                                            <span class="field__help">@L["StaffFile_NoPreview"]</span>
                                         }
                                     </div>
                                     <div class="cluster file-item__actions">

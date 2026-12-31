@@ -5,7 +5,19 @@
 @if (Screen.Record is { } record)
 {
     <section class="card stack">
-        <h2>@L["Staff_Contracts"]</h2>
+        <div class="card__head">
+            <h2>@L["Staff_Contracts"]</h2>
+            @if (Screen.CanManage)
+            {
+                <button id="staff-contract-add" type="button" class="btn btn--secondary btn--sm" disabled="@Full(record)" @onclick="() => Screen.EditContract()">@L["Staff_Contract_Add"]</button>
+            }
+        </div>
+        @if (record.Contracts.Count == 0)
+        {
+            <p class="section-none">@L["Staff_Contracts_Empty"]</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table class="grid" id="staff-contracts">
                 <thead>
@@ -46,17 +58,11 @@
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="record.Contracts.Count == 0" EmptyText="@L["Staff_Contracts_Empty"]" />
         </div>
-        @if (Screen.CanManage)
+        }
+        @if (Screen.CanManage && Full(record))
         {
-            @if (Full(record))
-            {
-                <p class="field__help">@L["Staff_Limit_Contracts"]</p>
-            }
-            <div class="cluster">
-                <button id="staff-contract-add" type="button" class="btn btn--secondary" disabled="@Full(record)" @onclick="() => Screen.EditContract()">@L["Staff_Contract_Add"]</button>
-            </div>
+            <p class="field__help">@L["Staff_Limit_Contracts"]</p>
         }
     </section>
     <StaffRowDialog Screen="Screen" />

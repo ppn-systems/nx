@@ -1,0 +1,30 @@
+@* The choice of one row. Who cannot be chosen has a disabled box, and its label is the reason. *@
+
+@if (Reason is null)
+{
+    <label class="check">
+        <input type="checkbox" class="act-select" checked="@Selected" @onchange="e => OnChange.InvokeAsync(e.Value is true)" />
+        <span class="visually-hidden">@Label</span>
+    </label>
+}
+else
+{
+    <label class="check" title="@Reason">
+        <input type="checkbox" class="@(Account ? "act-select" : "act-no-select")" disabled />
+        <span class="visually-hidden">@Reason</span>
+    </label>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Why the row cannot be chosen, in words, or null.</summary>
+    [Parameter] public string? Reason { get; set; }
+
+    [Parameter] public bool Selected { get; set; }
+
+    /// <summary>Whether the row is an account; a person who does not sign in has none.</summary>
+    [Parameter] public bool Account { get; set; } = true;
+
+    [Parameter] public EventCallback<bool> OnChange { get; set; }
+}

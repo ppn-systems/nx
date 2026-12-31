@@ -91,6 +91,10 @@ public sealed class MemberBulk
     /// <summary>Gets a value indicating whether every selectable row of the filter is selected.</summary>
     public bool AllVisibleSelected => this.Selectable().Any() && this.Selectable().All(m => _selected.Contains(m.MemberId));
 
+    /// <summary>Gets why the rows of the filter that cannot be selected cannot, with how many each.</summary>
+    public IReadOnlyList<(string ReasonKey, int Count)> Blocked
+        => [.. _screen.Visible.Select(this.BlockReason).OfType<string>().GroupBy(static k => k).Select(static g => (g.Key, g.Count()))];
+
     /// <summary>Gets the action of the open dialog, or null.</summary>
     public BulkAction? Action { get; private set; }
 

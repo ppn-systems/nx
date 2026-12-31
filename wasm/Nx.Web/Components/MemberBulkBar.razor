@@ -10,6 +10,13 @@
                 @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Hidden"].Value, Bulk.HiddenCount)
             }
         </span>
+        @if (LeftOut.Count > 0)
+        {
+            <span id="bulk-left-out" class="bulk-bar__left-out" role="status">
+                @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_LeftOut"].Value, LeftOut.Sum(static o => o.Count),
+                    string.Join(", ", LeftOut.Select(o => L[o.ReasonKey].Value + " (" + o.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + ")")))
+            </span>
+        }
         @if (Bulk.CanLock)
         {
             <button id="bulk-lock" type="button" class="btn btn--danger btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.Lock)">@L["Members_Lock"]</button>
@@ -26,6 +33,29 @@
 
 @code {
     [Parameter, EditorRequired] public MemberBulk Bulk { get; set; } = default!;
+
+    /// <summary>How many people shown have no account, and so no box to tick.</summary>
+    [Parameter] public int NoSignIn { get; set; }
+
+    // Said once everything that can be chosen is chosen: then the rest was left out.
+    private IReadOnlyList<(string ReasonKey, int Count)> LeftOut
+    {
+        get
+        {
+            if (!Bulk.AllVisibleSelected)
+            {
+                return [];
+            }
+
+            List<(string ReasonKey, int Count)> left = [.. Bulk.Blocked];
+            if (NoSignIn > 0)
+            {
+                left.Add(("People_NoSignIn", NoSignIn));
+            }
+
+            return left;
+        }
+    }
 
     [Parameter] public EventCallback<BulkAction> OnAction { get; set; }
 
