@@ -37,6 +37,7 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsOmnichannelSection))]
     [NotifyPropertyChangedFor(nameof(IsContactsSection))]
     [NotifyPropertyChangedFor(nameof(IsPersonalMeSection))]
+    [NotifyPropertyChangedFor(nameof(IsMeTab))]
     [NotifyPropertyChangedFor(nameof(IsCrmSection))]
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
     public partial WorkspaceSection ActiveSection { get; set; } = WorkspaceSection.InternalChat;
@@ -83,6 +84,12 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
 
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.PersonalMe"/>.</summary>
     public bool IsPersonalMeSection => this.ActiveSection == WorkspaceSection.PersonalMe;
+
+    /// <summary>True on the Me page and on what it opens: the contacts have no tab of their own.</summary>
+    public bool IsMeTab => this.IsPersonalMeSection || this.IsContactsSection;
+
+    /// <summary>Where Back of the contacts leads: Me, or the chats when the menu of their list opened them.</summary>
+    public WorkspaceSection ContactsOrigin { get; internal set; } = WorkspaceSection.PersonalMe;
 
     /// <summary>True when the mobile bottom tab bar should be visible.</summary>
     public bool IsMobileBottomBarVisible

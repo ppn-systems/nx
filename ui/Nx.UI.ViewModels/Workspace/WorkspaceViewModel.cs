@@ -66,6 +66,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly CatalogSessionEvents _catalogEvents;
     private readonly CustomerAccessSessionEvents _customerAccessEvents;
     private readonly SectionSwitcher _sections;
+    private bool _couldReadCustomerConversations;
     private readonly WorkspaceRefresher _refresher;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
@@ -331,9 +332,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.DuplicateOpened += duplicate => duplicate.RoomId == Guid.Empty
             ? this.ShowCustomerRecordAsync(duplicate.ContactId, duplicate.Name)
             : this.OpenCustomerConversationAsync(duplicate.RoomId);
+        _couldReadCustomerConversations = this.CanReadCustomerConversations;
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
         this.CustomerInfo.PermissionsChanged += () =>
         {
+            bool lostReading = _couldReadCustomerConversations && !this.CanReadCustomerConversations;
+            _couldReadCustomerConversations = this.CanReadCustomerConversations;
+            this.OnPropertyChanged(nameof(this.CanReadCustomerConversations));
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
             this.CustomerDue.Reload();
@@ -341,9 +346,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ConversationList.Inbox.OnPermissionsChanged();
 
             // Without the right the section is not there, so it is left.
-            if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
+            // A phone has no tab left for the inbox it stands on either; the wide rail keeps its button.
+            bool leavesInbox = lostReading && this.Navigation is { IsCompactLayout: true, IsOmnichannelSection: true };
+            bool wasReading = leavesInbox && this.Navigation.IsMobileConversationOpen;
+            if (leavesInbox || (this.Navigation.IsCrmSection && !this.Customers.IsAvailable))
             {
                 _ = _sections!.SwitchAsync(WorkspaceSection.InternalChat);
+            }
+
+            // Left before it is removed, the conversation would go without a word.
+            if (wasReading)
+            {
+                this.RemovedRoomNotice.Show();
             }
         };
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
@@ -801,6 +815,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Oversee.NotifyLocaleChanged();
     }
 
+    /// <summary>True while the member may read customer conversations: the phone has no tab for them without it.</summary>
+    public bool CanReadCustomerConversations => (_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty).CanRead;
+
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingContactsBadge))]
@@ -940,4 +957,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task SwitchSectionAsync(WorkspaceSection section) => _sections.SwitchAsync(section);
+
+    /// <summary>Leaves the contacts of a phone to where they were opened from.</summary>
+    [RelayCommand]
+    private Task BackFromContactsAsync() => _sections.SwitchAsync(this.Navigation.ContactsOrigin);
 }

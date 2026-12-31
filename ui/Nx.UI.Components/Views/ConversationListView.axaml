@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
@@ -387,6 +388,24 @@
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
                                         <TextBlock Text="{Binding L.CreateChannelTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
+                                </Button>
+                                <Border Height="1" Margin="8,2" Background="{DynamicResource Nx.Border}" />
+                                <Button x:Name="MobilePlusContactsItem" Classes="menuItem" Command="{Binding SwitchSectionCommand}"
+                                        CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
+                                        AutomationProperties.Name="{Binding Contacts.AccessibleName}"
+                                        Padding="10,9">
+                                    <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.ContactsBook}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding L.MobileTabContacts}" AutomationProperties.AccessibilityView="Raw"
+                                                   VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <Border Grid.Column="3" Margin="10,0,0,0" IsVisible="{Binding Contacts.HasAnyPendingInvites}"
+                                                Background="{DynamicResource Nx.UnreadBadge}" CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                                MinWidth="20" Height="20" Padding="5,0">
+                                            <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}" AutomationProperties.AccessibilityView="Raw"
+                                                       FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
+                                        </Border>
+                                    </Grid>
                                 </Button>
                             </StackPanel>
                         </Border>

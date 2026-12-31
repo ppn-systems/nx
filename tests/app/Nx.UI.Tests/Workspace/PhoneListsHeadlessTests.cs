@@ -126,7 +126,7 @@ public sealed class PhoneListsHeadlessTests
         });
 
     [Fact]
-    public Task ThePlusMenu_HoldsOnlyWhatCreates_AndTheOtherEntriesStandUnderMore()
+    public Task ThePlusMenu_HoldsWhatCreatesAndTheContacts_AndTheOtherEntriesStandUnderMore()
         => RunAsync(390, AppLocale.Vietnamese, (vm, view, window) =>
         {
             (string? Name, object? Command)[] Items(string name)
@@ -141,7 +141,7 @@ public sealed class PhoneListsHeadlessTests
             }
 
             Assert.Equal(
-                (object?[])[vm.NewDirectChatModal.OpenCommand, vm.CreateGroupModal.OpenCommand],
+                (object?[])[vm.NewDirectChatModal.OpenCommand, vm.CreateGroupModal.OpenCommand, vm.SwitchSectionCommand],
                 Items("MobileListPlusButton").Select(static item => item.Command));
             string?[] more = [.. Items("ConversationMoreButton").Select(static item => item.Name)];
             Assert.Contains("MobileBrowseGroupsItem", more);

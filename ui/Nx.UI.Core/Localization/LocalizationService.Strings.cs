@@ -1504,6 +1504,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized mobile bottom tab label for Me.</summary>
     public string MobileTabMe => this.Get(nameof(this.MobileTabMe));
 
+    /// <summary>Localized hint of the Me page row that opens the contacts.</summary>
+    public string MobileMeContactsSubtitle => this.Get(nameof(this.MobileMeContactsSubtitle));
+
+    /// <summary>Localized placeholder of the search box of the contacts page on a phone.</summary>
+    public string ContactsSearchPlaceholder => this.Get(nameof(this.ContactsSearchPlaceholder));
+
     /// <summary>Localized mobile Me hub item title for workspaces.</summary>
     public string MobileMeWorkspaceTitle => this.Get(nameof(this.MobileMeWorkspaceTitle));
 

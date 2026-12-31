@@ -57,13 +57,26 @@
     <StackPanel
                 IsVisible="{Binding Navigation.IsCompactLayout}"
                 Background="{DynamicResource Nx.SidebarBg}">
-        <Grid x:Name="MobileContactsHead" ColumnDefinitions="*,8,Auto,0,Auto" Margin="16,8,4,8" MinHeight="44">
+        <Grid x:Name="MobileContactsHead" ColumnDefinitions="Auto,*,8,Auto,0,Auto" Margin="4,8" MinHeight="44">
+            <Button x:Name="MobileContactsBackButton"
+                    Command="{Binding BackFromContactsCommand}"
+                    AutomationProperties.Name="{Binding L.BackTooltip}"
+                    Width="44"
+                    Height="44"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextPrimary}">
+                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+            </Button>
             <!-- A tab without a search says where the member is. -->
-            <TextBlock x:Name="MobileContactsTitle" Grid.Column="0" IsVisible="{Binding !Contacts.IsSearchableTab}"
+            <TextBlock x:Name="MobileContactsTitle" Grid.Column="1" IsVisible="{Binding !Contacts.IsSearchableTab}"
                        Text="{Binding Contacts.ActiveTabTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
-            <Border Classes="field-frame" Grid.Column="0"
+            <Border Classes="field-frame" Grid.Column="1"
                     x:Name="MobileContactsSearchBox"
                     IsVisible="{Binding Contacts.IsSearchableTab}"
                     Background="{DynamicResource Nx.Surface}"
@@ -82,17 +95,17 @@
                              Grid.Column="1"
                              IsVisible="{Binding Contacts.IsFriendsTab}"
                              Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
-                             PlaceholderText="{Binding L.SearchPlaceholder}"
+                             PlaceholderText="{Binding L.ContactsSearchPlaceholder}"
                              FontSize="14" />
                     <TextBox Classes="search inline" x:Name="MobileContactsGroupsSearch"
                              Grid.Column="1"
                              IsVisible="{Binding Contacts.IsGroupsTab}"
                              Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
-                             PlaceholderText="{Binding L.SearchPlaceholder}"
+                             PlaceholderText="{Binding L.ContactsSearchPlaceholder}"
                              FontSize="14" />
                 </Grid>
             </Border>
-            <Button Grid.Column="2"
+            <Button Grid.Column="3"
                     Command="{Binding CreateGroupModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     Width="44"
@@ -105,7 +118,7 @@
                     Foreground="{DynamicResource Nx.TextPrimary}">
                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" />
             </Button>
-            <Button Grid.Column="4"
+            <Button Grid.Column="5"
                     Command="{Binding NewDirectChatModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                     Width="44"
