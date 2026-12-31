@@ -7,7 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using Nx.Abstractions.Storage;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
@@ -246,6 +248,102 @@ internal static class AuditDetail
             w.WriteStartObject("after");
             w.WriteNumber("storageLimitBytes", afterBytes);
             w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>A shown page of the picture library: the filters as ids and numbers, how many rows, how many from 1-1.</summary>
+    public static string PictureList(PictureListFilter filter, int count, int fromDirect)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("sort", (byte)filter.Sort);
+            if (filter.Place != PicturePlace.Any)
+            {
+                w.WriteNumber("placeKind", (byte)filter.Place);
+            }
+
+            if (filter.SenderId != Guid.Empty)
+            {
+                w.WriteString("senderId", filter.SenderId);
+            }
+
+            if (filter.RoomId != Guid.Empty)
+            {
+                w.WriteString("roomId", filter.RoomId);
+            }
+
+            if (filter.FromUtc is { } from)
+            {
+                w.WriteNumber("fromUnixMs", from.ToUnixTimeMilliseconds());
+            }
+
+            if (filter.ToUtc is { } to)
+            {
+                w.WriteNumber("toUnixMs", to.ToUnixTimeMilliseconds());
+            }
+
+            if (filter.MinSizeBytes > 0)
+            {
+                w.WriteNumber("minSizeBytes", filter.MinSizeBytes);
+            }
+
+            w.WriteNumber("count", count);
+            w.WriteNumber("fromDirect", fromDirect);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The pictures of one sender whose links were given: message ids and their number.</summary>
+    public static string PictureLinks(IReadOnlyList<Guid> messageIds)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("count", messageIds.Count);
+            w.WriteStartArray("messageIds");
+            for (int i = 0; i < messageIds.Count; i++)
+            {
+                w.WriteStringValue(messageIds[i]);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>One picture that was opened or downloaded.</summary>
+    public static string Picture(Guid messageId, Guid roomId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("messageId", messageId);
+            w.WriteString("roomId", roomId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The hour's limit of pictures was reached.</summary>
+    public static string PictureLimitReached(int limit)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("pictureLimit", limit);
             w.WriteEndObject();
         }
 

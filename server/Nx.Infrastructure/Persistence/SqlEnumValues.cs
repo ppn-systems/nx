@@ -57,6 +57,10 @@ internal static class SqlEnumValues
 
     public const string AuditTargetKindStaffRecord = "14";
 
+    // The rows of the picture library: 103 to 108.
+    public const string AuditActionPictureListViewed = "103";
+    public const string AuditActionPictureFiguresViewed = "108";
+
     public const string MessageDirectionInbound = "1";
     public const string MessageDirectionInternalNote = "3";
 

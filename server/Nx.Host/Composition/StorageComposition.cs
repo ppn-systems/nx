@@ -74,6 +74,7 @@ internal static class StorageComposition
             Inspector = storageInspector,
             Service = storageService,
             Usage = new StorageUsageService(stores.StorageUsage, quota, TimeProvider.System),
+            Pictures = new PictureLibraryService(stores.Pictures, sidecarWriter, TimeProvider.System),
             Writer = storageWriter,
         };
     }

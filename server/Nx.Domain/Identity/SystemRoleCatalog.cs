@@ -67,6 +67,8 @@ public static class SystemRoleCatalog
                     Permissions.StaffRecordRead,
                     Permissions.StaffRecordManage,
                     Permissions.StaffRecordReveal,
+                    Permissions.CompliancePictureRead,
+                    Permissions.CompliancePictureDelete,
                 ],
                 CreatedAt = createdAtUtc,
             },

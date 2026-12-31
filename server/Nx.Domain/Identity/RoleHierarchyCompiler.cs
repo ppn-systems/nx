@@ -5,6 +5,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
@@ -249,7 +250,8 @@ public static class RoleHierarchyCompiler
                 hasWildcardAll = true;
             }
 
-            foreach (string node in parent.ExactPermissions)
+            // A picture-library node is never inherited: a role holds it only when it lists it itself.
+            foreach (string node in parent.ExactPermissions.Where(static n => !Permissions.IsPictureNode(n)))
             {
                 _ = exact.Add(node);
             }

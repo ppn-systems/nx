@@ -181,7 +181,7 @@ public sealed class DataSubjectExportBuilder
             await WriteEntryAsync(zip, "attachments.json", w => WriteAttachments(w, attachments), ct).ConfigureAwait(false);
 
             IReadOnlyList<DataSubjectExportAuditEvent> audit = await _reader.ListExportAuditEventsAsync(organization, member, ct).ConfigureAwait(false);
-            await WriteEntryAsync(zip, "audit-events.json", w => WriteAudit(w, audit), ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "audit-events.json", w => WriteAudit(w, audit, member.Value), ct).ConfigureAwait(false);
 
             IReadOnlyList<DataSubjectExportAck> acks = await _reader.ListExportAcknowledgementsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "privacy-acknowledgements.json", w => WriteAcks(w, acks), ct).ConfigureAwait(false);
@@ -457,7 +457,7 @@ public sealed class DataSubjectExportBuilder
         w.WriteEndArray();
     }
 
-    private static void WriteAudit(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAuditEvent> rows)
+    private static void WriteAudit(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAuditEvent> rows, Guid memberId)
     {
         w.WriteStartArray();
         for (int i = 0; i < rows.Count; i++)
@@ -465,15 +465,19 @@ public sealed class DataSubjectExportBuilder
             DataSubjectExportAuditEvent r = rows[i];
             // Rows about a staff record keep what was done and when: record id, file id and kind belong to the employer.
             bool staffRecord = r.TargetKind == (short)AuditTargetKind.StaffRecord;
+            // Rows of the picture library keep what was done, when and by whom. The filter and whose pictures were seen are for
+            // the picture right alone; the member's own name stays where the row is about them.
+            bool picture = r.Action is >= (short)AuditAction.PictureListViewed and <= (short)AuditAction.PictureFiguresViewed;
+            Guid? targetMember = picture && r.TargetMemberId != memberId ? null : r.TargetMemberId;
             w.WriteStartObject();
             w.WriteString("id", r.Id);
             w.WriteNumber("action", r.Action);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteNumber("targetKind", r.TargetKind);
-            WriteNullableGuid(w, "targetId", staffRecord ? null : r.TargetId);
+            WriteNullableGuid(w, "targetId", staffRecord || (picture && r.TargetId != memberId) ? null : r.TargetId);
             WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
-            WriteNullableGuid(w, "targetMemberId", r.TargetMemberId);
-            w.WriteString("detailJson", staffRecord ? null : r.DetailJson);
+            WriteNullableGuid(w, "targetMemberId", targetMember);
+            w.WriteString("detailJson", staffRecord || picture ? null : r.DetailJson);
             EndRow(w);
         }
 

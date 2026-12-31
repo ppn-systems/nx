@@ -146,6 +146,12 @@ public static class Permissions
     /// <summary>Open the protected values of staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
     public const string StaffRecordReveal = "staff.record.reveal";
 
+    /// <summary>See the pictures members sent, 1-1 conversations included (never granted implicitly by wildcard or inheritance).</summary>
+    public const string CompliancePictureRead = "compliance.picture.read";
+
+    /// <summary>Delete pictures in the library; works only with <see cref="CompliancePictureRead"/> (never granted implicitly).</summary>
+    public const string CompliancePictureDelete = "compliance.picture.delete";
+
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [
             SessionManageOwn,
@@ -191,6 +197,8 @@ public static class Permissions
             StaffRecordRead,
             StaffRecordManage,
             StaffRecordReveal,
+            CompliancePictureRead,
+            CompliancePictureDelete,
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -206,7 +214,16 @@ public static class Permissions
             || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase)
-            || IsStaffRecordNode(node);
+            || IsStaffRecordNode(node)
+            || IsPictureNode(node);
+
+    /// <summary>Returns true for the nodes of the picture library: only a standing owner grants them, and no role inherits them.</summary>
+    public static bool IsPictureNode(string node)
+        => string.Equals(node, CompliancePictureRead, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, CompliancePictureDelete, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Returns true for the nodes only a standing owner grants.</summary>
+    public static bool IsOwnerOnlyNode(string node) => IsStaffRecordNode(node) || IsPictureNode(node);
 
     /// <summary>Returns true for the nodes of staff records, which only a standing owner grants.</summary>
     public static bool IsStaffRecordNode(string node)

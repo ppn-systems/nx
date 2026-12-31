@@ -23,6 +23,9 @@ internal sealed record HostServices
     /// <summary>Gets the storage use and limit service.</summary>
     public IStorageUsageService? StorageUsage { get; init; }
 
+    /// <summary>Gets the picture library.</summary>
+    public IPictureLibraryService? PictureLibrary { get; init; }
+
     /// <summary>Gets the omnichannel service.</summary>
     public IOmnichannelService? Omnichannel { get; init; }
 

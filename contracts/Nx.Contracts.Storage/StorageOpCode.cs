@@ -50,4 +50,22 @@ public static class StorageOpCode
 
     /// <summary>Server reply carrying the finished download link.</summary>
     public const ushort RequestObjectDownloadLinkReply = 0x600F;
+
+    /// <summary>Client request for a page of the pictures members sent.</summary>
+    public const ushort ListPictures = 0x6010;
+
+    /// <summary>Server reply carrying the page.</summary>
+    public const ushort ListPicturesReply = 0x6011;
+
+    /// <summary>Client request for the figures of the pictures members sent.</summary>
+    public const ushort RequestPictureFigures = 0x6012;
+
+    /// <summary>Server reply carrying the figures.</summary>
+    public const ushort RequestPictureFiguresReply = 0x6013;
+
+    /// <summary>Client request for finished links to pictures.</summary>
+    public const ushort RequestPictureLinks = 0x6014;
+
+    /// <summary>Server reply carrying one answer for each picture.</summary>
+    public const ushort RequestPictureLinksReply = 0x6015;
 }

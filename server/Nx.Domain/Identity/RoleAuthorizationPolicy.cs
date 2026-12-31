@@ -84,15 +84,15 @@ public static class RoleAuthorizationPolicy
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> when <paramref name="role"/> carries a staff-record node, directly or inherited. Only a
-    /// standing owner grants, changes or removes such a role, whatever the caller holds.
+    /// Returns <see langword="true"/> when <paramref name="role"/> carries a staff-record node, directly or inherited, or lists a
+    /// picture-library node. Only a standing owner grants, changes or removes such a role, whatever the caller holds.
     /// </summary>
-    public static bool IsStaffRole(CompiledRole role)
+    public static bool IsOwnerOnlyRole(CompiledRole role)
     {
         ArgumentNullException.ThrowIfNull(role);
         foreach (string exact in role.ExactPermissions)
         {
-            if (Permissions.IsStaffRecordNode(exact))
+            if (Permissions.IsOwnerOnlyNode(exact))
             {
                 return true;
             }
@@ -103,7 +103,7 @@ public static class RoleAuthorizationPolicy
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="caller"/> may grant <paramref name="targetRole"/>: holds every
-    /// permission of it, and is a standing owner when it is a staff role.
+    /// permission of it, and is a standing owner when only an owner may give it.
     /// </summary>
     public static bool CallerHoldsAllRolePermissions(EffectivePermissionSet caller, CompiledRole targetRole)
     {
@@ -115,7 +115,7 @@ public static class RoleAuthorizationPolicy
             return true;
         }
 
-        if (IsStaffRole(targetRole) || (targetRole.HasWildcardAll && !caller.HasWildcardAll))
+        if (IsOwnerOnlyRole(targetRole) || (targetRole.HasWildcardAll && !caller.HasWildcardAll))
         {
             return false;
         }
