@@ -58,6 +58,14 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string Name { get; set; } = string.Empty;
 
+    /// <summary>True for a unit's group: its name is the unit's, changed in the admin portal.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameHelpText))]
+    public partial bool IsNameLocked { get; set; }
+
+    /// <summary>What a screen reader adds to the name input.</summary>
+    public string NameHelpText => this.IsNameLocked ? _loc.ManagedRoomNameNotice : string.Empty;
+
     /// <summary>Editable group topic/description input.</summary>
     [ObservableProperty]
     public partial string Topic { get; set; } = string.Empty;
@@ -112,6 +120,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         _openedTopic = room.Topic.Trim();
         _openedAvatarObjectId = room.AvatarObjectId;
         _pickedAvatar = false;
+        this.IsNameLocked = room.ManagedUnitKind != OrganizationUnitKind.None;
         this.Name = room.Title;
         this.Topic = room.Topic;
         this.AvatarObjectId = room.AvatarObjectId;
@@ -122,6 +131,15 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         this.IsLateFailureVisible = false;
         _dialog++;
         this.IsOpen = true;
+    }
+
+    /// <summary>Shows a locked name as the room holds it now, after it was changed in the admin portal.</summary>
+    internal void Follow(ConversationRoomItem room)
+    {
+        if (this.IsOpen && this.IsNameLocked && room.RoomId == _roomId)
+        {
+            this.Name = room.Title;
+        }
     }
 
     [RelayCommand]
@@ -188,7 +206,8 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
 
         // What was not changed here goes out as the room holds it now, not as it was when the dialog opened.
         string name = (this.Name ?? string.Empty).Trim();
-        if (name == _openedName)
+        // A locked name goes out exactly as the room holds it: the server refuses any other.
+        if (name == _openedName || room.ManagedUnitKind != OrganizationUnitKind.None)
         {
             name = room.Title;
         }

@@ -52,7 +52,7 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <summary>Grants or revokes the oversee permission on the showcase account.</summary>
     public void SetOverseePermission(bool granted)
     {
-        HashSet<string> nodes = ["chat.channel.join_public", "chat.channel.create_public"];
+        HashSet<string> nodes = ["chat.channel.join_public", "chat.channel.create_public", "chat.room.manage_members"];
         if (granted)
         {
             _ = nodes.Add("compliance.oversee.read");
