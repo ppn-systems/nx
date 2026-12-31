@@ -46,6 +46,9 @@ internal sealed class ChannelAccountRegistry
     /// <summary>Whether this server reads the results of provider polls; without it there is nothing to ask for.</summary>
     internal bool CanReadPolls => (_pollFeatures & ChannelPollFeatures.Read) != 0;
 
+    /// <summary>Whether this server sends votes, ends and creates of provider polls.</summary>
+    internal bool CanActOnPolls => (_pollFeatures & ChannelPollFeatures.Act) != 0;
+
     /// <summary>Forgets that the server has listed the accounts: what it said before the member's rights changed.</summary>
     internal void ForgetListed() => _listed = false;
 

@@ -73,6 +73,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Proxies = x,
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
+            PollActions = new InMemoryOmniPollActionStore(x),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;

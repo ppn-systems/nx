@@ -4,12 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -568,6 +570,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
         this.OnPropertyChanged(nameof(this.HasActiveQuoteReply));
         this.OnPropertyChanged(nameof(this.OffersContactCard));
+        this.OnPropertyChanged(nameof(this.OffersPollTool));
         this.OnPropertyChanged(nameof(this.ComposerWatermark));
         this.OnPropertyChanged(nameof(this.ComposerAccessibleName));
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
@@ -672,10 +675,46 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [RelayCommand]
     private void OpenCreatePoll()
     {
-        if (this.IsComposerVisible && !_room.IsOmnichannelRoom)
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        if (!_room.IsOmnichannelRoom)
         {
             this.Panels.IsMobileToolsOpen = false;
             this.PollModal.Open();
+        }
+        else if (this.ChannelPollRoom is { } group)
+        {
+            this.Panels.IsMobileToolsOpen = false;
+            Guid roomId = group.RoomId;
+            this.PollModal.OpenForChannel(
+                poll => _session.CreateChannelPollAsync(roomId, poll),
+                _loc.Get(ChannelPresentationTable.For(group.ExternalChannel).NameKey),
+                text => this.DialogSendRefused?.Invoke(text));
+        }
+    }
+
+    /// <summary>Whether the poll tool is offered: in an internal room, or in a platform's group where the account can make one.</summary>
+    public bool OffersPollTool => !_room.IsOmnichannelRoom || this.ChannelPollRoom is not null;
+
+    // The group on screen, when the member may create a poll in it now.
+    private ConversationRoomItem? ChannelPollRoom
+    {
+        get
+        {
+            if (!_room.IsOmnichannelRoom
+                || this.IsInternalNoteMode
+                || !_session.CanActOnChannelPolls
+                || _cache.FindRoom(_room.ActiveRoomId) is not { ExternalChannel: not null, IsOverseeReadOnly: false, IsExternalSendUnavailable: false } room
+                || !GroupConversationPolicy.AllowsPoll(room))
+            {
+                return null;
+            }
+
+            OmnichannelPermissionSet permissions = _omnichannel.Permissions;
+            return permissions.CanHandle && (permissions.CanAssign || room.AssigneeMemberIds.Contains(_session.Account.MemberId)) ? room : null;
         }
     }
 
@@ -769,6 +808,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     partial void OnActiveComposerModeChanged(ComposerMode value)
     {
         _ = value;
+        this.OnPropertyChanged(nameof(this.OffersPollTool));
         this.NotifyPlaceholderNoticeChanged();
         // A note that is lost here must not come back as a reply to the customer.
         this.Drafts.StoreSoon();

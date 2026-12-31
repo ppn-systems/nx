@@ -636,7 +636,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Đăng nhập lại “{0}”</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>Bạn đang đăng nhập Zalo cá nhân bằng mã QR. Zalo không cung cấp giao diện chính thức cho việc này.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi lời mời kết bạn và chat nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi lời mời kết bạn, chat nhóm và bình chọn trong nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Hãy dùng tài khoản dành riêng cho công việc, không dùng tài khoản cá nhân quan trọng.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>Tôi đã hiểu rủi ro và chấp nhận</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Tạo mã QR</value></data>
@@ -2226,6 +2226,26 @@
   <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Không xóa được: tổ chức đang có lệnh tạm giữ pháp lý.</value></data>
   <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Các tệp đi kèm vẫn còn, chỉ không còn thuộc dòng này.</value></data>
   <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CV trong thông tin lao động, nếu có, được xóa khi đã ghi ngày nghỉ; các tệp khác được giữ lại.</value></data>
+  <data name="Audit_Name_96" xml:space="preserve"><value>Bình chọn trong nhóm</value></data>
+  <data name="Audit_Sentence_96" xml:space="preserve"><value>đã yêu cầu bình chọn trong một nhóm</value></data>
+  <data name="Audit_Name_97" xml:space="preserve"><value>Kết thúc bình chọn trong nhóm</value></data>
+  <data name="Audit_Sentence_97" xml:space="preserve"><value>đã yêu cầu kết thúc một bình chọn trong nhóm</value></data>
+  <data name="Audit_Name_98" xml:space="preserve"><value>Tạo bình chọn trong nhóm</value></data>
+  <data name="Audit_Sentence_98" xml:space="preserve"><value>đã yêu cầu tạo một bình chọn trong nhóm</value></data>
+  <data name="Audit_Name_99" xml:space="preserve"><value>Yêu cầu bình chọn bị từ chối</value></data>
+  <data name="Audit_Sentence_99" xml:space="preserve"><value>bị từ chối một yêu cầu bình chọn do giới hạn hoặc tạm dừng</value></data>
+  <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Mã hội thoại</value></data>
+  <data name="Audit_Detail_messageId" xml:space="preserve"><value>Mã tin nhắn</value></data>
+  <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Thao tác bình chọn</value></data>
+  <data name="Audit_Detail_pollLimit" xml:space="preserve"><value>Lý do bị từ chối</value></data>
+  <data name="Audit_PollAct_vote" xml:space="preserve"><value>Bỏ phiếu</value></data>
+  <data name="Audit_PollAct_end" xml:space="preserve"><value>Kết thúc</value></data>
+  <data name="Audit_PollAct_create" xml:space="preserve"><value>Tạo mới</value></data>
+  <data name="Audit_PollLimit_paused" xml:space="preserve"><value>Đang tạm dừng</value></data>
+  <data name="Audit_PollLimit_too_soon" xml:space="preserve"><value>Quá nhanh</value></data>
+  <data name="Audit_PollLimit_group_limit" xml:space="preserve"><value>Hết lượt của nhóm</value></data>
+  <data name="Audit_PollLimit_minute_limit" xml:space="preserve"><value>Hết lượt trong một phút</value></data>
+  <data name="Audit_PollLimit_daily_limit" xml:space="preserve"><value>Hết lượt trong ngày</value></data>
   <data name="Members_ListActions" xml:space="preserve"><value>Thao tác khác cho danh sách</value></data>
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Chưa đăng nhập</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Lâu không thấy</value></data>
