@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Common;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 
@@ -19,7 +20,6 @@ public sealed partial class ConversationListViewModel
     /// <summary>What the list says instead of conversations.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEmptyState))]
-    [NotifyPropertyChangedFor(nameof(IsFirstLoadRunning))]
     [NotifyPropertyChangedFor(nameof(HasFirstLoadFailed))]
     [NotifyPropertyChangedFor(nameof(IsEverythingFiltered))]
     [NotifyPropertyChangedFor(nameof(IsEverythingHidden))]
@@ -29,9 +29,6 @@ public sealed partial class ConversationListViewModel
 
     /// <summary>True when the list says something instead of conversations.</summary>
     public bool HasEmptyState => this.EmptyState != ConversationListEmptyState.None;
-
-    /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.Loading"/>.</summary>
-    public bool IsFirstLoadRunning => this.EmptyState == ConversationListEmptyState.Loading;
 
     /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.LoadFailed"/>.</summary>
     public bool HasFirstLoadFailed => this.EmptyState == ConversationListEmptyState.LoadFailed;
@@ -52,6 +49,10 @@ public sealed partial class ConversationListViewModel
     [ObservableProperty]
     public partial bool IsChannelAccountMissing { get; private set; }
 
+    /// <summary>The blocks that stand where rows will, while the list has nothing and is loading.</summary>
+    public LoadingPlaceholder Placeholder { get; }
+
+    private WorkspaceSection _placeholderSection;
     private FirstLoadState _chatLoad;
     private FirstLoadState _inboxLoad;
 
@@ -87,8 +88,34 @@ public sealed partial class ConversationListViewModel
 
     internal void RefreshEmptyState()
     {
-        this.EmptyState = this.ComputeEmptyState();
+        this.EmptyState = this.TimePlaceholder(this.ComputeEmptyState());
         this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.HasNoChannelAccount;
+    }
+
+    // A row to show ends the placeholder at once. Its minimum time holds only in front of an empty text.
+    private ConversationListEmptyState TimePlaceholder(ConversationListEmptyState state)
+    {
+        // What one section waited for says nothing about the other.
+        if (_placeholderSection != _navigation.ActiveSection)
+        {
+            _placeholderSection = _navigation.ActiveSection;
+            this.Placeholder.Stop();
+        }
+
+        if (state == ConversationListEmptyState.Loading)
+        {
+            this.Placeholder.Begin();
+        }
+        else if (this.Conversations.Count > 0 || state == ConversationListEmptyState.LoadFailed || this.MessageSearch.IsActive)
+        {
+            this.Placeholder.Stop();
+        }
+        else
+        {
+            this.Placeholder.End();
+        }
+
+        return this.Placeholder.IsShown ? ConversationListEmptyState.Loading : state;
     }
 
     private ConversationListEmptyState ComputeEmptyState()
