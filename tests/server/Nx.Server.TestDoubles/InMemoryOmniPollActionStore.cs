@@ -109,6 +109,19 @@ public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
         }
     }
 
+    public Task<bool> HasUnknownActAsync(OrganizationId organizationId, Guid conversationId, long pollSeq, DateTimeOffset since, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_rows.Values.Any(r => r.OrganizationId == organizationId
+                && r.ConversationId == conversationId
+                && r.PollSeq == pollSeq
+                && r.Status == ChannelPollActionStatus.Unknown
+                && _changes.TryGetValue(r.Id, out (DateTimeOffset UpdatedAt, long? ProviderPollId) change)
+                && change.UpdatedAt >= since));
+        }
+    }
+
     public Task<bool> MarkStartedAsync(OrganizationId organizationId, Guid id, DateTimeOffset now, CancellationToken ct = default)
     {
         lock (_gate)

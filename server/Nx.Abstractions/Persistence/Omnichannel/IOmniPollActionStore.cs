@@ -58,6 +58,9 @@ public interface IOmniPollActionStore
     /// <summary>One act, or <see langword="null"/>.</summary>
     Task<ChannelPollActionRecord?> GetAsync(OrganizationId organizationId, Guid id, CancellationToken ct = default);
 
+    /// <summary>Whether an act on the poll ended as unknown at or after <paramref name="since"/>.</summary>
+    Task<bool> HasUnknownActAsync(OrganizationId organizationId, Guid conversationId, long pollSeq, DateTimeOffset since, CancellationToken ct = default);
+
     /// <summary>
     /// Notes that the act is about to leave, while it is still pending and was not noted before.
     /// </summary>

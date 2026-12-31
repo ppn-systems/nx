@@ -169,6 +169,17 @@ public sealed class PostgresOmniPollActionStore : IOmniPollActionStore
         => this.FindAsync(organizationId, ChannelPollActionSql.Get, ct, organizationId.Value, id);
 
     /// <inheritdoc />
+    public async Task<bool> HasUnknownActAsync(OrganizationId organizationId, Guid conversationId, long pollSeq, DateTimeOffset since, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand find = Command(session, ChannelPollActionSql.UnknownSince, organizationId.Value, conversationId, pollSeq, since.ToUniversalTime());
+            return await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<bool> MarkStartedAsync(OrganizationId organizationId, Guid id, DateTimeOffset now, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);

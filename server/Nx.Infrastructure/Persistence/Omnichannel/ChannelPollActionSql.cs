@@ -52,6 +52,14 @@ internal static class ChannelPollActionSql
         LIMIT 1;
         """;
 
+    internal const string UnknownSince = $"""
+        SELECT 1
+        FROM omni_poll_action
+        WHERE organization_id = $1 AND conversation_id = $2 AND poll_seq = $3 AND status = {ChannelPollActionStatusUnknown}
+          AND updated_at >= $4
+        LIMIT 1;
+        """;
+
     internal const string Recent = """
         SELECT kind, status, conversation_id, created_at, updated_at
         FROM omni_poll_action

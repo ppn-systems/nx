@@ -393,7 +393,7 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
 
         CallerAccessGuard guard = new(members, stores.Conversations);
-        return new ChannelPollService(stores.Messages, stores.Accounts, stores.Commands, guard, settings, time);
+        return new ChannelPollService(stores.Messages, stores.Accounts, stores.Commands, stores.PollActions, guard, settings, time);
     }
 
     /// <summary>Creates the service that queues votes, ends and creates of polls.</summary>
