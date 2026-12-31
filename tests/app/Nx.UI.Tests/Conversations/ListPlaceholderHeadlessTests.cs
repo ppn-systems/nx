@@ -47,15 +47,11 @@ public sealed class ListPlaceholderHeadlessTests
             Assert.True(Skeleton(view).IsEffectivelyVisible);
             Assert.True(Part<TextBlock>(view, "EmptyListLoading").IsEffectivelyVisible);
 
-            // The answer comes right after: the blocks stay their time, and no other state shows with them.
+            // Rows that arrive right after are on screen at once: content wins over the blocks' minimum time.
+            Advance(time, 50, pump);
             answer.SetResult([EmptyListSession.Chat(), EmptyListSession.Chat("kênh hai", 2)]);
             await loading.ConfigureAwait(true);
-            Advance(time, 299, pump);
-            Assert.True(Skeleton(view).IsEffectivelyVisible);
-            Assert.False(vm.ConversationList.HasNoChats);
-            Assert.True(Part<Border>(view, "EmptyListSkeletonCover").Background is not null);
-
-            Advance(time, 1, pump);
+            pump();
             Assert.False(Skeleton(view).IsEffectivelyVisible);
             Assert.False(vm.ConversationList.HasEmptyState);
             Assert.Equal(tabsBefore, tabs.Bounds);

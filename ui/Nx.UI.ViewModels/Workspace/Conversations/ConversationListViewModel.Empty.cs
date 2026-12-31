@@ -92,7 +92,7 @@ public sealed partial class ConversationListViewModel
         this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.HasNoChannelAccount;
     }
 
-    // While the placeholder stands the list is still loading to the member, whatever has arrived by now.
+    // A row to show ends the placeholder at once. Its minimum time holds only in front of an empty text.
     private ConversationListEmptyState TimePlaceholder(ConversationListEmptyState state)
     {
         // What one section waited for says nothing about the other.
@@ -106,7 +106,7 @@ public sealed partial class ConversationListViewModel
         {
             this.Placeholder.Begin();
         }
-        else if (state == ConversationListEmptyState.LoadFailed || this.MessageSearch.IsActive)
+        else if (this.Conversations.Count > 0 || state == ConversationListEmptyState.LoadFailed || this.MessageSearch.IsActive)
         {
             this.Placeholder.Stop();
         }
@@ -116,15 +116,6 @@ public sealed partial class ConversationListViewModel
         }
 
         return this.Placeholder.IsShown ? ConversationListEmptyState.Loading : state;
-    }
-
-    // Rows from the local store show at once: the minimum time of the blocks is for what the server is asked.
-    internal void UncoverStoredRows()
-    {
-        if (this.Conversations.Count > 0)
-        {
-            this.Placeholder.Stop();
-        }
     }
 
     private ConversationListEmptyState ComputeEmptyState()

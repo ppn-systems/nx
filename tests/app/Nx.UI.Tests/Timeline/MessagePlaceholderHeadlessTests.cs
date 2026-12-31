@@ -43,20 +43,18 @@ public sealed class MessagePlaceholderHeadlessTests
             Assert.Equal(0, list.Opacity);
             Assert.True(host.Find<TextBlock>("MessagesLoadingText").IsVisible);
 
+            Advance(time, 50, host);
             answer.SetResult(Server.Messages(40));
             await opening.ConfigureAwait(true);
-            Advance(time, 299, host);
-            Assert.True(skeleton.IsVisible);
-            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-            double covered = scroll.Offset.Y;
-            Advance(time, 1, host);
+            host.Pump();
 
+            // Rows win over the blocks' minimum time.
             Assert.False(skeleton.IsVisible);
             Assert.Equal(1, list.Opacity);
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             // At the end as the list counts it, and where it already stood while the blocks covered it.
             Assert.InRange(scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y, -1, 24);
-            Assert.Equal(covered, scroll.Offset.Y, 1.0);
         }).ConfigureAwait(true);
     }
 
@@ -70,17 +68,73 @@ public sealed class MessagePlaceholderHeadlessTests
             TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
             _ = server.Session.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(members.Task);
             Task opening = host.Workspace.SelectRoomAsync(Server.Room.RoomId);
-            // Shown, and past its minimum time.
-            Advance(time, 200, host);
-            Advance(time, 300, host);
+            Advance(time, 210, host);
 
             answer.SetResult(Server.Messages(3));
             host.Pump();
 
             Assert.False(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
-            Assert.Equal(1, host.Find<MessageListView>("Messages").Opacity);
+            MessageListView list = host.Find<MessageListView>("Messages");
+            Assert.Equal(1, list.Opacity);
+            Assert.True(list.IsHitTestVisible);
+            Assert.Equal(3, list.GetVisualDescendants().OfType<ListBoxItem>().Count(static r => r.DataContext is MessageEntryViewModel && r.IsEffectivelyVisible));
+            Assert.False(opening.IsCompleted);
             members.SetResult([]);
             await opening.ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    // A wide window opens a conversation from the disk by itself, and the server's load completes that opening.
+    [Fact]
+    public async Task TheMembersStillAskedFor_DoNotHoldBackTheConversationOpenedByItself()
+    {
+        Server server = new();
+        server.Session.Stored(Server.Room);
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> answer = server.HoldMessages();
+        TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+        _ = server.Session.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(members.Task);
+        FakeTimeProvider time = new();
+        Task opening = Task.CompletedTask;
+        await ConversationViewHost.RunAsync(
+            () =>
+            {
+                WorkspaceViewModel workspace = server.Session.Create(time: time);
+                opening = workspace.InitializeAsync();
+                return Task.FromResult(workspace);
+            },
+            async host =>
+            {
+                Advance(time, 210, host);
+                Assert.True(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
+
+                answer.SetResult(Server.Messages(3));
+                host.Pump();
+
+                Assert.False(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
+                Assert.Equal(3, host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                Assert.False(opening.IsCompleted);
+                members.SetResult([]);
+                await opening.ConfigureAwait(true);
+            },
+            width: 900).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AnEmptyConversation_WaitsForTheBlocksToLeave()
+    {
+        Server server = new();
+        await server.ShownAsync(async (host, time) =>
+        {
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> answer = server.HoldMessages();
+            Task opening = host.Workspace.SelectRoomAsync(Server.Room.RoomId);
+            Advance(time, 210, host);
+
+            answer.SetResult([]);
+            await opening.ConfigureAwait(true);
+            Advance(time, 299, host);
+            Assert.True(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
+            Advance(time, 1, host);
+            Assert.False(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
         }).ConfigureAwait(true);
     }
 

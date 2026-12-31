@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,11 +50,22 @@ internal sealed class RoomOpener : IDisposable
         _composer = composer;
         _customerInfo = customerInfo;
         _list = list;
+        // A message on screen, however it came, ends the placeholder at once.
+        _timeline.TimelineEntries.CollectionChanged += this.OnRowsChanged;
+    }
+
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_room.MessagesLoading.IsShown && _timeline.TimelineEntries.OfType<MessageEntryViewModel>().Any())
+        {
+            _room.MessagesLoading.Stop();
+        }
     }
 
     public void Dispose()
     {
         _disposed = true;
+        _timeline.TimelineEntries.CollectionChanged -= this.OnRowsChanged;
         // Closed with the workspace: no timer of theirs shows anything afterwards.
         _list.Placeholder.Close();
         _room.MessagesLoading.Close();
@@ -64,20 +76,12 @@ internal sealed class RoomOpener : IDisposable
 
     // Only the first load chooses a room, and only where the timeline shows beside the list.
     public Task OpenFirstAsync(bool cacheOnly, CancellationToken ct)
-    {
-        // Called for the disk read right after its rows are in the list, which nothing may cover.
-        if (cacheOnly)
-        {
-            _list.UncoverStoredRows();
-        }
-
-        return !_firstLoadDone
+        => !_firstLoadDone
             && !_navigation.IsCompactLayout
             && _room.ActiveRoomId == Guid.Empty
             && _list.Conversations.Count > 0
                 ? this.SelectAsync(_list.Conversations[0].RoomId, cacheOnly, ct)
                 : Task.CompletedTask;
-    }
 
     /// <summary>A room was chosen, or the first load is done: nothing opens one by itself after this.</summary>
     public void MarkFirstLoadDone() => _firstLoadDone = true;
@@ -167,6 +171,7 @@ internal sealed class RoomOpener : IDisposable
             using RoomLoad load = _cache.BeginLoad(roomId);
             IReadOnlyList<ChatMessageItem> shown = [];
             IReadOnlyList<ChatMessageItem>? brought = null;
+            bool awaited = false;
             _timeline.ReadMarker.BeginLoading(roomId);
             try
             {
@@ -203,7 +208,8 @@ internal sealed class RoomOpener : IDisposable
                 }
 
                 // Nothing of the conversation is here to read meanwhile.
-                if (cachedMessages.Count == 0 && !_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
+                awaited = cachedMessages.Count == 0 && !_cache.HasKept(roomId) && _room.ActiveRoomId == roomId;
+                if (awaited)
                 {
                     _room.MessagesLoading.Begin();
                 }
@@ -227,6 +233,14 @@ internal sealed class RoomOpener : IDisposable
             finally
             {
                 _timeline.ReadMarker.EndLoading(roomId, brought ?? shown, failed: brought is null);
+                // With nothing on screen the rows do not wait for the members: names and roles follow.
+                if (awaited && brought is not null && _room.ActiveRoomId == roomId && _cache.FindRoom(roomId) is { } opened)
+                {
+                    _timeline.RebuildTimeline(opened);
+                    _timeline.RequestScrollToBottom();
+                    scrolled = true;
+                }
+
                 this.SettleMessagesPlaceholder(roomId, brought is not null);
             }
         }
@@ -306,7 +320,8 @@ internal sealed class RoomOpener : IDisposable
         IReadOnlyList<ConversationMemberItem> members;
         _timeline.ReadMarker.BeginLoading(roomId);
         // The open that the disk read started is a first load still; a refresh or a reconnect shows no placeholder.
-        if (_openedFromCacheOnly == roomId && held.Count == 0)
+        bool awaited = _openedFromCacheOnly == roomId && held.Count == 0;
+        if (awaited)
         {
             _room.MessagesLoading.Begin();
         }
@@ -316,6 +331,13 @@ internal sealed class RoomOpener : IDisposable
             IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
             loadFailed = _session.LastMessageLoadFailed(roomId);
             IReadOnlyList<ChatMessageItem>? changes = loadFailed ? [] : _session.SyncedChanges(roomId);
+            // As in a first opening, rows that are waited for do not wait for the members.
+            bool shownEarly = awaited && !loadFailed && _room.ActiveRoomId == roomId && !load.IsVoid && _cache.FindRoom(roomId) is not null;
+            if (shownEarly)
+            {
+                this.ShowLoaded(_cache.FindRoom(roomId)!, held, load.Filter(loaded), loadFailed, changes is null ? null : load.Filter(changes));
+            }
+
             members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
             if (_room.ActiveRoomId != roomId || load.IsVoid || _cache.FindRoom(roomId) is not { } found)
             {
@@ -325,7 +347,15 @@ internal sealed class RoomOpener : IDisposable
             current = found;
             _cache.SetActiveMembers(members);
             IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
-            _timeline.Intake.ShowReloadedMessages(current, held, page, fromLocalStore: false, loadFailed, changes is null ? null : load.Filter(changes));
+            if (shownEarly)
+            {
+                _timeline.RebuildIfBehind(current);
+            }
+            else
+            {
+                this.ShowLoaded(current, held, page, loadFailed, changes is null ? null : load.Filter(changes));
+            }
+
             _ = _timeline.RefreshShownPollsAsync();
             if (!loadFailed)
             {
@@ -353,6 +383,14 @@ internal sealed class RoomOpener : IDisposable
             await _composer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
         }
     }
+
+    private void ShowLoaded(
+        ConversationRoomItem room,
+        IReadOnlyList<ChatMessageItem> held,
+        IReadOnlyList<ChatMessageItem> page,
+        bool loadFailed,
+        IReadOnlyList<ChatMessageItem>? changes)
+        => _timeline.Intake.ShowReloadedMessages(room, held, page, fromLocalStore: false, loadFailed, changes);
 
     // As soon as the page is in, whatever else is still asked for. Of a room left meanwhile the placeholder is
     // another room's by now.
