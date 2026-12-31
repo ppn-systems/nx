@@ -37,12 +37,22 @@ public sealed record PollItem
     /// <summary>The member's choice, one bit per option; <see langword="null"/> when the server did not say.</summary>
     public int? ViewerMask { get; init; }
 
+    /// <summary>
+    /// The version of the state that said <see cref="ViewerMask"/>, when a later state without it was taken since;
+    /// <see langword="null"/> when it is <see cref="Version"/>, as in everything stored before this was kept.
+    /// </summary>
+    public long? ChoiceVersion { get; init; }
+
+    // How new the choice is; null when there is none.
+    private long? ChoiceAt => this.ViewerMask is null ? null : this.ChoiceVersion ?? this.Version;
+
     /// <summary>Whether the poll takes no more votes at <paramref name="nowUtc"/>.</summary>
     public bool IsClosedAt(DateTimeOffset nowUtc) => this.ClosedAtUtc is not null || (this.ClosesAtUtc is { } end && end <= nowUtc);
 
     /// <summary>
-    /// What to hold after <paramref name="incoming"/> arrived: an older state is ignored, an equal or newer one is taken,
-    /// and a state that does not say the member's choice keeps the one held.
+    /// What to hold after <paramref name="incoming"/> arrived. Counts, end and options come from the higher
+    /// <see cref="Version"/>. The member's choice comes from the newest state that said it, so a reply that a later
+    /// push passed still sets it, and an older reply does not undo a newer one.
     /// </summary>
     public static PollItem? Merge(PollItem? held, PollItem? incoming)
     {
@@ -51,12 +61,16 @@ public sealed record PollItem
             return incoming ?? held;
         }
 
-        if (incoming.Version < held.Version)
+        PollItem newer = incoming.Version < held.Version ? held : incoming;
+        PollItem said = incoming.ChoiceAt is { } at && !(held.ChoiceAt > at) ? incoming : held;
+        PollItem merged = newer with
         {
-            return held;
-        }
+            ViewerMask = said.ViewerMask,
+            ChoiceVersion = said.ChoiceAt is { } choice && choice != newer.Version ? choice : null,
+        };
 
-        return incoming.ViewerMask is null ? incoming with { ViewerMask = held.ViewerMask } : incoming;
+        // The instance that already says it, so that a caller can tell that nothing changed.
+        return merged.Equals(newer) ? newer : merged;
     }
 
     /// <inheritdoc />
@@ -64,6 +78,7 @@ public sealed record PollItem
         => other is not null
             && this.Version == other.Version
             && this.ViewerMask == other.ViewerMask
+            && this.ChoiceAt == other.ChoiceAt
             && this.VoterCount == other.VoterCount
             && this.Multiple == other.Multiple
             && this.Anonymous == other.Anonymous
