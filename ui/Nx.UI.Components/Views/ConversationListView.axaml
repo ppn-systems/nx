@@ -808,7 +808,7 @@
                 </Grid>
             </Button>
 
-            <ListBox x:Name="ConversationsListBox"
+            <controls:RowListBox x:Name="ConversationsListBox"
                      Grid.Row="3"
                      ItemsSource="{Binding ConversationList.Conversations}"
                      SelectedItem="{Binding ConversationList.SelectedConversation, Mode=TwoWay}"
@@ -819,12 +819,12 @@
                      Classes.touch="{Binding Navigation.IsCompactLayout}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.BringIntoViewOnFocusChange="False">
-            <ListBox.ItemsPanel>
+            <controls:RowListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel CacheLength="1.5" />
+                    <controls:RowStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.Styles>
+            </controls:RowListBox.ItemsPanel>
+            <controls:RowListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,1" />
@@ -837,38 +837,43 @@
                 <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
                     <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
                 </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
+            </controls:RowListBox.Styles>
+            <controls:RowListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                     <Border AutomationProperties.Name="{Binding AccessibleName}" CornerRadius="{DynamicResource Nx.Radius}"
                             Classes="row" Classes.unread="{Binding IsUnread}" Classes.muted="{Binding IsMuted}">
                         <Border.ContextMenu>
-                            <ContextMenu IsVisible="{Binding OffersMarkers}">
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
-                                          IsVisible="{Binding !IsPinned}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnpinLabel}"
-                                          IsVisible="{Binding IsPinned}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkUnreadMenuLabel}"
-                                          IsVisible="{Binding !IsMarkedUnread}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkReadMenuLabel}"
-                                          IsVisible="{Binding IsMarkedUnread}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionMuteLabel}"
-                                          IsVisible="{Binding !IsMuted}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                                <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnmuteLabel}"
-                                          IsVisible="{Binding IsMuted}"
-                                          Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
-                                          CommandParameter="{Binding RoomId}" />
-                            </ContextMenu>
+                            <!-- Its entries are built when it is first opened, not with the row. -->
+                            <controls:RowContextMenu IsVisible="{Binding OffersMarkers}">
+                                <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
+                                    <StackPanel>
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
+                                                  IsVisible="{Binding !IsPinned}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnpinLabel}"
+                                                  IsVisible="{Binding IsPinned}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationPinCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkUnreadMenuLabel}"
+                                                  IsVisible="{Binding !IsMarkedUnread}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MarkReadMenuLabel}"
+                                                  IsVisible="{Binding IsMarkedUnread}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).ConversationList.ToggleConversationUnreadCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionMuteLabel}"
+                                                  IsVisible="{Binding !IsMuted}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                        <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnmuteLabel}"
+                                                  IsVisible="{Binding IsMuted}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
+                                                  CommandParameter="{Binding RoomId}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </controls:RowContextMenu>
                         </Border.ContextMenu>
                         <Grid ColumnDefinitions="Auto,10,*">
                             <controls:AvatarBadgeControl Grid.Column="0" Classes="rowAvatar"
@@ -1101,8 +1106,8 @@
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+            </controls:RowListBox.ItemTemplate>
+        </controls:RowListBox>
 
             <views:ConversationListEmptyView Grid.Row="3" IsVisible="{Binding ConversationList.HasEmptyState}" />
 

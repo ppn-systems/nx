@@ -60,6 +60,36 @@ internal static class RowCostScene
             return true;
         }, CancellationToken.None);
 
+    /// <summary>The chat list alone, with many conversations.</summary>
+    public static Task RunListAsync(int rooms, double width, Func<Action, ListBox, Window, Task> body)
+        => SharedHeadlessSession.Instance.Dispatch(async () =>
+        {
+            SectionScene scene = new(rooms, 0, 1, new UIDispatcher(), Picture());
+            await using (scene.ConfigureAwait(true))
+            {
+                await scene.Workspace.InitializeAsync().ConfigureAwait(true);
+                scene.Workspace.Navigation.IsCompactLayout = width < 700;
+                Window window = HeadlessWindows.Track(new Window { Width = width, Height = 844 });
+                window.Styles.Add(new ClientStyles());
+                ConversationListView view = new() { DataContext = scene.Workspace };
+                _ = window.Themed();
+                window.Content = view;
+                window.Show();
+                Pump();
+                ListBox list = Named(view, "ConversationsListBox");
+                try
+                {
+                    await body(() => Pump(), list, window).ConfigureAwait(true);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+
+            return true;
+        }, CancellationToken.None);
+
     public static void Pump(int frames = 8)
     {
         for (int i = 0; i < frames; i++)

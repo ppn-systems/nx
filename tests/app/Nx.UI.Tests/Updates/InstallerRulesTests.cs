@@ -14,6 +14,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Nx.Install;
 using Nx.Install.Abstractions;
 using Nx.Install.Application;
@@ -30,6 +31,26 @@ namespace Nx.UI.Tests.Updates;
 public sealed class InstallerRulesTests
 {
     private static readonly BrandInstallProfile s_brand = BrandInstallProfile.FromCurrentBrand();
+
+    // Each code answers one run of msiexec; the last one answers every run after it.
+    [Theory]
+    [InlineData(new[] { 1618, 1618, 0 }, true, 3, 4)]
+    [InlineData(new[] { 1618, 3010 }, true, 2, 2)]
+    [InlineData(new[] { 1618 }, false, 31, 60)]
+    [InlineData(new[] { 1603 }, false, 1, 0)]
+    public void MsiRemoval_WaitsForABusyWindowsInstallerAndForNothingElse(int[] codes, bool removed, int runs, int seconds)
+    {
+        FakeTimeProvider time = new();
+        long started = time.GetTimestamp();
+        int ran = 0;
+
+        Exception? failure = Record.Exception(() => MsiRemoval.Run(() => codes[Math.Min(ran++, codes.Length - 1)], time, time.Advance));
+
+        Assert.Equal(removed, failure is null);
+        Assert.Equal(removed ? null : typeof(InvalidOperationException), failure?.GetType());
+        Assert.Equal(runs, ran);
+        Assert.Equal(TimeSpan.FromSeconds(seconds), time.GetElapsedTime(started));
+    }
 
     [Fact]
     public void Command_ReadsBackWhatItWrites()
