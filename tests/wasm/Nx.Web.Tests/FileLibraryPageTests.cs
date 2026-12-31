@@ -120,8 +120,10 @@ public sealed class FileLibraryPageTests : CrmHarness
         await page.ClickAsync(await CardAsync(page, closed[0]).ConfigureAwait(true)).ConfigureAwait(true);
         for (int i = 1; i < closed.Length; i++)
         {
-            await page.ClickAsync(await page.ByIdAsync("files-next").ConfigureAwait(true)).ConfigureAwait(true);
+            // A step to a file with a picture rests first: a broken rule must fail here rather than wait for ever.
+            Task step = page.ClickAsync(await page.ByIdAsync("files-next").ConfigureAwait(true));
             this.Time.Advance(TimeSpan.FromSeconds(1));
+            await step.ConfigureAwait(true);
             Assert.Null(await page.FindAsync(static n => n.Attribute("id") is "files-download" or "files-picture").ConfigureAwait(true));
             Assert.NotEmpty((await page.ByIdAsync("files-why").ConfigureAwait(true)).Text);
         }
