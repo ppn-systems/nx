@@ -115,7 +115,7 @@ public sealed class OverviewScreenTests
 
         public void SetReminders(StaffReminderSilence silence = StaffReminderSilence.None, params StaffReminderTally[] kinds)
             => _ = this.Session.StaffRecords.CountRemindersAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult((OpStatus.Ok, (StaffReminderSummary?)new StaffReminderSummary(20261223, silence, kinds))));
+                .Returns(Task.FromResult((OpStatus.Ok, (StaffReminderSummary?)new StaffReminderSummary(silence, kinds))));
 
         public bool Offline { get; set; }
 

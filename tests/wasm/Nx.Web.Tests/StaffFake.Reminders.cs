@@ -31,7 +31,7 @@ internal sealed partial class StaffFake
     {
         _ = client.CountRemindersAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((
             OpStatus.Ok,
-            (StaffReminderSummary?)new StaffReminderSummary(this.Today, this.Silence,
+            (StaffReminderSummary?)new StaffReminderSummary(this.Silence,
             [
                 .. this.Due.GroupBy(static i => i.Kind).Select(g => new StaffReminderTally(
                     g.Key,

@@ -77,7 +77,6 @@ internal sealed partial class StaffRecordSocketClient
         => reply.Status != OpStatus.Ok
             ? (reply.Status, null)
             : (reply.Status, new StaffReminderSummary(
-                reply.Today,
                 reply.Silence,
                 [.. reply.Counts.Select(static c => new StaffReminderTally(c.Kind, c.Due, c.Over, c.Hidden))]));
 

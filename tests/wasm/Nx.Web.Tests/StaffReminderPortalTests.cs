@@ -189,7 +189,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
     }
 
     [Fact]
-    public async Task ALateAnswer_BringsNothingBack_AndARefusalKeepsNoFigure()
+    public async Task ALateAnswer_BringsNothingBack_AndAFailedReadKeepsNoFigure()
     {
         using Fixture fixture = new(Read);
         TaskCompletionSource<(OpStatus, StaffReminderSummary?)> late = new();
@@ -206,7 +206,6 @@ public sealed class StaffReminderPortalTests : CrmHarness
         _ = fixture.Client.CountRemindersAsync(default).ReturnsForAnyArgs(Task.FromResult((OpStatus.Unavailable, (StaffReminderSummary?)null)));
         await fixture.Watch.SyncAsync().ConfigureAwait(true);
         Assert.Null(fixture.Watch.Summary);
-        Assert.NotNull(fixture.Watch.ErrorKey);
     }
 
     [Fact]
@@ -320,7 +319,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
     }
 
     private static StaffReminderSummary Summary()
-        => new(20261223, StaffReminderSilence.None, [new StaffReminderTally(StaffReminderKind.Retention, 1, 1, 0)]);
+        => new(StaffReminderSilence.None, [new StaffReminderTally(StaffReminderKind.Retention, 1, 1, 0)]);
 
     private async Task<DomRenderer> OpenAsync<TPage>(string[] nodes, string address, Action<StaffFake>? arrange = null)
         where TPage : Microsoft.AspNetCore.Components.IComponent

@@ -10,8 +10,8 @@ namespace Nx.Socket.Identity;
 /// <summary>The figures of one kind of reminder.</summary>
 public sealed record StaffReminderTally(StaffReminderKind Kind, int Due, int Over, int Hidden);
 
-/// <summary>What is due. <see cref="Today"/> is the server's date as <c>yyyymmdd</c>.</summary>
-public sealed record StaffReminderSummary(int Today, StaffReminderSilence Silence, IReadOnlyList<StaffReminderTally> Kinds);
+/// <summary>What is due.</summary>
+public sealed record StaffReminderSummary(StaffReminderSilence Silence, IReadOnlyList<StaffReminderTally> Kinds);
 
 /// <summary>Which reminders to list; the cursor is empty for the first page.</summary>
 public sealed record StaffReminderPageQuery(

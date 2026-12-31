@@ -71,9 +71,6 @@ public sealed class StaffReminderWatch : IDisposable
     /// <summary>Gets a value indicating whether a read is in flight.</summary>
     public bool IsLoading { get; private set; }
 
-    /// <summary>Gets the localization key of why the last read failed, or null.</summary>
-    public string? ErrorKey { get; private set; }
-
     /// <summary>Gets a value indicating whether the member sees reminders at all.</summary>
     public bool CanSee => AdminRights.ReadsStaff(_can);
 
@@ -158,9 +155,9 @@ public sealed class StaffReminderWatch : IDisposable
                 this.IsLoading = loading;
                 this.Changed?.Invoke();
             },
+            // Unknown is not zero: a failed read keeps no figure.
             error =>
             {
-                this.ErrorKey = error;
                 if (error is not null)
                 {
                     this.Summary = null;
@@ -174,9 +171,7 @@ public sealed class StaffReminderWatch : IDisposable
                     return;
                 }
 
-                // Unknown is not zero: a failed read keeps no figure.
                 this.Summary = status == OpStatus.Ok ? summary : null;
-                this.ErrorKey = status == OpStatus.Ok ? null : ScreenErrors.ForStatus(status);
             },
             CancellationToken.None);
 
@@ -191,7 +186,6 @@ public sealed class StaffReminderWatch : IDisposable
         _key = null;
         this.Dispose();
         this.Summary = null;
-        this.ErrorKey = null;
         this.IsLoading = false;
         this.Changed?.Invoke();
     }
