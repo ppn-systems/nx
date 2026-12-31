@@ -96,6 +96,7 @@ public sealed class DialogKeyboardHeadlessTests
             (s, v) => s.Vm.CreateGroupModal.IsOpen = v,
             s => s.Vm.CreateGroupModal.IsOpen,
             s => s.Vm.CreateGroupModal.ConfirmCommand),
+        Dialog("poll voters", (s, v) => s.Vm.MessageTimeline.PollVoters.IsOpen = v, s => s.Vm.MessageTimeline.PollVoters.IsOpen),
         Dialog("message details", (s, v) => s.Vm.MessageTimeline.MessageDetails.IsOpen = v, s => s.Vm.MessageTimeline.MessageDetails.IsOpen),
         Dialog("browse groups", (s, v) => s.Vm.BrowseGroupsModal.IsOpen = v, s => s.Vm.BrowseGroupsModal.IsOpen),
         Dialog("send contact", (s, v) => s.Vm.MessageComposer.SendContactModal.IsOpen = v, s => s.Vm.MessageComposer.SendContactModal.IsOpen),
@@ -107,6 +108,7 @@ public sealed class DialogKeyboardHeadlessTests
         Dialog("edit message", (s, v) => s.Vm.MessageTimeline.MessageActions.IsEditOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsEditOpen),
         Dialog("recall", (s, v) => s.Vm.MessageTimeline.MessageActions.IsRecallOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsRecallOpen),
         Dialog("photo viewer", (s, v) => s.Vm.MessageTimeline.PhotoViewer.IsOpen = v, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
+        Dialog("sign out", (s, v) => s.Shell.IsAskingSignOut = v, s => s.Shell.IsAskingSignOut),
         Dialog("receive status", (s, v) => s.Vm.AgentStatus.IsDialogOpen = v, s => s.Vm.AgentStatus.IsDialogOpen),
     ];
 
@@ -239,7 +241,7 @@ public sealed class DialogKeyboardHeadlessTests
                 string[] expected =
                 [
                     "add members", "friend request", "customer export", "notify level", "edit room", "disappearing", "mute",
-                    "danger confirmation", "profile", "receive status",
+                    "danger confirmation", "profile", "poll voters", "receive status",
                 ];
                 Assert.Equal(expected.SelectMany(static name => (string[])[name, name]), closedByTap);
             }
@@ -316,7 +318,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(26, scrims.Length);
+            Assert.Equal(28, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));

@@ -38,11 +38,17 @@ public interface IMessageRowActions
     /// <summary>Toggles the member's reaction.</summary>
     Task ToggleReactionAsync(MessageEntryViewModel row, string emoji);
 
-    /// <summary>Replaces the member's choice in the row's poll.</summary>
-    Task VotePollAsync(MessageEntryViewModel row, int optionMask);
+    /// <summary>Replaces the member's choice in the row's poll; false when refused or unanswered.</summary>
+    Task<bool> VotePollAsync(MessageEntryViewModel row, int optionMask);
 
-    /// <summary>Closes the row's poll.</summary>
-    Task ClosePollAsync(MessageEntryViewModel row);
+    /// <summary>Asks whether to close the row's poll.</summary>
+    void AskClosePoll(MessageEntryViewModel row);
+
+    /// <summary>What is on its way for the row's poll, the same object for every row of that message.</summary>
+    PollVoteState PollVote(MessageEntryViewModel row);
+
+    /// <summary>Opens the list of who voted in the row's poll.</summary>
+    void ShowPollVoters(MessageEntryViewModel row);
 
     /// <summary>A page of who voted for one option; <see langword="null"/> when it could not be read.</summary>
     Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(MessageEntryViewModel row, int optionIndex, Guid afterMemberId);

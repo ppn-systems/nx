@@ -21,6 +21,8 @@ internal sealed class MessageRowActions(
     // Per message and option, for the room on screen.
     private readonly Dictionary<(Guid MessageId, int Option), PollVoterList> _pollVoters = [];
 
+    private readonly Dictionary<Guid, PollVoteState> _pollVotes = [];
+
     public bool CanCopyText => operations.CanCopyText;
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
@@ -45,10 +47,23 @@ internal sealed class MessageRowActions(
     public Task ToggleReactionAsync(MessageEntryViewModel row, string emoji)
         => operations.ToggleReactionAsync(row.Model.Rights.RoomId, row.MessageId, emoji);
 
-    public Task VotePollAsync(MessageEntryViewModel row, int optionMask)
+    public Task<bool> VotePollAsync(MessageEntryViewModel row, int optionMask)
         => operations.VotePollAsync(row.Model.Rights.RoomId, row.MessageId, optionMask);
 
-    public Task ClosePollAsync(MessageEntryViewModel row) => operations.ClosePollAsync(row.Model.Rights.RoomId, row.MessageId);
+    public void AskClosePoll(MessageEntryViewModel row) => timeline.AskClosePoll(row.Model.Rights.RoomId, row.MessageId);
+
+    public PollVoteState PollVote(MessageEntryViewModel row)
+    {
+        if (!_pollVotes.TryGetValue(row.MessageId, out PollVoteState? state))
+        {
+            state = new PollVoteState();
+            _pollVotes.Add(row.MessageId, state);
+        }
+
+        return state;
+    }
+
+    public void ShowPollVoters(MessageEntryViewModel row) => timeline.ShowPollVoters(row);
 
     public Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(MessageEntryViewModel row, int optionIndex, Guid afterMemberId)
         => operations.ListPollVotersAsync(row.Model.Rights.RoomId, row.MessageId, optionIndex, afterMemberId);
@@ -65,7 +80,11 @@ internal sealed class MessageRowActions(
     }
 
     // Another room is shown: its lists start closed.
-    internal void DropPollVoters() => _pollVoters.Clear();
+    internal void DropPollVoters()
+    {
+        _pollVoters.Clear();
+        _pollVotes.Clear();
+    }
 
     public Task TogglePinAsync(MessageEntryViewModel row) => operations.TogglePinAsync(row.MessageId, !row.IsPinned);
 

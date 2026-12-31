@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -27,6 +29,9 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
     private EveryoneClear? _everyone;
     private string _onlyMeMessage = string.Empty;
     private Guid _roomId;
+
+    // Set while the question is about a poll.
+    private Guid _pollMessageId;
 
     // Changes with every close: an answer to an earlier question leaves the one asked now alone.
     private int _turn;
@@ -155,6 +160,36 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
             done,
             refusalText: null);
 
+    /// <summary>Asks before a poll of <paramref name="room"/> is ended for everybody.</summary>
+    internal void AskClosePoll(ConversationRoomItem room, Guid messageId, Func<Task<OpStatus>> send)
+    {
+        if (this.IsOpen)
+        {
+            return;
+        }
+
+        this.Ask(
+            room,
+            _loc.Get("PollEndQuestionTitle"),
+            _loc.Get("PollEndQuestionMessage"),
+            string.Empty,
+            _loc.Get("PollEndButton"),
+            needsAcknowledgement: false,
+            send,
+            static () => Task.CompletedTask,
+            refusalText: null);
+        _pollMessageId = messageId;
+    }
+
+    /// <summary>Closes the question about a poll that is no longer among those that may be ended.</summary>
+    internal void CloseIfPollGone(IReadOnlyCollection<Guid> open)
+    {
+        if (this.IsOpen && _pollMessageId != Guid.Empty && !open.Contains(_pollMessageId))
+        {
+            this.Close();
+        }
+    }
+
     /// <summary>Closes the question when <paramref name="roomId"/> is the conversation it is about.</summary>
     internal void CloseIfAbout(Guid roomId)
     {
@@ -190,6 +225,7 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
         }
 
         _roomId = room.RoomId;
+        _pollMessageId = Guid.Empty;
         _send = send;
         _done = done;
         _refusalText = refusalText;
