@@ -758,7 +758,7 @@ public sealed class SaveFailureTests
     public async Task StrangerMessages_WhoseValueIsNotKnown_ClaimsNoneAndIsDisabled()
     {
         IWorkspaceSession session = StrangerSession(allowed: true, "a");
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         AppShellViewModel shell = Shell();
         await using (shell.ConfigureAwait(true))
         {
