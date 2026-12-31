@@ -100,7 +100,8 @@ public sealed class FakeFilePickerService : IFilePickerService
     public bool IsHandheld => false;
 
     /// <inheritdoc />
-    public bool MayOpen(string fileName) => true;
+    public bool MayOpen(string fileName)
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<bool> SaveFileAsync(string suggestedFileName, byte[] data, CancellationToken ct = default)

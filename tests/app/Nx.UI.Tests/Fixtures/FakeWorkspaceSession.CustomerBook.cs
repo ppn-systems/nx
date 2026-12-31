@@ -43,14 +43,10 @@ public sealed partial class FakeWorkspaceSession
             "Kiều Tuyết Mai", "Lương Gia Hân",
         ];
 
-        private readonly TimeProvider _time;
         private readonly List<Customer> _customers = [];
-        private event Action<Guid, string, string>? ContactChanged;
-
         // The channels are those of the seeded conversations.
         public FakeWorkspaceCustomerBook(TimeProvider time, Guid me, IReadOnlyList<ChannelKind> channels)
         {
-            _time = time;
             DateTimeOffset now = time.GetUtcNow();
             Guid colleague = Guid.Parse("01930000-0000-7000-8000-000000000105");
             for (int i = 0; i < s_names.Length; i++)
@@ -134,22 +130,7 @@ public sealed partial class FakeWorkspaceSession
         }
 
         public Task<CustomerAdded> AddAsync(NewCustomer customer, CancellationToken ct = default)
-        {
-            if (customer.Phone.Length > 0 && _customers.Find(c => c.Phone == customer.Phone) is { } holder)
-            {
-                return Task.FromResult(new CustomerAdded(OpStatus.Conflict, holder.Row.ContactId));
-            }
-
-            Guid contactId = Guid.CreateVersion7();
-            _customers.Add(new Customer
-            {
-                Added = _time.GetUtcNow(),
-                Phone = customer.Phone,
-                Details = new CustomerDetails(1, customer.BirthDay, customer.BirthMonth, customer.BirthYear, customer.Email, customer.Gender),
-                Row = new CustomerBookRow { ContactId = contactId, Name = customer.Name },
-            });
-            return Task.FromResult(new CustomerAdded(OpStatus.Ok, contactId));
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerDetailsAnswer> LoadDetailsAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(this.Find(contactId) is { } held
@@ -157,32 +138,14 @@ public sealed partial class FakeWorkspaceSession
                 : new CustomerDetailsAnswer(OpStatus.NotFound, null));
 
         public Task<CustomerDetailsAnswer> SaveDetailsAsync(Guid contactId, CustomerDetails details, CancellationToken ct = default)
-        {
-            if (this.Find(contactId) is not { } held)
-            {
-                return Task.FromResult(new CustomerDetailsAnswer(OpStatus.NotFound, null));
-            }
-
-            if (details.Version != held.Details.Version)
-            {
-                return Task.FromResult(new CustomerDetailsAnswer(OpStatus.Stale, held.Details));
-            }
-
-            held.Details = details with { Version = details.Version + 1 };
-            this.ContactChanged?.Invoke(contactId, held.Row.Name, held.Phone);
-            return Task.FromResult(new CustomerDetailsAnswer(OpStatus.Ok, held.Details));
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerContact> LoadContactAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(this.Find(contactId) is { } held
                 ? new CustomerContact(OpStatus.Ok, held.Row.Name, held.Phone)
                 : new CustomerContact(OpStatus.NotFound, string.Empty, string.Empty));
 
-        public IDisposable SubscribeContactChanged(Action<Guid, string, string> onChanged)
-        {
-            this.ContactChanged += onChanged;
-            return new Unsubscriber(() => this.ContactChanged -= onChanged);
-        }
+        public IDisposable SubscribeContactChanged(Action<Guid, string, string> onChanged) => new Unsubscriber(static () => { });
 
         private static IOrderedEnumerable<Customer> Order<T>(IEnumerable<Customer> customers, Func<Customer, T> by, bool ascending)
             => ascending ? customers.OrderBy(by) : customers.OrderByDescending(by);

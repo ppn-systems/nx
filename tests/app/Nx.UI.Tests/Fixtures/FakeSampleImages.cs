@@ -9,133 +9,55 @@ using System.IO.Compression;
 namespace Nx.UI.Tests.Fixtures;
 
 /// <summary>
-/// Generates crisp, dependency-free PNG artwork for Showcase image attachments and Photo Viewer galleries.
+/// Plain PNG pictures of the size of a photo, one colour each, for the image attachments of the fake rooms.
 /// </summary>
 internal static class FakeSampleImages
 {
     private static readonly byte[] s_pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     private static readonly uint[] s_crcTable = BuildCrcTable();
-    private static readonly byte[]?[] s_cachedDefaultBanners = new byte[]?[4];
+    private const int Width = 760;
+    private const int Height = 480;
 
-    public static byte[] CreateBannerPng(int themeIndex, int width = 760, int height = 480)
+    public static byte[] CreatePng(int themeIndex)
     {
-        int normalizedTheme = ((themeIndex % 4) + 4) % 4;
-        if (width == 760 && height == 480 && s_cachedDefaultBanners[normalizedTheme] is { } cached)
+        (byte r, byte g, byte b) = (themeIndex % 4) switch
         {
-            return cached;
-        }
-
-        (byte r1, byte g1, byte b1, byte r2, byte g2, byte b2, byte ar, byte ag, byte ab) = normalizedTheme switch
-        {
-            0 => ((byte)29, (byte)78, (byte)216, (byte)14, (byte)165, (byte)233, (byte)56, (byte)189, (byte)248),
-            1 => ((byte)4, (byte)120, (byte)87, (byte)20, (byte)184, (byte)166, (byte)110, (byte)231, (byte)183),
-            2 => ((byte)194, (byte)65, (byte)12, (byte)245, (byte)158, (byte)11, (byte)253, (byte)224, (byte)71),
-            _ => ((byte)67, (byte)56, (byte)202, (byte)139, (byte)92, (byte)246, (byte)196, (byte)181, (byte)253),
+            0 => ((byte)29, (byte)78, (byte)216),
+            1 => ((byte)4, (byte)120, (byte)87),
+            2 => ((byte)194, (byte)65, (byte)12),
+            _ => ((byte)67, (byte)56, (byte)202),
         };
 
-        int stride = 1 + (width * 4);
-        byte[] raw = new byte[stride * height];
-        int cardLeft = width / 8;
-        int cardRight = width - cardLeft;
-        int cardTop = height / 6;
-        int cardBottom = height - cardTop;
-
-        for (int y = 0; y < height; y++)
+        // Each line starts with its filter type, none.
+        int stride = 1 + (Width * 4);
+        byte[] raw = new byte[stride * Height];
+        for (int i = 0; i < raw.Length; i++)
         {
-            int rowStart = y * stride;
-            raw[rowStart] = 0;
-            double ty = (double)y / Math.Max(1, height - 1);
-
-            for (int x = 0; x < width; x++)
+            int column = i % stride;
+            if (column != 0)
             {
-                double tx = (double)x / Math.Max(1, width - 1);
-                double t = (tx * 0.6) + (ty * 0.4);
-                byte r = (byte)(r1 + ((r2 - r1) * t));
-                byte g = (byte)(g1 + ((g2 - g1) * t));
-                byte b = (byte)(b1 + ((b2 - b1) * t));
-
-                bool inCard = x >= cardLeft && x < cardRight && y >= cardTop && y < cardBottom;
-                if (inCard)
-                {
-                    bool isCardBorder = x < cardLeft + 2 || x >= cardRight - 2 || y < cardTop + 2 || y >= cardBottom - 2;
-                    if (isCardBorder)
-                    {
-                        r = ar;
-                        g = ag;
-                        b = ab;
-                    }
-                    else if (y < cardTop + (height / 8))
-                    {
-                        r = 250;
-                        g = 252;
-                        b = 255;
-                    }
-                    else
-                    {
-                        int bar1Y = cardTop + (height / 5);
-                        int bar2Y = bar1Y + (height / 12);
-                        int bar3Y = bar2Y + (height / 12);
-                        bool isAccentBar =
-                            (y >= bar1Y && y < bar1Y + 12 && x >= cardLeft + 24 && x < cardRight - 48)
-                            || (y >= bar2Y && y < bar2Y + 10 && x >= cardLeft + 24 && x < cardRight - 96)
-                            || (y >= bar3Y && y < bar3Y + 10 && x >= cardLeft + 24 && x < cardRight - 130);
-
-                        if (isAccentBar)
-                        {
-                            r = ar;
-                            g = ag;
-                            b = ab;
-                        }
-                        else
-                        {
-                            r = 18;
-                            g = 24;
-                            b = 38;
-                        }
-                    }
-                }
-
-                int px = rowStart + 1 + (x * 4);
-                raw[px] = r;
-                raw[px + 1] = g;
-                raw[px + 2] = b;
-                raw[px + 3] = 255;
+                raw[i] = ((column - 1) % 4) switch { 0 => r, 1 => g, 2 => b, _ => 255 };
             }
         }
 
-        byte[] compressed;
-        using (MemoryStream zlibOut = new())
+        using MemoryStream zlibOut = new();
+        using (ZLibStream zlib = new(zlibOut, CompressionLevel.Fastest, leaveOpen: true))
         {
-            using (ZLibStream zlib = new(zlibOut, CompressionLevel.Fastest, leaveOpen: true))
-            {
-                zlib.Write(raw, 0, raw.Length);
-            }
-
-            compressed = zlibOut.ToArray();
+            zlib.Write(raw, 0, raw.Length);
         }
 
         using MemoryStream png = new();
         png.Write(s_pngSignature, 0, s_pngSignature.Length);
 
         byte[] ihdr = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), width);
-        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), height);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), Width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), Height);
         ihdr[8] = 8; // bit depth
         ihdr[9] = 6; // RGBA
-        ihdr[10] = 0;
-        ihdr[11] = 0;
-        ihdr[12] = 0;
         WriteChunk(png, "IHDR"u8, ihdr);
-        WriteChunk(png, "IDAT"u8, compressed);
+        WriteChunk(png, "IDAT"u8, zlibOut.ToArray());
         WriteChunk(png, "IEND"u8, []);
-
-        byte[] result = png.ToArray();
-        if (width == 760 && height == 480)
-        {
-            s_cachedDefaultBanners[normalizedTheme] = result;
-        }
-
-        return result;
+        return png.ToArray();
     }
 
     private static void WriteChunk(Stream output, ReadOnlySpan<byte> chunkType, ReadOnlySpan<byte> data)

@@ -13,22 +13,13 @@ public sealed partial class FakeWorkspaceSession
 {
     /// <inheritdoc />
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
-    {
-        _ = (roomId, messageId, body, ct);
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-    {
-        _ = (roomId, messageId, ct);
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-    {
-        _ = (roomId, messageId, ct);
-        return Task.FromResult(new ChannelRecallResult(OpStatus.Ok, Task.FromResult(true)));
-    }
+        => throw new NotSupportedException();
 }

@@ -217,7 +217,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         => Task.FromResult(this.Shape($"order pipelines {string.Join(' ', pipelineIds)}"));
 
     public Task<OpStatus> SaveStageAsync(Guid pipelineId, Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
-        => Task.FromResult(this.Shape($"stage {pipelineId} {stageId} {name} {colorArgb:X8}"));
+        => throw new NotSupportedException();
 
     public Task<OpStatus> ArchiveStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
         => Task.FromResult(this.Shape($"archive stage {stageId} {archived} {moveToStageId}"));

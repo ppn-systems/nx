@@ -41,13 +41,5 @@ public sealed class FakeKnownHostStore : IKnownHostStore
 
     /// <inheritdoc />
     public Task RemoveAsync(string hostKey, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!string.IsNullOrWhiteSpace(hostKey))
-        {
-            _ = _hosts.TryRemove(hostKey.Trim(), out _);
-        }
-
-        return Task.CompletedTask;
-    }
+        => throw new NotSupportedException();
 }

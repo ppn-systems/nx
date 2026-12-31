@@ -109,7 +109,11 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public event Action<Guid, long, int>? RoomReadStateUpdated;
 
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged
+    {
+        add { }
+        remove { }
+    }
 
     /// <summary>Simulates a new incoming message from another participant on the active session.</summary>
     public ChatMessageItem SimulateIncomingMessage(Guid roomId, string senderName, string body, bool mentionsMe = false)
@@ -391,11 +395,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-    {
-        _ = ct;
-        _typingHistory.Add((roomId, isTyping));
-        return Task.CompletedTask;
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<ConversationRoomItem?> CreateChannelAsync(
@@ -629,88 +629,18 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         int sortOrder,
         IReadOnlyList<Guid> roomIds,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        string trimmed = (name ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 40)
-        {
-            return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Invalid, null));
-        }
-
-        Guid targetId = labelId == Guid.Empty ? Guid.CreateVersion7() : labelId;
-        for (int i = 0; i < _labels.Count; i++)
-        {
-            if (_labels[i].LabelId != targetId
-                && string.Equals(_labels[i].Name, trimmed, StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Conflict, null));
-            }
-        }
-
-        ConversationLabelItem item = new()
-        {
-            LabelId = targetId,
-            Name = trimmed,
-            ColorIndex = Math.Min(colorIndex, (byte)7),
-            SortOrder = Math.Max(0, sortOrder),
-            RoomIds = [.. roomIds],
-        };
-
-        int existingIndex = _labels.FindIndex(l => l.LabelId == targetId);
-        if (existingIndex >= 0)
-        {
-            _labels[existingIndex] = item;
-        }
-        else
-        {
-            _labels.Add(item);
-        }
-
-        this.LabelsChanged?.Invoke([.. _labels]);
-        return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, item));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
-    {
-        _ = ct;
-        int removed = _labels.RemoveAll(l => l.LabelId == labelId);
-        if (removed == 0)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        this.LabelsChanged?.Invoke([.. _labels]);
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomLabelsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        HashSet<Guid> targetSet = [.. labelIds];
-        for (int i = 0; i < _labels.Count; i++)
-        {
-            ConversationLabelItem current = _labels[i];
-            bool shouldHave = targetSet.Contains(current.LabelId);
-            List<Guid> updated = [.. current.RoomIds];
-            if (shouldHave && !updated.Contains(roomId))
-            {
-                updated.Add(roomId);
-                _labels[i] = current with { RoomIds = updated };
-            }
-            else if (!shouldHave && updated.Remove(roomId))
-            {
-                _labels[i] = current with { RoomIds = updated };
-            }
-        }
-
-        this.LabelsChanged?.Invoke([.. _labels]);
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadCachedRoomsAsync(CancellationToken ct = default)
@@ -737,7 +667,8 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         => _localStore.SaveDraftAsync(roomId, draft, ct);
 
     /// <inheritdoc />
-    public bool IsRoomKindKnown(Guid roomId) => true;
+    public bool IsRoomKindKnown(Guid roomId)
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)

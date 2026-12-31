@@ -77,11 +77,7 @@ public sealed partial class FakeWorkspaceSession
 
         private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-000000000105");
 
-        private event Action<CustomerDeal>? DealChanged;
-
         private event Action<Guid, CustomerTask?>? TaskChanged;
-
-        private event Action? PipelinesChanged;
 
         private IReadOnlyList<CustomerDealStage> Stages(int pipeline) => _pipelines[pipeline].Stages;
 
@@ -232,121 +228,22 @@ public sealed partial class FakeWorkspaceSession
             => Task.FromResult<(OpStatus, IReadOnlyList<CustomerPipeline>)>((OpStatus.Ok, [.. _pipelines]));
 
         public Task<OpStatus> SavePipelineAsync(Guid pipelineId, string name, CancellationToken ct = default)
-        {
-            string wanted = name.Trim();
-            if (_pipelines.Exists(p => p.PipelineId != pipelineId && !p.IsArchived && string.Equals(p.Name, wanted, StringComparison.OrdinalIgnoreCase)))
-            {
-                return Task.FromResult(OpStatus.Conflict);
-            }
-
-            Guid id = pipelineId == Guid.Empty ? Guid.CreateVersion7() : pipelineId;
-            if (pipelineId == Guid.Empty)
-            {
-                _pipelines.Add(new(id, wanted, _pipelines.Count(p => p.OwnerMemberId == me), false, me, false, true,
-                [
-                    new(Guid.CreateVersion7(), "Mới", 0xFF1E88E5, 0, false),
-                    new(Guid.CreateVersion7(), "Đang tư vấn", 0xFFFB8C00, 1, false),
-                    new(Guid.CreateVersion7(), "Chờ quyết định", 0xFF8E24AA, 2, false),
-                ]));
-            }
-            else
-            {
-                this.Change(id, p => p with { Name = wanted });
-            }
-
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
+            => throw new NotSupportedException();
 
         public Task<OpStatus> ArchivePipelineAsync(Guid pipelineId, bool archived, Guid moveToStageId, CancellationToken ct = default)
-        {
-            CustomerDeal[] held = [.. _deals.Where(d => d.Outcome == DealOutcome.Open && this.PipelineOf(d.StageId) == pipelineId)];
-            if (archived && held.Length > 0 && moveToStageId == Guid.Empty)
-            {
-                return Task.FromResult(OpStatus.Conflict);
-            }
-
-            if (archived)
-            {
-                this.MoveAll(held, moveToStageId);
-            }
-
-            this.Change(pipelineId, p => p with { IsArchived = archived });
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
+            => throw new NotSupportedException();
 
         public Task<OpStatus> ReorderPipelinesAsync(IReadOnlyList<Guid> pipelineIds, CancellationToken ct = default)
-        {
-            for (int i = 0; i < pipelineIds.Count; i++)
-            {
-                this.Change(pipelineIds[i], p => p with { SortOrder = i });
-            }
-
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
+            => throw new NotSupportedException();
 
         public Task<OpStatus> SaveStageAsync(Guid pipelineId, Guid stageId, string name, uint colorArgb, CancellationToken ct = default)
-        {
-            Guid id = stageId == Guid.Empty ? Guid.CreateVersion7() : stageId;
-            this.Change(pipelineId, p => p with
-            {
-                Stages = stageId == Guid.Empty
-                    ? [.. p.Stages, new(id, name.Trim(), colorArgb, p.Stages.Count, false)]
-                    : [.. p.Stages.Select(s => s.StageId == stageId ? s with { Name = name.Trim(), ColorArgb = colorArgb } : s)],
-            });
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
+            => throw new NotSupportedException();
 
         public Task<OpStatus> ArchiveStageAsync(Guid stageId, bool archived, Guid moveToStageId, CancellationToken ct = default)
-        {
-            CustomerDeal[] held = [.. _deals.Where(d => d.Outcome == DealOutcome.Open && d.StageId == stageId)];
-            if (archived && held.Length > 0 && moveToStageId == Guid.Empty)
-            {
-                return Task.FromResult(OpStatus.Conflict);
-            }
-
-            if (archived)
-            {
-                this.MoveAll(held, moveToStageId);
-            }
-
-            this.Change(this.PipelineOf(stageId), p => p with
-            {
-                Stages = [.. p.Stages.Select(s => s.StageId == stageId ? s with { IsArchived = archived } : s)],
-            });
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
+            => throw new NotSupportedException();
 
         public Task<OpStatus> ReorderStagesAsync(IReadOnlyList<Guid> stageIds, CancellationToken ct = default)
-        {
-            this.Change(this.PipelineOf(stageIds[0]), p => p with
-            {
-                Stages = [.. p.Stages.Select(s => stageIds.Contains(s.StageId) ? s with { SortOrder = stageIds.ToList().IndexOf(s.StageId) } : s)],
-            });
-            this.PipelinesChanged?.Invoke();
-            return Task.FromResult(OpStatus.Ok);
-        }
-
-        private void Change(Guid pipelineId, Func<CustomerPipeline, CustomerPipeline> change)
-        {
-            int index = _pipelines.FindIndex(p => p.PipelineId == pipelineId);
-            if (index >= 0)
-            {
-                _pipelines[index] = change(_pipelines[index]);
-            }
-        }
-
-        private void MoveAll(IEnumerable<CustomerDeal> deals, Guid stageId)
-        {
-            foreach (CustomerDeal deal in deals)
-            {
-                _ = this.Write(deal.DealId, deal.Version, d => d with { StageId = stageId });
-            }
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerDeals> LoadDealsAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(new CustomerDeals(
@@ -354,42 +251,23 @@ public sealed partial class FakeWorkspaceSession
                 [.. _deals.Where(d => d.ContactId == contactId).OrderBy(static d => d.Outcome != DealOutcome.Open).ThenByDescending(static d => d.ClosedAtUtc)]));
 
         public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
-        {
-            if (_deals.Find(d => d.ContactId == contactId && d.Outcome == DealOutcome.Open) is { } open)
-            {
-                return Task.FromResult(new CustomerDealWrite(OpStatus.Conflict, open));
-            }
-
-            CustomerPipeline into = _pipelines.Find(p => p.PipelineId == pipelineId) ?? _pipelines.First(static p => p.IsDefault);
-            CustomerDeal deal = new(Guid.CreateVersion7(), contactId, into.Stages[0].StageId, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1);
-            _deals.Add(deal);
-            return Task.FromResult(this.Changed(deal));
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
-            => this.Write(dealId, version, d => d with { Need = need.Trim(), Amount = amount });
+            => throw new NotSupportedException();
 
         public Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
-            => this.Write(dealId, version, d => d with { StageId = stageId });
+            => throw new NotSupportedException();
 
         public Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
-            => this.Write(dealId, version, d => d with { Outcome = DealOutcome.Won, Amount = amount, ClosedAtUtc = time.GetUtcNow() });
+            => throw new NotSupportedException();
 
         public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
-            => this.Write(dealId, version, d => d with { Outcome = DealOutcome.Lost, LostReason = reason, ClosedAtUtc = time.GetUtcNow() });
+            => throw new NotSupportedException();
 
         // Reopening puts the deal on the first step of its pipeline.
         public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
-            => _deals.Find(d => d.DealId == dealId) is { } closed
-                && _deals.Find(d => d.ContactId == closed.ContactId && d.Outcome == DealOutcome.Open) is { } open
-                    ? Task.FromResult(new CustomerDealWrite(OpStatus.Conflict, open))
-                    : this.Write(dealId, version, d => d with
-                    {
-                        StageId = _pipelines.Find(p => p.PipelineId == this.PipelineOf(d.StageId))!.Stages[0].StageId,
-                        Outcome = DealOutcome.Open,
-                        LostReason = DealLostReason.None,
-                        ClosedAtUtc = null,
-                    });
+            => throw new NotSupportedException();
 
         public Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
             => Task.FromResult(new CustomerTasks(
@@ -398,40 +276,13 @@ public sealed partial class FakeWorkspaceSession
                 [.. _tasks.Where(t => t.ContactId == contactId && t.DoneAtUtc is not null).OrderByDescending(static t => t.DoneAtUtc)]));
 
         public Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
-        {
-            if (!rooms.TryGetValue(conversationId, out ConversationRoomItem? room))
-            {
-                return Task.FromResult(new CustomerTaskWrite(OpStatus.NotFound, null));
-            }
-
-            return Task.FromResult(this.Put(room.ChannelContactId, conversationId, draft));
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
-            => Task.FromResult(this.Put(
-                contactId, rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId)?.RoomId ?? Guid.Empty, draft));
+            => throw new NotSupportedException();
 
         public Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
-        {
-            string? name = _others.TryGetValue(contactId, out (string Name, Guid AssigneeId) other)
-                ? other.Name
-                : rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId)?.Title;
-            return Task.FromResult(name is null ? (OpStatus.NotFound, string.Empty) : (OpStatus.Ok, name));
-        }
-
-        private CustomerTaskWrite Put(Guid contactId, Guid conversationId, CustomerTaskDraft draft)
-        {
-            _ = _tasks.RemoveAll(t => t.ContactId == contactId && t.DoneAtUtc is null);
-            CustomerTask task = new(
-                Guid.CreateVersion7(), contactId, conversationId, draft.Kind, draft.Note.Trim(), draft.DueAtUtc, 1, null)
-            {
-                MemberId = draft.MemberId == Guid.Empty ? me : draft.MemberId,
-            };
-            _tasks.Add(task);
-            this.Mirror(contactId);
-            this.TaskChanged?.Invoke(contactId, task);
-            return new CustomerTaskWrite(OpStatus.Ok, task);
-        }
+            => throw new NotSupportedException();
 
         public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
         {
@@ -447,17 +298,9 @@ public sealed partial class FakeWorkspaceSession
             return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, null));
         }
 
-        public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)
-        {
-            this.DealChanged += onChanged;
-            return new Subscription(() => this.DealChanged -= onChanged);
-        }
+        public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged) => new Subscription(static () => { });
 
-        public IDisposable SubscribePipelinesChanged(Action onChanged)
-        {
-            this.PipelinesChanged += onChanged;
-            return new Subscription(() => this.PipelinesChanged -= onChanged);
-        }
+        public IDisposable SubscribePipelinesChanged(Action onChanged) => new Subscription(static () => { });
 
         public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)
         {
@@ -467,31 +310,6 @@ public sealed partial class FakeWorkspaceSession
 
         // Never raised: a showcase has no server that watches the clock.
         public IDisposable SubscribeTaskDue(Action<CustomerTask> onDue) => new Subscription(static () => { });
-
-        private Task<CustomerDealWrite> Write(Guid dealId, long version, Func<CustomerDeal, CustomerDeal> change)
-        {
-            int index = _deals.FindIndex(d => d.DealId == dealId);
-            if (index < 0)
-            {
-                return Task.FromResult(new CustomerDealWrite(OpStatus.NotFound, null));
-            }
-
-            CustomerDeal held = _deals[index];
-            if (held.Version != version)
-            {
-                return Task.FromResult(new CustomerDealWrite(OpStatus.Stale, held));
-            }
-
-            _deals[index] = change(held) with { Version = version + 1 };
-            return Task.FromResult(this.Changed(_deals[index]));
-        }
-
-        private CustomerDealWrite Changed(CustomerDeal deal)
-        {
-            this.Mirror(deal.ContactId);
-            this.DealChanged?.Invoke(deal);
-            return new CustomerDealWrite(OpStatus.Ok, deal);
-        }
 
         private void Link(Guid roomId, Guid contactId)
         {

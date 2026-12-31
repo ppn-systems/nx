@@ -166,23 +166,7 @@ public sealed partial class FakeWorkspaceSession
         Guid roomId,
         Guid targetMemberId,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room)
-            || !_members.TryGetValue(roomId, out List<ConversationMemberItem>? list))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        int removed = list.RemoveAll(m => m.MemberId == targetMemberId);
-        if (removed > 0)
-        {
-            _rooms[roomId] = room with { MemberCount = list.Count };
-            return Task.FromResult(OpStatus.Ok);
-        }
-
-        return Task.FromResult(OpStatus.NotFound);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomMemberRoleAsync(
@@ -190,28 +174,7 @@ public sealed partial class FakeWorkspaceSession
         Guid targetMemberId,
         RoomMemberRole role,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_members.TryGetValue(roomId, out List<ConversationMemberItem>? list))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i].MemberId == targetMemberId)
-            {
-                list[i] = list[i] with
-                {
-                    Role = role,
-                    RoleLabel = role == RoomMemberRole.Moderator ? "Quản trị viên" : "Thành viên",
-                };
-                return Task.FromResult(OpStatus.Ok);
-            }
-        }
-
-        return Task.FromResult(OpStatus.NotFound);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateRoomProfileAsync(
@@ -252,14 +215,7 @@ public sealed partial class FakeWorkspaceSession
         Guid roomId,
         PickedMediaFile file,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        _ = roomId;
-        _ = ct;
-
-        Guid objectId = this.StageShowcaseObject(file.Data);
-        return Task.FromResult((OpStatus.Ok, objectId));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateRoomManagementAsync(
@@ -333,7 +289,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => Task.FromResult(OpStatus.Ok);
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
@@ -401,7 +357,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => this.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
@@ -417,33 +373,7 @@ public sealed partial class FakeWorkspaceSession
         Guid messageId,
         bool isPinned,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i].MessageId == messageId)
-            {
-                list[i] = list[i] with { IsPinned = isPinned };
-                if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-                {
-                    _rooms[roomId] = room with
-                    {
-                        PinnedMessageId = isPinned ? messageId : null,
-                        PinnedMessagePreview = isPinned ? list[i].Body : null,
-                    };
-                }
-
-                return Task.FromResult(OpStatus.Ok);
-            }
-        }
-
-        return Task.FromResult(OpStatus.NotFound);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<MessageSearchPage> SearchRoomMessagesAsync(
@@ -519,29 +449,11 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-    {
-        _ = ct;
-        List<ChatMessageItem> older = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
-            ? [.. list.Where(m => m.RoomSeq > 0 && m.RoomSeq < beforeRoomSeq).OrderBy(static m => m.RoomSeq)]
-            : [];
-        return Task.FromResult(new RoomHistoryPage(OpStatus.Ok, older.Count > limit, [.. older.TakeLast(limit)]));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-    {
-        ChatMessageItem? target = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
-            ? list.Find(m => m.MessageId == messageId && m.RoomSeq > 0)
-            : null;
-        if (target is null)
-        {
-            return new RoomHistoryPage(OpStatus.Ok, false, []);
-        }
-
-        long before = target.RoomSeq + Math.Max(1, limit / 2);
-        RoomHistoryPage page = await this.LoadRoomHistoryAsync(roomId, before, limit, ct).ConfigureAwait(false);
-        return page with { BeforeRoomSeq = before };
-    }
+    public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
@@ -646,16 +558,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (_boardItems.TryGetValue(roomId, out List<RoomBoardEntryItem>? list))
-        {
-            _ = list.RemoveAll(x => x.ItemId == itemId);
-            return Task.FromResult(OpStatus.Ok);
-        }
-
-        return Task.FromResult(OpStatus.NotFound);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
@@ -667,7 +570,7 @@ public sealed partial class FakeWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
         CancellationToken ct = default)
-        => this.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<ChatMessageItem> SendAttachmentMessageAsync(
@@ -725,40 +628,7 @@ public sealed partial class FakeWorkspaceSession
         ChatAttachmentPreview attachment,
         string captionBody,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(attachment);
-        _ = ct;
-
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            throw new InvalidOperationException("Room not found in showcase session.");
-        }
-
-        string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();
-        ChatAttachmentPreview clone = ChatAttachmentPreview.Create(
-            clientMessageId,
-            attachment.FileName,
-            attachment.ContentType,
-            attachment.SizeBytes,
-            attachment.ImageBytes,
-            attachment.ImageWidth,
-            attachment.ImageHeight);
-        if (_objectBytes.TryGetValue(attachment.ObjectId, out byte[]? bytes))
-        {
-            _objectBytes[clientMessageId] = bytes;
-        }
-
-        ChatMessageItem msg = this.AppendOutgoingMessage(
-            room,
-            clientMessageId,
-            body,
-            isInternalNote: false,
-            quoteReply: null,
-            clone,
-            previewText: attachment.FileName);
-
-        return Task.FromResult(msg);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
@@ -772,10 +642,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_locallyCachedImageObjects.Contains(objectId) ? _objectBytes.GetValueOrDefault(objectId) : null);
-    }
+        => throw new NotSupportedException();
 
     private void EnsureManagementSeeded()
     {

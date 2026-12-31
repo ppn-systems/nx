@@ -13,5 +13,5 @@ public sealed partial class FakeWorkspaceSession : ICustomerExportSource
 {
     /// <inheritdoc />
     public Task<OpStatus> RequestCustomerExportAsync(Guid contactId, CancellationToken ct = default)
-        => Task.FromResult(contactId == Guid.Empty ? OpStatus.NotFound : OpStatus.Ok);
+        => throw new NotSupportedException();
 }

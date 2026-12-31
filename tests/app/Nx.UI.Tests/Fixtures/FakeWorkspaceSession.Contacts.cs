@@ -67,51 +67,7 @@ public sealed partial class FakeWorkspaceSession
         string greeting,
         string source,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (targetMemberId == Guid.Empty || targetMemberId == _meId)
-        {
-            return Task.FromResult((OpStatus.Invalid, Guid.Empty, false));
-        }
-
-        if (_friends.ContainsKey(targetMemberId))
-        {
-            return Task.FromResult((OpStatus.Conflict, Guid.Empty, false));
-        }
-
-        // Auto-accept if peer already sent us a pending incoming request.
-        int incomingIndex = _incomingRequests.FindIndex(r => r.PeerMemberId == targetMemberId);
-        if (incomingIndex >= 0)
-        {
-            FriendRequestItem incoming = _incomingRequests[incomingIndex];
-            _incomingRequests.RemoveAt(incomingIndex);
-            this.PromoteToFriend(incoming.PeerMemberId, incoming.PeerDisplayName, incoming.PeerEmail);
-            this.ContactsChanged?.Invoke();
-            return Task.FromResult((OpStatus.Ok, incoming.RequestId, true));
-        }
-
-        if (_outgoingRequests.Exists(r => r.PeerMemberId == targetMemberId))
-        {
-            return Task.FromResult((OpStatus.Conflict, Guid.Empty, false));
-        }
-
-        (string displayName, string email) = this.ResolveColleagueIdentity(targetMemberId);
-        Guid requestId = Guid.CreateVersion7();
-        _outgoingRequests.Insert(0, new FriendRequestItem
-        {
-            RequestId = requestId,
-            PeerMemberId = targetMemberId,
-            PeerDisplayName = displayName,
-            PeerEmail = email,
-            Greeting = (greeting ?? string.Empty).Trim(),
-            Source = (source ?? string.Empty).Trim(),
-            AvatarColorIndex = AvatarPalette.FromId(targetMemberId),
-            CreatedAtUtc = _time.GetUtcNow(),
-        });
-
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult((OpStatus.Ok, requestId, false));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
@@ -137,17 +93,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
-    {
-        _ = ct;
-        int removed = _outgoingRequests.RemoveAll(r => r.RequestId == requestId);
-        if (removed == 0)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> RemoveFriendAsync(Guid peerMemberId, CancellationToken ct = default)
@@ -165,17 +111,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> SendRoomInvitationAsync(Guid roomId, Guid inviteeMemberId, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room) || room.Kind == ConversationKind.Direct)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        _ = inviteeMemberId;
-        this.ContactsChanged?.Invoke();
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> RespondRoomInvitationAsync(Guid invitationId, bool accept, CancellationToken ct = default)
@@ -369,20 +305,6 @@ public sealed partial class FakeWorkspaceSession
                 }
             }
         }
-    }
-
-    private (string DisplayName, string Email) ResolveColleagueIdentity(Guid memberId)
-    {
-        IReadOnlyList<ConversationMemberItem> directory = this.BuildShowcaseDirectory();
-        for (int i = 0; i < directory.Count; i++)
-        {
-            if (directory[i].MemberId == memberId)
-            {
-                return (directory[i].DisplayName, _colleagueEmails.GetValueOrDefault(memberId, string.Empty));
-            }
-        }
-
-        return ("Đồng nghiệp", string.Empty);
     }
 
     private IReadOnlyList<ConversationMemberItem> BuildShowcaseDirectory()

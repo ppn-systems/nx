@@ -6,12 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 
 namespace Nx.UI.Tests.Fixtures;
 
@@ -68,7 +66,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
-        => Task.FromResult(OpStatus.Forbidden);
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>
@@ -134,79 +132,14 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
-    {
-        return _rooms.TryGetValue(roomId, out ConversationRoomItem? room) && room.Section == WorkspaceSection.Omnichannel
-            ? Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.Ok, room))
-            : Task.FromResult<(OpStatus, ConversationRoomItem?)>((OpStatus.NotFound, null));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(assigneeMemberIds);
-        _ = ct;
-
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.NotFound, [], string.Empty));
-        }
-
-        IReadOnlyList<ConversationMemberItem> directory = this.GetDirectorySnapshot();
-        List<Guid> resolvedIds = [];
-        List<string> resolvedNames = [];
-        HashSet<Guid> seen = [];
-
-        if (!_members.TryGetValue(roomId, out List<ConversationMemberItem>? roomMembers))
-        {
-            roomMembers = [];
-            _members[roomId] = roomMembers;
-        }
-
-        for (int i = 0; i < assigneeMemberIds.Count; i++)
-        {
-            Guid memberId = assigneeMemberIds[i];
-            if (memberId == Guid.Empty || !seen.Add(memberId))
-            {
-                continue;
-            }
-
-            ConversationMemberItem? resolved = this.ResolveMemberForAssignment(memberId, directory);
-            if (resolved is null)
-            {
-                continue;
-            }
-
-            resolvedIds.Add(resolved.MemberId);
-            resolvedNames.Add(resolved.DisplayName);
-
-            bool alreadyInRoom = false;
-            for (int m = 0; m < roomMembers.Count; m++)
-            {
-                if (roomMembers[m].MemberId == resolved.MemberId)
-                {
-                    alreadyInRoom = true;
-                    break;
-                }
-            }
-
-            if (!alreadyInRoom)
-            {
-                roomMembers.Add(resolved with { Role = RoomMemberRole.Member });
-            }
-        }
-
-        string summary = string.Join(", ", resolvedNames);
-        _rooms[roomId] = room with
-        {
-            AssigneeMemberIds = resolvedIds,
-            AssigneeName = summary,
-        };
-
-        return Task.FromResult<(OpStatus, IReadOnlyList<Guid>, string)>((OpStatus.Ok, resolvedIds, summary));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(
@@ -214,28 +147,7 @@ public sealed partial class FakeWorkspaceSession
         string customerName,
         string customerPhone,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        string trimmedName = (customerName ?? string.Empty).Trim();
-        if (trimmedName.Length == 0 && room.ContactName.Length > 0)
-        {
-            return Task.FromResult(OpStatus.Invalid);
-        }
-
-        string trimmedHandle = (customerPhone ?? string.Empty).Trim();
-        _rooms[roomId] = room with
-        {
-            Title = trimmedName.Length > 0 ? trimmedName : room.Title,
-            ContactName = trimmedName,
-            CustomerHandle = trimmedHandle,
-        };
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public string? FindChannelAccountName(Guid channelAccountId)
@@ -243,27 +155,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? survivor))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        if (sourceContactIds is not { Count: > 0 })
-        {
-            return Task.FromResult(OpStatus.Invalid);
-        }
-
-        // The conversations of the merged customers move to the one that stays, as the server moves them.
-        foreach (ConversationRoomItem moved in _rooms.Values.Where(r => sourceContactIds.Contains(r.ChannelContactId)).ToList())
-        {
-            _rooms[moved.RoomId] = moved with { ChannelContactId = survivor.ChannelContactId };
-            this.OmnichannelConversationChanged?.Invoke(_rooms[moved.RoomId]);
-        }
-
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
@@ -309,12 +201,7 @@ public sealed partial class FakeWorkspaceSession
     public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
         Guid id,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        int removed = _quickReplies.RemoveAll(q => q.Id == id);
-        return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>(
-            (removed == 0 ? OpStatus.NotFound : OpStatus.Ok, [.. _quickReplies]));
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
@@ -374,17 +261,7 @@ public sealed partial class FakeWorkspaceSession
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
-    {
-        _ = ct;
-        int removed = _omnichannelLabels.RemoveAll(l => l.LabelId == labelId);
-        if (removed == 0)
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        this.OmnichannelLabelsChanged?.Invoke([.. _omnichannelLabels]);
-        return Task.FromResult(OpStatus.Ok);
-    }
+        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetOmnichannelRoomLabelsAsync(
@@ -414,30 +291,6 @@ public sealed partial class FakeWorkspaceSession
 
         this.OmnichannelLabelsChanged?.Invoke([.. _omnichannelLabels]);
         return Task.FromResult(OpStatus.Ok);
-    }
-
-    private ConversationMemberItem? ResolveMemberForAssignment(Guid memberId, IReadOnlyList<ConversationMemberItem> directory)
-    {
-        if (memberId == _meId)
-        {
-            return new ConversationMemberItem
-            {
-                MemberId = _meId,
-                DisplayName = this.Account.DisplayName,
-                RoleLabel = "Quản trị viên",
-                AvatarColorIndex = AvatarPalette.FromId(_meId),
-            };
-        }
-
-        for (int i = 0; i < directory.Count; i++)
-        {
-            if (directory[i].MemberId == memberId)
-            {
-                return directory[i];
-            }
-        }
-
-        return null;
     }
 
     private void SeedShowcaseOmnichannelLabels()

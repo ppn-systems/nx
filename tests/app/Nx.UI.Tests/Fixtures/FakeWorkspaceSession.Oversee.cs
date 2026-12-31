@@ -36,18 +36,7 @@ public sealed partial class FakeWorkspaceSession
         long beforeRoomSeq,
         int limit = 50,
         CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room) || !room.IsOverseeReadOnly)
-        {
-            return Task.FromResult((OpStatus.NotFound, false, (IReadOnlyList<ChatMessageItem>)[]));
-        }
-
-        IReadOnlyList<ChatMessageItem> messages = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
-            ? [.. list.Where(m => beforeRoomSeq <= 0 || m.RoomSeq < beforeRoomSeq).OrderBy(static m => m.RoomSeq).TakeLast(limit <= 0 ? 50 : limit)]
-            : [];
-        return Task.FromResult((OpStatus.Ok, false, messages));
-    }
+        => throw new NotSupportedException();
 
     /// <summary>Grants or revokes the oversee permission on the showcase account.</summary>
     public void SetOverseePermission(bool granted)
