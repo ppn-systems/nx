@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -21,7 +20,8 @@ namespace Nx.Application.Retention;
 /// <param name="ObjectsQueued">Attachment, unsent chat file, unheld customer media and unused profile picture objects queued for physical deletion.</param>
 /// <param name="ObjectsDeleted">Queued objects confirmed deleted (row removed).</param>
 /// <param name="ObjectsDeferred">
-/// Objects of the batches the pass listed whose deletion failed or was not attempted. Due objects past the last listed batch are not counted.
+/// Rows the pass listed and did not delete (the deletion failed or was not attempted). This is not the length of the queue: due rows
+/// past the last listed batch are not counted.
 /// </param>
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
 /// <param name="DeviceSessionsDeleted">Device session rows removed.</param>
@@ -62,8 +62,12 @@ public sealed class RetentionPurgeService
     /// <summary>Audit rows and device sessions deleted per batch.</summary>
     public const int RecordBatchSize = 1000;
 
-    /// <summary>Queued objects listed and deleted per batch; a pass runs batches until nothing is due, up to the cap on batches.</summary>
-    public const int ObjectsPerBatch = 100;
+    /// <summary>
+    /// Queued objects listed and deleted per batch. Legal holds are read with the listing, so a hold set during a batch is seen after at
+    /// most this many deletions; a deletion that has begun is not taken back.
+    /// </summary>
+    public const int ObjectsPerBatch = 20;
+
 
     /// <summary>Deletions of stored objects that run side by side.</summary>
     public const int ObjectsSideBySide = 4;
@@ -131,6 +135,10 @@ public sealed class RetentionPurgeService
 
     /// <summary>How long the customer-care figures (figures about members at work) are kept.</summary>
     public static readonly TimeSpan CareFiguresRetention = TimeSpan.FromDays(400);
+
+    // Batches of queued objects are small: this many for each batch of the cap lets a pass delete as much per organization as the
+    // other steps handle in batches of 100.
+    private const int ObjectBatchMultiplier = 5;
 
     private readonly IRetentionStore _retention;
     private readonly IStorageObjectStore _objects;
@@ -473,7 +481,7 @@ public sealed class RetentionPurgeService
 
             // A run that has to stop answers like a short batch, so that no further one is listed.
             return this.MayDelete(run) ? due.Count : 0;
-        }).ConfigureAwait(false);
+        }, _maxBatches * ObjectBatchMultiplier).ConfigureAwait(false);
     }
 
     private bool MayDelete(ObjectRun run)
@@ -491,49 +499,40 @@ public sealed class RetentionPurgeService
         List<StorageObjectId> confirmedIds = [];
         List<ObjectDeletionRetry> retries = [];
         List<Task<(PendingObjectDeletion Item, bool Confirmed)>> running = new(ObjectsSideBySide);
-        IReadOnlyList<PendingObjectDeletion> current = due;
         int next = 0;
-        while (next < due.Count && this.MayDelete(run))
+        while (true)
         {
-            // A legal hold set since the batch was listed must still keep its files, so the listing is read again before every
-            // further group of deletions: what it no longer names is left alone, and whether a blob is shared is as of now.
-            if (next > 0)
-            {
-                current = await _objects.ListObjectsPendingDeletionAsync(organizationId, now, ObjectsPerBatch, ct).ConfigureAwait(false);
-            }
-
             while (running.Count < ObjectsSideBySide && next < due.Count && this.MayDelete(run))
             {
                 ct.ThrowIfCancellationRequested();
-                StorageObjectId id = due[next++].Id;
-                if (current.FirstOrDefault(o => o.Id == id) is { } item)
-                {
-                    running.Add(DeleteObjectAsync(organizationId, inspector, item, ct));
-                }
+                running.Add(DeleteObjectAsync(organizationId, inspector, due[next++], ct));
             }
 
-            foreach ((PendingObjectDeletion item, bool confirmed) in await Task.WhenAll(running).ConfigureAwait(false))
+            if (running.Count == 0)
             {
-                if (confirmed)
-                {
-                    confirmedIds.Add(item.Id);
-
-                    // A row whose blob is shared never asked the store, so it says nothing about it.
-                    if (!item.BlobShared)
-                    {
-                        run.Failures = 0;
-                        run.Store.Answered();
-                    }
-                }
-                else
-                {
-                    retries.Add(new ObjectDeletionRetry(item.Id, now + ObjectDeletionBackoff.Delay(item.Attempts + 1)));
-                    run.Failures++;
-                    await JudgeStoreAsync(organizationId, inspector, item, run.Store, ct).ConfigureAwait(false);
-                }
+                break;
             }
 
-            running.Clear();
+            Task<(PendingObjectDeletion Item, bool Confirmed)> done = await Task.WhenAny(running).ConfigureAwait(false);
+            _ = running.Remove(done);
+            (PendingObjectDeletion item, bool confirmed) = await done.ConfigureAwait(false);
+            if (confirmed)
+            {
+                confirmedIds.Add(item.Id);
+
+                // A row whose blob is shared never asked the store, so it says nothing about it.
+                if (!item.BlobShared)
+                {
+                    run.Failures = 0;
+                    run.Store.Answered();
+                }
+            }
+            else
+            {
+                retries.Add(new ObjectDeletionRetry(item.Id, now + ObjectDeletionBackoff.Delay(item.Attempts + 1)));
+                run.Failures++;
+                await this.JudgeStoreAsync(organizationId, inspector, item, run.Store, ct).ConfigureAwait(false);
+            }
         }
 
         // Rows go only after every stored-object delete returned; the delete is idempotent, so a pass cancelled between the two steps
@@ -549,7 +548,7 @@ public sealed class RetentionPurgeService
         }
 
         // What was not asked for keeps its due time and counts no attempt.
-        counts.ObjectsDeferred += due.Count - confirmedIds.Count;
+        counts.ObjectsDeferred += retries.Count + (due.Count - next);
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One failing object must not stop deletion of the others; the failure is recorded and retried.")]
@@ -575,7 +574,7 @@ public sealed class RetentionPurgeService
     /// Counts a failed deletion against the store. A probe fails for one bad object as well as for a store that is gone, so the
     /// failures of one organization are never enough to call the store unreachable.
     /// </summary>
-    private static async Task JudgeStoreAsync(
+    private async Task JudgeStoreAsync(
         OrganizationId organizationId,
         IStoredObjectInspector inspector,
         PendingObjectDeletion item,
@@ -599,6 +598,7 @@ public sealed class RetentionPurgeService
         else
         {
             store.Unreachable = true;
+            _logger.RetentionStoreGivenUp(organizationId.Value);
         }
     }
 

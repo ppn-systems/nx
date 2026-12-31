@@ -54,7 +54,7 @@ public sealed class RetentionObjectQueueTests
         RetentionPassResult result = await this.Service(new FakeStoredObjectInspector(), maxBatches: 2)
             .PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(2 * RetentionPurgeService.ObjectsPerBatch, result.ObjectsDeleted);
+        Assert.Equal(200, result.ObjectsDeleted);
         Assert.Equal(50, this.Remaining(_organizationA, ids));
     }
 
@@ -94,7 +94,9 @@ public sealed class RetentionObjectQueueTests
         Assert.Equal(8, this.Attempted(_organizationB, second));
         Assert.Equal(0, this.Attempted(third, untouched));
         Assert.Equal(250, this.Remaining(third, untouched));
-        Assert.Contains(_logger.Messages, m => m.Contains("deferred", StringComparison.OrdinalIgnoreCase) && m.Contains(third.Value.ToString(), StringComparison.Ordinal) && m.Contains("100", StringComparison.Ordinal));
+        Assert.Contains(_logger.Messages, m => m.Contains("deferred", StringComparison.OrdinalIgnoreCase) && m.Contains(third.Value.ToString(), StringComparison.Ordinal) && m.Contains("20", StringComparison.Ordinal));
+        string givenUp = Assert.Single(_logger.Messages, m => m.Contains("gave up the object store", StringComparison.Ordinal));
+        Assert.Contains(_organizationB.Value.ToString(), givenUp, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -149,10 +151,10 @@ public sealed class RetentionObjectQueueTests
     }
 
     [Fact]
-    public async Task HoldSetWhileABatchIsDeleted_KeepsTheFilesNotYetAskedFor()
+    public async Task HoldSetWhileABatchIsDeleted_KeepsTheFilesPastThatBatch()
     {
         RoomId room = new(Guid.CreateVersion7());
-        List<StorageObjectId> ids = this.QueueObjects(_organizationA, 20, room: room);
+        List<StorageObjectId> ids = this.QueueObjects(_organizationA, 50, room: room);
         GatedInspector inspector = new();
 
         Task<RetentionPassResult> pass = this.Service(inspector).PurgeOrganizationAsync(_organizationA, CancellationToken.None);
@@ -160,11 +162,10 @@ public sealed class RetentionObjectQueueTests
         inspector.Release();
         RetentionPassResult result = await pass.ConfigureAwait(true);
 
-        // The four that were already asked for go; the other sixteen stay.
-        Assert.Equal(4, inspector.Started);
-        Assert.Equal(4, result.ObjectsDeleted);
-        Assert.Equal(16, result.ObjectsDeferred);
-        Assert.Equal(16, this.Remaining(_organizationA, ids));
+        // The batch that was listed before the hold goes; the next listing reads it.
+        Assert.Equal(20, inspector.Started);
+        Assert.Equal(20, result.ObjectsDeleted);
+        Assert.Equal(30, this.Remaining(_organizationA, ids));
         Assert.Equal(0, this.Attempted(_organizationA, ids));
     }
 
