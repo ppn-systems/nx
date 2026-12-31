@@ -25,7 +25,7 @@ public sealed partial class ZaloFriendRequestStructureTests
     public void ConnectorSources_NeverCallSweepOrInboxApis()
     {
         string dir = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
-        foreach (string path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (string path in RepositoryLayout.SourceFiles(dir))
         {
             string text = File.ReadAllText(path);
             foreach (string api in s_sweepApis)
@@ -62,7 +62,7 @@ public sealed partial class ZaloFriendRequestStructureTests
         int loggerCalls = 0;
         foreach (string root in new[] { "server", "satellites" })
         {
-            foreach (string path in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, root), "*.cs", SearchOption.AllDirectories))
+            foreach (string path in RepositoryLayout.SourceFiles(root))
             {
                 string text = File.ReadAllText(path);
                 loggerCalls += LoggerCall().Count(text);

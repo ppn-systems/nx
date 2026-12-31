@@ -121,12 +121,12 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 
         // The status reader is sequential: once this is stored, anything queued before it is stored too.
         this.Raise(ZaloConnectionStatus.Reconnecting);
-        await WaitForAsync(() => _states.Any(static s => s.State == ChannelAccountState.Degraded)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _states.Any(static s => s.State == ChannelAccountState.Degraded)).ConfigureAwait(true);
         Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.Active);
         Assert.False(_runtime!.CanSend);
 
         this.Raise(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => _runtime.CanSend).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _runtime.CanSend).ConfigureAwait(true);
         Assert.Equal((ChannelAccountState.Active, string.Empty), _states.Last());
     }
 
@@ -140,10 +140,10 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 
         this.Raise(ZaloConnectionStatus.Reconnecting);
         this.Raise(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => this.Fetches() == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => this.Fetches() == 1).ConfigureAwait(true);
         this.Raise(ZaloConnectionStatus.Connected);
         this.Raise(ZaloConnectionStatus.Reconnecting);
-        await WaitForAsync(() => _states.Count(static s => s.State == ChannelAccountState.Degraded) == 2).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _states.Count(static s => s.State == ChannelAccountState.Degraded) == 2).ConfigureAwait(true);
 
         Assert.Equal(1, this.Fetches());
     }
@@ -198,7 +198,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         this.Raise(ZaloConnectionStatus.Connected);
         _time.Advance(TimeSpan.FromSeconds(2));
         this.Raise(ZaloConnectionStatus.Reconnecting);
-        await WaitForAsync(() => this.LossLines().Length == 2).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => this.LossLines().Length == 2).ConfigureAwait(true);
 
         Assert.Equal(
             [
@@ -222,7 +222,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         this.Raise(ZaloConnectionStatus.Disconnected);
         _time.Advance(TimeSpan.FromSeconds(90));
         write.SetResult();
-        await WaitForAsync(() => this.LossLines().Length == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => this.LossLines().Length == 1).ConfigureAwait(true);
 
         Assert.Equal($"Account {_account} lost its connection after 30 s (loss 1 of this run).", this.LossLines()[0]);
     }
@@ -245,7 +245,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         _reportsItsStop = true;
         CancellationToken listener = await this.StartAsync().ConfigureAwait(true);
         this.Raise(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => _runtime!.CanSend).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _runtime!.CanSend).ConfigureAwait(true);
 
         await _runtime!.StopAsync().ConfigureAwait(true);
 
@@ -337,7 +337,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 
         _runtime = new ZaloAccountRuntime(_services, _organization, _account, false, restart);
         _runtime.Start();
-        await WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
 
         Assert.Equal(Minutes(3, 6, 6), _timeouts);
     }
@@ -350,7 +350,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         this.Lose(after: TimeSpan.FromMinutes(5));
 
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
 
         Assert.Equal(Minutes(3, 6, 3), _timeouts);
     }
@@ -377,7 +377,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
     {
         CancellationToken listener = await this.StartAsync().ConfigureAwait(true);
         this.Raise(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => _runtime!.CanSend).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _runtime!.CanSend).ConfigureAwait(true);
 
         _time.Advance(TimeSpan.FromDays(1));
 
@@ -408,7 +408,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 
         _time.Advance(s_limit);
         Assert.True(listener.IsCancellationRequested);
-        await WaitForAsync(() =>
+        await TestData.WaitForAsync(() =>
         {
             _time.Advance(TimeSpan.FromSeconds(1));
             // Not IsManaged: the registry drops the entry a moment before it marks the listener as draining.
@@ -419,20 +419,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
 
         _deafListener.SetResult();
-        await WaitForAsync(() => !_registry.IsAwaitingListenerEnd(_account)).ConfigureAwait(true);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        async Task Loop()
-        {
-            while (!condition())
-            {
-                await Task.Yield();
-            }
-        }
-
-        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
+        await TestData.WaitForAsync(() => !_registry.IsAwaitingListenerEnd(_account)).ConfigureAwait(true);
     }
 
     private async Task<CancellationToken> StartAsync(bool backfill = false)

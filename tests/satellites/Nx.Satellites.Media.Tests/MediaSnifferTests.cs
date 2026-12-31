@@ -46,41 +46,16 @@ public sealed class MediaSnifferTests
         { Encoding.ASCII.GetBytes("OggS\0\u0002\0\0\0\0\0\0"), "audio/ogg" },
         { Encoding.ASCII.GetBytes("%PDF-1.7\n%...."), "application/pdf" },
         { Pad(1, 2, 3, 4), "application/octet-stream" },
+        { "<html><body>hi</body></html>"u8.ToArray(), "application/octet-stream" },
+        { [], "application/octet-stream" },
+        { Pad(0xFF, 0xF1, 0x50, 0x80), "audio/aac" }, // ADTS
+        { Pad(0xFF, 0xF9, 0x50, 0x80), "audio/aac" },
+        { Pad(0xFF, 0xFA, 0x90, 0x00), "audio/mpeg" }, // An MP3 frame sync next to ADTS stays MPEG.
     };
 
     [Theory]
     [MemberData(nameof(Samples))]
     public void Sniff_RecognisesTheMagicBytes(byte[] bytes, string expected)
-        => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
-
-    [Fact]
-    public void Sniff_HtmlBody_IsOctetStream()
-        => Assert.Equal("application/octet-stream", MediaSniffer.SniffContentType("<html><body>hi</body></html>"u8));
-
-    [Fact]
-    public void Sniff_EmptyBody_IsOctetStream()
-        => Assert.Equal("application/octet-stream", MediaSniffer.SniffContentType([]));
-
-    public static TheoryData<byte[], string> AdtsAacSamples => new()
-    {
-        { Pad(0xFF, 0xF1, 0x50, 0x80), "audio/aac" },
-        { Pad(0xFF, 0xF9, 0x50, 0x80), "audio/aac" },
-    };
-
-    public static TheoryData<byte[], string> Mp3FrameSyncSamples => new()
-    {
-        { Pad(0xFF, 0xFB, 0x90, 0x00), "audio/mpeg" },
-        { Pad(0xFF, 0xFA, 0x90, 0x00), "audio/mpeg" },
-    };
-
-    [Theory]
-    [MemberData(nameof(AdtsAacSamples))]
-    public void Sniff_AdtsAac(byte[] bytes, string expected)
-        => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
-
-    [Theory]
-    [MemberData(nameof(Mp3FrameSyncSamples))]
-    public void Sniff_Mp3FrameSync_StaysMpeg(byte[] bytes, string expected)
         => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
 
     [Theory]

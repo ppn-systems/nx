@@ -25,6 +25,11 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.Null(row.MaxTextChars);
         Assert.Equal(AccountLinking.QrLogin, row.Linking);
         Assert.Equal(ExternalAccountIdFormat.Any, row.ExternalAccountIdFormat);
+        Assert.True(row.Groups && row.FriendRequests && row.ThreadMarkers && row.Mentions);
+        Assert.True(row.Quotes && row.QuoteNeedsCliMessageId); // Zalo names a quoted message by two ids.
+        Assert.Null(row.ReplyWindow);
+        Assert.True(row.UnofficialInterface);
+        Assert.Equal("VN", row.HomeCountry); // The only platform that expects sign-ins from one country.
     }
 
     [Fact]
@@ -36,22 +41,12 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.Equal(2000, row.MaxTextChars);
         Assert.Equal(AccountLinking.AccessToken, row.Linking);
         Assert.Equal(ExternalAccountIdFormat.Digits, row.ExternalAccountIdFormat);
-    }
-
-    [Fact]
-    public void OnlyZaloIsConnectedWithoutAnOfficialInterface()
-    {
-        Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).UnofficialInterface);
-        Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).UnofficialInterface);
-        Assert.False(ChannelCapabilities.Unsupported((ChannelKind)99).UnofficialInterface);
-    }
-
-    [Fact]
-    public void OnlyZaloExpectsSignInsFromOneCountry()
-    {
-        Assert.Equal("VN", ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).HomeCountry);
-        Assert.Equal(string.Empty, ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).HomeCountry);
-        Assert.Equal(string.Empty, ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).HomeCountry);
+        Assert.False(row.Groups || row.FriendRequests || row.ThreadMarkers || row.Mentions);
+        Assert.True(row.Quotes);
+        Assert.False(row.QuoteNeedsCliMessageId);
+        Assert.Equal(TimeSpan.FromHours(24), row.ReplyWindow);
+        Assert.False(row.UnofficialInterface);
+        Assert.Equal(string.Empty, row.HomeCountry);
     }
 
     [Fact]
@@ -70,10 +65,10 @@ public sealed class ChannelCapabilitiesTableTests
     {
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Attachments;
 
-        Assert.Equal(4, rules.Count);
+        // No SVG, video or audio.
+        Assert.Equal(["image/jpeg", "image/png", "image/gif", "application/pdf"], rules.Select(static r => r.ContentType));
         Assert.All(rules, static r => Assert.Equal(20 * MiB, r.MaxBytes));
         Assert.All(rules, static r => Assert.False(r.AllowsCaption));
-        Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FindAttachment("image/webp"));
     }
 
     [Fact]
@@ -89,80 +84,17 @@ public sealed class ChannelCapabilitiesTableTests
     [Fact]
     public void UndefinedKind_ReturnsUnsupported_WithNoRecallNoRulesAndNoQrLinking()
     {
-        ChannelCapabilities row = ChannelCapabilitiesTable.For((ChannelKind)99);
-
-        Assert.Null(row.Recall);
-        Assert.Null(row.MaxTextChars);
-        Assert.Empty(row.Attachments);
-        Assert.Equal(AccountLinking.None, row.Linking);
-        Assert.Null(row.FindAttachment("image/png"));
-    }
-
-    [Fact]
-    public void ReplyWindow_Is24HoursOnFacebookOnly()
-    {
-        Assert.Equal(TimeSpan.FromHours(24), ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).ReplyWindow);
-        Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).ReplyWindow);
-        Assert.Null(ChannelCapabilities.Unsupported(ChannelKind.FacebookPage).ReplyWindow);
-    }
-
-    [Fact]
-    public void Zalo_Row_HasGroups() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Groups);
-
-    [Fact]
-    public void Facebook_Row_HasNoGroups() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Groups);
-
-    [Fact]
-    public void Unsupported_HasNoGroups() => Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).Groups);
-
-    [Theory]
-    [InlineData(ChannelKind.ZaloPersonal, true)]
-    [InlineData(ChannelKind.FacebookPage, false)]
-    public void Quotes_AreCarriedByBoth_AndOnlyZaloNamesAMessageByTwoIds(ChannelKind kind, bool needsCliMessageId)
-    {
-        ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
-
-        Assert.True(row.Quotes);
-        Assert.Equal(needsCliMessageId, row.QuoteNeedsCliMessageId);
-    }
-
-    [Fact]
-    public void Zalo_Row_HasFriendRequests() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).FriendRequests);
-
-    [Fact]
-    public void Facebook_Row_HasNoFriendRequests() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FriendRequests);
-
-    [Fact]
-    public void Unsupported_HasNoFriendRequests()
-    {
-        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).FriendRequests);
-        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).FriendRequests);
-    }
-
-    [Fact]
-    public void Zalo_Row_HasThreadMarkers() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).ThreadMarkers);
-
-    [Fact]
-    public void Facebook_Row_HasNoThreadMarkers() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).ThreadMarkers);
-
-    [Fact]
-    public void Unsupported_HasNoThreadMarkers()
-    {
-        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).ThreadMarkers);
-        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).ThreadMarkers);
-    }
-
-    [Fact]
-    public void ZaloRow_Mentions_IsTrue() => Assert.True(ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Mentions);
-
-    [Fact]
-    public void FacebookRow_Mentions_IsFalse() => Assert.False(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).Mentions);
-
-    [Fact]
-    public void UnsupportedKind_Mentions_IsFalse()
-    {
-        Assert.False(ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal).Mentions);
-        Assert.False(ChannelCapabilitiesTable.For((ChannelKind)99).Mentions);
+        foreach (ChannelCapabilities row in new[] { ChannelCapabilitiesTable.For((ChannelKind)99), ChannelCapabilities.Unsupported(ChannelKind.ZaloPersonal) })
+        {
+            Assert.Null(row.Recall);
+            Assert.Null(row.MaxTextChars);
+            Assert.Empty(row.Attachments);
+            Assert.Equal(AccountLinking.None, row.Linking);
+            Assert.Null(row.FindAttachment("image/png"));
+            Assert.False(row.Groups || row.FriendRequests || row.ThreadMarkers || row.Mentions || row.UnofficialInterface);
+            Assert.Null(row.ReplyWindow);
+            Assert.Equal(string.Empty, row.HomeCountry);
+        }
     }
 
     [Fact]
@@ -210,13 +142,6 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.Null(zalo.FindAttachment(null));
         Assert.Null(facebook.FindAttachment(string.Empty));
     }
-
-    [Theory]
-    [InlineData("image/svg+xml")]
-    [InlineData("video/mp4")]
-    [InlineData("audio/mpeg")]
-    public void Facebook_RejectsSvgVideoAndAudio(string contentType)
-        => Assert.Null(ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).FindAttachment(contentType));
 
     [Fact]
     public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()

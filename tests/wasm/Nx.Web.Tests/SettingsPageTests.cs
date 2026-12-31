@@ -84,15 +84,6 @@ public sealed class SettingsPageTests
         Assert.Equal(serverValue, Assert.Single(renderer.InsertedCheckboxes).Checked);
     }
 
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/");
-
-        protected override void SetNavigationLockState(bool value)
-        {
-        }
-    }
-
     private sealed record Checkbox(bool Checked, ulong ChangeHandlerId);
 
     /// <summary>A renderer that records each settings checkbox a render batch inserts as a new element.</summary>

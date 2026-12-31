@@ -171,6 +171,9 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 
     internal bool FailPublish { get; set; }
 
+    /// <summary>Runs after each room-list event: what happens to the request while the fan-out is under way.</summary>
+    internal Action? OnRoomListChanged { get; set; }
+
     internal IReadOnlyList<(OrganizationId Organization, MemberId Member, RoomId Room, RoomListChangeKind Kind)> Events
     {
         get
@@ -253,10 +256,14 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
             throw new InvalidOperationException("push failed");
         }
 
+        ct.ThrowIfCancellationRequested();
+
         lock (this._gate)
         {
             this._events.Add((organizationId, memberId, roomId, changeKind));
         }
+
+        this.OnRoomListChanged?.Invoke();
 
         return Task.CompletedTask;
     }
@@ -409,6 +416,34 @@ public sealed class OrganizationUnitServiceTests
         (OpStatus listStatus, IReadOnlyList<MemberId> ids) = await this._h.Service.ListUnitMembersAsync(this.AdminCtx, unitId).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, listStatus);
         Assert.Equal(2, ids.Count);
+    }
+
+    [Fact]
+    public async Task Rename_CancelledAfterTheCommit_StillTellsEveryMember()
+    {
+        (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], []).ConfigureAwait(true);
+
+        using CancellationTokenSource request = new();
+        this._h.Realtime.OnRoomListChanged = request.Cancel;
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2", request.Token).ConfigureAwait(true)).Status);
+
+        Assert.Equivalent(
+            new[] { this._a, this._b },
+            this._h.Realtime.Events.Where(e => e.Kind == RoomListChangeKind.MetadataUpdated).Select(e => e.Member),
+            strict: true);
+    }
+
+    [Fact]
+    public async Task Rename_WhosePublishFails_StillSucceeds()
+    {
+        (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+
+        this._h.Realtime.FailPublish = true;
+
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2").ConfigureAwait(true)).Status);
+        Assert.Equal("10A2", (await this._h.Chat.GetRoomAsync(this._organizationA, roomId).ConfigureAwait(true))!.Name);
     }
 
     [Fact]

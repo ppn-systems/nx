@@ -81,7 +81,7 @@ public sealed partial class LocalizationParityTests
         Assert.All(keys, key => Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"key '{key}' is missing from a resx file"));
     }
 
-    [GeneratedRegex(@"""((?:Tags|QuickReplies|Nav|Proxy)_[A-Za-z0-9_]*[A-Za-z0-9])""")]
+    [GeneratedRegex(@"""((?:Tags|QuickReplies|Nav|Proxy|StaffFile)_[A-Za-z0-9_]*[A-Za-z0-9])""")]
     private static partial Regex CatalogKey();
 
     // One place for the tone mark in "oa": a reader who sees "Xóa" on a button and "Xoá" in the question reads two words.
@@ -99,6 +99,6 @@ public sealed partial class LocalizationParityTests
     [GeneratedRegex(@"L\[""([A-Za-z0-9_]+)""\]")]
     private static partial Regex LocalizerKey();
 
-    [GeneratedRegex(@"""((?:Toast|State)_[A-Za-z0-9_]+)""")]
+    [GeneratedRegex(@"""((?:Toast|State|Channels_Manager)_[A-Za-z0-9_]+)""")]
     private static partial Regex ResourceLiteral();
 }

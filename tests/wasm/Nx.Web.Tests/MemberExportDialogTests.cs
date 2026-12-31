@@ -2,40 +2,34 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
+using static Nx.Web.Tests.MembersTestSupport;
 
 namespace Nx.Web.Tests;
 
 public sealed class MemberExportDialogTests
 {
-    private static readonly Guid s_self = Guid.CreateVersion7();
-    private static readonly Guid s_other = Guid.CreateVersion7();
-
     [Fact]
     public async Task Export_Ok_QueuesExportAndCloses()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
         MembersScreen screen = await LoadedAsync(client);
-        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
 
         bool queued = await screen.Export.ConfirmAsync();
 
         Assert.True(queued);
-        _ = await client.Compliance.Received(1).CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, s_other, Guid.Empty, string.Empty, Arg.Any<CancellationToken>());
+        _ = await client.Compliance.Received(1).CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, Other, Guid.Empty, string.Empty, Arg.Any<CancellationToken>());
         Assert.Null(screen.Export.Target);
         Assert.False(screen.IsBusy);
     }
@@ -43,11 +37,11 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_Forbidden_KeepsDialogOpenWithErrorKey()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
         MembersScreen screen = await LoadedAsync(client);
-        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
 
         Assert.False(await screen.Export.ConfirmAsync());
 
@@ -59,11 +53,11 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_TransportFailure_ShowsNetworkKey()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<(OpStatus, Guid)>>(_ => throw new HttpRequestException("down"));
         MembersScreen screen = await LoadedAsync(client);
-        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Export.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
 
         Assert.False(await screen.Export.ConfirmAsync());
 
@@ -75,11 +69,11 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task Export_WhileAnotherDialogBusy_SendsNothing()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
         MembersScreen screen = await LoadedAsync(client);
-        MemberRow other = Assert.Single(screen.Visible, r => r.MemberId == s_other);
+        MemberRow other = Assert.Single(screen.Visible, r => r.MemberId == Other);
         screen.Lock.Open(other);
         screen.Export.Open(other);
         Task<bool> lockRequest = screen.Lock.ConfirmAsync();
@@ -99,8 +93,8 @@ public sealed class MemberExportDialogTests
     [Fact]
     public async Task HasOpenDialog_FalseAfterEveryDialogCloses()
     {
-        MembersScreen screen = await LoadedAsync(NewClient());
-        MemberRow other = Assert.Single(screen.Visible, r => r.MemberId == s_other);
+        MembersScreen screen = await LoadedAsync(OwnerAndAn());
+        MemberRow other = Assert.Single(screen.Visible, r => r.MemberId == Other);
         Assert.False(screen.HasOpenDialog);
 
         Check(screen, screen.Provision.Open, screen.Provision.Close);
@@ -120,22 +114,4 @@ public sealed class MemberExportDialogTests
         Assert.False(screen.HasOpenDialog);
     }
 
-    private static ISocketSession NewClient()
-    {
-        ISocketSession client = Substitute.For<ISocketSession>();
-        IReadOnlyList<AdminMemberSnapshot> members =
-        [
-            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
-            new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("support")], 2000, 2, 3),
-        ];
-        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        return client;
-    }
-
-    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
-    {
-        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
-        await screen.LoadAsync().ConfigureAwait(false);
-        return screen;
-    }
 }

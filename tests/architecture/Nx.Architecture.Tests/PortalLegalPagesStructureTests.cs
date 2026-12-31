@@ -19,7 +19,7 @@ public sealed class PortalLegalPagesStructureTests
     [Fact]
     public void DeployAdminWorkflow_RendersAndValidatesLegalPages()
     {
-        string workflow = Read(".github/workflows/deploy-admin.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy-admin.yml");
 
         foreach (string variable in s_variables)
         {
@@ -45,13 +45,9 @@ public sealed class PortalLegalPagesStructureTests
         string[] markers = ["data_deletion", "data-deletion", "deauthorize", "/deletion"];
         foreach (string folder in new[] { "satellites/Nx.Sidecar", "server" })
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, folder), "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(folder))
             {
                 string relative = RepositoryLayout.Relative(file);
-                if (relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal))
-                {
-                    continue;
-                }
 
                 string text = File.ReadAllText(file);
                 string? hit = markers.FirstOrDefault(marker => text.Contains(marker, StringComparison.OrdinalIgnoreCase));
@@ -59,6 +55,4 @@ public sealed class PortalLegalPagesStructureTests
             }
         }
     }
-
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
 }
