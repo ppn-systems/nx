@@ -164,6 +164,26 @@ public sealed class StaffPageTests : CrmHarness
         Assert.Equal("Bulk_Block_Self", label.Text.Trim());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheAccountList_HasAFilterButton_OnlyWithThePanelItOpens(bool administers)
+    {
+        string[] nodes = administers ? [Directory, Administer] : [Directory];
+        DomRenderer page = await this.OpenAsync<Members>(nodes, "members", arrange: () =>
+        {
+            if (!administers)
+            {
+                _ = this.Session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+                    .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
+            }
+        }).ConfigureAwait(true);
+
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-filter").ConfigureAwait(true));
+        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "members-filter-toggle").ConfigureAwait(true) is not null);
+        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "members-filter-panel").ConfigureAwait(true) is not null);
+    }
+
     [Fact]
     public void ReadingRecordsBesideConversations_OpensNoScreenOfTheInbox()
     {
