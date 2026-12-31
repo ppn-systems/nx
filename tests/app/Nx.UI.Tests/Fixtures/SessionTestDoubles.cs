@@ -413,6 +413,9 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public IRoomListReplacement BeginRoomListReplacement() => new HeldReplacement(_inner.BeginRoomListReplacement(), this);
 
+    public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+        => _inner.SetStrangerFlagsAsync(friendMemberIds, ct);
+
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         this.Sink?.Invoke("UpsertRoom");

@@ -83,8 +83,20 @@ internal sealed class WorkspaceLoader
     /// <summary>The local store first, then the server, which replaces what the store gave.</summary>
     public async Task InitializeAsync(CancellationToken ct)
     {
+        bool renderedFromCache = await this.LoadStoredAsync(ct).ConfigureAwait(true);
+        await this.LoadServerAsync(renderedFromCache, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>The first part of the first load: what the local store holds. True when it showed rooms.</summary>
+    public Task<bool> LoadStoredAsync(CancellationToken ct)
+    {
         _list.BeginFirstLoad();
-        bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
+        return this.RenderCachedWorkspaceAsync(ct);
+    }
+
+    /// <summary>The second part: the server's lists. With rooms from the store on screen, a failure leaves them there.</summary>
+    public async Task LoadServerAsync(bool renderedFromCache, CancellationToken ct)
+    {
         if (!_isOnline())
         {
             _list.EndFirstLoad(chatsAnswered: false, inboxAnswered: false);
@@ -187,6 +199,12 @@ internal sealed class WorkspaceLoader
 
         Task openRoom = this.RefreshOpenRoomAsync(openBefore, ct);
         await Task.WhenAll(openRoom, this.ShowListsAsync(renderedFromCache, ct)).ConfigureAwait(true);
+
+        // Signed out or replaced while the lists were out: no room is opened in a workspace that is gone.
+        if (_roomList.IsDisposed)
+        {
+            return;
+        }
 
         // Chosen only now: which conversation is a stranger's is known once the contacts are in.
         if (_room.ActiveRoomId == Guid.Empty)

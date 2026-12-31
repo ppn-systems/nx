@@ -93,6 +93,9 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public IRoomListReplacement BeginRoomListReplacement() => new Replacement(_inner.BeginRoomListReplacement(), this);
 
+    public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+        => _inner.SetStrangerFlagsAsync(friendMemberIds, ct);
+
     /// <summary>Told when the row of a room was written, so that nothing older stands in for it.</summary>
     public Action<Guid> RoomRowWritten { get; set; } = static _ => { };
 

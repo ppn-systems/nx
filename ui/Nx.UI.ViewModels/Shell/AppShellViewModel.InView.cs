@@ -60,6 +60,12 @@ public sealed partial class AppShellViewModel
 
     partial void OnIsShowingChooseServerChanged(bool value)
     {
+        // Something else took the screen: a workspace or closed data. What comes after it is not the start any more.
+        if (!value)
+        {
+            this.EndStartScreen();
+        }
+
         this.TellWhoIsInView();
         this.GoOnRestoring();
     }
@@ -78,6 +84,11 @@ public sealed partial class AppShellViewModel
         if (e.PropertyName == nameof(RequiredPasswordViewModel.IsBlocking))
         {
             this.TellWhoIsInView();
+            if (this.RequiredPassword.IsBlocking)
+            {
+                this.EndStartScreen();
+            }
+
             this.GoOnRestoring();
         }
     }
