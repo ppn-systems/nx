@@ -482,6 +482,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default) => _inner.UpdateChannelPollAsync(roomId, messageId, poll, ct);
 
+    public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default) => _inner.UpdateFriendInviteAsync(roomId, messageId, invite, ct);
+
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
 
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);
