@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Storage;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
@@ -13,27 +14,14 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCacheTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-media-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-media-");
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // best effort: a startup sweep may still be looking at the directory
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public async Task WriteAsync_ThenContainsAndTryReadAsync_ReturnBytes()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
         byte[] data = [1, 2, 3, 4];
 
@@ -47,10 +35,10 @@ public sealed class MediaDiskCacheTests : IDisposable
     [Fact]
     public void GetPath_IsMediaScopeObjectIdN()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
 
-        Assert.Equal(Path.Combine(_root, Scope, id.ToString("N")), cache.GetPath(id));
+        Assert.Equal(Path.Combine(_temp.Path, Scope, id.ToString("N")), cache.GetPath(id));
         _ = Assert.Throws<ArgumentException>(() => cache.GetPath(Guid.Empty));
     }
 
@@ -61,25 +49,25 @@ public sealed class MediaDiskCacheTests : IDisposable
     [InlineData("0123456789abcde")]
     [InlineData("../123456789abcde")]
     public void Constructor_RejectsNonHexScopeKey(string scopeKey)
-        => _ = Assert.Throws<ArgumentException>(() => new MediaDiskCache(scopeKey, _root));
+        => _ = Assert.Throws<ArgumentException>(() => new MediaDiskCache(scopeKey, _temp.Path));
 
     [Fact]
     public async Task WriteAsync_LeavesNoTempFiles()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
 
         await cache.WriteAsync(id, [9, 9, 9]);
         await cache.WriteAsync(id, [8, 8]);
 
-        Assert.Empty(Directory.GetFiles(Path.Combine(_root, Scope), "*.tmp"));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_temp.Path, Scope), "*.tmp"));
         Assert.Equal(new byte[] { 8, 8 }, await cache.TryReadAsync(id));
     }
 
     [Fact]
     public async Task Contains_FalseForEmptyGuidAndZeroLengthFile()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
 
         Assert.False(cache.Contains(Guid.Empty));
@@ -97,32 +85,20 @@ public sealed class MediaDiskCacheTests : IDisposable
             return;
         }
 
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
         Guid id = Guid.CreateVersion7();
         await cache.WriteAsync(id, [1]);
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(cache.GetPath(id)));
         Assert.Equal(
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
-            File.GetUnixFileMode(Path.Combine(_root, Scope)));
-    }
-
-    [Fact]
-    public async Task WriteAsync_Overwrite_ReturnsNewestBytes()
-    {
-        MediaDiskCache cache = new(Scope, _root);
-        Guid id = Guid.CreateVersion7();
-
-        await cache.WriteAsync(id, [1, 1, 1]);
-        await cache.WriteAsync(id, [2, 2, 2, 2]);
-
-        Assert.Equal(new byte[] { 2, 2, 2, 2 }, await cache.TryReadAsync(id));
+            File.GetUnixFileMode(Path.Combine(_temp.Path, Scope)));
     }
 
     [Fact]
     public async Task TryReadAsync_UnknownId_ReturnsNull()
     {
-        MediaDiskCache cache = new(Scope, _root);
+        MediaDiskCache cache = new(Scope, _temp.Path);
 
         Assert.Null(await cache.TryReadAsync(Guid.CreateVersion7()));
     }
@@ -130,8 +106,8 @@ public sealed class MediaDiskCacheTests : IDisposable
     [Fact]
     public async Task TwoScopes_AreIsolated()
     {
-        MediaDiskCache a = new("0123456789abcdef", _root);
-        MediaDiskCache b = new("fedcba9876543210", _root);
+        MediaDiskCache a = new("0123456789abcdef", _temp.Path);
+        MediaDiskCache b = new("fedcba9876543210", _temp.Path);
         Guid id = Guid.CreateVersion7();
 
         await a.WriteAsync(id, [1, 2, 3]);

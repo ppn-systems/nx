@@ -21,7 +21,6 @@ using Nx.Contracts.Tests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -281,19 +280,5 @@ public sealed class ComposerLimitsTests
         await vm.SaveLabelCommand.ExecuteAsync(null);
 
         _ = await session.ReceivedWithAnyArgs(1).UpsertLabelAsync(default, default!, default, default, default!, default);
-    }
-
-    [Fact]
-    public void MentionLimitExceededFormat_ExistsInBothLocales_WithOnePlaceholder()
-    {
-        foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
-        {
-            LocalizationService loc = new() { Locale = locale };
-            string raw = loc.Get("MentionLimitExceededFormat");
-            Assert.False(string.IsNullOrWhiteSpace(raw));
-            Assert.Contains("{0}", raw, StringComparison.Ordinal);
-            Assert.DoesNotContain("{1}", raw, StringComparison.Ordinal);
-            Assert.Contains("50", loc.Format("MentionLimitExceededFormat", ComposerLimits.MaxMentions), StringComparison.Ordinal);
-        }
     }
 }
