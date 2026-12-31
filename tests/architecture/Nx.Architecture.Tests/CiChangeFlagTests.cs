@@ -242,6 +242,8 @@ public sealed partial class CiChangeFlagTests
     [InlineData("server/Nx.Host/Nx.Host.csproj", "<Project><ItemGroup><ProjectReference Include=\"..\\Gone\\Gone.csproj\" /></ItemGroup></Project>")]
     [InlineData("server/Nx.Host/Nx.Host.csproj", "not a project file")]
     [InlineData("scripts/ci-select.py", "raise SystemExit(1)")]
+    [InlineData("scripts/ci-select.py", "print('tests=none')")]
+    [InlineData("scripts/ci-select.py", "print('shell=,')")]
     public async Task ABrokenSelectionRunsEverything(string path, string content)
     {
         if (OperatingSystem.IsWindows())

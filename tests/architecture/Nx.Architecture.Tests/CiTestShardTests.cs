@@ -202,6 +202,7 @@ public sealed partial class CiTestShardTests
         Assert.Equal(0, RunGate(gate, everything, succeeded));
         Assert.Equal(0, RunGate(gate, [], jobs.ToDictionary(static key => key, static _ => "skipped", StringComparer.Ordinal), changes: "success"));
         Assert.Equal(1, RunGate(gate, everything, succeeded, changes: "failure"));
+        Assert.All(["tests", "shell"], output => Assert.Equal((output, 1), (output, RunGate(gate, everything, succeeded, empty: output))));
 
         // Each flag alone: a job is wanted by its own flag and by no other.
         foreach (string flag in everything)
