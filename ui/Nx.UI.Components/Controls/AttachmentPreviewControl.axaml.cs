@@ -68,3 +68,53 @@ public sealed partial class AttachmentPreviewControl : UserControl
         row?.ShowPictureOnScreen(true);
     }
 }
+
+/// <summary>
+/// The frame of a preview. With <see cref="IsFixed"/> it has one shape, 4:3, whatever it holds: a picture of unknown
+/// size is fitted inside it, whole, and the row does not change its height when it arrives.
+/// </summary>
+public sealed class PictureTile : Border
+{
+    /// <summary>Identifies the <see cref="IsFixed"/> styled property.</summary>
+    public static readonly StyledProperty<bool> IsFixedProperty =
+        AvaloniaProperty.Register<PictureTile, bool>(nameof(IsFixed));
+
+    // No taller than a picture of known size may be.
+    private const double TileWidth = 280;
+    private const double Shape = 0.75;
+
+    static PictureTile() => AffectsMeasure<PictureTile>(IsFixedProperty);
+
+    /// <summary>True when the frame has its fixed shape.</summary>
+    public bool IsFixed
+    {
+        get => this.GetValue(IsFixedProperty);
+        set => this.SetValue(IsFixedProperty, value);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+        if (change.Property == IsFixedProperty)
+        {
+            // A card wider than the tile leaves the tile its shape.
+            this.HorizontalAlignment = this.IsFixed ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (!this.IsFixed)
+        {
+            return base.MeasureOverride(availableSize);
+        }
+
+        double width = Math.Min(TileWidth, availableSize.Width);
+        Size size = new(width, width * Shape);
+        this.Child?.Measure(size);
+        return size;
+    }
+}

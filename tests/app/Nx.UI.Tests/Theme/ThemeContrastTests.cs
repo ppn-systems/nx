@@ -132,6 +132,18 @@ public sealed class ThemeContrastTests
         Assert.True(Rgba.Distance(palette.Color(theme, "Nx.PrimaryButtonBg"), palette.Color(theme, "Nx.StorageOtherBar")) >= 20);
     }
 
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void LoadingPlaceholders_AreSeenOnTheListAndOnTheChat(string theme)
+    {
+        ThemePalette palette = ThemePalette.Instance;
+
+        // Decoration, not a mark that carries meaning: it only has to be visible where it is drawn.
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.Skeleton"), palette.Color(theme, "Nx.SidebarBg")) >= 6);
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.Skeleton"), palette.Color(theme, "Nx.Surface")) >= 6);
+    }
+
     private static void AssertContrast(string theme, (string Foreground, string Backgrounds)[] pairs, double minimum)
     {
         ThemePalette palette = ThemePalette.Instance;
