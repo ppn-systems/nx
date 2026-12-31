@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// Tree-wide rules of the portal's style sheets: every referenced file exists, nothing is left over, and both themes

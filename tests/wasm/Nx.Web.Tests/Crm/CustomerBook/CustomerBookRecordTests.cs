@@ -11,11 +11,11 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 /// <summary>Adding a customer by hand, and birthday, e-mail and gender on a record.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]
@@ -224,7 +224,7 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
     public async Task TheDetailsCard_DropsWhatItHolds_WhenTheRightToReadIsGone()
     {
         await this.ArrangeBookAsync(Handler, "customers").ConfigureAwait(true);
-        DomRenderer card = await this.RenderAsync<Nx.Web.Components.CustomerDetailsCard>(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);
+        DomRenderer card = await this.RenderAsync<Nx.Web.Components.Crm.CustomerDetailsCard>(new() { ["ContactId"] = this.Data.An.ContactId }).ConfigureAwait(true);
         _ = await card.ByIdAsync("record-email").ConfigureAwait(true);
 
         await PushAsync(card, () => this.Data.PushPermissions!([AdminPermissions.MemberRead])).ConfigureAwait(true);

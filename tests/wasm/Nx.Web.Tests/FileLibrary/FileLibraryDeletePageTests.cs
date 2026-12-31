@@ -13,12 +13,13 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Organization;
+using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>What the page of the file library offers for deleting, and what it says.</summary>
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it rendered.")]

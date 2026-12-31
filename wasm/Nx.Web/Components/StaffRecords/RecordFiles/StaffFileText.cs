@@ -7,9 +7,9 @@ using System.Linq;
 using Microsoft.Extensions.Localization;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.StaffRecords.RecordFiles;
 
 /// <summary>What the files tab and its dialogs say about a file.</summary>
 internal static class StaffFileText

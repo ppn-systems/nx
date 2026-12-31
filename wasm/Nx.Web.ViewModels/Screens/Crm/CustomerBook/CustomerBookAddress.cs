@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>
 /// The table of all customers as it stands in the address: the view, the filters and the order, so that Back and a

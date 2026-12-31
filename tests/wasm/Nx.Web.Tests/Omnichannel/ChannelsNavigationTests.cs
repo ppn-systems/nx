@@ -6,7 +6,7 @@ using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 public sealed class ChannelsNavigationTests
 {

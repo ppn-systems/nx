@@ -168,7 +168,7 @@ internal static class DeadMemberAllowList
         ["Nx.UI.ViewModels.Workspace.Omnichannel.OmnichannelAssignmentViewModel.NamesResolved"] = "Tests wait for or watch the names of the assignees to arrive through it.",
         ["Nx.UI.ViewModels.Workspace.RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["Nx.Web.ViewModels.Configuration.ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
-        ["Nx.Web.ViewModels.Screens.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
+        ["Nx.Web.ViewModels.Screens.People.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>A protected value that is on the page for a short while; in memory only.</summary>
 public sealed class StaffRevealed

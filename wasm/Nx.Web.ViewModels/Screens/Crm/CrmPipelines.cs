@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>
 /// The pipelines the server lists for the member, with their steps, as a CRM page holds them in memory: shared ones

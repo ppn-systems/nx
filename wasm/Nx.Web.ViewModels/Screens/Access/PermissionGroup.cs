@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// Permission entries listed under one heading.

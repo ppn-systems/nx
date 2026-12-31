@@ -10,8 +10,9 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>
 /// Dialog of the data-requests page that exports or anonymises one Zalo group sender. The administrator types the provider

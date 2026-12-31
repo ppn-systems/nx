@@ -16,7 +16,7 @@ using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 public sealed class ServerTrustTests : IAsyncLifetime
 {

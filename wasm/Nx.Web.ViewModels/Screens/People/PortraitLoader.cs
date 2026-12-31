@@ -11,8 +11,9 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>Who is signed in where, as far as pictures care.</summary>
 /// <param name="SignedIn">Whether somebody is signed in.</param>

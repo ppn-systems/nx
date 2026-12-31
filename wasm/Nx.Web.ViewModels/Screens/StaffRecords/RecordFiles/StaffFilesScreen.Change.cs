@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 // Correcting and deleting a file.
 public sealed partial class StaffFilesScreen

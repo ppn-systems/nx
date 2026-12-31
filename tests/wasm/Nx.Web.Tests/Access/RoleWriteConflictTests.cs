@@ -11,10 +11,13 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
+using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Access;
 
 /// <summary>What the members page does when somebody else changed a member's roles in the meantime.</summary>
 public sealed class RoleWriteConflictTests

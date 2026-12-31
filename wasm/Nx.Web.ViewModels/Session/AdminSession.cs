@@ -12,7 +12,8 @@ using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 namespace Nx.Web.ViewModels.Session;
 

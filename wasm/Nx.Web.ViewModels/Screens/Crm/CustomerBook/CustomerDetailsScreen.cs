@@ -9,7 +9,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>
 /// Birthday, e-mail and gender on the record of a customer, in memory only. A write names the version the form was

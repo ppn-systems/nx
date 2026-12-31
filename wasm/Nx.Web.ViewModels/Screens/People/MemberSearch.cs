@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.Members.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// The "search people" part of every place of the portal that picks or lists members: the first page when it opens, a

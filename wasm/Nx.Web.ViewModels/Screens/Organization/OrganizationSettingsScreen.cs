@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>State of the <c>/settings</c> page: the organization's name and the typing indicator and read receipt switch.</summary>
 public sealed class OrganizationSettingsScreen

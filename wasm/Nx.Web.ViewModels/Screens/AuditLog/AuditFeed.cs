@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
 /// The pages of one set of filters, newest first. The server filters by one action at a time, so a question over

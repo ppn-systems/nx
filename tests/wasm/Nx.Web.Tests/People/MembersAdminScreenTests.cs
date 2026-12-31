@@ -9,13 +9,13 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
-using static Nx.Web.Tests.MembersTestSupport;
+using static Nx.Web.Tests.People.MembersTestSupport;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 public sealed class MembersAdminScreenTests
 {

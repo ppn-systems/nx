@@ -14,11 +14,12 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Linking;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 public sealed class ChannelAccountsScreenTests
 {

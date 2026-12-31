@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Connection;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>
 /// Sends one request per item, one after another and paced below the server's rate limit. A short loss of the

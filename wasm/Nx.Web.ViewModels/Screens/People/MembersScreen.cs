@@ -11,10 +11,13 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.People.Bulk;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// State of the <c>/members</c> page: directory with accent-insensitive filter, permission predicates and the member dialogs.

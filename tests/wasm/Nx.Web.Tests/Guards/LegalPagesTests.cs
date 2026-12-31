@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// The static Privacy Policy and Data Deletion Instructions pages, their deploy-time renderer, the service-worker
@@ -364,7 +364,7 @@ public sealed partial class LegalPagesTests
     [Fact]
     public void FooterLinks_ArePresentInSignInChooseServerTrustAndLayout()
     {
-        string links = PortalAssets.ReadSource("Components/LegalLinks.razor");
+        string links = PortalAssets.ReadSource("Layout/LegalLinks.razor");
         foreach (string href in new[] { "privacy/", "data-deletion/" })
         {
             Match anchor = Regex.Match(links, "<a [^>]*href=\"" + Regex.Escape(href) + "\"[^>]*>");

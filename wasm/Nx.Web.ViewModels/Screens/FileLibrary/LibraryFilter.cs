@@ -7,7 +7,7 @@ using System.Globalization;
 using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>
 /// What the file library page shows. It stands in the address as ids and fixed keywords, never a name.

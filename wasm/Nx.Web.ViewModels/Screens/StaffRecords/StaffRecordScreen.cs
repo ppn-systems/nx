@@ -11,9 +11,11 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// One staff record and the form of the section being changed, in memory only. A save names the version the form stands on;

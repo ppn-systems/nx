@@ -9,11 +9,12 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.Tests.Crm;
+using Nx.Web.ViewModels.Screens.Omnichannel;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 /// <summary>The tags page: a colour is also said in words, the archive is closed, and the quota shows only near it.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

@@ -10,9 +10,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
 /// State of <c>/audit</c>. The page address holds the filters: <see cref="ShowAsync"/> applies one, and a change of

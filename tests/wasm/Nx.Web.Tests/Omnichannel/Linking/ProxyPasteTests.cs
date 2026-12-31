@@ -2,10 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Omnichannel.Proxies;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel.Linking;
 
 public sealed class ProxyPasteTests
 {

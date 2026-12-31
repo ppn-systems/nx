@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// Brand assets, the web manifest and the boot contract of <c>index.html</c> that the scripts and the publish step rely on.

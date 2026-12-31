@@ -23,7 +23,7 @@ using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 /// <summary>The socket client cancels a pending request when the connection drops; the portal must survive that.</summary>
 public sealed class AdminSessionDropTests : IAsyncLifetime

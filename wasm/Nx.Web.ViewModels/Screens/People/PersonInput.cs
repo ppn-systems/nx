@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>What the forms that add a person or give a sign-in refuse before anything is sent.</summary>
 public static class PersonInput

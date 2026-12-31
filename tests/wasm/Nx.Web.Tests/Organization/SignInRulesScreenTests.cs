@@ -7,10 +7,10 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 public sealed class SignInRulesScreenTests
 {

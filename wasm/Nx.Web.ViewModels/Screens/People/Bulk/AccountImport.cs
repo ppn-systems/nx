@@ -9,9 +9,11 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>Where the accounts-from-a-file dialog is.</summary>
 public enum ImportPhase

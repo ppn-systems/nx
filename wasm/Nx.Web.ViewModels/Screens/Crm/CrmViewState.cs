@@ -3,9 +3,10 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Deals;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>
 /// How the customers page was last looked at, kept in memory while the page is open so that coming back from a record

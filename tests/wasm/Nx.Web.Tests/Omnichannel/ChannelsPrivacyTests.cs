@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 /// <summary>The QR image is a credential-in-waiting and the portal is administration only.</summary>
 public sealed class ChannelsPrivacyTests

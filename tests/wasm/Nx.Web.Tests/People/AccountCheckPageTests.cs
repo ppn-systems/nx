@@ -25,11 +25,15 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.People;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Bulk;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>Renders the real member list and overview over a real session. Without resources a text is its key.</summary>
 public sealed class AccountCheckPageTests : IAsyncLifetime

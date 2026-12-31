@@ -21,13 +21,15 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Layout;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.Crm;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>Renders the real page over a real <see cref="AdminSession"/> and uses it. Without resources a text is its key.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

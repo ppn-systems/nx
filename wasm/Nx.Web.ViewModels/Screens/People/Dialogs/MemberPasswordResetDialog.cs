@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Password reset dialog of the members page.</summary>
 /// <param name="gate">Shared busy flag.</param>

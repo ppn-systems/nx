@@ -27,17 +27,32 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Components;
-using Nx.Web.Pages;
+using Nx.Web.Components.Access;
+using Nx.Web.Components.Crm;
+using Nx.Web.Components.People;
+using Nx.Web.Pages.Crm;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.Pages.Organization;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
 // The test needs a renderer that runs the after-render step, which HtmlRenderer leaves out.
 #pragma warning disable BL0006
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>
 /// Renders every page that reports unfinished work, gives it such work, and leaves it: a silent update waits while the

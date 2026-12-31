@@ -15,14 +15,16 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
-using Nx.Web.Components;
+using Nx.Web.Components.People.Dialogs;
 using Nx.Web.Layout;
-using Nx.Web.Pages;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>Who sees what of staff records on the real pages. Without resources a text is its key.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer.")]

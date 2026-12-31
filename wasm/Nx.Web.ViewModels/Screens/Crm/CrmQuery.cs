@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Customers;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>
 /// The filters of the customers page as they stand in its address, so that Back and a reload keep them. Ids and words

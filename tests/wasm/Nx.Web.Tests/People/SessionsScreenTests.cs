@@ -10,9 +10,10 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
 using NSubstitute;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 public sealed class SessionsScreenTests
 {

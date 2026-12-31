@@ -6,10 +6,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel.Linking;
 
 public sealed partial class AccessTokenAssetsTests
 {
@@ -43,7 +44,7 @@ public sealed partial class AccessTokenAssetsTests
     [Fact]
     public void Dialog_TokenInput_IsPasswordWithoutBindOrAutocomplete()
     {
-        string text = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
+        string text = PortalAssets.ReadSource("Components/Omnichannel/AccessTokenDialog.razor");
         Match input = TokenInput().Match(text);
 
         Assert.True(input.Success);
@@ -57,7 +58,7 @@ public sealed partial class AccessTokenAssetsTests
     [Fact]
     public void Dialog_And_Flow_HaveNoStorageLoggingOrInteropSinks()
     {
-        string dialog = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
+        string dialog = PortalAssets.ReadSource("Components/Omnichannel/AccessTokenDialog.razor");
         string flow = Flow();
         foreach (string sink in s_sinks)
         {
@@ -69,7 +70,7 @@ public sealed partial class AccessTokenAssetsTests
     [Fact]
     public void Dialog_ClearsTokenFieldBeforeAwaitingSubmit()
     {
-        string text = PortalAssets.ReadSource("Components/AccessTokenDialog.razor");
+        string text = PortalAssets.ReadSource("Components/Omnichannel/AccessTokenDialog.razor");
 
         int clear = text.IndexOf("_token = null", StringComparison.Ordinal);
         int submit = text.IndexOf("Flow.SubmitAsync(", StringComparison.Ordinal);
@@ -94,7 +95,7 @@ public sealed partial class AccessTokenAssetsTests
     [Fact]
     public void ChannelsPage_AddButtons_AreBehindCanManage()
     {
-        string text = PortalAssets.ReadSource("Pages/Channels.razor");
+        string text = PortalAssets.ReadSource("Pages/Omnichannel/Channels.razor");
         int button = text.IndexOf("\"channels-add-\"", StringComparison.Ordinal);
         int gate = text.LastIndexOf("@if (Screen.CanManage)", button, StringComparison.Ordinal);
 

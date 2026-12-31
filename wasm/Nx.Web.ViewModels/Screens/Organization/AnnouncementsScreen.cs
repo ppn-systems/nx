@@ -13,7 +13,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>
 /// State of the <c>/announcements</c> page: the organization's announcements, the editor with its preview, and the

@@ -3,9 +3,9 @@
 
 using System.Globalization;
 using Microsoft.Extensions.Localization;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.Access;
 
 /// <summary>The words for a permission entry. One the portal does not know keeps its raw name.</summary>
 internal static class PermissionText

@@ -7,10 +7,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Bulk;
 
 public sealed class BulkRunnerTests
 {

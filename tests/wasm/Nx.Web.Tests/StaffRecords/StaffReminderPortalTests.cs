@@ -18,12 +18,14 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Layout;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.Crm;
+using Nx.Web.ViewModels.Screens.AuditLog;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>What is due, as the portal tells it: the number, the notice, the page and the figures of the shell.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer.")]

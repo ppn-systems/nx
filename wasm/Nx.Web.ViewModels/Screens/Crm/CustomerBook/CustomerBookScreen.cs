@@ -12,7 +12,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>The clients the table of all customers reads with; null while not connected.</summary>
 public sealed record CustomerBookClients(

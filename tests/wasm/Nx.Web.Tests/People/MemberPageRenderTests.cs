@@ -13,19 +13,19 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.People;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Abstractions;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>Renders the real member page over a real <see cref="AdminSession"/>. Without resources a text is its key.</summary>
 public sealed class MemberPageRenderTests : IAsyncLifetime

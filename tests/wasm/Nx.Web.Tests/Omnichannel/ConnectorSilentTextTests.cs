@@ -6,10 +6,10 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Nx.Contracts.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 /// <summary>What an administrator reads when the connector does not answer a QR login.</summary>
 public sealed class ConnectorSilentTextTests

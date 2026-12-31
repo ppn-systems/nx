@@ -17,12 +17,13 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Components;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Components.Omnichannel;
+using Nx.Web.Pages.Organization;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel.Linking;
 
 /// <summary>A sign-in from a server abroad without a proxy is warned about and confirmed, never blocked for good.</summary>
 public sealed class AbroadSignInTests : IDisposable

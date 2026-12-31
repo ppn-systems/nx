@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// State of <c>/members/{id}</c>: one member of the directory, with that member's devices and latest audit entries. The

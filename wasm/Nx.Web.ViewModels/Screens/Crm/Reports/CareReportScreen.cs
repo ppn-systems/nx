@@ -12,7 +12,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.Reports;
 
 /// <summary>A channel account the figures can be narrowed to.</summary>
 public sealed record CareAccount(Guid ChannelAccountId, string Name);

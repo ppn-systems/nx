@@ -10,10 +10,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
-using static Nx.Web.Tests.MembersTestSupport;
+using static Nx.Web.Tests.People.MembersTestSupport;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Dialogs;
 
 public sealed class MemberExportDialogTests
 {

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
 /// One displayed audit entry: the entry, its sentence template key and the parsed detail.

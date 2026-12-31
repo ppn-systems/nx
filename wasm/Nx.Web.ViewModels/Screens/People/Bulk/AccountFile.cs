@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Nx.Contracts.Identity.Roles;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>Reads the accounts file and names every problem at its line. The rules repeat the server's; it decides.</summary>
 public static class AccountFile

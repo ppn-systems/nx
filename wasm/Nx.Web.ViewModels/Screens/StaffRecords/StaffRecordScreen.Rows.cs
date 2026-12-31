@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 // The repeated rows: contracts with their annexes, pay, events and years.
 public sealed partial class StaffRecordScreen

@@ -4,7 +4,7 @@
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// What a form does with one protected value. It starts empty, and an empty field keeps what is stored: the value itself

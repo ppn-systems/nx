@@ -16,11 +16,15 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
+using Nx.Web.Tests.Omnichannel;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.AuditLog;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>
 /// The places of the portal that pick or list people, in an organization of 500: somebody past the 200th name is found,

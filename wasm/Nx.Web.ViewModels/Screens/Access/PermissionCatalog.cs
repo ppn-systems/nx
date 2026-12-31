@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// What the portal knows about the server's permission nodes: heading, texts, and which need care. A test compares

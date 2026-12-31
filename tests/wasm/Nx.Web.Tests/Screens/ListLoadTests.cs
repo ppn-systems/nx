@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 public sealed class ListLoadTests
 {

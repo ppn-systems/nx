@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>A change to a room that waits for the administrator's confirmation.</summary>
 /// <param name="Kind">What would change.</param>

@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// The dialog that adds or corrects one repeated row. The id of the row is made when the dialog opens and stays, so that

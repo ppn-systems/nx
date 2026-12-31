@@ -9,7 +9,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>Adding a customer by hand. What is typed is in memory only and is dropped when the form closes.</summary>
 public sealed class CustomerAddScreen

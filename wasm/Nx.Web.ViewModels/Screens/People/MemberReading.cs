@@ -12,7 +12,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// What one member list says about who is active. Both lists of the server are cut at a fixed size, so a member who is

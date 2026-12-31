@@ -12,7 +12,7 @@ using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>State of the <c>/storage</c> page: the organization's storage use and its limit.</summary>
 public sealed class StorageScreen

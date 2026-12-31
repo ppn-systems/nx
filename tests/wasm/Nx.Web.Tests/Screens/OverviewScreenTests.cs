@@ -19,11 +19,15 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
+using Nx.Web.Tests.Omnichannel;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm.Reports;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>The overview: a verdict that never claims more than was checked, the customers of this moment, and one block per right.</summary>
 public sealed class OverviewScreenTests

@@ -11,7 +11,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 // Opening a protected value: one press, one request, and the answer stays on the page for a short while only.
 public sealed partial class StaffRecordScreen

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.Reports;
 
 /// <summary>The period of the statistics page.</summary>
 public enum CarePeriodChoice

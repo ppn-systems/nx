@@ -19,12 +19,13 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.Organization;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 /// <summary>Renders the real unit page over a real <see cref="AdminSession"/>. Without resources a text is its key.</summary>
 public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime

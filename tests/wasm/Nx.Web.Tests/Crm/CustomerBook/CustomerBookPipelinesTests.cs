@@ -7,9 +7,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Socket.Omnichannel;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 /// <summary>The table of all customers of an organization with two pipelines whose steps have the same names.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

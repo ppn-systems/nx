@@ -8,8 +8,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>One of the two entries to merge, as it was read before the question.</summary>
 public sealed record MergeSide(

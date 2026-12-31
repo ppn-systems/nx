@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The words, amounts and times of the CRM pages. The limits are those the server enforces.</summary>
 public static class CrmText

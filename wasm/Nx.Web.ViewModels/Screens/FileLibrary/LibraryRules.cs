@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>What the file library page may do with a file.</summary>
 public enum LibraryAccess

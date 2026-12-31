@@ -12,10 +12,10 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 /// <summary>The logo of the settings page: what is asked of the server and the browser, in which order, and what is said.</summary>
 public sealed class OrganizationLogoScreenTests

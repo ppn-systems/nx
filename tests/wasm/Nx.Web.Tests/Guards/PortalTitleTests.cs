@@ -9,7 +9,7 @@ using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>A page of the menu is titled with its word there, so a reader finds one name for one place.</summary>
 public sealed partial class PortalTitleTests

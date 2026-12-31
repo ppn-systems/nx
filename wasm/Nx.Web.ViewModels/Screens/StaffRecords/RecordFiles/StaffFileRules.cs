@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 /// <summary>The rules of the files tab that need no connection: the slots, the accepted types and the names sent.</summary>
 public static class StaffFileRules

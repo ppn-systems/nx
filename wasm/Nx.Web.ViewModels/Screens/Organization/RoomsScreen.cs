@@ -11,8 +11,9 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>
 /// State of the <c>/rooms</c> page: the list of the organization's channels and the panel of one room with its members.

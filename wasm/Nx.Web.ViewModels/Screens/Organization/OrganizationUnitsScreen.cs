@@ -11,7 +11,7 @@ using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>State of the <c>/units</c> page: unit list, kind filter, create/rename dialog and delete confirmation.</summary>
 public sealed class OrganizationUnitsScreen

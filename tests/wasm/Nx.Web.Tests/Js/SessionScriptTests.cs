@@ -4,7 +4,7 @@
 using System;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Js;
 
 /// <summary>File-based guards for <c>wwwroot/js/session.js</c> (the project has no JavaScript runtime).</summary>
 public sealed class SessionScriptTests

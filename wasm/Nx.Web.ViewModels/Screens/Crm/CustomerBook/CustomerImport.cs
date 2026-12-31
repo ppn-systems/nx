@@ -11,9 +11,10 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>
 /// Adds customers from a CSV file. The file stays in memory and is dropped when the dialog closes, the page is left or

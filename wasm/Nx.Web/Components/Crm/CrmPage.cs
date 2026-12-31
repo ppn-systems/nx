@@ -3,7 +3,7 @@
 
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.Crm;
 
 /// <summary>A page of customers: it drops them from memory as soon as the right to read them is gone.</summary>
 public abstract class CrmPage : ReconnectingPage

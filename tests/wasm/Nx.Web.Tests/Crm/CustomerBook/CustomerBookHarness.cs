@@ -13,10 +13,10 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
-using static Nx.Web.Tests.DealStagesFake;
+using Nx.Web.Pages.Crm;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 /// <summary>The CRM harness with a book of customers behind it, and the customers page shown on the table.</summary>
 public abstract class CustomerBookHarness : CrmHarness

@@ -13,10 +13,11 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel.Linking;
 
 /// <summary>Proxies on the channel accounts page and in the QR login dialog.</summary>
 public sealed class ChannelAccountProxyTests

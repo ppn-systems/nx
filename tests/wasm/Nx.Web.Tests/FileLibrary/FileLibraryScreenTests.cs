@@ -11,10 +11,10 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.FileLibrary;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>The filter in the address, the days of the organization, and what a download does.</summary>
 public sealed class FileLibraryScreenTests

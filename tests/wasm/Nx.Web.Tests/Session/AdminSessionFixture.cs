@@ -15,7 +15,7 @@ using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 /// <summary>An <see cref="AdminSession"/> over fakes, with the sign-in and token answers of one server.</summary>
 public abstract class AdminSessionFixture : IAsyncLifetime

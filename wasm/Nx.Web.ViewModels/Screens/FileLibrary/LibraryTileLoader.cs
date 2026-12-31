@@ -12,8 +12,10 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>
 /// Decides which small pictures of the file library are asked for and when: only for cards on screen that may load by

@@ -13,7 +13,7 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>Phase of the QR login dialog.</summary>
 public enum QrLoginPhase

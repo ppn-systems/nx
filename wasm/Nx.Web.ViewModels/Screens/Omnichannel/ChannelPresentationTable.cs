@@ -4,8 +4,9 @@
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>Display data of one channel platform in the admin portal (resource keys only, never capability facts).</summary>
 /// <param name="Kind">The platform.</param>

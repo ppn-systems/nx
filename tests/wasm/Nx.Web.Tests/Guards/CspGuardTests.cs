@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// Keeps the portal compatible with its strict Content-Security-Policy: same-origin styles only, no inline style,

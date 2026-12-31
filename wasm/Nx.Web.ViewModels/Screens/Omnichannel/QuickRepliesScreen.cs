@@ -15,7 +15,7 @@ using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>One name a quick reply may leave to be filled in.</summary>
 /// <param name="Token">What stands in the text.</param>

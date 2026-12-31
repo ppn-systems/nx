@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 // What is due. The fake holds the items a test enters; a term that is over is not worked out from the records.
 internal sealed partial class StaffFake

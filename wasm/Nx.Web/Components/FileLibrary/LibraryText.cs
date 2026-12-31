@@ -4,9 +4,9 @@
 using Microsoft.Extensions.Localization;
 using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.FileLibrary;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.FileLibrary;
 
 /// <summary>The words of the file library: who, where and what. A name that the reader is not told is said in words.</summary>
 internal static class LibraryText

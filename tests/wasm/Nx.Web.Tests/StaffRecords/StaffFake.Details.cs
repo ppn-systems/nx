@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 // Protected values, the rows of a record, deleting it and the term of keeping.
 internal sealed partial class StaffFake

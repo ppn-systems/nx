@@ -11,7 +11,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>
 /// State of the <c>/tags</c> page: the organization's tag catalog, the editor and the archive confirmation.

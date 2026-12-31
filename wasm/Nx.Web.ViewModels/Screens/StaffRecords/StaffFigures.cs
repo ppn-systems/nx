@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>Reads and writes the figures typed into the forms of a staff record.</summary>
 public static class StaffFigures

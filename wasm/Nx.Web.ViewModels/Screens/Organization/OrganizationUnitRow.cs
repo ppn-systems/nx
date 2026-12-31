@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>One row of the organization units table.</summary>
 public sealed record OrganizationUnitRow(Guid UnitId, OrganizationUnitKind Kind, string Name, int MemberCount)

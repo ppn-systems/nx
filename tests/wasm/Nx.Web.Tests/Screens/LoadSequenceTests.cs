@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 public sealed class LoadSequenceTests
 {

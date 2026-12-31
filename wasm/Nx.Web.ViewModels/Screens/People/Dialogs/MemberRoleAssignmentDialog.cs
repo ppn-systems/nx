@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Role assignment dialog of the members page.</summary>
 public sealed class MemberRoleAssignmentDialog

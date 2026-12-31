@@ -12,7 +12,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>A person the add form made, or found again after a lost answer.</summary>
 /// <param name="RecordId">The record, or empty when only the account is known.</param>

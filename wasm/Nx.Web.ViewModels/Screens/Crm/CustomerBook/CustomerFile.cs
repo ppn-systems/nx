@@ -9,9 +9,10 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>Reads a file of customers and names the problem of each line. The rules repeat the server's; it decides.</summary>
 public static class CustomerFile

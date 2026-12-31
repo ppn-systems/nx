@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 /// <summary>One chosen file on its way. A stored file leaves the list.</summary>
 public sealed class StaffUpload

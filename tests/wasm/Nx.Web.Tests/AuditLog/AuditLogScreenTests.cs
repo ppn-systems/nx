@@ -13,11 +13,12 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.AuditLog;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.AuditLog;
 
 public sealed class AuditLogScreenTests
 {

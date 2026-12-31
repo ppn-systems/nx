@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Socket.Connection;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>
 /// A long file goes in many packets, faster than the server takes them. A refused one never reached its handler, so the

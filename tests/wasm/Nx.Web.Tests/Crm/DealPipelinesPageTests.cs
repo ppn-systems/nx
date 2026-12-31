@@ -14,13 +14,14 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>The pipelines of the "deal-stages" page: who sees what, and each change sent.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The pipeline being created or edited.</summary>
 public sealed class DealPipelineForm

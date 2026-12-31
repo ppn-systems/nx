@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The step of a deal being created or edited.</summary>
 public sealed class DealStageDraft

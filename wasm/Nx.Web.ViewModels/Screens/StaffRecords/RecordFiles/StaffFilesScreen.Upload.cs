@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 // Sending: one run at a time, one file after the other, each with its own link asked for just before it is sent.
 public sealed partial class StaffFilesScreen

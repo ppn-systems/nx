@@ -12,11 +12,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>The rules of the staff record screens that need no page.</summary>
 public sealed class StaffScreenTests

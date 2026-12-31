@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// The code of a new role, made from its name: lowercase letters, digits and single hyphens, as the server accepts it.

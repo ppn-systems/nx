@@ -14,13 +14,15 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
-using Nx.Web.Components;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Components.People;
+using Nx.Web.Components.StaffRecords;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.Crm;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>The tabs of a person on the real pages: who gets which control, and when an opened value leaves the page.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer.")]

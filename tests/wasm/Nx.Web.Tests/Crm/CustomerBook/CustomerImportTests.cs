@@ -15,10 +15,12 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 public sealed class CustomerImportTests
 {

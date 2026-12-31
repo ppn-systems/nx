@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// State of <c>/staff-reminders</c>: what is due, or what is hidden for now, page by page. The names live here and go

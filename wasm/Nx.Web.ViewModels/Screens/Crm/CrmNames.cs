@@ -8,9 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The names of the members in charge, read once and then only for an id not met before. In memory only.</summary>
 public sealed class CrmNames

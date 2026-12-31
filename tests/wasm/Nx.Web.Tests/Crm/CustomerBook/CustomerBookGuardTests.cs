@@ -7,10 +7,11 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 /// <summary>Answers that arrive too late: after forgetting, closing, asking something else or asking twice.</summary>
 public sealed class CustomerBookGuardTests : CustomerBookHarness

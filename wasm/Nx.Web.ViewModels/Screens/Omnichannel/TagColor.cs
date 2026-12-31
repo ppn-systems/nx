@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>
 /// One of the eight colours the chat app offers for a tag. <see cref="Key"/> names the colour in text and in the

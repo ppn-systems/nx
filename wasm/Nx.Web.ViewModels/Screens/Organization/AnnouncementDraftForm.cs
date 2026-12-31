@@ -4,7 +4,7 @@
 using Nx.Contracts.Identity.Announcements;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>How long an announcement is shown.</summary>
 public enum AnnouncementEnd

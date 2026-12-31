@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>One thing wrong with a line of the file.</summary>
 /// <param name="Key">Localization key.</param>

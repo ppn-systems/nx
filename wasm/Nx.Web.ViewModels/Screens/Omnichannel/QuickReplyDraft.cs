@@ -3,7 +3,7 @@
 
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>The shared quick reply being created or edited.</summary>
 public sealed class QuickReplyDraft

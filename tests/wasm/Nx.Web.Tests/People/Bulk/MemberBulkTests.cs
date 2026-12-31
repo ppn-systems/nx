@@ -9,11 +9,12 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Bulk;
 
 public sealed class MemberBulkTests
 {

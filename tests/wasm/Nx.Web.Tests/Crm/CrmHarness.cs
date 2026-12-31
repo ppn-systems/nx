@@ -22,15 +22,20 @@ using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.Tests.FileLibrary;
+using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Abstractions;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>
 /// A signed-in portal over substitute socket clients that hold a few customers, and the real pages rendered on it.

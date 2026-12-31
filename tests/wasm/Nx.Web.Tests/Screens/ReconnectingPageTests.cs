@@ -27,12 +27,16 @@ using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.Pages.Organization;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>Drives the real unit members page through connection losses of a real <see cref="AdminSession"/>.</summary>
 public sealed class ReconnectingPageTests : IAsyncLifetime

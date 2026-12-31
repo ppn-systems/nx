@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 // Viewing and downloading: one press, one request, and nothing by itself.
 public sealed partial class StaffFilesScreen

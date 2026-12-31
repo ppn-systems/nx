@@ -6,7 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// Which text a caught exception gets is decided by <c>ScreenErrors.ForException</c> alone: a <c>catch</c> block that

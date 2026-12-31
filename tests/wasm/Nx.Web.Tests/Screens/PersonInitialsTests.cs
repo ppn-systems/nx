@@ -4,7 +4,7 @@
 using Nx.Web.ViewModels.Text;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 public sealed class PersonInitialsTests
 {

@@ -13,10 +13,11 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.FileLibrary;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>The budgets of the small pictures: how many links, how many transfers, how many bytes, and when to stop.</summary>
 public sealed class FileLibraryLoaderTests : IDisposable

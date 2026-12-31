@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>What roles allow, worked out from the role list the way the server compiles it.</summary>
 public static class RoleCompiler

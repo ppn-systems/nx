@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 /// <summary>What is typed to correct a file: its name, its kind and the row it belongs to.</summary>
 public sealed class StaffFileForm

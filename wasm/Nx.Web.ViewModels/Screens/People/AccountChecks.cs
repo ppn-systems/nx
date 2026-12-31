@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>The rules of <see cref="AccountCheck"/> and the address of the member list that carries one.</summary>
 public static class AccountChecks

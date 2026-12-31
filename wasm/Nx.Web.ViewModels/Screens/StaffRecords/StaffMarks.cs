@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>What needs attention on one row of the list. Who has left has no mark for a contract.</summary>
 public readonly record struct StaffMarks(bool Missing, bool Expiring, bool Expired, bool Left)

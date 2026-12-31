@@ -15,13 +15,14 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 /// <summary>The table of all customers on the customers page: what it shows, asks and forgets.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

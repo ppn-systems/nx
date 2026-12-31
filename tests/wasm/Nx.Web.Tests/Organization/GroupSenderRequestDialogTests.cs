@@ -11,10 +11,13 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
+using Nx.Web.Tests.Omnichannel;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 public sealed class GroupSenderRequestDialogTests
 {

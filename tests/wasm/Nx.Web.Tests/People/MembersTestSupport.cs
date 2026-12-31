@@ -11,9 +11,9 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>The signed-in owner, one other member and a loaded <see cref="MembersScreen"/>.</summary>
 internal static class MembersTestSupport

@@ -15,10 +15,11 @@ using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.AuditLog;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.AuditLog;
 
 /// <summary>Merged pages, partial loads, stale answers, member search and reconnect of the audit page.</summary>
 public sealed class AuditFeedTests

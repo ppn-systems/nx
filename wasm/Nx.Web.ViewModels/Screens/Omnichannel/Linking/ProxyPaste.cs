@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Sockets;
 using Nx.Contracts.Omnichannel.Proxies;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>What the text of the host box turned out to be.</summary>
 public enum ProxyPasteStatus

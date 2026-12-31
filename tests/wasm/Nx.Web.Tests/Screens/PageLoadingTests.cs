@@ -27,14 +27,24 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Components;
-using Nx.Web.Pages;
+using Nx.Web.Components.Omnichannel;
+using Nx.Web.Pages.Crm;
+using Nx.Web.Pages.Omnichannel;
+using Nx.Web.Pages.Organization;
+using Nx.Web.Tests.Omnichannel;
+using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm.Reports;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>
 /// What the pages show while an answer is out, once it is in and when it fails. Without resources a text is its key.

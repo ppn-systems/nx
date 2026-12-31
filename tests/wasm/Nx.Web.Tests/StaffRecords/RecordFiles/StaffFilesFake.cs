@@ -13,9 +13,9 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords.RecordFiles;
 
 /// <summary>The files as the server would keep them, with invented names. A test may replace any answer.</summary>
 internal sealed class StaffFilesFake

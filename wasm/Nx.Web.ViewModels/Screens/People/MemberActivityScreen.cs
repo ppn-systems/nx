@@ -9,9 +9,10 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.AuditLog;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>The latest audit entries by and about one member, shown on that member's page.</summary>
 public sealed class MemberActivityScreen

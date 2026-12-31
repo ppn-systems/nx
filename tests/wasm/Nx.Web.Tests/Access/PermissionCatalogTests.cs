@@ -9,10 +9,10 @@ using Nalix.Abstractions.Security;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Access;
 
 /// <summary>The portal's description of permissions follows the server's catalog, in both languages.</summary>
 public sealed class PermissionCatalogTests

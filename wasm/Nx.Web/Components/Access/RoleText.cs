@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Localization;
 using Nx.Contracts.Identity.Roles;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.Access;
 
 /// <summary>The words for a role, see <see cref="RoleNaming"/>.</summary>
 internal static class RoleText

@@ -22,10 +22,11 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 public sealed class DataRequestsScreenTests
 {

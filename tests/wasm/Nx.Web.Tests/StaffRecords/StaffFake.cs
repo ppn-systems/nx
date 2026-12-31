@@ -12,7 +12,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>The people as the server would keep them: records with versions, accounts, one account per record.</summary>
 internal sealed partial class StaffFake

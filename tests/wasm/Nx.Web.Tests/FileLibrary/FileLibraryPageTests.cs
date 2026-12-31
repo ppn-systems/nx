@@ -13,13 +13,15 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.Layout;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Organization;
+using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.FileLibrary;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>The page of the file library: what each right shows, what is asked for and what stays after leaving.</summary>
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it rendered.")]

@@ -2,8 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Identity.Audit;
+using Nx.Web.ViewModels.Screens.Access;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
 /// Maps <see cref="AuditAction"/> values to localization keys without reflection.

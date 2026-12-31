@@ -4,8 +4,9 @@
 using System;
 using System.Linq;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// The filters of the list of people. They stand in the address as fixed keywords, so that a reload and the way back keep

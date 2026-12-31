@@ -9,10 +9,12 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.AuditLog;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Access;
 
 public sealed class RoleNamingTests
 {

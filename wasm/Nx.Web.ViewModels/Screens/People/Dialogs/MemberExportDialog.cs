@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Personal-data export dialog of the members page.</summary>
 /// <param name="gate">Shared busy flag.</param>

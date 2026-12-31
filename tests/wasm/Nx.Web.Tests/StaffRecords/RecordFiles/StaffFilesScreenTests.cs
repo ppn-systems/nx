@@ -16,10 +16,12 @@ using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords;
+using Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords.RecordFiles;
 
 /// <summary>The files tab without a page: what is sent, what is said, and what stops when.</summary>
 public sealed class StaffFilesScreenTests

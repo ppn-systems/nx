@@ -13,10 +13,13 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>The choice of the member list that finds the accounts needing a look.</summary>
 public sealed class AccountCheckScreenTests

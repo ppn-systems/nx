@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Nx.Contracts.Identity.Audit;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>A quick date range of the audit page; <see cref="Custom"/> is any other range.</summary>
 public enum AuditRange

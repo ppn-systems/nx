@@ -4,7 +4,7 @@
 using System;
 using Nx.Socket.Storage;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>How full the organization's storage is against the limit that applies.</summary>
 public sealed record StorageLevel(long UsedBytes, long LimitBytes)

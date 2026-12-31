@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.Reports;
 
 /// <summary>A waiting time in words, with the unit texts of the page language.</summary>
 public static class CareDurationFormat

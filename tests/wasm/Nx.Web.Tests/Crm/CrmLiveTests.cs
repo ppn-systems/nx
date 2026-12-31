@@ -11,10 +11,10 @@ using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Crm;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>The CRM over a connection that drops, and while a form holds typed text.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

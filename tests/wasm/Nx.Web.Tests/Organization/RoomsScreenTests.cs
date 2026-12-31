@@ -13,10 +13,11 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 /// <summary>The <c>/rooms</c> page: one request per page, confirmed changes, and refusals in words.</summary>
 public sealed class RoomsScreenTests

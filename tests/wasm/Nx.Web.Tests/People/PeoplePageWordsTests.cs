@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>
 /// The pages of people speak of people: no text on them says "record" or "link", and the list does not call an employee
@@ -18,17 +18,17 @@ public sealed partial class PeoplePageWordsTests
 {
     private static readonly string[] s_pages =
     [
-        "Pages/Members.razor", "Pages/Member.razor", "Pages/StaffRecord.razor",
-        "Components/PeopleList.razor", "Components/PersonPage.razor", "Components/PersonAddDialog.razor",
-        "Components/PersonPickDialog.razor", "Components/PersonMergeDialog.razor", "Components/MemberAccountView.razor",
-        "Components/StaffPersonalTab.razor", "Components/StaffWorkTab.razor", "Components/StaffSignInTab.razor",
-        "Pages/StaffReminders.razor", "Components/EraseMemberDialog.razor", "Components/ProvisionMemberDialog.razor",
-        "Components/StaffPapersSection.razor", "Components/StaffSecretFact.razor", "Components/StaffSecretInput.razor",
-        "Components/StaffProtectionNote.razor", "Components/StaffFormButtons.razor", "Components/StaffContractsTab.razor",
-        "Components/StaffPayTab.razor", "Components/StaffHistoryTab.razor", "Components/StaffRowDialog.razor",
-        "Components/StaffDeleteSection.razor", "Components/StaffRetentionLine.razor",
-        "Components/StaffFilesTab.razor", "Components/StaffFilePick.razor", "Components/StaffFileUploads.razor",
-        "Components/StaffFilePreview.razor", "Components/StaffFileDialog.razor", "Components/StaffFileText.cs",
+        "Pages/People/Members.razor", "Pages/People/Member.razor", "Pages/People/StaffRecord.razor",
+        "Components/People/PeopleList.razor", "Components/People/PersonPage.razor", "Components/People/PersonAddDialog.razor",
+        "Components/People/PersonPickDialog.razor", "Components/People/PersonMergeDialog.razor", "Components/People/MemberAccountView.razor",
+        "Components/StaffRecords/StaffPersonalTab.razor", "Components/StaffRecords/StaffWorkTab.razor", "Components/StaffRecords/StaffSignInTab.razor",
+        "Pages/People/StaffReminders.razor", "Components/People/Dialogs/EraseMemberDialog.razor", "Components/People/Dialogs/ProvisionMemberDialog.razor",
+        "Components/StaffRecords/StaffPapersSection.razor", "Components/StaffRecords/StaffSecretFact.razor", "Components/StaffRecords/StaffSecretInput.razor",
+        "Components/StaffRecords/StaffProtectionNote.razor", "Components/StaffRecords/StaffFormButtons.razor", "Components/StaffRecords/StaffContractsTab.razor",
+        "Components/StaffRecords/StaffPayTab.razor", "Components/StaffRecords/StaffHistoryTab.razor", "Components/StaffRecords/StaffRowDialog.razor",
+        "Components/StaffRecords/StaffDeleteSection.razor", "Components/StaffRecords/StaffRetentionLine.razor",
+        "Components/StaffRecords/RecordFiles/StaffFilesTab.razor", "Components/StaffRecords/RecordFiles/StaffFilePick.razor", "Components/StaffRecords/RecordFiles/StaffFileUploads.razor",
+        "Components/StaffRecords/RecordFiles/StaffFilePreview.razor", "Components/StaffRecords/RecordFiles/StaffFileDialog.razor", "Components/StaffRecords/RecordFiles/StaffFileText.cs",
     ];
 
     // The role notice names the permission.

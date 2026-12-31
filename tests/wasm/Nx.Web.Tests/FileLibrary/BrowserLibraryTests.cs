@@ -8,7 +8,7 @@ using Nx.Web.Services;
 using Nx.Web.ViewModels.Configuration;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>The listener that the script of the library calls back into.</summary>
 public sealed class BrowserLibraryTests

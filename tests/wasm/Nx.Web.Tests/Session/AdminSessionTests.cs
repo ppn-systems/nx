@@ -10,6 +10,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
@@ -21,7 +22,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 public sealed class AdminSessionTests : AdminSessionFixture
 {

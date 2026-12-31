@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>Search over the member directory by name, ignoring case and Vietnamese accents.</summary>
 public sealed class AuditPersonPicker

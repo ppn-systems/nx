@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>
 /// Typed-confirmation state of the erase-member dialog. The admin must type the member's e-mail (or the display name when

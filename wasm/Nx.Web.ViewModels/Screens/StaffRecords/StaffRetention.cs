@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>The retention term of the organization and the dialog that changes it.</summary>
 public sealed class StaffRetention

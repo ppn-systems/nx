@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Edit (name and email) dialog of the members page.</summary>
 public sealed class MemberEditDialog

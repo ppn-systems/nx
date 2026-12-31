@@ -14,7 +14,7 @@ using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// State of the pages of roles: the list with member counts and the comparison, and the draft of the role being

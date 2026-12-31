@@ -89,21 +89,21 @@ never uploads, the pictures members set of themselves and the files of the file 
 otherwise `connect-src 'self' wss:` and the portal sends nothing. A link is a credential that lasts 5 minutes: our code writes it
 nowhere, but the browser may print its own line about a failed request.
 
-**The file library** (`Pages/Files.razor`, only with `compliance.file.read`). `library.js` watches the cards on screen;
+**The file library** (`Pages/Organization/Files.razor`, only with `compliance.file.read`). `library.js` watches the cards on screen;
 `LibraryTileLoader` asks links for those that are pictures of at most 3 MB and may be opened, 12 to a packet, three transfers at once,
 200 MB for a sign-in. Every other file takes a press. Every link is audited, so it is used once and kept nowhere. `decode.js`, shared with
 `portraits.js`, reads one picture at a time into pixels; the small copies (240 px, at most 200) live in memory only. Each user of
 `transfer.js` has a group of its own, so stopping one leaves the others running.
 With `compliance.file.delete` too, `LibraryChoice` holds what is ticked and `LibraryDeletionRun` sends it (`LibraryDeleteDialog`).
 
-**Files of a staff record** (`Components/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
+**Files of a staff record** (`Components/StaffRecords/RecordFiles/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
 list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word
 file has no preview, only a download: a frame or object needs a wider CSP; a `blob:` address opened in a new tab puts the document on the
 portal's origin and outlives the sign-out; and a bundled PDF library would parse a file from outside inside the page that holds the token.
 
 So: no `<style>`, no `style="…"` attribute (not even from Razor), no inline script or event-handler attribute, no remote
 stylesheet, font, image or script. A state is a CSS class from a fixed set; a dynamic value is a CSS custom property set through
-the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs` enforces this.
+the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTests.cs` enforces this.
 
 ### Components
 
@@ -118,7 +118,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.btn--add` | The one solid button of a page header that adds something: a plus is drawn before its label | `<button class="btn btn--primary btn--add">Thêm thẻ</button>` |
 | `.back-link` | The way back, above the page title (a member, a customer, a unit's members, a channel's routing). It stands on the title's left edge and is only as wide as its words; `css/layout.css` places it, so a page adds no wrapper and no class | `<a class="back-link" href="members">…</a>` |
 | `.tabs` | The parts of one page (a staff record, roles), drawn like the strip; the current button has `aria-pressed="true"` | `<div class="tabs" role="group" aria-label="…"><button aria-pressed="true">…</button></div>` |
-| `.toolbar` > `.field--search` > `.search`, `.filter-count`, `.filter-panel`, `.chips` > `.chip` > `.chip__cross` | The bar over a list: a search box, a "Lọc" button with the number of filters in use, the filters in a panel, a chip with a cross for each one and "Xóa lọc". No search text or person's name goes into the address | see `Pages/Rooms.razor` |
+| `.toolbar` > `.field--search` > `.search`, `.filter-count`, `.filter-panel`, `.chips` > `.chip` > `.chip__cross` | The bar over a list: a search box, a "Lọc" button with the number of filters in use, the filters in a panel, a chip with a cross for each one and "Xóa lọc". No search text or person's name goes into the address | see `Pages/Organization/Rooms.razor` |
 | `.field__unit-row` | A short number with its unit beside it | `<span class="field__unit-row"><input type="number" />ngày</span>` |
 | `.btn.is-loading` | Spinner in place of the label, keeps width; add `aria-busy="true"` and `disabled` | `<button class="btn btn--primary is-loading" aria-busy="true" disabled>Save</button>` |
 | `ActionMenu` (Razor) | The "…" button of a row that has more than two actions. A native popover in the top layer, so no scrolling box clips it; Escape and a click outside close it; arrow keys move in it (`js/menu.js`). It also closes when focus leaves it. Without the popover API the items lie in the row instead. A list whose rows hold one needs `@key`, or an open menu can pass to another row. A bottom sheet below 900 px | `<ActionMenu Id="member-menu-…" Label="…"><button class="menu__item">…</button></ActionMenu>` |

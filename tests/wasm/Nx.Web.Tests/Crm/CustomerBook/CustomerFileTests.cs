@@ -7,10 +7,11 @@ using Nx.Contracts.Identity.Members;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm.CustomerBook;
 
 public sealed class CustomerFileTests
 {

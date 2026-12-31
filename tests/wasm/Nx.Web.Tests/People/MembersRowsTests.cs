@@ -10,11 +10,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
-using Nx.Web.Pages;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>The account table draws its rows in steps. Without resources a text is its key.</summary>
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it rendered.")]

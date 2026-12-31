@@ -12,7 +12,7 @@ using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>State of the logo on the <c>/settings</c> page: shown, changed and removed.</summary>
 public sealed class OrganizationLogoScreen

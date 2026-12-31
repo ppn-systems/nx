@@ -25,11 +25,14 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.Layout;
 using Nx.Web.Pages;
+using Nx.Web.Pages.Omnichannel;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 /// <summary>A customer channel that is down shows as down, and since when, everywhere the portal counts channels.</summary>
 public sealed class ChannelHealthPortalTests : IAsyncLifetime

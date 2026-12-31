@@ -15,7 +15,7 @@ using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>Parts that fold: what folding may and may not do.</summary>
 public sealed partial class StaffDetailsPageTests

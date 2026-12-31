@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Js;
 
 /// <summary>
 /// The portal's theme: <c>js/theme.js</c> run by Node (part of every build machine) against a stand-in page, and the
@@ -170,7 +170,7 @@ public sealed partial class ThemeTests
         int chooser = layout.IndexOf("<ThemeChooser />", StringComparison.Ordinal);
         Assert.True(menu > 0 && chooser > menu && chooser < layout.IndexOf("id=\"sign-out\"", StringComparison.Ordinal));
 
-        string component = PortalAssets.ReadSource("Components/ThemeChooser.razor");
+        string component = PortalAssets.ReadSource("Layout/ThemeChooser.razor");
         Assert.Equal(["system", "light", "dark"], Radio().Matches(component).Select(static m => m.Groups[1].Value));
         Assert.Contains("InvokeVoidAsync(\"nxTheme.sync\")", component, StringComparison.Ordinal);
         Assert.Contains("catch (JSException)", component, StringComparison.Ordinal);
@@ -198,7 +198,7 @@ public sealed partial class ThemeTests
     [Fact]
     public void Chooser_IsAPillGroupThatShowsTheChoiceAndTheFocus()
     {
-        string component = PortalAssets.ReadSource("Components/ThemeChooser.razor");
+        string component = PortalAssets.ReadSource("Layout/ThemeChooser.razor");
         string sheet = PortalAssets.ReadWwwroot("css/controls.css");
 
         Assert.Contains("<span class=\"segmented\">", component, StringComparison.Ordinal);

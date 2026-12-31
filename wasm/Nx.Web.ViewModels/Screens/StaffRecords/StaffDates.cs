@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
 /// Calendar dates of a staff record, on the wire as <c>yyyymmdd</c> with 0 for none. They never pass through a time zone.

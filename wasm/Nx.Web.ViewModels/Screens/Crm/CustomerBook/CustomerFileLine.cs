@@ -4,8 +4,9 @@
 using System;
 using System.Collections.Generic;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>What became of one line of a file of customers.</summary>
 public enum CustomerFileLineState

@@ -6,7 +6,7 @@ using System.Globalization;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>Birthday, e-mail and gender as typed. The year may stay empty.</summary>
 public sealed class CustomerForm

@@ -10,11 +10,12 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Tests.StaffRecords;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>Adding a person: an empty password makes a person without an account, a typed one an account.</summary>
 public sealed class PersonAddTests

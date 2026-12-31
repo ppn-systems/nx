@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Omnichannel;
 
 /// <summary>Builders for omnichannel test doubles and a recorder for the callbacks a screen subscribes.</summary>
 internal static class ChannelTestSupport

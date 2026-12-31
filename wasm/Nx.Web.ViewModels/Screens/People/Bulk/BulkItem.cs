@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>How one line of a bulk run ended.</summary>
 public enum BulkState

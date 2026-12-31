@@ -10,7 +10,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>A sentence that says who a stricter rule makes sign in again, with the new number.</summary>
 /// <param name="Key">Localization key; <c>{0}</c> is <paramref name="Value"/>.</param>

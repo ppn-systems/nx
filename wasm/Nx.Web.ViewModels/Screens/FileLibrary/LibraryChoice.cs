@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Socket.Storage;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>
 /// The files chosen on the file library page to be deleted: only files that can be deleted by their place, and at most

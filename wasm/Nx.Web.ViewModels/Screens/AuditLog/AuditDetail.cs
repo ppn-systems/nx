@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Text.Json;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.AuditLog;
 
 /// <summary>
 /// One entry of a parsed audit <c>Detail</c> document: a known key with its values, or an unknown key shown as plain

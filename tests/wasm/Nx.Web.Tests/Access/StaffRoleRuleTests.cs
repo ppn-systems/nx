@@ -8,10 +8,13 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Tests.People;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Bulk;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Access;
 
 /// <summary>Roles with a staff record node are offered to a standing owner alone, whoever else holds the node.</summary>
 public sealed class StaffRoleRuleTests

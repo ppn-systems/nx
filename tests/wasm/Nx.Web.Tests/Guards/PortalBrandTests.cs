@@ -8,7 +8,7 @@ using Microsoft.Extensions.Localization;
 using Nx.Web.Services;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 public sealed class PortalBrandTests
 {

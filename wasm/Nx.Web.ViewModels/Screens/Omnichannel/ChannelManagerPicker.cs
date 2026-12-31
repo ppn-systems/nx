@@ -10,8 +10,9 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>
 /// State of the dialog that appoints, changes or removes the manager of a channel account, and the names of the managers

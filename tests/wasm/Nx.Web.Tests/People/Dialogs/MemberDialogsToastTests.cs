@@ -14,11 +14,12 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Socket.Identity;
 using Nx.Contracts.Common;
-using Nx.Web.Components;
+using Nx.Web.Components.People.Dialogs;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Dialogs;
 
 /// <summary>Every change made from a member's dialogs says that it was made. Without resources a text is its key.</summary>
 public sealed class MemberDialogsToastTests

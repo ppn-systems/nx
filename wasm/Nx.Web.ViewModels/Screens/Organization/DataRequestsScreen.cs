@@ -14,9 +14,11 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>What the page knows about the name of a member who is the subject of a request.</summary>
 public enum SubjectState

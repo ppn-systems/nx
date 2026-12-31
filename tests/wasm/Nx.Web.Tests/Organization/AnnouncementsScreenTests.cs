@@ -10,12 +10,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 public sealed class AnnouncementsScreenTests
 {

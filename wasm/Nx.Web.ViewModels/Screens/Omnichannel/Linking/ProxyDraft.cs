@@ -7,7 +7,7 @@ using System.Text;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>What happens to the user name and password of the proxy being edited.</summary>
 public enum ProxyCredentialMode

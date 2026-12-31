@@ -20,7 +20,7 @@ using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 public sealed class PrivacyNoticeGateTests : AdminSessionFixture
 {

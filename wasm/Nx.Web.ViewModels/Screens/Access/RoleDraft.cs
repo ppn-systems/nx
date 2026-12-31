@@ -8,7 +8,7 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// Form fields of the create/edit custom role dialog.

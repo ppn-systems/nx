@@ -13,11 +13,13 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.MembersTestSupport;
+using static Nx.Web.Tests.People.MembersTestSupport;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Dialogs;
 
 public sealed class EraseMemberDraftTests
 {

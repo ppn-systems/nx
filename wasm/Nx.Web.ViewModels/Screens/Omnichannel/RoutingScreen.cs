@@ -10,8 +10,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>One editable row of the routing pool.</summary>
 public sealed class RoutingAgentRow

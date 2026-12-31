@@ -12,7 +12,7 @@ using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>
 /// State of the <c>/deal-stages</c> page: the pipelines, and the steps of the chosen one, with their editors, order and

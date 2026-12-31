@@ -13,10 +13,13 @@ using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 public sealed class PortalLimitGuardTests
 {
@@ -120,16 +123,16 @@ public sealed class PortalLimitGuardTests
     {
         Assert.Equal(120, OrganizationUnitMembersScreen.UnitNameMaxLength);
         Assert.Equal(UpsertOrganizationUnit.MaxName - WireBounds.TextSlack, OrganizationUnitMembersScreen.UnitNameMaxLength);
-        Assert.Contains("maxlength=\"@OrganizationUnitMembersScreen.UnitNameMaxLength\"", PortalAssets.ReadSource("Pages/Units.razor"), StringComparison.Ordinal);
+        Assert.Contains("maxlength=\"@OrganizationUnitMembersScreen.UnitNameMaxLength\"", PortalAssets.ReadSource("Pages/Organization/Units.razor"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void MemberAndRoleDialogs_Inputs_MaxLength_MatchContract()
     {
         string members = string.Concat(
-            PortalAssets.ReadSource("Components/ProvisionMemberDialog.razor"),
-            PortalAssets.ReadSource("Components/EditMemberDialog.razor"),
-            PortalAssets.ReadSource("Components/ResetPasswordDialog.razor"));
+            PortalAssets.ReadSource("Components/People/Dialogs/ProvisionMemberDialog.razor"),
+            PortalAssets.ReadSource("Components/People/Dialogs/EditMemberDialog.razor"),
+            PortalAssets.ReadSource("Components/People/Dialogs/ResetPasswordDialog.razor"));
         foreach (string expected in new[]
         {
             "id=\"pv-name\" type=\"text\" maxlength=\"@ProvisionDraft.MaxDisplayNameLength\"",
@@ -143,7 +146,7 @@ public sealed class PortalLimitGuardTests
             Assert.Contains(expected, members, StringComparison.Ordinal);
         }
 
-        string roles = PortalAssets.ReadSource("Components/RoleSheet.razor");
+        string roles = PortalAssets.ReadSource("Components/Access/RoleSheet.razor");
         Assert.Contains("id=\"role-slug\" type=\"text\" maxlength=\"@RoleDraft.MaxSlugLength\"", roles, StringComparison.Ordinal);
         Assert.Contains("id=\"role-name\" type=\"text\" maxlength=\"@RoleDraft.MaxDisplayNameLength\"", roles, StringComparison.Ordinal);
         Assert.Equal(48, RoleDraft.MaxSlugLength);

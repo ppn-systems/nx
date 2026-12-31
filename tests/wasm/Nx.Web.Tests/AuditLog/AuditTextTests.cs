@@ -7,10 +7,10 @@ using System.Linq;
 using System.Xml.Linq;
 using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.AuditLog;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.AuditLog;
 
 public sealed class AuditTextTests
 {

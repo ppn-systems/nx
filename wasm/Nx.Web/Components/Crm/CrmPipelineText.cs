@@ -5,10 +5,10 @@ using System;
 using System.Linq;
 using Microsoft.Extensions.Localization;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.Crm;
 
 /// <summary>The one way the portal names a pipeline, and a step beside it.</summary>
 public static class CrmPipelineText

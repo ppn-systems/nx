@@ -10,7 +10,7 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 // The open file. Opening and downloading are each one request, because each is written to the activity log.
 public sealed partial class FileLibraryScreen

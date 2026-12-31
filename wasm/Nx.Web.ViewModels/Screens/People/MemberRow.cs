@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// One row of the members table. Rows from the basic directory carry no status, roles or device information.

@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
 /// State of <c>/sessions</c> and of the devices part of <c>/members/{id}</c>: the device sessions of one member and their revocation.

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>State of the comparison of the <c>/roles</c> page: roles as columns, permissions as rows.</summary>
 public sealed class RoleComparison

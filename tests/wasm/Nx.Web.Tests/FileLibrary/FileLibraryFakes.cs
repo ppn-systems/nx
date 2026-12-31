@@ -11,10 +11,11 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.FileLibrary;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.FileLibrary;
 
 /// <summary>library.js as the portal sees it: copies by file id, and the test says what is on screen.</summary>
 internal sealed class FakeLibraryScript : ILibraryScript

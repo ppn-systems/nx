@@ -4,7 +4,7 @@
 using Nx.Web.ViewModels.Configuration;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 public sealed class ServerOptionsTests
 {

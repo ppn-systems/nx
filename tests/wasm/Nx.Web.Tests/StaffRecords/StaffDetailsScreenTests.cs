@@ -12,11 +12,11 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>Protected values, rows, leaving and deletion of one person, as the screen holds them.</summary>
 public sealed class StaffDetailsScreenTests

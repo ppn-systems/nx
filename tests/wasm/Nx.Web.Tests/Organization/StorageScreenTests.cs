@@ -8,11 +8,11 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
 using Nx.Web.ViewModels.Text;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 /// <summary>The storage page: one request, the limit in gigabytes and the warning level.</summary>
 public sealed class StorageScreenTests

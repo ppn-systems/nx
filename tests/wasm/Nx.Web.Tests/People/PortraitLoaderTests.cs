@@ -12,10 +12,10 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>Which pictures are asked for and when, over a fake script and fake clients with a fake clock.</summary>
 public sealed class PortraitLoaderTests : IDisposable

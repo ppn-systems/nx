@@ -11,7 +11,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Storage;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>Why a run of deletion ended.</summary>
 public enum LibraryRunEnd

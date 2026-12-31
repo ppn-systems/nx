@@ -13,10 +13,11 @@ using Nx.Contracts.Identity.Units;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Organization;
 
 /// <summary>
 /// State of the <c>/units/{id}</c> page: assigned members, add picker and one Save that sends only who was added and

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>A card dropped on a closing column: nothing is sent and nothing moves until this is confirmed.</summary>
 public sealed class CrmCloseDraft

@@ -9,10 +9,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using NSubstitute;
-using Nx.Web.Components;
+using Nx.Web.Layout;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 /// <summary>Language and theme can be chosen on every screen before sign-in.</summary>
 public sealed class EntryPreferencesTests

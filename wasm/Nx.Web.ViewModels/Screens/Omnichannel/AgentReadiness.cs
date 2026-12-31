@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>Why an agent cannot be given a new customer now.</summary>
 public enum AgentBlocker

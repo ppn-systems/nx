@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 // Deleting the details of a person.
 public sealed partial class StaffRecordScreen

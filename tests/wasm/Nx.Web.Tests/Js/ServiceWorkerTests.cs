@@ -5,7 +5,7 @@ using System;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Js;
 
 /// <summary>
 /// The production service worker must keep taking its asset list from the generated manifest and never cache

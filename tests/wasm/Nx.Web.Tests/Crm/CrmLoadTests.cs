@@ -10,12 +10,14 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Pages.Crm;
+using Nx.Web.Tests.Crm.CustomerBook;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Xunit;
-using static Nx.Web.Tests.DealStagesFake;
+using static Nx.Web.Tests.Crm.DealStagesFake;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>The reads of the board, the tasks and the book while their answers are held back.</summary>
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it shows.")]

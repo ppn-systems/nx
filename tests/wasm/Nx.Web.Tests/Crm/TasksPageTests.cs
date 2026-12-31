@@ -11,10 +11,10 @@ using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Crm;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>The member's own tasks.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

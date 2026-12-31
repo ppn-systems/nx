@@ -3,7 +3,7 @@
 
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Js;
 
 /// <summary><c>js/portraits.js</c>, run by Node against a stand-in browser. smoke.mjs proves it in a real one.</summary>
 public sealed class PortraitScriptTests

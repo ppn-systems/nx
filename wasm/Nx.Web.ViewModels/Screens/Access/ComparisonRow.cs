@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>One permission across the compared roles.</summary>
 /// <param name="Node">The permission.</param>

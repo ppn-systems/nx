@@ -10,9 +10,9 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>A deal client that answers Ok and remembers who listens for changed steps.</summary>
 internal sealed class DealStagesFake

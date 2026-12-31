@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>Comparison rows under one heading.</summary>
 /// <param name="Key">Heading key.</param>

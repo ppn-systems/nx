@@ -4,7 +4,7 @@
 using System;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>The tag being created or edited.</summary>
 public sealed class TagDraft

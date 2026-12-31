@@ -15,14 +15,15 @@ using Microsoft.AspNetCore.Components.Routing;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
-using Nx.Web.Components;
+using Nx.Web.Components.People;
+using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.StaffRecords.RecordFiles;
 
 /// <summary>The files tab on the real page: what each caller gets, what is fetched, and what leaving or losing a right stops.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer.")]

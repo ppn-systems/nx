@@ -6,7 +6,7 @@ using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>The shell groups its pages into areas; an area exists only for a member who may see one of them.</summary>
 public sealed class NavAreaTests

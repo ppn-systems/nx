@@ -9,9 +9,10 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The pipelines of the page: their editor, order, default and archive.</summary>
 public sealed partial class DealStagesScreen

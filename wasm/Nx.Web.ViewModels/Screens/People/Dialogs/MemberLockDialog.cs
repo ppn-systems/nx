@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Lock / unlock confirmation dialog of the members page.</summary>
 public sealed class MemberLockDialog

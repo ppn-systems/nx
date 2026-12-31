@@ -5,9 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Components.StaffRecords.RecordFiles;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.StaffRecords;
 
 /// <summary>The tabs of the page of a staff record: one component each, listed here and nowhere else.</summary>
 public static class StaffRecordTabs

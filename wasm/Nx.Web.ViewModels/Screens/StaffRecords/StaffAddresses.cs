@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>The addresses of the page of a person, relative to the base of the portal: ids and fixed keywords only.</summary>
 public static class StaffAddresses

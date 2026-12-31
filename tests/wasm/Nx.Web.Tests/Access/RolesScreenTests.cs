@@ -7,13 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Nx.Contracts.Identity.Roles;
-using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using NSubstitute;
+using Nx.Web.ViewModels.Screens.Access;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Access;
 
 public sealed class RolesScreenTests
 {

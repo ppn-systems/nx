@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>The question before a repeated row is deleted.</summary>
 public sealed class StaffRowDeletion

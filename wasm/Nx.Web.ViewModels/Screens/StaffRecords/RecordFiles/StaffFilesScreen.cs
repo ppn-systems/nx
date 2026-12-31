@@ -14,7 +14,7 @@ using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 
 /// <summary>
 /// The files of the record shown, in memory only. Nothing is fetched by looking: viewing and downloading are one request

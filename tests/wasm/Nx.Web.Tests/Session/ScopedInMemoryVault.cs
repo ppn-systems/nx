@@ -8,7 +8,7 @@ using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 /// <summary>Vault with one slot per selected server, the scope read at call time (mirrors <c>BrowserSessionVault</c>).</summary>
 internal sealed class ScopedInMemoryVault(ServerSelection selection) : ISessionVault

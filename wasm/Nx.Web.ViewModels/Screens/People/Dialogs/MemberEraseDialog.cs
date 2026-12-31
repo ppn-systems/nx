@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Socket.Abstractions;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Personal-data erasure dialog of the members page (typed confirmation).</summary>
 public sealed class MemberEraseDialog

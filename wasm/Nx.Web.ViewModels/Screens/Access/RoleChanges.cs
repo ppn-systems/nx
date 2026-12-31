@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>What saving a draft changes.</summary>
 /// <param name="Added">Permissions the role gains, own or inherited.</param>

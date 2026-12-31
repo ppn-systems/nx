@@ -12,9 +12,10 @@ using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Socket.Abstractions;
+using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Bulk;
 
 /// <summary>What is done to every selected account.</summary>
 public enum BulkAction

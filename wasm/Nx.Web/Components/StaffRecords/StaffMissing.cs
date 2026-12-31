@@ -3,9 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 
-namespace Nx.Web.Components;
+namespace Nx.Web.Components.StaffRecords;
 
 /// <summary>Names the data the server says is missing from a record, and the tab that holds each, where one does.</summary>
 public static class StaffMissing

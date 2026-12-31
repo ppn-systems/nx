@@ -4,7 +4,7 @@
 using System;
 using System.Security.Cryptography;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>Random initial passwords. No character can be taken for another and none can start a spreadsheet formula.</summary>
 public static class InitialPassword

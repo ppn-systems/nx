@@ -11,7 +11,7 @@ using Nx.Contracts.Storage;
 using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>What the member is asked to confirm: the files as they were on the page when "delete" was pressed.</summary>
 public sealed record LibraryDeletionRequest(IReadOnlyList<Guid> Files, long Bytes, int PrivateCount, bool FromDetail);

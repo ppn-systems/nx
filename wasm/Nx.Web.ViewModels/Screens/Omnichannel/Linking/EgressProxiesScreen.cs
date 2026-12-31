@@ -12,7 +12,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>How far a check asked for on this page is.</summary>
 public enum ProxyCheckProgress

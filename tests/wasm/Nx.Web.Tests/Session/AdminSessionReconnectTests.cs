@@ -17,7 +17,7 @@ using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 public sealed class AdminSessionReconnectTests : AdminSessionFixture
 {

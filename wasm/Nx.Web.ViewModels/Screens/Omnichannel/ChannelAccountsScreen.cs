@@ -12,9 +12,10 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
+using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel;
 
 /// <summary>
 /// State of <c>/channels</c> and of the shell notice: the channel accounts of the organization, their live state

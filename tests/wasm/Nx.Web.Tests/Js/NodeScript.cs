@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Js;
 
 /// <summary>A script of the portal, run by Node through a harness of <c>Js/</c>.</summary>
 internal static class NodeScript

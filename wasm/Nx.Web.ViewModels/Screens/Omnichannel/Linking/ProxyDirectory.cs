@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>
 /// The organization's proxies as the channel-account screens need them: the names of assigned ones and the choices of a

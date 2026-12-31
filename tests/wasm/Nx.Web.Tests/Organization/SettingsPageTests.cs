@@ -17,18 +17,19 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
+using Nx.Web.Pages.Organization;
+using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.Pages;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 /// <summary>Drives the real settings page through a save the server refuses.</summary>
 public sealed class SettingsPageTests

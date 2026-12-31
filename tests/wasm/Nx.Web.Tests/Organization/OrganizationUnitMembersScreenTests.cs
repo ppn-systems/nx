@@ -12,11 +12,12 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Organization;
 
 public sealed class OrganizationUnitMembersScreenTests
 {

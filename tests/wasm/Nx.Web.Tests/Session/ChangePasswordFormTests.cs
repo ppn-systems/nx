@@ -19,7 +19,7 @@ using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Session;
 
 /// <summary>The forced password change can be left: the form has a sign-out button.</summary>
 public sealed class ChangePasswordFormTests

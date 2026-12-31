@@ -9,7 +9,7 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 // The sections of papers, of pay and insurance, and of leaving.
 public sealed partial class StaffRecordScreen

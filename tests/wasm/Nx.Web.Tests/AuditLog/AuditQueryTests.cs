@@ -5,10 +5,10 @@ using System;
 using System.Linq;
 using Nx.Contracts.Identity.Audit;
 using Nx.Web.ViewModels;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.AuditLog;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.AuditLog;
 
 public sealed class AuditQueryTests
 {

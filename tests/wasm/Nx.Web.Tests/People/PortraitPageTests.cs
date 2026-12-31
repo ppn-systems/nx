@@ -13,14 +13,17 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Identity;
 using Nx.Socket.Storage;
+using Nx.Web.Pages.People;
+using Nx.Web.Tests.Crm;
+using Nx.Web.Tests.StaffRecords;
 using Nx.Web.ViewModels.Abstractions;
-using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>Which circles the real pages hold, and what showing them asks for.</summary>
 [SuppressMessage("Reliability", "CA2000", Justification = "The harness disposes every page it rendered.")]

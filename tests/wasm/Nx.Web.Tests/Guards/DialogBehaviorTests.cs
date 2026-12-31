@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Guards;
 
 /// <summary>
 /// Every dialog of the portal opts into <c>wwwroot/js/dialog.js</c>. The project has no browser, so the markup is checked

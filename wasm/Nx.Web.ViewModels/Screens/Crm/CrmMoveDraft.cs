@@ -4,7 +4,7 @@
 using System;
 using Nx.Socket.Omnichannel;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>A deal about to move to another pipeline, as the dialog holds it.</summary>
 public sealed class CrmMoveDraft

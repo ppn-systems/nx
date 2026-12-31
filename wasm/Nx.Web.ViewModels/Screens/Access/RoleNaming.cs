@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>
 /// The name a role is shown under. A system role is stored with an English name, so the portal names it by its slug; a

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Members.C2S;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 
 /// <summary>
 /// Form fields of the "Thêm thành viên" dialog.

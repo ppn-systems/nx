@@ -6,11 +6,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Nx.Contracts.Identity.Roles;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People.Bulk;
+using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Text;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People.Bulk;
 
 public sealed class AccountFileTests
 {

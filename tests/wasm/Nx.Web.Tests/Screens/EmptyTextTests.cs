@@ -5,10 +5,13 @@ using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.Tests.People;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Screens;
 
 /// <summary>An empty table says why it is empty: nothing exists yet, or the filters match nothing.</summary>
 public sealed class EmptyTextTests

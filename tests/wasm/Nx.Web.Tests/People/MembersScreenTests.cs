@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
@@ -16,7 +16,7 @@ using Nx.Socket.Identity;
 using NSubstitute;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 public sealed class MembersScreenTests
 {

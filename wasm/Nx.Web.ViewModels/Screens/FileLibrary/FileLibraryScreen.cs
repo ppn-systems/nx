@@ -13,7 +13,7 @@ using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>
 /// State of the <c>/files</c> page: the figures, the list and the open file, in memory only and gone when the page is

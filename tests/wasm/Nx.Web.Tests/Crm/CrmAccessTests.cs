@@ -13,12 +13,13 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nx.Web.Layout;
-using Nx.Web.Pages;
+using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.Crm;
 
 /// <summary>Who enters the CRM, and that nothing of a customer leaves the memory of the page.</summary>
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]

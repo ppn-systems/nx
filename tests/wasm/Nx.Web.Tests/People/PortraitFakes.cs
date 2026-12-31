@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 
-namespace Nx.Web.Tests;
+namespace Nx.Web.Tests.People;
 
 /// <summary>portraits.js as the loader sees it: copies by picture id, and the test says what is on screen.</summary>
 internal sealed class FakePortraitScript : IPortraitScript

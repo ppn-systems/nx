@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.FollowUps;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>What is typed in the task form.</summary>
 public sealed class CrmTaskDraft

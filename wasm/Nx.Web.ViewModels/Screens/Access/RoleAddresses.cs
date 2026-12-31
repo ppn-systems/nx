@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Web.ViewModels.Screens;
+namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>The addresses of the page of one role. They hold the role's code, never a name.</summary>
 public static class RoleAddresses
