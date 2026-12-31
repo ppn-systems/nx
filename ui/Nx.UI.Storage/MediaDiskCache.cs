@@ -39,6 +39,9 @@ public sealed class MediaDiskCache
 
     // Raised by every clear, so that each cache forgets what it remembers of the disk.
     private static int s_clears;
+
+    // The files that are not kept on this device again, asked by every cache of the process.
+    private static readonly ConcurrentDictionary<Guid, bool> s_forgotten = new();
     private int _clearsSeen = Volatile.Read(ref s_clears);
 
     private readonly string _scopeKey;
@@ -171,7 +174,7 @@ public sealed class MediaDiskCache
     /// <summary>Reads cached bytes, or <c>null</c> when absent, empty, unreadable or failing authentication.</summary>
     public async Task<byte[]?> TryReadAsync(Guid objectId, CancellationToken ct = default)
     {
-        if (objectId == Guid.Empty)
+        if (objectId == Guid.Empty || s_forgotten.ContainsKey(objectId))
         {
             return null;
         }
@@ -256,7 +259,7 @@ public sealed class MediaDiskCache
         ArgumentNullException.ThrowIfNull(data);
         string path = this.GetPath(objectId);
         this.StartStartupSweep();
-        if (data.Length == 0 || !MediaFileCipher.IsAvailable)
+        if (data.Length == 0 || !MediaFileCipher.IsAvailable || s_forgotten.ContainsKey(objectId))
         {
             return;
         }
@@ -329,6 +332,11 @@ public sealed class MediaDiskCache
 
             File.Move(tmp, path, overwrite: true);
             this.RecordIfOnDisk(objectId);
+            // Looked at after the move: a removal learned during the write either sees the file or is seen here.
+            if (s_forgotten.ContainsKey(objectId))
+            {
+                this.Drop(objectId);
+            }
         }
         catch
         {
@@ -342,6 +350,33 @@ public sealed class MediaDiskCache
         {
             await this.SweepAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Removes the copy of <paramref name="objectId"/> and takes none in from now on, so that a download that is under
+    /// way does not bring it back. For a file that was taken away: recalled or removed by an administrator.
+    /// </summary>
+    public void Forget(Guid objectId)
+    {
+        if (objectId == Guid.Empty)
+        {
+            return;
+        }
+
+        _ = s_forgotten.TryAdd(objectId, true);
+        this.Drop(objectId);
+    }
+
+    /// <summary>Removes the copy of <paramref name="objectId"/>; it can be downloaded again.</summary>
+    public void Drop(Guid objectId)
+    {
+        if (objectId == Guid.Empty)
+        {
+            return;
+        }
+
+        _ = TryDelete(this.GetPath(objectId));
+        this.DropAfterDelete(objectId);
     }
 
     /// <summary>
