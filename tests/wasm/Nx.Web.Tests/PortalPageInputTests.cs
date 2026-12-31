@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
@@ -16,7 +15,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Microsoft.JSInterop;
 using NSubstitute;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Rooms;
@@ -31,7 +29,6 @@ using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -250,56 +247,17 @@ public sealed class PortalPageInputTests : IAsyncLifetime
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", permissions)));
         SessionFactoryFake factory = new();
         factory.Enqueue(this._client);
-        InMemoryVault vault = new() { Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner") };
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", factory, vault, new RecordingLock(), new FakeTimeProvider(), InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(factory, Guid.CreateVersion7(), new FakeTimeProvider()).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
         return admin;
     }
 
     private ServiceProvider Services(AdminSession admin)
     {
-        Assembly portal = typeof(DataRequests).Assembly;
-        ServiceCollection services = new();
-        _ = services.AddLogging();
-        _ = services.AddLocalization();
-        _ = services.AddSingleton(admin);
-        _ = services.AddSingleton<TimeProvider>(this._time);
-        _ = services.AddSingleton<IJSRuntime>(this._js);
-        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        ServiceCollection services = PortalPageHarness.Services(admin, this._time, new FixedNavigation(), this._js);
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, new FakeTimeProvider()));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));
-        // The page's browser services are internal to the portal; the container can still build them.
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
-        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/");
-    }
-
-    private sealed class RecordingJs : IJSRuntime
-    {
-        private readonly Dictionary<string, bool> _busy = new(StringComparer.Ordinal);
-
-        public bool Busy(string key) => this._busy[key];
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
-        {
-            if (identifier == "nxUpdate.setBusy")
-            {
-                this._busy[(string)args![0]!] = (bool)args[1]!;
-            }
-
-            return default;
-        }
-
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
-            => this.InvokeAsync<TValue>(identifier, args);
     }
 
     private sealed class Element(string name)

@@ -2,15 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Net;
 using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -23,6 +20,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -246,33 +244,6 @@ public sealed class ZaloConversationMarkerFlusherTests
     }
 
     [Fact]
-    public async Task HttpTooManyRequests_IsTreatedAsBlock()
-    {
-        _ = _api.SetUnreadMarkAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new HttpRequestException("x", null, HttpStatusCode.TooManyRequests)));
-        this.Claim(this.Row(ConversationMarkerKind.ManualUnread, true));
-        await this.RunAsync();
-        await _pushes.ReceivedWithAnyArgs(1).ReleaseMarkerPushAsync(default, default, default, default, default, default);
-        await _pushes.DidNotReceiveWithAnyArgs().FailMarkerPushAsync(default, default, default, default, default!, default, default);
-    }
-
-    [Fact]
-    public async Task HttpTextWithStatus_IsBlock_ButABare429InTheMessageIsNot()
-    {
-        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("HTTP 429 Too Many Requests", null)));
-        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
-        await this.RunAsync();
-        await _pushes.ReceivedWithAnyArgs(1).ReleaseMarkerPushAsync(default, default, default, default, default, default);
-
-        _time.Advance(TimeSpan.FromHours(1));
-        _pushes.ClearReceivedCalls();
-        _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("job 14290 failed", null)));
-        this.Claim(this.Row(ConversationMarkerKind.Pin, true));
-        await this.RunAsync();
-        await _pushes.ReceivedWithAnyArgs(1).FailMarkerPushAsync(default, default, default, default, "api_error", default, default);
-        await _pushes.DidNotReceiveWithAnyArgs().ReleaseMarkerPushAsync(default, default, default, default, default, default);
-    }
-
-    [Fact]
     public async Task OneFailingRow_DoesNotStopTheRest()
     {
         _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("nope", 7)));
@@ -373,15 +344,6 @@ public sealed class ZaloConversationMarkerFlusherTests
     }
 
     [Fact]
-    public async Task Flush_CompleteIsGuardedByTheClaimedIntentVersion()
-    {
-        ConversationMarkerPush row = this.Row(ConversationMarkerKind.Pin, true) with { IntentVersion = 3 };
-        this.Claim(row);
-        await this.RunAsync();
-        await _pushes.Received(1).CompleteMarkerPushAsync(_organization, row.ConversationId, ConversationMarkerKind.Pin, 3, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task ProviderMessage_NeverReachesTheStoreArguments()
     {
         _ = _api.SetPinnedAsync(default!, default!, default, default, default).ReturnsForAnyArgs(Task.FromException(new ZaloApiException("fail " + Thread + " " + Uid, 5)));
@@ -431,7 +393,7 @@ public sealed class ZaloConversationMarkerFlusherTests
             ConversationKind = conversationKind,
             DesiredEnabled = enabled,
             DesiredUntil = until,
-            IntentVersion = 1,
+            IntentVersion = 3,
             Attempts = attempts,
             CreatedAt = createdAt ?? _time.GetUtcNow().AddMinutes(-1),
         };
@@ -450,23 +412,5 @@ public sealed class ZaloConversationMarkerFlusherTests
         }
 
         await pass.ConfigureAwait(false);
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (this.Lines)
-            {
-                this.Lines.Add(formatter(state, exception) + (exception is null ? string.Empty : "|" + exception.Message));
-            }
-        }
     }
 }

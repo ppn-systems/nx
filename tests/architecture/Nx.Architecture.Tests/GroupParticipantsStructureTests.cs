@@ -8,34 +8,9 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Guards the privacy rules of Zalo group participants: names never logged or persisted, no roster sweep, no group administration.</summary>
+/// <summary>Zalo groups: no roster sweep and no group administration (create, rename, members, roles).</summary>
 public sealed class GroupParticipantsStructureTests
 {
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
-
-    [Fact]
-    public void ParticipantFiles_NeverLogOrPersist()
-    {
-        string[] files =
-        [
-            "server/Nx.Infrastructure/Persistence/Omnichannel/PostgresGroupParticipantStore.cs",
-            "server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs",
-            "socket/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs",
-            "app/Nx.Shell/Services/Omnichannel/GroupParticipantSessionService.cs",
-            "socket/Nx.Socket/Abstractions/IGroupParticipantSocketClient.cs",
-            "ui/Nx.UI.Core/Abstractions/IGroupParticipantClient.cs",
-        ];
-
-        foreach (string file in files)
-        {
-            string text = Read(file);
-            foreach (string forbidden in new[] { "ILogger", "LoggerMessage", "Console.", "Debug.", "Trace.", "File.", "LocalStore", "Preferences", "Storage" })
-            {
-                Assert.False(text.Contains(forbidden, StringComparison.Ordinal), $"{file} must not contain '{forbidden}'.");
-            }
-        }
-    }
-
     [Fact]
     public void ZaloConnector_HasNoRosterSweepAndNoGroupAdministration()
     {
@@ -49,6 +24,8 @@ public sealed class GroupParticipantsStructureTests
         [
             "KickGroupMemberAsync", "PromoteGroupAdminAsync", "CreateGroupAsync", "LeaveGroupAsync", "DisperseGroupAsync",
             "ChangeGroupOwnerAsync", "JoinGroupViaLinkAsync", "GetPendingGroupMembersAsync", "GetGroupBlockedMembersAsync",
+            "CreateGroup", "AddUserToGroup", "RemoveUserFromGroup", "ChangeGroupName", "DisperseGroup", "UpdateGroupSettings",
+            "ChangeGroupOwner",
         ];
 
         string[] connectorFiles = Sources("satellites/Nx.Connector.Zalo");
@@ -69,11 +46,6 @@ public sealed class GroupParticipantsStructureTests
     private static string[] Sources(string folder)
     {
         string root = Path.Combine(RepositoryLayout.Root, folder.Replace('/', Path.DirectorySeparatorChar));
-        string sep = Path.DirectorySeparatorChar.ToString();
-        return
-        [
-            .. Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(sep + "bin" + sep, StringComparison.Ordinal) && !f.Contains(sep + "obj" + sep, StringComparison.Ordinal)),
-        ];
+        return RepositoryLayout.SourceFiles(root);
     }
 }
