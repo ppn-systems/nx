@@ -244,15 +244,20 @@ public sealed partial class ComposerInputView : UserControl
     private static bool IsDrawerOpen(ComposerPanelsViewModel panels)
         => panels.IsMobileStickerPanelVisible || panels.IsMobileToolsPanelVisible || panels.IsMobileQuickRepliesPanelVisible;
 
-    // Pressing Send, or a drawer button, must leave focus (and with it the composition) in the composer until what the
-    // button does has run. Only pointer presses are cancelled, so the buttons stay reachable with Tab.
+    // Pressing Send, a drawer button, the photo button, a reply mode or the way back to the newest message must leave
+    // focus (and with it the composition) in the composer. Only pointer presses are cancelled, so the buttons stay
+    // reachable with Tab. The last one is the list's, so it is known by its name.
     private void OnComposerLosingFocus(object? sender, FocusChangingEventArgs e)
     {
         if (e.NavigationMethod == NavigationMethod.Pointer
             && (ReferenceEquals(e.NewFocusedElement, DesktopSendButton)
                 || ReferenceEquals(e.NewFocusedElement, CompactSendButton)
                 || ReferenceEquals(e.NewFocusedElement, MobileStickerButton)
-                || ReferenceEquals(e.NewFocusedElement, MobileMoreToolsButton)))
+                || ReferenceEquals(e.NewFocusedElement, MobileMoreToolsButton)
+                || ReferenceEquals(e.NewFocusedElement, CompactPhotoButton)
+                || ReferenceEquals(e.NewFocusedElement, CompactReplyModeCustomer)
+                || ReferenceEquals(e.NewFocusedElement, CompactReplyModeNote)
+                || e.NewFocusedElement is Button { Name: "BackToNewestButton" }))
         {
             _ = e.TryCancel();
         }

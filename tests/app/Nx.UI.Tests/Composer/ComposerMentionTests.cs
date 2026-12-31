@@ -21,6 +21,7 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -54,6 +55,34 @@ public sealed class ComposerMentionTests
             h.Vm.MessageComposer.ComposerText = "@Nguyễn Văn A xin chào";
             await h.SendAsync().ConfigureAwait(true);
 
+            Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
+        }
+    }
+
+    [Fact]
+    public async Task ReplyToAMember_WritesTheirNameAndLeavesNoListOpen()
+    {
+        ConversationMemberItem a = Member(1, "Nguyễn Văn A");
+        ChatMessageItem theirs = new()
+        {
+            MessageId = Guid.CreateVersion7(),
+            RoomId = Room,
+            RoomSeq = 4,
+            ClientMessageId = Guid.CreateVersion7(),
+            SenderId = a.MemberId,
+            SenderName = a.DisplayName,
+            Body = "xin chào",
+            CreatedAtUtc = Now,
+        };
+        MentionHarness h = await MentionHarness.CreateAsync(members: [a, Member(2, "Đinh Văn B")], messages: [theirs]).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single().ReplyCommand.Execute(null);
+
+            Assert.Equal("@Nguyễn Văn A ", h.Vm.MessageComposer.ComposerText);
+            Assert.False(h.Vm.MessageComposer.Autocomplete.HasSuggestions);
+            Assert.Empty(h.Vm.MessageComposer.Autocomplete.Suggestions);
+            await h.SendAsync().ConfigureAwait(true);
             Assert.Equal([a.MemberId], h.Sent.Single().MentionIds);
         }
     }
