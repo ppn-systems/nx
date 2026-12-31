@@ -153,6 +153,17 @@ public sealed class ChannelPollActionServiceTests
         Assert.DoesNotContain("gì", audit.DetailJson ?? string.Empty, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheActSwitch_WithoutTheReadSwitch_StopsTheStart_AndNamesBoth()
+    {
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ChannelPollSettings.Parse(null, "1"));
+
+        Assert.Contains(ChannelPollSettings.ReadEnabledVariable, error.Message, StringComparison.Ordinal);
+        Assert.Contains(ChannelPollSettings.ActionsEnabledVariable, error.Message, StringComparison.Ordinal);
+        Assert.False(ChannelPollSettings.Parse("1", null).ActionsEnabled);
+        Assert.True(ChannelPollSettings.Parse("1", "1").ActionsEnabled);
+    }
+
     private static RequestContext Context(bool mayAssign = false, bool mayHandle = true)
         => new()
         {
