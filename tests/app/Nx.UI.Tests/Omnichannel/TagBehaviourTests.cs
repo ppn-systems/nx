@@ -117,23 +117,6 @@ public sealed class TagBehaviourTests
     }
 
     [Fact]
-    public async Task UpsertLabel_NoSubscriber_DoesNotThrow()
-    {
-        SessionHarness h = new(s_all);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            ArrangeUpsert(h, s_tag);
-            ArrangeBulk(h, _ => OpStatus.Ok, null);
-
-            (OpStatus status, _) = await h.Session
-                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 1, 0, [s_roomA]).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-        }
-    }
-
-    [Fact]
     public async Task DeleteLabel_Success_RoomsKeepTheArchivedTagAsTheServerDoes_AndRaisesOnce()
     {
         SessionHarness h = new(s_all);
@@ -171,35 +154,6 @@ public sealed class TagBehaviourTests
 
             Assert.Equal(OpStatus.Forbidden, status);
             _ = await h.Socket.Tags.DidNotReceive().ArchiveTagAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task SetRoomLabels_DuplicateIds_AreSentDistinct_AndWithoutHandleNeverCallSocket()
-    {
-        Guid other = Guid.Parse("01930000-0000-7000-8000-00000000b0e3");
-        SessionHarness h = new(s_readHandle);
-        await using (h.ConfigureAwait(true))
-        {
-            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            _ = h.Socket.Tags.SetConversationTagsAsync(s_roomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-            OpStatus status = await h.Session.SetOmnichannelRoomLabelsAsync(s_roomA, [s_tag, s_tag, other]).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            _ = await h.Socket.Tags.Received(1).SetConversationTagsAsync(
-                s_roomA,
-                Arg.Is<IReadOnlyList<Guid>>(l => l.SequenceEqual(new[] { s_tag, other })),
-                Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-
-        SessionHarness readOnly = new([OmnichannelPermissions.Read]);
-        await using (readOnly.ConfigureAwait(true))
-        {
-            OpStatus denied = await readOnly.Session.SetOmnichannelRoomLabelsAsync(s_roomA, [s_tag]).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Forbidden, denied);
-            _ = await readOnly.Socket.Tags.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

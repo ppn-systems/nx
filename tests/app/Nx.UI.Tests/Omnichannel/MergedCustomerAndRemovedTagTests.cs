@@ -287,6 +287,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             await h.Info.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(h.Info.IsCustomerHandleCopied);
+            Assert.Equal(OldPhone, h.Copied);
 
             h.PushConversation(s_new);
 
@@ -380,6 +381,8 @@ public sealed class MergedCustomerAndRemovedTagTests
         private Action? _contacts;
         private Guid[] _tags = [];
 
+        public string? Copied { get; private set; }
+
         public WorkspaceViewModel Vm { get; private set; } = null!;
 
         public SocketWorkspaceSession Session { get; private set; } = null!;
@@ -420,13 +423,9 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();
-            _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb));
+            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
+            _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb));
             _ = socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));
             _ = socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -460,22 +459,7 @@ public sealed class MergedCustomerAndRemovedTagTests
                 });
 
             h.Session = new SocketWorkspaceSession(
-                new ServerAccountDescriptor
-                {
-                    ScopeKey = "0123456789abcdef",
-                    Server = new PinnedServerEndpoint
-                    {
-                        HostKey = "chat.example.test:443",
-                        WebSocketUrl = "wss://chat.example.test/ws/",
-                        ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                    },
-                    OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                    OrganizationName = "Organization",
-                    OrganizationSlug = "organization",
-                    MemberId = ChannelSessionFixture.Me,
-                    DisplayName = "Tôi",
-                    EffectivePermissions = new HashSet<string> { OmnichannelPermissions.Read, OmnichannelPermissions.Handle },
-                },
+                TestAccounts.Descriptor(ChannelSessionFixture.Me, permissions: new HashSet<string> { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }),
                 socket,
                 localStore: store);
 
@@ -485,7 +469,11 @@ public sealed class MergedCustomerAndRemovedTagTests
                 new SynchronousUIDispatcher(),
                 new LocalizationService(),
                 new InMemoryFilePickerService(),
-                clipboardTextWriter: static _ => Task.CompletedTask);
+                clipboardTextWriter: text =>
+                {
+                    h.Copied = text;
+                    return Task.CompletedTask;
+                });
             return h;
         }
 

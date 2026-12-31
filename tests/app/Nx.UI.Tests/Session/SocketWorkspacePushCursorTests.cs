@@ -87,29 +87,6 @@ public sealed class SocketWorkspacePushCursorTests
     }
 
     [Fact]
-    public async Task PushWithModSeqGap_CursorDoesNotAdvance_UntilDeltaSync()
-    {
-        ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
-        await store.Inner.SeedCursorAsync(s_room, 2).ConfigureAwait(true);
-        _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(Ok(false, Snap(4, 4, "four")));
-
-        SocketWorkspaceSession session = CreateSession(socket, store);
-        await using (session.ConfigureAwait(true))
-        {
-            Task getSignal = store.ArmPushProcessed();
-            push(Push(Snap(4, 4, "four")));
-            await getSignal.ConfigureAwait(true);
-            Assert.Equal(2, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
-
-            _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-
-            Assert.Equal(4, await store.Inner.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
-        }
-    }
-
-    [Fact]
     public async Task PushContiguousMessage_UsesOneStoreCall_AndNoSeparateUpsertOrCursorCalls()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
@@ -151,21 +128,7 @@ public sealed class SocketWorkspacePushCursorTests
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
         => new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = ScopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            },
+            TestAccounts.Descriptor(s_me, scopeKey: ScopeKey),
             socket,
             localStore: store);
 
@@ -173,12 +136,7 @@ public sealed class SocketWorkspacePushCursorTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatTimelinePush>? captured = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);

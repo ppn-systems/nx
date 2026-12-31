@@ -74,14 +74,18 @@ public sealed class SocketWorkspaceDeltaSyncTests
         }
     }
 
+    // Edit and recall made while this client was offline arrive through the SyncRoom mod-seq delta.
     [Fact]
-    public async Task DeltaEdit_ReplacesLocalBody()
+    public async Task OfflineEditDeliveredBySyncRoomDelta_UpdatesStoredRowAndCursor()
     {
         ISocketSession socket = CreateSocket(out _);
         ChatMessageSnapshot[] initial = [Snap(1, 1, "a"), Snap(2, 2, "b"), Snap(3, 3, "c")];
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false, initial));
+
+        // While offline: message 2 was edited (modSeq 4) and message 3 recalled (modSeq 5); each consumed a room seq.
         ChatMessageSnapshot edited = initial[1] with { ModSeq = 4, Body = "b-edited", EditedAtUnixMs = 5 };
-        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false, edited));
+        ChatMessageSnapshot recalled = initial[2] with { ModSeq = 5, Body = string.Empty, IsRecalled = true };
+        _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false, edited, recalled));
 
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -92,7 +96,10 @@ public sealed class SocketWorkspaceDeltaSyncTests
 
             Assert.Equal(3, second.Count);
             Assert.Equal("b-edited", second[1].Body);
-            Assert.Equal(4, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
+            Assert.True(second[1].IsEdited);
+            Assert.True(second[2].IsRecalled);
+            Assert.Equal(string.Empty, second[2].Body);
+            Assert.Equal(5, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
         }
     }
 
@@ -238,21 +245,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
         => new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = ScopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            },
+            TestAccounts.Descriptor(s_me, scopeKey: ScopeKey),
             socket,
             localStore: store);
 
@@ -260,12 +253,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatTimelinePush>? captured = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);

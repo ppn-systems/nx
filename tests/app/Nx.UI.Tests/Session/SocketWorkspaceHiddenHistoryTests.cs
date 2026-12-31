@@ -292,7 +292,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         Action<ChatTimelinePush>? timeline = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => timeline = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => timeline = cb));
         InMemoryLocalWorkspaceStore store = new(ScopeKey, time);
         TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<SyncRoomOutcome> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -559,21 +559,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store, TimeProvider? time = null)
         => new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = ScopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            },
+            TestAccounts.Descriptor(s_me, scopeKey: ScopeKey),
             socket,
             time: time,
             localStore: store);
@@ -582,12 +568,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatRoomListPush>? captured = null;
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb));
         pushHandler = p => captured!(p);
         return socket;
     }

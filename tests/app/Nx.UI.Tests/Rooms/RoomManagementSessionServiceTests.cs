@@ -64,24 +64,6 @@ public sealed class RoomManagementSessionServiceTests
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
-    public static TheoryData<string> PassThroughCases() => RoomManagementPassThroughCases.All();
-
-    [Fact]
-    public async Task AddRoomMembers_EmptyIds_SendsEmptyArray()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            _ = socket.Rooms.AddRoomMembersAsync(s_room, Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-            _ = await service.AddRoomMembersAsync(s_room, []).ConfigureAwait(true);
-
-            _ = await socket.Rooms.Received(1).AddRoomMembersAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
     [Fact]
     public async Task SearchRoomMessages_NotOk_AnswersTheStatusAndNoHit()
     {

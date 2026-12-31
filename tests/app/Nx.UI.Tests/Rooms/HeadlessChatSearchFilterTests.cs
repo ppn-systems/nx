@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -54,31 +53,31 @@ public sealed class HeadlessChatSearchFilterTests
 
             // Opening the list reads the members of the open room.
             sender.Flyout!.ShowAt(sender);
-            Pump();
+            HeadlessViews.Pump();
             IReadOnlyList<ConversationMemberItem> members = await showcase.LoadMembersAsync(vm.Room.ActiveRoomId).ConfigureAwait(true);
             Guid selfId = showcase.Account.MemberId;
             Assert.Equal(
                 members.Where(m => m.MemberId != selfId).Select(m => m.MemberId).Append(selfId).Order(),
                 vm.MessageTimeline.InChatSearch.Filters.SenderOptions.Where(o => o.SenderId is not null).Select(o => o.SenderId!.Value).Order());
             sender.Flyout.Hide();
-            Pump();
+            HeadlessViews.Pump();
 
             time.SelectedItem = vm.MessageTimeline.InChatSearch.Filters.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
-            Pump();
+            HeadlessViews.Pump();
             CalendarDatePicker from = Named<CalendarDatePicker>(bar, "MediaStorageCustomFrom");
             CalendarDatePicker to = Named<CalendarDatePicker>(bar, "MediaStorageCustomTo");
             Assert.True(from.IsEffectivelyVisible);
             Assert.True(to.IsEffectivelyVisible);
             from.SelectedDate = new DateTime(2020, 1, 1);
             to.SelectedDate = new DateTime(2020, 1, 2);
-            Pump();
+            HeadlessViews.Pump();
             TextBlock hint = Named<TextBlock>(pane, "InChatSearchHint");
             Assert.Equal(vm.L.SearchByFiltersHint, hint.Text);
 
             TextBox box = Named<TextBox>(pane, "InChatSearchBox");
             _ = box.Focus();
             ((Window)TopLevel.GetTopLevel(box)!).KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Pump();
+            HeadlessViews.Pump();
             Assert.True(vm.MessageTimeline.InChatSearch.HasNoResults);
         }).ConfigureAwait(true);
     }
@@ -140,7 +139,7 @@ public sealed class HeadlessChatSearchFilterTests
                     {
                         vm.MessageTimeline.InChatSearch.Query = "so-do";
                         await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        Pump();
+                        HeadlessViews.Pump();
 
                         Button row = view.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is RoomSearchHitViewModel);
                         Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "so-do.png");
@@ -166,7 +165,7 @@ public sealed class HeadlessChatSearchFilterTests
             string? before = hint.Text;
 
             vm.L.Locale = AppLocale.English;
-            Pump();
+            HeadlessViews.Pump();
 
             Assert.NotEqual(before, hint.Text);
             Assert.Equal(vm.L.SearchMinLengthHint, hint.Text);
@@ -198,7 +197,7 @@ public sealed class HeadlessChatSearchFilterTests
             };
 
             await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
 
             // All alone, then all and me: nobody of the room that was left.
             Assert.Equal([1, 2], offered);
@@ -227,7 +226,7 @@ public sealed class HeadlessChatSearchFilterTests
             };
 
             await vm.SelectRoomAsync(customer.RoomId).ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
 
             Assert.Equal([false], open);
             Assert.True(changes > 0);
@@ -252,14 +251,14 @@ public sealed class HeadlessChatSearchFilterTests
             window.Show();
             try
             {
-                Pump();
+                HeadlessViews.Pump();
                 Button[] search = [.. header.GetVisualDescendants().OfType<Button>().Where(b => ReferenceEquals(b.Command, vm.Room.DetailsDrawer.OpenSearchInChatCommand))];
                 Assert.Equal(2, search.Length);
                 _ = Assert.Single(search, b => b.IsEffectivelyVisible);
 
                 IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
                 await vm.SelectRoomAsync(rooms.First(r => r.Section == WorkspaceSection.Omnichannel).RoomId).ConfigureAwait(true);
-                Pump();
+                HeadlessViews.Pump();
 
                 // Hidden, not disabled: an invisible child takes no room and no spacing in the row.
                 Assert.DoesNotContain(search, b => b.IsVisible);
@@ -275,51 +274,20 @@ public sealed class HeadlessChatSearchFilterTests
         where T : Control
         => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
-
-    private static async Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, ShowcaseWorkspaceSession, Task> body)
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
+    private static Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, ShowcaseWorkspaceSession, Task> body)
+        => HeadlessViews.InShowcaseAsync(
+            new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
+            async (vm, showcase) =>
             {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                await vm.SelectRoomAsync(rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct).RoomId).ConfigureAwait(true);
+
+                vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
+                ConversationDetailsView view = new() { DataContext = vm };
+                using (HeadlessViews.Show(view, compact ? 360 : 420, 800))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        vm.SetCompactLayout(compact);
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
-                        await vm.SelectRoomAsync(rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct).RoomId).ConfigureAwait(true);
-
-                        vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
-                        ConversationDetailsView view = new() { DataContext = vm };
-                        Window window = HeadlessWindows.Track(new Window { Width = compact ? 360 : 420, Height = 800, Content = view });
-                        window.Show();
-                        try
-                        {
-                            Pump();
-                            await body(vm, view, showcase).ConfigureAwait(true);
-                        }
-                        finally
-                        {
-                            window.Close();
-                        }
-                    }
+                    await body(vm, view, showcase).ConfigureAwait(true);
                 }
-
-                return true;
             },
-            CancellationToken.None).ConfigureAwait(true);
-    }
+            compact);
 }

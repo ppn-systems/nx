@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -42,12 +41,12 @@ public sealed class HeadlessSearchFailedTests
         {
             vm.L.Locale = culture == "en-US" ? AppLocale.English : AppLocale.Vietnamese;
             ConversationListView view = new() { DataContext = vm };
-            using IDisposable window = Show(view);
+            using IDisposable window = HeadlessViews.Show(view, 900, 800);
             SidebarMessageSearchViewModel search = vm.ConversationList.MessageSearch;
             vm.ConversationList.SearchQuery = "an";
             time.Advance(SidebarMessageSearchViewModel.Debounce);
             await search.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
 
             // The results part is built when the search first shows.
             StackPanel failed = view.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "SidebarSearchFailed");
@@ -65,7 +64,7 @@ public sealed class HeadlessSearchFailedTests
             // Asked at once: a button that waited as typing does would leave a clock nobody moves.
             Assert.Equal(2, calls());
             await search.Settled.ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
 
             Assert.False(failed.IsVisible);
         }).ConfigureAwait(true);
@@ -78,13 +77,13 @@ public sealed class HeadlessSearchFailedTests
         {
             vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
             ConversationDetailsView view = new() { DataContext = vm };
-            using IDisposable window = Show(view);
+            using IDisposable window = HeadlessViews.Show(view, 900, 800);
             TextBlock failed = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "InChatSearchFailed");
             Assert.False(failed.IsVisible);
 
             vm.MessageTimeline.InChatSearch.Query = "an";
             await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
 
             Assert.True(failed.IsEffectivelyVisible);
             Assert.Equal(vm.L.MemberSearchFailed, failed.Text);
@@ -93,7 +92,7 @@ public sealed class HeadlessSearchFailedTests
                 t => t.IsEffectivelyVisible && t.Text == vm.L.SearchNoResults);
 
             await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessViews.Pump();
             Assert.False(failed.IsVisible);
         }).ConfigureAwait(true);
     }
@@ -118,23 +117,6 @@ public sealed class HeadlessSearchFailedTests
             await search.Settled.ConfigureAwait(true);
             Assert.Equal(1, calls());
         }).ConfigureAwait(true);
-    }
-
-    private static IDisposable Show(Control view)
-    {
-        Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 800, Content = view });
-        window.Show();
-        Pump();
-        return new Closer(window);
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
     }
 
     // A session whose first search fails and whose later ones find nothing.
@@ -180,10 +162,5 @@ public sealed class HeadlessSearchFailedTests
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
-    }
-
-    private sealed class Closer(Window window) : IDisposable
-    {
-        public void Dispose() => window.Close();
     }
 }

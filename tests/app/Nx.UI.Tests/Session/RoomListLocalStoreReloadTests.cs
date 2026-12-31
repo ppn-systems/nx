@@ -19,6 +19,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -76,20 +77,7 @@ public sealed class RoomListLocalStoreReloadTests
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         await store.ReplaceRoomsAsync([Room(s_kept, "a"), Room(s_removed, "b")]).ConfigureAwait(true);
         SocketWorkspaceSession session = new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-                DisplayName = "Tôi",
-            },
+            TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")),
             socket,
             localStore: store);
         await using (session.ConfigureAwait(true))

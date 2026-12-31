@@ -10,7 +10,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
-using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -76,14 +75,14 @@ public sealed class SearchFieldAlignmentHeadlessTests
                 Window window = Show(view, scaling);
                 try
                 {
-                    List<TextBox> fields = Fields(view);
+                    List<TextBox> fields = FlyoutFields.Fields(view, static box => box.Classes.Contains("search"));
                     Assert.Equal(count, fields.Count);
                     foreach (TextBox field in fields)
                     {
                         // A field in a flyout is measured where the flyout is not in the way.
                         if (TopLevel.GetTopLevel(field) is null)
                         {
-                            Window alone = Show(Detach(view, field), scaling);
+                            Window alone = Show(FlyoutFields.Detach(view, field), scaling);
                             Measure(field, name);
                             alone.Close();
                         }
@@ -112,46 +111,6 @@ public sealed class SearchFieldAlignmentHeadlessTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
-    }
-
-    private static List<TextBox> Fields(Control view)
-    {
-        List<TextBox> fields = [];
-        Collect(view, fields);
-        return fields;
-
-        static void Collect(ILogical node, List<TextBox> found)
-        {
-            if (node is TextBox box && box.Classes.Contains("search"))
-            {
-                found.Add(box);
-            }
-
-            if (node is Button { Flyout: Flyout { Content: ILogical content } })
-            {
-                Collect(content, found);
-            }
-
-            foreach (ILogical child in node.GetLogicalChildren())
-            {
-                Collect(child, found);
-            }
-        }
-    }
-
-    // Takes what the flyout around the field holds out of it.
-    private static Control Detach(Control view, TextBox field)
-    {
-        foreach (Button button in view.GetLogicalDescendants().OfType<Button>())
-        {
-            if (button.Flyout is Flyout { Content: Control content } flyout && field.GetLogicalAncestors().Contains(content))
-            {
-                flyout.Content = null;
-                return content;
-            }
-        }
-
-        throw new InvalidOperationException("The field is in no flyout.");
     }
 
     private static void Measure(TextBox field, string view)

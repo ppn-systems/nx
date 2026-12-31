@@ -4,13 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
@@ -18,8 +15,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -54,65 +49,35 @@ public sealed class MuteEndTextHeadlessTests
             Assert.Equal(expected, AutomationProperties.GetName(icon));
         }).ConfigureAwait(true);
 
-    private static void Pump()
+    private static Task RunAsync(bool customer, AppLocale locale, Action<WorkspaceViewModel, ConversationDetailsView, ConversationListView> body)
     {
-        for (int i = 0; i < 12; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
-
-    private static async Task RunAsync(bool customer, AppLocale locale, Action<WorkspaceViewModel, ConversationDetailsView, ConversationListView> body)
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
+        // Four hours from 22:00 ends on the next day, which gives the long form of the sentence.
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 22, 0, 0, TimeSpan.Zero));
+        time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        return HeadlessViews.InShowcaseAsync(
+            time,
+            async (vm, showcase) =>
             {
-                // Four hours from 22:00 ends on the next day, which gives the long form of the sentence.
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 22, 0, 0, TimeSpan.Zero));
-                time.SetLocalTimeZone(TimeZoneInfo.Utc);
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
+                IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+                ConversationRoomItem room = rooms.First(r => !r.IsMuted
+                    && !r.IsHidden
+                    && (customer
+                        ? r.Section == WorkspaceSection.Omnichannel && r.ExternalChannel == Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal
+                        : r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct));
+                await vm.SwitchSectionCommand.ExecuteAsync(room.Section).ConfigureAwait(true);
+                await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.Room.MuteModal.SelectOptionCommand.Execute(1);
+                await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                ConversationDetailsView panel = new() { DataContext = vm, Width = DetailsPaneWidths.LegacyMinimum };
+                ConversationListView list = new() { DataContext = vm, Width = 360 };
+                using (HeadlessViews.Show(panel, DetailsPaneWidths.LegacyMinimum, 900))
+                using (HeadlessViews.Show(list, 360, 900))
                 {
-                    LocalizationService localization = new() { Locale = locale };
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), localization, new InMemoryFilePickerService(), time);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
-                        ConversationRoomItem room = rooms.First(r => !r.IsMuted
-                            && !r.IsHidden
-                            && (customer
-                                ? r.Section == WorkspaceSection.Omnichannel && r.ExternalChannel == Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal
-                                : r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct));
-                        await vm.SwitchSectionCommand.ExecuteAsync(room.Section).ConfigureAwait(true);
-                        await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-                        await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        vm.Room.MuteModal.SelectOptionCommand.Execute(1);
-                        await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-                        ConversationDetailsView panel = new() { DataContext = vm, Width = DetailsPaneWidths.LegacyMinimum };
-                        ConversationListView list = new() { DataContext = vm, Width = 360 };
-                        Window panelWindow = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.LegacyMinimum, Height = 900, Content = panel });
-                        Window listWindow = HeadlessWindows.Track(new Window { Width = 360, Height = 900, Content = list });
-                        panelWindow.Show();
-                        listWindow.Show();
-                        try
-                        {
-                            Pump();
-                            body(vm, panel, list);
-                        }
-                        finally
-                        {
-                            panelWindow.Close();
-                            listWindow.Close();
-                        }
-                    }
+                    body(vm, panel, list);
                 }
-
-                return true;
             },
-            CancellationToken.None).ConfigureAwait(true);
+            localization: new LocalizationService { Locale = locale });
     }
 }

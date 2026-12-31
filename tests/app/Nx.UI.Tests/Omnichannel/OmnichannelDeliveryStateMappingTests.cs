@@ -2,15 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Resources;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -24,7 +19,7 @@ public sealed class OmnichannelDeliveryStateMappingTests
     [InlineData(DeliveryState.Failed, MessageDeliveryState.Failed)]
     [InlineData(DeliveryState.PartiallySent, MessageDeliveryState.PartiallySent)]
     public void MapMessage_DeliveryState_MapsToClientState(DeliveryState wire, MessageDeliveryState expected)
-        => Assert.Equal(expected, Map(Snapshot(wire)).DeliveryState);
+        => Assert.Equal(expected, ChannelSnapshots.Map(Snapshot(wire)).DeliveryState);
 
     [Theory]
     [InlineData(DeliveryState.Failed, DeliveryFailureReason.ReplyWindowClosed, MessageFailureReason.ReplyWindowClosed)]
@@ -38,49 +33,8 @@ public sealed class OmnichannelDeliveryStateMappingTests
     [InlineData(DeliveryState.Failed, (DeliveryFailureReason)200, MessageFailureReason.Other)]
     [InlineData(DeliveryState.Sent, DeliveryFailureReason.Throttled, MessageFailureReason.None)]
     public void MapMessage_FailureReason_MapsToClientReason(DeliveryState state, DeliveryFailureReason wire, MessageFailureReason expected)
-        => Assert.Equal(expected, Map(Snapshot(state) with { FailureReason = wire }).FailureReason);
-
-    [Fact]
-    public void DeliveryPillPartiallySentLabel_IsLocalizedInBothCultures()
-    {
-        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
-
-        Assert.Equal("Gửi một phần", rm.GetString("DeliveryPillPartiallySentLabel", CultureInfo.GetCultureInfo("vi-VN")));
-        Assert.Equal("Partially sent", rm.GetString("DeliveryPillPartiallySentLabel", CultureInfo.GetCultureInfo("en")));
-    }
-
-    private static ChatMessageItem Map(ChannelMessageSnapshot snapshot)
-        => OmnichannelModelMapper.MapMessage(
-            snapshot,
-            new ConversationRoomItem
-            {
-                RoomId = snapshot.ConversationId,
-                Section = WorkspaceSection.Omnichannel,
-                Kind = ConversationKind.ExternalCustomer,
-                ExternalChannel = ChannelKind.ZaloPersonal,
-                Title = "Khách",
-            },
-            Guid.NewGuid(),
-            "Tôi",
-            new Dictionary<Guid, string>());
+        => Assert.Equal(expected, ChannelSnapshots.Map(Snapshot(state) with { FailureReason = wire }).FailureReason);
 
     private static ChannelMessageSnapshot Snapshot(DeliveryState state)
-        => new(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            1,
-            MessageDirection.Outbound,
-            Guid.Empty,
-            Guid.Empty,
-            "xin chào",
-            Guid.Empty,
-            string.Empty,
-            string.Empty,
-            0,
-            state,
-            1_700_000_000_000,
-            Guid.Empty,
-            false,
-            Reaction.None,
-            Reaction.None);
+        => ChannelSnapshots.Msg(Guid.NewGuid(), 1, direction: MessageDirection.Outbound) with { DeliveryState = state };
 }

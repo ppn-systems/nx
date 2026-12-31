@@ -24,20 +24,7 @@ internal sealed class ConnectedSessionProbe
             ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IPushRegistrationWorkspaceSession>()
             : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)this.Session;
-        _ = this.Session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = scopeKey,
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = organization,
-            MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-            DisplayName = "Tôi",
-        });
+        _ = this.Session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), scopeKey: scopeKey) with { OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"), OrganizationName = organization });
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
