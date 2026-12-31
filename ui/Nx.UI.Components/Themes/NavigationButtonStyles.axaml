@@ -32,6 +32,10 @@
     <Style Selector="Button.tab-nav">
         <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
     </Style>
+    <!-- A tab lights up at the tap: a fade would start only when the page it opens has been built. -->
+    <Style Selector="Button.tab-nav /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Transitions" Value="{x:Null}" />
+    </Style>
     <Style Selector="Button.tab-nav.active">
         <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
     </Style>

@@ -127,9 +127,9 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             return;
         }
 
-        // The Me tab shows no hits; leaving it asks again for the section shown then.
+        // The Me tab and the contacts show no hits; leaving them asks again for the section shown then.
         WorkspaceSection section = _activeSection();
-        if (section == WorkspaceSection.PersonalMe)
+        if (section is WorkspaceSection.PersonalMe or WorkspaceSection.Contacts)
         {
             this.ClearState();
             return;

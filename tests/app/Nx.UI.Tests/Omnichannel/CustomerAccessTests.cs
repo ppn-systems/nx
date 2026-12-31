@@ -71,7 +71,9 @@ public sealed class CustomerAccessTests
                 await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
 
                 Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
-                Assert.Empty(vm.ConversationList.Conversations);
+                // A phone has no tab for the inbox any more, so it shows the chats; the rail keeps its button.
+                Assert.Equal(compact ? WorkspaceSection.InternalChat : WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
+                Assert.Equal(compact ? [s_internal] : [], vm.ConversationList.Conversations.Select(static c => c.RoomId));
                 Assert.Empty(vm.MessageTimeline.TimelineEntries);
                 Assert.True(vm.RemovedRoomNotice.IsVisible);
                 Assert.Equal([s_internal], (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
@@ -154,7 +156,8 @@ public sealed class CustomerAccessTests
 
                 h.PushMemberPermissions();
 
-                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.Equal(WorkspaceSection.InternalChat, vm.Navigation.ActiveSection);
+                Assert.Equal([s_internal], vm.ConversationList.Conversations.Select(static c => c.RoomId));
                 Assert.False(vm.RemovedRoomNotice.IsVisible);
             }
         }

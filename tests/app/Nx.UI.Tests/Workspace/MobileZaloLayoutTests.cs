@@ -28,7 +28,7 @@ namespace Nx.UI.Tests.Workspace;
 public sealed class MobileZaloLayoutTests
 {
     [Fact]
-    public async Task MobileBottomTabBar_SwitchesAllFourTabs_AndRendersContactsTabsAndMeHub()
+    public async Task MobileBottomTabBar_StaysOnEverySection_AndRendersContactsFromMeAndTheMeHub()
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 
@@ -70,7 +70,10 @@ public sealed class MobileZaloLayoutTests
                         Assert.False(desktopRail.IsVisible);
                         Assert.True(bottomTabBar.IsVisible);
 
-                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+                        Button contacts = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MobileMeContactsButton");
+                        contacts.Command!.Execute(contacts.CommandParameter);
                         Dispatcher.UIThread.RunJobs();
                         Assert.True(workspace.Navigation.IsContactsSection);
                         Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
