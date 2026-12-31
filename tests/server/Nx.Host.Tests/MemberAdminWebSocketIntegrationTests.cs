@@ -5,8 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -48,8 +46,6 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-memberadmin-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         TestPbkdf2Config.EnsureFastIterations();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
@@ -62,7 +58,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -72,8 +68,8 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -108,9 +104,8 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
                 realtime,
                 _time,
                 new InMemoryPushDeviceRegistry(),
-                new InMemoryDataSubjectStore(), _store));
+                new InMemoryDataSubjectStore(), _store))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -463,13 +458,4 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Platform = ClientPlatform.Windows,
             Build = "test-audit",
         });
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
 }

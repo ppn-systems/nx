@@ -3,8 +3,6 @@
 
 using System;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,15 +28,13 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
 
         string dir = Path.Combine(Path.GetTempPath(), "nx-throttle-iso-b-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        ushort port = AllocateFreeTcpPort();
-        HostRuntime runtime = Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
         try
         {
-            await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(true);
 
             SocketSession session = new(new SocketSessionOptions
             {
-                WebSocketUri = new Uri($"ws://127.0.0.1:{port}/ws/"),
+                WebSocketUri = uri,
                 ServerPublicKeyHex = Startup.GetServerPublicKeyHex(),
                 Platform = ClientPlatform.Windows,
                 Build = "test-throttle-isolation",
@@ -68,15 +64,13 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-throttle-iso-a-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        ushort port = AllocateFreeTcpPort();
-        HostRuntime runtime = Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(CreateOptions(dir, port), NullLogger.Instance)).ConfigureAwait(true);
         try
         {
-            await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
 
             using ClientWebSocket socket = new();
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), timeout.Token).ConfigureAwait(false);
+            await socket.ConnectAsync(uri, timeout.Token).ConfigureAwait(false);
 
             // The hub registers the connection asynchronously after the upgrade; yield (no sleeps). The token is a hang guard only.
             while (runtime.ConnectionHub.ListConnections().Count == 0)
@@ -136,14 +130,5 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
         {
             // Ignore temp cleanup races.
         }
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

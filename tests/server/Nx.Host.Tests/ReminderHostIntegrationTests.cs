@@ -3,13 +3,9 @@
 
 using System;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
@@ -58,17 +54,17 @@ public sealed class ReminderHostIntegrationTests : IAsyncLifetime
         await this.ExecAsync($"INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization}', '{room}', 2, 'room', '{member}')").ConfigureAwait(true);
         await this.ExecAsync($"INSERT INTO room_board_item (organization_id, id, room_id, author_id, kind, title, due_at) VALUES ('{organization}', '{Guid.CreateVersion7()}', '{room}', '{member}', 2, 'Title', now() - interval '1 minute')").ConfigureAwait(true);
 
-        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(1));
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
-            WebSocketPort = FreeTcpPort(),
+            WebSocketPort = port,
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
-        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        (Task host, Uri uri, CancellationTokenSource stop) = await TestHost.RunAsync(Options, TimeSpan.FromMinutes(1)).ConfigureAwait(true);
+        using CancellationTokenSource stopped = stop;
 
         long fired = 0;
         while (fired == 0 && !stop.IsCancellationRequested && !host.IsCompleted)
@@ -89,13 +85,6 @@ public sealed class ReminderHostIntegrationTests : IAsyncLifetime
 
         Assert.Equal(1L, fired);
         Assert.Equal(1L, await this.CountAsync("SELECT count(*) FROM message WHERE body = 'reminder.due'").ConfigureAwait(true));
-    }
-
-    private static ushort FreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private async Task ExecAsync(string sql)

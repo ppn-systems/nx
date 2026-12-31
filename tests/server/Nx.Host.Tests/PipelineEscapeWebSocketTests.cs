@@ -5,8 +5,6 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,9 +48,7 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-escape-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -62,14 +58,13 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             MaxConnections = 16,
         };
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             _logger,
             configureExtraHandlers: b => _ = b
                 .MapHandlers(() => new EscapeHandlers())
-                .ConfigureDispatchOptions(o => _ = o.WithMiddleware(new EscapingMiddleware())));
+                .ConfigureDispatchOptions(o => _ = o.WithMiddleware(new EscapingMiddleware())))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -184,15 +179,6 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
 
     private static bool IsHandlerError(string entry)
         => entry.Contains("handler-error", StringComparison.Ordinal);
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
 
     /// <summary>Runs outside Nalix's permission check and the fault boundary of Nx, so nothing catches what it throws.</summary>
     [MiddlewareOrder(-100)]

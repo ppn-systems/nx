@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -58,8 +56,6 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-ds-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
         DateTimeOffset now = _time.GetUtcNow();
 
         _organizationA = await this.SeedOrganizationAsync("ds-organization-a", now).ConfigureAwait(false);
@@ -76,7 +72,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         _ds = new InMemoryDataSubjectStore(_store);
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -87,8 +83,8 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ILogger logger = NullLogger.Instance;
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             logger,
             realtime =>
             {
@@ -125,9 +121,8 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
                 new InMemoryStoredObjectWriter(),
                 _store,
                 _time,
-                new DataSubjectSettings()));
+                new DataSubjectSettings()))).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -427,14 +422,5 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

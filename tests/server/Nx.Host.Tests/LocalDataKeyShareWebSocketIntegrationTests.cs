@@ -6,8 +6,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,8 +59,6 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-share-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
 
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
         DateTimeOffset now = _time.GetUtcNow();
 
         _organizationA = await this.SeedOrganizationAsync("share-organization-a", now).ConfigureAwait(false);
@@ -76,7 +72,7 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_organizationA, MemberId.NewVersion7(), "temp@share.vn", OrganizationRole.Member, mustChangePassword: true, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -87,8 +83,8 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ILogger logger = _log;
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             logger,
             realtime =>
             {
@@ -116,9 +112,8 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            localDataKeyShareService: _fake is null ? new LocalDataKeyShareService(_store, _time) : _fake);
+            localDataKeyShareService: _fake is null ? new LocalDataKeyShareService(_store, _time) : _fake)).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -397,15 +392,6 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     private sealed class FixedShare(byte[] share) : ILocalDataKeyShareService

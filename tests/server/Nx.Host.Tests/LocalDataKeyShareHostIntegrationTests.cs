@@ -3,15 +3,11 @@
 
 using System;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Contracts.Common;
-using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
@@ -60,9 +56,7 @@ public sealed class LocalDataKeyShareHostIntegrationTests : IAsyncLifetime
         await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization}', 'share-host', 'School', 1)").ConfigureAwait(true);
         await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, email_normalized, password_hash, organization_role, status) VALUES ('{organization}', '{member}', 'Member', 'member@share.vn', '{Pbkdf2.Encoded.Hash("Test-Password-123!")}', 1, 2)").ConfigureAwait(true);
 
-        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(1));
-        ushort port = FreeTcpPort();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -71,10 +65,11 @@ public sealed class LocalDataKeyShareHostIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
-        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        (Task host, Uri uri, CancellationTokenSource stop) = await TestHost.RunAsync(Options, TimeSpan.FromMinutes(1)).ConfigureAwait(true);
+        using CancellationTokenSource stopped = stop;
         try
         {
-            SocketSession session = await ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), host, stop.Token).ConfigureAwait(true);
+            SocketSession session = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             await using (session.ConfigureAwait(true))
             {
                 SignInWithPasswordOutcome signIn = await session.DeviceSessions
@@ -141,13 +136,6 @@ public sealed class LocalDataKeyShareHostIntegrationTests : IAsyncLifetime
 
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
-    }
-
-    private static ushort FreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private async Task ExecAsync(string sql)

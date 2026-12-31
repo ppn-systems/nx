@@ -6,13 +6,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.SDK.Options;
 using Npgsql;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Customers;
-using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
@@ -25,9 +23,7 @@ public sealed partial class CustomerBookHostIntegrationTests
     [Fact]
     public async Task ImportAndExport_GoThroughTheHost_WithTheirNodes_TheirBounds_AndTheirAuditEntries()
     {
-        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(3));
-        ushort port = FreeTcpPort();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -36,11 +32,10 @@ public sealed partial class CustomerBookHostIntegrationTests
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
-        await using HostRuntime unused = Startup.BuildHost(options, NullLogger.Instance);
-        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        (Task host, Uri uri, CancellationTokenSource stop) = await TestHost.RunAsync(Options, TimeSpan.FromMinutes(3)).ConfigureAwait(true);
+        using CancellationTokenSource stopped = stop;
         try
         {
-            Uri uri = new($"ws://127.0.0.1:{port}/ws/");
             SocketSession admin = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             SocketSession agent = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             await using (admin.ConfigureAwait(true))

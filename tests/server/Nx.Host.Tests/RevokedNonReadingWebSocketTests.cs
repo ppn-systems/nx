@@ -4,8 +4,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -40,7 +38,7 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private IRealtimePublisher? _realtime;
-    private ushort _port;
+    private Uri _wsUri = new("ws://127.0.0.1/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
     public async Task InitializeAsync()
@@ -49,7 +47,6 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
         _ = Directory.CreateDirectory(_tempDir);
         TestPbkdf2Config.EnsureFastIterations();
 
-        _port = AllocateFreeTcpPort();
         _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "nonreading",
@@ -59,19 +56,19 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
             OwnerPassword = Password,
         }).ConfigureAwait(false);
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
-            WebSocketPort = _port,
+            WebSocketPort = port,
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             MaxConnections = 16,
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -95,9 +92,8 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            });
+            })).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -137,7 +133,7 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
     public Task ASecondDevice_IsToldAndClosed_WithoutWaitingForTheOneThatDoesNotRead()
         => this.WithAStalledDeviceAsync(async (held, stalled) =>
         {
-            SocketSession healthy = this.Client(new Uri($"ws://127.0.0.1:{_port}/ws/"));
+            SocketSession healthy = this.Client(_wsUri);
             await using (healthy.ConfigureAwait(true))
             {
                 _ = await SignInAsync(healthy).ConfigureAwait(true);
@@ -158,7 +154,7 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
     // Signs a device in through a relay, stops it reading and fills the buffers up to it before the test goes on.
     private async Task WithAStalledDeviceAsync(Func<IConnection, SignInWithPasswordOutcome, Task> test)
     {
-        ByteCountingRelay relay = new(_port);
+        ByteCountingRelay relay = new((ushort)_wsUri.Port);
         await using (relay.ConfigureAwait(true))
         {
             SocketSession stalled = this.Client(relay.Uri);
@@ -218,15 +214,6 @@ public sealed class RevokedNonReadingWebSocketTests : IAsyncLifetime
             "nonreading", "owner@nonreading.vn", Password, Guid.NewGuid(), "Phone").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
         return signIn;
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     private SocketSession Client(Uri uri)
