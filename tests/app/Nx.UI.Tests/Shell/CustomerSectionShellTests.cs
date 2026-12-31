@@ -57,14 +57,14 @@ public sealed class CustomerSectionShellTests
     [InlineData(320)]
     [InlineData(390)]
     [InlineData(560)]
-    public Task TheFiveTabs_FitTheBar_AndTheSectionStandsBetweenSupportAndMe(int width)
+    public Task TheFourTabs_FitTheBar_AndTheSectionStandsBetweenSupportAndMe(int width)
         => RunAsync(width, (window, view, shell) =>
         {
             Border bar = Named<Border>(view, "MobileBottomTabBar");
             Button[] tabs = [.. bar.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
 
             Assert.Equal(
-                ["MobileTabMessagesButton", "MobileTabContactsButton", "MobileTabSupportButton", "MobileTabCustomersButton", "MobileTabMeButton"],
+                ["MobileTabMessagesButton", "MobileTabSupportButton", "MobileTabCustomersButton", "MobileTabMeButton"],
                 tabs.Select(static b => b.Name));
             Assert.All(tabs, tab =>
             {

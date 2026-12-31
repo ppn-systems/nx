@@ -221,6 +221,14 @@ internal sealed class SectionSwitcher : IDisposable
             _closer.DropRowsOfNoRoom();
         }
 
+        if (section == WorkspaceSection.Contacts)
+        {
+            // The wide layout has no Me page, so a window made narrow later goes back to Me, where contacts then are.
+            _navigation.ContactsOrigin = _navigation is { IsCompactLayout: true, IsInternalChatSection: true }
+                ? WorkspaceSection.InternalChat
+                : WorkspaceSection.PersonalMe;
+        }
+
         _navigation.ActiveSection = section;
         if (section is WorkspaceSection.PersonalMe or WorkspaceSection.Crm)
         {

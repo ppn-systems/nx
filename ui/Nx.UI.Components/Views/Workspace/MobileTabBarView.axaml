@@ -18,7 +18,8 @@
             Background="{DynamicResource Nx.RailBg}"
             BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="0,1,0,0">
-        <UniformGrid Rows="1">
+        <!-- Unrounded: four tabs of 390 would each round up to 98 and push the last one off the screen. -->
+        <UniformGrid Rows="1" UseLayoutRounding="False">
             <!-- 1. Messages -->
             <Button x:Name="MobileTabMessagesButton"
                     Command="{Binding SwitchSectionCommand}"
@@ -58,85 +59,48 @@
                 </Grid>
             </Button>
 
-            <!-- 2. Contacts -->
-            <Button x:Name="MobileTabContactsButton"
-                    Command="{Binding SwitchSectionCommand}"
-                    CommandParameter="{x:Static core:WorkspaceSection.Contacts}"
-                    Classes.active="{Binding Navigation.IsContactsSection}"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
-                    Classes="tab-nav">
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Spacing="3" HorizontalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.ContactsBook}" Width="20" Height="20" HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding L.MobileTabContacts}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    </StackPanel>
-                    <Border IsVisible="{Binding Contacts.HasAnyPendingInvites}"
-                            Background="{DynamicResource Nx.UnreadBadge}"
-                            BorderBrush="{DynamicResource Nx.RailBg}"
-                            BorderThickness="1.5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            MinWidth="21"
-                            Height="19"
-                            Padding="5,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="28,-4.5,0,0">
-                        <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
-                                   FontSize="10"
-                                   FontWeight="Bold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
-                    </Border>
-                </Grid>
-            </Button>
+            <!-- 2. Omnichannel Support: there for whoever may read customer conversations -->
+            <Panel x:Name="MobileTabSupport" IsVisible="{Binding CanReadCustomerConversations}">
+                <Button x:Name="MobileTabSupportButton"
+                        Command="{Binding SwitchSectionCommand}"
+                        CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
+                        Classes.active="{Binding Navigation.IsOmnichannelSection}"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Padding="0,5"
+                        CornerRadius="0"
+                        Background="Transparent"
+                        Classes="tab-nav">
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Spacing="3" HorizontalAlignment="Center">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding L.MobileTabSupport}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
+                                Background="{DynamicResource Nx.UnreadBadge}"
+                                BorderBrush="{DynamicResource Nx.RailBg}"
+                                BorderThickness="1.5"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                MinWidth="21"
+                                Height="19"
+                                Padding="5,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Top"
+                                Margin="28,-4.5,0,0">
+                            <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
+                        </Border>
+                    </Grid>
+                </Button>
+            </Panel>
 
-            <!-- 3. Omnichannel Support -->
-            <Button x:Name="MobileTabSupportButton"
-                    Command="{Binding SwitchSectionCommand}"
-                    CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
-                    Classes.active="{Binding Navigation.IsOmnichannelSection}"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Padding="0,5"
-                    CornerRadius="0"
-                    Background="Transparent"
-                    Classes="tab-nav">
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Spacing="3" HorizontalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding L.MobileTabSupport}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    </StackPanel>
-                    <Border IsVisible="{Binding ConversationList.HasOmnichannelUnread}"
-                            Background="{DynamicResource Nx.UnreadBadge}"
-                            BorderBrush="{DynamicResource Nx.RailBg}"
-                            BorderThickness="1.5"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            MinWidth="21"
-                            Height="19"
-                            Padding="5,0"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="28,-4.5,0,0">
-                        <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
-                                   FontSize="10"
-                                   FontWeight="Bold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
-                    </Border>
-                </Grid>
-            </Button>
-
-            <!-- 4. Customers (CRM): there for whoever may read customer conversations -->
+            <!-- 3. Customers (CRM): there for whoever may read customer conversations -->
             <Panel x:Name="MobileTabCustomers" IsVisible="{Binding Customers.IsAvailable}">
                 <Button x:Name="MobileTabCustomersButton"
                         Command="{Binding SwitchSectionCommand}"
@@ -180,11 +144,12 @@
                 </Button>
             </Panel>
 
-            <!-- 5. Personal Me Hub -->
+            <!-- 4. Personal Me Hub, with the contacts in it -->
             <Button x:Name="MobileTabMeButton"
                     Command="{Binding SwitchSectionCommand}"
                     CommandParameter="{x:Static core:WorkspaceSection.PersonalMe}"
-                    Classes.active="{Binding Navigation.IsPersonalMeSection}"
+                    AutomationProperties.Name="{Binding Contacts.MeTabAccessibleName}"
+                    Classes.active="{Binding Navigation.IsMeTab}"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
@@ -193,10 +158,31 @@
                     CornerRadius="0"
                     Background="Transparent"
                     Classes="tab-nav">
-                <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding L.MobileTabMe}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                </StackPanel>
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Spacing="3" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="20" Height="20" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding L.MobileTabMe}" AutomationProperties.AccessibilityView="Raw"
+                                   FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <Border x:Name="MobileTabMeBadge" IsVisible="{Binding Contacts.HasAnyPendingInvites}"
+                            Background="{DynamicResource Nx.UnreadBadge}"
+                            BorderBrush="{DynamicResource Nx.RailBg}"
+                            BorderThickness="1.5"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            MinWidth="21"
+                            Height="19"
+                            Padding="5,0"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="28,-4.5,0,0">
+                        <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextOnDanger}" />
+                    </Border>
+                </Grid>
             </Button>
         </UniformGrid>
     </Border>

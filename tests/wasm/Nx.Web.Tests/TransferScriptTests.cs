@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Xunit;
@@ -46,18 +44,7 @@ public sealed class TransferScriptTests
 
     private static Run Start(object scenario)
     {
-        string harness = Path.GetFullPath(Path.Combine(
-            PortalAssets.WwwrootPath(string.Empty), "..", "..", "..", "tests", "wasm", "Nx.Web.Tests", "Js", "transfer-harness.js"));
-        ProcessStartInfo start = new("node") { RedirectStandardOutput = true, RedirectStandardError = true };
-        start.ArgumentList.Add(harness);
-        start.ArgumentList.Add(PortalAssets.WwwrootPath("js/transfer.js"));
-        start.ArgumentList.Add(JsonSerializer.Serialize(scenario));
-
-        using Process node = Process.Start(start)!;
-        string output = node.StandardOutput.ReadToEnd();
-        string error = node.StandardError.ReadToEnd();
-        node.WaitForExit();
-        Assert.True(node.ExitCode == 0, error);
+        string output = NodeScript.Run("transfer-harness.js", "js/transfer.js", JsonSerializer.Serialize(scenario));
         using JsonDocument state = JsonDocument.Parse(output);
         JsonElement root = state.RootElement;
         JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true };

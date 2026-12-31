@@ -91,21 +91,33 @@ public sealed class StaffReminderPortalTests : CrmHarness
     [Fact]
     public async Task ThePage_CountsDaysFromTheServersDate_AndLeadsToTheTabThatSettlesTheItem()
     {
-        this.Translated = true;
-        DomRenderer page = await this.OpenAsync<StaffReminders>([Read], "staff-reminders", static staff =>
+        CultureInfo culture = CultureInfo.GetCultureInfo("vi-VN");
+        (CultureInfo format, CultureInfo words) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        try
         {
-            staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261226, probation: true);
-            staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Paper, 20261220);
-        }).ConfigureAwait(true);
+            this.Translated = true;
+            DomRenderer page = await this.OpenAsync<StaffReminders>([Read], "staff-reminders", static staff =>
+            {
+                staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261226, probation: true);
+                staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Paper, 20261220);
+            }).ConfigureAwait(true);
 
-        string text = (await page.ByIdAsync("reminders-table").ConfigureAwait(true)).Text;
-        List<string?> links = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("act-open")).Select(static n => n.Attribute("href"))];
+            string text = (await page.ByIdAsync("reminders-table").ConfigureAwait(true)).Text;
+            List<string?> links = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("act-open")).Select(static n => n.Attribute("href"))];
 
-        // The server's date is 2026-12-23; the clock of the browser here is months behind it.
-        Assert.Contains("còn 3 ngày", text, StringComparison.Ordinal);
-        Assert.Contains("đã qua 3 ngày", text, StringComparison.Ordinal);
-        Assert.Contains("thử việc", text, StringComparison.Ordinal);
-        Assert.Equal([StaffAddresses.Record(s_lan), StaffAddresses.Record(s_lan, StaffAddresses.ContractsTab)], links);
+            // The server's date is 2026-12-23; the clock of the browser here is months behind it.
+            Assert.Contains("còn 3 ngày", text, StringComparison.Ordinal);
+            Assert.Contains("đã qua 3 ngày", text, StringComparison.Ordinal);
+            Assert.Contains("thử việc", text, StringComparison.Ordinal);
+            Assert.Equal([StaffAddresses.Record(s_lan), StaffAddresses.Record(s_lan, StaffAddresses.ContractsTab)], links);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = format;
+            CultureInfo.CurrentUICulture = words;
+        }
     }
 
     [Theory]

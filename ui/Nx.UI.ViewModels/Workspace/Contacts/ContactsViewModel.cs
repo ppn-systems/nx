@@ -117,6 +117,8 @@ public sealed partial class ContactsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAnyPendingInvites))]
     [NotifyPropertyChangedFor(nameof(PendingTotalBadgeText))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    [NotifyPropertyChangedFor(nameof(MeTabAccessibleName))]
     public partial int PendingTotalCount { get; set; }
 
     /// <summary>True when any incoming friend request or group invitation is pending.</summary>
@@ -124,6 +126,12 @@ public sealed partial class ContactsViewModel : ObservableObject
 
     /// <summary>Formatted badge text for pending contacts requests/invitations.</summary>
     public string PendingTotalBadgeText => FormatBadge(this.PendingTotalCount);
+
+    /// <summary>What opens the contacts, with the pending count when there is one.</summary>
+    public string AccessibleName => this.FormatAccessibleName(_loc.MobileTabContacts, this.PendingTotalCount);
+
+    /// <summary>The Me tab, with the pending count of the contacts it holds.</summary>
+    public string MeTabAccessibleName => this.FormatAccessibleName(_loc.MobileTabMe, this.PendingTotalCount);
 
     /// <summary>True when Friends list tab is active.</summary>
     public bool IsFriendsTab => this.ActiveSubTab == ContactsSubTab.FriendsList;
@@ -186,6 +194,8 @@ public sealed partial class ContactsViewModel : ObservableObject
         this.Requests.Rebuild();
 
         this.OnPropertyChanged(nameof(this.ActiveTabTitle));
+        this.OnPropertyChanged(nameof(this.AccessibleName));
+        this.OnPropertyChanged(nameof(this.MeTabAccessibleName));
         this.OnPropertyChanged(nameof(this.FriendRequestsAccessibleName));
         this.OnPropertyChanged(nameof(this.GroupInvitationsAccessibleName));
     }
