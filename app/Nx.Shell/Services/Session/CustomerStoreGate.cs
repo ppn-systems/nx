@@ -102,8 +102,6 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
         => this.Allowed(await _inner.LoadRoomsAsync(ct).ConfigureAwait(false));
 
-    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
-        => _inner.ReplaceRoomsAsync(this.Allowed(rooms), ct);
 
     public IRoomListReplacement BeginRoomListReplacement() => new Replacement(_inner.BeginRoomListReplacement(), this);
 
@@ -149,8 +147,6 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
         => this.Holds(roomId) ? Task.FromResult(false) : _inner.UpsertPushedMessageAsync(roomId, message, ct);
 
-    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
-        => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
 
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
         => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);

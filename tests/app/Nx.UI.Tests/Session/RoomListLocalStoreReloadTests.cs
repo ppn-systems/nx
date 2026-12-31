@@ -45,7 +45,7 @@ public sealed class RoomListLocalStoreReloadTests
                 ? await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder.FullName, "store.db")).ConfigureAwait(true)
                 : new InMemoryLocalWorkspaceStore("0123456789abcdef");
             await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
-            await store.ReplaceRoomsAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
 
             using IRoomListReplacement replacement = store.BeginRoomListReplacement();
             List<ConversationRoomItem> loaded = [Room(s_kept, "a2"), Room(s_removed, "b"), Room(s_changed, "c")];
@@ -75,7 +75,7 @@ public sealed class RoomListLocalStoreReloadTests
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        await store.ReplaceRoomsAsync([Room(s_kept, "a"), Room(s_removed, "b")]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b")]).ConfigureAwait(true);
         SocketWorkspaceSession session = new(
             TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")),
             socket,

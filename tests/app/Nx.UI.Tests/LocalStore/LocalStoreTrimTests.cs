@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
@@ -99,11 +100,11 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
         {
             Message = rows[^1].Message with { QuoteReply = new QuoteReplyPreview(trimmed, "An", "quoted words") },
         };
-        StoredMessage unconfirmed = new(Message(id, 0, "not sent yet"), 0, 0);
+        StoredMessage unconfirmed = new(Message(id, 0, "not sent yet"), 0);
         // Both are stored when the open purges and ended when the trim runs: one among the newest rows, one below them.
         long soon = s_t0.AddSeconds(1).ToUnixTimeMilliseconds();
-        rows[9] = rows[9] with { ExpiresAtUnixMs = soon };
-        rows[440] = rows[440] with { ExpiresAtUnixMs = soon };
+        rows[9] = rows[9] with { Message = rows[9].Message.EndingAt(soon) };
+        rows[440] = rows[440] with { Message = rows[440].Message.EndingAt(soon) };
         RoomDraftState draft = new("half a sentence", null, ComposerMode.PublicReply);
 
         SqliteLocalWorkspaceStore seed = await this.OpenAsync().ConfigureAwait(true);
@@ -161,11 +162,11 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
         // A reaction, an edit and a recall of rows the trim took: each comes as the whole row with a new change number.
         static StoredMessage[] Changes(List<StoredMessage> rows) =>
         [
-            new(rows[0].Message with { Reactions = [new ReactionSummaryItem("👍", 1, false)] }, 901, 0),
-            new(rows[1].Message with { Body = "edited", IsEdited = true }, 902, 0),
-            new(rows[2].Message with { Body = string.Empty, IsRecalled = true }, 903, 0),
+            new(rows[0].Message with { Reactions = [new ReactionSummaryItem("👍", 1, false)] }, 901),
+            new(rows[1].Message with { Body = "edited", IsEdited = true }, 902),
+            new(rows[2].Message with { Body = string.Empty, IsRecalled = true }, 903),
         ];
-        await store.ApplyRoomSyncAsync(chat.RoomId, Changes(chatRows), replaceRoomMessages: false).ConfigureAwait(true);
+        await store.ApplyRoomSyncAsync(chat.RoomId, Changes(chatRows), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
         await store.ApplyConversationSyncAsync(customer.RoomId, Changes(customerRows), 903, replaceRoomMessages: false).ConfigureAwait(true);
 
         Assert.Equal(chatBefore, await Shown(store, chat.RoomId).ConfigureAwait(true));
@@ -391,7 +392,7 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
     };
 
     private static List<StoredMessage> Messages(Guid room, int from, int count)
-        => [.. Enumerable.Range(from, count).Select(i => new StoredMessage(Message(room, i, "m"), i, 0))];
+        => [.. Enumerable.Range(from, count).Select(i => new StoredMessage(Message(room, i, "m"), i))];
 
     private static ChatMessageItem Message(Guid roomId, long seq, string body) => new()
     {

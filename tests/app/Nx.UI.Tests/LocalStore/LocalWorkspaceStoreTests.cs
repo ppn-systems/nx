@@ -107,7 +107,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         ConversationRoomItem older = Room("older", s_t0);
         ConversationRoomItem newer = Room("newer", s_t0.AddMinutes(5)) with { AvatarBytes = [1, 2, 3], UnreadCount = 4 };
-        await store.ReplaceRoomsAsync([older, newer]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([older, newer]).ConfigureAwait(true);
 
         IReadOnlyList<ConversationRoomItem> loaded = await store.LoadRoomsAsync().ConfigureAwait(true);
         Assert.Equal(["newer", "older"], loaded.Select(static r => r.Title));
@@ -124,7 +124,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReplaceRoomsAsync_RemovesMissingRoomsAndCascadesMessagesMembersDraftsSyncState()
+    public async Task ReplacingTheRoomList_RemovesMissingRoomsAndCascadesMessagesMembersDraftsSyncState()
     {
         await Cascade(await this.OpenStoreAsync()).ConfigureAwait(true);
         await Cascade(this.NewMemoryStore()).ConfigureAwait(true);
@@ -144,7 +144,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         for (int seq = 1; seq <= 10; seq++)
         {
             long expires = seq == 9 ? s_t0.AddSeconds(-1).ToUnixTimeMilliseconds() : seq == 8 ? s_t0.AddHours(1).ToUnixTimeMilliseconds() : 0;
-            rows.Add(new StoredMessage(Message(room, seq, "m" + seq), seq, expires));
+            rows.Add(new StoredMessage(Message(room, seq, "m" + seq).EndingAt(expires), seq));
         }
 
         await store.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
@@ -184,7 +184,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 
         SqliteLocalWorkspaceStore first = await this.OpenStoreAsync().ConfigureAwait(true);
         await first.UpsertRoomAsync(roomItem).ConfigureAwait(true);
-        await first.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "hi") with { MessageId = message }, 3, 0)]).ConfigureAwait(true);
+        await first.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "hi") with { MessageId = message }, 3)]).ConfigureAwait(true);
         await first.ReplaceMembersAsync(room, [memberItem]).ConfigureAwait(true);
         await first.ReplaceLabelsAsync([label]).ConfigureAwait(true);
         await first.SaveDraftAsync(room, draft).ConfigureAwait(true);
@@ -227,12 +227,12 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 3).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
-        await store.ReplaceRoomsAsync(rooms).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         foreach (ConversationRoomItem room in rooms)
         {
             await store.UpsertMessagesAsync(
                 room.RoomId,
-                [.. Enumerable.Range(1, 500).Select(i => new StoredMessage(Message(room.RoomId, i, "message " + i), i, 0))]).ConfigureAwait(true);
+                [.. Enumerable.Range(1, 500).Select(i => new StoredMessage(Message(room.RoomId, i, "message " + i), i))]).ConfigureAwait(true);
         }
 
         Guid roomA = rooms[0].RoomId;
@@ -285,9 +285,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 200).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
-        await store.ReplaceRoomsAsync(rooms).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         Guid roomId = rooms[0].RoomId;
-        await store.UpsertMessagesAsync(roomId, [.. Enumerable.Range(1, 200).Select(i => new StoredMessage(Message(roomId, i, "message " + i), i, 0))]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(roomId, [.. Enumerable.Range(1, 200).Select(i => new StoredMessage(Message(roomId, i, "message " + i), i))]).ConfigureAwait(true);
 
         for (int warm = 0; warm < 3; warm++)
         {
@@ -330,7 +330,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         {
             Attachment = ChatAttachmentPreview.Create(Guid.NewGuid(), "a.png", "image/png", 3, [9, 9, 9]),
         };
-        await store.UpsertMessagesAsync(room, [new StoredMessage(withImage, 1, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(withImage, 1)]).ConfigureAwait(true);
 
         ChatMessageItem loaded = Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Null(loaded.Attachment!.ImageBytes);
@@ -344,11 +344,11 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
             Guid room = Guid.NewGuid();
             ChatMessageItem v7 = Message(room, 1, "seven");
             ChatMessageItem v5 = v7 with { Body = "five" };
-            await store.UpsertMessagesAsync(room, [new StoredMessage(v7, 7, 0)]).ConfigureAwait(true);
-            await store.UpsertMessagesAsync(room, [new StoredMessage(v5, 5, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(room, [new StoredMessage(v7, 7)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(room, [new StoredMessage(v5, 5)]).ConfigureAwait(true);
             Assert.Equal("seven", Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Body);
 
-            await store.UpsertMessagesAsync(room, [new StoredMessage(v5 with { Body = "eight" }, 8, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(room, [new StoredMessage(v5 with { Body = "eight" }, 8)]).ConfigureAwait(true);
             Assert.Equal("eight", Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Body);
 
             await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
@@ -379,16 +379,16 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         {
             ConversationRoomItem keep = Room("keep", s_t0);
             ConversationRoomItem drop = Room("drop", s_t0.AddMinutes(1));
-            await store.ReplaceRoomsAsync([keep, drop]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([keep, drop]).ConfigureAwait(true);
             foreach (ConversationRoomItem room in new[] { keep, drop })
             {
-                await store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(Message(room.RoomId, 1, "m"), 1, 0)]).ConfigureAwait(true);
+                await store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(Message(room.RoomId, 1, "m"), 1)]).ConfigureAwait(true);
                 await store.ReplaceMembersAsync(room.RoomId, [new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "x" }]).ConfigureAwait(true);
                 await store.SaveDraftAsync(room.RoomId, new RoomDraftState("d", null, ComposerMode.PublicReply)).ConfigureAwait(true);
                 await store.SeedCursorAsync(room.RoomId, 9).ConfigureAwait(true);
             }
 
-            await store.ReplaceRoomsAsync([keep]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([keep]).ConfigureAwait(true);
 
             Assert.Equal(keep.RoomId, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).RoomId);
             Assert.Empty(await store.LoadMessagesAsync(drop.RoomId, 10).ConfigureAwait(true));
@@ -425,7 +425,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     private static Task SeedAsync(ILocalWorkspaceStore store, Guid room, params (long Seq, long Expires)[] rows)
-        => store.UpsertMessagesAsync(room, [.. rows.Select(static r => new StoredMessage(Message(Guid.Empty, r.Seq, "m" + r.Seq) with { MessageId = Guid.NewGuid() }, r.Seq + 1, r.Expires))]);
+        => store.UpsertMessagesAsync(room, [.. rows.Select(static r => new StoredMessage((Message(Guid.Empty, r.Seq, "m" + r.Seq) with { MessageId = Guid.NewGuid() }).EndingAt(r.Expires), r.Seq + 1))]);
 
     [Theory]
     [InlineData(true)]

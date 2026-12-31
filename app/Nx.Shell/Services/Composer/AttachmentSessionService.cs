@@ -234,7 +234,7 @@ internal sealed class AttachmentSessionService
         {
             try
             {
-                await _store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+                await _store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(sent, 0)], ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

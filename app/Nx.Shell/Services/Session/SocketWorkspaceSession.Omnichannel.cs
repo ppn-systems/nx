@@ -96,7 +96,7 @@ public sealed partial class SocketWorkspaceSession
     {
         if (_channelPush.TryMapMessage(push, out ChatMessageItem? item))
         {
-            _ = this.PersistPushAsync(new StoredMessage(item, item.ChangeSeq, 0));
+            _ = this.PersistPushAsync(new StoredMessage(item, item.ChangeSeq));
             if (!isSilent)
             {
                 this.MessageReceived?.Invoke(item);

@@ -73,7 +73,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     {
         ArgumentNullException.ThrowIfNull(what);
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
-        await store.ReplaceRoomsAsync([Room()]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
         if (!what.EndsWith("never opened", StringComparison.Ordinal))
         {
             await store.UpsertMessagesAsync(s_room, [Stored(Message(), modSeq: 2)]).ConfigureAwait(true);
@@ -97,7 +97,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
 
         if (listWrittenAfter)
         {
-            await store.ReplaceRoomsAsync([Room()]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
         }
 
         ConversationRoomItem loaded = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
@@ -112,7 +112,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview(bool sqlite)
     {
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
-        await store.ReplaceRoomsAsync([Room() with { LastMessageExpiresAtUtc = s_t0.AddMinutes(1) }]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room() with { LastMessageExpiresAtUtc = s_t0.AddMinutes(1) }]).ConfigureAwait(true);
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
 
         _time.Advance(TimeSpan.FromMinutes(1));
@@ -128,7 +128,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview(bool sqlite)
     {
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
-        await store.ReplaceRoomsAsync([Room()]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
 
         // Listed after its edit, then synced with a reaction; and an older message of the room removed.
         await store.UpsertMessagesAsync(s_room, [Stored(Message() with { IsEdited = true }, modSeq: 4)]).ConfigureAwait(true);
@@ -190,5 +190,5 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         CreatedAtUtc = s_t0,
     };
 
-    private static StoredMessage Stored(ChatMessageItem message, long modSeq) => new(message, modSeq, 0);
+    private static StoredMessage Stored(ChatMessageItem message, long modSeq) => new(message, modSeq);
 }

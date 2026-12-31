@@ -115,13 +115,6 @@ public sealed partial class SqliteLocalWorkspaceStore
     /// <inheritdoc />
     public IRoomListReplacement BeginRoomListReplacement() => _roomWrites.Begin(this.ReplaceRoomsCoreAsync);
 
-    /// <inheritdoc />
-    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(rooms);
-        return this.ReplaceRoomsCoreAsync(rooms, static () => new Dictionary<Guid, bool>(), ct);
-    }
-
     // The writes to leave alone are read when the replacement runs, after everything queued before it.
     private Task ReplaceRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, Func<IReadOnlyDictionary<Guid, bool>> written, CancellationToken ct)
     {

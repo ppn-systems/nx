@@ -106,8 +106,7 @@ public sealed class ClosedSessionWiringTests : IDisposable
                 CreatedAtUtc = DateTimeOffset.UnixEpoch,
                 Body = "tin",
             },
-            seq,
-            0);
+            seq);
     }
 
     // A session of a stored sign-in that has not opened its data.

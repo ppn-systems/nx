@@ -50,8 +50,7 @@ public sealed class ChannelPollSessionServiceTests
                 ChannelPoll = ChannelPollSessionService.Map(poll),
                 ChangeSeq = 7,
             },
-            7,
-            0);
+            7);
 
     private static IChannelMessageSocketClient Socket(Guid command)
     {

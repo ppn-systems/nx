@@ -83,7 +83,7 @@ public sealed class PollMergeTests
                 : new InMemoryLocalWorkspaceStore();
             await using (store.ConfigureAwait(true))
             {
-                await store.UpsertMessagesAsync(s_room, [new StoredMessage(Asked(message), 1, 0)]).ConfigureAwait(true);
+                await store.UpsertMessagesAsync(s_room, [new StoredMessage(Asked(message), 1)]).ConfigureAwait(true);
                 await store.UpdatePollAsync(s_room, message, s_push).ConfigureAwait(true);
                 await store.UpdatePollAsync(s_room, message, s_reply).ConfigureAwait(true);
                 // Older than the choice now held, though the poll held carries the push's version.

@@ -375,7 +375,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         ChatMessageItem item = Assert.Single(await _store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
-        await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { Body = "sau", ModSeq = 3 }, 3, 0)]).ConfigureAwait(true);
+        await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { Body = "sau", ModSeq = 3 }, 3)]).ConfigureAwait(true);
 
         IReadOnlyList<ChatMessageItem> cached = await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true);
 
@@ -607,7 +607,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     private async Task StoreQuoteAsync(int reply, int target)
     {
         ChatMessageItem item = (await _store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).Single(m => m.MessageId == Id(reply));
-        await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { QuoteReply = new QuoteReplyPreview(Id(target), "An", "trich") }, reply, 0)])
+        await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { QuoteReply = new QuoteReplyPreview(Id(target), "An", "trich") }, reply)])
             .ConfigureAwait(true);
     }
 
