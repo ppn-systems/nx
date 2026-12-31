@@ -42,10 +42,12 @@
                 MaxWidth="344"
                 Spacing="10">
         <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
-        <Border CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                IsVisible="{Binding ShowAttachmentPreviewArea}"
-                ClipToBounds="True"
-                Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
+        <controls:PictureTile x:Name="PictureTileFrame"
+                              IsFixed="{Binding HasFixedPictureTile}"
+                              CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                              IsVisible="{Binding ShowAttachmentPreviewArea}"
+                              ClipToBounds="True"
+                              Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
             <Grid>
                 <!-- Loaded Image Preview -->
                 <Button AutomationProperties.Name="{Binding OpenImagePreviewTooltip}" Command="{Binding PrimaryAttachmentCardActionCommand}"
@@ -55,6 +57,8 @@
                         Padding="0"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
+                        VerticalAlignment="Stretch"
+                        VerticalContentAlignment="Center"
                         Background="Transparent"
                         BorderThickness="0">
                     <controls:ThumbnailImage Bytes="{Binding AttachmentImageBytes}"
@@ -95,8 +99,51 @@
                                   VerticalAlignment="Center" />
                     </Border>
                 </Button>
+
+                <!-- A tile of fixed shape while there is no picture in it: waiting, not yet asked for, or failed. -->
+                <Button x:Name="PictureTilePlaceholder"
+                        Command="{Binding PrimaryAttachmentCardActionCommand}"
+                        AutomationProperties.Name="{Binding AttachmentDisplayFileName}"
+                        Cursor="Hand"
+                        Padding="8"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Background="{DynamicResource Nx.SurfacePill}"
+                        BorderThickness="0">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="HasFixedPictureTile" />
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="!ShowRenderedImagePreview" />
+                                <Binding Path="Card.IsPictureFailed" FallbackValue="False" />
+                            </MultiBinding>
+                        </MultiBinding>
+                    </Button.IsVisible>
+                    <StackPanel Spacing="8" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="28" Height="28"
+                                  Foreground="{DynamicResource Nx.TextMuted}" />
+                        <StackPanel x:Name="PictureTileFailed" Spacing="4">
+                            <StackPanel.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                    <Binding Path="Card.IsPictureFailed" FallbackValue="False" />
+                                    <Binding Path="IsImageUndecodable" />
+                                </MultiBinding>
+                            </StackPanel.IsVisible>
+                            <TextBlock Text="{Binding $parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.PictureLoadFailed}"
+                                       FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock x:Name="PictureTileRetry"
+                                       Text="{Binding $parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.ConversationListRetry}"
+                                       IsVisible="{Binding !IsImageUndecodable}"
+                                       FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
+                                       Foreground="{DynamicResource Nx.Accent}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
             </Grid>
-        </Border>
+        </controls:PictureTile>
 
         <!-- 2. Bottom File Info + Cloud Status + Folder/Download Action Buttons -->
         <Grid x:Name="AttachmentInfoRow" Classes.picture="{Binding ShowsPhotoAlone}" ColumnDefinitions="Auto,10,*,8,Auto">

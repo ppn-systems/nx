@@ -21,6 +21,8 @@
             <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#192E4A" />
             <SolidColorBrush x:Key="Nx.SurfacePill" Color="#282D35" />
             <SolidColorBrush x:Key="Nx.Border" Color="#2B3038" />
+            <!-- The blocks that stand where rows are being loaded -->
+            <SolidColorBrush x:Key="Nx.Skeleton" Color="#343A44" />
             <SolidColorBrush x:Key="Nx.BorderStrong" Color="#39404A" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#616D7E" />
             <SolidColorBrush x:Key="Nx.BrandTile" Color="#000000" />
@@ -126,6 +128,8 @@
             <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#E5EFFF" />
             <SolidColorBrush x:Key="Nx.SurfacePill" Color="#EAECEF" />
             <SolidColorBrush x:Key="Nx.Border" Color="#DFE3E8" />
+            <!-- The blocks that stand where rows are being loaded -->
+            <SolidColorBrush x:Key="Nx.Skeleton" Color="#D3D8DF" />
             <SolidColorBrush x:Key="Nx.BorderStrong" Color="#C8CFD8" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#798AA0" />
             <SolidColorBrush x:Key="Nx.BrandTile" Color="#000000" />
