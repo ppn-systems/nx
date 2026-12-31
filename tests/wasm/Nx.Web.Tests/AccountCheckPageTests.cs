@@ -239,6 +239,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<NavigationManager>(this._navigation);
         // A factory, so that the provider disposes the screen.
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => null, admin.Can, this._time));
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

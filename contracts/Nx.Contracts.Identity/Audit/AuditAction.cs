@@ -265,4 +265,7 @@ public enum AuditAction : byte
 
     /// <summary>A file of a staff record was deleted.</summary>
     StaffFileDeleted = 94,
+
+    /// <summary>A reminder of a staff record was hidden for a while or shown again.</summary>
+    StaffReminderChanged = 95,
 }

@@ -28,17 +28,31 @@ internal static class StaffRecordSql
         """;
 
     // The contract that counts is the one signed last, annexes aside; on one day the later expiry, none counting as latest.
-    private const string ContractExpiryExpression = """
-        (SELECT c.expiry FROM staff_contract c
-         WHERE c.organization_id = $1 AND c.record_id = r.id AND c.contract_id IS NULL
-         ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST, c.id DESC
-         LIMIT 1)
+    private const string ContractThatCounts = """
+        FROM staff_contract c
+        WHERE c.organization_id = $1 AND c.record_id = r.id AND c.contract_id IS NULL
+        ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST, c.id DESC
+        LIMIT 1
         """;
 
-    // Whether the retention term after leaving_date has passed; $4 is today.
-    private const string TermOverExpression = """
-        (leaving_date + make_interval(months => (
-             SELECT months FROM staff_retention WHERE organization_id = $1)))::date < $4::date
+    private const string ContractExpiryExpression = $"""
+        (SELECT c.expiry {ContractThatCounts})
+        """;
+
+    // Whether the person has left; never true without a leaving date. The statement provides d.today.
+    private const string LeftExpression = """
+        (r.leaving_date <= d.today) IS TRUE
+        """;
+
+    // The last day of the retention term; null without a leaving date or a term.
+    private const string TermEndExpression = """
+        (r.leaving_date + make_interval(months => (
+             SELECT months FROM staff_retention WHERE organization_id = $1)))::date
+        """;
+
+    // Whether the retention term after leaving_date has passed. The statement provides d.today.
+    private const string TermOverExpression = $"""
+        {TermEndExpression} < d.today
         """;
 
     // $2 as a LIKE pattern, folded like the columns and with its own wildcards escaped.
@@ -96,11 +110,11 @@ internal static class StaffRecordSql
                     OR lower(nx_unaccent(r.email)) LIKE {SearchPattern}
                     OR m.name_search LIKE {SearchPattern}
                     OR ($17::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
-               AND (NOT $3::boolean OR r.leaving_date IS NULL OR r.leaving_date > $4::date)
-               AND (NOT $5::boolean OR r.leaving_date <= $4::date)
+               AND (NOT $3::boolean OR NOT ({LeftExpression}))
+               AND (NOT $5::boolean OR {LeftExpression})
                AND (NOT $9::boolean OR {MissingExpression} <> 0)
                AND ($10::int = 0 OR ({ContractExpiryExpression} <= $4::date + $10::int
-                                     AND (r.leaving_date IS NULL OR r.leaving_date > $4::date)))
+                                     AND NOT ({LeftExpression})))
                AND (NOT $11::boolean OR {TermOverExpression})
                AND {SignInExpression}
                AND (COALESCE($7::uuid, $8::uuid) IS NULL OR (r.name_folded, r.id) > ($6::text, COALESCE($7::uuid, $8::uuid)))
@@ -344,6 +358,105 @@ internal static class StaffRecordSql
 
     internal const string Delete = """
         DELETE FROM staff_record WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // What is due on d.today, at most one row of each kind per record. An expiry is the last valid day. A paper is told
+    // 30 days ahead; a contract at most 30, for probation 7, and never more than a quarter of the days from signing to
+    // expiry. The retention term is due on the first day the record may be deleted for it, and never under a legal hold.
+    private const string ReminderItems = $"""
+        SELECT r.id AS record_id, {StaffReminderKindContract}::smallint AS kind, k.expiry AS due,
+               k.contract_type = {StaffContractTypeProbation} AS probation
+        FROM staff_record r
+        CROSS JOIN d
+        CROSS JOIN LATERAL (SELECT c.contract_type, c.signing_date, c.expiry {ContractThatCounts}) k
+        WHERE r.organization_id = $1 AND NOT ({LeftExpression}) AND k.expiry IS NOT NULL
+          AND d.today >= k.expiry - LEAST(
+                  CASE WHEN k.contract_type = {StaffContractTypeProbation} THEN 7 ELSE 30 END,
+                  GREATEST(1, (k.expiry - k.signing_date) / 4))
+        UNION ALL
+        SELECT r.id, {StaffReminderKindPaper}::smallint, r.paper_expiry, false
+        FROM staff_record r
+        CROSS JOIN d
+        WHERE r.organization_id = $1 AND NOT ({LeftExpression}) AND d.today >= r.paper_expiry - 30
+        UNION ALL
+        SELECT r.id, {StaffReminderKindRetention}::smallint, {TermEndExpression} + 1, false
+        FROM staff_record r
+        CROSS JOIN d
+        WHERE r.organization_id = $1 AND {TermOverExpression}
+          AND NOT (SELECT o.legal_hold FROM organization o WHERE o.id = $1)
+        """;
+
+    // The items with whether each is hidden: the due date that was hidden is still the one, and the day of return is ahead.
+    private const string Reminders = $"""
+        SELECT i.record_id, i.kind, i.due, i.probation,
+               CASE WHEN h.due_date = i.due AND d.today < h.return_date THEN h.return_date END AS hidden_until,
+               i.kind = {StaffReminderKindRetention} OR i.due < d.today AS over
+        FROM ({ReminderItems}) i
+        CROSS JOIN d
+        LEFT JOIN staff_record_reminder h ON h.organization_id = $1 AND h.record_id = i.record_id AND h.kind = i.kind
+        """;
+
+    // $2 today.
+    internal const string CountReminders = $"""
+        WITH d AS (SELECT $2::date AS today)
+        SELECT q.kind,
+               count(*) FILTER (WHERE q.hidden_until IS NULL)::int,
+               count(*) FILTER (WHERE q.hidden_until IS NULL AND q.over)::int,
+               count(*) FILTER (WHERE q.hidden_until IS NOT NULL)::int
+        FROM ({Reminders}) q
+        GROUP BY q.kind
+        ORDER BY q.kind;
+        """;
+
+    // $2 today, $3 kind or 0 for all, $4 the hidden ones, $5 after due date (null on the first page), $6 after record,
+    // $7 after kind, $8 rows to read.
+    internal const string ListReminders = $"""
+        WITH d AS (SELECT $2::date AS today),
+        page AS (
+            SELECT q.record_id, q.kind, q.due, q.probation, q.hidden_until
+            FROM ({Reminders}) q
+            WHERE ($3::smallint = {StaffReminderKindNotGiven} OR q.kind = $3::smallint)
+              AND (q.hidden_until IS NOT NULL) = $4::boolean
+              AND ($5::date IS NULL OR (q.due, q.record_id, q.kind) > ($5::date, $6::uuid, $7::smallint))
+            ORDER BY q.due, q.record_id, q.kind
+            LIMIT $8
+        )
+        SELECT p.record_id, r.name, r.employee_code, p.kind, p.probation, p.due, p.hidden_until
+        FROM page p
+        JOIN staff_record r ON r.organization_id = $1 AND r.id = p.record_id
+        ORDER BY p.due, p.record_id, p.kind;
+        """;
+
+    // $2 today, $3 record, $4 kind.
+    internal const string SelectReminder = $"""
+        WITH d AS (SELECT $2::date AS today)
+        SELECT q.record_id, r.name, r.employee_code, q.kind, q.probation, q.due, q.hidden_until
+        FROM ({Reminders}) q
+        JOIN staff_record r ON r.organization_id = $1 AND r.id = q.record_id
+        WHERE q.record_id = $3 AND q.kind = $4;
+        """;
+
+    // $3 kind, $4 due date, $5 day of return.
+    internal const string HideReminder = """
+        INSERT INTO staff_record_reminder (organization_id, record_id, kind, due_date, return_date)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (organization_id, record_id, kind) DO UPDATE
+        SET due_date = EXCLUDED.due_date, return_date = EXCLUDED.return_date;
+        """;
+
+    internal const string ShowReminder = """
+        DELETE FROM staff_record_reminder WHERE organization_id = $1 AND record_id = $2 AND kind = $3;
+        """;
+
+    // $2 today: whether somebody has left, the retention term and the legal hold.
+    internal const string SelectReminderSilence = $"""
+        SELECT EXISTS (SELECT 1 FROM staff_record r
+                       CROSS JOIN (SELECT $2::date AS today) d
+                       WHERE r.organization_id = $1 AND {LeftExpression}),
+               COALESCE((SELECT t.months FROM staff_retention t WHERE t.organization_id = $1), 0),
+               o.legal_hold
+        FROM organization o
+        WHERE o.id = $1;
         """;
 
     internal const string SelectRetention = """

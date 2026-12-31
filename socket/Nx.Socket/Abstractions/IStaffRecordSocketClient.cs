@@ -87,6 +87,15 @@ public interface IStaffRecordSocketClient
     /// <summary>Sets the retention term; <c>0</c> unsets it.</summary>
     Task<OpStatus> SetRetentionAsync(int months, CancellationToken ct = default);
 
+    /// <summary>Counts what is due; the counts are <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, StaffReminderSummary? Summary)> CountRemindersAsync(CancellationToken ct = default);
+
+    /// <summary>Lists one page of what is due; the page is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
+    Task<(OpStatus Status, StaffReminderList? List)> ListRemindersAsync(StaffReminderPageQuery query, CancellationToken ct = default);
+
+    /// <summary>Hides one reminder seen with <paramref name="dueDate"/>, or shows it again.</summary>
+    Task<OpStatus> SetReminderHiddenAsync(Guid recordId, StaffReminderKind kind, int dueDate, bool hidden, CancellationToken ct = default);
+
     /// <summary>Lists the files of a record, newest first; the list is <see langword="null"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
     Task<(OpStatus Status, StaffFileList? List)> ListFilesAsync(Guid recordId, CancellationToken ct = default);
 

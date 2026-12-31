@@ -1,6 +1,7 @@
 @page "/overview"
 @inherits ReconnectingPage
 @inject ChannelAccountsScreen Channels
+@inject StaffReminderWatch Reminders
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
@@ -191,9 +192,10 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, () => Session.CareReports, Channels, Session.Can, Time);
+        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, () => Session.CareReports, Channels, Reminders, Session.Can, Time);
         _screen.Changed += OnDataChanged;
         Channels.Changed += OnDataChanged;
+        Reminders.Changed += OnDataChanged;
         Session.Changed += OnRightsMayHaveChanged;
         await ReloadAsync();
     }
@@ -204,6 +206,7 @@
     {
         _screen.Changed -= OnDataChanged;
         Channels.Changed -= OnDataChanged;
+        Reminders.Changed -= OnDataChanged;
         Session.Changed -= OnRightsMayHaveChanged;
         base.Dispose(disposing);
     }

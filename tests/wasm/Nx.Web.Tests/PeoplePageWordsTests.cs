@@ -22,7 +22,7 @@ public sealed partial class PeoplePageWordsTests
         "Components/PeopleList.razor", "Components/PersonPage.razor", "Components/PersonAddDialog.razor",
         "Components/PersonPickDialog.razor", "Components/PersonMergeDialog.razor", "Components/MemberAccountView.razor",
         "Components/StaffPersonalTab.razor", "Components/StaffWorkTab.razor", "Components/StaffSignInTab.razor",
-        "Components/EraseMemberDialog.razor", "Components/ProvisionMemberDialog.razor",
+        "Pages/StaffReminders.razor", "Components/EraseMemberDialog.razor", "Components/ProvisionMemberDialog.razor",
         "Components/StaffPapersSection.razor", "Components/StaffSecretFact.razor", "Components/StaffSecretInput.razor",
         "Components/StaffProtectionNote.razor", "Components/StaffFormButtons.razor", "Components/StaffContractsTab.razor",
         "Components/StaffPayTab.razor", "Components/StaffHistoryTab.razor", "Components/StaffRowDialog.razor",
@@ -57,7 +57,7 @@ public sealed partial class PeoplePageWordsTests
     [GeneratedRegex("\"([A-Z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)\"")]
     private static partial Regex KeyPattern();
 
-    [GeneratedRegex("^Audit_(Name|Sentence|SentenceUnnamed)_(8[2-6]|9[0-4])$")]
+    [GeneratedRegex("^Audit_(Name|Sentence|SentenceUnnamed)_(8[2-6]|9[0-5])$")]
     private static partial Regex AuditPattern();
 
     [GeneratedRegex("hồ sơ|gắn|liên kết|thành viên|\\brecords?\\b|\\blink(ed|s)?\\b|\\bmembers?\\b", RegexOptions.IgnoreCase)]

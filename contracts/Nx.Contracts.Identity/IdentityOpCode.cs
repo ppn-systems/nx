@@ -363,4 +363,19 @@ public static class IdentityOpCode
 
     /// <summary>Organization-admin request replacing the sign-in rules (replies with <c>MutationResult</c>).</summary>
     public const ushort SetOrganizationSignInRules = 0x105C;
+
+    /// <summary>Staff reminders: counts what is due.</summary>
+    public const ushort CountStaffReminders = 0x10D0;
+
+    /// <summary>Staff reminders: reply.</summary>
+    public const ushort CountStaffRemindersReply = 0x10D1;
+
+    /// <summary>Staff reminders: lists what is due.</summary>
+    public const ushort ListStaffReminders = 0x10D2;
+
+    /// <summary>Staff reminders: reply.</summary>
+    public const ushort ListStaffRemindersReply = 0x10D3;
+
+    /// <summary>Staff reminders: hides a reminder or shows it again.</summary>
+    public const ushort SetStaffReminderHidden = 0x10D4;
 }

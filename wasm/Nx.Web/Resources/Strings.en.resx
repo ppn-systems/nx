@@ -2113,6 +2113,49 @@
   <data name="Staff_Retention_Help" xml:space="preserve"><value>Nothing is deleted by itself: after the term an administrator can delete. Enter 0 to take the term away.</value></data>
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Enter a number of months from 0 to 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Term of keeping is over</value></data>
+  <data name="Nav_StaffReminders" xml:space="preserve"><value>Reminders</value></data>
+  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Items to see to</value></data>
+  <data name="Layout_ReminderNotice" xml:space="preserve"><value>Overdue items waiting for you: {0}.</value></data>
+  <data name="Layout_ReminderNotice_Action" xml:space="preserve"><value>See the reminders</value></data>
+  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Contracts ending soon or ended: {0}</value></data>
+  <data name="Overview_Item_Papers" xml:space="preserve"><value>Papers expiring soon or expired: {0}</value></data>
+  <data name="Overview_Item_Retention" xml:space="preserve"><value>Staff details kept past their period: {0}</value></data>
+  <data name="Overview_Item_NoTerm" xml:space="preserve"><value>No period for keeping staff details is set</value></data>
+  <data name="Reminders_OnlyHere" xml:space="preserve"><value>Nx reminds you only in this admin portal, not in the app.</value></data>
+  <data name="Reminders_NoTerm" xml:space="preserve"><value>No period for keeping staff details is set, so Nx cannot remind you about it.</value></data>
+  <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Set the period</value></data>
+  <data name="Reminders_LegalHold" xml:space="preserve"><value>Data is on legal hold, so no staff details can be deleted now. These reminders come back afterwards.</value></data>
+  <data name="Reminders_ShowHidden" xml:space="preserve"><value>Show hidden items</value></data>
+  <data name="Reminders_HiddenCount" xml:space="preserve"><value>Hidden for now: {0}</value></data>
+  <data name="Reminders_Col_What" xml:space="preserve"><value>What is due</value></data>
+  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Contract ends on {0}, days left: {1}</value></data>
+  <data name="Reminders_Contract_Today" xml:space="preserve"><value>Contract ends today ({0})</value></data>
+  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Contract ended on {0}, days since: {1}</value></data>
+  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Probation contract ends on {0}, days left: {1}</value></data>
+  <data name="Reminders_Probation_Today" xml:space="preserve"><value>Probation contract ends today ({0})</value></data>
+  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Probation contract ended on {0}, days since: {1}</value></data>
+  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Paper expires on {0}, days left: {1}</value></data>
+  <data name="Reminders_Paper_Today" xml:space="preserve"><value>Paper expires today ({0})</value></data>
+  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Paper expired on {0}, days since: {1}</value></data>
+  <data name="Reminders_Retention" xml:space="preserve"><value>The period for keeping these staff details has been over since {0}</value></data>
+  <data name="Reminders_Retention_Note" xml:space="preserve"><value>Your organization decides whether to delete; Nx deletes nothing by itself.</value></data>
+  <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>An administrator of the organization has to decide.</value></data>
+  <data name="Reminders_Hide" xml:space="preserve"><value>Hide until {0}</value></data>
+  <data name="Reminders_ShowAgain" xml:space="preserve"><value>Show again</value></data>
+  <data name="Reminders_HiddenUntil" xml:space="preserve"><value>Hidden until {0}</value></data>
+  <data name="Reminders_Empty" xml:space="preserve"><value>Nothing is due.</value></data>
+  <data name="Reminders_EmptyHidden" xml:space="preserve"><value>Nothing is hidden.</value></data>
+  <data name="Reminders_More" xml:space="preserve"><value>Show more</value></data>
+  <data name="Reminders_Error_Stale" xml:space="preserve"><value>This item has just changed; the list was read again.</value></data>
+  <data name="Audit_Name_95" xml:space="preserve"><value>Employee reminder hidden or shown</value></data>
+  <data name="Audit_Sentence_95" xml:space="preserve"><value>hid or showed again a reminder about an employee</value></data>
+  <data name="Audit_Detail_reminder" xml:space="preserve"><value>Kind of reminder</value></data>
+  <data name="Audit_Detail_hiddenUntil" xml:space="preserve"><value>Hidden until</value></data>
+  <data name="Audit_Reminder_contract" xml:space="preserve"><value>Contract</value></data>
+  <data name="Audit_Reminder_paper" xml:space="preserve"><value>Paper</value></data>
+  <data name="Audit_Reminder_retention" xml:space="preserve"><value>Keeping period</value></data>
+  <data name="Audit_Reminder_hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="Audit_Reminder_shown" xml:space="preserve"><value>Shown again</value></data>
   <data name="Staff_Tab_Files" xml:space="preserve"><value>Documents</value></data>
   <data name="StaffFile_Logged" xml:space="preserve"><value>Every view and every download of a file is recorded in the activity log.</value></data>
   <data name="StaffFile_NoReveal" xml:space="preserve"><value>You may not open protected information, so no file can be viewed or downloaded.</value></data>

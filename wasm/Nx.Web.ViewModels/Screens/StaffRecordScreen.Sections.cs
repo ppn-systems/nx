@@ -144,18 +144,18 @@ public sealed partial class StaffRecordScreen
         this.ActionErrorKey = null;
     }
 
-    private Task SavePapersAsync(CancellationToken ct)
+    private async Task SavePapersAsync(CancellationToken ct)
     {
         if (this.Papers is not { } form || this.IdNumber is not { } number || this.Record is not { } record)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         StaffPapers draft = form.Draft;
         if (!StaffFigures.IsDate(draft.IssueDate) || !StaffFigures.IsDate(draft.Expiry))
         {
             this.ActionErrorKey = "Staff_Error_Date";
-            return Task.CompletedTask;
+            return;
         }
 
         // Without protection the number cannot be set, and everything else can be saved.
@@ -168,7 +168,7 @@ public sealed partial class StaffRecordScreen
         StaffPapersEdit papers = new(draft.Kind, edit, draft.IssueDate, draft.IssuePlace.Trim(), draft.Expiry);
         StaffPapers typed = Clean(draft) with { HasIdNumber = number.EnteredAfter };
         bool removes = edit.Action != StaffValueAction.Keep;
-        return this.SaveSectionAsync(
+        _ = await this.SaveSectionAsync(
             form,
             static r => r.Papers,
             Clean,
@@ -184,7 +184,8 @@ public sealed partial class StaffRecordScreen
                         || Emptied(stored.IssuePlace, typed.IssuePlace)
                         || (stored.IssueDate != 0 && typed.IssueDate == 0)
                         || (stored.Expiry != 0 && typed.Expiry == 0)),
-            ct);
+            ct).ConfigureAwait(false);
+        _written?.Invoke();
     }
 
     private Task SavePayInsuranceAsync(CancellationToken ct)
@@ -275,6 +276,7 @@ public sealed partial class StaffRecordScreen
             (status, stored, _) => status == OpStatus.Stale && removes ? "Staff_Error_StaleRemoval"
                 : Refusal(status, codeChanged: false, emptied: (stored.Date != 0 && typed.Date == 0) || Emptied(stored.Reason, typed.Reason)),
             ct).ConfigureAwait(false);
+        _written?.Invoke();
         if (saved && typed.Date != 0 && this.Record is { } record && record.AccountMemberId == Guid.Empty
             && (record.Personal.Phone.Length > 0 || record.Personal.Email.Length > 0 || record.Personal.EmergencyName.Length > 0
                 || record.Personal.EmergencyRelation.Length > 0 || record.Personal.EmergencyPhone.Length > 0))

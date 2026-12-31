@@ -3,6 +3,7 @@
 @inject IJSRuntime Js
 @inject ToastService Toasts
 @inject TimeProvider Time
+@inject StaffReminderWatch Reminders
 @inject IStringLocalizer<Strings> L
 @inject IFileTransfer Transfer
 @inject StorageOptions Storage
@@ -164,10 +165,10 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
         _screen.Files = new StaffFilesScreen(_screen, () => Session.StaffRecords, Session.Can, Transfer, Storage, () => Session.IsOffline);
         _screen.Files.Changed += OnScreenChanged;
-        _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
         _screen.Changed += OnScreenChanged;
         Session.Changed += OnAccessChanged;
     }
@@ -210,6 +211,9 @@
             await _screen.Files.LoadAsync();
         }
     }
+
+    // A write can change what is due.
+    private void OnWritten() => _ = Reminders.RefreshAsync();
 
     private void OnScreenChanged() => _ = InvokeAsync(() =>
     {

@@ -231,7 +231,8 @@ public sealed class AccountCheckScreenTests
         _ = fake.Account("Locked", MemberStatus.Disabled);
         _ = fake.Account(string.Empty, MemberStatus.Disabled);
         using ChannelAccountsScreen channels = new(() => null, static _ => false, fake.Time!);
-        OverviewScreen overview = new(() => null, () => fake.Client.Members, () => null, () => null, channels, static _ => true, fake.Time!);
+        using StaffReminderWatch reminders = new(() => null, static _ => true, static () => false, fake.Time!);
+        OverviewScreen overview = new(() => null, () => fake.Client.Members, () => null, () => null, channels, reminders, static _ => true, fake.Time!);
 
         await overview.Members.LoadAsync();
         string[] shown = await ShownAsync(fake, AccountCheck.NotYetIn);

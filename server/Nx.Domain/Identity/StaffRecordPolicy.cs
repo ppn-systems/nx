@@ -3,6 +3,7 @@
 
 using System;
 using System.Globalization;
+using Nx.Contracts.Identity.StaffRecords;
 
 namespace Nx.Domain.Identity;
 
@@ -58,6 +59,29 @@ public static class StaffRecordPolicy
 
     /// <summary>Widest "expires within" filter.</summary>
     public const int MaxExpiringDays = 36_500;
+
+    // The lead times of a reminder stand in its statement, beside the dates they are counted from.
+
+    /// <summary>Days before its due date from which a reminder can no longer be hidden.</summary>
+    public const int ReminderLastDays = 7;
+
+    /// <summary>Days after which a hidden reminder of something that is over comes back.</summary>
+    public const int ReminderOverDays = 90;
+
+    /// <summary>
+    /// The day a reminder due on <paramref name="due"/> comes back when it is hidden on <paramref name="today"/>, or null
+    /// when it is too late to hide it. Nothing is hidden for ever.
+    /// </summary>
+    public static DateOnly? ReminderReturn(StaffReminderKind kind, DateOnly due, DateOnly today)
+    {
+        if (kind == StaffReminderKind.Retention || today > due)
+        {
+            return today.AddDays(ReminderOverDays);
+        }
+
+        DateOnly last = due.AddDays(-ReminderLastDays);
+        return today < last ? last : null;
+    }
 
     /// <summary>Reads a date sent as <c>yyyymmdd</c>; <c>0</c> is none. False when it is not a real date.</summary>
     public static bool TryReadDate(int value, out DateOnly? date)

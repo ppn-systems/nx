@@ -732,6 +732,11 @@ column | staff_record_file.organization_id uuid notnull=true gen= ident= default
 column | staff_record_file.record_id uuid notnull=true gen= ident= default= collation=-
 column | staff_record_file.uploader_id uuid notnull=true gen= ident= default= collation=-
 column | staff_record_file.version bigint notnull=true gen= ident= default=1 collation=-
+column | staff_record_reminder.due_date date notnull=true gen= ident= default= collation=-
+column | staff_record_reminder.kind smallint notnull=true gen= ident= default= collation=-
+column | staff_record_reminder.organization_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_reminder.record_id uuid notnull=true gen= ident= default= collation=-
+column | staff_record_reminder.return_date date notnull=true gen= ident= default= collation=-
 column | staff_retention.months integer notnull=true gen= ident= default= collation=-
 column | staff_retention.organization_id uuid notnull=true gen= ident= default= collation=-
 column | staff_year.days_off_tenths integer notnull=true gen= ident= default=0 collation=-
@@ -1009,6 +1014,8 @@ constraint | staff_record_file staff_record_file_organization_id_record_id_contr
 constraint | staff_record_file staff_record_file_organization_id_record_id_event_row_id_fkey FOREIGN KEY (organization_id, record_id, event_row_id) REFERENCES staff_event(organization_id, record_id, id) ON DELETE SET NULL (event_row_id) deferrable=false validated=true
 constraint | staff_record_file staff_record_file_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) deferrable=false validated=true
 constraint | staff_record_file staff_record_file_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
+constraint | staff_record_reminder staff_record_reminder_organization_id_record_id_fkey FOREIGN KEY (organization_id, record_id) REFERENCES staff_record(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | staff_record_reminder staff_record_reminder_pkey PRIMARY KEY (organization_id, record_id, kind) deferrable=false validated=true
 constraint | staff_retention staff_retention_months_check CHECK ((months > 0)) deferrable=false validated=true
 constraint | staff_retention staff_retention_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | staff_retention staff_retention_pkey PRIMARY KEY (organization_id) deferrable=false validated=true
@@ -1915,6 +1922,18 @@ grant-table | staff_record_file nx_app DELETE grantable=false
 grant-table | staff_record_file nx_app INSERT grantable=false
 grant-table | staff_record_file nx_app SELECT grantable=false
 grant-table | staff_record_file nx_app UPDATE grantable=false
+grant-table | staff_record_reminder <owner> DELETE grantable=false
+grant-table | staff_record_reminder <owner> INSERT grantable=false
+grant-table | staff_record_reminder <owner> MAINTAIN grantable=false
+grant-table | staff_record_reminder <owner> REFERENCES grantable=false
+grant-table | staff_record_reminder <owner> SELECT grantable=false
+grant-table | staff_record_reminder <owner> TRIGGER grantable=false
+grant-table | staff_record_reminder <owner> TRUNCATE grantable=false
+grant-table | staff_record_reminder <owner> UPDATE grantable=false
+grant-table | staff_record_reminder nx_app DELETE grantable=false
+grant-table | staff_record_reminder nx_app INSERT grantable=false
+grant-table | staff_record_reminder nx_app SELECT grantable=false
+grant-table | staff_record_reminder nx_app UPDATE grantable=false
 grant-table | staff_retention <owner> DELETE grantable=false
 grant-table | staff_retention <owner> INSERT grantable=false
 grant-table | staff_retention <owner> MAINTAIN grantable=false
@@ -2121,6 +2140,7 @@ index | CREATE UNIQUE INDEX staff_pay_pkey ON public.staff_pay USING btree (orga
 index | CREATE UNIQUE INDEX staff_record_file_organization_id_object_id_key ON public.staff_record_file USING btree (organization_id, object_id)
 index | CREATE UNIQUE INDEX staff_record_file_pkey ON public.staff_record_file USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX staff_record_pkey ON public.staff_record USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX staff_record_reminder_pkey ON public.staff_record_reminder USING btree (organization_id, record_id, kind)
 index | CREATE UNIQUE INDEX staff_retention_pkey ON public.staff_retention USING btree (organization_id)
 index | CREATE UNIQUE INDEX staff_year_organization_id_record_id_year_key ON public.staff_year USING btree (organization_id, record_id, year)
 index | CREATE UNIQUE INDEX staff_year_pkey ON public.staff_year USING btree (organization_id, record_id, id)
@@ -2221,6 +2241,7 @@ policy | staff_key_check nx_staff_key_check_organization_isolation permissive=PE
 policy | staff_pay nx_staff_pay_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_record nx_staff_record_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_record_file nx_staff_record_file_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | staff_record_reminder nx_staff_record_reminder_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_retention nx_staff_retention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | staff_year nx_staff_year_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | storage_object nx_storage_object_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -2296,6 +2317,7 @@ table | staff_key_check kind=r rls=true force=true opts= owner=<owner>
 table | staff_pay kind=r rls=true force=true opts= owner=<owner>
 table | staff_record kind=r rls=true force=true opts= owner=<owner>
 table | staff_record_file kind=r rls=true force=true opts= owner=<owner>
+table | staff_record_reminder kind=r rls=true force=true opts= owner=<owner>
 table | staff_retention kind=r rls=true force=true opts= owner=<owner>
 table | staff_year kind=r rls=true force=true opts= owner=<owner>
 table | storage_object kind=r rls=true force=true opts= owner=<owner>

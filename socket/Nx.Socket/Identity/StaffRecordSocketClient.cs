@@ -16,7 +16,7 @@ using Nx.Socket.Connection;
 namespace Nx.Socket.Identity;
 
 /// <summary>Staff records.</summary>
-internal sealed class StaffRecordSocketClient : IStaffRecordSocketClient
+internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
 {
     private readonly ISocketRequestChannel _channel;
 

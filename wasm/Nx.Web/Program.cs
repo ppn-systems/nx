@@ -81,6 +81,7 @@ internal static class Program
             AdminSession session = sp.GetRequiredService<AdminSession>();
             return new ChannelAccountsScreen(() => session.ChannelAccounts, session.Can, sp.GetRequiredService<TimeProvider>());
         });
+        _ = builder.Services.AddSingleton(static sp => StaffReminderWatch.For(sp.GetRequiredService<AdminSession>(), sp.GetRequiredService<TimeProvider>()));
         _ = builder.Services.AddSingleton<CrmViewState>();
         _ = builder.Services.AddSingleton(static sp => new UpdateBridge(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<AdminSession>()));
         _ = builder.Services.AddScoped(static sp => new ToastService(sp.GetRequiredService<TimeProvider>()));
