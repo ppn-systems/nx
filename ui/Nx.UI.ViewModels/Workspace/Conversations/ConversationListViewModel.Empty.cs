@@ -118,6 +118,15 @@ public sealed partial class ConversationListViewModel
         return this.Placeholder.IsShown ? ConversationListEmptyState.Loading : state;
     }
 
+    // Rows from the local store show at once: the minimum time of the blocks is for what the server is asked.
+    internal void UncoverStoredRows()
+    {
+        if (this.Conversations.Count > 0)
+        {
+            this.Placeholder.Stop();
+        }
+    }
+
     private ConversationListEmptyState ComputeEmptyState()
     {
         // The search results cover the list and say their own texts.

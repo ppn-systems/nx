@@ -14,6 +14,7 @@ using Nx.UI.Core.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
@@ -119,6 +120,29 @@ public sealed class ListPlaceholderHeadlessTests
 
             Assert.False(Skeleton(view).IsEffectivelyVisible);
             Assert.True(Part<TextBlock>(view, "EmptyListLoadFailed").IsEffectivelyVisible);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task StoredRows_ThatComeLate_AreNotCovered(bool compact)
+        => RunAsync(compact, async (server, time, vm, view, pump) =>
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> disk = new();
+            _ = server.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(disk.Task);
+            TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> answer = server.Holds();
+            Task loading = vm.InitializeAsync();
+            Advance(time, 250, pump);
+            Assert.True(Skeleton(view).IsEffectivelyVisible);
+
+            // Well within the time the blocks would otherwise stay.
+            disk.SetResult([EmptyListSession.Chat()]);
+            pump();
+
+            Assert.False(Skeleton(view).IsEffectivelyVisible);
+            Assert.False(vm.ConversationList.HasEmptyState);
+            answer.SetResult([EmptyListSession.Chat()]);
+            await loading.ConfigureAwait(true);
         });
 
     // The blocks of a row lie where the row will: the same pitch, and the circle where the picture is.

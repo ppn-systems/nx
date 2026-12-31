@@ -61,6 +61,30 @@ public sealed class MessagePlaceholderHeadlessTests
     }
 
     [Fact]
+    public async Task TheMembersStillAskedFor_DoNotHoldTheMessagesBack()
+    {
+        Server server = new();
+        await server.ShownAsync(async (host, time) =>
+        {
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> answer = server.HoldMessages();
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+            _ = server.Session.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(members.Task);
+            Task opening = host.Workspace.SelectRoomAsync(Server.Room.RoomId);
+            // Shown, and past its minimum time.
+            Advance(time, 200, host);
+            Advance(time, 300, host);
+
+            answer.SetResult(Server.Messages(3));
+            host.Pump();
+
+            Assert.False(host.Find<SkeletonRows>("MessagesSkeleton").IsVisible);
+            Assert.Equal(1, host.Find<MessageListView>("Messages").Opacity);
+            members.SetResult([]);
+            await opening.ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task StoredMessages_AreNeverCovered()
     {
         Server server = new();

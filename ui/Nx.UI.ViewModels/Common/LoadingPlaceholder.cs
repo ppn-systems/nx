@@ -24,6 +24,7 @@ public sealed partial class LoadingPlaceholder : ObservableObject
     private ITimer? _timer;
     private long _shownAt;
     private int _turn;
+    private bool _closed;
 
     /// <summary>Creates the timing; <paramref name="post"/> runs an action on the UI thread.</summary>
     public LoadingPlaceholder(TimeProvider time, Action<Action> post)
@@ -41,6 +42,11 @@ public sealed partial class LoadingPlaceholder : ObservableObject
     /// <summary>A load is running and there is nothing to show of it. Called again, the first wait goes on.</summary>
     public void Begin()
     {
+        if (_closed)
+        {
+            return;
+        }
+
         if (this.IsShown)
         {
             // It was about to leave; what it stood for is missing again.
@@ -76,6 +82,13 @@ public sealed partial class LoadingPlaceholder : ObservableObject
     {
         this.Cancel();
         this.IsShown = false;
+    }
+
+    /// <summary>Takes it away for good: whoever would have seen it is gone.</summary>
+    public void Close()
+    {
+        _closed = true;
+        this.Stop();
     }
 
     private void Show()

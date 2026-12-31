@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.ViewModels.Common;
 using Xunit;
@@ -89,6 +90,34 @@ public sealed class LoadingPlaceholderTests
         this.Advance(1000);
 
         Assert.True(placeholder.IsShown);
+    }
+
+    [Fact]
+    public void ATickAlreadyOnItsWay_DoesNothingOnceTheWaitIsOver()
+    {
+        Queue<Action> posted = new();
+        LoadingPlaceholder placeholder = new(_time, posted.Enqueue);
+        placeholder.Begin();
+        this.Advance(200);
+
+        placeholder.End();
+        posted.Dequeue()();
+
+        Assert.False(placeholder.IsShown);
+    }
+
+    [Fact]
+    public void Closed_ItNeverShowsAgain()
+    {
+        LoadingPlaceholder placeholder = this.Create();
+        placeholder.Begin();
+
+        placeholder.Close();
+        this.Advance(1000);
+        placeholder.Begin();
+        this.Advance(1000);
+
+        Assert.False(placeholder.IsShown);
     }
 
     private LoadingPlaceholder Create() => new(_time, static action => action());

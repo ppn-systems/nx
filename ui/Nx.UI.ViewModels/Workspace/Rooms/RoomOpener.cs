@@ -51,19 +51,33 @@ internal sealed class RoomOpener : IDisposable
         _list = list;
     }
 
-    public void Dispose() => _disposed = true;
+    public void Dispose()
+    {
+        _disposed = true;
+        // Closed with the workspace: no timer of theirs shows anything afterwards.
+        _list.Placeholder.Close();
+        _room.MessagesLoading.Close();
+    }
 
     /// <inheritdoc cref="RoomReadMarker.AsWatched" />
     public ConversationRoomItem AsWatched(ConversationRoomItem pushed) => _timeline.ReadMarker.AsWatched(pushed);
 
     // Only the first load chooses a room, and only where the timeline shows beside the list.
     public Task OpenFirstAsync(bool cacheOnly, CancellationToken ct)
-        => !_firstLoadDone
+    {
+        // Called for the disk read right after its rows are in the list, which nothing may cover.
+        if (cacheOnly)
+        {
+            _list.UncoverStoredRows();
+        }
+
+        return !_firstLoadDone
             && !_navigation.IsCompactLayout
             && _room.ActiveRoomId == Guid.Empty
             && _list.Conversations.Count > 0
                 ? this.SelectAsync(_list.Conversations[0].RoomId, cacheOnly, ct)
                 : Task.CompletedTask;
+    }
 
     /// <summary>A room was chosen, or the first load is done: nothing opens one by itself after this.</summary>
     public void MarkFirstLoadDone() => _firstLoadDone = true;
@@ -213,11 +227,7 @@ internal sealed class RoomOpener : IDisposable
             finally
             {
                 _timeline.ReadMarker.EndLoading(roomId, brought ?? shown, failed: brought is null);
-                // Failed, or no longer wanted. Of a room left meanwhile the placeholder is another room's by now.
-                if (brought is null && _room.ActiveRoomId == roomId)
-                {
-                    _room.MessagesLoading.Stop();
-                }
+                this.SettleMessagesPlaceholder(roomId, brought is not null);
             }
         }
         else
@@ -240,20 +250,7 @@ internal sealed class RoomOpener : IDisposable
             }
         }
 
-        IReadOnlyList<ConversationMemberItem>? read = null;
-        try
-        {
-            read = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
-        }
-        finally
-        {
-            if (read is null && _room.ActiveRoomId == roomId)
-            {
-                _room.MessagesLoading.Stop();
-            }
-        }
-
-        IReadOnlyList<ConversationMemberItem> members = read;
+        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
         if (_room.ActiveRoomId != roomId)
         {
             return;
@@ -270,9 +267,6 @@ internal sealed class RoomOpener : IDisposable
         {
             _timeline.RebuildIfBehind(room);
         }
-
-        // The rows are built: they show now, or once the placeholder has had its time.
-        _room.MessagesLoading.End();
 
         _ = _timeline.RefreshShownPollsAsync();
         // Once for an opening: a member who has scrolled up since is not taken back down.
@@ -341,17 +335,7 @@ internal sealed class RoomOpener : IDisposable
         finally
         {
             _timeline.ReadMarker.EndLoading(roomId, brought ?? held, failed: brought is null);
-            if (_room.ActiveRoomId == roomId)
-            {
-                if (brought is null)
-                {
-                    _room.MessagesLoading.Stop();
-                }
-                else
-                {
-                    _room.MessagesLoading.End();
-                }
-            }
+            this.SettleMessagesPlaceholder(roomId, brought is not null);
         }
 
         await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
@@ -367,6 +351,25 @@ internal sealed class RoomOpener : IDisposable
             _openedFromCacheOnly = Guid.Empty;
             await _list.ClearManualUnreadOnOpenAsync(current, ct).ConfigureAwait(true);
             await _composer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
+        }
+    }
+
+    // As soon as the page is in, whatever else is still asked for. Of a room left meanwhile the placeholder is
+    // another room's by now.
+    private void SettleMessagesPlaceholder(Guid roomId, bool brought)
+    {
+        if (_room.ActiveRoomId != roomId)
+        {
+            return;
+        }
+
+        if (brought)
+        {
+            _room.MessagesLoading.End();
+        }
+        else
+        {
+            _room.MessagesLoading.Stop();
         }
     }
 
