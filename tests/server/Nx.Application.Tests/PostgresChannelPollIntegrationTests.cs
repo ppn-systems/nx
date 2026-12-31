@@ -8,8 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Omnichannel.Polls;
+using Nx.Domain.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;
@@ -225,6 +229,137 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
         DataSubjectExportGroupMessage message = Assert.Single(messages);
         Assert.Equal(Question, message.Body);
         Assert.Equal(["Phở", "Bún"], message.PollOptions);
+    }
+
+    [Fact]
+    public async Task TwoAgentsAtOnceOnOnePoll_WriteOneActAndOneCommand()
+    {
+        ApplyInboundResult poll = await this.ReceiveAsync(_tenant, created: true).ConfigureAwait(true);
+        MemberId first = await this.SeedMemberAsync().ConfigureAwait(true);
+        MemberId second = await this.SeedMemberAsync().ConfigureAwait(true);
+
+        ChannelPollReservation[] results = await Task.WhenAll(this.ReserveAsync(first, poll), this.ReserveAsync(second, poll)).ConfigureAwait(true);
+
+        Assert.Equal(
+            [ChannelPollReservationOutcome.Reserved, ChannelPollReservationOutcome.Busy],
+            results.Select(static r => r.Outcome).Order());
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_poll_action").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_connector_command WHERE kind = 52").ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = 96").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TwoPollsAtOnceAtTheLastPlaceOfAMinute_GetOnePlace()
+    {
+        MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
+        List<ApplyInboundResult> polls = [];
+        for (int i = 0; i < ChannelPollActionPolicy.VotesPerMinute + 1; i++)
+        {
+            polls.Add(await this.ReceiveAsync(_tenant, created: true, thread: $"8100000000000001{i}").ConfigureAwait(true));
+        }
+
+        for (int i = 0; i < ChannelPollActionPolicy.VotesPerMinute - 1; i++)
+        {
+            ChannelPollReservation earlier = await this.ReserveAsync(member, polls[i], s_now.AddSeconds(i * 4)).ConfigureAwait(true);
+            Assert.Equal(ChannelPollReservationOutcome.Reserved, earlier.Outcome);
+        }
+
+        DateTimeOffset now = s_now.AddSeconds(40);
+        ChannelPollReservation[] results = await Task
+            .WhenAll(this.ReserveAsync(member, polls[^2], now), this.ReserveAsync(member, polls[^1], now))
+            .ConfigureAwait(true);
+
+        _ = Assert.Single(results, static r => r.Outcome == ChannelPollReservationOutcome.Reserved);
+        _ = Assert.Single(results, static r => r.Outcome == ChannelPollReservationOutcome.Limited);
+    }
+
+    [Fact]
+    public async Task ARepeatedRequest_WritesNothing_AndIsSeenByItsMemberAndOrganizationOnly()
+    {
+        ApplyInboundResult poll = await this.ReceiveAsync(_tenant, created: true).ConfigureAwait(true);
+        MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
+        Guid request = Guid.CreateVersion7();
+        Tenant other = await this.SeedTenantAsync("polls-acts").ConfigureAwait(true);
+
+        ChannelPollReservation first = await this.ReserveAsync(member, poll, request: request).ConfigureAwait(true);
+        ChannelPollReservation again = await this.ReserveAsync(member, poll, request: request).ConfigureAwait(true);
+
+        Assert.Equal(ChannelPollReservationOutcome.Reserved, first.Outcome);
+        Assert.Equal(ChannelPollReservationOutcome.Duplicate, again.Outcome);
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_connector_command").ConfigureAwait(true));
+        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        Assert.NotNull(await actions.GetByClientRequestAsync(_tenant.Organization, member, request).ConfigureAwait(true));
+        Assert.Null(await actions.GetByClientRequestAsync(_tenant.Organization, MemberId.NewVersion7(), request).ConfigureAwait(true));
+        Assert.Null(await actions.GetByClientRequestAsync(other.Organization, member, request).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheStartOfAnAct_AndTheSweep_NeverBothWin()
+    {
+        ApplyInboundResult poll = await this.ReceiveAsync(_tenant, created: true).ConfigureAwait(true);
+        MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
+        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        Guid request = Guid.CreateVersion7();
+        _ = await this.ReserveAsync(member, poll, request: request).ConfigureAwait(true);
+        ChannelPollActionRecord row = (await actions.GetByClientRequestAsync(_tenant.Organization, member, request).ConfigureAwait(true))!;
+
+        Task<bool> start = actions.MarkStartedAsync(_tenant.Organization, row.Id, s_now.AddSeconds(100));
+        Task<int> sweep = actions.ExpireAsync(_tenant.Organization, null, s_now.AddMinutes(1), s_now.AddMinutes(3));
+        bool started = await start.ConfigureAwait(true);
+        Assert.Equal(1, await sweep.ConfigureAwait(true));
+
+        ChannelPollActionRecord after = (await actions.GetAsync(_tenant.Organization, row.Id).ConfigureAwait(true))!;
+        Assert.Equal(started ? ChannelPollActionStatus.Unknown : ChannelPollActionStatus.Expired, after.Status);
+        Assert.False(await actions.MarkStartedAsync(_tenant.Organization, row.Id, s_now.AddMinutes(4)).ConfigureAwait(true));
+        Assert.Equal(
+            (short)ConnectorCommandState.Expired,
+            await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{row.Id}'").ConfigureAwait(true));
+        Assert.Equal(
+            after.Status == ChannelPollActionStatus.Unknown,
+            await actions.HasUnknownActAsync(_tenant.Organization, poll.ConversationId, poll.Seq, s_now).ConfigureAwait(true));
+    }
+
+    private async Task<MemberId> SeedMemberAsync()
+    {
+        MemberId member = MemberId.NewVersion7();
+        await this.ExecAsync(
+            $"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{_tenant.Organization.Value}', '{member.Value}', 'Member', 1, 1)")
+            .ConfigureAwait(false);
+        return member;
+    }
+
+    // One vote on the poll of a message, as the service reserves it.
+    private Task<ChannelPollReservation> ReserveAsync(MemberId member, ApplyInboundResult poll, DateTimeOffset? at = null, Guid? request = null)
+    {
+        Guid id = Guid.CreateVersion7();
+        DateTimeOffset now = at ?? s_now;
+        return new PostgresOmniPollActionStore(_runtimeDataSource!).ReserveAsync(
+            new ChannelPollActionRecord
+            {
+                OrganizationId = _tenant.Organization,
+                Id = id,
+                ChannelAccountId = _tenant.Account,
+                ConversationId = poll.ConversationId,
+                PollSeq = poll.Seq,
+                ClientRequestId = request ?? Guid.CreateVersion7(),
+                Kind = ChannelPollActionKind.Vote,
+                RequestedByMemberId = member,
+                CreatedAt = now,
+            },
+            new ConnectorCommandRecord
+            {
+                OrganizationId = _tenant.Organization,
+                Id = id,
+                ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelAccountId = _tenant.Account,
+                Kind = ConnectorCommandKind.VoteConversationPoll,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = member,
+                ResultJson = "{}",
+                ExpiresAt = now + ChannelPollActionPolicy.CommandLifetime,
+            },
+            AuditLogEntry.Create(_tenant.Organization, member, AuditAction.ChannelPollVoted, now),
+            expectedVersion: null);
     }
 
     private static ChannelPollSnapshot Snapshot(DateTimeOffset readStartedAt, params string[] options)
