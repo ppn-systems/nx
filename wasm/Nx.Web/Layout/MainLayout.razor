@@ -215,6 +215,10 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn && relative == "files" && !Session.Can(AdminPermissions.FileLibraryRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
         else if (Session.State == AdminState.SignedIn && relative == "announcements" && !Session.Can(AdminPermissions.AnnouncementManage))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);

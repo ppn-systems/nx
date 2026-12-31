@@ -220,6 +220,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the storage client of the live connection, or null when not connected.</summary>
     public IStorageSocketClient? Storage => _session?.Storage;
 
+    /// <summary>Gets the file library client of the current session, or null.</summary>
+    public IFileLibrarySocketClient? Library => _session?.Library;
+
     /// <summary>Gets the channel-account client of the live connection, or null when not connected.</summary>
     // The layout lists these in every state, and a temporary password is answered the change and the sign-out only. Null
     // until then, so that the list is read once the password is changed.

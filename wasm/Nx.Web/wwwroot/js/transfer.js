@@ -222,12 +222,14 @@
         },
 
         // The bytes of a picture as chunks, or 'foreign', 'too-large', 'failed' or 'stopped'. What type it says it is
-        // is not believed: the caller reads its first bytes.
-        picture: function (url, origin) {
+        // is not believed: the caller reads its first bytes. The file library names a larger size and a group of its own.
+        picture: function (url, origin, maxBytes, group) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
-            return transfer('picture', function (job) {
-                job.timer('whole', PICTURE_MS);
-                read(job, url, MAX_BYTES, null, function (ignored, chunks) { job.end(chunks); });
+            var limit = maxBytes || MAX_BYTES;
+            return transfer(group || 'picture', function (job) {
+                // A larger file is given the time a slow line needs for it.
+                job.timer('whole', limit > MAX_BYTES ? PICTURE_MS + Math.ceil(limit / SLOWEST_BYTES_PER_SECOND) * 1000 : PICTURE_MS);
+                read(job, url, limit, null, function (ignored, chunks) { job.end(chunks); });
             });
         },
 
@@ -250,9 +252,9 @@
         },
 
         // Fetches the bytes and saves them under a safe name, without ever going to the link.
-        save: function (url, origin, name, type, fallback, maxBytes) {
+        save: function (url, origin, name, type, fallback, maxBytes, group) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
-            return transfer('save', function (job) {
+            return transfer(group || 'save', function (job) {
                 read(job, url, maxBytes, null, function (ignored, chunks) {
                     var entry = { url: URL.createObjectURL(new Blob(chunks, { type: type })) };
                     var link = document.createElement('a');
@@ -271,7 +273,8 @@
             saved.slice().forEach(release);
         },
 
-        // Ends the transfers of one group ('upload', 'image', 'show', 'save', 'picture'), or all of them.
+        // Ends the transfers of one group ('upload', 'image', 'show', 'save', 'picture', or one that a caller named), or
+        // all of them.
         stop: function (group) {
             running.slice().forEach(function (job) {
                 if (!group || job.group === group) { job.end('stopped'); }

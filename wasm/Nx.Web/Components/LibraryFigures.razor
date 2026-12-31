@@ -1,0 +1,96 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Storage
+@using Nx.Socket.Storage
+@using Nx.Web.ViewModels.Text
+
+@* The head of the page. It loads on its own: a failure here leaves the list usable. *@
+
+<div id="files-figures" class="stack stack--sm">
+    @if (Screen.FiguresErrorKey is { } error)
+    {
+        <div id="files-figures-error" class="notice notice--warning" role="alert">
+            <span>@L["Files_Figures_Failed"] @L[error]</span>
+            <button type="button" class="btn btn--secondary btn--sm act-figures-retry" @onclick="() => Screen.LoadFiguresAsync()">@L["State_Retry"]</button>
+        </div>
+    }
+    @if (Screen.Figures is { } figures)
+    {
+        <section class="card stack stack--sm" aria-labelledby="files-totals-title">
+            <h2 id="files-totals-title">@L["Files_Totals"]</h2>
+            <p id="files-total" class="figure">@Text("Files_Total", figures.Totals.Sum(t => t.Count), ByteText.Format(figures.Totals.Sum(t => t.SizeBytes)))</p>
+            <dl class="facts">
+                @foreach (LibraryFileKind kind in s_kinds)
+                {
+                    <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Text("Files_Total", figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), ByteText.Format(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes)))</dd></div>
+                }
+            </dl>
+            <p id="files-as-of" class="field__help">@Text("Files_AsOf", TimeText.Format(figures.AsOfUnixMs, TimeZoneInfo.Local))</p>
+        </section>
+        <Fold Kind="files.top" Title="@L["Files_Top"]" Id="files-top" FoldedAtFirst="true">
+            <div class="files-top">
+                <div>
+                    <h3>@L["Files_Top_Senders"]</h3>
+                    <ul class="files-top__list">
+                        @foreach (LibrarySenderSnapshot sender in figures.Senders)
+                        {
+                            <li>
+                                @if (Pressable(sender))
+                                {
+                                    <button type="button" class="btn btn--link act-sender" data-id="@sender.Id" @onclick="() => OnSender.InvokeAsync(sender.Id)">@LibraryText.Sender(L, sender)</button>
+                                }
+                                else
+                                {
+                                    <span>@LibraryText.Sender(L, sender)</span>
+                                }
+                                <span class="files-top__size">@Text("Files_Total", sender.Count, ByteText.Format(sender.SizeBytes))</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div>
+                    <h3>@L["Files_Top_Places"]</h3>
+                    <ul class="files-top__list">
+                        @foreach (LibraryPlaceSnapshot place in figures.Places.Take(20))
+                        {
+                            <li>
+                                @if (Pressable(place))
+                                {
+                                    <button type="button" class="btn btn--link act-place" data-id="@place.PlaceId" @onclick="() => OnRoom.InvokeAsync(place.PlaceId)">@LibraryText.Place(L, place)</button>
+                                }
+                                else
+                                {
+                                    <span>@LibraryText.Place(L, place)</span>
+                                }
+                                <span class="files-top__size">@Text("Files_Total", place.Count, ByteText.Format(place.SizeBytes))</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </Fold>
+    }
+    else if (Screen.FiguresErrorKey is null)
+    {
+        <div class="card">
+            <ListState IsLoading="true" SkeletonRows="2" />
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly LibraryFileKind[] s_kinds = [LibraryFileKind.Picture, LibraryFileKind.Video, LibraryFileKind.Audio, LibraryFileKind.Document];
+
+    [Parameter, EditorRequired] public FileLibraryScreen Screen { get; set; } = default!;
+
+    [Parameter] public EventCallback<Guid> OnSender { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnRoom { get; set; }
+
+    // The list can be narrowed to a member of the organization and to a channel; the server filters by nothing else.
+    private static bool Pressable(LibrarySenderSnapshot sender) => sender.Id != Guid.Empty && !sender.IsCustomer && !sender.IsGroupMember;
+
+    private static bool Pressable(LibraryPlaceSnapshot place) => place.PlaceId != Guid.Empty && place.Place == LibraryPlace.Channel;
+
+    private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
+}
