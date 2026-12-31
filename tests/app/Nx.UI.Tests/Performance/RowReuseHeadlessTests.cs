@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -340,6 +341,30 @@ public sealed class RowReuseHeadlessTests
             Assert.False(timeline.ActionSheet.IsOpen);
             host.Window.TouchEnd(finger, at);
             host.Pump();
+        });
+
+    [Fact]
+    public Task ARowReusedUnderThePointer_HasItsButtons()
+        => ViewAsync(PhoneRoom.Messages("prose"), 900, async (host, list) =>
+        {
+            host.Window.Height = 1200;
+            host.Pump();
+            MessageTimelineViewModel timeline = host.Workspace.MessageTimeline;
+            MessageEntryViewModel entry = timeline.TimelineEntries.OfType<MessageEntryViewModel>().Last();
+            ListBoxItem row = (ListBoxItem)list.ContainerFromItem(entry)!;
+            Control text = row.GetVisualDescendants().OfType<RichMessageTextControl>().Single(static t => t.IsEffectivelyVisible);
+            host.Window.MouseMove(text.TranslatePoint(new Point(10, text.Bounds.Height / 2), host.Window)!.Value);
+            host.Pump();
+            Assert.NotEmpty(row.GetVisualDescendants().OfType<MessageActionsBar>());
+
+            // The pointer stays where it is: nothing enters the row again.
+            MessageEntryViewModel other = Copy(entry, "tin khác");
+            timeline.TimelineEntries[timeline.TimelineEntries.IndexOf(entry)] = other;
+            host.Pump();
+
+            Assert.Same(row, list.ContainerFromItem(other));
+            Assert.NotEmpty(row.GetVisualDescendants().OfType<MessageActionsBar>());
+            await Task.CompletedTask.ConfigureAwait(true);
         });
 
     [Fact]

@@ -6,7 +6,6 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Threading;
 
 namespace Nx.UI.Components.Views.Timeline;
 
@@ -39,17 +38,6 @@ public sealed partial class IncomingMessageRow : Border
     {
         base.OnGotFocus(e);
         this.ReachPointerParts();
-    }
-
-    /// <inheritdoc />
-    // A row is reused for another message where the pointer may already rest: no change of the pointer says so.
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        if (this.IsPointerOver && this.DataContext is not null)
-        {
-            Dispatcher.UIThread.Post(this.ReachPointerParts);
-        }
     }
 
     /// <inheritdoc />
