@@ -37,6 +37,8 @@ public sealed class AddRoomMembersModalViewModelTests
 
         public bool CanOpen { get; set; } = true;
 
+        public bool MayAdd { get; set; } = true;
+
         public Guid RoomId { get; set; } = s_room;
 
         public bool RoomGone { get; set; }
@@ -67,7 +69,8 @@ public sealed class AddRoomMembersModalViewModelTests
                     this.MembersAddedCalls++;
                     return Task.CompletedTask;
                 },
-                this.Time);
+                this.Time,
+                _ => this.MayAdd);
         }
 
         public async Task OpenAsync() => await this.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -191,6 +194,20 @@ public sealed class AddRoomMembersModalViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
         Assert.True(h.Vm.IsOpen);
+        Assert.True(h.Vm.Notice.HasText);
+        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Confirm_AfterTheRightWentAway_SendsNothingAndSaysSo()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
+        h.MayAdd = false;
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
         Assert.True(h.Vm.Notice.HasText);
         _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }

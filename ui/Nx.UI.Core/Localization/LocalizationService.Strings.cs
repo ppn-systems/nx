@@ -964,6 +964,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized add members modal title.</summary>
     public string AddMembersModalTitle => this.Get(nameof(this.AddMembersModalTitle));
 
+    /// <summary>Who manages the members of a unit's group.</summary>
+    public string ManagedRoomMembersNotice => this.Get(nameof(this.ManagedRoomMembersNotice));
+
+    /// <summary>Where the name of a unit's group is changed.</summary>
+    public string ManagedRoomNameNotice => this.Get(nameof(this.ManagedRoomNameNotice));
+
     /// <summary>Localized add members search placeholder.</summary>
     public string AddMembersSearchPlaceholder => this.Get(nameof(this.AddMembersSearchPlaceholder));
 
