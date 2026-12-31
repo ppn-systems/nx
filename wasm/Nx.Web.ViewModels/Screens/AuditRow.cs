@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Identity;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -19,10 +20,11 @@ public sealed class AuditRow
         this.ActionNumber = (byte)entry.Action;
         this.Detail = AuditDetail.Parse(entry.Detail);
         this.Category = AuditText.CategoryOf(entry.Action);
-        this.SentenceKey = entry.TargetMemberId == Guid.Empty && this.TargetText.Length == 0
-            && AuditText.UnnamedSentenceKey(entry.Action) is { } unnamed
-                ? unnamed
-                : AuditText.SentenceKey(entry.Action);
+        this.SentenceKey = this.RefusalSentenceKey()
+            ?? (entry.TargetMemberId == Guid.Empty && this.TargetText.Length == 0
+                && AuditText.UnnamedSentenceKey(entry.Action) is { } unnamed
+                    ? unnamed
+                    : AuditText.SentenceKey(entry.Action));
     }
 
     /// <summary>Gets the entry.</summary>
@@ -42,6 +44,13 @@ public sealed class AuditRow
         => this.Entry.TargetDisplayName.Length > 0
             ? this.Entry.TargetDisplayName
             : Array.Find(this.Detail, static d => d.Key == "slug") is { Values: [var slug, ..] } ? slug : string.Empty;
+
+    // The row of links given also stands for links refused: to closed files, or by the hour's limit.
+    private string? RefusalSentenceKey()
+        => this.Entry.Action != AuditAction.FileLinksGiven ? null
+            : Array.Exists(this.Detail, static d => d.Key == "fileLimit") ? "Audit_Sentence_104_Limit"
+            : Array.Exists(this.Detail, static d => d.Key == "refusedCount") ? "Audit_Sentence_104_Refused"
+            : null;
 
     /// <summary>Gets the mark of the entry.</summary>
     public AuditCategory Category { get; }

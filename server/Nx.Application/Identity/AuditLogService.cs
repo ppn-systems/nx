@@ -47,7 +47,7 @@ public sealed class AuditLogService : IAuditLogService
 
         int limit = Math.Min(query.Limit, MaxLimit);
         IReadOnlyList<AuditLogListItem> rows = await _reader
-            .ListAuditLogAsync(context.OrganizationId, query with { Limit = limit + 1, ShowStaffRecords = context.Permissions.HasPermission(Permissions.StaffRecordRead) }, ct)
+            .ListAuditLogAsync(context.OrganizationId, query with { Limit = limit + 1, ShowStaffRecords = context.Permissions.HasPermission(Permissions.StaffRecordRead), ShowFileLibrary = context.Permissions.HasPermission(Permissions.ComplianceFileRead) }, ct)
             .ConfigureAwait(false);
 
         if (rows.Count > limit)

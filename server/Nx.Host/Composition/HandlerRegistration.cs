@@ -139,6 +139,11 @@ internal static class HandlerRegistration
         {
             _ = builder.MapHandlers(() => new StorageUsageHandlers(storageUsageService, registry));
         }
+
+        if (services.FileLibrary is { } fileLibraryService)
+        {
+            _ = builder.MapHandlers(() => new FileLibraryHandlers(fileLibraryService, registry));
+        }
     }
 
     private static void MapOmnichannel(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)

@@ -39,7 +39,11 @@ public static class RoleCompiler
                 {
                     foreach (string node in Nodes(entry))
                     {
-                        _ = result.TryAdd(node, new PermissionSource(false, parent));
+                        // The server gives a file library node only to a role that lists it itself.
+                        if (!PermissionCatalog.IsFileLibrary(node))
+                        {
+                            _ = result.TryAdd(node, new PermissionSource(false, parent));
+                        }
                     }
                 }
             }

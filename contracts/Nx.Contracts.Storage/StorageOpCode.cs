@@ -50,4 +50,22 @@ public static class StorageOpCode
 
     /// <summary>Server reply carrying the finished download link.</summary>
     public const ushort RequestObjectDownloadLinkReply = 0x600F;
+
+    /// <summary>Client request for a page of the file library.</summary>
+    public const ushort ListLibraryFiles = 0x6010;
+
+    /// <summary>Server reply carrying the page.</summary>
+    public const ushort ListLibraryFilesReply = 0x6011;
+
+    /// <summary>Client request for the figures of the file library.</summary>
+    public const ushort RequestLibraryFigures = 0x6012;
+
+    /// <summary>Server reply carrying the figures.</summary>
+    public const ushort RequestLibraryFiguresReply = 0x6013;
+
+    /// <summary>Client request for finished links to files of the library.</summary>
+    public const ushort RequestLibraryLinks = 0x6014;
+
+    /// <summary>Server reply carrying one answer for each file.</summary>
+    public const ushort RequestLibraryLinksReply = 0x6015;
 }
