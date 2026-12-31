@@ -38,13 +38,6 @@ public sealed class BubblePanel : Panel
         return element.GetValue(OnPictureProperty);
     }
 
-    /// <summary>Sets <see cref="OnPictureProperty"/>.</summary>
-    public static void SetOnPicture(Control element, bool value)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-        _ = element.SetValue(OnPictureProperty, value);
-    }
-
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
