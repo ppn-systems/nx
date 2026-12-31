@@ -120,7 +120,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (MemberRow member in _screen.Visible)
+            @foreach (MemberRow member in _screen.Drawn)
             {
                 <tr @key="member.MemberId">
                     @if (_screen.Bulk.CanSelect)
@@ -150,8 +150,16 @@ else
 </div>
 <PortraitWatch For="members-table" />
 
+@if (_screen.HasUndrawnRows)
+{
+    <div class="pager">
+        <button id="members-more" type="button" class="btn btn--secondary" @onclick="_screen.DrawMore">@L["Members_ShowMore"]</button>
+    </div>
+}
+
 @* Nobody matching is said by the empty table above, in its own words. *@
-@if (!_screen.IsAdminList && _screen.Search.IsOpen && !_screen.Search.HasNoMatches)
+@* The server's next page waits until the rows already here are all drawn. *@
+@if (!_screen.IsAdminList && _screen.Search.IsOpen && !_screen.Search.HasNoMatches && (!_screen.HasUndrawnRows || _screen.Search.IsLoading))
 {
     <MemberSearchStatus Search="_screen.Search" HideFailure="true" />
 }
@@ -178,11 +186,12 @@ else
     [Inject] private TimeProvider Clock { get; set; } = default!;
 
     private bool _filtering;
+    private EventCallback<ChangeEventArgs> _onFilter;
 
     private RenderFragment SearchBox => @<div class="field field--search">
         <label class="field__label visually-hidden" for="members-filter">@L["Members_Filter"]</label>
         <div class="search">
-            <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="OnFilter" />
+            <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="_onFilter" />
         </div>
     </div>;
 
@@ -223,6 +232,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        _onFilter = new EventCallback<ChangeEventArgs>(new WithoutRender(), (Func<ChangeEventArgs, Task>)OnFilter);
         _people = new PeopleListScreen(() => Session.StaffRecords, Session.Can, Clock);
         _retention = new StaffRetention(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, () => _ = Reminders.RefreshAsync());
         _add = new PersonAddForm(() => Session.StaffRecords, () => Session.Members, Session.Can, () => Session.IsOrganizationAdmin);
@@ -436,7 +446,7 @@ else
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
 
-    private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
+    private Task OnFilter(ChangeEventArgs e) => _screen.TypeAsync(e.Value?.ToString() ?? string.Empty);
 
     // Who keeps staff records adds a person; everybody else who may, an account.
     private void OpenAdd()
@@ -489,6 +499,12 @@ else
         }
 
         base.Dispose(disposing);
+    }
+
+    // Blazor draws the page again after each event it handles; a key in the filter must not, the screen says when.
+    private sealed class WithoutRender : IHandleEvent
+    {
+        public Task HandleEventAsync(EventCallbackWorkItem item, object? arg) => item.InvokeAsync(arg);
     }
 
     private RenderFragment<MemberRow> RowActions => member => @<text>
