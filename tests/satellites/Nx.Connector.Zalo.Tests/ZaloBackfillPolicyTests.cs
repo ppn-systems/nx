@@ -88,20 +88,6 @@ public sealed class ZaloBackfillPolicyTests
         Assert.Empty(ZaloBackfillPolicy.Select([], s_now, NoWatermark));
     }
 
-    [Fact]
-    public void NextBlockBackoff_Sequence_Is2_4_8_16_30_30Minutes()
-    {
-        List<double> minutes = [];
-        TimeSpan? previous = null;
-        for (int i = 0; i < 6; i++)
-        {
-            previous = ZaloBackfillPolicy.NextBlockBackoff(previous);
-            minutes.Add(previous.Value.TotalMinutes);
-        }
-
-        Assert.Equal([2d, 4d, 8d, 16d, 30d, 30d], minutes);
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData(114)]

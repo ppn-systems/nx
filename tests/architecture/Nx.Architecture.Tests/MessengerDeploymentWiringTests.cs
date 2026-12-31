@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -18,45 +17,12 @@ public sealed partial class MessengerDeploymentWiringTests
     private static readonly string[] s_secretKeys =
         ["FACEBOOK_APP_SECRET", "FACEBOOK_APP_SECRET_PREVIOUS", "FACEBOOK_VERIFY_TOKEN", "NX_PAGE_TOKEN_KEY"];
 
-    [GeneratedRegex(@"^  \S", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex NextServiceLine();
-
     [GeneratedRegex(@"echo.*\$\{?(FACEBOOK_|NX_PAGE_TOKEN_KEY|NX_DB_RUNTIME_PASSWORD)", RegexOptions.CultureInvariant)]
     private static partial Regex EchoOfSecret();
 
-    private static string Read(string relative) => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative));
-
-    private static string Service(string name)
-    {
-        string compose = Read("deploy/docker-compose.yml");
-        int start = compose.IndexOf("\n  " + name + ":", StringComparison.Ordinal);
-        Assert.True(start >= 0, "service not found: " + name);
-        start++;
-        Match next = NextServiceLine().Match(compose, start + 3);
-        return next.Success ? compose[start..next.Index] : compose[start..];
-    }
-
-    private static HashSet<string> EnvironmentKeys(string block)
-    {
-        string[] lines = block.Split('\n');
-        int env = Array.FindIndex(lines, l => l.TrimEnd() == "    environment:");
-        Assert.True(env >= 0, "no environment block");
-        HashSet<string> keys = new(StringComparer.Ordinal);
-        for (int i = env + 1; i < lines.Length && (lines[i].StartsWith("      ", StringComparison.Ordinal) || lines[i].Trim().Length == 0); i++)
-        {
-            string line = lines[i];
-            if (line.StartsWith("      ", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#') && line.Contains(':', StringComparison.Ordinal))
-            {
-                _ = keys.Add(line.Trim().Split(':')[0]);
-            }
-        }
-
-        return keys;
-    }
-
     private static void AssertRuntimeRoleAndMigrations(string service)
     {
-        string block = Service(service);
+        string block = ComposeFile.Service(service);
         Assert.Contains(RuntimeConnection, block, StringComparison.Ordinal);
         Assert.DoesNotContain("Username=nx;", block, StringComparison.Ordinal);
         Assert.DoesNotContain("POSTGRES_PASSWORD", block, StringComparison.Ordinal);
@@ -76,7 +42,7 @@ public sealed partial class MessengerDeploymentWiringTests
     [Fact]
     public void Sidecar_ReceivesAllThreeFacebookKeys()
     {
-        HashSet<string> keys = EnvironmentKeys(Service("sidecar"));
+        HashSet<string> keys = ComposeFile.EnvironmentKeys(ComposeFile.Service("sidecar"));
         Assert.Contains("FACEBOOK_APP_SECRET", keys);
         Assert.Contains("FACEBOOK_APP_SECRET_PREVIOUS", keys);
         Assert.Contains("FACEBOOK_VERIFY_TOKEN", keys);
@@ -85,7 +51,7 @@ public sealed partial class MessengerDeploymentWiringTests
     [Fact]
     public void ConnectorMessenger_ReceivesOnlyPageTokenKeyDatabaseAndMediaStorage()
     {
-        HashSet<string> keys = EnvironmentKeys(Service("connector-messenger"));
+        HashSet<string> keys = ComposeFile.EnvironmentKeys(ComposeFile.Service("connector-messenger"));
         Assert.True(
             keys.SetEquals(
             [
@@ -110,24 +76,24 @@ public sealed partial class MessengerDeploymentWiringTests
     [Fact]
     public void PageTokenKey_ReachesOnlyHostAndConnectorMessenger()
     {
-        HashSet<string> host = EnvironmentKeys(Service("host"));
+        HashSet<string> host = ComposeFile.EnvironmentKeys(ComposeFile.Service("host"));
         Assert.Contains("NX_PAGE_TOKEN_KEY", host);
-        Assert.Contains("NX_PAGE_TOKEN_KEY", EnvironmentKeys(Service("connector-messenger")));
+        Assert.Contains("NX_PAGE_TOKEN_KEY", ComposeFile.EnvironmentKeys(ComposeFile.Service("connector-messenger")));
         Assert.DoesNotContain("NX_OMNI_SECRET_KEY", host);
         foreach (string name in new[] { "sidecar", "connector-zalo", "migrate-init", "fcm" })
         {
-            Assert.DoesNotContain("NX_PAGE_TOKEN_KEY", EnvironmentKeys(Service(name)));
+            Assert.DoesNotContain("NX_PAGE_TOKEN_KEY", ComposeFile.EnvironmentKeys(ComposeFile.Service(name)));
         }
     }
 
     [Fact]
     public void PageTokenKey_IsOptional_ButStillValidatedByWorkflow()
     {
-        string compose = Read("deploy/docker-compose.yml");
+        string compose = RepositoryLayout.ReadText("deploy/docker-compose.yml");
         Assert.Equal(2, compose.Split("NX_PAGE_TOKEN_KEY: ${NX_PAGE_TOKEN_KEY:-}", StringSplitOptions.None).Length - 1);
         Assert.DoesNotContain("${NX_PAGE_TOKEN_KEY?", compose, StringComparison.Ordinal);
 
-        string workflow = Read(".github/workflows/deploy.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy.yml");
         int start = workflow.IndexOf("Validate omnichannel configuration", StringComparison.Ordinal);
         Assert.True(start >= 0);
         string step = workflow[start..];
@@ -140,22 +106,22 @@ public sealed partial class MessengerDeploymentWiringTests
     [Fact]
     public void Compose_EachConnector_HasItsOwnProfile()
     {
-        string zalo = Service("connector-zalo");
-        string messenger = Service("connector-messenger");
+        string zalo = ComposeFile.Service("connector-zalo");
+        string messenger = ComposeFile.Service("connector-messenger");
         Assert.Contains("profiles: [\"omnichannel\", \"connector-zalo\"]", zalo, StringComparison.Ordinal);
         Assert.Contains("profiles: [\"omnichannel\", \"connector-messenger\"]", messenger, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Compose_PublishesNoHostPorts()
-        => Assert.DoesNotContain("ports:", Read("deploy/docker-compose.yml"), StringComparison.Ordinal);
+        => Assert.DoesNotContain("ports:", RepositoryLayout.ReadText("deploy/docker-compose.yml"), StringComparison.Ordinal);
 
     [Fact]
     public void FacebookAndPageTokenKeys_AreSecretsEverywhere()
     {
-        string workflow = Read(".github/workflows/deploy.yml");
-        string catalog = Read("scripts/gh-bootstrap-environments.sh");
-        string[] docRows = Read("docs/deploy/secrets-and-variables.md").Split('\n');
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy.yml");
+        string catalog = RepositoryLayout.ReadText("scripts/gh-bootstrap-environments.sh");
+        string[] docRows = RepositoryLayout.ReadText("docs/deploy/secrets-and-variables.md").Split('\n');
         foreach (string key in s_secretKeys)
         {
             Assert.Contains($"{key}: ${{{{ secrets.{key} }}}}", workflow, StringComparison.Ordinal);
@@ -170,7 +136,7 @@ public sealed partial class MessengerDeploymentWiringTests
     [Fact]
     public void EnvExample_SecretKeys_HaveNoValue()
     {
-        string[] lines = [.. Read("deploy/.env.example").Split('\n').Select(l => l.TrimEnd('\r'))];
+        string[] lines = [.. RepositoryLayout.ReadText("deploy/.env.example").Split('\n').Select(l => l.TrimEnd('\r'))];
         string[] keys =
         [
             .. s_secretKeys, "NX_DB_RUNTIME_PASSWORD", "POSTGRES_PASSWORD", "NX_STORAGE_TICKET_SECRET",
@@ -187,7 +153,7 @@ public sealed partial class MessengerDeploymentWiringTests
     {
         foreach (string file in new[] { "deploy/remote-deploy.sh", ".github/workflows/deploy.yml" })
         {
-            string text = Read(file);
+            string text = RepositoryLayout.ReadText(file);
             Assert.DoesNotContain("set -x", text, StringComparison.Ordinal);
             Assert.DoesNotContain("xtrace", text, StringComparison.Ordinal);
             Assert.DoesNotContain("bash -x", text, StringComparison.Ordinal);

@@ -5,13 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
@@ -24,28 +21,14 @@ using Zalo.Net.Endpoints;
 namespace Nx.Connector.Zalo.Tests;
 
 /// <summary>A job addresses Zalo with the thread type of its conversation: group for a group, user for a direct conversation, never mixed.</summary>
-public sealed class ZaloGroupOutboundTests
+public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
 {
     private const string StoredKey = "organization/omni-media/group";
     private const string GroupThread = "group-9";
     private const string DirectThread = "thread-9";
 
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
-
     public ZaloGroupOutboundTests()
     {
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-msg-1", "cli-1"));
         _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -182,7 +165,7 @@ public sealed class ZaloGroupOutboundTests
 
                 return new ZaloSendResult("m", "c");
             });
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, interval, NullLogger.Instance);
+        ZaloOutboundSender sender = this.CreateSender(minInterval: interval);
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         for (int i = 0; i < 200 && !run.IsCompleted; i++)
@@ -213,12 +196,12 @@ public sealed class ZaloGroupOutboundTests
     {
         if (!blobs)
         {
-            return new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+            return this.CreateSender();
         }
 
         FakeBlobStore store = new();
         store.Objects[StoredKey] = (MediaBytes.Png, "image/png");
-        return new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, store);
+        return this.CreateSender(blobs: store);
     }
 
     private OutboundJobRecord Queue(ChannelConversationKind kind, string thread, bool withAttachment = false, bool quoted = false)

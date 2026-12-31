@@ -33,7 +33,7 @@ A looked-up phone number may exist in exactly one place: the request payload of 
 - Group administration: create, rename, join by link, add, remove or promote members, leave, disband.
 - Password login (login is by QR, confirmed by a person), profile updates, the bot package, label and quick-message sync.
 
-`ZaloFriendRequestStructureTests`, `ZaloGroupReceiveStructureTests` and `GroupParticipantsStructureTests` ban most of these by name. Bulk sending, bots, password login and profile update have no guard: the instruction is the only protection.
+`ZaloFriendRequestStructureTests` and `GroupParticipantsStructureTests` ban most of these by name. Bulk sending, bots, password login and profile update have no guard: the instruction is the only protection.
 
 All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs` (`IZaloSessionApi`, `IZaloClientFactory`) so that tests can fake them. A new provider call is a new member on that interface. Do not reach around it into the library's web client.
 

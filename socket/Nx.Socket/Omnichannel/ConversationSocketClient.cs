@@ -110,17 +110,30 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> MarkConversationReadAsync(
+    public async Task<OpStatus> MarkConversationReadAsync(
         Guid conversationId,
         long upToSeq,
         CancellationToken ct = default)
-        => _channel.SendMutationAsync<MarkConversationRead>(
-            req =>
-            {
-                req.ConversationId = conversationId;
-                req.UpToSeq = upToSeq;
-            },
-            ct);
+    {
+        try
+        {
+            return await _channel.RequestPooledAsync<MarkConversationRead, MutationResult, OpStatus>(
+                    req =>
+                    {
+                        req.ConversationId = conversationId;
+                        req.UpToSeq = upToSeq;
+                    },
+                    static reply => reply.Status,
+                    ct,
+                    RequestRetryMode.Idempotent)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus refused))
+        {
+            // A refusal is an answer: "mark all read" must not take it for a silent server.
+            return refused;
+        }
+    }
 
     /// <inheritdoc />
     public Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default)

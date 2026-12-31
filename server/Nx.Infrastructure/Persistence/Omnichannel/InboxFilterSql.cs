@@ -18,17 +18,22 @@ internal static class InboxFilterSql
         // Who waits for a reply is what the care report counts: a single customer whose wait has not ended.
         internal const string Waiting = $"c.waiting_since IS NOT NULL AND c.kind = {ChannelConversationKindDirect}";
 
-        // The rule of the row's unread count, plus the mark an agent set by hand; reads the joins of From. No message is past
-        // last_seq, so the comparison with it only spares the look into the messages of a conversation read to its end.
-        internal const string Unread = $"""
+        // The rule of the row's unread count, plus the mark an agent set by hand; reads the joins of From. It is in two
+        // halves, so that Count can look into the messages of only as many conversations as it counts. No message is past
+        // last_seq, so the first half drops every conversation read to its end without a look into its messages.
+        internal const string UnreadCandidate =
+            "(COALESCE(mk.manual_unread, false) OR c.last_seq > COALESCE(r.last_read_seq, 0))";
+
+        internal const string UnreadConfirmed = $"""
             (COALESCE(mk.manual_unread, false)
-             OR (c.last_seq > COALESCE(r.last_read_seq, 0)
-                 AND EXISTS (SELECT 1
-                             FROM omni_message AS um
-                             WHERE um.organization_id = c.organization_id AND um.conversation_id = c.id
-                               AND um.direction = {MessageDirectionInbound}
-                               AND um.seq > COALESCE(r.last_read_seq, 0))))
+             OR EXISTS (SELECT 1
+                        FROM omni_message AS um
+                        WHERE um.organization_id = c.organization_id AND um.conversation_id = c.id
+                          AND um.direction = {MessageDirectionInbound}
+                          AND um.seq > COALESCE(r.last_read_seq, 0)))
             """;
+
+        internal const string Unread = $"({UnreadCandidate} AND {UnreadConfirmed})";
 
         // $3 apply visibility, $5 unread, $6 has phone, $7 assignee, $8 nobody, $9 tags, $10 accounts, $11 from, $12 to,
         // $13 step. A parameter that is NULL or false leaves its condition out of the plan.
@@ -61,6 +66,19 @@ internal static class InboxFilterSql
             {ConversationSummarySqlColumns.ReadJoin}
             LEFT JOIN omni_conversation_marker AS mk
               ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
+            """;
+
+        // A conversation that holds only friend request cards is no conversation waiting for an agent yet.
+        internal const string SomebodyWrote = """
+            (c.last_seq = 0 OR c.last_seq > (SELECT count(*) FROM omni_friend_invite AS i
+                                             WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id))
+            """;
+
+        // $3 apply visibility, $4 accounts: what Count counts among.
+        internal const string Countable = $"""
+            c.organization_id = $1
+            AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
+            AND ($4::uuid[] IS NULL OR c.channel_account_id = ANY($4::uuid[]))
             """;
 
         internal const string Columns = $"""
@@ -124,16 +142,32 @@ internal static class InboxFilterSql
         ORDER BY c.waiting_since, c.id;
         """;
 
-    // $3 apply visibility, $4 accounts.
+    // $3 apply visibility, $4 accounts. Each figure is at most 100, because a badge shows "99+" above 99. Unread first
+    // reads the candidates in one scan: without a LIMIT there, the member's read rows are hashed once instead of looked up
+    // one conversation at a time. Only then does it look into messages, until 100 are unread. The candidates take the names
+    // c, r and mk again, so that UnreadConfirmed reads them as it reads the tables.
     internal const string Count = $"""
-        SELECT (count(*) FILTER (WHERE {Conditions.Waiting}))::int,
-               (count(*) FILTER (WHERE {Conditions.Unread}))::int,
-               (count(*) FILTER (WHERE cardinality(c.assignee_member_ids) = 0
-                     AND (c.last_seq = 0 OR c.last_seq > (SELECT count(*) FROM omni_friend_invite AS i
-                                                          WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id))))::int
-        {Conditions.From}
-        WHERE c.organization_id = $1
-          AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
-          AND ($4::uuid[] IS NULL OR c.channel_account_id = ANY($4::uuid[]));
+        SELECT (SELECT count(*)::int
+                FROM (SELECT 1
+                      {Conditions.From}
+                      WHERE {Conditions.Countable} AND {Conditions.Waiting}
+                      LIMIT 100) AS w),
+               (SELECT count(*)::int
+                FROM (WITH candidate AS MATERIALIZED (
+                          SELECT c.organization_id, c.id, r.last_read_seq, mk.manual_unread
+                          {Conditions.From}
+                          WHERE {Conditions.Countable} AND {Conditions.UnreadCandidate})
+                      SELECT 1
+                      FROM candidate AS c
+                      CROSS JOIN LATERAL (SELECT c.last_read_seq) AS r
+                      CROSS JOIN LATERAL (SELECT c.manual_unread) AS mk
+                      WHERE {Conditions.UnreadConfirmed}
+                      LIMIT 100) AS u),
+               (SELECT count(*)::int
+                FROM (SELECT 1
+                      {Conditions.From}
+                      WHERE {Conditions.Countable} AND cardinality(c.assignee_member_ids) = 0
+                        AND {Conditions.SomebodyWrote}
+                      LIMIT 100) AS n);
         """;
 }

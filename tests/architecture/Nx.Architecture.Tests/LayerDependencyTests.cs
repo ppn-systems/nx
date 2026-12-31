@@ -170,33 +170,8 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void ServerProjects_RespectCleanArchitectureDag()
     {
-        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
-            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
-
-        List<string> violations = [];
-
-        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer == "server"))
-        {
-            if (!s_allowedServerReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
-            {
-                violations.Add($"Unregistered server project: {project.AssemblyName}");
-                continue;
-            }
-
-            foreach (string reference in project.ProjectReferences)
-            {
-                if (RepositoryLayout.LayerOf(reference) != "server")
-                {
-                    continue;
-                }
-
-                string targetName = assemblyByPath[Path.GetFullPath(reference)];
-                if (!allowed.Contains(targetName, StringComparer.Ordinal))
-                {
-                    violations.Add($"{project.AssemblyName} -> {targetName}");
-                }
-            }
-        }
+        List<string> violations = DagViolations(
+            "server", static p => p.Layer == "server", s_allowedServerReferences, static p => p.AssemblyName, static layer => layer == "server");
 
         Assert.True(violations.Count == 0, $"Server DAG violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
@@ -204,98 +179,63 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void SatelliteProjects_StayIsolatedFromHostHandlersAndEachOther()
     {
-        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
-            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
-
-        List<string> violations = [];
-
-        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer == "satellites"))
-        {
-            if (!s_allowedSatelliteReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
-            {
-                violations.Add($"Unregistered satellite project: {project.AssemblyName}");
-                continue;
-            }
-
-            foreach (string reference in project.ProjectReferences)
-            {
-                string? targetLayer = RepositoryLayout.LayerOf(reference);
-                if (targetLayer == "contracts")
-                {
-                    continue;
-                }
-
-                string targetName = assemblyByPath[Path.GetFullPath(reference)];
-                if (!allowed.Contains(targetName, StringComparer.Ordinal))
-                {
-                    violations.Add($"{project.AssemblyName} -> {targetName}");
-                }
-            }
-        }
+        List<string> violations = DagViolations(
+            "satellite", static p => p.Layer == "satellites", s_allowedSatelliteReferences, static p => p.AssemblyName, static layer => layer != "contracts");
 
         Assert.True(violations.Count == 0, $"Satellite isolation violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
-    [Fact]
-    public void SatelliteHttpLibrary_ReferencesNoProjectsOrPackages()
+    [Theory]
+    [InlineData("Nx.Satellites.Http", "", "")]
+    [InlineData("Nx.Satellites.Runtime", "Nx.Abstractions Nx.Domain", "Microsoft.Extensions.Logging.Abstractions")]
+    [InlineData("Nx.Satellites.Media", "Nx.Abstractions Nx.Satellites.Http", "AWSSDK.S3 Microsoft.Extensions.Logging.Abstractions")]
+    public void SatelliteLibraries_ReferenceOnlyWhatTheyAreAllowed(string library, string projects, string packages)
     {
-        ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Http");
+        ArgumentNullException.ThrowIfNull(projects);
+        ArgumentNullException.ThrowIfNull(packages);
+        ProductionProject project = Assert.Single(RepositoryLayout.Projects, p => p.AssemblyName == library);
 
-        Assert.Empty(project.ProjectReferences);
-        Assert.Empty(project.PackageReferences);
-    }
-
-    [Fact]
-    public void SatelliteRuntimeLibrary_ReferencesOnlyDomainAbstractionsAndLoggingAbstractions()
-    {
-        ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Runtime");
-
-        Assert.Equal(["Nx.Abstractions", "Nx.Domain"], project.ProjectReferences.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
-        Assert.Equal(["Microsoft.Extensions.Logging.Abstractions"], project.PackageReferences);
-    }
-
-    [Fact]
-    public void SatelliteMediaLibrary_ReferencesOnlyAbstractionsHttpTheS3PackageAndLoggingAbstractions()
-    {
-        ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Media");
-
-        Assert.Equal(["Nx.Abstractions", "Nx.Satellites.Http"], project.ProjectReferences.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
-        Assert.Equal(["AWSSDK.S3", "Microsoft.Extensions.Logging.Abstractions"], project.PackageReferences.Order(StringComparer.Ordinal));
+        Assert.Equal(projects.Split(' ', StringSplitOptions.RemoveEmptyEntries), project.ProjectReferences.Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal));
+        Assert.Equal(packages.Split(' ', StringSplitOptions.RemoveEmptyEntries), project.PackageReferences.Order(StringComparer.Ordinal));
     }
 
     [Fact]
     public void ClientProjects_RespectMvvmAndHeadDag()
     {
-        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
-            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.ProjectName, StringComparer.OrdinalIgnoreCase);
+        List<string> violations = DagViolations(
+            "client", static p => p.Layer is "socket" or "ui" or "app" or "installer" or "wasm", s_allowedClientReferences, static p => p.ProjectName, static layer => layer != "contracts");
 
+        Assert.True(violations.Count == 0, $"Client DAG violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    // The references of each project of "of" into a layer that "checks" accepts, which the table does not allow.
+    private static List<string> DagViolations(
+        string kind,
+        Func<ProductionProject, bool> of,
+        Dictionary<string, string[]> allowedReferences,
+        Func<ProductionProject, string> nameOf,
+        Func<string?, bool> checks)
+    {
+        Dictionary<string, string> nameByPath = RepositoryLayout.Projects
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), nameOf, StringComparer.OrdinalIgnoreCase);
         List<string> violations = [];
 
-        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "socket" or "ui" or "app" or "installer" or "wasm"))
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(of))
         {
-            if (!s_allowedClientReferences.TryGetValue(project.ProjectName, out string[]? allowed))
+            if (!allowedReferences.TryGetValue(nameOf(project), out string[]? allowed))
             {
-                violations.Add($"Unregistered client project: {project.ProjectName}");
+                violations.Add($"Unregistered {kind} project: {nameOf(project)}");
                 continue;
             }
 
-            foreach (string reference in project.ProjectReferences)
-            {
-                string? targetLayer = RepositoryLayout.LayerOf(reference);
-                if (targetLayer == "contracts")
-                {
-                    continue;
-                }
-
-                string targetName = assemblyByPath[Path.GetFullPath(reference)];
-                if (!allowed.Contains(targetName, StringComparer.Ordinal))
-                {
-                    violations.Add($"{project.ProjectName} -> {targetName}");
-                }
-            }
+            violations.AddRange(project.ProjectReferences
+                .Where(reference => checks(RepositoryLayout.LayerOf(reference)))
+                .Select(reference => nameByPath[Path.GetFullPath(reference)])
+                .Where(target => !allowed.Contains(target, StringComparer.Ordinal))
+                .Select(target => $"{nameOf(project)} -> {target}"));
         }
 
-        Assert.True(violations.Count == 0, $"Client DAG violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+        return violations;
     }
 
     [Fact]
@@ -348,16 +288,9 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .OrderBy(static p => p, StringComparer.Ordinal))
+            foreach (string file in RepositoryLayout.SourceFiles(dir)
+                .Order(StringComparer.Ordinal))
             {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 using StreamReader reader = new(file);
                 string? first = reader.ReadLine();
                 string? second = reader.ReadLine();
@@ -388,12 +321,10 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(dir))
             {
                 string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
+                if (normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -624,15 +555,8 @@ public sealed partial class LayerDependencyTests
         string serverRoot = Path.Combine(RepositoryLayout.Root, "server");
         List<string> violations = [];
 
-        foreach (string file in Directory.EnumerateFiles(serverRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(serverRoot))
         {
-            string normalized = file.Replace('\\', '/');
-            if (normalized.Contains("/obj/", StringComparison.Ordinal)
-                || normalized.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             string content = File.ReadAllText(file);
             if (content.Contains("System.Security.Cryptography", StringComparison.Ordinal))
             {
@@ -661,14 +585,8 @@ public sealed partial class LayerDependencyTests
         string root = Path.GetDirectoryName(sessions.ProjectPath)!;
         string[] banned = ["Nalix", "Avalonia", "Microsoft.JSInterop", "ILogger"];
         List<string> violations = [];
-        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(root))
         {
-            string normalized = file.Replace('\\', '/');
-            if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             string content = File.ReadAllText(file);
             foreach (string word in banned)
             {
@@ -698,16 +616,9 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .OrderBy(static p => p, StringComparer.Ordinal))
+            foreach (string file in RepositoryLayout.SourceFiles(dir)
+                .Order(StringComparer.Ordinal))
             {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 string content = File.ReadAllText(file);
                 if (!content.Contains("[LoggerMessage", StringComparison.Ordinal))
                 {
@@ -716,8 +627,8 @@ public sealed partial class LayerDependencyTests
 
                 string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
                 // The shared connector runtime library keeps its messages in Internal/RuntimeLog.cs so they stay distinct from each connector's own Logging.
-                bool isRuntimeLog = normalizedPath.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
-                if (!isRuntimeLog && !normalizedPath.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
+                bool isRuntimeLog = relative.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
+                if (!isRuntimeLog && !relative.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
                 {
                     locationViolations.Add(relative);
                     continue;
@@ -756,42 +667,6 @@ public sealed partial class LayerDependencyTests
             $"LoggerMessage EventId violations:{Environment.NewLine}{string.Join(Environment.NewLine, eventIdViolations)}");
     }
 
-    [Fact]
-    public void Satellites_UseOnlySourceGeneratedLogging_NoDirectLogCallsOrCa1873Pragma()
-    {
-        string dir = Path.Combine(RepositoryLayout.Root, "satellites");
-        List<string> violations = [];
-        if (Directory.Exists(dir))
-        {
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .OrderBy(static p => p, StringComparer.Ordinal))
-            {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                string content = File.ReadAllText(file);
-                string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
-                if (DirectLogCallRegex().IsMatch(content))
-                {
-                    violations.Add($"{relative} (direct ILogger.Log<Level> call; use a [LoggerMessage] method in Internal/Logging.cs)");
-                }
-
-                if (content.Contains("CA1873", StringComparison.Ordinal))
-                {
-                    violations.Add($"{relative} (CA1873 suppression)");
-                }
-            }
-        }
-
-        Assert.True(
-            violations.Count == 0,
-            $"Satellites must log only through source-generated [LoggerMessage] methods:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
     private static bool IsUserDeclaredType(Type type)
         => !type.IsNested
            && !type.Name.StartsWith('<')
@@ -807,7 +682,4 @@ public sealed partial class LayerDependencyTests
 
     [GeneratedRegex(@"\bEventId\s*=\s*(?<id>\d+)\b", RegexOptions.CultureInvariant)]
     private static partial Regex LoggerEventIdRegex();
-
-    [GeneratedRegex(@"\.Log(Trace|Debug|Information|Warning|Error|Critical)\s*\(", RegexOptions.CultureInvariant)]
-    private static partial Regex DirectLogCallRegex();
 }

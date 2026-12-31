@@ -10,14 +10,11 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Infrastructure.Security;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
@@ -26,39 +23,30 @@ namespace Nx.Connector.Messenger.Tests;
 /// Which transport faults of the real <see cref="SocketsHttpHandler"/> leave a reply unsent: each stage against a listener on
 /// the loopback address.
 /// </summary>
-public sealed class MessengerUnsentSendTests : IDisposable
+public sealed class MessengerUnsentSendTests : MessengerOutboundFixture
 {
     private const string Sent = "HTTP/1.1 200 OK\r\nContent-Length: 18\r\n\r\n{\"message_id\":\"m\"}";
 
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
 
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-    private readonly ChaChaPageTokenProtector _protector = TestData.Protector();
     private readonly CancellationTokenSource _stop = new();
     private readonly List<TcpListener> _listeners = [];
     private int _requests;
 
-    public MessengerUnsentSendTests()
+    protected override void Dispose(bool disposing)
     {
-        TestData.SeedToken(_accounts, _protector, _organization, _account);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
-
-    public void Dispose()
-    {
-        _stop.Cancel();
-        foreach (TcpListener listener in _listeners)
+        if (disposing)
         {
-            listener.Dispose();
+            _stop.Cancel();
+            foreach (TcpListener listener in _listeners)
+            {
+                listener.Dispose();
+            }
+
+            _stop.Dispose();
         }
 
-        _stop.Dispose();
-        _protector.Dispose();
+        base.Dispose(disposing);
     }
 
     [Fact]

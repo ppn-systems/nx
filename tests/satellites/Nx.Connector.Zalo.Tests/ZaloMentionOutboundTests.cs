@@ -5,15 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -23,29 +18,14 @@ using Zalo.Net.Contracts.Exceptions;
 namespace Nx.Connector.Zalo.Tests;
 
 /// <summary>A group text job with stored mentions is sent through the mention-capable call; every other job never reads them.</summary>
-public sealed class ZaloMentionOutboundTests
+public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
 {
     private const string GroupThread = "group-9";
     private const string Body = "@Lan @Nam xin chào";
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
-    private readonly ZaloSession _session = TestData.Session(TestData.Material());
-
     public ZaloMentionOutboundTests()
     {
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(_session);
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("plain-1", "plain-c1"));
         _ = _api.SendMentionTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<ZaloMention>>(), Arg.Any<CancellationToken>())
@@ -143,8 +123,8 @@ public sealed class ZaloMentionOutboundTests
         _ = _jobs.GetOutboundMentionsAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns([new ChannelMention("uid-1", 0, 4)]);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendMentionTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<ZaloMention>>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, callTimeout: TimeSpan.FromSeconds(30));
+            .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
+        ZaloOutboundSender sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -192,7 +172,7 @@ public sealed class ZaloMentionOutboundTests
         }
 
         CapturingLogger logger = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, logger);
+        ZaloOutboundSender sender = this.CreateSender(logger);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -204,18 +184,11 @@ public sealed class ZaloMentionOutboundTests
         }
     }
 
-    private static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        return new ZaloSendResult("never", "never");
-    }
-
     private ZaloOutboundSender Sender()
     {
         FakeBlobStore store = new();
         store.Objects["organization/omni-media/group"] = (MediaBytes.Png, "image/png");
-        return new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, store);
+        return this.CreateSender(blobs: store);
     }
 
     private OutboundJobRecord Queue(ChannelConversationKind kind, string thread, bool withAttachment = false, bool quoted = false)
@@ -246,18 +219,5 @@ public sealed class ZaloMentionOutboundTests
         }
 
         return job;
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => this.Lines.Add(formatter(state, exception));
     }
 }
