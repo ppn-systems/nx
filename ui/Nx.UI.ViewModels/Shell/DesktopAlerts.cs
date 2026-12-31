@@ -90,7 +90,9 @@ internal sealed class DesktopAlerts
         }
 
         alert.Message = message;
-        this.Show(alert, title, hasText ? message.Preview : _loc.Get(subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText"));
+        string hidden = message.IsFriendInvite ? "DesktopFriendInviteHiddenText"
+            : subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText";
+        this.Show(alert, title, hasText ? message.Preview : _loc.Get(hidden));
     }
 
     /// <summary>Closes the notification of a message that left the member's view: recalled, hidden, cleared or its room gone.</summary>

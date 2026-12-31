@@ -136,6 +136,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
     internal void NotifyFriendRequestAvailability() => _friendRequestModal?.NotifyAvailabilityChanged();
 
+    /// <summary>Re-evaluates the friend-request action after the rows of the open conversation were built.</summary>
+    internal void NotifyFriendInviteCards() => _friendRequestModal?.NotifyCardChanged();
+
     /// <summary>Releases the dialogs that listen for events.</summary>
     public void Dispose()
     {
@@ -753,7 +756,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OmnichannelMerge);
 
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown);
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
     private ChannelFriendRequestModalViewModel? _friendRequestModal;
 

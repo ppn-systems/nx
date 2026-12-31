@@ -23,6 +23,8 @@ public sealed partial class MessageTimelineViewModel
         if (_session is IChannelFriendInviteWorkspaceSession invites)
         {
             invites.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
+            // The account list says whether answering is on.
+            _session.ChannelAccountNoticesChanged += this.OnAccountsListed;
         }
     }
 
@@ -31,8 +33,18 @@ public sealed partial class MessageTimelineViewModel
         if (_session is IChannelFriendInviteWorkspaceSession invites)
         {
             invites.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
+            _session.ChannelAccountNoticesChanged -= this.OnAccountsListed;
         }
     }
+
+    private void OnAccountsListed(IReadOnlyList<ChannelAccountNoticeItem> notices)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.RefreshShownFriendInvites();
+            }
+        });
 
     // A changed card is no new message: nothing turns unread and nothing notifies.
     private void OnFriendInviteChanged(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
@@ -41,12 +53,8 @@ public sealed partial class MessageTimelineViewModel
             if (!_disposed && _cache.UpdateMessageFriendInvite(roomId, messageId, invite))
             {
                 this.ScheduleRebuild(roomId, keepPlace: true);
-                this.FriendInviteChanged?.Invoke();
             }
         });
-
-    /// <summary>Raised after a held card changed, for what is offered beside the timeline.</summary>
-    internal event Action? FriendInviteChanged;
 
     /// <summary>Builds the rows again when a card is shown: who may answer it changed.</summary>
     internal void RefreshShownFriendInvites()
@@ -92,9 +100,9 @@ public sealed partial class MessageTimelineViewModel
             state.Finish(reply, held);
             if (!_disposed)
             {
-                if (reply.Invite is { } now && _cache.UpdateMessageFriendInvite(roomId, messageId, now))
+                if (reply.Invite is { } now)
                 {
-                    this.FriendInviteChanged?.Invoke();
+                    _ = _cache.UpdateMessageFriendInvite(roomId, messageId, now);
                 }
 
                 this.ScheduleRebuild(roomId, keepPlace: true);

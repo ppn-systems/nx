@@ -971,6 +971,11 @@ internal sealed class RoomTimelines(KeptMessages kept)
         return true;
     }
 
+    /// <summary>Whether a held friend request card of the room is not closed yet.</summary>
+    public bool HasOpenFriendInvite(Guid roomId)
+        => _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            && list.Exists(static m => m is { FriendInvite.IsClosed: false, IsRecalled: false });
+
     /// <summary>Shows a newer state of a held message's friend request card; false when nothing held changed.</summary>
     public bool UpdateMessageFriendInvite(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
     {

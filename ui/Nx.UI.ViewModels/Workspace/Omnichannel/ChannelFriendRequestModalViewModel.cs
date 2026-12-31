@@ -194,7 +194,14 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     public bool IsFoundVisible => this.Phase is FriendRequestPhase.Found;
 
     /// <summary>Gets a value indicating whether the entry may be offered for the active room.</summary>
-    public bool CanOpen => FriendRequestAvailability.CanOffer(_room.ActiveRoom, _permissions(), _session.FriendRequestClient is not null);
+    public bool CanOpen => FriendRequestAvailability.CanOffer(_room.ActiveRoom, _permissions(), _session.FriendRequestClient is not null)
+        && !(this.HasWaitingInvite?.Invoke(_room.ActiveRoom!.RoomId) ?? false);
+
+    // A person whose own request waits for an answer is not asked in turn.
+    internal Func<Guid, bool>? HasWaitingInvite { get; init; }
+
+    /// <summary>Raises the entry of the open conversation again: a card there was shown or answered.</summary>
+    internal void NotifyCardChanged() => this.OnPropertyChanged(nameof(this.CanOpen));
 
     /// <summary>Gets a value indicating whether the list may offer the entry: some account can send a request.</summary>
     public bool CanOpenFromList => this.ReachableAccounts().Count > 0;
