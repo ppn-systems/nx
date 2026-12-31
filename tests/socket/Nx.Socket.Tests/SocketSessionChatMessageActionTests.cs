@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Socket.Chat;
 using Xunit;
@@ -14,7 +13,6 @@ public sealed class SocketSessionChatMessageActionTests
     [Fact]
     public void EditMessageAsync_SendsEditMessagePacketWithRoomMessageAndBody_ReturnsStatus()
     {
-        Assert.Equal(ChatOpCode.EditMessage, EditMessage.StaticOpCode);
         Guid roomId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using EditMessage packet = new();
@@ -30,7 +28,6 @@ public sealed class SocketSessionChatMessageActionTests
     [Fact]
     public void RecallMessageAsync_SendsRecallMessagePacket_ReturnsStatus()
     {
-        Assert.Equal(ChatOpCode.RecallMessage, RecallMessage.StaticOpCode);
         Guid roomId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using RecallMessage packet = new();

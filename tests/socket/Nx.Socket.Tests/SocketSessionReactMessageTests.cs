@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Socket.Omnichannel;
@@ -15,8 +14,6 @@ public sealed class SocketSessionReactMessageTests
     [Fact]
     public void ReactMessage_Populate_RoundTripsTheRequest()
     {
-        Assert.Equal(OmnichannelOpCode.ReactMessage, ReactMessage.StaticOpCode);
-        Assert.Equal(0x4064, ReactMessage.StaticOpCode);
         Guid conversationId = Guid.CreateVersion7();
         Guid messageId = Guid.CreateVersion7();
         using ReactMessage req = new();

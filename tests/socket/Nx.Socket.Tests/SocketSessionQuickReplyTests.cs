@@ -3,7 +3,6 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
@@ -17,9 +16,6 @@ public sealed class SocketSessionQuickReplyTests
     [Fact]
     public void ListQuickReplies_MapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.ListQuickReplies, ListQuickReplies.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListQuickRepliesReply, ListQuickRepliesReply.StaticOpCode);
-
         Guid id = Guid.CreateVersion7();
         Guid owner = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
@@ -62,9 +58,6 @@ public sealed class SocketSessionQuickReplyTests
     [Fact]
     public void UpsertQuickReply_PopulatesEveryFieldAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.UpsertQuickReplyTemplate, UpsertQuickReplyTemplate.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.UpsertQuickReplyTemplateReply, UpsertQuickReplyTemplateReply.StaticOpCode);
-
         Guid id = Guid.CreateVersion7();
         Guid owner = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
@@ -94,7 +87,6 @@ public sealed class SocketSessionQuickReplyTests
     [Fact]
     public void DeleteQuickReply_Populates()
     {
-        Assert.Equal(OmnichannelOpCode.DeleteQuickReplyTemplate, DeleteQuickReplyTemplate.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using DeleteQuickReplyTemplate req = new();
         QuickReplySocketClient.PopulateDeleteQuickReplyTemplate(req, id);

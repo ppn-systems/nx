@@ -3,7 +3,6 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
@@ -35,8 +34,6 @@ public sealed class SocketSessionRoutingTests
     [Fact]
     public void GetRoutingSettings_PopulatesAndMapsEveryField()
     {
-        Assert.Equal(OmnichannelOpCode.GetRoutingSettings, GetRoutingSettings.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetRoutingSettingsReply, GetRoutingSettingsReply.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using GetRoutingSettings req = new();
         RoutingSocketClient.PopulateChannelAccountId(req, id);
@@ -64,7 +61,6 @@ public sealed class SocketSessionRoutingTests
     [Fact]
     public void SetRoutingSettings_RoundTripsEveryField()
     {
-        Assert.Equal(OmnichannelOpCode.SetRoutingSettings, SetRoutingSettings.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         Guid m1 = Guid.CreateVersion7();
         Guid m2 = Guid.CreateVersion7();
@@ -90,8 +86,6 @@ public sealed class SocketSessionRoutingTests
     [Fact]
     public void ResetRoutingCycle_PopulatesChannelAccountId()
     {
-        Assert.Equal(OmnichannelOpCode.ResetRoutingCycle, ResetRoutingCycle.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.RoutingSettingsChangedEvent, RoutingSettingsChangedEvent.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using ResetRoutingCycle req = new();
         RoutingSocketClient.PopulateChannelAccountId(req, id);

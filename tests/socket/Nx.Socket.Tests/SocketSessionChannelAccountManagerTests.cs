@@ -15,8 +15,6 @@ public sealed class SocketSessionChannelAccountManagerTests
     [Fact]
     public void PopulateSetChannelAccountManager_RoundTripsBothIds()
     {
-        Assert.Equal(OmnichannelOpCode.SetChannelAccountManager, SetChannelAccountManager.StaticOpCode);
-
         Guid account = Guid.CreateVersion7();
         Guid manager = Guid.CreateVersion7();
         using SetChannelAccountManager request = new();

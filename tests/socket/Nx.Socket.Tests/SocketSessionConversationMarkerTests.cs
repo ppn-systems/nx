@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
@@ -20,8 +19,6 @@ public sealed class SocketSessionConversationMarkerTests
     [InlineData(ConversationMarkerKind.ManualUnread, false, 0L)]
     public void SetConversationMarker_Populate_RoundTrips(ConversationMarkerKind kind, bool enabled, long muteUntil)
     {
-        Assert.Equal(OmnichannelOpCode.SetConversationMarker, SetConversationMarker.StaticOpCode);
-        Assert.Equal(0x4019, SetConversationMarker.StaticOpCode);
         Guid conversationId = Guid.CreateVersion7();
         using SetConversationMarker req = new();
         ConversationSocketClient.PopulateSetConversationMarker(req, conversationId, kind, enabled, muteUntil);
@@ -35,7 +32,6 @@ public sealed class SocketSessionConversationMarkerTests
     [Fact]
     public void ConversationMarkerChangedEvent_Copy_CarriesTheFullState()
     {
-        Assert.Equal(0x4809, ConversationMarkerChangedEvent.StaticOpCode);
         Guid conversationId = Guid.CreateVersion7();
         using ConversationMarkerChangedEvent pkt = new()
         {

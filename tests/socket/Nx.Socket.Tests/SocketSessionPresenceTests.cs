@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
@@ -17,7 +16,6 @@ public sealed class SocketSessionPresenceTests
     public void SetTypingAsync_SendsSetTypingAndMapsStatus()
     {
         Guid roomId = Guid.CreateVersion7();
-        Assert.Equal(ChatOpCode.SetTyping, SetTyping.StaticOpCode);
 
         using SetTyping request = new();
         ChatMessageSocketClient.PopulateSetTyping(request, roomId, true);

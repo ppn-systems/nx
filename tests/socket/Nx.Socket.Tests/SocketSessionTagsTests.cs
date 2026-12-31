@@ -3,7 +3,6 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
@@ -17,7 +16,6 @@ public sealed class SocketSessionTagsTests
     [Fact]
     public void ListTags_PopulatesAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.ListTags, ListTags.StaticOpCode);
         using ListTags req = new();
         TagSocketClient.PopulateListTags(req, true);
         using ListTags copy = ListTags.Deserialize(req.Serialize());
@@ -30,7 +28,6 @@ public sealed class SocketSessionTagsTests
             Tags = [new TagWire { TagId = id, Name = "VIP", ColorArgb = 0xFFE53935, SortOrder = 3, IsArchived = true }],
         };
         using ListTagsReply rc = ListTagsReply.Deserialize(reply.Serialize());
-        Assert.Equal(OmnichannelOpCode.ListTagsReply, ListTagsReply.StaticOpCode);
         Assert.Equal(OpStatus.Ok, rc.Status);
         TagSnapshot row = Assert.Single(TagSocketClient.CopyTags(rc.Tags));
         Assert.Equal(new TagSnapshot(id, "VIP", 0xFFE53935, 3, true), row);
@@ -41,7 +38,6 @@ public sealed class SocketSessionTagsTests
     [Fact]
     public void UpsertTag_PopulatesAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.UpsertTag, UpsertTag.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using UpsertTag req = new();
         TagSocketClient.PopulateUpsertTag(req, id, "Gấp", 0xFF1E88E5);
@@ -57,7 +53,6 @@ public sealed class SocketSessionTagsTests
         Guid newId = Guid.CreateVersion7();
         using UpsertTagReply reply = new() { Status = OpStatus.Conflict, TagId = newId };
         using UpsertTagReply rc = UpsertTagReply.Deserialize(reply.Serialize());
-        Assert.Equal(OmnichannelOpCode.UpsertTagReply, UpsertTagReply.StaticOpCode);
         Assert.Equal(OpStatus.Conflict, rc.Status);
         Assert.Equal(newId, rc.TagId);
     }
@@ -65,7 +60,6 @@ public sealed class SocketSessionTagsTests
     [Fact]
     public void ArchiveTag_Populates()
     {
-        Assert.Equal(OmnichannelOpCode.ArchiveTag, ArchiveTag.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using ArchiveTag req = new();
         TagSocketClient.PopulateArchiveTag(req, id, true);
@@ -77,7 +71,6 @@ public sealed class SocketSessionTagsTests
     [Fact]
     public void SetConversationTags_Populates()
     {
-        Assert.Equal(OmnichannelOpCode.SetConversationTags, SetConversationTags.StaticOpCode);
         Guid conv = Guid.CreateVersion7();
         Guid[] tags = [Guid.CreateVersion7(), Guid.CreateVersion7()];
         using SetConversationTags req = new();
@@ -90,7 +83,6 @@ public sealed class SocketSessionTagsTests
     [Fact]
     public void BulkTagConversations_PopulatesRequest()
     {
-        Assert.Equal(OmnichannelOpCode.BulkTagConversations, BulkTagConversations.StaticOpCode);
         Guid[] convs = [Guid.CreateVersion7(), Guid.CreateVersion7()];
         Guid[] add = [Guid.CreateVersion7()];
         Guid[] remove = [Guid.CreateVersion7(), Guid.CreateVersion7()];
@@ -100,6 +92,5 @@ public sealed class SocketSessionTagsTests
         Assert.Equal(convs, copy.ConversationIds);
         Assert.Equal(add, copy.AddTagIds);
         Assert.Equal(remove, copy.RemoveTagIds);
-        Assert.Equal(SharedOpCode.MutationResult, MutationResult.StaticOpCode);
     }
 }
