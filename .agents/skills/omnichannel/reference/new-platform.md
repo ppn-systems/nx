@@ -10,7 +10,7 @@ D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Conn
 ## Clients
 
 - A row in the app's `ChannelPresentationTable` (`ui/Nx.UI.Core/Channels`) with its badge, logo asset, brush and name string in both resx files.
-- A row in the portal's `ChannelPresentationTable` (`wasm/Nx.Web.ViewModels/Screens`) with its linking text keys in both portal resx files.
+- A row in the portal's `ChannelPresentationTable` (`wasm/Nx.Web.ViewModels/Screens/Omnichannel`) with its linking text keys in both portal resx files.
 
 ## Connector
 

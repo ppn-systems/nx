@@ -14,6 +14,11 @@ using Nx.Web.Services;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.Crm;
+using Nx.Web.ViewModels.Screens.FileLibrary;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web;

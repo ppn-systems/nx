@@ -13,7 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.Tests;
