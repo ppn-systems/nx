@@ -101,8 +101,11 @@ public static class Program
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloMarkerAccountThrottle providerThrottle = new();
                 ZaloHistoryCommandHandler history = new(connectorCommands, services.SessionApi, registry, inbound, providerThrottle, options.HistoryLoadEnabled, options.CallTimeout, TimeProvider.System, logger);
-                ZaloPollCommandHandler polls = new(connectorCommands, new PostgresOmniPollStore(dataSource), services.SessionApi, registry, providerThrottle, options.CallTimeout, TimeProvider.System, logger);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls);
+                PostgresOmniPollStore pollStore = new(dataSource);
+                ZaloPollTurns pollTurns = new();
+                ZaloPollCommandHandler polls = new(connectorCommands, pollStore, services.SessionApi, registry, providerThrottle, options.CallTimeout, TimeProvider.System, logger, pollTurns);
+                ZaloPollActionCommandHandler pollActions = new(connectorCommands, pollStore, new PostgresOmniPollActionStore(dataSource), services.SessionApi, registry, providerThrottle, pollTurns, options.CallTimeout, TimeProvider.System, logger);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls, pollActions);
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;

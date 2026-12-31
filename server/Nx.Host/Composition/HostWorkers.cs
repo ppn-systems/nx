@@ -122,7 +122,8 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
             loggerFactory.CreateLogger<OmnichannelRoutingWorker>(),
-            new PostgresChannelFriendRequestStore(dataSource));
+            new PostgresChannelFriendRequestStore(dataSource),
+            omnichannelStores.PollActions);
         OmnichannelEventRelay eventRelay = new(
             omnichannelStores.Accounts,
             omnichannelStores.Commands,
@@ -133,7 +134,8 @@ internal sealed class HostWorkers : IDisposable
             omnichannelStores.Markers,
             stores.InboxQuery,
             notifiers.Contacts,
-            loggerFactory.CreateLogger<OmnichannelEventRelay>());
+            loggerFactory.CreateLogger<OmnichannelEventRelay>(),
+            omnichannelStores.PollActions);
         Task inboundTask = inboundWorker.RunAsync(ct);
         Task relayTask = eventRelay.RunAsync(ct);
         Task routingTask = routingWorker.RunAsync(ct);

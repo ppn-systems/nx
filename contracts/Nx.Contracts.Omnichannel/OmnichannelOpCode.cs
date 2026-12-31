@@ -374,6 +374,30 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>RefreshChannelPoll</c>.</summary>
     public const ushort RefreshChannelPollReply = 0x4111;
 
+    /// <summary>Sets the choice of the connected account in a poll.</summary>
+    public const ushort VoteChannelPoll = 0x4112;
+
+    /// <summary>Reply to <c>VoteChannelPoll</c>.</summary>
+    public const ushort VoteChannelPollReply = 0x4113;
+
+    /// <summary>Creates a poll in a channel group.</summary>
+    public const ushort CreateChannelPoll = 0x4114;
+
+    /// <summary>Reply to <c>CreateChannelPoll</c>.</summary>
+    public const ushort CreateChannelPollReply = 0x4115;
+
+    /// <summary>Ends a poll.</summary>
+    public const ushort EndChannelPoll = 0x4116;
+
+    /// <summary>Reply to <c>EndChannelPoll</c>.</summary>
+    public const ushort EndChannelPollReply = 0x4117;
+
+    /// <summary>Asks where a poll act stands.</summary>
+    public const ushort GetChannelPollAction = 0x4118;
+
+    /// <summary>Reply to <c>GetChannelPollAction</c>.</summary>
+    public const ushort GetChannelPollActionReply = 0x4119;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 
@@ -427,4 +451,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Server push to the requester when a provider read of a poll finished.</summary>
     public const ushort ChannelPollReadFinishedEvent = 0x4821;
+
+    /// <summary>Server push to the requester when a poll act ended.</summary>
+    public const ushort ChannelPollActionFinishedEvent = 0x4822;
 }

@@ -126,6 +126,15 @@ internal static class SqlEnumValues
 
     public const string ConnectorCommandKindCheckProxy = "41";
 
+    public const string ChannelPollActionKindCreate = "3";
+
+    public const string ChannelPollActionStatusPending = "0";
+    public const string ChannelPollActionStatusDone = "1";
+    public const string ChannelPollActionStatusRefused = "2";
+    public const string ChannelPollActionStatusBlocked = "3";
+    public const string ChannelPollActionStatusUnknown = "4";
+    public const string ChannelPollActionStatusExpired = "5";
+
     public const string EgressProxyCheckOutcomeNone = "0";
 
     public const string PushDeliveryStatePending = "1";
