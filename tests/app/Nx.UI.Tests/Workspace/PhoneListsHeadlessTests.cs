@@ -87,6 +87,22 @@ public sealed class PhoneListsHeadlessTests
     [Theory]
     [InlineData(AppLocale.Vietnamese)]
     [InlineData(AppLocale.English)]
+    public Task OnTheNarrowestPhone_TheContactsTabsWithThreeDigitCounts_AreNotCut(AppLocale locale)
+        => RunAsync(320, locale, async (vm, view, window) =>
+        {
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            vm.Contacts.Requests.IncomingRequestsCount = 120;
+            vm.Contacts.Requests.GroupInvitationsCount = 120;
+            Settle();
+
+            Button[] tabs = [.. view.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("contacts-tab") && b.IsEffectivelyVisible)];
+            Assert.Equal(4, tabs.Length);
+            Assert.All(tabs, AssertNotCut);
+        });
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
     public Task OnAPhone_TheSheetOfEachList_FitsAt360(AppLocale locale)
         => RunAsync(360, locale, (vm, view, window) =>
         {

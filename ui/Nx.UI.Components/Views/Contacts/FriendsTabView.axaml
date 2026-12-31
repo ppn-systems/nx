@@ -238,12 +238,12 @@
                                                  AvatarSize="40"
                                                  InitialsFontSize="13" />
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="{Binding DisplayName}"
+                        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
                                    AutomationProperties.AccessibilityView="Raw"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <TextBlock Text="{Binding Email}"
+                        <TextBlock Text="{Binding Email}" TextTrimming="CharacterEllipsis"
                                    FontSize="12"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>

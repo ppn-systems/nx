@@ -73,6 +73,8 @@
         <Style Selector="Grid#FilterLine.touch.narrow StackPanel.tabLabel">
             <Setter Property="Orientation" Value="Vertical" />
             <Setter Property="Spacing" Value="0" />
+            <!-- Two lines in every tab, so the words stand on one line with or without a count. -->
+            <Setter Property="MinHeight" Value="33" />
         </Style>
         <Style Selector="Grid#FilterLine.touch.narrow StackPanel.tabLabel > TextBlock">
             <Setter Property="HorizontalAlignment" Value="Center" />

@@ -17,6 +17,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+        </Style>
+        <Style Selector="customerViews|CustomerStepFilterView:not(.sheet) Border#CustomerFilterPanel">
             <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
         </Style>
         <Style Selector="ScrollViewer#CustomerStepScroll">
@@ -47,7 +49,6 @@
             <Setter Property="Margin" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BoxShadow" Value="none" />
         </Style>
         <Style Selector="customerViews|CustomerStepFilterView.sheet ScrollViewer#CustomerStepScroll">
             <Setter Property="MaxHeight" Value="Infinity" />
