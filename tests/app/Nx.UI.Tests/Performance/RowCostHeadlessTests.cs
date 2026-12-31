@@ -12,7 +12,11 @@ using Xunit.Abstractions;
 
 namespace Nx.UI.Tests.Performance;
 
-/// <summary>What a new row of a long list allocates while the list is scrolled, on a phone.</summary>
+/// <summary>
+/// What a new row of a long list allocates while the list is scrolled, on a phone. Allocations repeat within about one
+/// percent; the limits are about one and a half times what was measured (messages 743 KB, contacts 378, customers 531),
+/// so that a part built for every row again fails here and nothing else does.
+/// </summary>
 [Collection("Headless")]
 public sealed class RowCostHeadlessTests(ITestOutputHelper output)
 {
@@ -25,7 +29,7 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         {
             ListBox list = await RowCostScene.MessagesAsync(workspace, view).ConfigureAwait(true);
             ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-            this.Check("messages", list, scroll, scroll.Offset.Y, -Step, limit: 0);
+            this.Check("messages", list, scroll, scroll.Offset.Y, -Step, limit: 1120);
         });
 
     [Fact]
@@ -33,7 +37,7 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         => RowCostScene.RunAsync(390, 844, async (workspace, window, _) =>
         {
             ListBox list = await RowCostScene.ContactsAsync(workspace, window).ConfigureAwait(true);
-            this.Check("contacts", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 0);
+            this.Check("contacts", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 570);
         });
 
     [Fact]
@@ -41,7 +45,7 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         => RowCostScene.RunAsync(390, 844, async (workspace, window, _) =>
         {
             ListBox list = await RowCostScene.CustomersAsync(workspace, window).ConfigureAwait(true);
-            this.Check("customers", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 0);
+            this.Check("customers", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 800);
         });
 
     // The median over blocks of frames of the bytes a block allocates for each row it brought in.
@@ -84,6 +88,6 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         perRow.Sort();
         long median = perRow[perRow.Count / 2] / 1024;
         output.WriteLine($"{what}: {median} KB per new row");
-        Assert.InRange(median, 1, limit == 0 ? long.MaxValue : limit);
+        Assert.InRange(median, 1, limit);
     }
 }
