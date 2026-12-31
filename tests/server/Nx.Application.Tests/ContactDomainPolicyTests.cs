@@ -36,16 +36,19 @@ public sealed class ContactDomainPolicyTests
         }
     }
 
-    public static TheoryData<MemberId, bool> Peers()
-        => new()
+    [Theory]
+    [InlineData("nobody", false)]
+    [InlineData("caller", false)]
+    [InlineData("other", true)]
+    public void IsValidPeer_IsAnotherMember(string who, bool expected)
+    {
+        MemberId peer = who switch
         {
-            { default, false },
-            { s_caller, false },
-            { MemberId.NewVersion7(), true },
+            "caller" => s_caller,
+            "other" => MemberId.NewVersion7(),
+            _ => default,
         };
 
-    [Theory]
-    [MemberData(nameof(Peers))]
-    public void IsValidPeer_IsAnotherMember(MemberId peer, bool expected)
-        => Assert.Equal(expected, ContactDomainPolicy.IsValidPeer(s_caller, peer));
+        Assert.Equal(expected, ContactDomainPolicy.IsValidPeer(s_caller, peer));
+    }
 }

@@ -93,24 +93,22 @@ public sealed class RoutingEligibilityTests
         Assert.Equal([s_b, s_c], result);
     }
 
-    public static TheoryData<OnlinePolicy, Guid[], Guid[], Guid[]> Presence()
-        => new()
-        {
-            { OnlinePolicy.OnlineOnly, [s_a, s_b], [], [] },
-            { OnlinePolicy.PreferOnline, [s_a, s_b], [], [s_a, s_b] },
-            { OnlinePolicy.PreferOnline, [s_a, s_b, s_c], [s_a, s_c], [s_a, s_c] },
-            { OnlinePolicy.IgnoreOnline, [s_a, s_b], [], [s_a, s_b] },
-        };
+    private static List<Guid> Agents(string letters)
+        => [.. letters.Select(letter => letter switch { 'a' => s_a, 'b' => s_b, _ => s_c })];
 
+    // Each letter of a string names one agent.
     [Theory]
-    [MemberData(nameof(Presence))]
-    public void ApplyPresence_NarrowsTheUnderCapListByPolicy(OnlinePolicy policy, Guid[] underCap, Guid[] online, Guid[] expected)
+    [InlineData(OnlinePolicy.OnlineOnly, "ab", "", "")]
+    [InlineData(OnlinePolicy.PreferOnline, "ab", "", "ab")]
+    [InlineData(OnlinePolicy.PreferOnline, "abc", "ac", "ac")]
+    [InlineData(OnlinePolicy.IgnoreOnline, "ab", "", "ab")]
+    public void ApplyPresence_NarrowsTheUnderCapListByPolicy(OnlinePolicy policy, string underCap, string online, string expected)
     {
-        List<Guid> input = [.. underCap];
+        List<Guid> input = Agents(underCap);
 
-        IReadOnlyList<Guid> result = RoutingEligibility.ApplyPresence(input, online.Contains, policy);
+        IReadOnlyList<Guid> result = RoutingEligibility.ApplyPresence(input, Agents(online).Contains, policy);
 
-        Assert.Equal(expected, result);
+        Assert.Equal(Agents(expected), result);
         if (policy == OnlinePolicy.IgnoreOnline)
         {
             Assert.Same(input, result);
