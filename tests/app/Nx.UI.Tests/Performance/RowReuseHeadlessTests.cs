@@ -19,7 +19,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Shell;
@@ -173,7 +172,7 @@ public sealed class RowReuseHeadlessTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher());
                 await using (shell.ConfigureAwait(true))
                 {
                     Window window = HeadlessWindows.Track(new Window { Width = 1320, Height = 700, Content = new AppShellView { DataContext = shell } });

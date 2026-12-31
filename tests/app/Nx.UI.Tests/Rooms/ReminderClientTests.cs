@@ -23,7 +23,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
 using Nx.UI.ViewModels.Shell;
@@ -113,7 +112,7 @@ public sealed class ReminderClientTests
         ]);
         await using (h.Vm.ConfigureAwait(true))
         {
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
             await using (shell.ConfigureAwait(true))
             {
                 await shell.AttachSessionAsync(h.Session).ConfigureAwait(true);

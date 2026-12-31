@@ -16,8 +16,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace;
@@ -42,7 +40,7 @@ public sealed class CustomerCarePictureTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 vm.Navigation.IsCompactLayout = compact;
@@ -135,7 +133,7 @@ public sealed class CustomerCarePictureTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new UIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 vm.Navigation.IsCompactLayout = compact;

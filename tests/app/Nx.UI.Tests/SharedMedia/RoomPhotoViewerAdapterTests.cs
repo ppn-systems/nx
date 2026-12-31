@@ -92,7 +92,7 @@ public sealed class RoomPhotoViewerAdapterTests
                 roomId => roomId == s_roomId && this.HasMessageList ? this.Messages : null,
                 (_, id, updated) => this.Toggled.Add((id, updated)),
                 this.Shared.Add,
-                new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
+                new WorkspaceViewModel(ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
                 roomId => this.Context.ActiveRoom is { BlocksSharing: true } shown && shown.RoomId == roomId,
                 _ => false,
                 Substitute.For<IUIDispatcher>(),

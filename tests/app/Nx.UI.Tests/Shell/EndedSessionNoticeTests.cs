@@ -20,7 +20,6 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -865,8 +864,8 @@ public sealed class EndedSessionNoticeTests
     }
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(),
+        => FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(),
             _time,
             startInWorkspace: false,
             connectionGateway: _gateway,

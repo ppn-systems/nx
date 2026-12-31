@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
@@ -101,11 +100,11 @@ public sealed class SharedMediaMultiSelectTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
 #pragma warning disable CA2000 // disposed below.
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
 #pragma warning restore CA2000
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -253,16 +252,16 @@ public sealed class SharedMediaMultiSelectTests
     private static async Task<int> SavesAfterBulkDownloadAsync(bool block)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
 
         // The seeded PDF has no stored object, so send a real file whose row downloads for real.
         picker.NextFiles.Add(new PickedMediaFile { FileName = "gui-di.pdf", ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
 #pragma warning disable CA2000 // disposed below.
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
 #pragma warning restore CA2000
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, time);
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

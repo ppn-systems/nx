@@ -10,7 +10,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -142,5 +141,5 @@ public sealed class DeviceSessionsShellTests
         => Assert.Equal(times, account.Session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == "ListOwnDeviceSessionsAsync"));
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false);
 }

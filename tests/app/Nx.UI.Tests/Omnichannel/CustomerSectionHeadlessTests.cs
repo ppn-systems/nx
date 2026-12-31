@@ -32,8 +32,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace;
@@ -908,7 +906,7 @@ public sealed class CustomerSectionHeadlessTests
     public async Task TheShowcase_SetsTheTaskOfACustomerNamedAlone_AndNamesThem()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
             ICustomerCareClient care = session.CustomerCareClient!;
@@ -932,7 +930,7 @@ public sealed class CustomerSectionHeadlessTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new UIDispatcher(), this._loc, new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new UIDispatcher(), this._loc, new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 vm.Navigation.IsCompactLayout = compact;
@@ -1105,7 +1103,7 @@ public sealed class CustomerSectionHeadlessTests
                 .Returns(_ => Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(this._sameNumber));
             _ = session.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
-            WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+            WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

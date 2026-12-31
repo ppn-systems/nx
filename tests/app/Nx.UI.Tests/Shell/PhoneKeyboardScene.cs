@@ -13,7 +13,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -43,7 +42,7 @@ internal sealed class PhoneKeyboardScene(Window window, AppShellView view, AppSh
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 26, 9, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: workspace);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: workspace);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

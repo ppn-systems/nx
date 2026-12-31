@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -22,7 +22,7 @@ public sealed class ShowcaseInboxTests
     [Fact]
     public async Task EachFilter_NarrowsToTheConversationsItNames()
     {
-        ShowcaseWorkspaceSession session = new(new FakeTimeProvider(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero)));
+        FakeWorkspaceSession session = new(new FakeTimeProvider(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero)));
         IInboxClient client = session.InboxClient!;
         IReadOnlyList<ConversationRoomItem> all = await LoadAsync(client, new InboxFilter()).ConfigureAwait(true);
         InboxTotals totals = await client.LoadTotalsAsync().ConfigureAwait(true);

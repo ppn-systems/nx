@@ -18,7 +18,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -213,7 +212,7 @@ public sealed class StartupBuildHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: signedIn);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: signedIn);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell, Padding = new Thickness(sides, 0) };

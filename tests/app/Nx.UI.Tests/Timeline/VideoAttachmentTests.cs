@@ -238,7 +238,7 @@ public sealed class VideoAttachmentTests
 
                     return service;
                 });
-                Nx.UI.ViewModels.Shell.AppShellViewModel shell = ShowcaseShellFactory.Create(new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), videoPlayback: factory);
+                Nx.UI.ViewModels.Shell.AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), videoPlayback: factory);
                 await using (shell.ConfigureAwait(true))
                 {
                     await WaitForActiveWorkspaceAsync(shell).ConfigureAwait(true);
@@ -266,7 +266,7 @@ public sealed class VideoAttachmentTests
             () =>
             {
                 Nx.UI.Core.Localization.LocalizationService loc = new();
-                Nx.UI.ViewModels.Shell.AppShellViewModel shell = ShowcaseShellFactory.Create(new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), localization: loc, startInWorkspace: false);
+                Nx.UI.ViewModels.Shell.AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), localization: loc, startInWorkspace: false);
 
                 shell.NotifyFileRejected(loc.AttachmentTooLarge);
 

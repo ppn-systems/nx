@@ -17,7 +17,6 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
@@ -1216,7 +1215,7 @@ public sealed partial class CustomerBookViewModelTests
             [new ConversationLabelItem { LabelId = s_vip, Name = "VIP" }]));
         this._care.Names[s_colleague] = "Anh Tuấn";
         DirectoryStub.Answers(this._session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anh Tuấn" }], ChannelSessionFixture.Me);
-        WorkspaceViewModel vm = new(this._session, new SynchronousUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
+        WorkspaceViewModel vm = new(this._session, new FakeSynchronousUIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

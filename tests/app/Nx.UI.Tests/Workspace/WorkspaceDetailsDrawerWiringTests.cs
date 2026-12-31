@@ -9,13 +9,14 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.ShowcaseWorkspace;
+using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -122,7 +123,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     public async Task BeginEditCustomerInfo_ShowsTheOverviewOnTheDrawer()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

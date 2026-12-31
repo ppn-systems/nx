@@ -13,8 +13,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -32,7 +30,7 @@ internal sealed class PostingRestrictionScene
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-0000000000b2");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
 
-    private PostingRestrictionScene(IWorkspaceSession session, WorkspaceViewModel vm, ShowcaseRoomPresence presence, FakeTimeProvider time)
+    private PostingRestrictionScene(IWorkspaceSession session, WorkspaceViewModel vm, FakeRoomPresence presence, FakeTimeProvider time)
     {
         this.Time = time;
         this.Session = session;
@@ -48,7 +46,7 @@ internal sealed class PostingRestrictionScene
 
     public WorkspaceViewModel Vm { get; }
 
-    public ShowcaseRoomPresence Presence { get; }
+    public FakeRoomPresence Presence { get; }
 
     /// <summary>The clock of the workspace.</summary>
     public FakeTimeProvider Time { get; }
@@ -79,7 +77,7 @@ internal sealed class PostingRestrictionScene
     public static async Task<PostingRestrictionScene> CreateAsync(bool maySend = true, AppLocale locale = AppLocale.Vietnamese)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        ShowcaseRoomPresence presence = new();
+        FakeRoomPresence presence = new();
         _ = session.Presence.Returns(presence);
         _ = session.Account.Returns(TestAccounts.Descriptor(s_me));
         IReadOnlyList<ConversationRoomItem> rooms = [Room(s_room, maySend), Room(s_other, maySend: true)];
@@ -103,9 +101,9 @@ internal sealed class PostingRestrictionScene
         FakeTimeProvider time = new(s_now);
         WorkspaceViewModel vm = new(
             session,
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService { Locale = locale },
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             time,
             clipboardMediaProvider: () =>
             {

@@ -135,7 +135,7 @@ public sealed class DamagedKnownHostsTests : IDisposable
     }
 
     private static ChooseServerViewModel Screen(ServerConnectionGateway gateway, LocalizationService loc)
-        => new(gateway, loc, static _ => Task.CompletedTask, null, static () => { });
+        => new(gateway, loc, static _ => Task.CompletedTask, static () => { });
 
     private static async Task<InMemorySessionTokenVault> VaultWithAnAccountAsync()
     {

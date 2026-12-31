@@ -168,7 +168,7 @@ public sealed class DetailsSaveNoticeHeadlessTests
                     MutedUntilUtc = muted ? DateTimeOffset.MaxValue : null,
                 };
                 IReadOnlyList<ConversationRoomItem> rooms = [room, room with { RoomId = s_otherRoom, IsMuted = false, MutedUntilUtc = null }];
-                IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
                 _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
                 _ = session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())

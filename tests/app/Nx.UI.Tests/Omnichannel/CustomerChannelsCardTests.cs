@@ -21,7 +21,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -44,7 +43,7 @@ public sealed class CustomerChannelsCardTests
     [Fact]
     public async Task MergedChannels_ListTheOpenOneFirst_AndTheOtherRowOpensItsChat()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -75,7 +74,7 @@ public sealed class CustomerChannelsCardTests
     public async Task Refresh_KeepsRowObjects_FollowsTheLanguage_AndDropsARoomThatLeavesTheContact()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -97,7 +96,7 @@ public sealed class CustomerChannelsCardTests
     [Fact]
     public async Task ContactsReload_WithoutTheLinkedRoom_RemovesItsRow()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -118,7 +117,7 @@ public sealed class CustomerChannelsCardTests
     public async Task SingleChannel_ShowsTheLinkHintOnlyWithMergePermission(bool canMerge)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
-            canMerge ? OmnichannelPermissionSet.All : OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
+            canMerge ? FakeWorkspaceData.AllPermissions : OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -132,7 +131,7 @@ public sealed class CustomerChannelsCardTests
     [InlineData(false, true)]
     public async Task GroupOrEmptyContact_NeverListsOtherRooms(bool isGroup, bool emptyContact)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -153,7 +152,7 @@ public sealed class CustomerChannelsCardTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
                 ConversationRoomItem open = Linked(ChannelVmFixture.Room) with { ExternalChannel = ChannelKind.ZaloPersonal, CustomerHandle = "0901234567" };
                 IReadOnlyList<ConversationRoomItem> rooms = [open, Linked(s_facebook, unread: 2)];
                 _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -161,7 +160,7 @@ public sealed class CustomerChannelsCardTests
 
                 FakeTimeProvider time = new(s_activity.AddMinutes(15));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);

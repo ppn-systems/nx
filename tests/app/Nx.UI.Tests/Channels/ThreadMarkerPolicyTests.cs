@@ -4,6 +4,7 @@
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Channels;
@@ -48,5 +49,5 @@ public sealed class ThreadMarkerPolicyTests
 
     [Fact]
     public void Allows_FacebookRoom_IsFalseEvenWithAssign()
-        => Assert.False(ThreadMarkerPolicy.Allows(Room(ChannelKind.FacebookPage, false), OmnichannelPermissionSet.All, true));
+        => Assert.False(ThreadMarkerPolicy.Allows(Room(ChannelKind.FacebookPage, false), FakeWorkspaceData.AllPermissions, true));
 }

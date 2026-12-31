@@ -15,7 +15,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -171,7 +170,7 @@ public sealed class ContactsCompactTabBarTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
                 AppShellView shellView = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
                     shellView.DataContext = shell;

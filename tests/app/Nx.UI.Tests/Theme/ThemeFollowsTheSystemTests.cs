@@ -15,7 +15,6 @@ using Nx.Shell;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -44,7 +43,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
     public Task BeforeAnythingIsLoaded_TheShellAndSettingsSayTheSystem()
         => RunAsync(async () =>
         {
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
             await using (shell.ConfigureAwait(true))
             {
                 Assert.Equal(ThemePreference.System, shell.ThemePreference);
@@ -146,8 +145,8 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
 
             // A load that has not answered yet: the shell still holds its default, which must not reach the screen.
             HeldPreferencesStore held = new();
-            AppShellViewModel shell = ShowcaseShellFactory.Create(
-                new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: held);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(
+                new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: held);
             await using (shell.ConfigureAwait(true))
             {
                 application.FollowShell(shell);
@@ -165,7 +164,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
             ShellApplication application = new() { PreferencesFilePath = _path };
             application.Initialize();
             using IDisposable? boundary = application.FaultBoundary;
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
             await using (shell.ConfigureAwait(true))
             {
                 application.FollowShell(shell);
@@ -226,7 +225,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
     private async Task WithLoadedShellAsync(Action<AppShellViewModel> act)
     {
         JsonFileUserPreferencesStore store = new(_path);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
         await using (shell.ConfigureAwait(true))
         {
             await shell.Settings.LoadAsync().ConfigureAwait(true);
@@ -243,7 +242,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
         {
             await this.SaveStoredAsync().ConfigureAwait(true);
             JsonFileUserPreferencesStore store = new(_path);
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 // What a restored session does when it signs in before the file has answered.
@@ -265,7 +264,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
         {
             await this.SaveStoredAsync().ConfigureAwait(true);
             JsonFileUserPreferencesStore store = new(_path);
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 shell.Settings.SelectLightThemeCommand.Execute(null);
@@ -312,7 +311,7 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
         => RunAsync(async () =>
         {
             CountingPreferencesStore store = new(new UserPreferences { Locale = AppLocale.English, LockOnIdle = true });
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 await shell.Settings.LoadAsync().ConfigureAwait(true);

@@ -58,11 +58,10 @@ public sealed partial class LayerDependencyTests
         ["Nx.Socket.Sessions"] = [],
         ["Nx.UI.Core"] = [],
         ["Nx.UI.Storage"] = ["Nx.UI.Core"],
-        ["Nx.UI.Showcase"] = ["Nx.UI.Core", "Nx.UI.Storage"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
         ["Nx.Shell"] = ["Nx.Socket", "Nx.Socket.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
-        ["Nx.Desktop"] = ["Nx.Shell", "Nx.UI.Showcase"],
+        ["Nx.Desktop"] = ["Nx.Shell"],
         ["Nx.Install"] = ["Nx.UI.Core"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
@@ -305,39 +304,6 @@ public sealed partial class LayerDependencyTests
         Assert.True(
             violations.Count == 0,
             $"Missing required 2-line PPN Systems license header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
-    [Fact]
-    public void ShowcaseNamespace_IsNamedOnlyByDesktopEntryPoint()
-    {
-        string[] roots = ["socket", "ui", "app", "installer"];
-        List<string> offenders = [];
-
-        foreach (string root in roots)
-        {
-            string dir = Path.Combine(RepositoryLayout.Root, root);
-            if (!Directory.Exists(dir))
-            {
-                continue;
-            }
-
-            foreach (string file in RepositoryLayout.SourceFiles(dir))
-            {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (File.ReadAllText(file).Contains("Nx.UI.Showcase", StringComparison.Ordinal))
-                {
-                    offenders.Add(RepositoryLayout.Relative(file));
-                }
-            }
-        }
-
-        offenders.Sort(StringComparer.Ordinal);
-        Assert.Equal(["app/Nx.Desktop/Program.cs"], offenders);
     }
 
     [Fact]

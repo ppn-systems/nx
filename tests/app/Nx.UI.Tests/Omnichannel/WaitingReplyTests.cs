@@ -23,7 +23,6 @@ using Nx.Socket.Storage;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Contacts;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
@@ -341,7 +340,7 @@ public sealed class WaitingReplyTests
         ];
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
 
-        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
@@ -418,7 +417,7 @@ public sealed class WaitingReplyTests
         /// <summary>Completes when the reply reached the server.</summary>
         public Task ReplyAsked => _asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
-        public InMemoryFilePickerService Picker { get; } = new();
+        public FakeFilePickerService Picker { get; } = new();
 
         public WorkspaceViewModel Vm { get; private set; } = null!;
 
@@ -427,7 +426,7 @@ public sealed class WaitingReplyTests
         public MessageEntryViewModel Row => Assert.Single(this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
 
         public static Task<Workspace> OpenAsync(params ChannelMessageSnapshot[] history)
-            => OpenAsync(new SynchronousUIDispatcher(), history);
+            => OpenAsync(new FakeSynchronousUIDispatcher(), history);
 
         public static async Task<Workspace> OpenAsync(IUIDispatcher dispatcher, params ChannelMessageSnapshot[] history)
         {

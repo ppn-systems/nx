@@ -20,8 +20,6 @@ using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -42,7 +40,7 @@ public sealed class AttachmentSingleActionTests
         _ = await session.Dispatch(
             () =>
             {
-                InMemoryFilePickerService picker = new();
+                FakeFilePickerService picker = new();
                 MessageEntryViewModel entry = CreatePdf(picker, preloaded: true);
                 AttachmentPreviewControl control = new() { DataContext = entry };
                 Window window = HeadlessWindows.Track(new Window { Width = 500, Height = 400, Content = control });
@@ -71,7 +69,7 @@ public sealed class AttachmentSingleActionTests
         _ = await session.Dispatch(
             () =>
             {
-                InMemoryFilePickerService picker = new();
+                FakeFilePickerService picker = new();
                 MessageEntryViewModel entry = CreatePdf(picker, preloaded: true);
                 AttachmentPreviewControl control = new() { DataContext = entry };
                 Window window = HeadlessWindows.Track(new Window { Width = 500, Height = 400, Content = control });
@@ -102,7 +100,7 @@ public sealed class AttachmentSingleActionTests
         _ = await session.Dispatch(
             () =>
             {
-                InMemoryFilePickerService picker = new();
+                FakeFilePickerService picker = new();
                 MessageEntryViewModel entry = CreatePdf(picker, preloaded: true);
                 AttachmentPreviewControl control = new() { DataContext = entry };
                 Window window = HeadlessWindows.Track(new Window { Width = 500, Height = 400, Content = control });
@@ -138,7 +136,7 @@ public sealed class AttachmentSingleActionTests
     [Fact]
     public async Task PrimaryAction_OnPdf_NeverExecutesFolderCommand_WhenPreviewNotLoaded()
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         MessageEntryViewModel entry = CreatePdf(picker, preloaded: false);
 
         await entry.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -294,11 +292,11 @@ public sealed class AttachmentSingleActionTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
         LocalizationService loc = new();
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), loc, picker, time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), loc, picker, time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
@@ -321,10 +319,10 @@ public sealed class AttachmentSingleActionTests
         }
     }
 
-    private static MessageEntryViewModel CreatePdf(InMemoryFilePickerService picker, bool preloaded)
+    private static MessageEntryViewModel CreatePdf(FakeFilePickerService picker, bool preloaded)
         => CreateEntry(ChatAttachmentPreview.Create(Guid.NewGuid(), "Ke_Hoach.pdf", "application/pdf", 655360), picker, preloaded);
 
-    private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment, InMemoryFilePickerService picker, bool preloaded)
+    private static MessageEntryViewModel CreateEntry(ChatAttachmentPreview attachment, FakeFilePickerService picker, bool preloaded)
     {
         IMessageRowActions actions = Substitute.For<IMessageRowActions>();
         _ = actions.CanShowInFolder.Returns(true);
@@ -338,13 +336,13 @@ public sealed class AttachmentSingleActionTests
     private static Button FindOpenTarget(AttachmentPreviewControl control)
         => control.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AttachmentOpenRow");
 
-    private static void AssertAfterRowClick(InMemoryFilePickerService picker)
+    private static void AssertAfterRowClick(FakeFilePickerService picker)
     {
         _ = Assert.Single(picker.OpenedFiles);
         Assert.Empty(picker.RevealedFiles);
     }
 
-    private static void AssertNoOpen(InMemoryFilePickerService picker) => Assert.Empty(picker.OpenedFiles);
+    private static void AssertNoOpen(FakeFilePickerService picker) => Assert.Empty(picker.OpenedFiles);
 
     private static void Click(Control control)
     {

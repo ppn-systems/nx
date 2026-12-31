@@ -17,7 +17,6 @@ using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -535,7 +534,7 @@ public sealed class ComposerMentionTests
                     });
                 });
 
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(Now));
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(Now));
             await vm.InitializeAsync().ConfigureAwait(true);
             return new MentionHarness(session, vm, sent, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
         }

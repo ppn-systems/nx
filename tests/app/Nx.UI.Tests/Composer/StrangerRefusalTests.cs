@@ -13,7 +13,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -34,7 +34,7 @@ public sealed class StrangerRefusalTests
 
     private readonly LocalizationService _loc = new();
     private readonly TaskCompletionSource<ChatMessageItem> _answer = new();
-    private readonly IWorkspaceSession _session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+    private readonly IWorkspaceSession _session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
 
     [Fact]
     public Task RefusedWithTheRoomOpen_ShowsTheNoticeAndTheFailedMessage() => this.RunAsync(async vm =>
@@ -125,7 +125,7 @@ public sealed class StrangerRefusalTests
                 return _answer.Task;
             });
 
-        WorkspaceViewModel vm = new(_session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
+        WorkspaceViewModel vm = new(_session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), new FakeTimeProvider(s_now));
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

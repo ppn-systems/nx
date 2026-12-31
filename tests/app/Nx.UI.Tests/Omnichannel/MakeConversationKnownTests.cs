@@ -14,7 +14,6 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -268,7 +267,7 @@ public sealed class MakeConversationKnownTests
     [Fact]
     public async Task Showcase_GivesACustomerConversationItHolds_AndNoOther()
     {
-        ShowcaseWorkspaceSession session = new(TimeProvider.System);
+        FakeWorkspaceSession session = new(TimeProvider.System);
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);

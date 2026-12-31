@@ -17,7 +17,6 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -138,8 +137,8 @@ public sealed class HeadlessWorkspaceViewTests
             async () =>
             {
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     new FakeTimeProvider(s_now),
                     screenCaptureService: capture?.Invoke(view));
                 await using (shell.ConfigureAwait(true))

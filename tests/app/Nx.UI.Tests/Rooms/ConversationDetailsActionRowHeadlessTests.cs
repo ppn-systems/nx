@@ -15,8 +15,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -75,10 +73,10 @@ public sealed class ConversationDetailsActionRowHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
+                FakeWorkspaceSession showcase = new(time);
                 await using (showcase.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);

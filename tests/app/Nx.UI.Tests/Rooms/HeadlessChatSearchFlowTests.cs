@@ -10,7 +10,6 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -80,7 +79,7 @@ public sealed class HeadlessChatSearchFlowTests
     private static List<Button> HitButtons(ConversationDetailsView view)
         => [.. view.GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is RoomSearchHitViewModel)];
 
-    private static Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, ShowcaseWorkspaceSession, FakeTimeProvider, Task> body)
+    private static Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeWorkspaceSession, FakeTimeProvider, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
         return HeadlessViews.InShowcaseAsync(time, async (vm, showcase) =>

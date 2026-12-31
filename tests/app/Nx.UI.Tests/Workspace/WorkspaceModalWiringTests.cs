@@ -8,7 +8,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.ShowcaseWorkspace;
+using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 

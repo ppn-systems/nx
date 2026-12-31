@@ -91,10 +91,7 @@ public sealed class ShellApplication : Application
         JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
 
-        // The demo leaves the system's settings alone.
-        IStartupRegistrationService startupService = ShowcaseHost.SessionFactory is null
-            ? new DesktopStartupRegistrationService()
-            : new NullStartupRegistrationService();
+        DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
         DesktopFilePickerService desktopFiles = DesktopFilePickerService.CreateForShell(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
@@ -109,7 +106,7 @@ public sealed class ShellApplication : Application
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
 
         IAppUpdateService appUpdateService = AppUpdateHost.Service
-            ?? (OperatingSystem.IsWindows() && ShowcaseHost.SessionFactory is null
+            ?? (OperatingSystem.IsWindows()
                 ? new DesktopAppUpdateService(
                     () => Dispatcher.UIThread.Post(() => _shellViewModel?.QuitRequested?.Invoke()),
                     setupMissingMessage: () => localization.SettingsUpdateSetupMissing)
@@ -126,7 +123,6 @@ public sealed class ShellApplication : Application
             screenCaptureService,
             clipboardService,
             filePickerService,
-            showcaseSessionFactory: ShowcaseHost.SessionFactory,
             videoPlayback: videoPlayback,
             privacyAckStore: privacyAckStore,
             privacyNoticeClients: gateway,
@@ -134,19 +130,8 @@ public sealed class ShellApplication : Application
             appUpdateService: appUpdateService,
             deviceName: PhoneDeviceNameHost.Name);
 
-        if (ShowcaseHost.SessionFactory is null)
-        {
-            _ = appUpdateService.CheckForUpdatesAsync(userInitiated: false, System.Threading.CancellationToken.None);
-        }
-
-        if (ShowcaseHost.SessionFactory is { } createShowcase)
-        {
-            _ = _shellViewModel.AttachSessionAsync(createShowcase());
-        }
-        else
-        {
-            _ = _shellViewModel.RestoreLastSessionAsync();
-        }
+        _ = appUpdateService.CheckForUpdatesAsync(userInitiated: false, System.Threading.CancellationToken.None);
+        _ = _shellViewModel.RestoreLastSessionAsync();
 
         this.FollowShell(_shellViewModel);
 

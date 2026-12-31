@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -224,5 +223,5 @@ public sealed class AttachSessionRaceTests
     }
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
 }

@@ -19,7 +19,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -433,7 +432,7 @@ public sealed class DirectRoomNameTests
                 this.Harness.Session,
                 this.Ui,
                 new LocalizationService(),
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 onIncomingNotificationCandidate: message => this.Notified.Add(message.RoomTitle));
             _vm.Navigation.IsCompactLayout = compact;
             this.Harness.Session.MemberNamesChanged += () => _ = _changed.Release();

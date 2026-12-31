@@ -25,7 +25,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly IServerConnectionGateway _gateway;
     private readonly LocalizationService _loc;
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
-    private readonly Func<Task>? _onShowcaseRequested;
     private readonly Action _onCancelRequested;
     private readonly Action? _onProtocolVersionMismatch;
     private readonly string _brandWorkspaceTitle = ClientBrand.WorkspaceTitle;
@@ -38,7 +37,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         IServerConnectionGateway gateway,
         LocalizationService localization,
         Func<IWorkspaceSession, Task> onSessionSignedIn,
-        Func<Task>? onShowcaseRequested,
         Action onCancelRequested,
         Action? onProtocolVersionMismatch = null)
     {
@@ -50,7 +48,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         _gateway = gateway;
         _loc = localization;
         _onSessionSignedIn = onSessionSignedIn;
-        _onShowcaseRequested = onShowcaseRequested;
         _onCancelRequested = onCancelRequested;
         _onProtocolVersionMismatch = onProtocolVersionMismatch;
 
@@ -62,9 +59,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
     /// <summary>Branded workspace title shown beside the logo on the choose-server screen.</summary>
     public string BrandWorkspaceTitle => _brandWorkspaceTitle;
-
-    /// <summary>True when the host provided an offline demo workspace, so the choose-server screen may offer it.</summary>
-    public bool IsShowcaseAvailable => _onShowcaseRequested is not null;
 
     /// <summary>Server WebSocket address or host input entered by the user.</summary>
     [ObservableProperty]
@@ -339,10 +333,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Toggles between Vietnamese and English on the onboarding screen.</summary>
     [RelayCommand]
     private void ToggleLocale() => _loc.ToggleLocale();
-
-    /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private Task EnterShowcaseAsync() => _onShowcaseRequested?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>Cancels adding a server when at least one workspace scope is active.</summary>
     [RelayCommand]

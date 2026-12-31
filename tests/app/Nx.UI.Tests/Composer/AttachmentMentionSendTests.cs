@@ -19,8 +19,6 @@ using Nx.Socket.Storage;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Contacts;
 using Nx.UI.Tests.Fixtures;
@@ -144,7 +142,7 @@ public sealed class AttachmentMentionSendTests
     [Fact]
     public async Task TheOfflineSession_NamesTheMentionsOfAFileToo()
     {
-        ShowcaseWorkspaceSession showcase = new();
+        FakeWorkspaceSession showcase = new();
         IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
 
         ChatMessageItem sent = await showcase.SendAttachmentMessageAsync(
@@ -184,7 +182,7 @@ public sealed class AttachmentMentionSendTests
     // The view models run over a substitute session; its two file sends are the real socket session's.
     private sealed class Harness
     {
-        private readonly InMemoryFilePickerService _picker = new();
+        private readonly FakeFilePickerService _picker = new();
 
         public Harness(SessionHarness real, InMemoryLocalWorkspaceStore disk, bool withQuestion)
         {
@@ -208,7 +206,7 @@ public sealed class AttachmentMentionSendTests
                 CreatedAtUtc = s_now,
             };
 
-            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             IReadOnlyList<ConversationRoomItem> rooms = [room];
             IReadOnlyList<ConversationMemberItem> members =
             [
@@ -249,7 +247,7 @@ public sealed class AttachmentMentionSendTests
                     Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
                 .Returns(call => this.Reply(new Sent(call.ArgAt<string>(2), call.ArgAt<Guid?>(3), call.ArgAt<Guid[]?>(4), call.ArgAt<bool>(5))));
 
-            this.Vm = new WorkspaceViewModel(session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(s_now));
+            this.Vm = new WorkspaceViewModel(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(s_now));
         }
 
         public WorkspaceViewModel Vm { get; }

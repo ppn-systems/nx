@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -258,7 +257,7 @@ public sealed class RoomOpenAfterPushTests
         => [.. StoredMessages(seed, roomId).Select(m => m.MessageId)];
 
     private WorkspaceViewModel Create(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        => new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
 
     private static ServerAccountDescriptor CreateAccount()
         => new()

@@ -11,7 +11,6 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -34,7 +33,7 @@ public sealed class FirstChatComposerHeadlessTests
                 EmptyListSession session = new();
                 _ = session.Session.OpenDirectConversationAsync(peer, Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult<ConversationRoomItem?>(direct));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(session.Session).ConfigureAwait(true);

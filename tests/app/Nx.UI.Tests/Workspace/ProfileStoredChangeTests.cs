@@ -11,7 +11,6 @@ using Nx.Contracts.Identity.Members;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Xunit;
@@ -165,8 +164,8 @@ public sealed class ProfileStoredChangeTests
     {
         LocalizationService loc = new();
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
-        InMemoryFilePickerService picker = new();
+        ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
         _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
         _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
@@ -190,8 +189,8 @@ public sealed class ProfileStoredChangeTests
         public static async Task<Server> StartAsync()
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
-            InMemoryFilePickerService picker = new();
+            ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
+            FakeFilePickerService picker = new();
             for (int i = 0; i < 4; i++)
             {
                 picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });

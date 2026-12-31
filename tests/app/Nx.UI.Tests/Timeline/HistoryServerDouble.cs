@@ -12,7 +12,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -37,7 +37,7 @@ internal sealed class HistoryServerDouble
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
         this.All = [.. Enumerable.Range(0, count).Select(static i => Message(Room, i))];
-        this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        this.Session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationRoomItem open = RoomItem(Room, kind) with { IsOverseeReadOnly = oversee, LastSeq = 3L * count, LastReadSeq = 3L * count };
         IReadOnlyList<ConversationRoomItem> rooms = [shape?.Invoke(open) ?? open, RoomItem(OtherRoom, kind)];
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -127,7 +127,7 @@ internal sealed class HistoryServerDouble
 
     public async Task<WorkspaceViewModel> OpenAsync()
     {
-        WorkspaceViewModel vm = new(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), this.Time, static () => { });
+        WorkspaceViewModel vm = new(this.Session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), this.Time, static () => { });
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(Room).ConfigureAwait(true);
         return vm;

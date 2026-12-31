@@ -180,9 +180,6 @@
   <data name="PreProvisionedNotice" xml:space="preserve">
     <value>Đăng nhập bằng tài khoản đã được quản trị viên tổ chức cấp cho bạn.</value>
   </data>
-  <data name="ShowcaseButtonLabel" xml:space="preserve">
-    <value>Xem trước không gian mẫu</value>
-  </data>
   <data name="TofuModalTitle" xml:space="preserve">
     <value>Xác nhận kết nối máy chủ mới</value>
   </data>

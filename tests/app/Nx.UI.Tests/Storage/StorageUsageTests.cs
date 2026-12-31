@@ -19,7 +19,6 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
@@ -165,11 +164,11 @@ public sealed class StorageUsageTests : IDisposable
     private static SettingsViewModel Settings(IStorageUsageService storage)
         => new(
             new LocalizationService(),
-            new InMemoryUserPreferencesStore(),
+            new FakeUserPreferencesStore(),
             storage,
             TimeProvider.System,
             static () => Task.CompletedTask,
-            new InMemoryStartupRegistrationService());
+            new FakeStartupRegistrationService());
 
     private static (Window Window, StorageSettingsView View) Show(SettingsViewModel settings)
     {

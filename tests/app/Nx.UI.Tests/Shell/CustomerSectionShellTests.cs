@@ -18,7 +18,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -302,7 +301,7 @@ public sealed class CustomerSectionShellTests
     [Fact]
     public Task CtrlV_AttachesNothingInTheSection()
     {
-        InMemoryClipboardService clipboard = new();
+        FakeClipboardService clipboard = new();
         clipboard.ClipboardMediaFiles.Add(new() { FileName = "a.png", ContentType = "image/png", Data = [1, 2, 3] });
         return RunAsync(
             1320,
@@ -356,12 +355,12 @@ public sealed class CustomerSectionShellTests
             return Task.CompletedTask;
         });
 
-    private static async Task RunAsync(int width, Func<Window, AppShellView, AppShellViewModel, Task> body, InMemoryClipboardService? clipboard = null)
+    private static async Task RunAsync(int width, Func<Window, AppShellView, AppShellViewModel, Task> body, FakeClipboardService? clipboard = null)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, clipboardService: clipboard);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, clipboardService: clipboard);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

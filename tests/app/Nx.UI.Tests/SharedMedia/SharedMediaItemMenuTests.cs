@@ -9,8 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
@@ -291,9 +290,9 @@ public sealed class SharedMediaItemMenuTests
 
     private sealed class Host : IAsyncDisposable
     {
-        private readonly ShowcaseWorkspaceSession _session;
+        private readonly FakeWorkspaceSession _session;
 
-        private Host(ShowcaseWorkspaceSession session, WorkspaceViewModel vm, InMemoryFilePickerService picker, List<string> texts, List<byte[]> images)
+        private Host(FakeWorkspaceSession session, WorkspaceViewModel vm, FakeFilePickerService picker, List<string> texts, List<byte[]> images)
         {
             _session = session;
             this.Vm = vm;
@@ -308,19 +307,19 @@ public sealed class SharedMediaItemMenuTests
 
         public List<byte[]> ImagesSource { get; }
 
-        public InMemoryFilePickerService PickerSource { get; }
+        public FakeFilePickerService PickerSource { get; }
 
         public static async Task<Host> CreateAsync()
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
 #pragma warning disable CA2000 // ownership moves to the returned Host, which disposes both.
-            ShowcaseWorkspaceSession session = new(time);
+            FakeWorkspaceSession session = new(time);
             List<string> texts = [];
             List<byte[]> images = [];
-            InMemoryFilePickerService picker = new();
+            FakeFilePickerService picker = new();
             WorkspaceViewModel vm = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
                 picker,
                 time,

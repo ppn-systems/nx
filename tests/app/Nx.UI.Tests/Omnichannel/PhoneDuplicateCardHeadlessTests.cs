@@ -22,7 +22,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -61,7 +60,7 @@ public sealed class PhoneDuplicateCardHeadlessTests
         string device, int width, int height, bool compact, AppLocale locale, int count)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
-            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             IReadOnlyList<ConversationRoomItem> rooms =
             [
                 new()
@@ -86,8 +85,8 @@ public sealed class PhoneDuplicateCardHeadlessTests
 
             FakeTimeProvider time = new(s_activity.AddMinutes(15));
             AppShellView view = new();
-            AppShellViewModel shell = ShowcaseShellFactory.Create(
-                new SynchronousUIDispatcher(), time, startInWorkspace: false, localization: new LocalizationService { Locale = locale });
+            AppShellViewModel shell = FakeWorkspaceShell.Create(
+                new FakeSynchronousUIDispatcher(), time, startInWorkspace: false, localization: new LocalizationService { Locale = locale });
             await using (shell.ConfigureAwait(true))
             {
                 await shell.AttachSessionAsync(session).ConfigureAwait(true);

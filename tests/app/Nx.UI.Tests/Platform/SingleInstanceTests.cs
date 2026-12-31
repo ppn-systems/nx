@@ -29,22 +29,22 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void ASecondStart_IsRefused_AndAsksTheFirst_UntilTheFirstEnds()
     {
-        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
+        Assert.True(SingleInstance.TryStart(_temp.Path, out SingleInstance? first));
         using (first)
         {
             Assert.NotNull(first);
             int asked = 0;
             first.OnShowRequested(() => Interlocked.Increment(ref asked));
 
-            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out SingleInstance? second));
+            Assert.False(SingleInstance.TryStart(_temp.Path, s_answered, out SingleInstance? second));
             Assert.Null(second);
             Assert.Equal(1, Volatile.Read(ref asked));
-            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
+            Assert.False(SingleInstance.TryStart(_temp.Path, s_answered, out _));
             Assert.Equal(2, Volatile.Read(ref asked));
         }
 
         // The lock file is still there; only holding it counts, as after a crash.
-        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? next));
+        Assert.True(SingleInstance.TryStart(_temp.Path, out SingleInstance? next));
         using (next)
         {
             Assert.NotNull(next);
@@ -54,10 +54,10 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void ARequestBeforeTheWindowIsThere_IsKeptForIt()
     {
-        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
+        Assert.True(SingleInstance.TryStart(_temp.Path, out SingleInstance? first));
         using (first)
         {
-            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
+            Assert.False(SingleInstance.TryStart(_temp.Path, s_answered, out _));
             int asked = 0;
 
             first!.OnShowRequested(() => asked++);
@@ -72,7 +72,7 @@ public sealed class SingleInstanceTests : IDisposable
         _ = Directory.CreateDirectory(_temp.Path);
         using FileStream held = new(_temp.File("instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
-        Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? second));
+        Assert.False(SingleInstance.TryStart(_temp.Path, out SingleInstance? second));
         Assert.Null(second);
     }
 
@@ -87,7 +87,7 @@ public sealed class SingleInstanceTests : IDisposable
         using CancellationTokenSource limit = new(s_answered + s_answered);
         Task listener = DropThenAnswerAsync(Listen(name), name, isRequestReadFirst, limit.Token);
 
-        Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
+        Assert.False(SingleInstance.TryStart(_temp.Path, s_answered, out _));
 
         // Without a second request the listener is still waiting for one here.
         limit.CancelAfter(s_answered);
@@ -119,7 +119,7 @@ public sealed class SingleInstanceTests : IDisposable
             await File.WriteAllBytesAsync(path, []).ConfigureAwait(true);
         }
 
-        Task caller = Task.Run(() => SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
+        Task caller = Task.Run(() => SingleInstance.TryStart(_temp.Path, s_answered, out _));
         await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(true);
         Assert.False(caller.IsCompleted);
 
@@ -208,17 +208,17 @@ public sealed class SingleInstanceTests : IDisposable
         _ = Directory.CreateDirectory(Path.Combine(socket, "in-the-way"));
         try
         {
-            Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
+            Assert.True(SingleInstance.TryStart(_temp.Path, out SingleInstance? first));
             using (first)
             {
                 int asked = 0;
                 first!.OnShowRequested(() => Interlocked.Increment(ref asked));
-                Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, out _));
+                Assert.False(SingleInstance.TryStart(_temp.Path, out _));
                 Assert.Equal(0, Volatile.Read(ref asked));
 
                 Directory.Delete(socket, recursive: true);
 
-                Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
+                Assert.False(SingleInstance.TryStart(_temp.Path, s_answered, out _));
                 Assert.Equal(1, Volatile.Read(ref asked));
             }
         }
@@ -228,17 +228,6 @@ public sealed class SingleInstanceTests : IDisposable
             {
                 Directory.Delete(socket, recursive: true);
             }
-        }
-    }
-
-    [Fact]
-    public void TheDemo_IsNotLimited()
-    {
-        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
-        using (first)
-        {
-            Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: true, out SingleInstance? demo));
-            Assert.Null(demo);
         }
     }
 

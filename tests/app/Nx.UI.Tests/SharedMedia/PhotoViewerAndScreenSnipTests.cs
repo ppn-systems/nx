@@ -24,8 +24,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -40,7 +38,7 @@ namespace Nx.UI.Tests.SharedMedia;
 public sealed partial class PhotoViewerAndScreenSnipTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero));
-    private readonly SynchronousUIDispatcher _dispatcher = new();
+    private readonly FakeSynchronousUIDispatcher _dispatcher = new();
     private readonly LocalizationService _loc = new();
 
     [Fact]
@@ -51,10 +49,10 @@ public sealed partial class PhotoViewerAndScreenSnipTests
             async () =>
             {
                 List<bool> recorded = [];
-                AppShellViewModel shell = ShowcaseShellFactory.Create(_dispatcher, _time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(_dispatcher, _time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(_time);
+                    FakeWorkspaceSession session = new(_time);
                     await using (session.ConfigureAwait(true))
                     {
                         await shell.AttachSessionAsync(session).ConfigureAwait(true);
@@ -130,8 +128,8 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     [Fact]
     public async Task PhotoViewer_ClickingMessageImageOrDetailsThumbnail_GroupsByDate_Zooms_Likes_CopiesAndNavigates()
     {
-        ShowcaseWorkspaceSession session = new(_time);
-        InMemoryClipboardService clipboard = new();
+        FakeWorkspaceSession session = new(_time);
+        FakeClipboardService clipboard = new();
 
         await using (session.ConfigureAwait(true))
         {
@@ -139,7 +137,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 session,
                 _dispatcher,
                 _loc,
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 _time,
                 clipboardImageWriter: bytes => clipboard.SetImageAsync(bytes),
                 clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());
@@ -218,8 +216,8 @@ public sealed partial class PhotoViewerAndScreenSnipTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     time,
                     startInWorkspace: false);
 
@@ -247,7 +245,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                         Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
 
                         // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
-                        shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                        _ = shell.AttachSessionAsync(new FakeWorkspaceSession(time));
                         HeadlessPump.Frames(3);
 
                         await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
@@ -385,8 +383,8 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 30, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     time,
                     startInWorkspace: true);
 

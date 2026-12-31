@@ -21,8 +21,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -126,7 +124,7 @@ public sealed class HeadlessChatSearchFilterTests
                 _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                     .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [hit])));
 
-                WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(now));
+                WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(now));
                 await using (vm.ConfigureAwait(true))
                 {
                     await vm.InitializeAsync().ConfigureAwait(true);
@@ -274,7 +272,7 @@ public sealed class HeadlessChatSearchFilterTests
         where T : Control
         => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, ShowcaseWorkspaceSession, Task> body)
+    private static Task RunAsync(bool compact, Func<WorkspaceViewModel, ConversationDetailsView, FakeWorkspaceSession, Task> body)
         => HeadlessViews.InShowcaseAsync(
             new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero)),
             async (vm, showcase) =>

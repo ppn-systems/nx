@@ -13,7 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -461,7 +461,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task Showcase_HasARoomWithMoreThanOnePage()
     {
-        ShowcaseWorkspaceSession showcase = new();
+        FakeWorkspaceSession showcase = new();
         await using ConfiguredAsyncDisposable scope = showcase.ConfigureAwait(true);
         bool found = false;
         foreach (ConversationRoomItem room in await showcase.LoadRoomsAsync().ConfigureAwait(true))

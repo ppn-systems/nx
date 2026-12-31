@@ -15,7 +15,6 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -220,7 +219,7 @@ public sealed class ForwardAttachmentViewModelTests
                 .Returns(call => Task.FromResult(Msg(99, call.ArgAt<Guid>(0), call.ArgAt<string>(3), call.ArgAt<ChatAttachmentPreview>(2))));
             WorkspaceViewModel vm = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
                 Substitute.For<IFilePickerService>(),
                 new FakeTimeProvider(s_now));

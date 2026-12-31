@@ -72,8 +72,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized pre-provisioned account notice.</summary>
     public string PreProvisionedNotice => this.Get(nameof(this.PreProvisionedNotice));
 
-    /// <summary>Localized showcase button label.</summary>
-    public string ShowcaseButtonLabel => this.Get(nameof(this.ShowcaseButtonLabel));
 
     /// <summary>Localized SSH TOFU modal title.</summary>
     public string TofuModalTitle => this.Get(nameof(this.TofuModalTitle));

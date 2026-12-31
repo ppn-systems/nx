@@ -10,8 +10,6 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
-using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Shell;
@@ -31,7 +29,7 @@ public sealed class PhotoViewerAccountSwitchHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 22, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time);
                 await using (shell.ConfigureAwait(true))
                 {
                     WorkspaceView view = new() { DataContext = shell };
@@ -44,7 +42,7 @@ public sealed class PhotoViewerAccountSwitchHeadlessTests
                         Open(firstViewer);
                         PhotoViewerWindow firstWindow = Assert.Single(window.OwnedWindows.OfType<PhotoViewerWindow>());
 
-                        await shell.AttachSessionAsync(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All)).ConfigureAwait(true);
+                        await shell.AttachSessionAsync(ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions)).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
 
                         Assert.NotSame(first, shell.ActiveWorkspace);

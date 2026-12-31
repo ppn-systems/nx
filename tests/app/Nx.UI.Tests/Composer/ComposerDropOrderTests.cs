@@ -8,8 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -84,10 +83,10 @@ public sealed class ComposerDropOrderTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         WorkspaceViewModel workspace = new(
-            new ShowcaseWorkspaceSession(time),
-            new SynchronousUIDispatcher(),
+            new FakeWorkspaceSession(time),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             time);
         await using (workspace.ConfigureAwait(true))
         {

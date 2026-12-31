@@ -16,8 +16,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Trust;
 using Nx.UI.Tests.Fixtures;
@@ -72,11 +70,11 @@ public sealed class SettingsViewModelTests
         {
             SettingsViewModel settings = new(
                 new LocalizationService(),
-                new InMemoryUserPreferencesStore(),
-                new SimulatedStorageUsageService(time),
+                new FakeUserPreferencesStore(),
+                new FakeStorageUsageService(time),
                 time,
                 static () => Task.CompletedTask,
-                new InMemoryStartupRegistrationService());
+                new FakeStartupRegistrationService());
             int raised = 0;
             settings.PreferencesChanged += _ => raised++;
 
@@ -90,10 +88,10 @@ public sealed class SettingsViewModelTests
     public async Task Settings_ThemeLanguageStorageClearCacheAndShortcuts_WorkLive()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 14, 15, 0, TimeSpan.Zero));
-        InMemoryUserPreferencesStore prefStore = new();
-        SimulatedStorageUsageService storage = new(time);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(),
+        FakeUserPreferencesStore prefStore = new();
+        FakeStorageUsageService storage = new(time);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(),
             time,
             startInWorkspace: true,
             preferencesStore: prefStore,
@@ -211,7 +209,7 @@ public sealed class SettingsViewModelTests
             await File.WriteAllTextAsync(tempPath, written.ToJsonString()).ConfigureAwait(true);
 
             Assert.Empty((await store.LoadAsync().ConfigureAwait(true)).CustomerBoardChoices);
-            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), preferencesStore: store);
+            AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), preferencesStore: store);
             await using (shell.ConfigureAwait(true))
             {
                 await shell.Settings.LoadAsync().ConfigureAwait(true);
@@ -309,14 +307,14 @@ public sealed class SettingsViewModelTests
     [InlineData(false, true, true)]
     public async Task StartingWithTheSystem_FollowsThePlatform_UntilTheMemberChooses(bool onByDefault, bool? chosen, bool registered)
     {
-        InMemoryStartupRegistrationService startup = new() { IsOnByDefault = onByDefault };
-        InMemoryUserPreferencesStore store = new();
+        FakeStartupRegistrationService startup = new() { IsOnByDefault = onByDefault };
+        FakeUserPreferencesStore store = new();
         await store.SaveAsync(new UserPreferences { StartsWithSystem = chosen }).ConfigureAwait(true);
         FakeTimeProvider time = new();
         SettingsViewModel settings = new(
             new LocalizationService(),
             store,
-            new SimulatedStorageUsageService(time),
+            new FakeStorageUsageService(time),
             time,
             static () => Task.CompletedTask,
             startup);
@@ -397,15 +395,15 @@ public sealed class SettingsViewModelTests
     public async Task Settings_AllNineCategories_ExecuteRealRuntimeBehavior()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 16, 0, 0, TimeSpan.Zero));
-        InMemoryUserPreferencesStore prefStore = new();
-        SimulatedStorageUsageService storage = new(time);
-        InMemoryStartupRegistrationService startup = new();
-        InMemoryNotificationService notifications = new();
-        InMemoryScreenCaptureService screenCapture = new();
-        InMemoryClipboardService clipboard = new();
+        FakeUserPreferencesStore prefStore = new();
+        FakeStorageUsageService storage = new(time);
+        FakeStartupRegistrationService startup = new();
+        FakeNotificationService notifications = new();
+        FakeScreenCaptureService screenCapture = new();
+        FakeClipboardService clipboard = new();
 
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(),
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(),
             time,
             startInWorkspace: false,
             preferencesStore: prefStore,
@@ -419,7 +417,7 @@ public sealed class SettingsViewModelTests
         await using (shell.ConfigureAwait(true))
         {
             await shell.Settings.LoadAsync().ConfigureAwait(true);
-            ShowcaseWorkspaceSession session = new(time);
+            FakeWorkspaceSession session = new(time);
             await using (session.ConfigureAwait(true))
             {
                 await shell.AttachSessionAsync(session).ConfigureAwait(true);
@@ -444,7 +442,7 @@ public sealed class SettingsViewModelTests
             Assert.Equal(string.Empty, shell.ChooseServer.OrganizationSlugInput);
             Assert.Equal(string.Empty, shell.ChooseServer.EmailInput);
 
-            ShowcaseWorkspaceSession activeSession = new(time);
+            FakeWorkspaceSession activeSession = new(time);
             await using (activeSession.ConfigureAwait(true))
             {
                 await shell.AttachSessionAsync(activeSession).ConfigureAwait(true);
@@ -585,14 +583,14 @@ public sealed class SettingsViewModelTests
     public async Task AppShellViewModel_HasMultipleServers_TogglesWithAttachedScopes()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 17, 0, 0, TimeSpan.Zero));
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(),
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(),
             time,
             startInWorkspace: false);
 
         await using (shell.ConfigureAwait(true))
         {
-            ShowcaseWorkspaceSession firstSession = new(time);
+            FakeWorkspaceSession firstSession = new(time);
             await using (firstSession.ConfigureAwait(true))
             {
                 IWorkspaceSession secondSession = new ConnectedSessionProbe("second-scope", WorkspaceConnectionState.Connected, organizationId: Guid.Parse("01930000-0000-7000-8000-000000000002"), organization: "Second Organization").Session;

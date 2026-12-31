@@ -13,6 +13,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
@@ -100,7 +101,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public void SendUnavailableText_ContainsNoStateOrReason()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: true);
-        WorkspaceViewModel vm = new(session, new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), new LocalizationService(), new Nx.UI.Showcase.Fakes.InMemoryFilePickerService(), TimeProvider.System);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), TimeProvider.System);
         string[] forbidden = ["relogin", "NeedsRelogin", "session", "đăng nhập", "Zalo"];
         foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
         {

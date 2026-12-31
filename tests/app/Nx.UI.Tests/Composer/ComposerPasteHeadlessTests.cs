@@ -18,8 +18,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Services;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -264,10 +262,10 @@ public sealed class ComposerPasteHeadlessTests
     private static async Task<WorkspaceViewModel> CreateAsync(TimeProvider time, Func<Task<IReadOnlyList<PickedMediaFile>>> media)
     {
         WorkspaceViewModel workspace = new(
-            new ShowcaseWorkspaceSession(time),
-            new SynchronousUIDispatcher(),
+            new FakeWorkspaceSession(time),
+            new FakeSynchronousUIDispatcher(),
             new LocalizationService(),
-            new InMemoryFilePickerService(),
+            new FakeFilePickerService(),
             time,
             clipboardMediaProvider: media);
         await workspace.InitializeAsync().ConfigureAwait(true);

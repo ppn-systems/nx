@@ -13,7 +13,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -315,7 +314,7 @@ public sealed class StoredWorkspaceFirstShellTests
     }
 
     private AppShellViewModel Shell(IServerConnectionGateway? gateway = null)
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: new LocalizationService());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway, localization: new LocalizationService());
 
     /// <summary>A session whose room list the test answers; with <c>stored</c> the device already holds two rooms.</summary>
     private sealed class Account

@@ -8,7 +8,6 @@ using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -47,7 +46,7 @@ public sealed class ClientBrandTests
     [Fact]
     public async Task ChooseServerViewModel_And_SettingsLoad_HonorBrandDefaultsAndRememberedOverrides()
     {
-        InMemoryUserPreferencesStore prefsStore = new();
+        FakeUserPreferencesStore prefsStore = new();
         await prefsStore.SaveAsync(new UserPreferences
         {
             RememberLastSignIn = true,
@@ -56,8 +55,8 @@ public sealed class ClientBrandTests
             LastEmail = "user@acme.test",
         }).ConfigureAwait(true);
 
-        await using AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(),
+        await using AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(),
             startInWorkspace: false,
             preferencesStore: prefsStore);
 

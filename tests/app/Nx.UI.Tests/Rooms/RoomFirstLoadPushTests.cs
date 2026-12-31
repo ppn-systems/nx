@@ -13,7 +13,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -447,7 +446,7 @@ public sealed class RoomFirstLoadPushTests
         _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(kept));
         IReadOnlyList<ChatMessageItem> page = [theirs];
         _ = session.LoadMessagesAsync(s_roomA, Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
-        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new FakeFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             // Room A is opened from the cache with nothing on disk, and loaded once the list has answered.
@@ -586,7 +585,7 @@ public sealed class RoomFirstLoadPushTests
         _ = await context.RunAsync(async () =>
         {
             IWorkspaceSession session = this.CreateSession();
-            WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new FakeFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

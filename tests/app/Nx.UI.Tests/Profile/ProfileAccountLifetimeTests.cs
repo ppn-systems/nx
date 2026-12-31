@@ -9,7 +9,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Profile;
@@ -55,9 +54,9 @@ public sealed class ProfileAccountLifetimeTests
     [InlineData(Departure.Switch, Pending.Upload)]
     public async Task LeavingAnAccount_ClosesTheDialog_AndALateAnswerBringsNothingBack(Departure departure, Pending pending)
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
         await using (shell.ConfigureAwait(true))
         {
             ProfileAccount other = new(Other, "Other", picture: 3);
@@ -205,7 +204,7 @@ public sealed class ProfileAccountLifetimeTests
     [InlineData(true)]
     public async Task AnOldAccountsCallThatEnds_LeavesTheNextAccountBusy(bool upload)
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
         picker.NextImages.Add(new PickedMediaFile { FileName = "b.png", ContentType = "image/png", Data = [1] });
         AppShellViewModel shell = CreateShell(picker);
@@ -300,8 +299,8 @@ public sealed class ProfileAccountLifetimeTests
         }
     }
 
-    private static AppShellViewModel CreateShell(InMemoryFilePickerService? picker = null)
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
+    private static AppShellViewModel CreateShell(FakeFilePickerService? picker = null)
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, localization: new LocalizationService(), filePickerService: picker);
 
     private static void SwitchTo(AppShellViewModel shell, string scopeKey)
     {

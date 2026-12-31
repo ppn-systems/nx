@@ -13,7 +13,7 @@ using Nx.Contracts.Tests;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Text;
@@ -192,7 +192,7 @@ public sealed partial class LocalizationResxTests
         CheckResourceDictionary("Strings.resx", ReadEntries(viSet), bannedTerms, violations);
         CheckResourceDictionary("Strings.en.resx", ReadEntries(enSet), bannedTerms, violations);
 
-        ShowcaseWorkspaceSession showcase = new();
+        FakeWorkspaceSession showcase = new();
         await using (showcase.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);

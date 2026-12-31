@@ -19,7 +19,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -46,7 +45,7 @@ public sealed class GroupMergeOfferTests
     [Fact]
     public async Task Candidates_LeaveOutGroups_AndContactsThatHaveOne()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -61,7 +60,7 @@ public sealed class GroupMergeOfferTests
     [Fact]
     public async Task OpenGroupOrMixedContact_OffersNoMerge_AndADirectConversationOffersItAgain()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -90,7 +89,7 @@ public sealed class GroupMergeOfferTests
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
                 IReadOnlyList<ConversationRoomItem> rooms =
                 [
                     Room(ChannelVmFixture.Room, ChannelVmFixture.Contact, isGroup: false),
@@ -101,7 +100,7 @@ public sealed class GroupMergeOfferTests
 
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);

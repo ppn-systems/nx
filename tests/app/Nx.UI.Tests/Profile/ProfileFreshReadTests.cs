@@ -12,7 +12,6 @@ using Nx.Contracts.Identity.Members;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Profile;
@@ -169,7 +168,7 @@ public sealed class ProfileFreshReadTests
         Assert.False(change.IsCompleted);
         if (switched)
         {
-            server.Account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account with { ScopeKey = "cccccccccccccccc" };
+            server.Account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account with { ScopeKey = "cccccccccccccccc" };
             vm.LeaveAccount();
         }
         else
@@ -208,7 +207,7 @@ public sealed class ProfileFreshReadTests
     {
         public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
 
-        public ServerAccountDescriptor Account { get; set; } = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+        public ServerAccountDescriptor Account { get; set; } = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
 
         public MemberProfileModel Stored { get; set; } = null!;
 
@@ -220,7 +219,7 @@ public sealed class ProfileFreshReadTests
 
         public static async Task<Server> StartAsync()
         {
-            InMemoryFilePickerService picker = new();
+            FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
             Server server = new() { Dialog = null! };
             server.Dialog = new ProfileModalViewModel(

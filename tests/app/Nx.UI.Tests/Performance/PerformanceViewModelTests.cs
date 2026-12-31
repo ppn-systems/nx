@@ -4,7 +4,6 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Performance;
 using Nx.UI.ViewModels.Shell;
@@ -19,7 +18,7 @@ public sealed class PerformanceViewModelTests
     public async Task ARun_EndsAfterFiveMinutes_AndKeepsItsNumbersUntilTheyAreDropped()
     {
         FakeTimeProvider time = new();
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time);
         await using (shell.ConfigureAwait(true))
         {
             PerformanceViewModel page = shell.Performance;
@@ -52,7 +51,7 @@ public sealed class PerformanceViewModelTests
     [Fact]
     public async Task WithNothingToHearTheFrames_NothingStarts()
     {
-        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher());
+        AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher());
         await using (shell.ConfigureAwait(true))
         {
             shell.Settings.IsOpen = true;

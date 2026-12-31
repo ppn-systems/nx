@@ -9,8 +9,6 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
@@ -39,18 +37,18 @@ internal static class HeadlessViews
     /// <summary>Runs the body on the shared session, over an initialized workspace of the Showcase session.</summary>
     public static async Task InShowcaseAsync(
         FakeTimeProvider time,
-        Func<WorkspaceViewModel, ShowcaseWorkspaceSession, Task> body,
+        Func<WorkspaceViewModel, FakeWorkspaceSession, Task> body,
         bool compact = false,
         LocalizationService? localization = null,
-        Action<ShowcaseWorkspaceSession>? arrange = null)
+        Action<FakeWorkspaceSession>? arrange = null)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                ShowcaseWorkspaceSession showcase = new(time);
+                FakeWorkspaceSession showcase = new(time);
                 arrange?.Invoke(showcase);
                 await using (showcase.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), localization ?? new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         vm.SetCompactLayout(compact);

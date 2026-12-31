@@ -17,7 +17,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -114,7 +113,7 @@ public sealed class NoColleaguePresenceHeadlessTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 24, 3, 0, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;

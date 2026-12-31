@@ -24,7 +24,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Shell;
@@ -202,10 +201,10 @@ public sealed class DangerConfirmHeadlessTests
                     Group("Lớp 12A", OrganizationUnitKind.Class),
                     Group("Nhóm tự lập", OrganizationUnitKind.None),
                 ];
-                IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+                IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
                 _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
-                WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+                WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
                 await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
                 await vm.InitializeAsync().ConfigureAwait(true);
                 vm.Contacts.ActiveSubTab = ContactsSubTab.JoinedGroups;
@@ -271,7 +270,7 @@ public sealed class DangerConfirmHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 25, 3, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

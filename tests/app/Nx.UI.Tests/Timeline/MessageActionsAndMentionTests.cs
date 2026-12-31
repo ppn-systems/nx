@@ -19,8 +19,6 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -51,15 +49,15 @@ public sealed class MessageActionsAndMentionTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 45, 0, TimeSpan.Zero));
         LocalizationService loc = new();
-        InMemoryClipboardService clipboard = new();
-        ShowcaseWorkspaceSession session = new(time);
+        FakeClipboardService clipboard = new();
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
             WorkspaceViewModel ws = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 loc,
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 time,
                 clipboardTextProvider: () => clipboard.GetTextAsync(),
                 clipboardTextWriter: text => clipboard.SetTextAsync(text));
@@ -160,7 +158,7 @@ public sealed class MessageActionsAndMentionTests
     public async Task ComposerPaste_RemovingOneQueuedPicture_SendsOnlyTheOther()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero));
-        InMemoryClipboardService clipboard = new();
+        FakeClipboardService clipboard = new();
         clipboard.ClipboardMediaFiles.Add(new PickedMediaFile
         {
             FileName = "pasted1.png",
@@ -178,14 +176,14 @@ public sealed class MessageActionsAndMentionTests
             ImageHeight = 90,
         });
 
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
             WorkspaceViewModel ws = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
-                new InMemoryFilePickerService(),
+                new FakeFilePickerService(),
                 time,
                 clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());
 
@@ -246,8 +244,8 @@ public sealed class MessageActionsAndMentionTests
                 {
                     FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
                     AppShellView view = new();
-                    AppShellViewModel shell = ShowcaseShellFactory.Create(
-                        new SynchronousUIDispatcher(),
+                    AppShellViewModel shell = FakeWorkspaceShell.Create(
+                        new FakeSynchronousUIDispatcher(),
                         time,
                         startInWorkspace: true);
                     await using (shell.ConfigureAwait(true))
@@ -388,13 +386,13 @@ public sealed class MessageActionsAndMentionTests
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
         LocalizationService loc = new();
-        InMemoryFilePickerService picker = new();
-        ShowcaseWorkspaceSession session = new(time);
+        FakeFilePickerService picker = new();
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
             WorkspaceViewModel ws = new(
                 session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 loc,
                 picker,
                 time);

@@ -11,8 +11,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -32,13 +30,13 @@ public sealed class ComposerFilePickerInvocationTests
         ImageHeight = 10,
     };
 
-    private static async Task WithWorkspaceAsync(InMemoryFilePickerService picker, Func<WorkspaceViewModel, Task> body)
+    private static async Task WithWorkspaceAsync(FakeFilePickerService picker, Func<WorkspaceViewModel, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), picker, time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), picker, time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);
@@ -50,7 +48,7 @@ public sealed class ComposerFilePickerInvocationTests
     [Fact]
     public async Task PickImage_WithFiles_OpensOnePickerAndStagesAll()
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextImages.Add(Img("a.jpg"));
         picker.NextImages.Add(Img("b.jpg"));
         await WithWorkspaceAsync(picker, async ws =>
@@ -68,7 +66,7 @@ public sealed class ComposerFilePickerInvocationTests
     [InlineData("folder")]
     public async Task Pick_Cancelled_OpensOnePickerAndStagesNothing(string kind)
     {
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         await WithWorkspaceAsync(picker, async ws =>
         {
             await (kind switch
@@ -91,7 +89,7 @@ public sealed class ComposerFilePickerInvocationTests
     [InlineData(false)]
     public async Task Pick_WhilePickerOpen_SecondExecuteDoesNotOpenAnother(bool image)
     {
-        InMemoryFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        FakeFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         await WithWorkspaceAsync(picker, async ws =>
         {
             IAsyncRelayCommand pick = image
@@ -129,11 +127,11 @@ public sealed class ComposerFilePickerViewTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 30, 0, TimeSpan.Zero));
-                InMemoryFilePickerService picker = new();
+                FakeFilePickerService picker = new();
                 LocalizationService loc = new();
                 AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(), time, startInWorkspace: false, filePickerService: picker);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(), time, startInWorkspace: false, filePickerService: picker);
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
@@ -142,7 +140,7 @@ public sealed class ComposerFilePickerViewTests
                     try
                     {
                         HeadlessPump.Frames(2);
-                        shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                        _ = shell.AttachSessionAsync(new FakeWorkspaceSession(time));
                         HeadlessPump.Frames(3);
 
                         ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();

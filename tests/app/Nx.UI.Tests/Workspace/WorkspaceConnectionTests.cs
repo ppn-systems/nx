@@ -9,7 +9,6 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace.Connection;
 using Xunit;
 
@@ -92,7 +91,7 @@ public sealed class WorkspaceConnectionTests
         _ = this.Source.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         return new WorkspaceConnection(
             _session,
-            dispatcher ?? new SynchronousUIDispatcher(),
+            dispatcher ?? new FakeSynchronousUIDispatcher(),
             _states.Add,
             () => _dropped++,
             _ =>

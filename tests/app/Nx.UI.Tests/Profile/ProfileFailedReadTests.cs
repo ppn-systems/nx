@@ -9,7 +9,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Profile;
@@ -30,13 +29,13 @@ public sealed class ProfileFailedReadTests
     public async Task AColleagueWhoseReadFails_NeverShowsThePreviousMember(bool throws)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+        ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
         TaskCompletionSource<(OpStatus, MemberProfileModel?)> second = new();
         _ = session.GetMemberProfileAsync(s_first).Returns(Task.FromResult((
             OpStatus.Ok,
             (MemberProfileModel?)new MemberProfileModel { MemberId = s_first, DisplayName = "First", Email = "first@example.test", PhoneNumber = "000" })));
         _ = session.GetMemberProfileAsync(s_second).Returns(second.Task);
-        ProfileModalViewModel vm = new(new LocalizationService(), new InMemoryFilePickerService(), () => session, () => account);
+        ProfileModalViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => session, () => account);
         await vm.OpenMemberProfileAsync(s_first).ConfigureAwait(true);
         vm.CloseCommand.Execute(null);
 

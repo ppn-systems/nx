@@ -14,7 +14,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -279,7 +278,7 @@ public sealed class GroupParticipantsRereadTests
 
     private static (IWorkspaceSession Session, IGroupParticipantClient Client) GroupSession(bool withConnection)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, withConnection: withConnection);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, withConnection: withConnection);
         ConversationRoomItem room = session.LoadRoomsAsync(CancellationToken.None).Result.Single() with { IsGroup = true };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
@@ -291,7 +290,7 @@ public sealed class GroupParticipantsRereadTests
 
     private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, FakeTimeProvider time)
     {
-        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);

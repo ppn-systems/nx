@@ -18,8 +18,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -64,10 +62,10 @@ public sealed class UnofficialChannelBadgeHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
-                    ShowcaseWorkspaceSession session = new(time);
+                    FakeWorkspaceSession session = new(time);
                     await using (session.ConfigureAwait(true))
                     {
                         IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);

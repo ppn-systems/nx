@@ -14,7 +14,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
@@ -22,7 +21,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 using Nx.UI.Tests.Fixtures;
-using static Nx.UI.Tests.Fixtures.ShowcaseWorkspace;
+using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -35,7 +34,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
-    private static Task RunShowcaseAsync(Func<WorkspaceViewModel, ShowcaseWorkspaceSession, LocalizationService, Task> body)
+    private static Task RunShowcaseAsync(Func<WorkspaceViewModel, FakeWorkspaceSession, LocalizationService, Task> body)
         => RunAsync(s_now, body);
 
     [Fact]

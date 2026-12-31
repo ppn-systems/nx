@@ -12,8 +12,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -24,15 +22,15 @@ namespace Nx.UI.Tests.Workspace;
 /// <summary>Oversee entry: read-only room opening, no read marking, capability gating and localized banner.</summary>
 public sealed class WorkspaceOverseeTests
 {
-    private static async Task WithWorkspaceAsync(bool granted, string culture, Func<ShowcaseWorkspaceSession, WorkspaceViewModel, Task> body)
+    private static async Task WithWorkspaceAsync(bool granted, string culture, Func<FakeWorkspaceSession, WorkspaceViewModel, Task> body)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
+        FakeWorkspaceSession session = new(time);
         session.SetOverseePermission(granted);
         await using (session.ConfigureAwait(true))
         {
             LocalizationService loc = new() { Locale = culture == "en-US" ? AppLocale.English : AppLocale.Vietnamese };
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
+            WorkspaceViewModel ws = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);

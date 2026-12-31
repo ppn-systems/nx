@@ -14,7 +14,6 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -89,7 +88,7 @@ public sealed class SharedMediaStorageHeadlessTests
     public async Task FilesTab_DownloadButtonDisabled_WhenRoomSharingIsBlocked()
     {
         // The seeded PDF has no stored object, so send a real file: its row downloads for real while the room is open.
-        InMemoryFilePickerService picker = new();
+        FakeFilePickerService picker = new();
         picker.NextFiles.Add(new PickedMediaFile { FileName = SentName, ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
         await RunDetailsAsync(async (vm, view, time) =>
         {

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -130,11 +129,11 @@ public sealed class WorkspaceScopeLifecycleTests
 
     private WorkspaceScope CreateScope(ConnectedSessionProbe probe, Action<WorkspaceScope> ended, Action<WorkspaceScope> reconnected)
     {
-        SynchronousUIDispatcher dispatcher = new();
-        WorkspaceViewModel workspace = new(probe.Session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), _time);
+        FakeSynchronousUIDispatcher dispatcher = new();
+        WorkspaceViewModel workspace = new(probe.Session, dispatcher, new LocalizationService(), new FakeFilePickerService(), _time);
         return new WorkspaceScope(workspace, dispatcher, ended, reconnected);
     }
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
 }

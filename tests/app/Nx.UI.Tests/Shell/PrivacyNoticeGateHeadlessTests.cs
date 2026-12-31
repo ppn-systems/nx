@@ -21,7 +21,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -262,16 +261,16 @@ public sealed class PrivacyNoticeGateHeadlessTests
 
     private AppShellViewModel CreateShell(IServerConnectionGateway gateway, int appVersion = PrivacyNoticeContent.CurrentVersion)
         => new(
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             gateway,
             new LocalizationService(),
-            new InMemoryUserPreferencesStore(),
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
-            new InMemoryNotificationService(),
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            new FakeUserPreferencesStore(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
+            new FakeNotificationService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             privacyAckStore: _store,
             privacyNoticeClients: new PrivacyNoticeGateViewModelTests.Source(this._counting),

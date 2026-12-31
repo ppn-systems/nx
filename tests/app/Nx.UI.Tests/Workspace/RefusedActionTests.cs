@@ -15,7 +15,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
@@ -272,7 +271,7 @@ public sealed class RefusedActionTests
     [Fact]
     public async Task ManualUnread_Refused_SaysSoInTheInbox()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Forbidden));
         _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
@@ -292,7 +291,7 @@ public sealed class RefusedActionTests
     [Fact]
     public async Task ManualUnread_Unanswered_SaysThatItIsNotKnown()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new TimeoutException()));
         _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
@@ -337,7 +336,7 @@ public sealed class RefusedActionTests
     {
         ConversationRoomItem room = Room() with { UnreadCount = 2, LastSeq = 2 };
         // Refused from the start: the first load already shows the room and tries to mark it read.
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(_ => Failing(timesOut));
@@ -363,12 +362,12 @@ public sealed class RefusedActionTests
     };
 
     private static WorkspaceViewModel NewWorkspace(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        => new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
 
     private static async Task<WorkspaceViewModel> OpenWorkspaceAsync(Action<IWorkspaceSession> arrange, params ConversationRoomItem[] rooms)
     {
         ConversationRoomItem[] listed = rooms.Length == 0 ? [Room()] : rooms;
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(listed));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(listed));
         WorkspaceViewModel vm = NewWorkspace(session);
@@ -391,7 +390,7 @@ public sealed class RefusedActionTests
         public static async Task<Scene> BuildAsync(Act act, Task<OpStatus> answer, LocalizationService loc)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            ServerAccountDescriptor account = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All).Account;
+            ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
             _ = session.Account.Returns(account);
             FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
             return act switch
@@ -624,7 +623,7 @@ public sealed class RefusedActionTests
             _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (MemberProfileModel?)null));
             _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
-            InMemoryFilePickerService picker = new();
+            FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
             ProfileModalViewModel vm = new(loc, picker, () => session, () => account);
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);

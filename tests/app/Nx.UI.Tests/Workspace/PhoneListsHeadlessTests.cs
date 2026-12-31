@@ -18,8 +18,6 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -254,11 +252,11 @@ public sealed class PhoneListsHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     shell.SetCompactLayout(compact);
-                    await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(time)).ConfigureAwait(true);
+                    await shell.AttachSessionAsync(new FakeWorkspaceSession(time)).ConfigureAwait(true);
                     WorkspaceViewModel vm = shell.ActiveWorkspace!;
                     vm.L.Locale = locale;
                     vm.BackToConversationListCommand.Execute(null);

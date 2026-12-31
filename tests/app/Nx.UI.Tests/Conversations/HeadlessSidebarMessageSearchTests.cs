@@ -15,8 +15,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -142,17 +140,17 @@ public sealed class HeadlessSidebarMessageSearchTests
         }).ConfigureAwait(true);
     }
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationListView, ShowcaseWorkspaceSession, FakeTimeProvider, Task> body)
+    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationListView, FakeWorkspaceSession, FakeTimeProvider, Task> body)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
+                FakeWorkspaceSession showcase = new(time);
                 await using (showcase.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);

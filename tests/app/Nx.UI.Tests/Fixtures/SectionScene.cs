@@ -13,7 +13,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
@@ -70,7 +69,7 @@ internal sealed class SectionScene : IAsyncDisposable
         _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(picture is not null);
         _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<byte[]?>(picture));
 
-        this.Workspace = new WorkspaceViewModel(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), this.Time, onIncomingNotificationCandidate: arrived);
+        this.Workspace = new WorkspaceViewModel(session, dispatcher, new LocalizationService(), new FakeFilePickerService(), this.Time, onIncomingNotificationCandidate: arrived);
     }
 
     /// <summary>What the server holds; a test changes it before it pushes or reloads.</summary>

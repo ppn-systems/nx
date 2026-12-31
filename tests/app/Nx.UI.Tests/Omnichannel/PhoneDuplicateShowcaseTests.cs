@@ -6,8 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
@@ -25,7 +24,7 @@ public sealed class PhoneDuplicateShowcaseTests
     public async Task ThePair_IsOffered_Merged_AndThenGone()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));
-        WorkspaceViewModel vm = new(new ShowcaseWorkspaceSession(time), new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(new FakeWorkspaceSession(time), new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

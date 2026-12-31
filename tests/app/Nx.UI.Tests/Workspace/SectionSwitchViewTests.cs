@@ -22,7 +22,6 @@ using NSubstitute;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -396,10 +395,10 @@ public sealed class SectionSwitchViewTests
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                SectionScene scene = new(internalRooms, customerRooms, 30, new SynchronousUIDispatcher());
+                SectionScene scene = new(internalRooms, customerRooms, 30, new FakeSynchronousUIDispatcher());
                 arrange?.Invoke(scene);
                 s_scene = scene;
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
                 await using (scene.ConfigureAwait(true))
                 await using (shell.ConfigureAwait(true))
                 {

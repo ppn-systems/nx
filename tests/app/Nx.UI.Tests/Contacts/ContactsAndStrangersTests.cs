@@ -7,8 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -19,16 +18,16 @@ namespace Nx.UI.Tests.Contacts;
 public sealed class ContactsAndStrangersTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
-    private readonly SynchronousUIDispatcher _dispatcher = new();
+    private readonly FakeSynchronousUIDispatcher _dispatcher = new();
     private readonly LocalizationService _loc = new();
 
     [Fact]
     public async Task ContactsWorkspace_FriendsSortSearch_GroupInvites_StrangersFilterAndPrivacy_WorkEndToEnd()
     {
-        ShowcaseWorkspaceSession session = new(_time);
+        FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, _dispatcher, _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel vm = new(session, _dispatcher, _loc, new FakeFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

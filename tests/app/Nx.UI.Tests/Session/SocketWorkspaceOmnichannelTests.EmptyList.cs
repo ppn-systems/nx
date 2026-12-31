@@ -13,8 +13,8 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 using State = Nx.UI.ViewModels.Workspace.Conversations.ConversationListEmptyState;
@@ -274,7 +274,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
         // The workspace owns the session and disposes it.
         // A clock that stands still: a slow runner must not bring up the loading blocks in front of the texts asked for.
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new(), new InMemoryFilePickerService(), new FakeTimeProvider(DateTimeOffset.UtcNow));
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new(), new FakeFilePickerService(), new FakeTimeProvider(DateTimeOffset.UtcNow));
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

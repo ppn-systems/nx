@@ -15,7 +15,6 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
@@ -389,7 +388,7 @@ public sealed class ComposerRoomAttachmentTests
     // One internal channel and one Messenger conversation; every add waits for its gate.
     private sealed class Harness
     {
-        private readonly InMemoryFilePickerService _picker = new();
+        private readonly FakeFilePickerService _picker = new();
         private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private PickedMediaFile? _pasted;
         private PickedMediaFile? _captured;
@@ -416,7 +415,7 @@ public sealed class ComposerRoomAttachmentTests
                 LastActivityAtUtc = s_now,
             };
 
-            this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            this.Session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             this.SetRooms(this.InternalRoom, this.CustomerRoom);
             this.Presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(this.Presence);
@@ -430,7 +429,7 @@ public sealed class ComposerRoomAttachmentTests
 
             this.Vm = new WorkspaceViewModel(
                 this.Session,
-                new SynchronousUIDispatcher(),
+                new FakeSynchronousUIDispatcher(),
                 new LocalizationService(),
                 _picker,
                 new FakeTimeProvider(s_now),

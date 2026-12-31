@@ -14,7 +14,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -173,7 +173,7 @@ public sealed class MessageAnswerRoomChangeTests
 
     private static IWorkspaceSession Session(ConversationRoomItem open, ConversationRoomItem other)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         IReadOnlyList<ConversationRoomItem> rooms = [open, other];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -186,7 +186,7 @@ public sealed class MessageAnswerRoomChangeTests
 
     private static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session)
     {
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
         return vm;

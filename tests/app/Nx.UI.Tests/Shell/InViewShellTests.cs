@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
 using Nx.UI.ViewModels.Shell;
@@ -112,8 +111,8 @@ public sealed class InViewShellTests
         IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
         _ = ((ISessionRestoreGateway)gateway).RestoreSessionAsync(organization, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IWorkspaceSession?>(held));
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
-            new SynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway);
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
+            new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway);
         await using (shell.ConfigureAwait(true))
         {
             IWorkspaceSession session = Session("0123456789abcdef");
@@ -190,5 +189,5 @@ public sealed class InViewShellTests
         => session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(NotifyLevelWorkspaceHarness.Incoming(s_room, seq));
 
     private AppShellViewModel CreateShell()
-        => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+        => FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), _time, startInWorkspace: false);
 }

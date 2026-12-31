@@ -12,7 +12,6 @@ using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -180,7 +179,7 @@ public sealed class FewerRefreshesTests
     [Fact]
     public async Task OpeningAStoredRoomTheServerAddsNothingTo_BuildsItsRowsOnce()
     {
-        SectionScene scene = new(2, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(2, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         Reread(scene, static m => m);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
@@ -201,7 +200,7 @@ public sealed class FewerRefreshesTests
     [InlineData("sender")]
     public async Task WhatTheSecondReadChanged_StillShows(string change)
     {
-        SectionScene scene = new(2, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(2, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         Guid mentioned = Guid.CreateVersion7();
         Reread(scene, m => m.RoomId != s_other ? m : change switch
@@ -299,7 +298,7 @@ public sealed class FewerRefreshesTests
     [Fact]
     public async Task AReconnectWithNothingNew_RefreshesTheListThreeTimes_AndBuildsTheRowsOnce()
     {
-        SectionScene scene = new(300, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(300, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Rooms[0] = scene.Rooms[0] with { LastSeq = 5, LastReadSeq = 5 };
         ChatAttachmentPreview file = PictureScene.Picture();
@@ -324,7 +323,7 @@ public sealed class FewerRefreshesTests
     [InlineData(false)]
     public async Task AStart_RefreshesTheListOncePerThingThatArrived(bool stored)
     {
-        SectionScene scene = new(300, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(300, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         if (!stored)
         {
@@ -357,7 +356,7 @@ public sealed class FewerRefreshesTests
     [InlineData(false)]
     public async Task WhileTheReloadIsHeld_AFailedPictureIsAskedForAgain_AndAPollCanBeAnswered(bool withPoll)
     {
-        SectionScene scene = new(2, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(2, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         ChatAttachmentPreview file = PictureScene.Picture();
         scene.Change(s_open, 2, m => m with { Attachment = file });
@@ -401,7 +400,7 @@ public sealed class FewerRefreshesTests
     [InlineData(true)]
     public async Task AtAReconnect_LabelsShow_WhileTheContactsReadIsHeldOrFails(bool fails)
     {
-        SectionScene scene = new(2, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(2, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<ContactsSnapshot> contacts = new();
@@ -419,7 +418,7 @@ public sealed class FewerRefreshesTests
     [Fact]
     public async Task ALabelPush_RefreshesTheList()
     {
-        SectionScene scene = new(2, 0, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(2, 0, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
 
@@ -433,7 +432,7 @@ public sealed class FewerRefreshesTests
     [Fact]
     public async Task TheReturnOfTheRightToCustomerConversations_RefreshesTheListForTheirLabels()
     {
-        SectionScene scene = new(1, 2, 5, new SynchronousUIDispatcher());
+        SectionScene scene = new(1, 2, 5, new FakeSynchronousUIDispatcher());
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();

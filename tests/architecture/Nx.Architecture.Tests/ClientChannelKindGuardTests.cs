@@ -18,9 +18,6 @@ public sealed partial class ClientChannelKindGuardTests
     [
         // The one client presentation table: one row per platform.
         "ui/Nx.UI.Core/Channels/ChannelPresentationTable.cs",
-
-        // Design-time seed data: assigns kinds to sample rooms, never branches on them.
-        "ui/Nx.UI.Showcase/ShowcaseSeedCatalog.cs",
     ];
 
     [Fact]

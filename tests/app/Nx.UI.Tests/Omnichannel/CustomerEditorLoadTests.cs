@@ -521,7 +521,7 @@ public sealed class CustomerEditorLoadTests
         public static async Task<Harness> CreateAsync(string otherName = "Mai")
         {
             Harness h = new();
-            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+            IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
             ConversationRoomItem room = Assert.Single(await session.LoadRoomsAsync(CancellationToken.None).ConfigureAwait(true));
             ConversationRoomItem first = room with { ContactName = "Lan", CustomerHandle = string.Empty };
             ConversationRoomItem second = first with { RoomId = s_other, Title = otherName, ContactName = otherName };

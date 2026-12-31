@@ -415,7 +415,7 @@ public sealed class ClosedRetryTests
         => new() { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "phòng" };
 
     private AppShellViewModel Shell()
-        => ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), _time, startInWorkspace: false, connectionGateway: _gateway);
+        => FakeWorkspaceShell.Create(new SingleThreadUIDispatcher(), _time, startInWorkspace: false, connectionGateway: _gateway);
 
     // Each step of the clock also lets a pause before a retry end.
     private async Task UntilAsync(Func<bool> condition)

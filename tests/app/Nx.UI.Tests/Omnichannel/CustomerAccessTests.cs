@@ -27,7 +27,6 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
@@ -395,7 +394,7 @@ public sealed class CustomerAccessTests
         await using (h.ConfigureAwait(true))
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(h.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(h.Session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -855,7 +854,7 @@ public sealed class CustomerAccessTests
             // The screen hears of the loss only when the queue is run, so the room stays open behind the removal.
             QueuedUIDispatcher dispatcher = new();
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
-            WorkspaceViewModel vm = new(h.Session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(h.Session, dispatcher, new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 async Task PassThePauseAsync()
@@ -1315,7 +1314,7 @@ public sealed class CustomerAccessTests
     }
 
     private static WorkspaceViewModel NewViewModel(SessionHarness h)
-        => new(h.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero)));
+        => new(h.Session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero)));
 
     private static async Task<WorkspaceViewModel> OpenAsync(SessionHarness h, bool compact)
     {

@@ -10,8 +10,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
@@ -50,21 +48,21 @@ internal static class SharedMediaSamples
         };
 
     /// <summary>Runs <paramref name="body"/> over the details pane of the seeded showcase room, in a window 1200 high.</summary>
-    public static async Task RunDetailsAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, InMemoryFilePickerService? picker = null)
+    public static async Task RunDetailsAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, FakeFilePickerService? picker = null)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
+                FakeWorkspaceSession showcase = new(time);
                 await using (showcase.ConfigureAwait(true))
                 {
                     WorkspaceViewModel vm = new(
                         showcase,
-                        new SynchronousUIDispatcher(),
+                        new FakeSynchronousUIDispatcher(),
                         new LocalizationService(),
-                        picker ?? new InMemoryFilePickerService(),
+                        picker ?? new FakeFilePickerService(),
                         time,
                         clipboardTextWriter: _ => Task.CompletedTask,
                         clipboardImageWriter: _ => Task.CompletedTask);

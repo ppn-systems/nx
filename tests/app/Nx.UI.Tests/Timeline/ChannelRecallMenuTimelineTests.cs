@@ -14,7 +14,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -226,7 +225,7 @@ public sealed class ChannelRecallMenuTimelineTests
                 secondRoomId == Guid.Empty ? [room] : [room, room with { RoomId = secondRoomId, Title = "Phòng hai" }]));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
             LocalizationService loc = new();
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
+            WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);
             vm.MessageTimeline.UpdateScrollAtBottom(false);
             if (external)

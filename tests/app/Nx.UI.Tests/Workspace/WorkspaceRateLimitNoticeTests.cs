@@ -8,7 +8,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -68,7 +67,7 @@ public sealed class WorkspaceRateLimitNoticeTests
     }
 
     private WorkspaceViewModel Create(IWorkspaceSession session)
-        => new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        => new(session, new FakeSynchronousUIDispatcher(), _loc, new FakeFilePickerService(), _time);
 
     private static IWorkspaceSession CreateSession(bool withRateLimit)
     {

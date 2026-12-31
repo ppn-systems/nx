@@ -19,7 +19,6 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -167,7 +166,7 @@ internal static class ChannelVmFixture
     public static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, LocalizationService loc)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), loc, new FakeFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(Room).ConfigureAwait(true);
@@ -318,7 +317,7 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task SaveLabel_PartialCreate_RetryUpdatesSameTag()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         ConversationLabelItem created = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 0 };
         _ = session.UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
@@ -462,7 +461,7 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, labels: [label]);
         _ = session.SetOmnichannelRoomLabelsAsync(ChannelVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Fault));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
@@ -483,7 +482,7 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, labels: [label]);
         _ = session.SetOmnichannelRoomLabelsAsync(ChannelVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
@@ -547,7 +546,7 @@ public sealed class OmnichannelTagsWiringTests
             Assert.True(vm.Navigation.IsOmnichannelSection);
             Assert.False(vm.ConversationList.ActiveLabels.CanManage);
 
-            denied.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.All);
+            denied.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(FakeWorkspaceData.AllPermissions);
 
             Assert.True(vm.ConversationList.ActiveLabels.CanManage);
         }
@@ -575,7 +574,7 @@ public sealed class OmnichannelTagsWiringTests
     public async Task SaveLabel_ServerRefuses_ShowsMappedNeutralError(OpStatus status, string expectedKey)
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, ConversationLabelItem?)>((status, null)));
@@ -594,7 +593,7 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, labels: [label]);
         _ = session.DeleteOmnichannelLabelAsync(s_tag, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Fault));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -611,7 +610,7 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task LabelsChangedEvent_UpdatesOrganizationLabels()
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

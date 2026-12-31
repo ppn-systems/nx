@@ -11,6 +11,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -148,7 +149,7 @@ public sealed class WorkspaceCrossAreaNotificationTests
 
     private static async Task RunAsync(Action<WorkspaceViewModel, IWorkspaceSession> body, LocalizationService? loc = null)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc ?? new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {

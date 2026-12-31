@@ -15,7 +15,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$OutDir,
     [string]$Brand = 'nx',
-    # Where to keep pictures of the running app; with it the app is also started on its sample data.
+    # Where to keep pictures of the running app; with it the app is also started each way it can draw.
     [string]$Pictures = ''
 )
 
@@ -44,12 +44,11 @@ if ($Pictures) { $null = New-Item -ItemType Directory -Path $Pictures -Force }
 Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures
 if ($Pictures) {
     Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Picture (Join-Path $Pictures "app-$Arch-first.png")
-    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Arguments '--showcase' -Picture (Join-Path $Pictures "app-$Arch-showcase.png")
     # Both ways a Windows 10 computer draws. The build says which way the starts above took by themselves.
     Write-Host "Windows build of this computer: $([Environment]::OSVersion.Version.Build)"
-    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Arguments '--showcase', '--drawing=software' -Picture (Join-Path $Pictures "app-$Arch-software.png")
+    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Arguments '--drawing=software' -Picture (Join-Path $Pictures "app-$Arch-software.png")
     # Redirection needs the graphics card, which a runner may not have.
-    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Arguments '--showcase', '--drawing=redirection' -Picture (Join-Path $Pictures "app-$Arch-redirection.png") -PictureOptional
+    Test-AppStart (Join-Path $app "$name.exe") $wow64 -Diagnostics $Pictures -Arguments '--drawing=redirection' -Picture (Join-Path $Pictures "app-$Arch-redirection.png") -PictureOptional
 }
 
 # The start check's proof of itself, in CI and once: stand-in programs that fail in each of the ways it names.

@@ -15,7 +15,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
@@ -263,16 +262,16 @@ public sealed class ReplacedHeldSessionGateTests
             .Returns(_ => Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, _signIns.Dequeue())));
         ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult(_restored));
         return new(
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             gateway,
             new LocalizationService(),
-            new InMemoryUserPreferencesStore(),
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
-            new InMemoryNotificationService(),
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            new FakeUserPreferencesStore(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
+            new FakeNotificationService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             privacyAckStore: _acks,
             privacyNoticeClients: _clients);

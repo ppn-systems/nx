@@ -16,7 +16,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -34,7 +33,7 @@ public sealed class RestoreEveryAccountShellTests
     private static readonly TimeSpan s_signalWait = TimeSpan.FromSeconds(30);
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
-    private readonly InMemoryUserPreferencesStore _preferences = new();
+    private readonly FakeUserPreferencesStore _preferences = new();
     private readonly PrivacyNoticeGateViewModelTests.MemoryAckStore _acks = new();
     private readonly Dictionary<string, Func<Task<PrivacyAckRecord?>>> _ackReads = new(StringComparer.Ordinal);
     private readonly List<Stored> _stored = [];
@@ -1281,12 +1280,12 @@ public sealed class RestoreEveryAccountShellTests
             gateway,
             new LocalizationService(),
             _preferences,
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
-            new InMemoryNotificationService(),
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
+            new FakeNotificationService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             privacyAckStore: gated ? new HookedAcks(_acks, _ackReads) : null,
             privacyNoticeClients: gated ? new PrivacyNoticeGateViewModelTests.Source(client) : null);

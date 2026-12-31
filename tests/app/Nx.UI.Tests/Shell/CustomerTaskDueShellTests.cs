@@ -13,7 +13,6 @@ using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -389,7 +388,7 @@ public sealed class CustomerTaskDueShellTests
 
     private AppShellViewModel CreateCareShell()
     {
-        _ = _account.Session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.All);
+        _ = _account.Session.OmnichannelPermissions.Returns(FakeWorkspaceData.AllPermissions);
         return this.CreateShell();
     }
 
@@ -444,16 +443,16 @@ public sealed class CustomerTaskDueShellTests
     {
         _ = _account.Session.CustomerCareClient.Returns(_care);
         return new(
-            new SynchronousUIDispatcher(),
+            new FakeSynchronousUIDispatcher(),
             Substitute.For<IServerConnectionGateway>(),
             new LocalizationService(),
-            new InMemoryUserPreferencesStore(),
-            new SimulatedStorageUsageService(_time),
-            new InMemoryStartupRegistrationService(),
+            new FakeUserPreferencesStore(),
+            new FakeStorageUsageService(_time),
+            new FakeStartupRegistrationService(),
             _sound,
-            new InMemoryScreenCaptureService(),
-            new InMemoryClipboardService(),
-            new InMemoryFilePickerService(),
+            new FakeScreenCaptureService(),
+            new FakeClipboardService(),
+            new FakeFilePickerService(),
             _time,
             desktopNotifier: _notifier);
     }

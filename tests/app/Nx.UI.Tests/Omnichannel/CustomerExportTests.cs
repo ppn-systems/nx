@@ -26,8 +26,6 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -229,10 +227,10 @@ public sealed class CustomerExportTests
     public async Task TheOfflineShowcase_OffersTheExport()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 8, 0, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession showcase = new(time);
+        FakeWorkspaceSession showcase = new(time);
         await using (showcase.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -278,7 +276,7 @@ public sealed class CustomerExportTests
                 await using (h.ConfigureAwait(true))
                 {
                     LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
-                    AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: localization);
+                    AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false, localization: localization);
                     // The shell hears the width first, as in the app: it tells the workspace.
                     shell.SetCompactLayout(compact);
                     await shell.AttachSessionAsync(h.Session).ConfigureAwait(true);

@@ -56,7 +56,7 @@ public sealed class ClosedDataUnsentTests
         _ = full.SaveKeptMessageAsync(Arg.Any<KeptMessage>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("full"));
         IWorkspaceSession next = Session(() => isOnline);
         Queue<IWorkspaceSession> restored = new([full, next]);
-        AppShellViewModel shell = ShowcaseShellFactory.Create(
+        AppShellViewModel shell = FakeWorkspaceShell.Create(
             new SingleThreadUIDispatcher(),
             time,
             startInWorkspace: false,

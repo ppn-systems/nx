@@ -314,7 +314,7 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
         => SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new UIDispatcher(), _time, localization: new LocalizationService());
+                AppShellViewModel shell = FakeWorkspaceShell.Create(new UIDispatcher(), _time, localization: new LocalizationService());
                 List<bool> notices = [];
                 using (UIFaultBoundary boundary = new(
                     Dispatcher.UIThread,

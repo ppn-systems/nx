@@ -23,7 +23,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -967,9 +966,9 @@ public sealed class DialogKeyboardHeadlessTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                InMemoryClipboardService clipboard = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
+                FakeClipboardService clipboard = new();
+                AppShellViewModel shell = FakeWorkspaceShell.Create(
+                    new FakeSynchronousUIDispatcher(),
                     time,
                     clipboardService: clipboard,
                     idleLockTimeout: TimeSpan.FromMinutes(5));
@@ -994,7 +993,7 @@ public sealed class DialogKeyboardHeadlessTests
             },
             CancellationToken.None).ConfigureAwait(true);
 
-    private sealed class Scene(Window window, AppShellView view, AppShellViewModel shell, InMemoryClipboardService clipboard, FakeTimeProvider time)
+    private sealed class Scene(Window window, AppShellView view, AppShellViewModel shell, FakeClipboardService clipboard, FakeTimeProvider time)
     {
         public Window Window => window;
 
@@ -1002,7 +1001,7 @@ public sealed class DialogKeyboardHeadlessTests
 
         public AppShellViewModel Shell => shell;
 
-        public InMemoryClipboardService Clipboard => clipboard;
+        public FakeClipboardService Clipboard => clipboard;
 
         public FakeTimeProvider Time => time;
 
