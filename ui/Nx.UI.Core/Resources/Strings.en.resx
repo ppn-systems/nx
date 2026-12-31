@@ -1468,10 +1468,10 @@
     <value>The poll was not created. Please try again.</value>
   </data>
   <data name="PollVoterCountFormat" xml:space="preserve">
-    <value>{0} voted</value>
+    <value>{0:N0} voted</value>
   </data>
-  <data name="PollOptionResultFormat" xml:space="preserve">
-    <value>Votes: {0} · {1}%</value>
+  <data name="PollOptionCountFormat" xml:space="preserve">
+    <value>Votes: {0:N0}</value>
   </data>
   <data name="PollOptionSelectedFormat" xml:space="preserve">
     <value>{0}, your choice</value>
@@ -1488,14 +1488,68 @@
   <data name="PollClosedBadge" xml:space="preserve">
     <value>Closed</value>
   </data>
-  <data name="PollShowVotersButton" xml:space="preserve">
-    <value>Who voted</value>
-  </data>
   <data name="PollMoreVotersButton" xml:space="preserve">
     <value>Show more</value>
   </data>
   <data name="PollCloseButton" xml:space="preserve">
     <value>Close poll</value>
+  </data>
+  <data name="PollPercentFormat" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="PollNobodyVotedYet" xml:space="preserve">
+    <value>No votes yet</value>
+  </data>
+  <data name="PollNobodyVoted" xml:space="preserve">
+    <value>Nobody voted</value>
+  </data>
+  <data name="PollSingleBadge" xml:space="preserve">
+    <value>Single choice</value>
+  </data>
+  <data name="PollTopSuffix" xml:space="preserve">
+    <value>most votes</value>
+  </data>
+  <data name="PollTiedSuffix" xml:space="preserve">
+    <value>tied for most votes</value>
+  </data>
+  <data name="PollSendingSuffix" xml:space="preserve">
+    <value>sending</value>
+  </data>
+  <data name="PollUnpickHint" xml:space="preserve">
+    <value>Tap again to clear</value>
+  </data>
+  <data name="PollEndButton" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="PollEndQuestionTitle" xml:space="preserve">
+    <value>End this poll?</value>
+  </data>
+  <data name="PollEndQuestionMessage" xml:space="preserve">
+    <value>Nobody will be able to vote or change their choice again.</value>
+  </data>
+  <data name="PollVotersTitle" xml:space="preserve">
+    <value>Who voted</value>
+  </data>
+  <data name="PollVotersEmpty" xml:space="preserve">
+    <value>Nobody chose this</value>
+  </data>
+  <data name="PollVotersLoading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="PollVotersFailed" xml:space="preserve">
+    <value>Could not load the list.</value>
+  </data>
+  <data name="PollVotersRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="PollOptionsLabel" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="PollOptionsAlike" xml:space="preserve">
+    <value>Two options are the same.</value>
+  </data>
+  <data name="PollOptionLimit" xml:space="preserve">
+    <value>10 options at most</value>
   </data>
   <data name="RailContactsTooltip" xml:space="preserve">
     <value>Contacts</value>

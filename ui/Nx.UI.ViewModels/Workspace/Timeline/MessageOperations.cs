@@ -100,12 +100,20 @@ internal sealed class MessageOperations(
     }
 
     /// <summary>Sends the member's choice. The card changes when the server's state arrives.</summary>
-    internal Task VotePollAsync(Guid roomId, Guid messageId, int optionMask)
+    internal Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
         => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
 
-    /// <summary>Closes a poll.</summary>
-    internal Task ClosePollAsync(Guid roomId, Guid messageId)
-        => this.ChangePollAsync(roomId, messageId, () => session.ClosePollAsync(roomId, messageId));
+    /// <summary>Closes a poll. The question that asked says why one was refused, so no banner does.</summary>
+    internal async Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId)
+    {
+        OpStatus status = await session.ClosePollAsync(roomId, messageId).ConfigureAwait(true);
+        if (status != OpStatus.Ok)
+        {
+            await this.RefreshPollsAsync(roomId, [messageId]).ConfigureAwait(true);
+        }
+
+        return status;
+    }
 
     /// <summary>A page of who voted; <see langword="null"/> when it could not be read, which the banner says.</summary>
     internal async Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(Guid roomId, Guid messageId, int option, Guid afterMemberId)
@@ -116,13 +124,16 @@ internal sealed class MessageOperations(
         return done ? (answer.Voters, answer.HasMore) : null;
     }
 
-    private async Task ChangePollAsync(Guid roomId, Guid messageId, Func<Task<OpStatus>> change)
+    private async Task<bool> ChangePollAsync(Guid roomId, Guid messageId, Func<Task<OpStatus>> change)
     {
         if (!await actionBanner.RunAsync(change).ConfigureAwait(true))
         {
             // The state on screen was behind: a poll closed or recalled meanwhile.
             await this.RefreshPollsAsync(roomId, [messageId]).ConfigureAwait(true);
+            return false;
         }
+
+        return true;
     }
 
     /// <summary>Asks again for the state of polls; a failure leaves what is shown until the next ask.</summary>

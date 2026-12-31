@@ -100,6 +100,16 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         }
     }
 
+    /// <summary>True when two filled options say the same, which keeps the poll from being created.</summary>
+    public bool HasAlikeOptions
+    {
+        get
+        {
+            List<string> options = this.FilledOptions();
+            return options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Count;
+        }
+    }
+
     /// <summary>Opens the poll modal with 2 blank choices.</summary>
     public void Open()
     {
@@ -116,7 +126,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         this.IsAnonymous = false;
         this.ErrorText = string.Empty;
         this.OnPropertyChanged(nameof(this.CanAddOption));
-        this.OnPropertyChanged(nameof(this.CanCreate));
+        this.NotifyValidity();
         _clientMessageId = Guid.CreateVersion7();
         _sentContent = null;
         _submit = _bindSubmit();
@@ -209,5 +219,9 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         }
     }
 
-    private void NotifyValidity() => this.OnPropertyChanged(nameof(this.CanCreate));
+    private void NotifyValidity()
+    {
+        this.OnPropertyChanged(nameof(this.CanCreate));
+        this.OnPropertyChanged(nameof(this.HasAlikeOptions));
+    }
 }
