@@ -12,7 +12,7 @@
                 IsVisible="{Binding UseConversationTintBackground}"
                 Background="{DynamicResource Nx.AccentSoft}"
                 Opacity="0.22" />
-        <ListBox x:Name="TimelineListBox"
+        <controls:RowListBox x:Name="TimelineListBox"
                  ItemsSource="{Binding MessageTimeline.TimelineEntries}"
                  Classes.compact="{Binding Navigation.IsCompactLayout}"
                  SelectionMode="Single"
@@ -21,12 +21,12 @@
                  Padding="16,12"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  ScrollViewer.BringIntoViewOnFocusChange="False">
-            <ListBox.ItemsPanel>
+            <controls:RowListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel CacheLength="0.5" />
+                    <controls:RowStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.Styles>
+            </controls:RowListBox.ItemsPanel>
+            <controls:RowListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0" />
@@ -176,8 +176,8 @@
                 <Style Selector="StackPanel.msg-meta.att-only">
                     <Setter Property="HorizontalAlignment" Value="Left" />
                 </Style>
-            </ListBox.Styles>
-            <ListBox.DataTemplates>
+            </controls:RowListBox.Styles>
+            <controls:RowListBox.DataTemplates>
                 <!-- 0. Group Welcome Card (Scrolls with timeline at top of channel) -->
                 <DataTemplate x:DataType="timeline:GroupWelcomeEntryViewModel">
                     <Border AutomationProperties.Name="{Binding AccessibleName}"
@@ -347,8 +347,8 @@
                         </DataTemplate>
                     </views:MessageEntryTemplateSelector.InternalNoteTemplate>
                 </views:MessageEntryTemplateSelector>
-            </ListBox.DataTemplates>
-        </ListBox>
+            </controls:RowListBox.DataTemplates>
+        </controls:RowListBox>
 
         <!-- The way back to the newest message, with a count of what arrived below. It never scrolls by itself. -->
         <Grid IsVisible="{Binding MessageTimeline.ShowsFloatingPill}"

@@ -16,14 +16,21 @@ internal static class BubbleHold
     public static void Attach(Control bubble, PointerPart actions)
     {
         IPointer? pressed = null;
-        bubble.AddHandler(InputElement.PointerPressedEvent, (_, e) => pressed = e.Pointer, RoutingStrategies.Tunnel);
+        object? pressedFor = null;
+        bubble.AddHandler(
+            InputElement.PointerPressedEvent,
+            (_, e) => (pressed, pressedFor) = (e.Pointer, bubble.DataContext),
+            RoutingStrategies.Tunnel);
 
         // The text of a message handles the hold for its own selection, so a handled one is taken too.
         bubble.AddHandler(
             InputElement.HoldingEvent,
             (_, e) =>
             {
-                if (e.HoldingState == HoldingState.Started && ShowMenu(actions, bubble, byFinger: true))
+                // A row is reused: a hold that began on another message opens nothing.
+                if (e.HoldingState == HoldingState.Started
+                    && ReferenceEquals(bubble.DataContext, pressedFor)
+                    && ShowMenu(actions, bubble, byFinger: true))
                 {
                     // Whatever lay under the finger, a file or a picture, is not opened when it lifts.
                     pressed?.Capture(bubble);

@@ -50,7 +50,8 @@ public sealed class UnsizedPictureHeadlessTests
             download.SetResult(Png(width, height));
             await WaitAsync(host, () => Picture(host)?.Source is not null).ConfigureAwait(true);
 
-            Assert.False(placeholder.IsEffectivelyVisible);
+            // Asked again: the row drops and builds its parts when its message is replaced.
+            Assert.False(Placeholder(host).IsEffectivelyVisible);
             (double after, double belowAfter) = Measure(host);
             Assert.Equal(rowHeight, after, 0.5);
             Assert.Equal(below, belowAfter, 0.5);
