@@ -52,6 +52,7 @@ All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/
 - Results are read only when an agent asks: one read per poll in 60 s, six per account in a minute.
 - An answer without options is a failed read: the library returns an empty poll, not an error, when Zalo sends no data.
 - Host switches, off until the owner verified them on a real account: `NX_CHANNEL_POLL_READ_ENABLED`, `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
+- A vote, end or create leaves at most once: the ledger notes that it is about to leave, and an unknown outcome is never repeated. Acts and reads of one account run one after another.
 - Never used: `SharePollAsync`, `GetGroupBoardListAsync`, the voters of a poll's detail.
 
 ## Personal data

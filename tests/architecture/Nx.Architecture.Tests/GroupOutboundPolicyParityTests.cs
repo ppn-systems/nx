@@ -42,6 +42,7 @@ public sealed class GroupOutboundPolicyParityTests
                         AgentOutboundAction.Send => GroupConversationPolicy.AllowsSend(room),
                         AgentOutboundAction.Reaction => GroupConversationPolicy.AllowsReaction(room),
                         AgentOutboundAction.Recall => GroupConversationPolicy.AllowsRecall(room),
+                        AgentOutboundAction.Poll => GroupConversationPolicy.AllowsPoll(room),
                         AgentOutboundAction.Seen => throw new NotSupportedException("Seen has no client policy: a group receipt is never offered."),
                         _ => throw new NotSupportedException($"Server action {action} has no client policy decision."),
                     };

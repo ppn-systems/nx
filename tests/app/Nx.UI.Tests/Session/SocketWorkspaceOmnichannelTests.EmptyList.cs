@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -273,7 +274,8 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
 
         // The workspace owns the session and disposes it.
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new(), new InMemoryFilePickerService());
+        // A clock that stands still: a slow runner must not bring up the loading blocks in front of the texts asked for.
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new(), new InMemoryFilePickerService(), new FakeTimeProvider(DateTimeOffset.UtcNow));
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);

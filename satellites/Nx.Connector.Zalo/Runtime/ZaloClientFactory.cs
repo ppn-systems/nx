@@ -69,6 +69,15 @@ internal interface IZaloSessionApi
 
     /// <summary>Reads one poll with its options (read-only). Zalo.Net answers an empty poll, not an error, when Zalo sends no data.</summary>
     Task<ZaloPollDetail> GetPollDetailAsync(ZaloSession session, long pollId, CancellationToken ct);
+
+    /// <summary>Sets the account's choice in one poll; an empty list takes it back.</summary>
+    Task<ZaloPollDetail> VotePollAsync(ZaloSession session, long pollId, long[] optionIds, CancellationToken ct);
+
+    /// <summary>Ends one poll of the account.</summary>
+    Task LockPollAsync(ZaloSession session, long pollId, CancellationToken ct);
+
+    /// <summary>Creates one poll in a group.</summary>
+    Task<ZaloPollDetail> CreatePollAsync(ZaloSession session, string groupId, ZaloPollCreateOptions options, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -154,6 +163,24 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
     {
         using ZaloWebClient client = new(null);
         return await client.GetPollDetailAsync(session, pollId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ZaloPollDetail> VotePollAsync(ZaloSession session, long pollId, long[] optionIds, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        return await client.VotePollAsync(session, pollId, optionIds, ct).ConfigureAwait(false);
+    }
+
+    public async Task LockPollAsync(ZaloSession session, long pollId, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        await client.LockPollAsync(session, pollId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ZaloPollDetail> CreatePollAsync(ZaloSession session, string groupId, ZaloPollCreateOptions options, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        return await client.CreatePollAsync(session, groupId, options, ct).ConfigureAwait(false);
     }
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.
