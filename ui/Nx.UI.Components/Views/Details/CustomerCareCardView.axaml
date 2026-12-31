@@ -97,7 +97,15 @@
                 </TextBlock>
             </Grid>
 
-            <StackPanel x:Name="CareBody" IsVisible="{Binding Room.DetailsDrawer.IsCareExpanded}" Margin="14,0,14,12" Spacing="8">
+            <Panel x:Name="CareBody" IsVisible="{Binding Room.DetailsDrawer.IsCareExpanded}" Margin="14,0,14,12">
+            <controls:SkeletonRows x:Name="CareSkeleton" Kind="CareCard" VerticalAlignment="Top"
+                                   IsTouch="{Binding Navigation.IsCompactLayout}"
+                                   HasDeal="{Binding Customers.Record.ExpectsDeal}" HasTask="{Binding Customers.Record.ExpectsTask}"
+                                   Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding CustomerCare.Waiting.IsShown, FallbackValue=False}" />
+            <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
+            <TextBlock x:Name="CareLoading" Text="{Binding L.Loading}" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top"
+                       IsVisible="{Binding CustomerCare.Waiting.IsShown, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel x:Name="CareContent" Spacing="8" IsVisible="{Binding !CustomerCare.Waiting.IsShown, FallbackValue=True}">
             <StackPanel IsVisible="{Binding CustomerCare.HasLoadFailed}" Spacing="4">
                 <TextBlock Text="{Binding L.CareLoadFailed}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
                 <Button x:Name="CareRetryButton" Classes="care" Command="{Binding CustomerCare.RetryCommand}" Content="{Binding L.CareRetry}" />
@@ -356,6 +364,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
+        </Panel>
         </StackPanel>
 
             <Popup x:Name="CareTaskPopup" PlacementTarget="{Binding #CareTaskAnchor}" Placement="Bottom"

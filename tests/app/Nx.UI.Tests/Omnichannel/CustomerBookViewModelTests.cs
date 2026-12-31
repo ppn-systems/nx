@@ -183,7 +183,7 @@ public sealed class CustomerBookViewModelTests
         TaskCompletionSource hold = new();
         this._book.HoldPage = hold;
         this.Show(vm);
-        Assert.True(vm.CustomerBook.IsLoading);
+        Assert.False(vm.CustomerBook.IsLoading);
 
         this._book.Page = (_, _) => new(OpStatus.Ok, [Minh], null, 1);
         vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);

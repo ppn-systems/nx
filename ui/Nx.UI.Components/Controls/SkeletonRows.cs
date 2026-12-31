@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -17,6 +18,18 @@ public enum SkeletonKind
 
     /// <summary>Message bubbles, up from the bottom.</summary>
     MessageBubbles,
+
+    /// <summary>Rows of the list of customers in care.</summary>
+    CustomerRows,
+
+    /// <summary>Cards of a column of the board.</summary>
+    BoardCards,
+
+    /// <summary>Rows of the book of all customers: a table line, or two lines on a phone.</summary>
+    BookRows,
+
+    /// <summary>The sales care card of one customer, under its heading.</summary>
+    CareCard,
 }
 
 /// <summary>
@@ -34,6 +47,14 @@ public sealed class SkeletonRows : Control
     public static readonly StyledProperty<bool> IsTouchProperty =
         AvaloniaProperty.Register<SkeletonRows, bool>(nameof(IsTouch));
 
+    /// <summary>Identifies the <see cref="HasDeal"/> styled property.</summary>
+    public static readonly StyledProperty<bool> HasDealProperty =
+        AvaloniaProperty.Register<SkeletonRows, bool>(nameof(HasDeal), defaultValue: true);
+
+    /// <summary>Identifies the <see cref="HasTask"/> styled property.</summary>
+    public static readonly StyledProperty<bool> HasTaskProperty =
+        AvaloniaProperty.Register<SkeletonRows, bool>(nameof(HasTask));
+
     /// <summary>Identifies the <see cref="Fill"/> styled property.</summary>
     public static readonly StyledProperty<IBrush?> FillProperty =
         AvaloniaProperty.Register<SkeletonRows, IBrush?>(nameof(Fill));
@@ -48,12 +69,22 @@ public sealed class SkeletonRows : Control
     private const double MessagePitch = 46;
     private const double MessagePitchTouch = 48;
 
+    // A row of the customers: the picture with the space around it, and the gap to the next.
+    private const double CustomerPitch = 64;
+    private const double CardPitch = 66;
+    private const double BookPitch = 54;
+    private const double BookPitchTouch = 58;
+
     private static readonly double[] s_titles = [0.45, 0.6, 0.35, 0.5];
     private static readonly double[] s_previews = [0.75, 0.55, 0.85, 0.65];
     private static readonly double[] s_bubbles = [0.55, 0.38, 0.62, 0.3, 0.48];
     private static readonly bool[] s_own = [false, true, false, false, true];
 
-    static SkeletonRows() => AffectsRender<SkeletonRows>(KindProperty, IsTouchProperty, FillProperty);
+    static SkeletonRows()
+    {
+        AffectsRender<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty, HasTaskProperty, FillProperty);
+        AffectsMeasure<SkeletonRows>(KindProperty, IsTouchProperty, HasDealProperty, HasTaskProperty);
+    }
 
     /// <summary>Initializes a new <see cref="SkeletonRows"/>.</summary>
     public SkeletonRows()
@@ -77,6 +108,20 @@ public sealed class SkeletonRows : Control
         set => this.SetValue(IsTouchProperty, value);
     }
 
+    /// <summary>For the care card: true when the customer has an open deal.</summary>
+    public bool HasDeal
+    {
+        get => this.GetValue(HasDealProperty);
+        set => this.SetValue(HasDealProperty, value);
+    }
+
+    /// <summary>For the care card: true when the customer has a task.</summary>
+    public bool HasTask
+    {
+        get => this.GetValue(HasTaskProperty);
+        set => this.SetValue(HasTaskProperty, value);
+    }
+
     /// <summary>The colour of the blocks.</summary>
     public IBrush? Fill
     {
@@ -84,10 +129,20 @@ public sealed class SkeletonRows : Control
         set => this.SetValue(FillProperty, value);
     }
 
-    /// <summary>How far apart two rows start.</summary>
-    public double Pitch => this.Kind == SkeletonKind.ChatRows
-        ? (this.IsTouch ? ChatPitchTouch : ChatPitch)
-        : (this.IsTouch ? MessagePitchTouch : MessagePitch);
+    /// <summary>How far apart two rows start; the whole height for the care card.</summary>
+    public double Pitch => this.Kind switch
+    {
+        SkeletonKind.ChatRows => this.IsTouch ? ChatPitchTouch : ChatPitch,
+        SkeletonKind.CustomerRows => CustomerPitch,
+        SkeletonKind.BoardCards => CardPitch,
+        SkeletonKind.BookRows => this.IsTouch ? BookPitchTouch : BookPitch,
+        SkeletonKind.CareCard => this.CareHeights().Sum() + ((this.CareHeights().Length - 1) * CareGap),
+        SkeletonKind.MessageBubbles or _ => this.IsTouch ? MessagePitchTouch : MessagePitch,
+    };
+
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+        => this.Kind == SkeletonKind.CareCard ? new Size(0, this.Pitch) : base.MeasureOverride(availableSize);
 
     /// <inheritdoc />
     public override void Render(DrawingContext context)
@@ -105,6 +160,66 @@ public sealed class SkeletonRows : Control
         else if (this.Kind == SkeletonKind.MessageBubbles)
         {
             this.DrawBubbles(context, fill);
+        }
+        else if (this.Kind == SkeletonKind.CareCard)
+        {
+            this.DrawCareCard(context, fill);
+        }
+        else
+        {
+            this.DrawCustomers(context, fill);
+        }
+    }
+
+    private const double CareGap = 8;
+
+    // The parts of the card from the top: steps, the task or the line that adds one, the need, the outcome, the history.
+    private double[] CareHeights()
+    {
+        double button = this.IsTouch ? 44 : 30;
+        double task = this.HasTask && this.IsTouch ? 44 : button;
+        return this.HasDeal ? [button + 4, task, button, button, button] : [button, task, button];
+    }
+
+    private void DrawCareCard(DrawingContext context, IBrush fill)
+    {
+        double[] heights = this.CareHeights();
+        double width = this.Bounds.Width;
+        double y = 0;
+        for (int i = 0; i < heights.Length; i++)
+        {
+            double share = s_titles[i % s_titles.Length];
+            Bar(context, fill, new Rect(0, y + (heights[i] / 2) - 6, width * share, 12));
+            y += heights[i] + CareGap;
+        }
+    }
+
+    // A picture and two lines, as a row, a card or a line of the book has them.
+    private void DrawCustomers(DrawingContext context, IBrush fill)
+    {
+        double pitch = this.Pitch;
+        bool table = this.Kind == SkeletonKind.BookRows && !this.IsTouch;
+        double avatar = table ? 40 : 44;
+        double edge = this.Kind == SkeletonKind.BoardCards ? 11 : 10;
+        double left = edge + avatar + 10;
+        double room = this.Bounds.Width - left - edge;
+        if (room <= 0)
+        {
+            return;
+        }
+
+        for (int i = 0; (i * pitch) < this.Bounds.Height; i++)
+        {
+            double middle = (i * pitch) + (pitch / 2);
+            context.DrawEllipse(fill, null, new Point(edge + (avatar / 2), middle), avatar / 2, avatar / 2);
+            if (table)
+            {
+                Bar(context, fill, new Rect(left, middle - 6, room * s_titles[i % s_titles.Length], 12));
+                continue;
+            }
+
+            Bar(context, fill, new Rect(left, middle - 14, room * s_titles[i % s_titles.Length], 12));
+            Bar(context, fill, new Rect(left, middle + 4, room * s_previews[i % s_previews.Length], 10));
         }
     }
 

@@ -58,6 +58,10 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<Guid, string> _names = [];
     private Dictionary<Guid, string> _tagNames = [];
 
+    // Members whose name is asked and not yet answered.
+    private readonly HashSet<Guid> _asking = [];
+    private int _namesGeneration;
+
     // The pages that hold a customer something was pushed about, to be read again.
     private readonly HashSet<Guid> _dirty = [];
 
@@ -116,6 +120,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         this.Add = new CustomerAddViewModel(_book, localization, time, this.OpenNewAsync);
         this.Search = new MemberSearch(_session, _loc, _time, this.ShowColleagues);
         this.ShowFilterChoices();
+        this.Screen = new(time, dispatcher.Post);
+        this.Screen.Changed += this.ShowState;
         _list.PropertyChanged += this.OnListChanged;
         _list.Record.PropertyChanged += this.OnRecordChanged;
         _navigation.PropertyChanged += this.OnNavigationChanged;
@@ -127,7 +133,10 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     public CustomerAddViewModel Add { get; }
 
     /// <summary>The customers, in the server's order.</summary>
-    public ObservableRangeList<CustomerBookRowViewModel> Rows { get; } = [];
+    public ObservableRangeList<CustomerBookRowViewModel> Rows => this.Screen.Items;
+
+    /// <summary>The customers on screen, and those of the question that is asked.</summary>
+    public CustomerRowsScreen<CustomerBookRowViewModel> Screen { get; }
 
     /// <summary>What is typed into the search.</summary>
     [ObservableProperty]
@@ -137,7 +146,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string CountText { get; private set; } = string.Empty;
 
-    /// <summary>True while nothing is on screen and a read is under way.</summary>
+    /// <summary>True while a placeholder stands on screen where rows will.</summary>
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
 
@@ -220,6 +229,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     /// <summary>The lock empties the book; unlocking reads it again.</summary>
     internal void SetLocked(bool locked)
     {
+        _list.SetLocked(locked);
         if (_locked == locked)
         {
             return;
@@ -270,7 +280,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             _ = this.CloseRecordNotSeenAsync();
         }
 
-        this.StartOver();
+        // Rows of everybody are not the member's to look at once the right is gone.
+        this.StartOver(keep: false);
     }
 
     // The server says whether the customer of the open record is still the member's to see; without its word it closes.
@@ -313,6 +324,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             _reading = false;
             _loadingMore = false;
             _failure = OpStatus.Unavailable;
+            this.Screen.Stop();
             this.ShowState();
         }
     }
@@ -340,6 +352,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     internal void OnConversationGone(Guid conversationId)
     {
+        this.Screen.RemoveOld(r => r.Data.ConversationId == conversationId);
         foreach (CustomerBookRowViewModel row in this.Rows.Where(r => r.Data.ConversationId == conversationId).ToArray())
         {
             this.Remove(row);
@@ -381,9 +394,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void Open(CustomerBookRowViewModel? row)
     {
-        if (row is not null)
+        if (row is { IsOld: false })
         {
-            _list.Record.Open(row.ContactId, row.Data.ConversationId, row.Name);
+            _list.Record.Open(
+                row.ContactId,
+                row.Data.ConversationId,
+                row.Name,
+                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StepName, row.StepColorArgb, row.HasStep, HasTask: false));
         }
     }
 
@@ -513,6 +530,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         _reading = false;
         _loadingMore = false;
+        this.Screen.Stop();
+        this.DropPendingNames();
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -540,14 +559,29 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         this.Clear();
         this.ResetQuestion();
+        _namesGeneration++;
+        _asking.Clear();
         _names.Clear();
         _tagNames = [];
         this.ShowState();
     }
 
-    private void Clear()
+    private void Clear(bool keep = false)
     {
-        this.Rows.Clear();
+        if (keep)
+        {
+            foreach (CustomerBookRowViewModel row in this.Rows)
+            {
+                row.IsOld = true;
+            }
+
+            this.Screen.Age();
+        }
+        else
+        {
+            this.Screen.Drop();
+        }
+
         _byContact.Clear();
         _pushed.Clear();
         _dirty.Clear();
@@ -561,12 +595,14 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _stale = false;
     }
 
-    // Another question: the rows of the old one go at once, and their answers never land.
-    private void StartOver()
+    // Another question: the rows of the old one leave the state at once, and their answers never land. With keep they
+    // stay on screen, only to be looked at, until the answer or the placeholder takes their place.
+    private void StartOver(bool keep = true)
     {
         this.StopTyping();
         _generation++;
-        this.Clear();
+        this.DropPendingNames();
+        this.Clear(keep && _open);
         this.ShowState();
         if (_open)
         {
@@ -636,6 +672,11 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         int atLeast = asMany ? this.Rows.Count : 0;
         _reading = true;
         _loadingMore = false;
+        if (!_loaded)
+        {
+            this.Screen.Begin();
+        }
+
         this.ShowState();
 
         CustomerBookPage page = await this.ReadAsync(null).ConfigureAwait(true);
@@ -656,6 +697,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         if (page.Status != OpStatus.Ok)
         {
             _failure = page.Status;
+            this.Screen.Stop();
             this.ShowState();
             return;
         }
@@ -682,6 +724,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         }
 
         this.Rows.SynchronizeTo(rows);
+        this.Screen.End();
         this.AskNames();
         this.ShowState();
     }
@@ -799,12 +842,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         bool none = this.Rows.Count == 0;
         this.IsRefused = _failure == OpStatus.Forbidden;
         this.IsOffline = _failure is not null && !this.IsRefused;
-        this.IsLoading = none && _failure is null && (_reading || _typing || !_loaded);
-        bool empty = none && _failure is null && !_reading && !_typing && _loaded;
+        bool held = this.Screen.IsSkeleton;
+        this.IsLoading = held;
+        bool empty = none && _failure is null && !_reading && !_typing && _loaded && !held;
         bool narrowed = this.SearchText.Trim().Length > 0 || this.HasChoices;
         this.IsNothingFound = empty && narrowed;
         this.IsEmpty = empty && !narrowed;
-        this.CountText = !_loaded || _total <= 0
+        this.CountText = !_loaded || held || _total <= 0
             ? string.Empty
             : _loc.Format("BookCountFormat", _total.ToString("N0", _loc.ActiveCulture) + (_totalIsMore ? "+" : string.Empty));
     }
@@ -824,18 +868,40 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         foreach (Guid id in unknown)
         {
             _names[id] = string.Empty;
+            _ = _asking.Add(id);
         }
 
         _ = this.ReadNamesAsync(care, unknown);
     }
 
+    // Names under way belong to the question they were asked for: they are asked again with the next one.
+    private void DropPendingNames()
+    {
+        _namesGeneration++;
+        foreach (Guid id in _asking)
+        {
+            _ = _names.Remove(id);
+        }
+
+        _asking.Clear();
+    }
+
     private async Task ReadNamesAsync(ICustomerCareClient care, IReadOnlyList<Guid> memberIds)
     {
+        int generation = _namesGeneration;
         IReadOnlyDictionary<Guid, string>? names = await SaveCall
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await care.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
+
+        // The book was closed or asked again meanwhile.
+        if (generation != _namesGeneration)
+        {
+            return;
+        }
+
         foreach (Guid id in memberIds)
         {
+            _ = _asking.Remove(id);
             if (names is null)
             {
                 _ = _names.Remove(id);

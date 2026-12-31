@@ -37,6 +37,9 @@ public sealed partial class CustomerRowViewModel : ObservableObject
 
     internal CustomerDeal? Deal { get; set; }
 
+    // Still on screen for a moment, of an older question: nothing acts on it.
+    internal bool IsOld { get; set; }
+
     // The list or the column the row stands in.
     internal CustomerColumnViewModel? Bucket { get; set; }
 
