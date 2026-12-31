@@ -5,7 +5,7 @@ using System;
 using Nx.Domain.Push;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Push;
 
 public sealed class PushDeliveryPolicyTests
 {

@@ -12,7 +12,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Organizations;
 
 /// <summary>Managed (organization unit) rooms refuse every membership and name mutation, whoever the caller is.</summary>
 public sealed class OrganizationUnitManagedRoomTests

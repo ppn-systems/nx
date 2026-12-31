@@ -16,7 +16,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Relay;
 
 /// <summary>Login progress is relayed by the account-linking capability, not by a platform name (no database).</summary>
 public sealed class OmnichannelEventRelayLoginTests

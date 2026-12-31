@@ -21,7 +21,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Ordering, serialisation and failure behaviour of <see cref="OmnichannelInboundWorker"/> (no database).</summary>
 public sealed class OmnichannelInboundWorkerIsolationTests

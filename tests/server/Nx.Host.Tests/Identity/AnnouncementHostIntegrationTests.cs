@@ -7,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>The real PostgreSQL host, started as production starts it, handles what came due while nothing ran.</summary>
 [Trait("Category", "Integration")]

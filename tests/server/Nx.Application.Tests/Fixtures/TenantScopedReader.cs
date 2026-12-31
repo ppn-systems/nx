@@ -8,7 +8,7 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>
 /// Test-only reader that runs SQL as the tenant-pinned runtime role (Row Level Security applies),

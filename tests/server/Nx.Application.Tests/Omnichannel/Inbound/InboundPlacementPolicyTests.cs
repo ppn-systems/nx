@@ -5,7 +5,7 @@ using System;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>The rule that places an inbound provider row in the per-conversation <c>seq</c> space.</summary>
 public sealed class InboundPlacementPolicyTests

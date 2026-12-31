@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Application.Retention;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -24,9 +25,10 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>The sweep of unused profile pictures and the writers that race it, under the RLS-bound runtime role.</summary>
 [Trait("Category", "Integration")]

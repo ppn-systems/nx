@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>Pins the single room-level post rule shared by <see cref="RoomAuthorizer"/>, the Postgres timeline store and the in-memory double.</summary>
 public sealed class RoomPostRuleTests

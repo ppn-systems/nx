@@ -17,10 +17,10 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>The conversation event the worker publishes carries the kept name, not the thread id a nameless message came with.</summary>
 public sealed class OmnichannelInboundContactNameTests

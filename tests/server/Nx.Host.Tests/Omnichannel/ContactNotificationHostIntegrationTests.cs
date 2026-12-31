@@ -19,16 +19,18 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>A picture a connector process stores reaches a signed-in agent of the running host.</summary>
 [Collection("NxHostWebSocket")]

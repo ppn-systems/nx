@@ -24,7 +24,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Polls;
 
 /// <summary>A provider poll as a message with its mirror row, on PostgreSQL as the runtime role.</summary>
 [Trait("Category", "Integration")]

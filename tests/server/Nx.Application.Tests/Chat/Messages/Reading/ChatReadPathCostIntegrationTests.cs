@@ -13,15 +13,18 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>
 /// Counts, with <c>pg_stat_statements</c>, the transactions and statements of the chat read paths, and checks that the single

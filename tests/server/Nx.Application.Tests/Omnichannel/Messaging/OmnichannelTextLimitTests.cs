@@ -22,10 +22,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>A reply longer than one message of the platform may be is refused before anything is claimed or stored.</summary>
 public sealed class OmnichannelTextLimitTests

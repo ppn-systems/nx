@@ -21,7 +21,7 @@ using Nx.Domain.Omnichannel.Inbox;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>Stage order, isolation and logging of <see cref="InboundMessageFanOut"/> (no database).</summary>
 public sealed class InboundMessageFanOutTests

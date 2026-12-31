@@ -3,9 +3,10 @@
 
 using System;
 using Nx.Host.Composition;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 public sealed class PageTokenKeyLogTests
 {

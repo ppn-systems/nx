@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Role edit / delete refreshes every affected member with a constant number of store calls.</summary>
 public sealed class RoleChangeRefreshBatchTests

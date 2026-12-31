@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -13,7 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Push;
 
 /// <summary>
 /// A chat message and a reminder write a push row only for a member with an active push device of the same organization.

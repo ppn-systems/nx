@@ -22,10 +22,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Tags;
 
 /// <summary>Bulk and single tag writes evaluate visibility with one set-based query and never read conversations one by one.</summary>
 public sealed class TagServiceVisibilityBatchTests

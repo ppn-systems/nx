@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>Reads executed query plans, for the statements whose cost depends on reading a list once.</summary>
 internal static class PostgresPlan

@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
@@ -18,7 +20,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Push;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>
 /// Proves that the Chat, Identity and Push stores that adopted <see cref="OrganizationDbSession.OpenDeferredAsync"/> save one client-to-server

@@ -6,7 +6,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Decision table of the pure <see cref="AttachmentForwardPolicy"/>.</summary>
 public sealed class AttachmentForwardPolicyTests

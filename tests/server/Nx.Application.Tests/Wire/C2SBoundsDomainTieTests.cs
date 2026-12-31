@@ -44,7 +44,7 @@ using Nx.Domain.Omnichannel.Tags;
 using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Wire;
 
 /// <summary>
 /// Contracts must not reference <c>Nx.Domain</c>, so wire bounds duplicate the service limits; this test ties them.

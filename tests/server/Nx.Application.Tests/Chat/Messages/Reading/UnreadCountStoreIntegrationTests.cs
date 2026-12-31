@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Application.Retention;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Retention;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -17,10 +19,10 @@ using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Retention;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>Unread and mention counts after a concurrent mention and for messages a member deleted for themselves.</summary>
 [Trait("Category", "Integration")]

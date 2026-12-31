@@ -7,7 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Npgsql;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 /// <summary>Deterministic text dump of the PostgreSQL catalog used to prove schema equivalence and to guard the golden snapshot.</summary>
 internal static class SchemaCatalogDump

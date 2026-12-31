@@ -21,10 +21,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Outbound @mentions: accepted only for a known sender of the very group conversation on a channel whose capability row allows them; every other shape is Invalid before the claim.</summary>
 public sealed class OmnichannelOutboundMentionServiceTests

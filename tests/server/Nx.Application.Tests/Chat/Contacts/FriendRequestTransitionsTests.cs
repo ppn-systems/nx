@@ -6,7 +6,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Contacts;
 
 /// <summary>Full transition table for <see cref="FriendRequestTransitions"/>.</summary>
 public sealed class FriendRequestTransitionsTests

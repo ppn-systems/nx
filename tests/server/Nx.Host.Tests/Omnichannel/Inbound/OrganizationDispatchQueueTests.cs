@@ -13,7 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 public sealed class OrganizationDispatchQueueTests : IDisposable
 {

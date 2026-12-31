@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>Pure byte-stream tests for <see cref="PgFrameCounter"/>; no Docker.</summary>
 public sealed class PgFrameCounterTests

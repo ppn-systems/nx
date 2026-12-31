@@ -17,9 +17,10 @@ using Nalix.Network.RateLimiting;
 using Nalix.Environment.Configuration;
 using Nalix.Runtime.Options;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 [Collection("NxHostWebSocket")]
 public sealed class ConnectionQuotaWebSocketIntegrationTests

@@ -5,11 +5,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Set-based room member insert against the real schema and forced RLS.</summary>
 [Trait("Category", "Integration")]

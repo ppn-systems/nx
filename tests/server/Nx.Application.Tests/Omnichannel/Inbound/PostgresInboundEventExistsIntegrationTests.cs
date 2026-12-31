@@ -16,7 +16,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>The question a connector asks before it downloads media, under the RLS-bound runtime role.</summary>
 [Trait("Category", "Integration")]

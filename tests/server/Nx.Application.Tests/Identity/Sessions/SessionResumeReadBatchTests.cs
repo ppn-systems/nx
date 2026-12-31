@@ -6,13 +6,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Identity;
+using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identity;
 using Xunit;
-using ResumeHarness = Nx.Application.Tests.SessionResumeCharacterizationTests.ResumeHarness;
-using Scenario = Nx.Application.Tests.SessionResumeCharacterizationTests.Scenario;
+using ResumeHarness = Nx.Application.Tests.Identity.Sessions.SessionResumeCharacterizationTests.ResumeHarness;
+using Scenario = Nx.Application.Tests.Identity.Sessions.SessionResumeCharacterizationTests.Scenario;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>Pins the store-call shape of session resume and sign-in after the single-session reads.</summary>
 public sealed class SessionResumeReadBatchTests

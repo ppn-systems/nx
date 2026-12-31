@@ -8,7 +8,7 @@ using System.Globalization;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>
 /// Records every log entry so a failing integration test can print the server log. Each entry says how many thread pool

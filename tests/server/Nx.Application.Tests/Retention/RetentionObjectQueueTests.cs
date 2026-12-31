@@ -15,10 +15,10 @@ using Nx.Application.Retention;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>How one pass of <see cref="RetentionPurgeService"/> empties the queue of stored objects (no database).</summary>
 public sealed class RetentionObjectQueueTests

@@ -11,16 +11,17 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms.Invitations;
 
 /// <summary>The invitee's open invitation list is told about an invitation a membership change closed, and only then.</summary>
 public sealed class RoomInvitationClosedPushServiceTests

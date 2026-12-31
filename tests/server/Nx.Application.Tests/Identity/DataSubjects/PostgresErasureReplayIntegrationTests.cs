@@ -25,10 +25,10 @@ using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.DataSubjects;
 
 /// <summary>
 /// The whole restore path with the real <c>deploy/backup/backup.sh</c>, <c>age</c>, <c>pg_dump</c> and <c>pg_restore</c>

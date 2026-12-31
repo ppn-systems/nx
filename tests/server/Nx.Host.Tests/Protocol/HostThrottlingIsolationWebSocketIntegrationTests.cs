@@ -13,10 +13,11 @@ using Nalix.Framework.Injection.DI;
 using Nalix.Runtime.Throttling;
 using Nx.Contracts.Common;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 [Collection("NxHostWebSocket")]
 public sealed class HostThrottlingIsolationWebSocketIntegrationTests

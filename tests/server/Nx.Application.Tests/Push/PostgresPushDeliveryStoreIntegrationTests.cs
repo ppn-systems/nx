@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Push;
+using Nx.Application.Tests.Fixtures;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
@@ -18,7 +19,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Push;
 
 [Trait("Category", "Integration")]
 public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime

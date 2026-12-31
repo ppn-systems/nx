@@ -16,7 +16,7 @@ using Nx.Server.TestDoubles;
 using Xunit;
 using Nx.Abstractions.Persistence.Omnichannel;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 [Trait("Category", "Integration")]
 public sealed class ConversationMarkerStoreIntegrationTests : IAsyncLifetime

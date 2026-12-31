@@ -21,10 +21,11 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Pins that pinning a message uses the shared room-access guard (one lookup) and that removed members lose pin and typing access at once.</summary>
 public sealed class PinMessageAccessGuardTests

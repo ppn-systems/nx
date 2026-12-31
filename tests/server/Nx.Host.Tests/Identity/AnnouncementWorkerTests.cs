@@ -14,7 +14,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 public sealed class AnnouncementWorkerTests
 {

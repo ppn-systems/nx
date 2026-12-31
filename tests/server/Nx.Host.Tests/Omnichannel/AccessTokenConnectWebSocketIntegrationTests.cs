@@ -29,15 +29,19 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>Real WebSocket tests for <c>ConnectAccessTokenAccount</c> (0x400C): write-only token, permissions, tenancy and disconnect.</summary>
 [Collection("NxHostWebSocket")]

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>DB-free checks of the SQL smoke catalog (runs on every CI leg).</summary>
 public sealed class SqlSmokeCatalogTests

@@ -15,6 +15,7 @@ using Nx.Abstractions.Persistence.Retention;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -24,10 +25,12 @@ using Nx.Domain.Identity;
 using Nx.Domain.Retention;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>Orchestration of <see cref="RetentionPurgeService"/> over fake stores (no database).</summary>
 public sealed class RetentionPurgeServiceTests

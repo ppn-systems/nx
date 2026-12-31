@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>
 /// Test-local TCP relay in front of PostgreSQL that counts client-to-server "turns": a turn is a client write burst that follows

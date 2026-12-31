@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Application.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Routing;
 
 /// <summary>Builds the injected routing collaborator graph over the in-memory test doubles.</summary>
 internal static class RoutingServiceComposer

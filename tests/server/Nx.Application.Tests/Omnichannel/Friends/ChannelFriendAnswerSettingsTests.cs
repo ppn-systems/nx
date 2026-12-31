@@ -5,7 +5,7 @@ using System;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Friends;
 
 public sealed class ChannelFriendAnswerSettingsTests
 {

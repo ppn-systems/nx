@@ -9,7 +9,7 @@ using Nx.Contracts.Common.Wire.S2C;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>Positive control for "nothing arrives" checks.</summary>
 internal static class SocketFence

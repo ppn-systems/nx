@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 /// <summary>The watch of a realtime double that keeps no groups: there is never a removal to settle.</summary>
 public sealed class NoRoomGroupWatch : IRoomGroupWatch

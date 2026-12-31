@@ -7,7 +7,7 @@ using Nx.Application.Identity;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.DataSubjects;
 
 public sealed class GroupSenderPseudonymTests
 {

@@ -13,6 +13,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
@@ -26,9 +27,10 @@ using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>The sweep of chat files that no message holds, and the writers that race it, under the RLS-bound runtime role.</summary>
 [Trait("Category", "Integration")]

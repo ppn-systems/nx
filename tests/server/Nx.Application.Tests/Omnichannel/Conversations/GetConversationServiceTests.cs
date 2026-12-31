@@ -20,10 +20,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 /// <summary>Reading one conversation: gate, tenancy, visibility and the caller's own read position.</summary>
 public sealed class GetConversationServiceTests

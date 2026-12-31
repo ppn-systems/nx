@@ -24,10 +24,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 /// <summary>Load-older rules of <see cref="OmnichannelService"/>: stored rows first, one gated provider command otherwise.</summary>
 public sealed class ConversationHistoryServiceTests

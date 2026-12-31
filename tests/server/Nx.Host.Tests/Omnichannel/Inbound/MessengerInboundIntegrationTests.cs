@@ -26,9 +26,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>PostgreSQL-backed tests of the Messenger inbound path: claim by channel kind, translation, quotes and isolation.</summary>
 [Trait("Category", "Integration")]

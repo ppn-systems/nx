@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -21,7 +22,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 [Trait("Category", "Integration")]
 public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime

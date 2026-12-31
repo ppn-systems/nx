@@ -16,7 +16,7 @@ using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>
 /// Pins every <c>SqlEnumValues</c> fragment to the numeric value of the C# enum member it names, so a SQL constant

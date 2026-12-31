@@ -5,13 +5,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>PostgreSQL checks for migration 0011 and the per-member read positions that back read receipts.</summary>
 [Trait("Category", "Integration")]

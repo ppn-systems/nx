@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Pins the built-in system role grant matrix, in particular the narrowed Supervisor role (prompt 185).</summary>
 public sealed class SystemRoleGrantMatrixTests

@@ -9,7 +9,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>
 /// A loopback TCP relay that counts what the server sends: the bytes as they cross the wire. It can also stop taking

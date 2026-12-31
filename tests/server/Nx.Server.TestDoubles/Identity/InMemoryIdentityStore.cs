@@ -18,7 +18,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter, ILocalDataKeyShareStore
 {

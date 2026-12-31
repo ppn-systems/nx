@@ -5,7 +5,7 @@ using System;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging.Delivery;
 
 /// <summary>Decision tables of the pure <see cref="OutboundDeliveryPolicy"/>.</summary>
 public sealed class OutboundDeliveryPolicyTests

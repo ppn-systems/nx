@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Routing;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Routing;
 
 /// <summary>Decision table of the pure routing-settings admin rules.</summary>
 public sealed class RoutingSettingsRulesTests

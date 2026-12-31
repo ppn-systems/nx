@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -15,7 +16,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms.Invitations;
 
 /// <summary>A membership write settles or cancels the member's pending invitation, so an old one never brings a removed member back.</summary>
 [Trait("Category", "Integration")]

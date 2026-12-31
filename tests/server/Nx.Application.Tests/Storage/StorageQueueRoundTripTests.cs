@@ -12,13 +12,14 @@ using Nx.Abstractions.Persistence.Retention;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Retention;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Statement counts and per-row outcomes of the storage delete queue and pending-upload sweep over the in-memory store.</summary>
 public sealed class StorageQueueRoundTripTests

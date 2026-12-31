@@ -21,10 +21,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>Pins the <c>SendMessageAsync</c> status precedence after the pre-send reads were batched into one precheck.</summary>
 public sealed class RoomSendPrecheckStatusTests

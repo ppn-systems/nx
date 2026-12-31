@@ -25,9 +25,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>
 /// PostgreSQL-backed tests of inbound retry behaviour: backoff of transient failures, dead-lettering of poison payloads,

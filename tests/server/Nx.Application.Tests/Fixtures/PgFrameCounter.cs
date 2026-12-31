@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>
 /// Counts PostgreSQL frontend messages of ONE connection from the client-to-server byte stream, independent of how the bytes

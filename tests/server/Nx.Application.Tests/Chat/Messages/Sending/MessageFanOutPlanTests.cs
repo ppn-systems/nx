@@ -8,7 +8,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>Who a new message mentions and notifies (<see cref="MessageFanOutPlan"/>), without a database.</summary>
 public sealed class MessageFanOutPlanTests

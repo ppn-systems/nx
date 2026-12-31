@@ -26,9 +26,11 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>
 /// A password sign-in overlapping a change that ends sessions, against PostgreSQL under the runtime role. Each pair runs

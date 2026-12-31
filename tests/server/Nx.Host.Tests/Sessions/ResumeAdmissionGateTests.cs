@@ -11,7 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Handlers.Session;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 public sealed partial class ResumeAdmissionGateTests
 {

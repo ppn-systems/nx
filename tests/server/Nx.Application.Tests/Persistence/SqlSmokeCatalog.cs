@@ -10,7 +10,7 @@ using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>One hand-written SQL constant, named <c>Type.Field</c>.</summary>
 internal readonly record struct SqlEntry(string Name, string Sql, bool IsFragment);

@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 public sealed class ConversationMarkerPolicyTests
 {

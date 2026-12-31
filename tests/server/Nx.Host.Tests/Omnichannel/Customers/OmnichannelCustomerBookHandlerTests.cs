@@ -12,7 +12,7 @@ using Nx.Domain.Omnichannel.Customers;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Customers;
 
 /// <summary>What the packets of the book of customers ask of the service, and what a customer of it looks like on the wire.</summary>
 public sealed class OmnichannelCustomerBookHandlerTests

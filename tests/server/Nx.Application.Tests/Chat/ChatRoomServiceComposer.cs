@@ -7,9 +7,10 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Storage;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 /// <summary>Composes <see cref="ChatTestServices"/> from an <see cref="InMemoryChatStore"/> the same way the host does.</summary>
 internal static class ChatRoomServiceComposer

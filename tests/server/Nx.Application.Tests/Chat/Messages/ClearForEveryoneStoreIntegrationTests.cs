@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Retention;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Contracts.Chat.Messages;
@@ -21,7 +22,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Clearing a group's history for every member, against PostgreSQL as the runtime role.</summary>
 [Trait("Category", "Integration")]

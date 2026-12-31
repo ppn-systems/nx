@@ -8,7 +8,7 @@ using Npgsql;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>Pins the behaviour of the shared per-process PostgreSQL test cluster (template clones, empty databases, cleanup).</summary>
 [Trait("Category", "Integration")]

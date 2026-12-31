@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>The single outbound decision: direct always, group for send, reaction, recall and seen on a channel with the Groups capability; undefined kinds and actions fail closed.</summary>
 public sealed class ConversationOutboundPolicyTests

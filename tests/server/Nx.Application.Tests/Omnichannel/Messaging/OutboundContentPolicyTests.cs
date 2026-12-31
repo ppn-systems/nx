@@ -6,7 +6,7 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Decision table of <see cref="OutboundContentPolicy"/>.</summary>
 public sealed class OutboundContentPolicyTests

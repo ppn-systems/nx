@@ -20,7 +20,7 @@ using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Reports;
 
 /// <summary>The customer-care figures against PostgreSQL, through the runtime role where isolation is asserted.</summary>
 [Trait("Category", "Integration")]

@@ -10,7 +10,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 public sealed class UnavailableStorageServiceTests
 {

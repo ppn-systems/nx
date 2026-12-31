@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Pins <see cref="EffectivePermissionSet.IsOrganizationAdminOrOwner"/> to the summary-role projection.</summary>
 public sealed class EffectivePermissionSetOrganizationAdminTests

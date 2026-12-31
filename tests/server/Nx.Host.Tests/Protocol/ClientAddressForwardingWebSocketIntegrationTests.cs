@@ -14,9 +14,10 @@ using Nalix.Framework.Injection;
 using Nalix.Framework.Injection.DI;
 using Nalix.Network.RateLimiting;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 [Collection("NxHostWebSocket")]
 public sealed class ClientAddressForwardingWebSocketIntegrationTests

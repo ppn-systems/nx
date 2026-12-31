@@ -17,7 +17,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Relay;
 
 public sealed class OmnichannelEventRelayQrLoginTests
 {

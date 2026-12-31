@@ -10,7 +10,7 @@ using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Storage;
 
 /// <summary>Sums and limits held in memory; the figures are whatever the test sets.</summary>
 public sealed class InMemoryStorageUsageStore : IStorageUsageStore

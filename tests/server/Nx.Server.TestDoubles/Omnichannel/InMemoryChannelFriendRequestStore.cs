@@ -12,7 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// Thread-safe in-memory <see cref="IChannelFriendRequestStore"/>. It applies the same order as the SQL store: cooldown, then daily cap, then insert,

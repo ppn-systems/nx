@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using Nx.Contracts.Tests;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>
 /// Fails when a SQL constant (read from the raw-string source, see the test) compares or assigns a bare integer to an enum-valued column (use a

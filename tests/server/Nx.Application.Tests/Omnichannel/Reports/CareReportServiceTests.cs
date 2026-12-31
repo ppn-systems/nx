@@ -19,10 +19,10 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Reports;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Reports;
 
 /// <summary>Who may read the customer-care figures, and what the store is asked for.</summary>
 public sealed class CareReportServiceTests

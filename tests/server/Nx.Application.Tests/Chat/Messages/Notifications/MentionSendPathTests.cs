@@ -21,10 +21,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Notifications;
 
 /// <summary>Mention behaviour of the send path beyond <c>RoomSendPrecheckStatusTests</c>: room-membership drops, <c>@all</c> rules, outbox and badge effects.</summary>
 public sealed class MentionSendPathTests

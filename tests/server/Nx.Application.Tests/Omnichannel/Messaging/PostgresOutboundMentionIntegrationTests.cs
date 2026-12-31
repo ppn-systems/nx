@@ -18,7 +18,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Outbound mention rows are written in the message transaction, isolated by organization, and the known-sender query matches the participants list.</summary>
 [Trait("Category", "Integration")]

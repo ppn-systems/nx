@@ -17,7 +17,7 @@ using Nx.Handlers.Storage;
 using Nx.Infrastructure.Storage;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Storage;
 
 /// <summary>A sidecar that does not answer must end as an answer of the server, not as the handler's own time limit.</summary>
 public sealed class StorageLinkTimeLimitTests

@@ -17,6 +17,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -25,10 +26,10 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Push;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>
 /// Pins the observable behaviour of session resume (<c>AuthenticateSession</c>) and email + password sign-in:

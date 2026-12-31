@@ -9,7 +9,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// Records what the filtered inbox is asked and answers with what a test set. What passes a filter is decided by the

@@ -9,7 +9,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>The send packet's mentions reach the command unchanged; a packet without mentions maps to an empty list.</summary>
 public sealed class OmnichannelOutboundMentionWireMapperTests

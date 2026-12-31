@@ -29,10 +29,11 @@ using Nx.Domain.Omnichannel;
 using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Security;
 using Nx.Host.Tests.Realtime;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 public sealed class OmnichannelGroupParticipantHandlerTests
 {

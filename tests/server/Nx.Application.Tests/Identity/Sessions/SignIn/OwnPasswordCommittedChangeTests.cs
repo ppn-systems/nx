@@ -21,10 +21,11 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>Once the new password is written, nothing after it can turn the change into a failure.</summary>
 public sealed class OwnPasswordCommittedChangeTests

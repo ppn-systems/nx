@@ -9,7 +9,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Decision table of <see cref="RoomAuthorizer.CanManageRoomSettings"/> and its delegation to <see cref="RoomSettingsAccess"/>.</summary>
 public sealed class RoomAuthorizerRoomSettingsAccessTests

@@ -31,9 +31,12 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>The purge of expired connector commands against PostgreSQL.</summary>
 [Trait("Category", "Integration")]

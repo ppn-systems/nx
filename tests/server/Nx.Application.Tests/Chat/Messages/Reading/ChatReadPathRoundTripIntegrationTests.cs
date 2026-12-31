@@ -6,6 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -14,7 +16,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>
 /// Proves on PostgreSQL, relative to the one-batch <c>GetRoomAsync</c>, what the member reads, the hydrated pages and the locked

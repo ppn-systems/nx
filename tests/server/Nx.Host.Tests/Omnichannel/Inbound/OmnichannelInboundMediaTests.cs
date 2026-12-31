@@ -25,9 +25,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>
 /// PostgreSQL-backed tests for how the inbound worker consumes payload V1 (legacy URL attachments) and V2 (re-hosted

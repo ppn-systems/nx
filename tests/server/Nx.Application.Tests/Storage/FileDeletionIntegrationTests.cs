@@ -21,6 +21,8 @@ using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Retention;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -37,10 +39,11 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Retention;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Deleting files of chat messages over PostgreSQL: what goes, what stays, who may, and what is written and pushed.</summary>
 [Trait("Category", "Integration")]

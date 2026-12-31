@@ -15,6 +15,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
@@ -28,10 +29,12 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>
 /// A deleted room does not exist for anyone but the audited oversee mode: every operation that takes a room id answers

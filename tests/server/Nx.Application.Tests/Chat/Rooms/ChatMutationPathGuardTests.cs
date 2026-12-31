@@ -22,10 +22,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Pins that join, add members, leave, send and respond room invitation share the guard: status mapping, fail-closed ordering and lookup counts.</summary>
 public sealed class ChatMutationPathGuardTests

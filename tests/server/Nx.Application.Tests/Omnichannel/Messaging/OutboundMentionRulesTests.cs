@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 public sealed class OutboundMentionRulesTests
 {

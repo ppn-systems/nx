@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
@@ -16,7 +17,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging.Delivery;
 
 /// <summary>The ordered attachment-then-text outbound parts of one message (real PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]

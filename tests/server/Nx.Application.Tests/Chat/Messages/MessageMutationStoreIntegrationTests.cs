@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -18,7 +20,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Testcontainers evidence for edit/recall: one room seq per effective change, rollback otherwise, tombstone, sync convergence, audit privacy.</summary>
 [Trait("Category", "Integration")]

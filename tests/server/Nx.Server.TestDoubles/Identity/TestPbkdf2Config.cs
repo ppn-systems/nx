@@ -4,7 +4,7 @@
 using Nalix.Codec.Options;
 using Nalix.Environment.Configuration;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 /// <summary>
 /// Configures fast PBKDF2 iteration counts for unit and integration tests.

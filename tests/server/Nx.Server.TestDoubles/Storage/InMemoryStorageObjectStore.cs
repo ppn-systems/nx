@@ -11,7 +11,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Storage;
 
 /// <summary>
 /// Thread-safe, organization-isolated in-memory implementation of <see cref="IStorageObjectStore"/> for tests.

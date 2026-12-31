@@ -18,10 +18,10 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.DataSubjects;
 
 public sealed class DataSubjectErasureRunnerTests
 {

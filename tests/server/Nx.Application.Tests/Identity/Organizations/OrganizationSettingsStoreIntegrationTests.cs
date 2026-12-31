@@ -15,7 +15,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Organizations;
 
 /// <summary>PostgreSQL-backed organization chat-settings store tests: one transaction, no-op on equal value, tenant isolation.</summary>
 [Trait("Category", "Integration")]

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -13,10 +14,10 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.DataSubjects;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
-using Nx.Server.TestDoubles;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>
 /// Proves on PostgreSQL that every writer of roles or assignments waits for the organization's permission write lock, and

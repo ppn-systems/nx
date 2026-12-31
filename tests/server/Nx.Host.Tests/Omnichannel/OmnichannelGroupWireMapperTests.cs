@@ -10,7 +10,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>The wire mapper carries the conversation kind, member count and message sender.</summary>
 public sealed class OmnichannelGroupWireMapperTests

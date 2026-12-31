@@ -9,7 +9,7 @@ using System.Text;
 using Nx.Infrastructure.Migrations;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 public sealed class BaselineSchemaMigrationTests
 {

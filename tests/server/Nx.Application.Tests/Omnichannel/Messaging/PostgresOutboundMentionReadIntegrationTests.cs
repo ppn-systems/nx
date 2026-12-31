@@ -18,7 +18,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>The connector reads the mentions of a send job through the job id, in ordinal order, and only inside its own organization.</summary>
 [Trait("Category", "Integration")]

@@ -20,13 +20,16 @@ using Nx.Handlers.Identity;
 using Nx.Handlers.Session;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Identity;
 using ClientSignInOutcome = Nx.Socket.Identity.SignInWithPasswordOutcome;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 // Every test class that builds a host or resumes sessions is in the "NxHostWebSocket" collection, which xUnit runs
 // serially, so swapping the static IdentityHandlers.ResumeGate here cannot throttle any other test; the original

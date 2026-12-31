@@ -54,7 +54,7 @@ using Nx.Handlers.Storage;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 /// <summary>Pins the Unauthorized reply (status, echoed ids, empty or default payload) of every reply-bearing chat, identity, push and storage handler.</summary>
 public sealed class HandlerUnauthorizedReplyTests

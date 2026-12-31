@@ -16,7 +16,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 /// <summary>Channel administration: the same policy and effects as the PostgreSQL store, without the audit log.</summary>
 public sealed partial class InMemoryChatStore : IRoomAdministrationStore

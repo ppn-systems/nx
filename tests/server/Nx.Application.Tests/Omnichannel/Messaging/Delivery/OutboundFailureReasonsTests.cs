@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging.Delivery;
 
 /// <summary>Every reason code a connector or the store writes has a row that says what the agent can do.</summary>
 public sealed class OutboundFailureReasonsTests

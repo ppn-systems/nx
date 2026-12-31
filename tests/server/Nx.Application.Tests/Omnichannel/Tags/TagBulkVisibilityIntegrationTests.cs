@@ -27,9 +27,11 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Tags;
 
 /// <summary>
 /// PostgreSQL tests for the real <see cref="TagService"/> over the real tag, conversation and inbox query stores: bulk and

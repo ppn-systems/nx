@@ -9,13 +9,15 @@ using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Contracts.Common;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>The real PostgreSQL host, composed as production composes it, gives a member their stored value.</summary>
 [Trait("Category", "Integration")]

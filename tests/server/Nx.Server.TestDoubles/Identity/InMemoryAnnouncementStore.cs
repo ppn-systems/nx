@@ -11,7 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 /// <summary>In-memory <see cref="IAnnouncementStore"/> with the limit, state and handled-once rules of the PostgreSQL store.</summary>
 public sealed class InMemoryAnnouncementStore : IAnnouncementStore

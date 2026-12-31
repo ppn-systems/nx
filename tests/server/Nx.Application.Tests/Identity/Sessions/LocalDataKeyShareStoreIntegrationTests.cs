@@ -16,9 +16,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>The store as production runs it: through the runtime role, under row-level security.</summary>
 [Trait("Category", "Integration")]

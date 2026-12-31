@@ -17,12 +17,15 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using SignInWithPasswordOutcome = Nx.Socket.Identity.SignInWithPasswordOutcome;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 /// <summary>A revoked session does not stay open because a device stopped reading.</summary>
 [Collection("NxHostWebSocket")]

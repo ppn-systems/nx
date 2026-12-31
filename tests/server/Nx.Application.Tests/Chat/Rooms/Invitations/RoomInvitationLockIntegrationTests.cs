@@ -10,6 +10,7 @@ using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -18,7 +19,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms.Invitations;
 
 /// <summary>
 /// An invitation sent while another writer holds the room row is written only after that writer committed, or not at all.

@@ -19,7 +19,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>
 /// The photos of one Messenger message, staged by the Sidecar's processor into PostgreSQL, are claimed in the order Meta sent

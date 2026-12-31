@@ -15,6 +15,8 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -28,9 +30,12 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Wire;
 
 /// <summary>Wire timestamp and undefined-enum validation at the service/domain layer (no containers).</summary>
 public sealed class WireInputValidationTests

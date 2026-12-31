@@ -16,6 +16,8 @@ using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
@@ -37,9 +39,13 @@ using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 public sealed class StorageAndManagementTests
 {

@@ -14,10 +14,10 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>The storage limit: admission of uploads, and reading and setting it.</summary>
 public sealed class StorageQuotaTests

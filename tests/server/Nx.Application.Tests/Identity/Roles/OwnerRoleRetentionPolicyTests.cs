@@ -8,7 +8,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Decision table for the pure "member keeps an owner role without an expiry" rule.</summary>
 public sealed class OwnerRoleRetentionPolicyTests

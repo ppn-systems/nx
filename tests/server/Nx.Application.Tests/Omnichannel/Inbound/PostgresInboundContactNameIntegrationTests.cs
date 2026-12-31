@@ -18,7 +18,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>The name of a contact and of a channel identity when messages come with and without one, on PostgreSQL.</summary>
 [Trait("Category", "Integration")]

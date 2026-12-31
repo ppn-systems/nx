@@ -5,7 +5,7 @@ using Nx.Contracts.Identity.Units.C2S;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Wire;
 
 /// <summary>Ties the wire-level cap on <c>SetOrganizationUnitMembers</c> to the domain cap (layering forbids sharing one constant).</summary>
 public sealed class OrganizationUnitLimitsTests

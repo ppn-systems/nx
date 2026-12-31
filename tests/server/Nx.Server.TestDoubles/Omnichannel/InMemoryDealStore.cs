@@ -15,7 +15,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory <see cref="IDealStore"/>, <see cref="IDealStageStore"/> and <see cref="IDealPipelineStore"/> for service tests.

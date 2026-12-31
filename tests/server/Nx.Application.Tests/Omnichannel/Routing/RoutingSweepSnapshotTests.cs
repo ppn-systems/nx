@@ -27,10 +27,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Routing;
 
 /// <summary>Exact round-trip counts of the routing sweep: settings, pool, availability and member statuses are read once per pass.</summary>
 public sealed class RoutingSweepSnapshotTests

@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Routing;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Routing;
 
 public sealed class RoutingDomainTests
 {

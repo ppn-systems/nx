@@ -10,14 +10,18 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Identity.Members;
+using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.StaffRecords;
 
 /// <summary>Only a standing owner makes, changes or gives a role that carries a staff record node.</summary>
 public sealed class StaffRoleGrantTests

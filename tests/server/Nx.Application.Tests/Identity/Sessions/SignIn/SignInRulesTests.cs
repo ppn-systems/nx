@@ -6,7 +6,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>The decisions the domain makes from an organization's sign-in rules.</summary>
 public sealed class SignInRulesTests

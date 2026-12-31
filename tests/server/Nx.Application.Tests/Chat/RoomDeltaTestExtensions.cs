@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Domain.Chat;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 /// <summary>Reads a <see cref="RoomDelta"/> as its rows and paging flag, for tests that need no more.</summary>
 internal static class RoomDeltaTestExtensions

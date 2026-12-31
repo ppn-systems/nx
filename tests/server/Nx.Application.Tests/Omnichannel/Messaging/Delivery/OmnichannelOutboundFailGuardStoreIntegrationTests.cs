@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
@@ -15,7 +16,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging.Delivery;
 
 /// <summary><c>FailOutboundJob</c> only applies to a job that is still claimed (real PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]

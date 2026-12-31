@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -24,7 +25,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 [Trait("Category", "Integration")]
 public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime

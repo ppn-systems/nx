@@ -10,7 +10,7 @@ using Nx.Host.Configuration;
 using NSubstitute;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Configuration;
 
 public sealed class ClientAddressOptionsTests : IDisposable
 {

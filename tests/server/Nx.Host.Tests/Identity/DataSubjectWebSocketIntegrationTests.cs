@@ -23,12 +23,15 @@ using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 [Collection("NxHostWebSocket")]
 public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime

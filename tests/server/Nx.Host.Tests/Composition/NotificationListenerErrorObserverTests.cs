@@ -11,7 +11,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 /// <summary>Listener error observer wiring of the omnichannel host workers (no database).</summary>
 public sealed class NotificationListenerErrorObserverTests

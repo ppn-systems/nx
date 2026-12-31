@@ -16,7 +16,7 @@ using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Cutoff, throttle, batching, privacy and wiring of <see cref="InboundPayloadRedactor"/> (no database).</summary>
 public sealed class InboundPayloadRedactorTests

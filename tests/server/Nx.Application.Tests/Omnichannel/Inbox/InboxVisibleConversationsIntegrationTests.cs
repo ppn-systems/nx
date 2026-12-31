@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Routing;
@@ -16,7 +18,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// PostgreSQL tests for <see cref="PostgresInboxQueryStore.ListVisibleConversationIdsAsync"/>: the set-based visibility

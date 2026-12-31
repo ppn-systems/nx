@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Domain.Chat;
@@ -21,7 +22,7 @@ using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity;
 
 [Trait("Category", "Integration")]
 public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime

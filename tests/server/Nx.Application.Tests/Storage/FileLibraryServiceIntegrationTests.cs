@@ -27,7 +27,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>The file library over PostgreSQL: what is listed, what stays closed, and what each view writes to the audit log.</summary>
 [Trait("Category", "Integration")]

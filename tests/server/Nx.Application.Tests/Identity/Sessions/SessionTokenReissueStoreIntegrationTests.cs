@@ -6,12 +6,13 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Npgsql;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>Proves on PostgreSQL that a re-issue touches the session and writes its audit row in one transaction.</summary>
 [Trait("Category", "Integration")]

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Microsoft.Extensions.Time.Testing;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>A fake clock that records the period of every timer created on it.</summary>
 internal sealed class RecordingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)

@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
@@ -21,7 +23,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>
 /// Proves that the omnichannel, routing and storage stores that adopted <see cref="OrganizationDbSession.OpenDeferredAsync"/> save one

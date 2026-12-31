@@ -21,10 +21,12 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>Which changes to tags, shared quick replies and availability reach the audit log, and with what.</summary>
 public sealed class OmnichannelAdminAuditTests

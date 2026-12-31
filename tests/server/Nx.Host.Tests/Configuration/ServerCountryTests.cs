@@ -13,10 +13,11 @@ using Nx.Contracts.Omnichannel.Proxies.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Omnichannel;
 using Nx.Host.Composition;
+using Nx.Host.Tests.Fixtures;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Configuration;
 
 public sealed class ServerCountryTests
 {

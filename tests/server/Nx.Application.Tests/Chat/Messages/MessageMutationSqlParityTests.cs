@@ -6,7 +6,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Locks the SQL to the Domain mutation policy: the policy decides under the row lock, the SQL carries no guards.</summary>
 public sealed class MessageMutationSqlParityTests

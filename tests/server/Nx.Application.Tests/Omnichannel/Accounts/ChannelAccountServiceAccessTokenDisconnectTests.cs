@@ -14,7 +14,7 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Accounts;
 
 public sealed class ChannelAccountServiceAccessTokenDisconnectTests
 {

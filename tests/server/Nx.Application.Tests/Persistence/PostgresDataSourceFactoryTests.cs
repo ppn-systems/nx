@@ -6,7 +6,7 @@ using Npgsql;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 public sealed class PostgresDataSourceFactoryTests
 {

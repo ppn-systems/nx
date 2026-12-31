@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 public sealed class RoomAuthorizerAddMembersAccessTests
 {

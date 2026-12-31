@@ -16,7 +16,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>Redaction of processed inbound payloads to <c>{}</c> (PostgreSQL, forced RLS, explicit cutoffs).</summary>
 [Trait("Category", "Integration")]

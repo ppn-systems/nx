@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Decision table for <see cref="RoleAuthorizationPolicy.ResolveAssignableRoles"/> (statuses, anti-escalation, explicit-only oversee).</summary>
 public sealed class RoleAssignmentResolutionTests

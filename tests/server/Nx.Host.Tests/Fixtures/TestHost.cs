@@ -12,7 +12,7 @@ using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Socket.Connection;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>
 /// Ports for the hosts and relays of these tests. A free port can be taken by another process before it is bound, so

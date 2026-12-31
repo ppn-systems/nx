@@ -5,7 +5,7 @@ using System;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Unit tests of the pure inbound retry schedule.</summary>
 public sealed class InboundRetryPolicyTests

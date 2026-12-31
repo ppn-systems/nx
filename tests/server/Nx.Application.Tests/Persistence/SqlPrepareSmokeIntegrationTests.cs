@@ -7,10 +7,11 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>
 /// Sends every hand-written SQL constant to a real PostgreSQL 18 (PREPARE + EXPLAIN EXECUTE, never executed)

@@ -23,9 +23,10 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Members;
 
 /// <summary>A committed disable or password reset disconnects the member, or can be repeated until it has.</summary>
 public sealed class MemberAdminInterruptedDisconnectTests

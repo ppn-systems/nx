@@ -9,7 +9,7 @@ using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Role calls for tests that are not about revisions: they name the revision the role has now.</summary>
 internal static class OrganizationRoleTestExtensions

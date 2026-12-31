@@ -25,7 +25,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.FollowUps;
 
 /// <summary>
 /// Follow-ups on PostgreSQL: the one-open rule, the organization scope of every statement, firing, and what a finish, a new

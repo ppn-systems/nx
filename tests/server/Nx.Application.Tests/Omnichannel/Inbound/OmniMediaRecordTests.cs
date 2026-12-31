@@ -7,7 +7,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>The committed omnichannel media record built by <see cref="StorageDomainPolicy"/>.</summary>
 public sealed class OmniMediaRecordTests

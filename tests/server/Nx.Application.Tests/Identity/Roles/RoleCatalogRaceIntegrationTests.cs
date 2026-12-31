@@ -10,15 +10,17 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>
 /// Proves on PostgreSQL that a role write is never based on a catalog that is no longer committed: a rival commits after

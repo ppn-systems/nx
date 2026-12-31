@@ -12,12 +12,12 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
-using ResumeHarness = Nx.Application.Tests.SessionResumeCharacterizationTests.ResumeHarness;
-using Scenario = Nx.Application.Tests.SessionResumeCharacterizationTests.Scenario;
+using ResumeHarness = Nx.Application.Tests.Identity.Sessions.SessionResumeCharacterizationTests.ResumeHarness;
+using Scenario = Nx.Application.Tests.Identity.Sessions.SessionResumeCharacterizationTests.Scenario;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>A resume whose reply never reached the client: the retired token is answered with its replacement inside the overlap window.</summary>
 public sealed class SessionResumeLostReplyTests

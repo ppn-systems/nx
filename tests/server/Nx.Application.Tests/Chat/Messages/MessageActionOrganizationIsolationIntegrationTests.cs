@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -17,7 +18,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Cross-organization fail-closed evidence: a message id of organization A is invisible to organization B's edit and recall.</summary>
 [Trait("Category", "Integration")]

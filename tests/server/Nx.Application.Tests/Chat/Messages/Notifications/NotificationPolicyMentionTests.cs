@@ -7,7 +7,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Notifications;
 
 /// <summary>Pure mention matrix of <see cref="NotificationPolicy.EvaluateReason"/>.</summary>
 public sealed class NotificationPolicyMentionTests

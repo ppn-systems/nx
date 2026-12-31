@@ -12,7 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// Records what the book of customers is asked and answers with what a test set. Who is in the book and in which order is

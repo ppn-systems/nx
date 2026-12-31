@@ -10,7 +10,7 @@ using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Customers;
 
 /// <summary>What a customer in care looks like on the wire.</summary>
 public sealed class OmnichannelCustomerHandlerTests

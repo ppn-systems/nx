@@ -6,7 +6,7 @@ using Nx.Domain.Chat;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Contacts;
 
 /// <summary>Locks the SQL guards to the Domain transition policies.</summary>
 public sealed class ContactTransitionSqlParityTests

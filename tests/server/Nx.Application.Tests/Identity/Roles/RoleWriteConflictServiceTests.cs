@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>The service refuses a role or member change that is based on an older state, and writes nothing.</summary>
 public sealed class RoleWriteConflictServiceTests

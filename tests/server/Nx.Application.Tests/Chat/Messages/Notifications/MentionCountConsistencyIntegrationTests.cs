@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Retention;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Retention;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Infrastructure.Persistence;
 using Nx.Application.Retention;
@@ -16,10 +18,10 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Retention;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Notifications;
 
 /// <summary>
 /// <c>room_member.mention_count</c> stays consistent with <c>MarkRoomRead</c>'s recompute after recall and after the retention purge

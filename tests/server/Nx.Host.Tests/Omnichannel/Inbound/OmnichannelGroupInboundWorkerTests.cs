@@ -18,10 +18,10 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Group frames flow through the inbound worker into one group conversation, never a sender contact, never routing.</summary>
 public sealed class OmnichannelGroupInboundWorkerTests

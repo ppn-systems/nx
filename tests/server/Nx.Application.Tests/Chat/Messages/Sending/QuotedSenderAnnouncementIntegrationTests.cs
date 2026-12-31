@@ -15,10 +15,10 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>Who the announcement of a quoting send names as the writer of the quoted message, read from PostgreSQL.</summary>
 [Trait("Category", "Integration")]

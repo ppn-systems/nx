@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -18,10 +19,10 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Retention;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
-using Nx.Server.TestDoubles;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Board;
 
 /// <summary>Testcontainers evidence for polls: organization isolation, concurrent votes, no room sequence, and every way a poll ends.</summary>
 [Trait("Category", "Integration")]

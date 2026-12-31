@@ -17,6 +17,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -29,10 +30,11 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Members;
 
 /// <summary>The one list of people and what is done from it, on PostgreSQL through the runtime role.</summary>
 [Trait("Category", "Integration")]

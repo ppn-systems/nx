@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Storage;
@@ -17,7 +18,7 @@ using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Storage sums and limit on real PostgreSQL through the row-level-security bound runtime role.</summary>
 [Trait("Category", "Integration")]

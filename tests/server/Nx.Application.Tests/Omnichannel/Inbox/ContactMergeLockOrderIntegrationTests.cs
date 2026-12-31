@@ -20,7 +20,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// A contact merge against the writers it shares rows with. Each test holds one row in a second transaction, waits

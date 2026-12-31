@@ -11,12 +11,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 /// <summary>What the migration job, and the Host that migrates by itself, write when a migration fails or is stopped.</summary>
 public sealed class MigrateOnlyFailureLogTests

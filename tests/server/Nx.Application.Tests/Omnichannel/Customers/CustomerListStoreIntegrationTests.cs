@@ -21,7 +21,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Customers;
 
 /// <summary>
 /// The list of customers in care on PostgreSQL: who is in it, who sees whom, the filters at their borders, paging and the

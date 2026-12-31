@@ -16,7 +16,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>Placement of provider rows older than everything stored: before the first row, with a non-positive <c>seq</c> and no derived effects.</summary>
 [Trait("Category", "Integration")]

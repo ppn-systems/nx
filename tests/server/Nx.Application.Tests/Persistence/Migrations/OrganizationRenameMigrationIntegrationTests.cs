@@ -14,7 +14,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 /// <summary>Migration 0016 renames every abbreviated schema object without touching data, grants or forced RLS.</summary>
 [Trait("Category", "Integration")]

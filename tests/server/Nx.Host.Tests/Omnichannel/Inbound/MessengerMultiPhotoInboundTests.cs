@@ -22,10 +22,10 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>A Messenger message with several photos, from the Sidecar's staged events to the inbox (no database).</summary>
 public sealed class MessengerMultiPhotoInboundTests

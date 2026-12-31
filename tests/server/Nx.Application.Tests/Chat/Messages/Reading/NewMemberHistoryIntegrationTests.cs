@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
@@ -23,7 +24,7 @@ using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Persistence.Retention;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>"New members may see history: off" holds for every way into a room, from the first moment a member is in it.</summary>
 [Trait("Category", "Integration")]

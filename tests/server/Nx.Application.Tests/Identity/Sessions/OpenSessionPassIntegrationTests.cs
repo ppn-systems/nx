@@ -12,6 +12,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
@@ -25,9 +26,10 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>The open-session pass against PostgreSQL, under the runtime role.</summary>
 [Trait("Category", "Integration")]

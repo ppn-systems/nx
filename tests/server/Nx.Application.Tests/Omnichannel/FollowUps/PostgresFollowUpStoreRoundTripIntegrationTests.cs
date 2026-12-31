@@ -4,13 +4,14 @@
 using System;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Application.Tests.Fixtures;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.FollowUps;
 
 /// <summary>Pins the round trip of the list that the Host reads for every organization every few seconds.</summary>
 [Trait("Category", "Integration")]

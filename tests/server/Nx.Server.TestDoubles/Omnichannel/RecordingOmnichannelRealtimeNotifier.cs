@@ -15,7 +15,7 @@ using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>One thread-safe double for every omnichannel realtime notifier; records each publish for assertions.</summary>
 public sealed class RecordingOmnichannelRealtimeNotifier :

@@ -13,10 +13,10 @@ using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 /// <summary>Pins the read-then-publish behaviour (and the differing cancellation handling) of the two plain conversation publishers.</summary>
 public sealed class ConversationSummaryPublishingTests

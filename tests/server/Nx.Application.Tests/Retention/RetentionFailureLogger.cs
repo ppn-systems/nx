@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>
 /// The logger of a test that runs a retention pass and expects every step to work. The pass keeps a failing step to itself, so this

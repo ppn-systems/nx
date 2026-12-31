@@ -14,7 +14,7 @@ using Nx.Domain.Omnichannel.Customers;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Customers;
 
 // Import and export of the list on PostgreSQL.
 public sealed partial class CustomerBookStoreIntegrationTests

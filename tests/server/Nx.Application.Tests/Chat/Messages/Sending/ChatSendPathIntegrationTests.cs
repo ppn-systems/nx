@@ -30,10 +30,12 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Storage;
 using Testcontainers.PostgreSql;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>Shared PostgreSQL container, runtime-role data source and seeding helpers for the chat send-path integration tests.</summary>
 internal sealed class SendPathHarness : IAsyncDisposable

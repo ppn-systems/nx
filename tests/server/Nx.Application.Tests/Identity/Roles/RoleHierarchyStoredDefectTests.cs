@@ -7,7 +7,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>A cycle or a missing parent that is already stored: compiling ends and grants nothing the roles do not list.</summary>
 public sealed class RoleHierarchyStoredDefectTests

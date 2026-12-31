@@ -27,7 +27,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>
 /// An organization keeps a permanent active owner whatever order disable, demotion and erasure run in, and a member

@@ -3,9 +3,10 @@
 
 using System;
 using Nx.Application.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Fixtures;
 
 /// <summary>Empty collaborators for the service dependencies a test does not observe.</summary>
 internal static class TestDependencies

@@ -11,7 +11,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 public sealed class OutboundMessageRulesTests
 {

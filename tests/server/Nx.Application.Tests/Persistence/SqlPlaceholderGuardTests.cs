@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using Nx.Infrastructure.Persistence.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>
 /// Guards against SQL constants that still contain an un-interpolated <c>{Identifier}</c> placeholder

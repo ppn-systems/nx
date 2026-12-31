@@ -25,7 +25,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Deals;
 
 /// <summary>
 /// Deals and their steps on PostgreSQL under the runtime role: how an inbound message opens one, the writes, the races,

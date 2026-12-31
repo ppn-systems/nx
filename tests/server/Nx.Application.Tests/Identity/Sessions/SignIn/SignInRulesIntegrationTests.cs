@@ -15,6 +15,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -27,9 +28,11 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>The sign-in rules an organization sets for itself, against PostgreSQL under the runtime role.</summary>
 [Trait("Category", "Integration")]

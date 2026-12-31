@@ -6,6 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -13,7 +15,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>Proves on PostgreSQL that a search page hydrates mentions and reactions in one extra network turn and keys them per room and viewer.</summary>
 [Trait("Category", "Integration")]

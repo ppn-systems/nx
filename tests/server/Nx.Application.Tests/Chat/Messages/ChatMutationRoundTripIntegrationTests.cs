@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -14,7 +16,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>
 /// Proves on PostgreSQL that reaction, edit, recall and pin pay the tenant pin once and send their independent statements in

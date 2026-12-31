@@ -23,11 +23,13 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Realtime;
-using Nx.Server.TestDoubles;
 using NSubstitute;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Host.Tests.Realtime;
+namespace Nx.Host.Tests.Realtime.Rooms;
 
 /// <summary>
 /// A join made from a membership that was read, or written, before a removal committed. The timeline is sent to whoever is

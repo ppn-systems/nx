@@ -27,11 +27,12 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
 using System.Threading;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 public sealed class InboxServiceTests
 {

@@ -15,7 +15,7 @@ using Nx.Handlers.Internal;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 public sealed class AuthenticatedReplyHelperTests
 {

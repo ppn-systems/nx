@@ -10,7 +10,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 [Trait("Category", "Integration")]
 public sealed class PostgresNotificationListenerIntegrationTests : IAsyncLifetime

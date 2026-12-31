@@ -7,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Chat;
 
 /// <summary>The host starts the reminder worker.</summary>
 [Collection("NxHostWebSocket")]

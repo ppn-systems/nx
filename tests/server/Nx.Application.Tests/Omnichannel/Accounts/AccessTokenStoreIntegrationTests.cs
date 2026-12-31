@@ -23,7 +23,7 @@ using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Accounts;
 
 /// <summary>Access-token connect/disconnect against real PostgreSQL as the runtime role: encryption at rest, registry, RLS, audit.</summary>
 [Trait("Category", "Integration")]

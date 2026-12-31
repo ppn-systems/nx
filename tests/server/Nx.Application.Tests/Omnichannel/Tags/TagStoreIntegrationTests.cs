@@ -19,7 +19,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Tags;
 
 [Trait("Category", "Integration")]
 public sealed class TagStoreIntegrationTests : IAsyncLifetime

@@ -15,6 +15,8 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Storage;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
@@ -29,7 +31,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>
 /// Real-PostgreSQL evidence that the statements with no access guard before them leave a deleted room out, run as the

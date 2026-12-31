@@ -5,7 +5,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>One PostgreSQL-backed store per omnichannel persistence port over a single data source.</summary>
 internal sealed class PostgresOmnichannelTestStores

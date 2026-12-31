@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -10,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Board;
 
 /// <summary>The limit of a room's board on PostgreSQL under the runtime role.</summary>
 [Trait("Category", "Integration")]

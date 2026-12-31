@@ -12,7 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>The ledger of poll acts in memory, with the same rules as the PostgreSQL one; it writes its commands to another store.</summary>
 public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore

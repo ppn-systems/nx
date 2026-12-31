@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Chat;
 using Nx.Application.Chat;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -15,11 +16,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>The round trips of a whole send through the service, with every store it reads or writes behind the relay.</summary>
 [Trait("Category", "Integration")]

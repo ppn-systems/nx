@@ -15,7 +15,7 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory routing ports (settings, availability, auto-assign, queue) over an <see cref="InMemoryOmnichannelStore"/>. A single lock plays the

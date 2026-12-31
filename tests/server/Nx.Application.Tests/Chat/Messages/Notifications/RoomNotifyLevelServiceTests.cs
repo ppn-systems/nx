@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
+using Nx.Application.Tests.Identity.Members;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -17,10 +18,11 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Notifications;
 
 /// <summary>Service-level tests for the per-member room notification level write.</summary>
 public sealed class RoomNotifyLevelServiceTests

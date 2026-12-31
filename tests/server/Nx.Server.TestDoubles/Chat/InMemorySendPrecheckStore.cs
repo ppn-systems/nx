@@ -13,7 +13,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 /// <summary>Composes the in-memory room, direct-message policy and member doubles into one <see cref="IRoomSendPrecheckStore"/>.</summary>
 public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore

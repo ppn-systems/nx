@@ -13,7 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.QuickReplies;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory <see cref="IQuickReplyStore"/>: organization-isolated, personal rows visible only to their owner,

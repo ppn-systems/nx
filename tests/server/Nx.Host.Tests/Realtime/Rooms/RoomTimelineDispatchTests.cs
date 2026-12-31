@@ -17,7 +17,7 @@ using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests.Realtime;
+namespace Nx.Host.Tests.Realtime.Rooms;
 
 public sealed class RoomTimelineDispatchTests
 {

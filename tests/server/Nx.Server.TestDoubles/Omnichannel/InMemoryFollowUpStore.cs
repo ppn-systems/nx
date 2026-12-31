@@ -13,7 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.FollowUps;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory <see cref="IFollowUpStore"/> over the conversations of <see cref="InMemoryOmnichannelStore"/>. It knows no

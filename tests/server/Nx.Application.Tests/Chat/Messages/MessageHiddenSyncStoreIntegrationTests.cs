@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -15,7 +16,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Npgsql;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>What a room sync tells a member it no longer sees, and what a clear does to the mention badge.</summary>
 [Trait("Category", "Integration")]

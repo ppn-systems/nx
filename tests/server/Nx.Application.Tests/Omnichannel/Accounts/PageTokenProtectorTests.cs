@@ -7,7 +7,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Security;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Accounts;
 
 public sealed class PageTokenProtectorTests
 {

@@ -20,10 +20,10 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Session;
 using Nx.Host.Sessions;
 using Nx.Host.Tests.Realtime;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 /// <summary>An open connection keeps its device session alive and ends with it.</summary>
 public sealed class OpenSessionPassTests

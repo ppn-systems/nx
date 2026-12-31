@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -15,7 +16,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 /// <summary>Testcontainers evidence for the audited oversee store: real RLS, same-transaction audit row, keyset paging and zero side effects.</summary>
 [Trait("Category", "Integration")]

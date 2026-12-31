@@ -18,7 +18,7 @@ using Nx.Domain.Identifiers;
 using Nx.Host.Reminders;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Chat;
 
 public sealed class ReminderWorkerTests
 {

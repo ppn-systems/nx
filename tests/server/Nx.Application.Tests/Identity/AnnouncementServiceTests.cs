@@ -14,10 +14,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity;
 
 public sealed class AnnouncementServiceTests
 {

@@ -32,11 +32,14 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 /// <summary>
 /// Proves the dispatcher runs <c>IPacketValidatable.Validate</c> for client-to-server bounds before the handler and the service layer.

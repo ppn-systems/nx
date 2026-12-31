@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -21,7 +22,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Conversations;
 
 /// <summary>Reading one conversation against PostgreSQL, as the runtime role.</summary>
 [Trait("Category", "Integration")]

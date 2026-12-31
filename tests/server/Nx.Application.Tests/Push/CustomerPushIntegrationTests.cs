@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Application.Tests.Omnichannel;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -24,7 +25,7 @@ using Nx.Infrastructure.Persistence.Push;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Push;
 
 /// <summary>
 /// Which members a customer message and an assignment queue a push for. The stores run as <c>nx_runtime</c>; the test of

@@ -9,7 +9,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>Pins the full account-access decision table of <see cref="AccountAccessPolicy"/>.</summary>
 public sealed class AccountAccessPolicyTests

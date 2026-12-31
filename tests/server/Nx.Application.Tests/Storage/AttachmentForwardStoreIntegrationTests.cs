@@ -6,16 +6,18 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Retention;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Retention;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Forward clone and blob-sharing guard against real PostgreSQL (CI only).</summary>
 [Trait("Category", "Integration")]

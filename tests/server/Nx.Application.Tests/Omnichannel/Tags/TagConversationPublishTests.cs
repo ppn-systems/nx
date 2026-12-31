@@ -25,10 +25,11 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Tags;
 
 /// <summary>What a tag commit publishes (summaries, tag ids, order, failure handling) and how many store reads it takes to do so.</summary>
 public sealed class TagConversationPublishTests

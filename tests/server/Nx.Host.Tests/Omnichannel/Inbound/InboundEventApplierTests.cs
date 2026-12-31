@@ -21,7 +21,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary><see cref="InboundEventApplier"/> behind the processor: capability-driven rules of every platform (no database).</summary>
 public sealed class InboundEventApplierTests

@@ -21,10 +21,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Typing fan-out gates, read-state queries and read-receipt publication, with in-memory stores and a recording notifier.</summary>
 public sealed class RoomPresenceServiceTests

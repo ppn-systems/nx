@@ -15,7 +15,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// The filtered inbox on PostgreSQL: each filter, filters together, order and paging, who sees what, organizations and

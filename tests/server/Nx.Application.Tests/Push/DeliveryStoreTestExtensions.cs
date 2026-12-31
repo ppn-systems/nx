@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Push;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Push;
 
 /// <summary>One half at a time of the delivery stores' joined claim, for tests that are about only that half.</summary>
 internal static class DeliveryStoreTestExtensions

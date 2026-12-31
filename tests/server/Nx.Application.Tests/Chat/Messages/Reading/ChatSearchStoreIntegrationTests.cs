@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -21,7 +22,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Reading;
 
 /// <summary>
 /// Real-PostgreSQL evidence for chat search: Vietnamese-aware prefix matching, keyset paging, tenant and membership isolation.

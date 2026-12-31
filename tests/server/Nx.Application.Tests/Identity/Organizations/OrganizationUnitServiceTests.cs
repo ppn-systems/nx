@@ -16,6 +16,7 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -26,10 +27,11 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Organizations;
 
 /// <summary>Shared in-memory arrangement for the organization-unit service and managed-room tests.</summary>
 internal sealed class OrganizationUnitHarness

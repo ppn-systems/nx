@@ -9,7 +9,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 public sealed class MigrateOnlyTests
 {

@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Storage;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Infrastructure.Persistence;
 using Nx.Application.Retention;
@@ -20,10 +22,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>Recalled chat attachments: Recalled (4) -> PendingDelete (3) after the grace, then deleted through the inspector (real PostgreSQL, RLS-bound runtime role).</summary>
 [Trait("Category", "Integration")]

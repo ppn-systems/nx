@@ -11,10 +11,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.DataSubjects;
 
 public sealed class PrivacyNoticeServiceTests
 {

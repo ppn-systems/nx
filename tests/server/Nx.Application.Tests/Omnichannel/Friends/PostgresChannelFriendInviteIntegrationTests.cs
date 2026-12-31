@@ -25,9 +25,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Friends;
 
 /// <summary>Received friend requests against PostgreSQL: what an event writes and what an answer writes.</summary>
 [Trait("Category", "Integration")]

@@ -27,7 +27,7 @@ using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Organizations;
 
 /// <summary>PostgreSQL-backed organization unit tests: forced RLS, exact reconcile, idempotency, audit and concurrency.</summary>
 [Trait("Category", "Integration")]

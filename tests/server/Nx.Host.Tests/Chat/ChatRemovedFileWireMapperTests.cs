@@ -8,7 +8,7 @@ using Nx.Domain.Identifiers;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Chat;
 
 /// <summary>A message on the wire says which kind of file it lost, unless it was recalled since.</summary>
 public sealed class ChatRemovedFileWireMapperTests

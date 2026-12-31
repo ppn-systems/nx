@@ -13,7 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>
 /// Counts the SQL statements one <see cref="RoomMessagingService.SendMessageAsync"/> issues, using <c>pg_stat_statements</c>.

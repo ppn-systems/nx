@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 /// <summary>For an erasure of a member who has no staff file: any call is a failure of the test.</summary>
 public static class NoStaffFiles

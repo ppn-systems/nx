@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// Thread-safe in-memory <see cref="IConversationMarkerStore"/>. It mirrors the SQL rules: the effective value is written when the

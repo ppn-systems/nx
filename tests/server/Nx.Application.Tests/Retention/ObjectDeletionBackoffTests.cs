@@ -5,7 +5,7 @@ using System;
 using Nx.Domain.Retention;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 public sealed class ObjectDeletionBackoffTests
 {

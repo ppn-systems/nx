@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Nalix.Codec.Security.Primitives;
 using Npgsql;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Identity.Members;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
@@ -18,7 +20,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>
 /// Proves on PostgreSQL that the single-session session-resume snapshot and permission-input reads return the same data as the

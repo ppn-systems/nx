@@ -20,7 +20,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Members;
 
 /// <summary>Real PostgreSQL behavior of the paged member search.</summary>
 [Trait("Category", "Integration")]

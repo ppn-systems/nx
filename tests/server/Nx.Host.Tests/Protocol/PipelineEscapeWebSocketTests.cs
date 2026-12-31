@@ -19,10 +19,11 @@ using Nalix.Codec.ProtocolFrames;
 using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Connection;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 /// <summary>
 /// What leaves the whole pipeline, past the fault boundary of Nx, can still be read in the log: Nalix writes it as

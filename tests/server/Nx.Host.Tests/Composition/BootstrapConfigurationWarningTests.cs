@@ -7,11 +7,12 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 /// <summary>A skipped first-organization bootstrap warns only while nobody could sign in.</summary>
 [Trait("Category", "Integration")]

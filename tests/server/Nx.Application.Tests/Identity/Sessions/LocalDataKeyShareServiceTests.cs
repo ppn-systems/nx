@@ -14,7 +14,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 public sealed class LocalDataKeyShareServiceTests
 {

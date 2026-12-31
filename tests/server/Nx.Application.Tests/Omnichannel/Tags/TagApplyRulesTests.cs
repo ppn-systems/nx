@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Domain.Omnichannel.Tags;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Tags;
 
 public sealed class TagApplyRulesTests
 {

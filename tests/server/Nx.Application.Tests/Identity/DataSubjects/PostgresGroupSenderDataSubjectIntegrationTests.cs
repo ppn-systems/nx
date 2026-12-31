@@ -21,7 +21,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.DataSubjects;
 
 [Trait("Category", "Integration")]
 public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifetime

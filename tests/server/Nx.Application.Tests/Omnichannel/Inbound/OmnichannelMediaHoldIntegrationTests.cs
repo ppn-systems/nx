@@ -20,7 +20,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>Store-level tests of the media hold, the connector claim and the completion of an awaiting-media event (PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]

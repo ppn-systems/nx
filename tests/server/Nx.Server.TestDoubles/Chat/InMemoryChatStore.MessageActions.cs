@@ -10,7 +10,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 public sealed partial class InMemoryChatStore
 {

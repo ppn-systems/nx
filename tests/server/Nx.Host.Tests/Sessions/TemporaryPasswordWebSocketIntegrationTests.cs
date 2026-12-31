@@ -30,14 +30,18 @@ using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Session;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Host.Tests.Realtime;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 /// <summary>What a connection with a temporary password may send and receive, over the real dispatch pipeline.</summary>
 [Collection("NxHostWebSocket")]

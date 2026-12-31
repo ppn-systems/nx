@@ -20,7 +20,7 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Customers;
 
 public sealed partial class CustomerBookServiceTests
 {

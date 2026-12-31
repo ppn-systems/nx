@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
@@ -20,7 +21,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Channel administration on PostgreSQL under the runtime role: what it shows, what it changes, and what it records.</summary>
 [Trait("Category", "Integration")]

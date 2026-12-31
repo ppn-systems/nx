@@ -13,7 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 /// <summary>In-memory implementation of all four data-subject ports (request store, state reader, export reader, erasure store) mirroring the SQL semantics (active-request idempotency, lease claim, audit-on-status-change, export reads and erasure phases with one-shot fault injection).</summary>
 public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSubjectStateReader, IDataSubjectExportReader, IDataSubjectErasureStore

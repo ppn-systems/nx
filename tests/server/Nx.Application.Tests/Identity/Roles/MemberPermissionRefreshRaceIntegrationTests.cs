@@ -9,13 +9,14 @@ using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>
 /// Proves on PostgreSQL that no change of roles or assignments commits between the read and the write of a summary refresh.

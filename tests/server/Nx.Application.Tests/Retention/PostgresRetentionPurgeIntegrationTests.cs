@@ -14,9 +14,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>Retention purge against PostgreSQL under the RLS-bound runtime role (organization isolation, tombstones, audit append-only).</summary>
 [Trait("Category", "Integration")]

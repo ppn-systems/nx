@@ -22,9 +22,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity;
 
 [Trait("Category", "Integration")]
 public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime

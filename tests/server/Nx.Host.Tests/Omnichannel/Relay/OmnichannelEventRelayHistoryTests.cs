@@ -17,7 +17,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Relay;
 
 /// <summary>A finished older-history fetch reaches only its requester, once, with a mapped outcome (no database).</summary>
 public sealed class OmnichannelEventRelayHistoryTests

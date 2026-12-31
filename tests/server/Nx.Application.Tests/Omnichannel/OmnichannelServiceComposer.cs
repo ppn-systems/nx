@@ -12,9 +12,9 @@ using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Messaging;
 using Nx.Application.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>Builds an <see cref="OmnichannelService"/> whose store ports are all backed by one in-memory store.</summary>
 internal static class OmnichannelServiceComposer

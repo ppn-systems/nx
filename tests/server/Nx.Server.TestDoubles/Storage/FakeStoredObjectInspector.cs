@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Storage;
 
 /// <summary>Configurable <see cref="IStoredObjectInspector"/> that records every call.</summary>
 public sealed class FakeStoredObjectInspector : IStoredObjectInspector

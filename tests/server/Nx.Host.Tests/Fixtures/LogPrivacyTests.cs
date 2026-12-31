@@ -5,7 +5,7 @@ using System;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 /// <summary>Deterministic checks of <see cref="LogPrivacy"/>.</summary>
 public sealed class LogPrivacyTests

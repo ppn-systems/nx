@@ -28,7 +28,7 @@ using Nx.Server.TestDoubles;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.StaffRecords;
 
 /// <summary>Reminders of what is due on staff records, on PostgreSQL through the runtime role.</summary>
 [Trait("Category", "Integration")]

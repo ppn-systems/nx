@@ -9,6 +9,8 @@ using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
@@ -18,7 +20,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>
 /// Proves on PostgreSQL that a role edit / delete refreshes every holder with a number of client-to-server turns that does not

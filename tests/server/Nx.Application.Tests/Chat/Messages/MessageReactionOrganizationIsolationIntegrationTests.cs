@@ -10,6 +10,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -19,7 +20,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Cross-organization fail-closed evidence for reactions: organization A ids are invisible to organization B, and forced RLS hides organization A rows.</summary>
 [Trait("Category", "Integration")]

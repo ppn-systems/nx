@@ -14,7 +14,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 /// <summary>Test-only forwarding object implementing every narrow chat interface by delegating to the composed collaborators, so tests can call them through one instance.</summary>
 internal sealed class ChatTestServices :

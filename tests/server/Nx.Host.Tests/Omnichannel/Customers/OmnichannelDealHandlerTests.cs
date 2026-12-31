@@ -15,7 +15,7 @@ using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Security;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Customers;
 
 /// <summary>The permission each deal request declares, and what a deal looks like on the wire.</summary>
 public sealed class OmnichannelDealHandlerTests

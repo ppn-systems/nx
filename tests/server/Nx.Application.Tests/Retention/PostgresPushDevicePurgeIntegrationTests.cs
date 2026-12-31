@@ -12,6 +12,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Push;
 using Nx.Application.Push;
 using Nx.Application.Retention;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -22,9 +23,10 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Retention;
 
 /// <summary>The purge of ended push registrations against PostgreSQL.</summary>
 [Trait("Category", "Integration")]

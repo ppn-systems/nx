@@ -20,7 +20,7 @@ using Nx.Handlers.Identity;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>What the member search handler passes to the service and copies into its reply.</summary>
 public sealed class MemberSearchHandlerTests

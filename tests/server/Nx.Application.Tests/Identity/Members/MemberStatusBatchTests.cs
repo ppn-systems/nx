@@ -14,6 +14,9 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Omnichannel;
+using Nx.Application.Tests.Omnichannel.Routing;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -27,10 +30,12 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Members;
 
 /// <summary>Round-trip counts of the member target validation: one batched status read per request, however many candidates.</summary>
 public sealed class MemberStatusBatchTests

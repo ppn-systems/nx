@@ -17,6 +17,9 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Omnichannel;
+using Nx.Application.Tests.Omnichannel.Routing;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -32,10 +35,12 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Members;
 
 /// <summary>
 /// Characterization of the target-member validation shared by open channel, add members, routing agents,

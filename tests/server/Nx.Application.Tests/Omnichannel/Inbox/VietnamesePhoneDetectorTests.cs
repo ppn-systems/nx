@@ -4,7 +4,7 @@
 using Nx.Domain.Omnichannel.Inbox;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 public sealed class VietnamesePhoneDetectorTests
 {

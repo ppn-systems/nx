@@ -14,7 +14,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>
 /// Pins the observable behavior of <c>PostgresRoomTimelineStore.AppendMessageAsync</c> (seq allocation, fan-out rows, typed

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Storage;
 
 /// <summary>In-memory <see cref="IStoredObjectWriter"/> recording written objects by key (a repeated key overwrites).</summary>
 public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter

@@ -17,7 +17,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// Every new message writes its conversation's contact, through the trigger that keeps the time of the newest message. So

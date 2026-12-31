@@ -17,7 +17,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
 /// The other contacts with the phone number of one contact, on PostgreSQL. The store runs as <c>nx_runtime</c>; the

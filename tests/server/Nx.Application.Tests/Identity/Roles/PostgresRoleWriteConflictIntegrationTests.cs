@@ -17,7 +17,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Roles;
 
 /// <summary>Two writers of one role or of one member: exactly one is saved, and the other writes nothing.</summary>
 [Trait("Category", "Integration")]

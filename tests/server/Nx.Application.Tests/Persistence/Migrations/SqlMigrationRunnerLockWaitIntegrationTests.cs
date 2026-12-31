@@ -11,7 +11,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 /// <summary>
 /// <see cref="SqlMigrationRunner"/> behind a lock that somebody else holds: it stands aside, tries again, and in the

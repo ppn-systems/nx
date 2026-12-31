@@ -17,8 +17,9 @@ using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Server.TestDoubles.Identity;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 public sealed partial class InMemoryChatStore :
     IRoomStore,

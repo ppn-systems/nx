@@ -14,10 +14,11 @@ using Nx.Domain.Retention;
 using Nx.Domain.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Retention;
-using Nx.Server.TestDoubles;
+using Nx.Host.Tests.Fixtures;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Storage;
 
 /// <summary>Timing and wiring of <see cref="RetentionPurgeWorker"/> (no database).</summary>
 public sealed class RetentionPurgeWorkerTests : IDisposable

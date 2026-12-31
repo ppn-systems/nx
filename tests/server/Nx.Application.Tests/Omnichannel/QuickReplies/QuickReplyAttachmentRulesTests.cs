@@ -7,7 +7,7 @@ using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.QuickReplies;
 
 public sealed class QuickReplyAttachmentRulesTests
 {

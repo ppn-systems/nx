@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Domain.Chat;
@@ -27,7 +28,7 @@ using Nx.Infrastructure.Persistence.Push;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Reports;
 
 /// <summary>
 /// The deals and follow-ups of a customer without a conversation, such as one added by hand, on PostgreSQL under the

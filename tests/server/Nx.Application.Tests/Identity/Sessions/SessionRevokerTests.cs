@@ -16,7 +16,7 @@ using Nx.Domain.Identity;
 using Nx.Domain.Push;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions;
 
 /// <summary>Pins the order of the revoke sequence, the missing push registry, and the stop rule of <see cref="SessionRevoker"/>.</summary>
 public sealed class SessionRevokerTests

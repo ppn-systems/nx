@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Customers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// Records what the list of customers in care is asked and answers with what a test set. Who is in the list is decided by

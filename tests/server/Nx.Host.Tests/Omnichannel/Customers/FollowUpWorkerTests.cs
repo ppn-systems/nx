@@ -19,7 +19,7 @@ using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Host.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Customers;
 
 public sealed class FollowUpWorkerTests
 {

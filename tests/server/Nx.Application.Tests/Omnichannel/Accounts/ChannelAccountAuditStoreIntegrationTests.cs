@@ -18,7 +18,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Accounts;
 
 /// <summary>Channel account lifecycle audit store against real PostgreSQL as the runtime role: row shape, RLS isolation, action allow-list.</summary>
 [Trait("Category", "Integration")]

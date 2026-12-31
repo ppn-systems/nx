@@ -13,7 +13,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 /// <summary>Golden snapshot of the migrated PostgreSQL catalog (tables, columns, policies, grants, functions, triggers).</summary>
 [Trait("Category", "Integration")]

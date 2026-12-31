@@ -17,7 +17,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Identity.Sessions.SignIn;
 
 /// <summary>Pins what password sign-in reveals (and when) for suspended, disabled and invited accounts.</summary>
 public sealed class SignInAccountStateTests

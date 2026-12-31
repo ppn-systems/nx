@@ -5,7 +5,7 @@ using System;
 using Nx.Host.Configuration;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Configuration;
 
 public sealed class HostOptionsStorageCeilingTests
 {

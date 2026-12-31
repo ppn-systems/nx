@@ -13,6 +13,8 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Tests.Chat.Messages.Sending;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -26,7 +28,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>
 /// Pins the round trips of the customer message paths, measured on a test-local TCP relay, and what the joined and batched

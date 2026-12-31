@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
@@ -14,7 +15,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Sending;
 
 /// <summary>
 /// Proves on PostgreSQL that a chat send costs a constant number of client-to-server turns that does not depend on room size or

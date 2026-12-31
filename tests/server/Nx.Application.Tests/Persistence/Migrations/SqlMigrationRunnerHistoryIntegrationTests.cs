@@ -9,7 +9,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence.Migrations;
 
 /// <summary>History handling of <see cref="SqlMigrationRunner"/>: legacy histories are refused, the baseline is recorded once.</summary>
 [Trait("Category", "Integration")]

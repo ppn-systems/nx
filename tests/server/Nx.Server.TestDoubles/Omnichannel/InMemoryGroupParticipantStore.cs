@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory <see cref="IGroupParticipantStore"/> over an <see cref="InMemoryOmnichannelStore"/>. It mirrors the SQL rules: group conversations

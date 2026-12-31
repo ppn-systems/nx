@@ -28,13 +28,14 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Common.Wire.S2C;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Trust;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 [Collection("NxHostWebSocket")]
 public sealed partial class WireHelloWebSocketIntegrationTests(ITestOutputHelper output) : IAsyncLifetime

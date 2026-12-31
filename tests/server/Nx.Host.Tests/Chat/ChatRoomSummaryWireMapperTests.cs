@@ -8,7 +8,7 @@ using Nx.Domain.Identifiers;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Chat;
 
 /// <summary>What the room list reply says about the last message of a room.</summary>
 public sealed class ChatRoomSummaryWireMapperTests

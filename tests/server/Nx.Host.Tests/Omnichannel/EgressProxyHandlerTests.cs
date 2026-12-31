@@ -17,7 +17,7 @@ using Nx.Handlers.Security;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 public sealed class EgressProxyHandlerTests
 {

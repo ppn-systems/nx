@@ -13,7 +13,7 @@ using Nx.Handlers.Session;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 /// <summary>Pins the organization-scoped member index of <see cref="ConnectionRegistry"/>.</summary>
 public sealed class ConnectionRegistryMemberIndexTests

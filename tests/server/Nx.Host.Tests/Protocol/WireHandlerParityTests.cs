@@ -11,7 +11,7 @@ using Nx.Contracts.Tests;
 using Nx.Handlers.Security;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 /// <summary>Data-driven parity between wire contracts, handler methods, Startup registration and server senders.</summary>
 public sealed class WireHandlerParityTests

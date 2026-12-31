@@ -7,7 +7,7 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 public sealed class HmacKeccakStorageTicketSignerTests
 {

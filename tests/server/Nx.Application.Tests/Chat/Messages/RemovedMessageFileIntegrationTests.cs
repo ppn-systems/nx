@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -14,7 +15,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages;
 
 /// <summary>Testcontainers evidence for a message whose file was removed: every read hides the file, and only there.</summary>
 [Trait("Category", "Integration")]

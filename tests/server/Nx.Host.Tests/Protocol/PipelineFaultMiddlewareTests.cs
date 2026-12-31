@@ -11,9 +11,10 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Handlers.Middleware;
 using NSubstitute;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 public sealed class PipelineFaultMiddlewareTests
 {

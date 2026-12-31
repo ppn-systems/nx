@@ -9,9 +9,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 [Collection("NxHostWebSocket")]
 public sealed class WebSocketOriginIntegrationTests

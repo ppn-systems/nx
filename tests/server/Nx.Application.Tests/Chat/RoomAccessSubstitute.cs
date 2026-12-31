@@ -8,9 +8,9 @@ using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat;
 
 /// <summary>Creates an <see cref="IRoomAccessStore"/> substitute for the room-access guard.</summary>
 internal static class RoomAccessSubstitute

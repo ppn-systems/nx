@@ -18,9 +18,10 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Host.Omnichannel;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Relay;
 
 /// <summary>The relay works per organization in parallel, bounded, and keeps the order within one organization.</summary>
 public sealed class OmnichannelEventRelayParallelTests

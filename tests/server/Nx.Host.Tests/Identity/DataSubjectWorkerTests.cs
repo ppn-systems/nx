@@ -18,10 +18,12 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
-using Nx.Server.TestDoubles;
+using Nx.Host.Tests.Fixtures;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>Tick behaviour, loop timing and log privacy of <see cref="DataSubjectWorker"/> (no database).</summary>
 public sealed class DataSubjectWorkerTests

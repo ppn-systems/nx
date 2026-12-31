@@ -12,11 +12,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Connection;
 using Nx.Socket.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Customers;
 
 public sealed partial class CustomerBookHostIntegrationTests
 {

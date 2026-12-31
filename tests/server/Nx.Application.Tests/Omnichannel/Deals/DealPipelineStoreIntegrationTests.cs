@@ -29,7 +29,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Deals;
 
 /// <summary>
 /// Pipelines of deals on PostgreSQL under the runtime role: what an organization from before them sees, who may use and

@@ -22,13 +22,18 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Chat;
 
 /// <summary>End-to-end proof over Nalix WebSocket of what a poll shows to whom, and how often its counts are pushed.</summary>
 [Collection("NxHostWebSocket")]
@@ -172,7 +177,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 "http://127.0.0.1:8080",
                 new Nx.Application.Storage.MediaAccess(new InMemoryOmnichannelStore(), new InMemoryRoutingStore(new InMemoryOmnichannelStore(), _time)),
-                null, new Nx.Application.Storage.StorageQuota(new Nx.Server.TestDoubles.InMemoryStorageUsageStore(), TimeProvider.System, null)))).ConfigureAwait(false);
+                null, new Nx.Application.Storage.StorageQuota(new Nx.Server.TestDoubles.Storage.InMemoryStorageUsageStore(), TimeProvider.System, null)))).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }

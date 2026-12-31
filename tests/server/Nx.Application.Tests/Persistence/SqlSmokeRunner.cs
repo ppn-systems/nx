@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Persistence;
 
 /// <summary>One failed constant. <c>Extra</c> carries the NEEDS-TYPES hint.</summary>
 internal sealed record SmokeFailure(string Name, string Kind, string Phase, string SqlState, string Message, string Near, string Extra = "");

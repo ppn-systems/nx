@@ -15,7 +15,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory <see cref="IInboxQueryStore"/> over an <see cref="InMemoryOmnichannelStore"/> for service tests. It implements the

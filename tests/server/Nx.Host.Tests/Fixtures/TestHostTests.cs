@@ -13,7 +13,7 @@ using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Fixtures;
 
 [Collection("NxHostWebSocket")]
 public sealed class TestHostTests

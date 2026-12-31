@@ -9,7 +9,7 @@ using Nx.Domain.Common;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Protocol;
 
 /// <summary>Wire-mapper validation of client-supplied timestamps (no host, no containers).</summary>
 public sealed class WireInputValidationHandlerTests

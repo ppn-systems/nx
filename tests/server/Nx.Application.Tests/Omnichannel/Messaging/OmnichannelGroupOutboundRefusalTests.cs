@@ -26,10 +26,11 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Agent send, quote, attachment and reaction reach a group of a channel that supports groups; recall is accepted for a group of such a channel and carries the group kind; seen on a Zalo group is queued with the group kind; groups of other channels stay refused.</summary>
 public sealed class OmnichannelGroupOutboundRefusalTests

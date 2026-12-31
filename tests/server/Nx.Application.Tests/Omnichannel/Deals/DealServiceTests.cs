@@ -26,10 +26,11 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Deals;
 
 /// <summary>Who may do what with a deal and its steps, what is refused before the store, and what is published afterwards.</summary>
 public sealed class DealServiceTests : IAsyncLifetime

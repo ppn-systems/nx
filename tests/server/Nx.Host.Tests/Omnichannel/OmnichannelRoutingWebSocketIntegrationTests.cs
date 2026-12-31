@@ -39,14 +39,18 @@ using Nx.Domain.Omnichannel;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>
 /// End-to-end Nalix WebSocket tests for the omnichannel routing opcodes and the routing-aware realtime fan-out,

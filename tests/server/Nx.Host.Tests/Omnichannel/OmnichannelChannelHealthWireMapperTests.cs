@@ -9,7 +9,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel;
 
 /// <summary>The wire mapper carries since when a channel account is down and whether no connector serves it.</summary>
 public sealed class OmnichannelChannelHealthWireMapperTests

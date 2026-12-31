@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Chat;
 
 /// <summary>Presence notifier for tests that do not observe typing or read receipts.</summary>
 public sealed class SilentPresenceNotifier : IRoomPresenceNotifier

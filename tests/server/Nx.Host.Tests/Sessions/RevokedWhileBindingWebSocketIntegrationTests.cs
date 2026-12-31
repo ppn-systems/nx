@@ -18,14 +18,17 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 using ClientSignInOutcome = Nx.Socket.Identity.SignInWithPasswordOutcome;
 using ServiceSignInOutcome = Nx.Abstractions.Identity.SignInWithPasswordOutcome;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Sessions;
 
 /// <summary>
 /// Something ends or changes a session after it was committed and before its connection is bound. The service double holds

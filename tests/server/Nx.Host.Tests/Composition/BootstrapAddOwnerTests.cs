@@ -7,11 +7,12 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Composition;
 
 /// <summary>The operator's <c>NX_BOOTSTRAP_ADD_OWNER</c> setting.</summary>
 [Trait("Category", "Integration")]

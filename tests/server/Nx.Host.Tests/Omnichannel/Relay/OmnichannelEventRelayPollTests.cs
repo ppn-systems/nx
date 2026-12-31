@@ -28,7 +28,7 @@ using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Relay;
 
 /// <summary>A changed poll and a finished read, from the database notification to the clients (no database).</summary>
 public sealed class OmnichannelEventRelayPollTests

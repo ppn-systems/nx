@@ -25,16 +25,18 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Xunit;
 using PeopleCursor = Nx.Socket.Identity.PeopleCursor;
 using PeoplePage = Nx.Socket.Identity.PeoplePage;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>Staff records through the running host: every field of every packet, and the size of the largest detail.</summary>
 [Collection("NxHostWebSocket")]

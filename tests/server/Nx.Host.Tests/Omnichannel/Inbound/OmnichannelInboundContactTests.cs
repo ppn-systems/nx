@@ -18,10 +18,10 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Worker publishes <c>ContactChangedEvent</c> only when inbound processing changed the detected phone.</summary>
 public sealed class OmnichannelInboundContactTests

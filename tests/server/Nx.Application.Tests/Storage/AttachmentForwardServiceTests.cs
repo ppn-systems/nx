@@ -10,6 +10,10 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Storage;
+using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Fixtures;
+using Nx.Application.Tests.Identity.Members;
+using Nx.Application.Tests.Retention;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Application.Retention;
@@ -23,10 +27,12 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 /// <summary>Server-side forward of a stored attachment: the object row is cloned into the destination room.</summary>
 public sealed class AttachmentForwardServiceTests

@@ -21,7 +21,7 @@ using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Omnichannel.Inbound;
 
 /// <summary>Classification of inbound event failures by <see cref="InboundEventProcessor"/> (no database).</summary>
 public sealed class InboundEventProcessorTests

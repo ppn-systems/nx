@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -14,7 +15,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Chat.Messages.Notifications;
 
 /// <summary>Mentions stay strictly intra-organization against a real PostgreSQL with forced row level security.</summary>
 [Trait("Category", "Integration")]

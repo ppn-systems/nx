@@ -10,7 +10,7 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Identity;
 
 /// <summary>The principal wire carries the server-computed organization Admin/Owner flag.</summary>
 public sealed class IdentityWireMapperOrganizationAdminTests

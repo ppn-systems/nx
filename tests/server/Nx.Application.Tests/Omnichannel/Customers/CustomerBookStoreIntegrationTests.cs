@@ -24,7 +24,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Customers;
 
 /// <summary>
 /// The book of all customers on PostgreSQL: the filters, the orders and their pages, who sees whom, adding by hand, the

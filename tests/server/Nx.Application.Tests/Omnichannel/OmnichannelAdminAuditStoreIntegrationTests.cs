@@ -21,7 +21,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel;
 
 /// <summary>
 /// The audit rows of the tag, quick reply and availability stores, and the names the audit list resolves, against

@@ -22,7 +22,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Accounts;
 
 /// <summary>Channel account manager appointment against real PostgreSQL: foreign key, audit, NOTIFY and member-disable trigger.</summary>
 [Trait("Category", "Integration")]

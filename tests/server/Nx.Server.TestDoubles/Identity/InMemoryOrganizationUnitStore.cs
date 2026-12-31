@@ -17,8 +17,9 @@ using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Server.TestDoubles.Chat;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Identity;
 
 /// <summary>
 /// DB-free <see cref="IOrganizationUnitStore"/> over <see cref="InMemoryChatStore"/> with the same exact-reconcile semantics as the

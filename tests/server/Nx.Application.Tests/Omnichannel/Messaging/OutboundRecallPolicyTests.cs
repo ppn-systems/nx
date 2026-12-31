@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Decision table of <see cref="OutboundRecallPolicy"/> (first matching rule wins).</summary>
 public sealed class OutboundRecallPolicyTests

@@ -21,7 +21,7 @@ using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 
-namespace Nx.Server.TestDoubles;
+namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
 /// In-memory implementation of every omnichannel persistence port for application-layer tests. It models the inbox, outbound job, and

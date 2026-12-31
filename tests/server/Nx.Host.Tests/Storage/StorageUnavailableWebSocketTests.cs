@@ -17,12 +17,15 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
+using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Storage;
 using Xunit;
 
-namespace Nx.Host.Tests;
+namespace Nx.Host.Tests.Storage;
 
 [Collection("NxHostWebSocket")]
 public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime

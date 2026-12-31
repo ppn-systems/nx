@@ -12,10 +12,10 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
-using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Storage;
 
 public sealed class StoragePendingObjectSweeperTests
 {

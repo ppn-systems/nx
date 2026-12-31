@@ -15,7 +15,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Application.Tests;
+namespace Nx.Application.Tests.Omnichannel.Inbound;
 
 /// <summary>Store-level tests of the inbound-event backoff, dead-letter and claim rules (PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]
