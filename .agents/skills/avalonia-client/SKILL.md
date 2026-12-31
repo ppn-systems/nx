@@ -57,7 +57,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 
 - `Navigation.IsCompactLayout` says the window is narrow, never that the device is a phone. What only a computer has (autostart, the sound, keyboard shortcuts) hides on `SettingsViewModel.IsPhone`, which only the single-view branch of `ShellApplication` sets.
 - Phone sizes are opt-in classes under `.phone` in `ControlStyles.axaml` (`tap`, `primary`, `secondary`, `field`, the text roles). A local attribute on the control beats them. `ControlStyles.axaml` is loaded by the client only, so a headless test that measures sizes adds it to its window.
-- Every button that offers to sign out runs `AskSignOutCommand`; only the question it shows signs out.
+- The lock screen, the two rail menus and the settings menu of a phone run `AskSignOutCommand` before signing out. The closed-account, required-password and privacy-notice screens sign out without that question.
 
 ## Local data
 

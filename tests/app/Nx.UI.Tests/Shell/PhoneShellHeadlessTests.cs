@@ -237,6 +237,44 @@ public sealed class PhoneShellHeadlessTests
         => Assert.Equal(back, AppShellView.IsBackSwipe(isIos, new Point(x, y), new Point(toX, toY)));
 
     [Fact]
+    public Task TheEdgeSwipe_LeavesATextBoxAndASidewaysLineToThemselves()
+        => RunAsync(380, s =>
+        {
+            s.View.WatchEdgeSwipe(isIos: true);
+            s.OpenConversation();
+            Swipe(s, s.Input);
+            Assert.True(s.Vm.Navigation.IsMobileConversationOpen, "text box");
+
+            ScrollViewer line = new()
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                Content = new Border { Width = 900, Height = 30, Background = Brushes.Transparent },
+                Height = 30,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            };
+            s.Named<Panel>("ShellContent").Children.Add(line);
+            s.Pump();
+            Swipe(s, (Control)line.Content);
+            Assert.True(s.Vm.Navigation.IsMobileConversationOpen, "sideways line");
+
+            // The same finger anywhere else goes back.
+            Swipe(s, s.View);
+            Assert.False(s.Vm.Navigation.IsMobileConversationOpen);
+            return Task.CompletedTask;
+        });
+
+    private static void Swipe(PhoneKeyboardScene s, Control on)
+    {
+        using Pointer finger = new(Pointer.GetNextFreeId(), PointerType.Touch, isPrimary: true);
+        PointerPointProperties touching = new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        double y = on.TranslatePoint(new Point(0, Math.Min(10, on.Bounds.Height / 2)), s.View)!.Value.Y;
+        on.RaiseEvent(new PointerPressedEventArgs(on, finger, s.View, new Point(10, y), 0, touching, KeyModifiers.None));
+        on.RaiseEvent(new PointerEventArgs(
+            InputElement.PointerMovedEvent, on, finger, s.View, new Point(90, y), 1, touching, KeyModifiers.None));
+        s.Pump();
+    }
+
+    [Fact]
     public Task TheBandsOfTheSafeArea_TakeTheColourOfTheHeaderAndTheTabBar()
         => RunAsync(380, s =>
         {

@@ -3,8 +3,10 @@
 
 using System;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace Nx.UI.Components.Views;
 
@@ -27,9 +29,10 @@ public sealed partial class AppShellView
         return isIos && start.X <= SwipeEdge && right >= SwipeLength && right >= 2 * Math.Abs(now.Y - start.Y);
     }
 
-    private void WatchEdgeSwipe()
+    /// <summary>Listens for the swipe; only an iPhone has it.</summary>
+    public void WatchEdgeSwipe(bool isIos)
     {
-        if (!OperatingSystem.IsIOS())
+        if (!isIos)
         {
             return;
         }
@@ -39,11 +42,28 @@ public sealed partial class AppShellView
     }
 
     private void OnSwipePressed(object? sender, PointerPressedEventArgs e)
-        => _swipeStart = e.Pointer.Type == PointerType.Touch ? e.GetPosition(this) : null;
+        => _swipeStart = e.Pointer.Type == PointerType.Touch && !TakesSidewaysDrag(e.Source as Visual)
+            ? e.GetPosition(this)
+            : null;
+
+    // A finger in a text box, on a slider or on a line that scrolls sideways moves that, never the page.
+    private static bool TakesSidewaysDrag(Visual? source)
+    {
+        for (Visual? at = source; at is not null; at = at.GetVisualParent())
+        {
+            if (at is TextBox or Slider
+                || (at is ScrollViewer scroller && scroller.Extent.Width > scroller.Viewport.Width + 0.5))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void OnSwipeMoved(object? sender, PointerEventArgs e)
     {
-        if (_swipeStart is { } start && IsBackSwipe(true, start, e.GetPosition(this)))
+        if (_swipeStart is { } start && IsBackSwipe(isIos: true, start, e.GetPosition(this)))
         {
             // Once per finger.
             _swipeStart = null;
