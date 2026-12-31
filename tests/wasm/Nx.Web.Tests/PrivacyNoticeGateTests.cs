@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,34 +10,15 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
 
 namespace Nx.Web.Tests;
 
-public sealed class PrivacyNoticeGateTests : IAsyncLifetime
+public sealed class PrivacyNoticeGateTests : AdminSessionFixture
 {
-    private static readonly Guid s_organization = Guid.CreateVersion7();
-    private static readonly Guid s_member = Guid.CreateVersion7();
-    private static readonly Guid s_deviceSession = Guid.CreateVersion7();
-
-    private readonly List<AdminSession> _created = [];
-    private readonly InMemoryVault _vault = new();
-    private readonly RecordingLock _lock = new();
-    private readonly SessionFactoryFake _factory = new();
     private readonly FakeTimeProvider _time = new();
-
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public async Task DisposeAsync()
-    {
-        foreach (AdminSession admin in _created)
-        {
-            await admin.DisposeAsync().ConfigureAwait(false);
-        }
-    }
 
     [Fact]
     public async Task SignIn_NoticeNotAcknowledged_StateIsPrivacyNoticeRequired_VaultNotWritten()
@@ -52,8 +32,8 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         Assert.True(result.IsOk);
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
         Assert.Equal(1, admin.PrivacyNoticeVersion);
-        Assert.Null(this._vault.Local);
-        Assert.Null(this._vault.SessionStore);
+        Assert.Null(this.Vault.Local);
+        Assert.Null(this.Vault.SessionStore);
     }
 
     [Fact]
@@ -67,7 +47,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         Assert.True(result.IsOk);
         Assert.Equal(AdminState.SignedIn, admin.State);
-        Assert.NotNull(this._vault.Local);
+        Assert.NotNull(this.Vault.Local);
     }
 
     [Fact]
@@ -82,7 +62,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
-        Assert.Equal("nxs_signin", this._vault.Local!.Token);
+        Assert.Equal("nxs_signin", this.Vault.Local!.Token);
         _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(1, Arg.Any<CancellationToken>());
     }
 
@@ -99,7 +79,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Null(this._vault.Local);
+        Assert.Null(this.Vault.Local);
     }
 
     [Fact]
@@ -116,11 +96,11 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         _ = await admin.ChangePasswordAsync("secret", "new-secret-1");
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Null(this._vault.Local);
+        Assert.Null(this.Vault.Local);
 
         _ = await admin.AcknowledgePrivacyNoticeAsync();
         Assert.Equal(AdminState.SignedIn, admin.State);
-        Assert.Equal("nxs_signin", this._vault.Local!.Token);
+        Assert.Equal("nxs_signin", this.Vault.Local!.Token);
     }
 
     [Fact]
@@ -136,7 +116,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         Assert.False(result.IsOk);
         Assert.NotEqual(AdminState.SignedIn, admin.State);
         Assert.NotEqual(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Null(this._vault.Local);
+        Assert.Null(this.Vault.Local);
     }
 
     [Fact]
@@ -151,7 +131,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
 
         Assert.False(result.IsOk);
         Assert.NotEqual(AdminState.SignedIn, admin.State);
-        Assert.Null(this._vault.Local);
+        Assert.Null(this.Vault.Local);
     }
 
     [Fact]
@@ -166,14 +146,14 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         await admin.SignOutAsync();
 
         Assert.Equal(AdminState.SignedOut, admin.State);
-        Assert.Null(this._vault.Local);
-        Assert.Null(this._vault.SessionStore);
+        Assert.Null(this.Vault.Local);
+        Assert.Null(this.Vault.SessionStore);
     }
 
     [Fact]
     public async Task VersionBumpOnRestore_ReturnsToNoticeGate()
     {
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
@@ -188,7 +168,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         // The server moved to version 2 while this member only acknowledged version 1.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1)));
-        this._factory.Enqueue(session);
+        this.Factory.Enqueue(session);
 
         AdminSession admin = this.Create();
         await admin.StartAsync();
@@ -202,40 +182,13 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
         _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(2, Arg.Any<CancellationToken>());
     }
 
-    private AdminSession Create()
-    {
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options,
-            "admin.example.com",
-            this._factory,
-            this._vault,
-            this._lock,
-            this._time,
-            InMemoryServerKeyStore.ConfiguredTrust(options));
-        this._created.Add(admin);
-        return admin;
-    }
+    private AdminSession Create() => this.Create(this.Factory, this._time);
 
     private ISocketSession QueueSignIn(bool mustChange, int acknowledged)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
-        _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new SignInWithPasswordOutcome(
-                OpStatus.Ok,
-                IdentityAuthFailure.None,
-                "nxs_signin",
-                s_organization,
-                s_member,
-                s_deviceSession,
-                "Owner",
-                ["*"],
-                mustChange,
-                string.Empty)));
+        ISocketSession session = this.QueueSignIn(mustChange);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged)));
-        _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
-        this._factory.Enqueue(session);
         return session;
     }
 }
