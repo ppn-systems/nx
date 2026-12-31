@@ -100,7 +100,8 @@
                                    Foreground="{DynamicResource Nx.TextMuted}" />
                         <TextBox x:Name="GreetingBox" Classes="field" Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.Greeting}"
                                  AutomationProperties.Name="{Binding L.ContactsGreetingLabel}"
-                                 Padding="8,5" />
+                                 Padding="8,5"
+                                 CornerRadius="{DynamicResource Nx.RadiusMedium}" />
                     </StackPanel>
                 </StackPanel>
 

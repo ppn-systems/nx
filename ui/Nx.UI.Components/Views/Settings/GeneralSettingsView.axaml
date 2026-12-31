@@ -115,7 +115,7 @@
             <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Updates.CurrentVersionLabel}"
+                        <TextBlock TextWrapping="Wrap" Text="{Binding Updates.CurrentVersionLabel}"
                                    Classes="row-title"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding Updates.StatusMessage}"

@@ -33,7 +33,7 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             <controls:RichMessageTextControl Spans="{Binding Spans}" IsVisible="{Binding HasBody}" />
-                            <TextBlock Text="{Binding EndsText}"
+                            <TextBlock TextWrapping="Wrap" Text="{Binding EndsText}"
                                        Classes="row-hint"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                         </StackPanel>

@@ -99,8 +99,8 @@
                         <TextBlock Text="@" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding L.SettingsSuggestMentionTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <TextBlock Text="{Binding L.SettingsSuggestMentionDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsSuggestMentionTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsSuggestMentionDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
                     <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsSuggestMentionTitle}" Grid.Column="3" IsChecked="{Binding EnableMentionSuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>
@@ -113,8 +113,8 @@
                         <TextBlock Text="/" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding L.SettingsQuickReplyShortcutTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <TextBlock Text="{Binding L.SettingsQuickReplyShortcutDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsQuickReplyShortcutTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsQuickReplyShortcutDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
                     <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsQuickReplyShortcutTitle}" Grid.Column="3" IsChecked="{Binding EnableQuickReplySuggestions, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>
@@ -127,8 +127,8 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Smile}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding L.SettingsEmojiShortcutTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <TextBlock Text="{Binding L.SettingsEmojiShortcutDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsEmojiShortcutTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsEmojiShortcutDesc}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
                     </StackPanel>
                     <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsEmojiShortcutTitle}" Grid.Column="3" IsChecked="{Binding EnableEmojiShortcuts, Mode=TwoWay}" OnContent="" OffContent="" />
                 </Grid>

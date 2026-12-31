@@ -93,7 +93,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.Globe}"
                                           Width="20"
@@ -111,7 +111,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"
@@ -160,7 +160,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.LabelTag}"
                                           Width="20"
@@ -178,7 +178,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"
@@ -198,7 +198,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.Database}"
                                           Width="20"
@@ -216,7 +216,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"
@@ -233,7 +233,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.Sync}"
                                           Width="20"
@@ -251,7 +251,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"
@@ -271,7 +271,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.ShieldCheck}"
                                           Width="20"
@@ -289,7 +289,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"
@@ -306,7 +306,7 @@
                                 HorizontalContentAlignment="Stretch"
                                 Padding="16,14"
                                 Background="Transparent">
-                            <Grid ColumnDefinitions="28,12,*,Auto">
+                            <Grid ColumnDefinitions="28,12,*,8,Auto">
                                 <PathIcon Grid.Column="0"
                                           Data="{DynamicResource Nx.Icon.Lock}"
                                           Width="20"
@@ -324,7 +324,7 @@
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                 </StackPanel>
-                                <PathIcon Grid.Column="3"
+                                <PathIcon Grid.Column="4"
                                           Data="{DynamicResource Nx.Icon.ChevronRight}"
                                           Width="15"
                                           Height="15"

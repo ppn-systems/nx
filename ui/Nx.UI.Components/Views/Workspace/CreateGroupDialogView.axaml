@@ -84,17 +84,23 @@
                                                          ImageBytes="{Binding AvatarBytes}"
                                                          AvatarSize="52"
                                                          InitialsFontSize="16" />
-                            <Button Classes="tap" AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding PickAvatarCommand}"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Bottom"
-                                    Width="22"
-                                    Height="22"
+                            <!-- The whole picture takes the finger: the camera mark alone is too small to hit. -->
+                            <Button x:Name="GroupPhotoButton" AutomationProperties.Name="{Binding L.ProfileUploadAvatarTooltip}" Command="{Binding PickAvatarCommand}"
+                                    Width="56"
+                                    Height="56"
                                     Padding="0"
+                                    HorizontalContentAlignment="Right"
+                                    VerticalContentAlignment="Bottom"
                                     CornerRadius="{DynamicResource Nx.RadiusPill}"
-                                    Background="{DynamicResource Nx.Elevated}"
-                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                    BorderThickness="1">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Camera}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    Background="Transparent">
+                                <Border Width="22"
+                                        Height="22"
+                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                        Background="{DynamicResource Nx.Elevated}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Camera}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
                             </Button>
                         </Grid>
                         <StackPanel Grid.Column="2" Spacing="8" behaviors:DialogBehavior.Confirm="{Binding ConfirmCommand}">

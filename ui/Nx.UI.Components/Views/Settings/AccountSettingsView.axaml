@@ -31,7 +31,7 @@
                     <TextBlock Text="{Binding OrganizationName}"
                                Classes="field-label"
                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}">
+                    <TextBlock TextWrapping="Wrap" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}">
                         <Run Text="{Binding L.SettingsAccountServerPrefix}" />
                         <Run Text="{Binding ConnectedServerHost}" />
                     </TextBlock>
@@ -131,7 +131,7 @@
                 <Border Height="1" Background="{DynamicResource Nx.Border}" />
 
                 <Grid ColumnDefinitions="*,12,Auto" Margin="0,6,0,4">
-                    <TextBlock Grid.Column="0"
+                    <TextBlock TextWrapping="Wrap" Grid.Column="0"
                                Text="{Binding L.SettingsLockSessionRowLabel}"
                                Classes="row-title"
                                VerticalAlignment="Center"
