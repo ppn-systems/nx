@@ -66,3 +66,22 @@ table.grid tr.dsr-detail td { background: var(--state-hover); }
     table.grid tr.dsr-detail { padding-top: 0; }
     table.grid tbody tr.dsr-row + tr.dsr-detail { border-top: 0; }
 }
+
+/* The files of a person: one card for each kind, and a picture large enough to read. */
+.file-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.file-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.file-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.file-item__text { display: flex; flex: 1 1 240px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.file-item__name { font-weight: 600; }
+.file-item__wide { flex: 1 1 100%; min-width: 0; margin: 0; }
+.file-sending { display: flex; align-items: center; gap: var(--space-3); }
+.file-percent { font-variant-numeric: tabular-nums; }
+/* The camera is offered where a finger is the pointer. */
+.btn.file-camera { display: none; }
+@media (pointer: coarse) {
+    .btn.file-camera { display: inline-flex; }
+}
+.file-preview { max-height: 65vh; overflow: auto; }
+.file-preview img { display: block; max-width: 100%; margin: 0 auto; }
+.file-preview img:not([src]) { display: none; }
+.file-preview.is-large img { width: 250%; max-width: none; }

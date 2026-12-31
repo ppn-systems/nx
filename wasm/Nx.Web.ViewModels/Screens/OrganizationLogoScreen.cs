@@ -178,7 +178,7 @@ public sealed class OrganizationLogoScreen
             }
 
             TransferResult result = await _transfer
-                .UploadAsync(inputId, link.Url, link.ContentType, link.Headers, ct)
+                .UploadAsync(inputId, link.Url, link.ContentType, link.Headers, ct: ct)
                 .ConfigureAwait(false);
             if (result != TransferResult.Done || _stops != stops)
             {

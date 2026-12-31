@@ -23,6 +23,9 @@ public static class StaffAddresses
     /// <summary>The tab of training, discipline, accidents, the figures of each year and leaving.</summary>
     public const string HistoryTab = "history";
 
+    /// <summary>The tab of the files.</summary>
+    public const string FilesTab = "files";
+
     /// <summary>The tab of the account and its devices.</summary>
     public const string SignInTab = "sign-in";
 

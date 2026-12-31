@@ -1,0 +1,50 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+@* A picture, large enough to read a number on it. The script puts it into the image; it never passes through here. *@
+
+@if (Screen.Files is { Preview: { } file } files)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="sf-preview-title">
+            <div class="dialog__header"><h2 id="sf-preview-title">@(file.Name.Length > 0 ? file.Name : StaffFileText.Kind(L, file.Kind))</h2></div>
+            <div class="dialog__body">
+                @if (files.IsPreviewLoading)
+                {
+                    <p id="sf-preview-loading" role="status">@L["State_Loading"]</p>
+                }
+                @if (files.PreviewErrorKey is not null)
+                {
+                    <p id="sf-preview-error" class="error" role="alert">@L[files.PreviewErrorKey]</p>
+                }
+                <div class="@("file-preview" + (_large ? " is-large" : string.Empty))" tabindex="0">
+                    <img id="@StaffFilesScreen.PreviewImage" alt="@StaffFileText.Kind(L, file.Kind)" />
+                </div>
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary act-preview-zoom" aria-pressed="@(_large ? "true" : "false")" @onclick="() => _large = !_large">@L[_large ? "StaffFile_Smaller" : "StaffFile_Larger"]</button>
+                @if (files.CanReveal)
+                {
+                    <button type="button" class="@("btn btn--secondary act-preview-download" + (files.IsDownloading(file.FileId) ? " is-loading" : string.Empty))" disabled="@files.IsDownloading(file.FileId)" @onclick="() => files.DownloadAsync(file, StaffFileText.Kind(L, file.Kind))">@L["StaffFile_Download"]</button>
+                }
+                <button id="sf-preview-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Close">@L["Common_Close"]</button>
+                @if (files.DownloadRefused == file.FileId && files.DownloadErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[files.DownloadErrorKey]</p>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _large;
+
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    private void Close()
+    {
+        _large = false;
+        Screen.Files?.ClosePreview();
+    }
+}

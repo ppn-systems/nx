@@ -1913,7 +1913,7 @@
   <data name="Merge_Error_TwoAccounts" xml:space="preserve"><value>Both have an account, so they cannot be merged.</value></data>
   <data name="Merge_Error_BothDetails" xml:space="preserve"><value>Both have details, so they cannot be merged.</value></data>
   <data name="Merge_Error_BothDetailsDelete" xml:space="preserve"><value>Both have details. Delete one of them first, then merge.</value></data>
-  <data name="Merge_Error_Conflict" xml:space="preserve"><value>Not merged: there is a legal hold, or the entry that would go is somebody's direct manager.</value></data>
+  <data name="Merge_Error_Conflict" xml:space="preserve"><value>Not merged: there is a legal hold, or the entry that would go is somebody's direct manager or already holds files.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Somebody changed one of the two. Choose again.</value></data>
   <data name="Filter_Button" xml:space="preserve"><value>Filter</value></data>
   <data name="Filter_Clear" xml:space="preserve"><value>Clear filters</value></data>
@@ -2062,7 +2062,7 @@
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>A legal hold is in force, so it cannot be deleted.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Delete the details</value></data>
   <data name="Staff_Delete_Button" xml:space="preserve"><value>Delete details…</value></data>
-  <data name="Staff_Delete_Question" xml:space="preserve"><value>Delete the details of {0}? This cannot be undone.</value></data>
+  <data name="Staff_Delete_Question" xml:space="preserve"><value>Delete the information about {0}, with all of their files? This cannot be undone.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Only the details are deleted; the person stays in the list and can still sign in.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Only the details are deleted; the person stays in the list.</value></data>
   <data name="Staff_Delete_LeftDate" xml:space="preserve"><value>The leaving date goes too, so the person stands among those who work here again until the account is locked.</value></data>
@@ -2083,4 +2083,74 @@
   <data name="Staff_Retention_Help" xml:space="preserve"><value>Nothing is deleted by itself: after the term an administrator can delete. Enter 0 to take the term away.</value></data>
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Enter a number of months from 0 to 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Term of keeping is over</value></data>
+  <data name="Staff_Tab_Files" xml:space="preserve"><value>Documents</value></data>
+  <data name="StaffFile_Logged" xml:space="preserve"><value>Every view and every download of a file is recorded in the activity log.</value></data>
+  <data name="StaffFile_NoReveal" xml:space="preserve"><value>You may not open protected information, so no file can be viewed or downloaded.</value></data>
+  <data name="StaffFile_NotTaking" xml:space="preserve"><value>This server does not take employee files yet, because the file store has not been confirmed to encrypt. Tell the operator.</value></data>
+  <data name="StaffFile_AddressUnknown" xml:space="preserve"><value>The address for moving files has not been read. Reload the page when you are online.</value></data>
+  <data name="StaffFile_NotSetUp" xml:space="preserve"><value>This admin portal has no place to move files to. Tell the operator.</value></data>
+  <data name="StaffFile_Missing" xml:space="preserve"><value>Still missing: {0}.</value></data>
+  <data name="StaffFile_Kind_Contract" xml:space="preserve"><value>Contracts and annexes</value></data>
+  <data name="StaffFile_Kind_IdFront" xml:space="preserve"><value>ID card front or passport</value></data>
+  <data name="StaffFile_Kind_IdBack" xml:space="preserve"><value>ID card back</value></data>
+  <data name="StaffFile_Kind_Degree" xml:space="preserve"><value>Degrees and certificates</value></data>
+  <data name="StaffFile_Kind_Cv" xml:space="preserve"><value>CV</value></data>
+  <data name="StaffFile_Kind_Decision" xml:space="preserve"><value>Decisions</value></data>
+  <data name="StaffFile_Kind_Health" xml:space="preserve"><value>Health certificate</value></data>
+  <data name="StaffFile_Kind_Other" xml:space="preserve"><value>Other papers</value></data>
+  <data name="StaffFile_None" xml:space="preserve"><value>None yet</value></data>
+  <data name="StaffFile_Several" xml:space="preserve"><value>This place is meant for one file and holds several. Keep the right one and delete the others.</value></data>
+  <data name="StaffFile_NoPreview" xml:space="preserve"><value>This kind of file cannot be viewed here; download it to open it on your own device.</value></data>
+  <data name="StaffFile_View" xml:space="preserve"><value>View</value></data>
+  <data name="StaffFile_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="StaffFile_AddedBy" xml:space="preserve"><value>added by {0}</value></data>
+  <data name="StaffFile_Camera" xml:space="preserve"><value>Take a photo</value></data>
+  <data name="StaffFile_Choose" xml:space="preserve"><value>Choose a file</value></data>
+  <data name="StaffFile_Replace" xml:space="preserve"><value>Replace</value></data>
+  <data name="StaffFile_Replace_Camera" xml:space="preserve"><value>Replace with a photo</value></data>
+  <data name="StaffFile_Replace_Hint" xml:space="preserve"><value>Replacing uploads the new file first and deletes the old one only once the new one is saved.</value></data>
+  <data name="StaffFile_Replace_Left" xml:space="preserve"><value>The new file is stored, but the old one could not be deleted.</value></data>
+  <data name="StaffFile_Replace_DeleteAgain" xml:space="preserve"><value>Delete the old file again</value></data>
+  <data name="StaffFile_Replace_Hold" xml:space="preserve"><value>The organization is under a legal hold.</value></data>
+  <data name="StaffFile_Replace_Connection" xml:space="preserve"><value>The connection was lost on the way.</value></data>
+  <data name="StaffFile_Keeps" xml:space="preserve"><value>Once a contract or a decision is added, this information can be deleted only when its retention term after leaving is over.</value></data>
+  <data name="StaffFile_Uploads" xml:space="preserve"><value>Uploads</value></data>
+  <data name="StaffFile_Waiting" xml:space="preserve"><value>Waiting its turn</value></data>
+  <data name="StaffFile_WaitingConnection" xml:space="preserve"><value>Waiting for the connection</value></data>
+  <data name="StaffFile_Saving" xml:space="preserve"><value>Saving…</value></data>
+  <data name="StaffFile_Dismiss" xml:space="preserve"><value>Remove</value></data>
+  <data name="StaffFile_Larger" xml:space="preserve"><value>Enlarge</value></data>
+  <data name="StaffFile_Smaller" xml:space="preserve"><value>Shrink</value></data>
+  <data name="StaffFile_Edit_Title" xml:space="preserve"><value>Edit file</value></data>
+  <data name="StaffFile_Edit_Kind" xml:space="preserve"><value>Kind of paper</value></data>
+  <data name="StaffFile_Edit_Name" xml:space="preserve"><value>File name</value></data>
+  <data name="StaffFile_Edit_NameGoes" xml:space="preserve"><value>An ID picture has no name: the present name goes.</value></data>
+  <data name="StaffFile_Edit_NameNeeded" xml:space="preserve"><value>Give this file a name.</value></data>
+  <data name="StaffFile_Edit_Contract" xml:space="preserve"><value>Belongs to contract</value></data>
+  <data name="StaffFile_Edit_Event" xml:space="preserve"><value>Belongs to event</value></data>
+  <data name="StaffFile_Edit_NoRow" xml:space="preserve"><value>None</value></data>
+  <data name="StaffFile_Edit_Present" xml:space="preserve"><value>Somebody else has just changed this file. It now is: {0}. Save again to use what you typed.</value></data>
+  <data name="StaffFile_Delete_Question" xml:space="preserve"><value>Delete the file “{0}” ({1})? This cannot be undone.</value></data>
+  <data name="StaffFile_Delete_QuestionUnnamed" xml:space="preserve"><value>Delete {0}, added on {1}? This cannot be undone.</value></data>
+  <data name="StaffFile_Leave" xml:space="preserve"><value>A file is being uploaded. Leaving stops it. Leave this page?</value></data>
+  <data name="StaffFile_Error_Type" xml:space="preserve"><value>Only PDF, JPG, PNG, WebP and Word (.docx) are taken.</value></data>
+  <data name="StaffFile_Error_Empty" xml:space="preserve"><value>This file is empty.</value></data>
+  <data name="StaffFile_Error_TooLarge" xml:space="preserve"><value>The file is too large. At most 25 MB.</value></data>
+  <data name="StaffFile_Error_Count" xml:space="preserve"><value>One person holds at most 100 files. Delete some first.</value></data>
+  <data name="StaffFile_Error_OtherServer" xml:space="preserve"><value>Files of this server cannot be moved from this admin portal.</value></data>
+  <data name="StaffFile_Error_Transfer" xml:space="preserve"><value>The upload did not succeed. Check the network and try again.</value></data>
+  <data name="StaffFile_Error_NotFiled" xml:space="preserve"><value>The file was sent but it is not known whether it is stored. Press “Try again” to ask the server again.</value></data>
+  <data name="StaffFile_Error_Expired" xml:space="preserve"><value>This upload has expired. Try again to send it once more.</value></data>
+  <data name="StaffFile_Error_StoreAway" xml:space="preserve"><value>The file store cannot be reached. Try later; if it lasts, tell the operator.</value></data>
+  <data name="StaffFile_Error_NotTaking" xml:space="preserve"><value>This file was not uploaded.</value></data>
+  <data name="StaffFile_Error_Refused" xml:space="preserve"><value>The server did not take this file. PDF, JPG, PNG, WebP and Word (.docx) are taken, at most 25 MB, at most 100 files for one person.</value></data>
+  <data name="StaffFile_Error_StorageFull" xml:space="preserve"><value>The storage is full. Delete some files or tell the operator.</value></data>
+  <data name="StaffFile_Error_Read" xml:space="preserve"><value>The file could not be fetched. Try again later.</value></data>
+  <data name="StaffFile_Error_Gone" xml:space="preserve"><value>This file is no longer there.</value></data>
+  <data name="StaffFile_Error_Name" xml:space="preserve"><value>Enter a file name.</value></data>
+  <data name="StaffFile_Error_Stale" xml:space="preserve"><value>Somebody else has just changed the file. Check and save again.</value></data>
+  <data name="StaffFile_Error_RowGone" xml:space="preserve"><value>The row you chose is gone. Choose another or none.</value></data>
+  <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Cannot delete: the organization is under a legal hold.</value></data>
+  <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Its files stay; they only no longer belong to this row.</value></data>
+  <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CVs kept with employment details, if there are any, are deleted when a leaving date was entered; the other files stay.</value></data>
 </root>

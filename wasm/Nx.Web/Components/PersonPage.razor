@@ -4,6 +4,10 @@
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
+@inject IFileTransfer Transfer
+@inject StorageOptions Storage
+@using Nx.Web.ViewModels.Abstractions
+@using Nx.Web.ViewModels.Configuration
 @using Microsoft.JSInterop
 @using Nx.Socket.Identity
 
@@ -30,7 +34,7 @@
         <div class="page-header">
             <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
             <div class="page-header__actions">
-                @if (_screen.CanManage && _screen.Record is { } shown)
+                @if (_screen.CanManage && _screen.Files?.IsRunning != true && _screen.Record is { } shown)
                 {
                     <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
                         <button type="button" class="menu__item act-merge" @onclick="MergeAsync">@L["Merge_Title"]</button>
@@ -131,11 +135,12 @@
 
     private Dictionary<string, object> TabParameters => new() { ["Screen"] = _screen! };
 
-    private bool LeavingLosesForm => Session.State == AdminState.SignedIn && Reads && _screen?.IsEditing == true;
+    private bool LeavingLosesForm => Session.State == AdminState.SignedIn && Reads && (_screen?.IsEditing == true || _screen?.Files?.IsRunning == true);
 
     protected override string BusyKey => "staff-record";
 
-    protected override bool HasUnfinishedWork => _screen?.IsEditing == true || _screen?.IsAsking == true || _screen?.IsBusy == true || _merge?.IsOpen == true;
+    protected override bool HasUnfinishedWork => _screen?.IsEditing == true || _screen?.IsAsking == true || _screen?.IsBusy == true || _merge?.IsOpen == true
+        || _screen?.Files?.IsHolding == true;
 
     /// <summary>Called by the browser when its tab is hidden: an opened value goes.</summary>
     [JSInvokable]
@@ -160,6 +165,8 @@
     {
         base.OnInitialized();
         _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _screen.Files = new StaffFilesScreen(_screen, () => Session.StaffRecords, Session.Can, Transfer, Storage, () => Session.IsOffline);
+        _screen.Files.Changed += OnScreenChanged;
         _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
         _screen.Changed += OnScreenChanged;
         Session.Changed += OnAccessChanged;
@@ -172,6 +179,7 @@
         {
             _tab = TabKey;
             _screen!.Hide();
+            _screen.Files!.Leave();
         }
 
         if (_shown == (RecordId, AccountId))
@@ -195,6 +203,12 @@
         {
             await _screen!.LoadAccountAsync(AccountId);
         }
+
+        // The tab reads the list when it opens; after a reconnect it is read again here.
+        if (Current.Key == StaffAddresses.FilesTab && _screen!.Files!.Files is not null)
+        {
+            await _screen.Files.LoadAsync();
+        }
     }
 
     private void OnScreenChanged() => _ = InvokeAsync(() =>
@@ -206,7 +220,7 @@
     // An account that has a record, or has just got one, is shown at the record's address.
     private void FollowAccount()
     {
-        if (_gone || AccountId == Guid.Empty || _screen is not { IsBusy: false, IsEditing: false } screen || screen.AccountId != AccountId)
+        if (_gone || AccountId == Guid.Empty || _screen is not { IsBusy: false, IsEditing: false, Files.IsHolding: false } screen || screen.AccountId != AccountId)
         {
             return;
         }
@@ -249,6 +263,8 @@
             _screen?.Hide();
         }
 
+        _screen?.Files?.ConnectionChanged();
+
         if (!Reads)
         {
             _screen?.Forget();
@@ -287,9 +303,11 @@
             return;
         }
 
-        if (await Js.InvokeAsync<bool>("confirm", L["Staff_Leave"].Value))
+        bool sending = _screen!.Files!.IsRunning;
+        if (await Js.InvokeAsync<bool>("confirm", L[sending ? "StaffFile_Leave" : "Staff_Leave"].Value))
         {
-            _screen!.Cancel();
+            _screen.Cancel();
+            _screen.Files.Leave();
         }
         else
         {
@@ -314,6 +332,7 @@
             if (_screen is not null)
             {
                 _screen.Changed -= OnScreenChanged;
+                _screen.Files!.Changed -= OnScreenChanged;
                 _screen.Forget();
             }
         }

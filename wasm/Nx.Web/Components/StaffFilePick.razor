@@ -1,0 +1,31 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+
+@* The controls that choose a file for one slot. On a touch screen the camera too. *@
+
+<div class="cluster file-picks">
+    <label class="btn btn--secondary file-pick file-camera">
+        @L[Replaces == Guid.Empty ? "StaffFile_Camera" : "StaffFile_Replace_Camera"]
+        <input id="@("sf-camera-" + Suffix)" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled="@Files.IsRunning" @onchange="() => ChooseAsync(CameraId)" />
+    </label>
+    <label class="btn btn--secondary file-pick">
+        @L[Replaces == Guid.Empty ? "StaffFile_Choose" : "StaffFile_Replace"]
+        <input id="@("sf-file-" + Suffix)" class="visually-hidden" type="file" accept="@StaffFileRules.Accept" multiple="@(Replaces == Guid.Empty && !StaffFileRules.IsSingle(Kind))" disabled="@Files.IsRunning" @onchange="() => ChooseAsync(FileId)" />
+    </label>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StaffFilesScreen Files { get; set; } = default!;
+
+    [Parameter, EditorRequired] public StaffFileKind Kind { get; set; }
+
+    [Parameter] public Guid Replaces { get; set; }
+
+    private string Suffix => Replaces == Guid.Empty ? ((int)Kind).ToString(System.Globalization.CultureInfo.InvariantCulture) : "old-" + Replaces;
+
+    private string CameraId => "sf-camera-" + Suffix;
+
+    private string FileId => "sf-file-" + Suffix;
+
+    private Task ChooseAsync(string inputId) => Files.ChooseAsync(Kind, inputId, StaffFileText.Kind(L, Kind), Replaces);
+}

@@ -25,6 +25,7 @@ using Nx.Socket.Omnichannel;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 using static Nx.Web.Tests.DealStagesFake;
@@ -163,6 +164,8 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton<NavigationManager>(this.Navigation);
         _ = services.AddSingleton<INavigationInterception>(this.Navigation);
         _ = services.AddSingleton<CrmViewState>();
+        _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddSingleton(new StorageOptions());
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);

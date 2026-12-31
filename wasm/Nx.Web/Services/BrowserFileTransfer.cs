@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,15 +35,34 @@ internal sealed class BrowserFileTransfer : IFileTransfer
             : null;
     }
 
+    public async Task<IReadOnlyList<PickedFile>> TakeAsync(string inputId, CancellationToken ct = default)
+    {
+        string[][] files = await _js.InvokeAsync<string[][]>("nxTransfer.take", ct, inputId).ConfigureAwait(false);
+        List<PickedFile> picked = [];
+        foreach (string[] file in files)
+        {
+            picked.Add(new PickedFile(file[0], file[1], file[2], long.Parse(file[3], CultureInfo.InvariantCulture)));
+        }
+
+        return picked;
+    }
+
+    public Task DropAsync(IReadOnlyList<string> keys, CancellationToken ct = default)
+        => _js.InvokeVoidAsync("nxTransfer.drop", ct, keys).AsTask();
+
     public async Task<TransferResult> UploadAsync(
-        string inputId,
+        string source,
         string url,
         string contentType,
         IReadOnlyDictionary<string, string> headers,
+        Action<int>? progress = null,
         CancellationToken ct = default)
-        => ToResult(await _js
-            .InvokeAsync<string>("nxTransfer.upload", ct, inputId, url, _options.Origin, contentType, headers)
+    {
+        using DotNetObjectReference<ProgressListener>? listener = progress is null ? null : DotNetObjectReference.Create(new ProgressListener(progress));
+        return ToResult(await _js
+            .InvokeAsync<string>("nxTransfer.upload", ct, source, url, _options.Origin, contentType, headers, listener)
             .ConfigureAwait(false));
+    }
 
     public async Task<(TransferResult Result, string? DataUrl)> ReadImageAsync(string url, CancellationToken ct = default)
     {
@@ -50,7 +70,40 @@ internal sealed class BrowserFileTransfer : IFileTransfer
         return answer.StartsWith("data:", StringComparison.Ordinal) ? (TransferResult.Done, answer) : (ToResult(answer), null);
     }
 
-    public Task StopAsync(CancellationToken ct = default) => _js.InvokeVoidAsync("nxTransfer.stop", ct).AsTask();
+    public async Task<TransferResult> ShowAsync(string url, string elementId, long maxBytes, CancellationToken ct = default)
+        => ToResult(await _js.InvokeAsync<string>("nxTransfer.show", ct, url, _options.Origin, elementId, maxBytes).ConfigureAwait(false));
+
+    public Task ClearAsync(string elementId, CancellationToken ct = default)
+        => _js.InvokeVoidAsync("nxTransfer.clear", ct, elementId).AsTask();
+
+    public async Task<TransferResult> SaveAsync(string url, string name, string contentType, string fallbackName, long maxBytes, CancellationToken ct = default)
+        => ToResult(await _js
+            .InvokeAsync<string>("nxTransfer.save", ct, url, _options.Origin, name, contentType, fallbackName, maxBytes)
+            .ConfigureAwait(false));
+
+    public Task ReleaseAsync(CancellationToken ct = default) => _js.InvokeVoidAsync("nxTransfer.release", ct).AsTask();
+
+    public Task StopAsync(TransferGroup group = TransferGroup.All, CancellationToken ct = default)
+        => _js.InvokeVoidAsync("nxTransfer.stop", ct, group switch
+        {
+            TransferGroup.Upload => "upload",
+            TransferGroup.Show => "show",
+            TransferGroup.Save => "save",
+            TransferGroup.All => null,
+            _ => null,
+        }).AsTask();
+
+    /// <summary>What the script calls while the bytes go up.</summary>
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)]
+    internal sealed class ProgressListener
+    {
+        private readonly Action<int> _progress;
+
+        public ProgressListener(Action<int> progress) => _progress = progress;
+
+        [JSInvokable]
+        public void OnProgress(int percent) => _progress(percent);
+    }
 
     private static TransferResult ToResult(string answer)
         => answer switch

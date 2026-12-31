@@ -33,7 +33,7 @@ public sealed class OrganizationLogoScreenTests
         this.Choose("image/png", 2048);
         _ = _storage.RequestObjectUploadLinkAsync(StorageObjectPurpose.OrganizationLogo, "logo.png", "image/png", 2048, Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadLinkOutcome(OpStatus.Ok, _object, Url, "image/png", new Dictionary<string, string>()));
-        _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+        _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<Action<int>?>(), Arg.Any<CancellationToken>())
             .Returns(TransferResult.Done);
         _ = _storage.CompleteObjectUploadAsync(_object, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = _settings.SetOrganizationLogoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
@@ -54,7 +54,7 @@ public sealed class OrganizationLogoScreenTests
 
         Received.InOrder(() =>
         {
-            _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>());
+            _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<Action<int>?>(), Arg.Any<CancellationToken>());
             _ = _storage.CompleteObjectUploadAsync(_object, Arg.Any<CancellationToken>());
             _ = _settings.SetOrganizationLogoAsync(_object, Arg.Any<CancellationToken>());
         });
@@ -82,7 +82,7 @@ public sealed class OrganizationLogoScreenTests
     [InlineData(TransferResult.Failed, "Settings_Logo_Failed")]
     public async Task Change_ATransferThatDidNotHappen_CompletesNothing(TransferResult result, string key)
     {
-        _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).Returns(result);
+        _ = _transfer.UploadAsync("file", Url, "image/png", Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<Action<int>?>(), Arg.Any<CancellationToken>()).Returns(result);
         OrganizationLogoScreen screen = this.Screen();
 
         Assert.False(await screen.ChangeAsync("file").ConfigureAwait(true));
@@ -105,7 +105,7 @@ public sealed class OrganizationLogoScreenTests
         Assert.False(await screen.ChangeAsync("file").ConfigureAwait(true));
 
         Assert.Equal(key, screen.ErrorKey);
-        _ = await _transfer.DidNotReceive().UploadAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _transfer.DidNotReceive().UploadAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<Action<int>?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -122,8 +122,8 @@ public sealed class OrganizationLogoScreenTests
         reply.SetResult(new ObjectUploadLinkOutcome(OpStatus.Ok, _object, Url, "image/png", new Dictionary<string, string>()));
 
         Assert.False(await change.ConfigureAwait(true));
-        await _transfer.Received(1).StopAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await _transfer.DidNotReceive().UploadAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _transfer.Received(1).StopAsync(Arg.Any<TransferGroup>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _transfer.DidNotReceive().UploadAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<Action<int>?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Theory]

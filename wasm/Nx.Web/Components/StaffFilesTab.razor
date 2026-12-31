@@ -1,0 +1,163 @@
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.StaffRecords
+@using Nx.Socket.Identity
+
+@* The files of a person, one slot for each kind. Showing the tab asks for the list and for nothing else. *@
+
+@if (Screen.Record is { } record && Screen.Files is { } files)
+{
+    <div id="staff-files" class="stack">
+        <p id="sf-logged" class="field__help">@L["StaffFile_Logged"]</p>
+        @if (!files.CanReveal)
+        {
+            <p id="sf-no-reveal" class="notice notice--info" role="status">@L["StaffFile_NoReveal"]</p>
+        }
+        @if (files.CanManage && !files.StoreEncrypts)
+        {
+            <p id="sf-not-taking" class="notice notice--warning" role="status">@L["StaffFile_NotTaking"]</p>
+        }
+        @if (files.IsAddressUnknown)
+        {
+            <p id="sf-unknown" class="notice notice--warning" role="status">@L["StaffFile_AddressUnknown"]</p>
+        }
+        else if (!files.IsSetUp)
+        {
+            <p id="sf-not-set-up" class="notice notice--warning" role="status">@L["StaffFile_NotSetUp"]</p>
+        }
+
+        @if (files.ErrorKey is not null)
+        {
+            <div class="notice notice--warning" role="alert">
+                <span>@L[files.ErrorKey]</span>
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="() => files.LoadAsync()">@L["State_Retry"]</button>
+            </div>
+        }
+
+        <StaffFileUploads Screen="Screen" />
+
+        @if (files.Files is not { } all)
+        {
+            <div class="table-wrap">
+                <ListState IsLoading="files.ErrorKey is null" SkeletonRows="3" />
+            </div>
+        }
+        else
+        {
+            IReadOnlyList<StaffFileKind> missing = StaffFileRules.Missing(all.Select(static f => f.Kind), record.Papers.Kind);
+            @if (missing.Count > 0)
+            {
+                <p id="sf-missing" class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_Missing"].Value, string.Join(", ", missing.Select(k => StaffFileText.Kind(L, k))))</p>
+            }
+
+            @foreach (StaffFileKind kind in StaffFileRules.Slots)
+            {
+                List<StaffFile> there = [.. all.Where(f => f.Kind == kind)];
+                <section @key="kind" class="card stack stack--sm file-slot" id="@("sf-slot-" + (int)kind)" aria-labelledby="@("sf-title-" + (int)kind)">
+                    <h2 id="@("sf-title-" + (int)kind)">@StaffFileText.Kind(L, kind)</h2>
+                    @if (there.Count == 0)
+                    {
+                        <p class="field__help file-none">@L["StaffFile_None"]</p>
+                    }
+                    else
+                    {
+                        @if (StaffFileRules.IsSingle(kind) && there.Count > 1)
+                        {
+                            <p class="field__help file-several">@L["StaffFile_Several"]</p>
+                        }
+                        <ul class="file-list">
+                            @foreach (StaffFile file in there)
+                            {
+                                <li @key="file.FileId" class="file-item" data-file="@file.FileId">
+                                    <div class="file-item__text">
+                                        @if (file.Name.Length > 0)
+                                        {
+                                            <span class="file-item__name">@file.Name</span>
+                                        }
+                                        <span class="field__help">@Facts(file)</span>
+                                        @if (StaffFileText.Row(L, record, file.ContractRowId, file.EventRowId) is { Length: > 0 } row)
+                                        {
+                                            <span class="field__help file-item__row">@row</span>
+                                        }
+                                        @if (files.CanReveal && !StaffFileRules.IsPicture(file.ContentType))
+                                        {
+                                            <span class="field__help">@L["StaffFile_NoPreview"]</span>
+                                        }
+                                    </div>
+                                    <div class="cluster file-item__actions">
+                                        @if (files.CanReveal && files.IsSetUp)
+                                        {
+                                            @if (StaffFileRules.IsPicture(file.ContentType))
+                                            {
+                                                <button type="button" class="btn btn--secondary btn--sm act-file-view" @onclick="() => files.OpenAsync(file)">@L["StaffFile_View"]</button>
+                                            }
+                                            <button type="button" class="@("btn btn--secondary btn--sm act-file-download" + (files.IsDownloading(file.FileId) ? " is-loading" : string.Empty))" disabled="@files.IsDownloading(file.FileId)" @onclick="() => files.DownloadAsync(file, StaffFileText.Kind(L, file.Kind))">@L["StaffFile_Download"]</button>
+                                        }
+                                        @if (files.CanManage)
+                                        {
+                                            <button type="button" class="btn btn--secondary btn--sm act-file-edit" @onclick="() => files.OpenEdit(file)">@L["Common_Edit"]</button>
+                                            <button type="button" class="btn btn--link btn--sm act-file-delete" @onclick="() => files.AskDelete(file)">@L["Common_Delete"]</button>
+                                        }
+                                    </div>
+                                    @if (files.DownloadRefused == file.FileId && files.DownloadErrorKey is not null)
+                                    {
+                                        <p class="error file-item__wide" role="alert">@L[files.DownloadErrorKey]</p>
+                                    }
+                                    @if (files.LeftOld.TryGetValue(file.FileId, out string? why))
+                                    {
+                                        <div class="notice notice--warning file-item__wide file-left-old" role="alert">
+                                            <span>@L["StaffFile_Replace_Left"] @L[why]</span>
+                                            <button type="button" class="btn btn--secondary btn--sm act-file-delete-old" @onclick="() => files.DeleteLeftOldAsync(file.FileId)">@L["StaffFile_Replace_DeleteAgain"]</button>
+                                        </div>
+                                    }
+                                    else if (StaffFileRules.IsSingle(kind) && files.CanUpload)
+                                    {
+                                        <div class="file-item__wide">
+                                            <p class="field__help">@L["StaffFile_Replace_Hint"]</p>
+                                            <StaffFilePick Files="files" Kind="kind" Replaces="file.FileId" />
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (files.CanUpload)
+                    {
+                        @if (StaffFileRules.EndsRemovalAsMistake(kind) && (record.RemovableAsMistake || record.RecordId == Guid.Empty))
+                        {
+                            <p class="field__help file-keeps">@L["StaffFile_Keeps"]</p>
+                        }
+                        @if (!StaffFileRules.IsSingle(kind) || there.Count == 0)
+                        {
+                            <StaffFilePick Files="files" Kind="kind" />
+                        }
+                    }
+                </section>
+            }
+        }
+    </div>
+    <StaffFilePreview Screen="Screen" />
+    <StaffFileDialog Screen="Screen" />
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Screen.Files is { } files)
+        {
+            await files.LoadAsync();
+        }
+    }
+
+    private string Facts(StaffFile file)
+    {
+        List<string> facts = [StaffFileText.Type(file.ContentType), StaffFileText.Size(file.SizeBytes), StaffFileText.Added(file)];
+        if (file.UploaderName.Length > 0)
+        {
+            facts.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, L["StaffFile_AddedBy"].Value, file.UploaderName));
+        }
+
+        return string.Join(" · ", facts);
+    }
+}

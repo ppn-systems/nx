@@ -1913,7 +1913,7 @@
   <data name="Merge_Error_TwoAccounts" xml:space="preserve"><value>Cả hai đều có tài khoản nên không gộp được.</value></data>
   <data name="Merge_Error_BothDetails" xml:space="preserve"><value>Cả hai đều đã có thông tin nên không gộp được.</value></data>
   <data name="Merge_Error_BothDetailsDelete" xml:space="preserve"><value>Cả hai đều đã có thông tin. Xóa một mục trước rồi mới gộp.</value></data>
-  <data name="Merge_Error_Conflict" xml:space="preserve"><value>Không gộp được: đang có lệnh tạm giữ pháp lý, hoặc người sẽ mất đi đang là quản lý trực tiếp của ai đó.</value></data>
+  <data name="Merge_Error_Conflict" xml:space="preserve"><value>Không gộp được: đang có lệnh tạm giữ pháp lý, người sẽ mất đi đang là quản lý trực tiếp của ai đó, hoặc đã có tệp giấy tờ.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Một trong hai người vừa được người khác sửa. Chọn lại.</value></data>
   <data name="Filter_Button" xml:space="preserve"><value>Lọc</value></data>
   <data name="Filter_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
@@ -2062,7 +2062,7 @@
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý nên không xóa được.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Xóa thông tin nhân viên</value></data>
   <data name="Staff_Delete_Button" xml:space="preserve"><value>Xóa thông tin…</value></data>
-  <data name="Staff_Delete_Question" xml:space="preserve"><value>Xóa thông tin của {0}? Không hoàn tác được.</value></data>
+  <data name="Staff_Delete_Question" xml:space="preserve"><value>Xóa thông tin của {0}, cùng mọi tệp giấy tờ? Không hoàn tác được.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách và vẫn đăng nhập được.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách.</value></data>
   <data name="Staff_Delete_LeftDate" xml:space="preserve"><value>Ngày nghỉ cũng mất, nên người này đứng lại trong số đang làm việc cho tới khi tài khoản bị khóa.</value></data>
@@ -2083,4 +2083,74 @@
   <data name="Staff_Retention_Help" xml:space="preserve"><value>Không có gì tự bị xóa: hết thời hạn thì quản trị viên mới xóa được. Nhập 0 để bỏ thời hạn.</value></data>
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Nhập số tháng từ 0 đến 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Đã hết thời hạn lưu</value></data>
+  <data name="Staff_Tab_Files" xml:space="preserve"><value>Tệp giấy tờ</value></data>
+  <data name="StaffFile_Logged" xml:space="preserve"><value>Mỗi lần xem hoặc tải xuống một tệp đều được ghi vào nhật ký.</value></data>
+  <data name="StaffFile_NoReveal" xml:space="preserve"><value>Bạn không có quyền mở giấy tờ, nên không xem và không tải xuống được tệp nào.</value></data>
+  <data name="StaffFile_NotTaking" xml:space="preserve"><value>Máy chủ này chưa nhận tệp của nhân viên, vì nơi lưu tệp chưa được xác nhận là có mã hóa. Hãy báo người vận hành.</value></data>
+  <data name="StaffFile_AddressUnknown" xml:space="preserve"><value>Chưa đọc được cấu hình nơi chuyển tệp. Hãy tải lại trang khi có mạng.</value></data>
+  <data name="StaffFile_NotSetUp" xml:space="preserve"><value>Cổng quản trị này chưa được cài đặt nơi chuyển tệp. Hãy báo người vận hành.</value></data>
+  <data name="StaffFile_Missing" xml:space="preserve"><value>Còn thiếu: {0}.</value></data>
+  <data name="StaffFile_Kind_Contract" xml:space="preserve"><value>Hợp đồng và phụ lục</value></data>
+  <data name="StaffFile_Kind_IdFront" xml:space="preserve"><value>CCCD mặt trước hoặc hộ chiếu</value></data>
+  <data name="StaffFile_Kind_IdBack" xml:space="preserve"><value>CCCD mặt sau</value></data>
+  <data name="StaffFile_Kind_Degree" xml:space="preserve"><value>Bằng cấp và chứng chỉ</value></data>
+  <data name="StaffFile_Kind_Cv" xml:space="preserve"><value>Sơ yếu lý lịch (CV)</value></data>
+  <data name="StaffFile_Kind_Decision" xml:space="preserve"><value>Quyết định</value></data>
+  <data name="StaffFile_Kind_Health" xml:space="preserve"><value>Giấy khám sức khỏe</value></data>
+  <data name="StaffFile_Kind_Other" xml:space="preserve"><value>Giấy tờ khác</value></data>
+  <data name="StaffFile_None" xml:space="preserve"><value>Chưa có</value></data>
+  <data name="StaffFile_Several" xml:space="preserve"><value>Mục này dùng cho một tệp nhưng đang có nhiều tệp. Hãy giữ tệp đúng và xóa các tệp còn lại.</value></data>
+  <data name="StaffFile_NoPreview" xml:space="preserve"><value>Loại tệp này không xem được ở đây; tải xuống để mở trên thiết bị của bạn.</value></data>
+  <data name="StaffFile_View" xml:space="preserve"><value>Xem</value></data>
+  <data name="StaffFile_Download" xml:space="preserve"><value>Tải xuống</value></data>
+  <data name="StaffFile_AddedBy" xml:space="preserve"><value>{0} thêm</value></data>
+  <data name="StaffFile_Camera" xml:space="preserve"><value>Chụp ảnh</value></data>
+  <data name="StaffFile_Choose" xml:space="preserve"><value>Chọn tệp</value></data>
+  <data name="StaffFile_Replace" xml:space="preserve"><value>Thay</value></data>
+  <data name="StaffFile_Replace_Camera" xml:space="preserve"><value>Thay bằng ảnh chụp</value></data>
+  <data name="StaffFile_Replace_Hint" xml:space="preserve"><value>Thay sẽ tải tệp mới lên trước, rồi mới xóa tệp cũ khi tệp mới đã lưu xong.</value></data>
+  <data name="StaffFile_Replace_Left" xml:space="preserve"><value>Tệp mới đã lưu, nhưng chưa xóa được tệp cũ.</value></data>
+  <data name="StaffFile_Replace_DeleteAgain" xml:space="preserve"><value>Xóa lại tệp cũ</value></data>
+  <data name="StaffFile_Replace_Hold" xml:space="preserve"><value>Tổ chức đang có lệnh tạm giữ pháp lý.</value></data>
+  <data name="StaffFile_Replace_Connection" xml:space="preserve"><value>Mất kết nối giữa chừng.</value></data>
+  <data name="StaffFile_Keeps" xml:space="preserve"><value>Đã thêm hợp đồng hoặc quyết định thì thông tin nhân viên này chỉ xóa được khi hết thời hạn lưu sau khi nghỉ.</value></data>
+  <data name="StaffFile_Uploads" xml:space="preserve"><value>Đang tải lên</value></data>
+  <data name="StaffFile_Waiting" xml:space="preserve"><value>Đang chờ đến lượt</value></data>
+  <data name="StaffFile_WaitingConnection" xml:space="preserve"><value>Đang chờ kết nối lại</value></data>
+  <data name="StaffFile_Saving" xml:space="preserve"><value>Đang lưu…</value></data>
+  <data name="StaffFile_Dismiss" xml:space="preserve"><value>Bỏ</value></data>
+  <data name="StaffFile_Larger" xml:space="preserve"><value>Phóng to</value></data>
+  <data name="StaffFile_Smaller" xml:space="preserve"><value>Thu nhỏ</value></data>
+  <data name="StaffFile_Edit_Title" xml:space="preserve"><value>Sửa tệp</value></data>
+  <data name="StaffFile_Edit_Kind" xml:space="preserve"><value>Loại giấy tờ</value></data>
+  <data name="StaffFile_Edit_Name" xml:space="preserve"><value>Tên tệp</value></data>
+  <data name="StaffFile_Edit_NameGoes" xml:space="preserve"><value>Ảnh CCCD không có tên: tên hiện tại sẽ bị bỏ.</value></data>
+  <data name="StaffFile_Edit_NameNeeded" xml:space="preserve"><value>Hãy đặt tên cho tệp này.</value></data>
+  <data name="StaffFile_Edit_Contract" xml:space="preserve"><value>Thuộc hợp đồng</value></data>
+  <data name="StaffFile_Edit_Event" xml:space="preserve"><value>Thuộc quyết định hoặc sự kiện</value></data>
+  <data name="StaffFile_Edit_NoRow" xml:space="preserve"><value>Không chọn</value></data>
+  <data name="StaffFile_Edit_Present" xml:space="preserve"><value>Người khác vừa sửa tệp này. Hiện đang là: {0}. Lưu lại để dùng thông tin bạn nhập.</value></data>
+  <data name="StaffFile_Delete_Question" xml:space="preserve"><value>Xóa tệp “{0}” ({1})? Không hoàn tác được.</value></data>
+  <data name="StaffFile_Delete_QuestionUnnamed" xml:space="preserve"><value>Xóa {0}, thêm ngày {1}? Không hoàn tác được.</value></data>
+  <data name="StaffFile_Leave" xml:space="preserve"><value>Tệp đang tải lên. Rời đi sẽ dừng việc tải. Rời trang này?</value></data>
+  <data name="StaffFile_Error_Type" xml:space="preserve"><value>Chỉ nhận PDF, JPG, PNG, WebP và Word (.docx).</value></data>
+  <data name="StaffFile_Error_Empty" xml:space="preserve"><value>Tệp này trống.</value></data>
+  <data name="StaffFile_Error_TooLarge" xml:space="preserve"><value>Tệp lớn quá. Tối đa 25 MB.</value></data>
+  <data name="StaffFile_Error_Count" xml:space="preserve"><value>Mỗi người chỉ giữ được tối đa 100 tệp. Hãy xóa bớt trước.</value></data>
+  <data name="StaffFile_Error_OtherServer" xml:space="preserve"><value>Không thể chuyển tệp của máy chủ này từ trang quản trị này.</value></data>
+  <data name="StaffFile_Error_Transfer" xml:space="preserve"><value>Tải lên không thành công. Hãy kiểm tra mạng và thử lại.</value></data>
+  <data name="StaffFile_Error_NotFiled" xml:space="preserve"><value>Đã gửi tệp nhưng chưa biết tệp có được lưu không. Bấm “Thử lại” để hỏi lại máy chủ.</value></data>
+  <data name="StaffFile_Error_Expired" xml:space="preserve"><value>Lần tải này đã quá hạn. Hãy thử lại để tải lên lần nữa.</value></data>
+  <data name="StaffFile_Error_StoreAway" xml:space="preserve"><value>Chưa kết nối được tới nơi lưu tệp. Hãy thử lại sau; nếu vẫn vậy, báo người vận hành.</value></data>
+  <data name="StaffFile_Error_NotTaking" xml:space="preserve"><value>Tệp này chưa được tải lên.</value></data>
+  <data name="StaffFile_Error_Refused" xml:space="preserve"><value>Máy chủ không nhận tệp này. Chỉ nhận PDF, JPG, PNG, WebP và Word (.docx), không quá 25 MB, tối đa 100 tệp cho một người.</value></data>
+  <data name="StaffFile_Error_StorageFull" xml:space="preserve"><value>Kho tệp đã đầy. Hãy xóa bớt tệp hoặc báo người vận hành.</value></data>
+  <data name="StaffFile_Error_Read" xml:space="preserve"><value>Không lấy được tệp. Hãy thử lại sau.</value></data>
+  <data name="StaffFile_Error_Gone" xml:space="preserve"><value>Tệp này không còn nữa.</value></data>
+  <data name="StaffFile_Error_Name" xml:space="preserve"><value>Hãy nhập tên tệp.</value></data>
+  <data name="StaffFile_Error_Stale" xml:space="preserve"><value>Tệp vừa được người khác sửa. Kiểm tra lại rồi lưu.</value></data>
+  <data name="StaffFile_Error_RowGone" xml:space="preserve"><value>Dòng được chọn không còn nữa. Hãy chọn dòng khác hoặc để trống.</value></data>
+  <data name="StaffFile_Error_DeleteHold" xml:space="preserve"><value>Không xóa được: tổ chức đang có lệnh tạm giữ pháp lý.</value></data>
+  <data name="Staff_DeleteRow_FilesStay" xml:space="preserve"><value>Các tệp đi kèm vẫn còn, chỉ không còn thuộc dòng này.</value></data>
+  <data name="Dsr_Erase_Effect_StaffFiles" xml:space="preserve"><value>CV trong thông tin lao động, nếu có, được xóa khi đã ghi ngày nghỉ; các tệp khác được giữ lại.</value></data>
 </root>
