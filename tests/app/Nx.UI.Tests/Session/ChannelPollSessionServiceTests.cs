@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -74,9 +75,8 @@ public sealed class ChannelPollSessionServiceTests
             {
                 await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
                 long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
-                // Each push is applied on its own, so its callback can come after the read below, from another thread.
-                using SemaphoreSlim changes = new(0);
-                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, _) => changes.Release());
+                List<ChannelPollItem> changes = [];
+                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) => changes.Add(poll));
 
                 service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(3, false, 3, 2)));
                 service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(1, false, 0, 1)));
@@ -88,10 +88,7 @@ public sealed class ChannelPollSessionServiceTests
                 Assert.Equal([3, 2], held.Options.Select(static o => o.Votes));
                 Assert.True(held.IsOutdated);
                 Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
-                for (int i = 0; i < 3; i++)
-                {
-                    Assert.True(await changes.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
-                }
+                Assert.Equal(3, changes.Count);
             }
         }
         finally
