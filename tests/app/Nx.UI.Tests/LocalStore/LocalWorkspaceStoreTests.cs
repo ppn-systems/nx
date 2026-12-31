@@ -500,6 +500,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         {
             IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(id, 200).ConfigureAwait(true);
             long? expectedMax = loaded.Count == 0 ? null : loaded.Max(static m => m.RoomSeq);
+            Assert.Equal(id == room ? 8L : null, expectedMax);
             Assert.Equal(expectedMax, await store.GetHighestRoomSeqAsync(id).ConfigureAwait(true));
         }
     }
