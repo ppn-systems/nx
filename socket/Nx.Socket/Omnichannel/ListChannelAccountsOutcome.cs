@@ -14,7 +14,8 @@ public sealed record ListChannelAccountsOutcome(
     OpStatus Status,
     IReadOnlyList<ChannelAccountSnapshot> Accounts,
     bool CallerCanManage,
-    ChannelPollFeatures PollFeatures = ChannelPollFeatures.None)
+    ChannelPollFeatures PollFeatures = ChannelPollFeatures.None,
+    bool FriendAnswersEnabled = false)
 {
     /// <summary>Gets a value indicating whether the list succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

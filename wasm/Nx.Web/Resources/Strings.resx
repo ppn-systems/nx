@@ -637,7 +637,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Đăng nhập lại “{0}”</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>Bạn đang đăng nhập Zalo cá nhân bằng mã QR. Zalo không cung cấp giao diện chính thức cho việc này.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi lời mời kết bạn, chat nhóm và bình chọn trong nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Việc dùng tài khoản cá nhân cho mục đích kinh doanh, kể cả tìm người qua số điện thoại, gửi, chấp nhận và từ chối lời mời kết bạn, chat nhóm và bình chọn trong nhóm, có thể vi phạm điều khoản sử dụng của Zalo và tài khoản có thể bị khóa vì những việc này.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Hãy dùng tài khoản dành riêng cho công việc, không dùng tài khoản cá nhân quan trọng.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>Tôi đã hiểu rủi ro và chấp nhận</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Tạo mã QR</value></data>
@@ -744,6 +744,8 @@
   <data name="PrivacyNotice_Title" xml:space="preserve"><value>Thông báo về quyền riêng tư</value></data>
   <data name="PrivacyNotice_Version" xml:space="preserve"><value>Phiên bản {0}</value></data>
   <data name="PrivacyNotice_Body" xml:space="preserve"><value>Tổ chức của bạn xử lý dữ liệu cá nhân của bạn trong hệ thống này: thông tin tài khoản, tin nhắn, tệp đính kèm, cùng các sự kiện đăng nhập và bảo mật. Mục đích là phục vụ trao đổi nội bộ và hỗ trợ khách hàng của tổ chức. Chỉ các quản trị viên được ủy quyền của tổ chức mới có thể xem các dữ liệu này. Dữ liệu được lưu giữ theo chính sách lưu trữ của tổ chức. Bạn có quyền truy cập, chỉnh sửa, xóa dữ liệu và rút lại sự đồng ý; hãy liên hệ quản trị viên của tổ chức để thực hiện các quyền này.</value></data>
+  <data name="PrivacyNotice_Outdated" xml:space="preserve"><value>Trang đang mở không đúng phiên bản của thông báo hiện hành, nên chưa thể ghi nhận xác nhận. Hãy tải lại trang để cập nhật.</value></data>
+  <data name="PrivacyNotice_Reload" xml:space="preserve"><value>Tải lại trang</value></data>
   <data name="PrivacyNotice_Accept" xml:space="preserve"><value>Tôi đã đọc và đồng ý</value></data>
   <data name="PrivacyNotice_Continue" xml:space="preserve"><value>Tiếp tục</value></data>
   <data name="PrivacyNotice_Error" xml:space="preserve"><value>Không thể ghi nhận xác nhận. Vui lòng thử lại.</value></data>
@@ -2235,6 +2237,12 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>đã yêu cầu tạo một bình chọn trong nhóm</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Yêu cầu bình chọn bị từ chối</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>bị từ chối một yêu cầu bình chọn do giới hạn hoặc tạm dừng</value></data>
+  <data name="Audit_Name_100" xml:space="preserve"><value>Chấp nhận lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_100" xml:space="preserve"><value>đã yêu cầu chấp nhận một lời mời kết bạn</value></data>
+  <data name="Audit_Name_101" xml:space="preserve"><value>Từ chối lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_101" xml:space="preserve"><value>đã yêu cầu từ chối một lời mời kết bạn</value></data>
+  <data name="Audit_Name_102" xml:space="preserve"><value>Đóng thẻ lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_102" xml:space="preserve"><value>đã đóng một thẻ lời mời kết bạn không còn hiệu lực</value></data>
   <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Mã hội thoại</value></data>
   <data name="Audit_Detail_messageId" xml:space="preserve"><value>Mã tin nhắn</value></data>
   <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Thao tác bình chọn</value></data>

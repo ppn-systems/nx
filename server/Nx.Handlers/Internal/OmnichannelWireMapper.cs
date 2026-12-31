@@ -137,8 +137,22 @@ internal static class OmnichannelWireMapper
             ModSeq = message.ModSeq,
             FailureReason = message.FailureReason,
             Poll = ToPollWire(message.RecalledAt is null ? message.Poll : null),
+            FriendInvite = ToInviteWire(message.FriendInvite),
         };
     }
+
+    // The request that answers the card stays on the server.
+    public static ChannelFriendInviteWire ToInviteWire(ChannelFriendInviteRecord? invite)
+        => invite is null
+            ? new ChannelFriendInviteWire()
+            : new ChannelFriendInviteWire
+            {
+                HasInvite = true,
+                State = invite.State,
+                Note = invite.Note,
+                RequestedAtUnixMs = invite.RequestedAt.ToUnixTimeMilliseconds(),
+                ClosedAtUnixMs = invite.ClosedAt?.ToUnixTimeMilliseconds() ?? 0,
+            };
 
     // The provider's poll and option ids stay on the server.
     public static ChannelPollWire ToPollWire(ChannelPollRecord? poll)
@@ -261,6 +275,7 @@ internal static class OmnichannelWireMapper
             // 0 means "no window" on the wire, so the "never written" deadline (the epoch) travels as 1.
             ReplyDeadlineAtUnixMs = replyDeadline is DateTimeOffset deadline ? Math.Max(1, deadline.ToUnixTimeMilliseconds()) : 0,
             FollowUpDueAtUnixMs = summary.FollowUpDueAt?.ToUnixTimeMilliseconds() ?? 0,
+            IsStranger = summary.IsStranger,
         };
     }
 

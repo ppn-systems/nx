@@ -17,6 +17,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
@@ -783,21 +784,7 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
     }
 
     private string FindMigrationPath()
-    {
-        System.IO.DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = System.IO.Path.Combine(dir.FullName, "server", "Nx.Infrastructure", "Migrations", "Scripts", "0007_org_unit_auto_groups.sql");
-            if (System.IO.File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new System.IO.FileNotFoundException("Migration script not found.");
-    }
+        => RepositoryFiles.PathOf("server/Nx.Infrastructure/Migrations/Scripts/0007_org_unit_auto_groups.sql");
 
     private async Task<Organization> SeedOrganizationAsync(string slug, int memberCount)
     {

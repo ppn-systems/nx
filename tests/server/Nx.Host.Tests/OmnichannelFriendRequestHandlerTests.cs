@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Friends;
@@ -454,6 +455,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
             _identity,
             guard,
             new ChannelFriendRequestSettings(enabled, 30),
+            Substitute.For<IChannelFriendInviteStore>(),
             _time,
             NullLogger.Instance);
         return new OmnichannelFriendRequestHandlers(service, _kit.Registry);

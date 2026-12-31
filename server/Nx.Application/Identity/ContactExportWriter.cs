@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -23,7 +24,8 @@ namespace Nx.Application.Identity;
 /// <summary>
 /// Writes <c>customer-export-&lt;requestId&gt;.zip</c> for one customer contact and those merged into it: <c>contacts.json</c>,
 /// <c>identities.json</c>, <c>conversations.json</c>, <c>messages-NNNN.json</c>, <c>internal-notes-NNNN.json</c>,
-/// <c>attachments.json</c>, <c>tags.json</c>, <c>deals.json</c>, <c>follow-ups.json</c> and <c>manifest.json</c>.
+/// <c>attachments.json</c>, <c>tags.json</c>, <c>deals.json</c>, <c>follow-ups.json</c>, <c>friend-requests.json</c> and
+/// <c>manifest.json</c>.
 /// Members are never named: who wrote for the organization is "agent". Never writes file bytes.
 /// </summary>
 internal sealed class ContactExportWriter
@@ -155,6 +157,17 @@ internal sealed class ContactExportWriter
                 after => _reader.ListExportContactFollowUpsAsync(organization, contactIds, after, ReadBatch, ct),
                 static f => f.FollowUpId,
                 WriteFollowUp,
+                destination,
+                maxBytes,
+                sections,
+                ct).ConfigureAwait(false);
+            await WritePagedAsync(
+                zip,
+                "friend-requests",
+                (Conversation: Guid.Empty, Seq: 0L),
+                after => _reader.ListExportContactFriendRequestsAsync(organization, conversationIds, after.Conversation, after.Seq, ReadBatch, ct),
+                static f => (f.ConversationId, f.Seq),
+                WriteFriendRequest,
                 destination,
                 maxBytes,
                 sections,
@@ -491,6 +504,16 @@ internal sealed class ContactExportWriter
         w.WriteString("openedAt", Iso(d.OpenedAt));
         w.WriteString("changedAt", Iso(d.ChangedAt));
         WriteDate(w, "closedAt", d.ClosedAt);
+        w.WriteEndObject();
+    }
+
+    private static void WriteFriendRequest(Utf8JsonWriter w, DataSubjectExportContactFriendRequest f)
+    {
+        w.WriteStartObject();
+        w.WriteString("conversationId", f.ConversationId);
+        w.WriteString("state", ((ChannelFriendInviteState)f.State).ToString());
+        w.WriteString("requestedAt", Iso(f.RequestedAt));
+        WriteDate(w, "closedAt", f.ClosedAt);
         w.WriteEndObject();
     }
 

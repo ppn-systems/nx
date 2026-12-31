@@ -10,6 +10,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
@@ -90,6 +91,7 @@ internal static class OmnichannelDataReaderMapper
             ChannelKind = (ChannelKind)(byte)reader.GetInt16(25),
             OpenDealStageId = await reader.ReadNullableGuidAsync(27, ct).ConfigureAwait(false),
             FollowUpDueAt = await reader.ReadNullableDateTimeOffsetAsync(28, ct).ConfigureAwait(false),
+            IsStranger = reader.GetBoolean(29),
         };
     }
 
@@ -122,8 +124,20 @@ internal static class OmnichannelDataReaderMapper
             ModSeq = reader.GetInt64(22),
             FailureReason = (DeliveryFailureReason)(byte)reader.GetInt16(23),
             Poll = await ReadPollAsync(reader, 24, ct).ConfigureAwait(false),
+            FriendInvite = await ReadFriendInviteAsync(reader, 42, ct).ConfigureAwait(false),
         };
     }
+
+    // The columns of MessageSql's invite join; all of them are NULL for a message that is no friend request.
+    private static async Task<ChannelFriendInviteRecord?> ReadFriendInviteAsync(NpgsqlDataReader reader, int first, CancellationToken ct)
+        => await reader.IsDBNullAsync(first, ct).ConfigureAwait(false)
+            ? null
+            : new ChannelFriendInviteRecord(
+                (ChannelFriendInviteState)(byte)reader.GetInt16(first),
+                (ChannelFriendInviteNote)(byte)reader.GetInt16(first + 1),
+                await reader.GetFieldValueAsync<DateTimeOffset>(first + 2, ct).ConfigureAwait(false),
+                await reader.ReadNullableDateTimeOffsetAsync(first + 3, ct).ConfigureAwait(false),
+                await reader.ReadNullableGuidAsync(first + 4, ct).ConfigureAwait(false));
 
     // The columns of MessageSql's poll join; all of them are NULL for a message that is no poll.
     private static async Task<ChannelPollRecord?> ReadPollAsync(NpgsqlDataReader reader, int first, CancellationToken ct)

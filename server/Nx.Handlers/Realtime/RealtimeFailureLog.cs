@@ -44,6 +44,7 @@ internal enum RealtimeOperation
     RoomMembersChanged,
     DealsChanged, DealStagesChanged,
     ChannelPollChanged, ChannelPollReadFinished, ChannelPollActionFinished,
+    ChannelFriendInviteChanged,
 }
 
 /// <summary>
