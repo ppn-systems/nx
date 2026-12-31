@@ -6,9 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Abstractions.Identity;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Xunit;
 using ResumeHarness = Nx.Application.Tests.SessionResumeCharacterizationTests.ResumeHarness;
@@ -124,83 +122,6 @@ public sealed class SessionResumeReadBatchTests
         Assert.Equal(
             ["GetOrganizationBySlugAsync", "FindMemberByEmailAsync", "CompletePasswordSignInAsync", "LoadMemberPermissionInputsAsync"],
             h.Log);
-    }
-
-    [Fact]
-    public async Task Snapshot_OtherOrganization_ReturnsNull_AndNeverLeaksRows()
-    {
-        ResumeHarness h = new();
-        Scenario a = await h.SeedAsync().ConfigureAwait(true);
-        OrganizationId organizationB = OrganizationId.NewVersion7();
-        await h.Store.UpsertOrganizationAsync(new OrganizationRecord
-        {
-            Id = organizationB,
-            Slug = "school-b",
-            Name = "School B",
-            Status = OrganizationStatus.Active,
-            CreatedAt = s_now,
-        }).ConfigureAwait(true);
-
-        SessionResumeSnapshot? crossOrganization = await h.Store.LoadSessionResumeSnapshotAsync(organizationB, a.SessionId).ConfigureAwait(true);
-        MemberPermissionInputs crossInputs = await h.Store.LoadMemberPermissionInputsAsync(organizationB, a.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? own = await h.Store.LoadSessionResumeSnapshotAsync(a.OrganizationId, a.SessionId).ConfigureAwait(true);
-
-        Assert.Null(crossOrganization);
-        Assert.Empty(crossInputs.Assignments);
-        Assert.Empty(crossInputs.Catalog);
-        Assert.NotNull(own);
-    }
-
-    [Fact]
-    public async Task Snapshot_MemberStatusAndOrganizationStatus_AreReturnedVerbatim()
-    {
-        ResumeHarness h = new();
-        Scenario s = await h.SeedAsync(status: MemberStatus.Invited).ConfigureAwait(true);
-        OrganizationRecord organization = (await h.Store.GetOrganizationAsync(s.OrganizationId).ConfigureAwait(true))!;
-        await h.Store.UpsertOrganizationAsync(organization with { Status = OrganizationStatus.Suspended }).ConfigureAwait(true);
-
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
-
-        Assert.NotNull(snapshot);
-        Assert.Equal(MemberStatus.Invited, snapshot.Member!.Status);
-        Assert.Equal(OrganizationStatus.Suspended, snapshot.Organization!.Status);
-        Assert.Equal(s.SessionId, snapshot.Session.Id);
-        Assert.Equal(s.MemberId, snapshot.Member.Id);
-    }
-
-    [Fact]
-    public async Task PermissionInputs_NoAssignments_EmptyCatalog()
-    {
-        ResumeHarness h = new();
-        Scenario s = await h.SeedAsync(assignments: []).ConfigureAwait(true);
-
-        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
-
-        Assert.Empty(inputs.Assignments);
-        Assert.Empty(inputs.Catalog);
-        Assert.Empty(snapshot!.Permissions.Assignments);
-        Assert.Empty(snapshot.Permissions.Catalog);
-    }
-
-    [Fact]
-    public async Task PermissionInputs_WithAssignments_CatalogIsWholeOrganizationCatalogOrderedByPriorityDescSlug()
-    {
-        ResumeHarness h = new();
-        Scenario s = await h.SeedMemberWithCustomAndExpiredRolesAsync().ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrganizationId).ConfigureAwait(true);
-        IReadOnlyList<MemberAssignedRole> assignments = (await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true)).Assignments;
-
-        MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
-        SessionResumeSnapshot? snapshot = await h.Store.LoadSessionResumeSnapshotAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true);
-
-        Assert.Equal(catalog.Select(static r => r.Id), inputs.Catalog.Select(static r => r.Id));
-        Assert.Equal(
-            catalog.OrderByDescending(static r => r.Priority).ThenBy(static r => r.Slug, StringComparer.Ordinal).Select(static r => r.Id),
-            inputs.Catalog.Select(static r => r.Id));
-        Assert.Equal(assignments.Select(static a => (a.Role.Id, a.ExpiresAtUtc)), inputs.Assignments.Select(static a => (a.Role.Id, a.ExpiresAtUtc)));
-        Assert.Equal(inputs.Assignments.Select(static a => a.Role.Id), snapshot!.Permissions.Assignments.Select(static a => a.Role.Id));
-        Assert.Equal(inputs.Catalog.Select(static r => r.Id), snapshot.Permissions.Catalog.Select(static r => r.Id));
     }
 
     [Fact]

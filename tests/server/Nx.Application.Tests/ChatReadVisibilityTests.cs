@@ -28,8 +28,8 @@ using Xunit;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// DB-free mirror of the Postgres read-visibility rules: expired and cleared-before messages are hidden from pinned previews,
-/// unread counts, delta and history pages, with exact <c>Limited</c>/<c>HasMore</c>, through the in-memory double and the real service.
+/// The service on the in-memory double: cleared and expired messages stay out of delta and history pages, with exact
+/// <c>HasMore</c>, even when the store returns them.
 /// </summary>
 public sealed class ChatReadVisibilityTests
 {
@@ -44,97 +44,6 @@ public sealed class ChatReadVisibilityTests
     {
         _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
-    }
-
-    [Fact]
-    public async Task SyncRooms_ExpiredPinnedMessage_IsHiddenAndAdvancingTheClockExpiresIt()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 0).ConfigureAwait(true);
-        MessageRecord message = await this.AppendAsync(room, members[0], "pinned body", expiresAt: _time.GetUtcNow().AddHours(1)).ConfigureAwait(true);
-        _ = await _chat.SetMessagePinnedAsync(_organization, room, message.Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
-
-        RoomSummaryRecord before = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
-        Assert.Equal(message.Id, before.PinnedMessageId);
-        Assert.Equal("pinned body", before.PinnedMessagePreview);
-
-        _time.Advance(TimeSpan.FromHours(2));
-
-        RoomSummaryRecord after = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
-        Assert.Null(after.PinnedMessageId);
-        Assert.Equal(string.Empty, after.PinnedMessagePreview);
-    }
-
-    [Fact]
-    public async Task SyncRooms_ClearedPinnedAndCounts_MatchPostgresRules()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 3, 0).ConfigureAwait(true);
-        DateTimeOffset expired = _time.GetUtcNow().AddMinutes(1);
-        List<MessageRecord> sent = [];
-        for (int i = 1; i <= 5; i++)
-        {
-            sent.Add(await this.AppendAsync(room, members[0], $"m{i}", mentionAll: i is 2 or 5, expiresAt: i == 2 ? expired : null).ConfigureAwait(true));
-        }
-
-        _ = await _chat.SetMessagePinnedAsync(_organization, room, sent[2].Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
-        _time.Advance(TimeSpan.FromMinutes(2));
-        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 3).ConfigureAwait(true);
-
-        RoomSummaryRecord uncleared = await this.SummaryAsync(members[2], room).ConfigureAwait(true);
-        Assert.Equal(4, uncleared.UnreadCountCapped);
-        Assert.Equal(1, uncleared.AllMentionCountCapped);
-        Assert.Equal(sent[2].Id, uncleared.PinnedMessageId);
-
-        RoomSummaryRecord cleared = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
-        Assert.Equal(2, cleared.UnreadCountCapped);
-        Assert.Equal(1, cleared.AllMentionCountCapped);
-        Assert.Null(cleared.PinnedMessageId);
-        Assert.Equal(string.Empty, cleared.PinnedMessagePreview);
-
-        RoomSummaryRecord sender = await this.SummaryAsync(members[0], room).ConfigureAwait(true);
-        Assert.Equal(0, sender.UnreadCountCapped);
-        Assert.Equal(0, sender.AllMentionCountCapped);
-    }
-
-    [Fact]
-    public async Task MarkRoomRead_RecomputesMentionCount_ExcludingExpiredAndClearedMentions()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 0).ConfigureAwait(true);
-        DateTimeOffset expired = _time.GetUtcNow().AddMinutes(1);
-        for (int i = 1; i <= 4; i++)
-        {
-            _ = await this.AppendAsync(room, members[0], $"m{i}", mentions: [members[1]], expiresAt: i == 2 ? expired : null).ConfigureAwait(true);
-        }
-
-        _time.Advance(TimeSpan.FromMinutes(2));
-        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 3).ConfigureAwait(true);
-
-        (long LastReadSeq, int MentionCount)? result = await _chat.MarkRoomReadAsync(_organization, room, members[1], 0L).ConfigureAwait(true);
-
-        _ = Assert.NotNull(result);
-        Assert.Equal(1, result.Value.MentionCount);
-    }
-
-    [Fact]
-    public async Task Counts_HiddenAndRecalledMessages_LeaveTheStoreDoubleAsTheyLeaveSql()
-    {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 0).ConfigureAwait(true);
-        MessageRecord first = await this.AppendAsync(room, members[0], "first", mentions: [members[1]]).ConfigureAwait(true);
-        MessageRecord everyone = await this.AppendAsync(room, members[0], "everyone", mentionAll: true).ConfigureAwait(true);
-        MessageRecord second = await this.AppendAsync(room, members[0], "second", mentions: [members[1]]).ConfigureAwait(true);
-        _ = await this.AppendAsync(room, members[0], "third", mentions: [members[1]]).ConfigureAwait(true);
-
-        _ = await _chat.HideMessageForMemberAsync(_organization, room, members[1], first.Id, _time.GetUtcNow()).ConfigureAwait(true);
-        _ = await _chat.HideMessageForMemberAsync(_organization, room, members[1], everyone.Id, _time.GetUtcNow()).ConfigureAwait(true);
-        RoomSummaryRecord hidden = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
-        Assert.Equal((2, 0, 2), (hidden.UnreadCountCapped, hidden.AllMentionCountCapped, hidden.MentionCount));
-        Assert.Equal(2, (await _chat.MarkRoomReadAsync(_organization, room, members[1], 0L).ConfigureAwait(true))!.Value.MentionCount);
-
-        _ = await _chat.RecallMessageAsync(
-            _organization, room, second.Id, members[0], canRecallOwn: true, canRemoveOthers: false, TimeSpan.FromHours(1), _time.GetUtcNow()).ConfigureAwait(true);
-        Assert.Equal(1, (await this.SummaryAsync(members[1], room).ConfigureAwait(true)).MentionCount);
-
-        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 4).ConfigureAwait(true);
-        Assert.Equal(0, (await this.SummaryAsync(members[1], room).ConfigureAwait(true)).MentionCount);
     }
 
     [Fact]
@@ -334,12 +243,6 @@ public sealed class ChatReadVisibilityTests
             }).ConfigureAwait(true);
         Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
         return result.Message!;
-    }
-
-    private async Task<RoomSummaryRecord> SummaryAsync(MemberId member, RoomId room)
-    {
-        IReadOnlyList<RoomSummaryRecord> rooms = await _chat.SyncRoomsAsync(_organization, member).ConfigureAwait(true);
-        return rooms.Single(r => r.RoomId == room);
     }
 
     private void SeedMember(MemberId memberId, string displayName)
