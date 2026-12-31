@@ -90,9 +90,9 @@ public sealed class ProfileCoverHeadlessTests
                 Stretch = Stretch.UniformToFill,
                 DecodeWidth = 420,
                 Bytes = Png(1800, 300),
+                // Last, after everything else has already asked for a decode.
+                DecodeHeight = 132,
             };
-
-            picture.DecodeHeight = 132;
 
             await PictureScene.UntilAsync(() => Volatile.Read(ref asked) == 792).ConfigureAwait(true);
             return true;
