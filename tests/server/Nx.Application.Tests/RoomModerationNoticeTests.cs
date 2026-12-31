@@ -24,99 +24,165 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Who hears of a saved room change when the request that made it is cancelled.</summary>
-public sealed class RoomModerationNoticeTests
+/// <summary>Who hears of a saved room or member change when the request that made it is cancelled.</summary>
+public sealed class RoomModerationNoticeTests : IDisposable
 {
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identity = new();
+    private readonly InMemoryChatStore _chat;
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly MemberId _owner = MemberId.NewVersion7();
+    private readonly MemberId _member = MemberId.NewVersion7();
+    private readonly RoomId _room = RoomId.NewVersion7();
+    private readonly CancellationTokenSource _request = new();
+    private readonly IRoomStore _rooms = Substitute.For<IRoomStore>();
+    private readonly IRoomModerationStore _moderation = Substitute.For<IRoomModerationStore>();
+    private readonly IRealtimeGroupManager _groups = Substitute.For<IRealtimeGroupManager>();
+    private readonly IChatRealtimeNotifier _notifier = Substitute.For<IChatRealtimeNotifier>();
+
+    public RoomModerationNoticeTests() => _chat = new InMemoryChatStore(_time, _identity);
+
+    public void Dispose() => _request.Dispose();
+
     [Fact]
-    public async Task RequestCancelledAfterTheSave_EveryMemberStillHearsOfTheChange()
+    public async Task SettingSaved_RequestCancelled_EveryMemberStillHearsOfTheChange()
     {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.Zero));
-        InMemoryIdentityStore identity = new();
-        InMemoryChatStore chat = new(time, identity);
-        OrganizationId organization = OrganizationId.NewVersion7();
-        MemberId owner = MemberId.NewVersion7();
-        MemberId member = MemberId.NewVersion7();
+        (RoomRecord room, RoomMemberRecord[] members) = await this.SeedAsync().ConfigureAwait(true);
+        _ = _moderation.SetRoomSharingBlockedAsync(_organization, _room, true, Arg.Any<CancellationToken>())
+            .Returns(async Task<RoomRecord?> (_) =>
+            {
+                await _request.CancelAsync().ConfigureAwait(false);
+                return room;
+            });
+        _ = _rooms.ListRoomMembersAsync(_organization, _room, Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<CancellationToken>().IsCancellationRequested
+                ? Task.FromCanceled<IReadOnlyList<RoomMemberRecord>>(call.Arg<CancellationToken>())
+                : Task.FromResult<IReadOnlyList<RoomMemberRecord>>(members));
+
+        OpStatus status = await this.Service()
+            .SetRoomSharingBlockedAsync(this.Owner(), _room, true, _request.Token)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        foreach (MemberId id in new[] { _owner, _member })
+        {
+            await _notifier.Received(1).PublishRoomListChangedAsync(
+                _organization, id, _room, RoomListChangeKind.MetadataUpdated, ct: CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task MemberRemoved_RequestCancelled_EveryNoticeStillGoesOut()
+    {
+        (_, RoomMemberRecord[] members) = await this.SeedAsync().ConfigureAwait(true);
+        _ = _rooms.GetRoomMemberAsync(_organization, _room, _member, Arg.Any<CancellationToken>()).Returns(members[1]);
+        _ = _moderation.RemoveRoomMemberAsync(_organization, _room, _member, Arg.Any<CancellationToken>())
+            .Returns(async Task<(bool, RoomInvitationId)> (_) =>
+            {
+                await _request.CancelAsync().ConfigureAwait(false);
+                return (true, RoomInvitationId.NewVersion7());
+            });
+        RequestContext context = this.Owner();
+
+        OpStatus status = await this.Service()
+            .RemoveRoomMemberAsync(context, _room, _member, _request.Token)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        await _groups.Received(1).RemoveMemberFromRoomGroupAsync(_organization, _member, _room, CancellationToken.None).ConfigureAwait(true);
+        await _notifier.Received(1).PublishRoomListChangedAsync(
+            _organization, _member, _room, RoomListChangeKind.Left, ct: CancellationToken.None).ConfigureAwait(true);
+        await _notifier.Received(1).PublishRoomMembersChangedAsync(_organization, _room, context.ConnectionKey, CancellationToken.None).ConfigureAwait(true);
+        await _notifier.Received(1).PublishContactsChangedAsync(_organization, _member, CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RoleSaved_RequestCancelled_EveryNoticeStillGoesOut()
+    {
+        (_, RoomMemberRecord[] members) = await this.SeedAsync().ConfigureAwait(true);
+        _ = _rooms.GetRoomMemberAsync(_organization, _room, _member, Arg.Any<CancellationToken>()).Returns(members[1]);
+        _ = _moderation.SetRoomMemberRoleAsync(_organization, _room, _member, RoomMemberRole.Moderator, Arg.Any<CancellationToken>())
+            .Returns(async Task<bool> (_) =>
+            {
+                await _request.CancelAsync().ConfigureAwait(false);
+                return true;
+            });
+        RequestContext context = this.Owner();
+
+        OpStatus status = await this.Service()
+            .SetRoomMemberRoleAsync(context, _room, _member, RoomMemberRole.Moderator, _request.Token)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        await _notifier.Received(1).PublishRoomListChangedAsync(
+            _organization, _member, _room, RoomListChangeKind.MetadataUpdated, ct: CancellationToken.None).ConfigureAwait(true);
+        await _notifier.Received(1).PublishRoomMembersChangedAsync(_organization, _room, context.ConnectionKey, CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private RoomModerationService Service()
+        => new(_rooms, _chat, _moderation, _groups, _notifier, _time, new InMemoryStorageObjectStore());
+
+    private async Task<(RoomRecord Room, RoomMemberRecord[] Members)> SeedAsync()
+    {
         RoomRecord room = new()
         {
-            OrganizationId = organization,
-            Id = RoomId.NewVersion7(),
+            OrganizationId = _organization,
+            Id = _room,
             Kind = RoomKind.PrivateChannel,
             Name = "room",
-            CreatedBy = owner,
-            CreatedAt = time.GetUtcNow(),
+            CreatedBy = _owner,
+            CreatedAt = _time.GetUtcNow(),
         };
         RoomMemberRecord[] members =
         [
-            new() { OrganizationId = organization, RoomId = room.Id, MemberId = owner, Role = RoomMemberRole.Owner },
-            new() { OrganizationId = organization, RoomId = room.Id, MemberId = member, Role = RoomMemberRole.Member },
+            new() { OrganizationId = _organization, RoomId = _room, MemberId = _owner, Role = RoomMemberRole.Owner },
+            new() { OrganizationId = _organization, RoomId = _room, MemberId = _member, Role = RoomMemberRole.Member },
         ];
-        await identity.UpsertOrganizationAsync(new OrganizationRecord
+        await _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = organization,
+            Id = _organization,
             Slug = "notice",
             Name = "Test Organization",
             Status = OrganizationStatus.Active,
-            CreatedAt = time.GetUtcNow(),
+            CreatedAt = _time.GetUtcNow(),
         }).ConfigureAwait(true);
-        await identity.CreateProvisionedMemberAsync(
-            organization,
+        await _identity.CreateProvisionedMemberAsync(
+            _organization,
             new MemberRecord
             {
-                OrganizationId = organization,
-                Id = owner,
+                OrganizationId = _organization,
+                Id = _owner,
                 DisplayName = "Owner",
                 EmailNormalized = "owner@nx.vn",
                 Role = OrganizationRole.Member,
                 Status = MemberStatus.Active,
                 PasswordHash = "test-hash",
-                CreatedAt = time.GetUtcNow(),
+                CreatedAt = _time.GetUtcNow(),
             },
             Array.Empty<MemberRoleAssignment>(),
             new AuditLogEntry
             {
-                OrganizationId = organization,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
-                ActorMemberId = owner,
-                TargetMemberId = owner,
+                ActorMemberId = _owner,
+                TargetMemberId = _owner,
                 Action = AuditAction.MemberProvisioned,
-                CreatedAt = time.GetUtcNow(),
+                CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(true);
-        chat.SeedRoom(room, members);
+        _chat.SeedRoom(room, members);
+        return (room, members);
+    }
 
-        using CancellationTokenSource request = new();
-        IRoomModerationStore moderation = Substitute.For<IRoomModerationStore>();
-        _ = moderation.SetRoomSharingBlockedAsync(organization, room.Id, true, Arg.Any<CancellationToken>())
-            .Returns(async Task<RoomRecord?> (_) =>
-            {
-                await request.CancelAsync().ConfigureAwait(false);
-                return room;
-            });
-        IRoomStore rooms = Substitute.For<IRoomStore>();
-        _ = rooms.ListRoomMembersAsync(organization, room.Id, Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<CancellationToken>().IsCancellationRequested
-                ? Task.FromCanceled<IReadOnlyList<RoomMemberRecord>>(call.Arg<CancellationToken>())
-                : Task.FromResult<IReadOnlyList<RoomMemberRecord>>(members));
-        IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
-        RoomModerationService service = new(
-            rooms, chat, moderation, Substitute.For<IRealtimeGroupManager>(), notifier, time, new InMemoryStorageObjectStore());
-        RequestContext context = new(
-            organization,
-            owner,
+    private RequestContext Owner()
+        => new(
+            _organization,
+            _owner,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
             OrganizationRole.Member,
             OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions(SystemRoleCatalog.CreateSystemRoles(organization, time.GetUtcNow())),
+            EffectivePermissionSet.FromDefinitions(SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow())),
             1,
             42,
             CancellationToken.None);
-
-        Assert.Equal(OpStatus.Ok, await service.SetRoomSharingBlockedAsync(context, room.Id, true, request.Token).ConfigureAwait(true));
-
-        foreach (MemberId id in new[] { owner, member })
-        {
-            await notifier.Received(1).PublishRoomListChangedAsync(
-                organization, id, room.Id, RoomListChangeKind.MetadataUpdated, ct: CancellationToken.None).ConfigureAwait(true);
-        }
-    }
 }

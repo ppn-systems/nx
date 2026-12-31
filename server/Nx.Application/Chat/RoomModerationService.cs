@@ -117,20 +117,21 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
-        await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, targetMemberId, roomId, ct).ConfigureAwait(false);
+        // The removal has committed: a cancelled request must not stop the notices.
+        await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, targetMemberId, roomId, CancellationToken.None).ConfigureAwait(false);
         await _chatNotifier.PublishRoomListChangedAsync(
             context.OrganizationId,
             targetMemberId,
             roomId,
             RoomListChangeKind.Left,
-            ct: ct).ConfigureAwait(false);
-        await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
+            ct: CancellationToken.None).ConfigureAwait(false);
+        await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, CancellationToken.None).ConfigureAwait(false);
         if (!cancelledInvitationId.IsEmpty)
         {
             await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 targetMemberId,
-                ct).ConfigureAwait(false);
+                CancellationToken.None).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -180,15 +181,16 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
+        // The role has committed: a cancelled request must not stop the notices.
         await _chatNotifier.PublishRoomListChangedAsync(
             context.OrganizationId,
             targetMemberId,
             roomId,
             RoomListChangeKind.MetadataUpdated,
-            ct: ct).ConfigureAwait(false);
+            ct: CancellationToken.None).ConfigureAwait(false);
         if (targetMembership.Role != role)
         {
-            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
+            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, CancellationToken.None).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
