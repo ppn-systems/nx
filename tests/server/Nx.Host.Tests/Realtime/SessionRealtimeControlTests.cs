@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,6 +44,27 @@ public sealed class SessionRealtimeControlTests
         Assert.Empty(foreign.Disconnects);
         Assert.False(_kit.Registry.TryGetPrincipal(target.Id, out AuthenticatedPrincipal? _));
         Assert.True(_kit.Registry.TryGetPrincipal(foreign.Id, out AuthenticatedPrincipal? _));
+    }
+
+    [Fact]
+    public async Task DisconnectMember_WhoseNoticesNeverEnd_TellsBothAtOnce_AndClosesBoth()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        TaskCompletionSource never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestConnection first = _kit.Connect(organization, member);
+        TestConnection second = _kit.Connect(organization, member);
+        first.SendGate = never.Task;
+        second.SendGate = never.Task;
+
+        Task closing = this.Create().DisconnectMemberAsync(organization, member, SessionRevokeReason.AdminRevoked, CancellationToken.None);
+
+        // Neither send has ended, so neither device waited for the other.
+        Assert.Equal([SessionRevokedEvent.StaticOpCode], first.OpCodes);
+        Assert.Equal([SessionRevokedEvent.StaticOpCode], second.OpCodes);
+        await closing.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal(["session revoked"], first.Disconnects);
+        Assert.Equal(["session revoked"], second.Disconnects);
     }
 
     [Fact]

@@ -59,6 +59,9 @@ internal sealed class TestConnection
     /// <summary>Gets or sets what a send throws; null lets it through unless <see cref="ThrowOnSend"/> is set.</summary>
     public Exception? SendError { get; set; }
 
+    /// <summary>Gets or sets what a send waits for after it was recorded; null lets it end at once.</summary>
+    public Task? SendGate { get; set; }
+
     public IReadOnlyList<SentPacket> Received
     {
         get
@@ -369,6 +372,8 @@ internal sealed class RealtimeTestKit
                 byte[] bytes = ci.Arg<IBufferLease>().Span.ToArray();
                 this.Deliver(test, new SentPacket(ReadOpCode(bytes), bytes));
             });
+        _ = transport.SendAsyncCore(Arg.Any<IBufferLease>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new ValueTask(test.SendGate ?? Task.CompletedTask));
         connection.When(c => c.Disconnect(Arg.Any<string>()))
             .Do(ci =>
             {
