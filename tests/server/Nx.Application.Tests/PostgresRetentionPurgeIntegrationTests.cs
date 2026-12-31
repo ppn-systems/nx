@@ -240,6 +240,45 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RoomHoldSetAfterAFileWasQueued_KeepsItUntilTheHoldIsLifted()
+    {
+        (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("queuedhold").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
+        Guid file = await this.SeedQueuedObjectAsync(organization, member, room).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
+
+        RetentionPassResult held = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Equal(0, held.ObjectsDeleted);
+        Assert.Empty(_inspector.DeletedKeys);
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{file}';").ConfigureAwait(true));
+
+        await this.ExecAsync($"UPDATE room SET legal_hold = false WHERE organization_id = '{organization.Value}' AND id = '{room}';").ConfigureAwait(true);
+        RetentionPassResult lifted = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Equal(1, lifted.ObjectsDeleted);
+        _ = Assert.Single(_inspector.DeletedKeys);
+    }
+
+    [Fact]
+    public async Task QueuedFileThatAHeldRoomAlsoHas_StaysInTheStore()
+    {
+        (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("sharedhold").ConfigureAwait(true);
+        Guid held = await this.SeedRoomAsync(organization, member, legalHold: true).ConfigureAwait(true);
+        Guid open = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
+        Guid heldFile = await this.SeedQueuedObjectAsync(organization, member, held).ConfigureAwait(true);
+        Guid openFile = await this.SeedQueuedObjectAsync(organization, member, open).ConfigureAwait(true);
+        await this.ExecAsync(
+            $"UPDATE storage_object SET object_key = (SELECT object_key FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{heldFile}') WHERE organization_id = '{organization.Value}' AND id = '{openFile}';").ConfigureAwait(true);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
+
+        Assert.Equal(1, result.ObjectsDeleted);
+        Assert.Empty(_inspector.DeletedKeys);
+        Assert.Equal(heldFile, await this.ScalarAsync<Guid>($"SELECT id FROM storage_object WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task LegalHoldOrganization_NothingIsPurged_AuditSignInAndObjectsIncluded()
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("orghold").ConfigureAwait(true);
@@ -689,6 +728,14 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             VALUES ('{organization.Value}', '{id}', '{member}', {purpose}, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, 2, now(), now());
             """).ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<Guid> SeedQueuedObjectAsync(OrganizationId organization, Guid member, Guid room)
+    {
+        Guid id = await this.SeedObjectAsync(organization, member).ConfigureAwait(false);
+        await this.ExecAsync(
+            $"UPDATE storage_object SET room_id = '{room}', status = 3, purge_requested_at = '{Iso(s_now)}', purge_next_attempt_at = '{Iso(s_now)}' WHERE organization_id = '{organization.Value}' AND id = '{id}';").ConfigureAwait(false);
         return id;
     }
 

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Nx.Application.Retention;
 
 /// <summary>
-/// Log definitions for the steps of a retention pass (organization id, step name, exception type name and counts only; EventIds 2261-2262).
+/// Log definitions for the steps of a retention pass (organization id, step name, exception type name and counts only; EventIds 2261-2263).
 /// </summary>
 internal static class RetentionLogging
 {
@@ -20,6 +20,14 @@ internal static class RetentionLogging
         LogLevel.Warning,
         new EventId(2262, nameof(RetentionPassIncomplete)),
         "Retention purge incomplete OrganizationId={OrganizationId}, StepsFailed={StepsFailed}.");
+
+    private static readonly Action<ILogger, Guid, Exception?> s_storeGivenUp = LoggerMessage.Define<Guid>(
+        LogLevel.Warning,
+        new EventId(2263, nameof(RetentionStoreGivenUp)),
+        "Retention purge gave up the object store for this pass OrganizationId={OrganizationId}.");
+
+    internal static void RetentionStoreGivenUp(this ILogger logger, Guid organizationId)
+        => s_storeGivenUp(logger, organizationId, null);
 
     internal static void RetentionStepFailed(this ILogger logger, Guid organizationId, string step, string exceptionType)
         => s_stepFailed(logger, organizationId, step, exceptionType, null);
