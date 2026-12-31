@@ -3,8 +3,10 @@
 # Usage (from the repository root): docker compose -f deploy/docker-compose.dev.yml up -d
 name: nx
 services:
+  # A volume made by PostgreSQL 17 is refused by this image (it exits with 1). Dump what you need with the old file, then:
+  # docker compose -f deploy/docker-compose.dev.yml down -v
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: nx
       POSTGRES_PASSWORD: nx_dev_password
@@ -12,7 +14,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - nx_postgres_data:/var/lib/postgresql/data
+      - nx_postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nx -d nx"]
       interval: 5s

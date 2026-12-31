@@ -25,6 +25,11 @@ ups=0; [ -f "$phase_file" ] && ups="$(cat "$phase_file")"
 probes=0; [ -f "$STUB_LOG_DIR/probe.count" ] && probes="$(cat "$STUB_LOG_DIR/probe.count")"
 scenario="${STUB_SCENARIO:-healthy}"
 [ "$ups" -ge 2 ] && scenario="${STUB_ROLLBACK_SCENARIO:-healthy}"
+# Which PostgreSQL holds the data (what `upgrade.sh state` says), and the major of the postgres container.
+pg_state="$(cat "$STUB_LOG_DIR/pg.state" 2>/dev/null || echo "${STUB_PG_STATE:-18}")"
+pg_major="$(cat "$STUB_LOG_DIR/pg.major" 2>/dev/null || { [ "$pg_state" = 17 ] && echo 17 || echo 18; })"
+# The kind of the copy that was started last.
+copy_kind="$(cat "$STUB_LOG_DIR/copy.kind" 2>/dev/null || true)"
 case "$1" in
   --version) [ "${STUB_NO_DOCKER:-0}" = 1 ] && exit 127; echo "Docker version 0.0.0-stub"; exit 0 ;;
   login) cat >/dev/null; [ "${STUB_LOGIN_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
@@ -46,6 +51,17 @@ case "$1" in
   wait)
     # `docker wait` of a one-shot service prints its exit code.
     case "$2" in
+      cid-postgres-upgrade-init)
+        if [ "$copy_kind" = final ]; then
+          if [ -n "${STUB_FINAL_SECONDS:-}" ]; then
+            : > "$STUB_LOG_DIR/final.running"
+            /bin/sleep "$STUB_FINAL_SECONDS"
+          fi
+          echo "${STUB_FINAL_EXIT:-0}"
+        else
+          [ -z "${STUB_REHEARSAL_SECONDS:-}" ] || /bin/sleep "$STUB_REHEARSAL_SECONDS"
+          echo "${STUB_REHEARSAL_EXIT:-0}"
+        fi ;;
       cid-migrate-init)
         [ "${STUB_WAIT_FAIL:-0}" = 1 ] && exit 1
         if [ "${STUB_MIGRATE_HANGS:-0}" = 1 ]; then
@@ -57,6 +73,8 @@ case "$1" in
       *) exit 1 ;;
     esac
     exit 0 ;;
+  start) [ "${STUB_START_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
+  stop) exit 0 ;;
   ps)
     # The containers of the compose project: ps.txt holds the working directory of each.
     [ "${STUB_PS_FAIL:-0}" = 1 ] && exit 1
@@ -77,7 +95,7 @@ case "$1" in
     case "$3" in
       *State.StartedAt*) echo "2026-01-02T03:04:05.000000000Z" ;;
       *Config.Image*)
-        case "$cid" in cid-postgres) echo postgres:17-alpine ;; *) echo "ghcr.io/ppn-systems/nx-${cid#cid-}:2.0.0" ;; esac ;;
+        case "$cid" in cid-postgres) echo "postgres:$pg_major-alpine" ;; *) echo "ghcr.io/ppn-systems/nx-${cid#cid-}:2.0.0" ;; esac ;;
       *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
       *State.Status*)
         if [ "$cid" = cid-migrate-init ]; then echo exited
@@ -112,6 +130,27 @@ case "$1" in
   compose)
     if [ "$2" = version ]; then [ "${STUB_NO_DOCKER:-0}" = 1 ] && exit 127; echo "Docker Compose version v0.0.0-stub"; exit 0; fi
     case " $* " in
+      *" run --rm --no-deps -T postgres-upgrade-init "*)
+        case "${!#}" in
+          state) echo "$pg_state" ;;
+          clean) ;;
+          commit) [ "${STUB_COMMIT_FAIL:-0}" = 1 ] && exit 1; echo 18 > "$STUB_LOG_DIR/pg.state" ;;
+          unserved) [ "${STUB_BACK_FAIL:-0}" = 1 ] && exit 1; echo 17 > "$STUB_LOG_DIR/pg.state" ;;
+          *) exit 2 ;;
+        esac
+        exit 0 ;;
+      *" --entrypoint pg_dump db-backup --version "*) echo "pg_dump (PostgreSQL) ${STUB_DUMP_VERSION:-18.7}"; exit 0 ;;
+      *" up -d --no-deps --force-recreate postgres-upgrade-init "*)
+        echo "${NX_POSTGRES_COPY:-unset}" > "$STUB_LOG_DIR/copy.kind"; : > "$STUB_LOG_DIR/copy.container"
+        echo "copy ${NX_POSTGRES_COPY:-unset}" >> "$STUB_LOG_DIR/docker.log"; exit 0 ;;
+      *" ps -a -q postgres-upgrade-init "*) [ -f "$STUB_LOG_DIR/copy.container" ] && echo cid-postgres-upgrade-init; exit 0 ;;
+      *" logs --no-log-prefix --tail=50 postgres-upgrade-init "*) echo "postgres upgrade: ${STUB_COPY_MESSAGE:-copy finished.}"; exit 0 ;;
+      *" rm -sf postgres-upgrade-init "*) rm -f "$STUB_LOG_DIR/copy.container"; exit 0 ;;
+      # The database alone, on the major of the files that were given.
+      *" up -d --no-deps "*"--wait postgres "*)
+        major=18; case " $* " in *docker-compose.postgres17.yml*) major=17 ;; esac
+        [ "$major" = 18 ] && [ "${STUB_UP18_FAIL:-0}" = 1 ] && exit 1
+        echo "$major" > "$STUB_LOG_DIR/pg.major"; exit 0 ;;
       *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
       *" pull db-backup "*) exit 0 ;;
@@ -535,7 +574,7 @@ case_predeploy_backup_failure_aborts_before_pull() {
   DEPLOY_TARGET=production run_deploy STUB_BACKUP_FAIL=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "message" has 'Pre-deploy backup failed' "$C/err" || return
-  if has ' (pull$|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  if has ' (pull$|up -d --remove-orphans|up -d --no-deps --force-recreate)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
   if has 'Rolling back' "$C/err"; then fail $n "rollback ran"; return; fi
   check $n "files left" files_gone || return
   pass $n
@@ -543,14 +582,14 @@ case_predeploy_backup_failure_aborts_before_pull() {
 
 case_predeploy_backup_skipped_on_fresh_host() {
   local n=predeploy_backup_skipped_on_fresh_host; new_case $n; backup_fragment
-  DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1
+  DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1 STUB_PG_STATE=empty
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
   check $n "log" has 'no database yet, skipping pre-deploy backup' "$C/out" || return
   if has 'db-backup once' "$C/docker.log"; then fail $n "backup ran"; return; fi
-  new_case ${n}_stopped; backup_fragment; echo 'nx_nx_postgres_data' > "$C/volumes.txt"
+  new_case ${n}_stopped; backup_fragment
   DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1
   [ "$RC" = 1 ] || { fail $n "stopped postgres with a volume must fail, exit $RC"; return; }
-  if has ' (pull$|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  if has ' (pull$|up -d --remove-orphans|up -d --no-deps --force-recreate)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
   pass $n
 }
 
@@ -709,14 +748,17 @@ case_log_read_hang_changes_nothing() { unreadable_log_case log_read_hang_changes
 # The workflow cannot run here, so its limit is read from the file: it must hold a backup and two full
 # `compose up` (the deploy and its rollback), or the job ends while the host is still at work.
 case_job_limit_holds_backup_and_two_ups() {
-  local n=job_limit_holds_backup_and_two_ups job backup up
+  local n=job_limit_holds_backup_and_two_ups job backup up copy
   job="$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$SRC/../.github/workflows/deploy.yml")"
-  backup="$(sed -n 's/.*&& timeout \([0-9]*\) .*/\1/p' "$SRC/remote-deploy.sh")"
+  backup="$(sed -n 's/.*&& timeout \([0-9]*\) .* db-backup once .*/\1/p' "$SRC/remote-deploy.sh")"
   # shellcheck disable=SC2016 # the pattern names the variable, it does not expand it
   up="$(sed -n 's/^up_timeout="${NX_DEPLOY_UP_TIMEOUT:-\([0-9]*\)}"$/\1/p' "$SRC/remote-deploy.sh")"
   [ -n "$job" ] && [ -n "$backup" ] && [ -n "$up" ] || { fail $n "limits not found (job=$job backup=$backup up=$up)"; return; }
   # Five minutes for the pulls, and two health gates of 30 probes 5 s apart.
-  [ $((job * 60)) -ge $((backup + 2 * up + 2 * 150 + 300)) ] || { fail $n "job ${job}min cannot hold backup ${backup}s and 2 x ${up}s"; return; }
+  copy="$(sed -n 's/^ *\[\[ $limit =~ .* \]\] || limit=\([0-9]*\)$/\1/p' "$SRC/remote-deploy.sh")"
+  [ -n "$copy" ] || { fail $n "limit of a copy not found"; return; }
+  [ $((job * 60)) -ge $((backup + 2 * up + 2 * 150 + 300 + 2 * copy)) ] \
+    || { fail $n "job ${job}min cannot hold backup ${backup}s, 2 x ${up}s and 2 x ${copy}s"; return; }
   pass $n
 }
 
@@ -734,7 +776,7 @@ in_order() {
 # Nothing that creates, stops or removes a container of the running version.
 old_containers_untouched() {
   ! has ' up -d --remove-orphans| rm -sf | stop (host|sidecar)| down' "$C/docker.log" &&
-    ! grep -E ' up -d ' "$C/docker.log" | grep -qvE ' up -d (--no-recreate --wait postgres|--no-deps --force-recreate (postgres-roles-init|migrate-init))$'
+    ! grep -E ' up -d ' "$C/docker.log" | grep -qvE ' up -d (--no-recreate --wait postgres|--no-deps --no-recreate --wait postgres|--no-deps --force-recreate (postgres-roles-init|migrate-init))$'
 }
 
 case_migration_runs_before_the_full_up() {
@@ -788,7 +830,7 @@ case_unhealthy_database_stops_before_the_migration() {
 case_failed_pull_changes_nothing() {
   local n=failed_pull_changes_nothing
   failed_migration_case $n STUB_PULL_FAIL=1 || return
-  if has ' up -d' "$C/docker.log"; then fail $n "up ran"; return; fi
+  if has ' up -d --remove-orphans|force-recreate' "$C/docker.log"; then fail $n "up ran"; return; fi
   pass $n
 }
 
@@ -1238,6 +1280,259 @@ case_restarted_third_party_service_is_named_and_its_log_is_not_read() {
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "postgres is not named" has '^postgres was restarted since the deploy\. .*docker logs cid-postgres$' "$C/err" || return
   [ "$(count '^logs .*cid-postgres' "$C/docker.log")" = 0 ] || { fail $n "the log of postgres was read"; return; }
+  pass $n
+}
+
+# ---- prompt 758: a server moves from PostgreSQL 17 to 18 ----
+# on_17 <case>: a server whose data is still in the volume of 17.
+on_17() { new_case "$1"; }
+UPGRADE_CALLS=' postgres-upgrade-init (commit|back unserved)$|^copy |^stop cid-| stop -t 120 postgres$'
+first_line() { grep -nE -- "$1" "$C/docker.log" | head -n1 | cut -d: -f1; }
+started_ids() { grep -E '^start ' "$C/docker.log" | sed 's/^start //' | tr '\n' ' '; }
+ALL_WRITERS='cid-host cid-sidecar cid-connector-zalo cid-connector-messenger cid-fcm cid-db-backup '
+
+case_server_on_18_and_new_installation_take_the_short_way() {
+  local n state
+  for state in 18 empty; do
+    n="server_on_18_and_new_installation_take_the_short_way_$state"; new_case "$n"
+    run_deploy STUB_PG_STATE="$state"
+    [ "$RC" = 0 ] || { fail "$n" "exit $RC: $(cat "$C/err")"; return; }
+    if has "$UPGRADE_CALLS| rm -sf postgres\$" "$C/docker.log"; then fail "$n" "upgrade calls"; return; fi
+    if has 'postgres17' "$C/docker.log"; then fail "$n" "ran on 17"; return; fi
+    if [ "$state" = empty ] && has ' up -d --no-deps --no-recreate --wait postgres$' "$C/docker.log"; then fail "$n" "postgres started before the migration"; return; fi
+    pass "$n"
+  done
+}
+
+case_server_on_17_is_upgraded_in_order() {
+  local n=server_on_17_is_upgraded_in_order; on_17 $n
+  run_deploy STUB_PG_STATE=17
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  check $n "order of the calls" in_order ' postgres-upgrade-init state$' ' postgres-upgrade-init clean$' \
+    'postgres17.yml .* up -d --no-deps --no-recreate --wait postgres$' ' pull$' '^wait cid-migrate-init$' \
+    '^copy rehearsal$' '^wait cid-postgres-upgrade-init$' ' ps -q host$' '^stop cid-host ' '^copy final$' \
+    'postgres17.yml .* stop -t 120 postgres$' ' postgres-upgrade-init commit$' ' up -d --no-deps --wait postgres$' \
+    ' up -d --remove-orphans$' || return
+  if grep -E ' up -d --no-deps --wait postgres$| up -d --remove-orphans$' "$C/docker.log" | grep -q postgres17; then fail $n "18 was started with the files of 17"; return; fi
+  [ ! -e "$C/.postgres-upgrade-writers" ] || { fail $n "writers file left"; return; }
+  [ ! -e "$C/copy.container" ] || { fail $n "copy container left"; return; }
+  if has 'back unserved|^start ' "$C/docker.log"; then fail $n "went back"; return; fi
+  if has 'STILL ON' "$C/out"; then fail $n "says it is on 17"; return; fi
+  check $n "result is printed" has '^PostgreSQL 18 is running\.$' "$C/out" || return
+  pass $n
+}
+
+# refused_rehearsal <case> <reason pattern> <env...>: nothing is stopped, the deploy finishes on 17 and says so last.
+refused_rehearsal() {
+  local n="$1" reason="$2"; shift 2; on_17 "$n"
+  run_deploy STUB_PG_STATE=17 "$@"
+  [ "$RC" = 0 ] || { fail "$n" "exit $RC: $(cat "$C/err")"; return 1; }
+  if has '^stop cid-|^copy final$| postgres-upgrade-init commit$| stop -t 120 postgres$' "$C/docker.log"; then fail "$n" "something was stopped"; return 1; fi
+  check "$n" "the last line" grep -qE "^PostgreSQL: this server is STILL ON PostgreSQL 17: .*$reason" <<<"$(tail -n1 "$C/out")" || return 1
+  check "$n" "the stack stays on 17" grep -q postgres17 <<<"$(grep ' up -d --remove-orphans' "$C/docker.log")" || return 1
+  check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return 1
+  pass "$n"
+}
+case_failed_rehearsal_finishes_on_17() {
+  refused_rehearsal failed_rehearsal_finishes_on_17 'not enough disk' STUB_REHEARSAL_EXIT=1 STUB_COPY_MESSAGE='not enough disk: 9 MiB are needed.' || return
+  check failed_rehearsal_finishes_on_17 "the copy is cleaned up" has ' postgres-upgrade-init clean$' "$C/docker.log"
+}
+# Only the lines of the servers say why: the deploy points at them and does not claim that time ran out.
+case_rehearsal_that_fails_at_once_does_not_blame_the_limit() {
+  local n=rehearsal_that_fails_at_once_does_not_blame_the_limit
+  refused_rehearsal $n 'its messages are above' STUB_REHEARSAL_EXIT=1 STUB_COPY_MESSAGE='rehearsal copy failed. PostgreSQL 17 was only read.' || return
+}
+case_slow_rehearsal_finishes_on_17() {
+  refused_rehearsal slow_rehearsal_finishes_on_17 'too close to the limit of 7 s' NX_POSTGRES_COPY_TIMEOUT=7 STUB_REHEARSAL_SECONDS=5
+}
+case_backup_image_without_pg_dump_18_stays_on_17() {
+  local n=backup_image_without_pg_dump_18_stays_on_17; on_17 $n; backup_fragment
+  run_deploy STUB_PG_STATE=17 STUB_DUMP_VERSION=17.6
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  if has '^copy |^stop cid-' "$C/docker.log"; then fail $n "a copy was made"; return; fi
+  check $n "said last" grep -q '^PostgreSQL: this server is STILL ON PostgreSQL 17: .*no pg_dump 18' <<<"$(tail -n1 "$C/out")" || return
+  pass $n
+}
+
+# failed_switch <case> <env...>: after the services were stopped, Nx goes back to 17 and the deploy fails.
+failed_switch() {
+  local n="$1"; shift; on_17 "$n"
+  run_deploy STUB_PG_STATE=17 "$@"
+  [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+  check "$n" "way back" in_order '^stop cid-host ' ' postgres-upgrade-init back unserved$' \
+    'postgres17.yml .* up -d --no-deps --wait postgres$' '^start cid-host$' || return
+  [ "$(started_ids)" = "$ALL_WRITERS" ] || { fail "$n" "started: $(started_ids)"; return; }
+  [ ! -e "$C/.postgres-upgrade-writers" ] || { fail "$n" "writers file left"; return; }
+  [ "$(cat "$C/pg.major")" = 17 ] || { fail "$n" "postgres is not on 17"; return; }
+  if has ' up -d --remove-orphans' "$C/docker.log"; then fail "$n" "containers were replaced"; return; fi
+  check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  check "$n" "message" has 'still up on the old version \(1\.0\.0\): the old version is serving again' "$C/err" || return
+  check "$n" "result is printed" has '^The old version runs on PostgreSQL 17 again\.$' "$C/out" || return
+  pass "$n"
+}
+case_failed_final_copy_goes_back() { failed_switch failed_final_copy_goes_back STUB_FINAL_EXIT=1; }
+case_failed_commit_goes_back() { failed_switch failed_commit_goes_back STUB_COMMIT_FAIL=1; }
+case_18_that_does_not_start_goes_back() { failed_switch 18_that_does_not_start_goes_back STUB_UP18_FAIL=1; }
+
+case_failed_way_back_is_tried_again_and_keeps_the_writers() {
+  local n=failed_way_back_is_tried_again_and_keeps_the_writers; on_17 $n
+  run_deploy STUB_PG_STATE=17 STUB_FINAL_EXIT=1 STUB_BACK_FAIL=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  [ "$(count ' back unserved$' "$C/docker.log")" = 2 ] || { fail $n "the exit trap did not try again"; return; }
+  [ "$(wc -l < "$C/.postgres-upgrade-writers")" = 6 ] || { fail $n "writers file"; return; }
+  check $n "message" has 'Going back to PostgreSQL 17 failed' "$C/out" || return
+  pass $n
+}
+
+case_unusable_volumes_are_refused() {
+  local n state
+  for state in lost damaged conflict ''; do
+    n="unusable_volumes_are_refused_${state:-unreadable}"; new_case "$n"
+    # No backup target: the guard does not depend on one.
+    printf '%s\n' "${state:-nonsense}" > "$C/pg.state"
+    run_deploy
+    [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+    check "$n" "message" has 'hold no database that can be used safely' "$C/err" || return
+    if has ' up -d| pull| rm -sf|^stop ' "$C/docker.log"; then fail "$n" "something was changed"; return; fi
+    check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+    pass "$n"
+  done
+}
+
+case_leftover_copy_container_is_removed_first() {
+  local n=leftover_copy_container_is_removed_first; new_case $n; : > "$C/copy.container"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "removed before the state is read" in_order ' rm -sf postgres-upgrade-init$' ' postgres-upgrade-init state$' || return
+  pass $n
+}
+
+writers_of_an_earlier_run() { printf 'host cid-host\nsidecar cid-sidecar\n' > "$C/.postgres-upgrade-writers"; }
+
+case_writers_left_on_17_are_started_before_anything_else() {
+  local n=writers_left_on_17_are_started_before_anything_else; on_17 $n; writers_of_an_earlier_run; backup_fragment
+  # The Host is down: what a reboot in the middle of the copy leaves.
+  run_deploy STUB_PG_STATE=17 STUB_SCENARIO=state_exited STUB_ROLLBACK_SCENARIO=state_exited STUB_PULL_FAIL=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "service first" in_order ' back unserved$' '^start cid-host$' '^start cid-sidecar$' 'db-backup once' ' pull$' || return
+  [ ! -e "$C/.postgres-upgrade-writers" ] || { fail $n "writers file left"; return; }
+  pass $n
+}
+
+case_writers_file_beside_a_healthy_17_is_only_removed() {
+  local n=writers_file_beside_a_healthy_17_is_only_removed; on_17 $n; writers_of_an_earlier_run
+  run_deploy STUB_PG_STATE=17 STUB_REHEARSAL_EXIT=1
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  if has '^start | back unserved$' "$C/docker.log"; then fail $n "the way back ran"; return; fi
+  [ ! -e "$C/.postgres-upgrade-writers" ] || { fail $n "writers file left"; return; }
+  pass $n
+}
+
+# A reboot after the switch and before the new containers: 18 is started before the backup asks for it.
+case_reboot_after_the_switch_goes_forward() {
+  local backup n
+  for backup in on off; do
+    n="reboot_after_the_switch_goes_forward_backup_$backup"; new_case "$n"; writers_of_an_earlier_run
+    [ "$backup" = off ] || backup_fragment
+    # A 17 container that somebody left behind.
+    echo 17 > "$C/pg.major"
+    run_deploy STUB_PG_STATE=18
+    [ "$RC" = 0 ] || { fail "$n" "exit $RC: $(cat "$C/err")"; return; }
+    check "$n" "order" in_order ' rm -sf postgres$' ' up -d --no-deps --no-recreate --wait postgres$' '^start cid-host$' ' pull' || return
+    if [ "$backup" = on ]; then check "$n" "backup after 18" in_order '^start cid-host$' 'db-backup once' || return; fi
+    if has ' back unserved$|postgres17' "$C/docker.log"; then fail "$n" "went back"; return; fi
+    [ ! -e "$C/.postgres-upgrade-writers" ] || { fail "$n" "writers file left"; return; }
+    pass "$n"
+  done
+}
+
+case_writers_file_stays_until_18_is_healthy() {
+  local n=writers_file_stays_until_18_is_healthy; new_case $n; writers_of_an_earlier_run; echo 17 > "$C/pg.major"
+  run_deploy STUB_PG_STATE=18 STUB_UP18_FAIL=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  [ -e "$C/.postgres-upgrade-writers" ] || { fail $n "writers file gone"; return; }
+  if has '^start ' "$C/docker.log"; then fail $n "started without a database"; return; fi
+  pass $n
+}
+
+case_gate_failure_after_the_upgrade_rolls_back_on_18() {
+  local n=gate_failure_after_the_upgrade_rolls_back_on_18; on_17 $n; backup_fragment
+  # The configuration that is rolled back to has a backup target too.
+  grep '^NX_BACKUP' "$C/.env.fragment" >> "$C/.env.previous"
+  run_deploy STUB_PG_STATE=17 STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  check $n "rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  if has 'back unserved' "$C/docker.log"; then fail $n "went back to 17"; return; fi
+  if grep ' up -d --remove-orphans' "$C/docker.log" | grep -q postgres17; then fail $n "the rollback runs on 17"; return; fi
+  if has 'NO DAILY BACKUP' "$C/err"; then fail $n "warned although pg_dump is 18"; return; fi
+  new_case ${n}_old_backup; backup_fragment
+  grep '^NX_BACKUP' "$C/.env.fragment" >> "$C/.env.previous"
+  run_deploy STUB_PG_STATE=18 STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1 STUB_DUMP_VERSION=17.6
+  check $n "warning" has 'there is NO DAILY BACKUP' "$C/err" || return
+  pass $n
+}
+
+# The connection goes away while Nx is down: the deploy goes on, and Nx serves without a second one.
+case_lost_connection_during_the_final_copy_still_brings_nx_up() {
+  local n=lost_connection_during_the_final_copy_still_brings_nx_up rc; on_17 $n
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_PG_STATE=17 STUB_FINAL_SECONDS=2 \
+      bash ./remote-deploy.sh "$C" 2.0.0 staging staging 2>&1 </dev/null ) | sed '/Stopping the services now/q' > "$C/out"
+  rc="${PIPESTATUS[0]}"
+  [ "$rc" = 0 ] || { fail $n "exit $rc: $(cat "$C/postgres-upgrade.log")"; return; }
+  check $n "the new version is up" has ' up -d --remove-orphans' "$C/docker.log" || return
+  check $n "the rest is in the log" has '^Deployed version 2\.0\.0: healthy\.$' "$C/postgres-upgrade.log" || return
+  check $n ".env" has "^NX_IMAGE_TAG='2\.0\.0'$" "$C/.env" || return
+  check $n "files left" files_gone || return
+  pass $n
+}
+case_lost_connection_during_a_failing_copy_goes_back() {
+  local n=lost_connection_during_a_failing_copy_goes_back rc; on_17 $n
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_PG_STATE=17 STUB_FINAL_SECONDS=2 STUB_FINAL_EXIT=1 \
+      bash ./remote-deploy.sh "$C" 2.0.0 staging staging 2>&1 </dev/null ) | sed '/Stopping the services now/q' > "$C/out"
+  rc="${PIPESTATUS[0]}"
+  [ "$rc" = 1 ] || { fail $n "exit $rc"; return; }
+  [ "$(started_ids)" = "$ALL_WRITERS" ] || { fail $n "started: $(started_ids)"; return; }
+  check $n ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  pass $n
+}
+
+# signal_during_final_copy <signal>: the script gets the signal while the final copy runs.
+signal_during_final_copy() {
+  local pid waited=0
+  ( cd "$C" && exec env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_PG_STATE=17 STUB_FINAL_SECONDS=3 \
+      bash ./remote-deploy.sh "$C" 2.0.0 staging staging > "$C/out" 2>"$C/err" </dev/null ) &
+  pid=$!
+  until [ -e "$C/final.running" ]; do
+    [ "$waited" -lt 600 ] || return 1
+    /bin/sleep 0.1
+    waited=$((waited + 1))
+  done
+  kill "-$1" "$pid"
+  wait "$pid" 2>/dev/null
+  RC=$?
+}
+case_terminated_during_the_final_copy_goes_back() {
+  local n=terminated_during_the_final_copy_goes_back; on_17 $n
+  signal_during_final_copy TERM || { fail $n "the final copy did not start"; return; }
+  [ "$RC" != 0 ] || { fail $n "exit 0"; return; }
+  [ "$(started_ids)" = "$ALL_WRITERS" ] || { fail $n "started: $(started_ids)"; return; }
+  check $n "written to the log" has '^The old version runs on PostgreSQL 17 again\.$' "$C/postgres-upgrade.log" || return
+  check $n ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  pass $n
+}
+# No trap runs after kill -9: the next deploy brings the old version back first, then upgrades.
+case_killed_during_the_final_copy_is_repaired_by_the_next_deploy() {
+  local n=killed_during_the_final_copy_is_repaired_by_the_next_deploy; on_17 $n
+  signal_during_final_copy KILL || { fail $n "the final copy did not start"; return; }
+  [ -e "$C/.postgres-upgrade-writers" ] || { fail $n "no writers file"; return; }
+  /bin/sleep 3
+  rm -f "$C/.ghcr-login" "$C/final.running"; next_run; rm -f "$C/up.count"
+  run_deploy STUB_PG_STATE=17 STUB_SCENARIO=state_exited STUB_ROLLBACK_SCENARIO=state_exited STUB_PULL_FAIL=1
+  [ "$(started_ids)" = "$ALL_WRITERS" ] || { fail $n "started: $(started_ids)"; return; }
+  next_run; rm -f "$C/up.count"
+  run_deploy STUB_PG_STATE=17
+  [ "$RC" = 0 ] || { fail $n "second deploy: exit $RC: $(cat "$C/err")"; return; }
+  [ "$(cat "$C/pg.state")" = 18 ] || { fail $n "not on 18"; return; }
   pass $n
 }
 

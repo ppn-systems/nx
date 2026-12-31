@@ -13,13 +13,20 @@ deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|produ
 # shellcheck disable=SC2329 # called by the trap
 cleanup() {
   local rc=$?
-  # Before anything else: a lost connection ends the script at its next line of output, and .env must not be left naming
+  # Before anything else: an upgrade that was cut off (a lost connection, a signal) must not leave Nx down.
+  if [ "${upgrade_open:-0}" = 1 ]; then
+    trap '' HUP PIPE
+    back_to_17 >> "$upgrade_log" 2>&1 || true
+  fi
+  # Then: a lost connection ends the script at its next line of output, and .env must not be left naming
   # a version that replaced nothing.
   if [ "${env_unapplied:-0}" = 1 ] && [ -n "$(rollback_tag_of "$deploy_path/.env.previous")" ]; then
     cp "$deploy_path/.env.previous" "$deploy_path/.env" || true
   fi
   rm -f -- "$deploy_path/.env.fragment" "$deploy_path/.ghcr-login"
   docker logout ghcr.io >/dev/null 2>&1 || true
+  # The last line of the output, and of the summary of the workflow run.
+  if [ -n "${postgres_note:-}" ]; then (trap '' PIPE; echo "$postgres_note") 2>/dev/null || true; fi
   return "$rc"
 }
 trap cleanup EXIT
@@ -110,7 +117,17 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdi
 # shellcheck disable=SC1091 # .env exists on the host only
 ( set -a; . ./.env; TARGET="$target" sh ./backup/check-config.sh ) || { echo "Backup configuration is invalid; deploy aborted before any change." >&2; exit 1; }
 
-compose_base=(docker compose -f docker-compose.yml --env-file .env)
+# The stack runs on PostgreSQL 18; a server whose data is still in the volume of 17 adds the override file.
+compose_18=(docker compose -f docker-compose.yml --env-file .env)
+compose_17=(docker compose -f docker-compose.yml -f docker-compose.postgres17.yml --env-file .env)
+compose_base=("${compose_18[@]}")
+# The containers that were stopped for the copy, one "<service> <id>" line each, until 18 is healthy.
+writers_file=.postgres-upgrade-writers
+# What happens while Nx is down is written here: the connection to the terminal may be gone.
+upgrade_log=postgres-upgrade.log
+upgrade_open=0
+postgres_state=""
+postgres_note=""
 all_connectors=(zalo messenger)
 profile_args=()
 selected_connectors=()
@@ -284,6 +301,241 @@ migrate_first() {
   init_roles "$deadline" && run_init migrate-init "$deadline"
 }
 
+# ---- PostgreSQL 17 to 18 (docs/deploy/postgres-18.md) ----
+
+compose_upgrade() { "${compose_base[@]}" --profile postgres-upgrade "$@"; }
+
+# One short command of postgres/upgrade.sh, which sees both volumes.
+upgrade_tool() {
+  timeout 600 "${compose_base[@]}" --profile postgres-upgrade run --rm --no-deps -T postgres-upgrade-init "$@" </dev/null
+}
+
+# The limit of one copy in seconds.
+copy_limit() {
+  local limit
+  limit="${NX_POSTGRES_COPY_TIMEOUT:-$(env_value NX_POSTGRES_COPY_TIMEOUT)}"
+  [[ $limit =~ ^[1-9][0-9]{0,4}$ ]] || limit=1800
+  echo "$limit"
+}
+
+# A postgres container of the other major (somebody ran compose by hand, or the deploy was cut off) is in the way.
+remove_other_major() {
+  local cid image
+  cid="$(stopped_container postgres)" || return 1
+  [ -n "$cid" ] || return 0
+  image="$(docker inspect -f '{{.Config.Image}}' "$cid")" || return 1
+  case "$image" in
+    "postgres:$1"*) return 0 ;;
+    *) "${compose_base[@]}" rm -sf postgres ;;
+  esac
+}
+
+# The containers of the services that write to the database, noted so that the very same ones can be started again.
+note_writers() {
+  local service cid tmp="$writers_file.tmp"
+  : > "$tmp" || return 1
+  for service in host sidecar connector-zalo connector-messenger fcm db-backup; do
+    cid="$("${compose_base[@]}" --profile backup --profile push --profile connector-zalo --profile connector-messenger ps -q "$service")" || return 1
+    [ -z "$cid" ] || printf '%s %s\n' "$service" "$cid" >> "$tmp"
+  done
+  mv "$tmp" "$writers_file"
+}
+
+stop_writers() { cut -d' ' -f2 "$writers_file" | xargs -r docker stop >/dev/null; }
+
+start_writers() {
+  local service cid rc=0
+  [ -e "$writers_file" ] || return 0
+  while read -r service cid; do
+    [ -n "$cid" ] || continue
+    if ! docker inspect -f '{{.State.Status}}' "$cid" >/dev/null 2>&1; then
+      echo "warning: the container of $service no longer exists; it is not started." >&2
+      continue
+    fi
+    docker start "$cid" >/dev/null || { echo "$service could not be started." >&2; rc=1; }
+  done < "$writers_file"
+  return "$rc"
+}
+
+# A lost connection is noticed at the next line of output. Nothing is written to it while Nx is down; if it is gone
+# afterwards, the rest goes to the log and the script goes on: Nx must come up without a second deploy.
+keep_output() {
+  if (trap '' PIPE; echo "$1") 2>/dev/null && (trap '' PIPE; echo >&2); then return 0; fi
+  trap '' HUP PIPE
+  exec >> "$upgrade_log" 2>&1
+  echo "$1"
+}
+
+upgrade_summary() { grep -E '^(postgres upgrade: |PostgreSQL |The old version|Going back|warning: )' "$upgrade_log" | tail -n 12 || true; }
+
+# The way back, only while no service has written to 18.
+back_to_17() {
+  compose_base=("${compose_17[@]}")
+  compose_upgrade rm -sf postgres-upgrade-init || true
+  if timeout 200 "${compose_base[@]}" stop -t 120 postgres && upgrade_tool back unserved \
+    && timeout 300 "${compose_base[@]}" up -d --no-deps --wait postgres && start_writers; then
+    rm -f "$writers_file"
+    upgrade_open=0
+    echo "The old version runs on PostgreSQL 17 again."
+    return 0
+  fi
+  echo "Going back to PostgreSQL 17 failed. Its data is complete: run this deploy again (docs/deploy/postgres-18.md)." >&2
+  return 1
+}
+
+# The data is in the volume of 17: everything up to the switch runs on 17.
+use_17() {
+  local cid host
+  compose_base=("${compose_17[@]}")
+  # What a copy that was cut off left behind holds personal data.
+  upgrade_tool clean || return 1
+  if [ -e "$writers_file" ]; then
+    cid="$(running_container postgres)"
+    host="$(running_container host)"
+    if [ -n "$cid" ] && [ -n "$host" ] \
+      && [ "$(docker inspect -f '{{.Config.Image}}' "$cid")" = postgres:17-alpine ] \
+      && [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid")" = healthy ] \
+      && [ "$(docker inspect -f '{{.State.Status}}' "$host")" = running ]; then
+      rm -f "$writers_file"
+    else
+      echo "An earlier upgrade to PostgreSQL 18 was cut off: starting the old version on PostgreSQL 17 first."
+      : > "$upgrade_log"
+      upgrade_open=1
+      local rc=0
+      back_to_17 >> "$upgrade_log" 2>&1 || rc=1
+      keep_output "$(upgrade_summary)"
+      return "$rc"
+    fi
+  fi
+  remove_other_major 17 || return 1
+  timeout 300 "${compose_base[@]}" up -d --no-deps --no-recreate --wait postgres
+}
+
+# 18 holds the database. After a reboot between the switch and the start it does not run yet.
+use_18() {
+  remove_other_major 18 || return 1
+  if ! timeout 300 "${compose_base[@]}" up -d --no-deps --no-recreate --wait postgres; then
+    echo "PostgreSQL 18 did not become healthy; see 'docker compose logs postgres' on the server." >&2
+    return 1
+  fi
+  [ -e "$writers_file" ] || return 0
+  echo "An earlier upgrade switched to PostgreSQL 18 and was cut off: starting the stopped services."
+  start_writers || return 1
+  rm -f "$writers_file"
+}
+
+# Before the backup: which PostgreSQL holds the database, and that one runs.
+find_database() {
+  local leftover state
+  leftover="$(compose_upgrade ps -a -q postgres-upgrade-init)" || return 1
+  if [ -n "$leftover" ]; then compose_upgrade rm -sf postgres-upgrade-init || return 1; fi
+  if ! state="$(upgrade_tool state)"; then
+    echo "The PostgreSQL volumes could not be read; no database was changed." >&2
+    return 1
+  fi
+  postgres_state="${state##*$'\n'}"
+  case "$postgres_state" in
+    empty) return 0 ;;
+    17) use_17 ;;
+    18) use_18 ;;
+    *)
+      echo "The PostgreSQL volumes hold no database that can be used safely (state ${postgres_state:-unknown}); nothing was changed. See docs/deploy/postgres-18.md." >&2
+      return 1 ;;
+  esac
+}
+
+# The major version of pg_dump in the backup image of the current .env.
+backup_dump_major() {
+  local out
+  out="$(timeout 300 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} run --rm --no-deps -T --entrypoint pg_dump db-backup --version </dev/null)" || return 1
+  [[ $out =~ \(PostgreSQL\)\ ([0-9]+) ]] || return 1
+  echo "${BASH_REMATCH[1]}"
+}
+
+# postgres_copy <rehearsal|final> <limit in seconds>
+postgres_copy() (
+  export NX_POSTGRES_COPY="$1"
+  profile_args+=(--profile postgres-upgrade)
+  rc=0
+  run_init postgres-upgrade-init $((SECONDS + $2)) || rc=1
+  lines="$(compose logs --no-log-prefix --tail=50 postgres-upgrade-init 2>/dev/null | sed -n 's/^postgres upgrade: //p')" || lines=""
+  if [ "$rc" = 0 ] && [ -n "$lines" ]; then echo "$lines" | sed 's/^/postgres upgrade: /'; fi
+  # Why it failed, for the last line of the deploy.
+  reason="$(grep -v ' copy failed\. PostgreSQL 17 was only read\.$' <<<"$lines" | tr '\n' ' ')" || reason=""
+  # A copy that ran to its own failure did not run out of time.
+  if [ -z "${reason// /}" ] && grep -q ' copy failed\. ' <<<"$lines"; then reason="The copy failed; its messages are above."; fi
+  echo "$reason" > .postgres-upgrade-reason
+  # A limit ends the client only, and the container holds files of the database: it goes in every case.
+  compose rm -sf postgres-upgrade-init || rc=1
+  return "$rc"
+)
+
+stay_on_17() {
+  echo "Staying on PostgreSQL 17 for this deploy: $1" >&2
+  postgres_note="PostgreSQL: this server is STILL ON PostgreSQL 17: $1 $2"
+}
+
+# Downtime: stop the writers, copy and compare, switch, start 18. Any failure goes back.
+switch_to_18() {
+  if stop_writers && postgres_copy final "$1" \
+    && timeout 200 "${compose_base[@]}" stop -t 120 postgres && upgrade_tool commit; then
+    compose_base=("${compose_18[@]}")
+    if timeout 180 "${compose_base[@]}" up -d --no-deps --wait postgres; then
+      upgrade_open=0
+      postgres_state=18
+      rm -f "$writers_file"
+      echo "PostgreSQL 18 is running."
+      return 0
+    fi
+  fi
+  back_to_17 || true
+  return 1
+}
+
+# Returns 0 when the deploy goes on (on 18, or on 17 with a note), 1 when it must fail.
+upgrade_postgres() {
+  local limit started took major reason rc=0
+  limit="$(copy_limit)"
+  if [ "$backup_enabled" -eq 1 ]; then
+    major="$(backup_dump_major)" || major=""
+    if [ -z "$major" ] || [ "$major" -lt 18 ]; then
+      stay_on_17 "the backup image of $version has no pg_dump 18 (found: ${major:-none}), so there would be no backup of PostgreSQL 18." \
+        "Deploy a version released with PostgreSQL 18."
+      return 0
+    fi
+  fi
+  echo "PostgreSQL 17 to 18: rehearsal; the running version keeps serving."
+  started=$SECONDS
+  if ! postgres_copy rehearsal "$limit"; then
+    reason="$(cat .postgres-upgrade-reason 2>/dev/null || true)"
+    upgrade_tool clean || true
+    stay_on_17 "the rehearsal failed. ${reason:-It did not finish within ${limit} s.}" "See docs/deploy/postgres-18.md, then deploy again."
+    return 0
+  fi
+  took=$((SECONDS - started))
+  if [ $((took * 3)) -gt $((limit * 2)) ]; then
+    stay_on_17 "the rehearsal took ${took} s, too close to the limit of ${limit} s." \
+      "Set NX_POSTGRES_COPY_TIMEOUT to at least $((took * 2)) and deploy again."
+    return 0
+  fi
+  note_writers || return 1
+  echo "PostgreSQL 17 to 18: the rehearsal took ${took} s. Stopping the services now: Nx is down until PostgreSQL 18 holds the data (progress: $PWD/$upgrade_log)."
+  : > "$upgrade_log"
+  upgrade_open=1
+  switch_to_18 "$limit" >> "$upgrade_log" 2>&1 || rc=1
+  keep_output "$(upgrade_summary)"
+  return "$rc"
+}
+
+# A rollback to an image from before PostgreSQL 18 cannot back up 18.
+warn_old_backup() {
+  local major
+  [ "$postgres_state" != 17 ] && [ "$backup_enabled" -eq 1 ] || return 0
+  major="$(backup_dump_major)" || return 0
+  [ "$major" -ge 18 ] \
+    || echo "WARNING: the database is on PostgreSQL 18 and the backup service of this version has pg_dump $major: there is NO DAILY BACKUP until the next successful deploy." >&2
+}
+
 # The new version did not get as far as replacing a container: stop, and let cleanup put .env back. Nothing is rolled
 # back. The server is called up only when its Host container is seen running.
 abort_before_replace() {
@@ -296,7 +548,7 @@ abort_before_replace() {
   cid="$(running_container host)"
   if [ -n "$cid" ]; then state="$(docker inspect -f '{{.State.Status}}' "$cid")"; fi
   if [ "$state" = running ]; then
-    echo "Deploy of $version failed. The server is still up on the old version ($running): none of its containers was replaced, and .env names $running again." >&2
+    echo "Deploy of $version failed. The server is still up on the old version ($running): the old version is serving again, and .env names $running again." >&2
   else
     echo "Deploy of $version failed. No container was replaced, and .env names $running again, but the host is not running." >&2
   fi
@@ -329,8 +581,8 @@ predeploy_backup() {
     return 1
   fi
   if [ -z "$(compose ps -q postgres 2>/dev/null || true)" ]; then
-    if grep -Eq '(^|_)nx_postgres_data$' <<<"$(docker volume ls -q)"; then
-      echo "The PostgreSQL volume exists but postgres is not running; refusing to deploy without a backup." >&2
+    if [ "$postgres_state" != empty ]; then
+      echo "There is a PostgreSQL database but postgres is not running; refusing to deploy without a backup." >&2
       return 1
     fi
     echo "no database yet, skipping pre-deploy backup"
@@ -355,6 +607,7 @@ pre_deploy_checks() {
   echo "Previous healthy tag: ${previous_tag:-none}; deploying $version"
   prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
   check_free_space "$(docker info -f '{{.DockerRootDir}}')" "${NX_DEPLOY_MIN_FREE_KB:-2097152}" || return 1
+  find_database || return 1
   pre_deploy_backup_hook
 }
 
@@ -363,6 +616,12 @@ pre_deploy_checks || exit 1
 compose pull || abort_before_replace
 migration_started=$SECONDS
 migrate_first || abort_before_replace
+if [ "$postgres_state" = 17 ]; then
+  upgrade_started=$SECONDS
+  upgrade_postgres || abort_before_replace
+  # The limit of `up` counts for the migration and the `up`, not for the copy between them.
+  migration_started=$((migration_started + SECONDS - upgrade_started))
+fi
 
 echo "The database is migrated; replacing the containers."
 env_unapplied=0
@@ -389,7 +648,7 @@ if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   normalize_ws_port .env
   resolve_profiles
   GATE_SINCE="" # what was noted for the new version is printed; only a restart of the old one is news now
-  if ! { compose pull && start_stack "$up_timeout" && gate "$(env_value NX_WS_PORT)"; }; then
+  if ! { compose pull && { warn_old_backup; start_stack "$up_timeout"; } && gate "$(env_value NX_WS_PORT)"; }; then
     print_restarted_logs >&2 || true
     echo "Rollback to $previous is also unhealthy." >&2
   fi
