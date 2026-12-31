@@ -11,7 +11,7 @@ using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services.Session;
 
-public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspaceSession
+public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspaceSession, IConnectionCheckWorkspaceSession
 {
     private SessionLifecycle? _lifecycle;
 
@@ -24,6 +24,19 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
     /// <inheritdoc />
     public WorkspaceConnectionState ConnectionState
         => _lifecycle is null ? WorkspaceConnectionState.Connected : Map(_lifecycle.State);
+
+    /// <inheritdoc />
+    public long? ConnectionProofs => _lifecycle?.ConnectionProofs;
+
+    /// <inheritdoc />
+    public void CheckConnectionNow()
+    {
+        if (_lifecycle?.CheckNow() == true)
+        {
+            // The store that waits to try again looks again too.
+            this.PulseLocalData();
+        }
+    }
 
     /// <inheritdoc />
     public Task ForgetTokenAsync(CancellationToken ct = default)
