@@ -42,7 +42,35 @@
                     </span>
                     <PortraitWatch For="person-head" />
                 }
-                <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
+                <div class="page-header__name">
+                    <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
+                    @if (_screen.Record is { } about)
+                    {
+                        string facts = string.Join(" · ", new[] { about.Work.Position, about.Work.Department, about.Work.EmployeeCode }.Where(static v => v.Length > 0));
+                        @if (facts.Length > 0)
+                        {
+                            <p id="person-facts" class="person-facts">@facts</p>
+                        }
+                        bool left = StaffMarks.HasLeft(about.Leaving.Date, StaffDates.Today(Time));
+                        @if (left || _screen.AccountLocked == true || about.AccountMemberId == Guid.Empty)
+                        {
+                            <p id="person-badges" class="person-badges">
+                                @if (left)
+                                {
+                                    <span class="badge badge--neutral">@L["Staff_Mark_Left"]</span>
+                                }
+                                @if (_screen.AccountLocked == true)
+                                {
+                                    <span class="badge badge--danger">@L["Members_Status_Disabled"]</span>
+                                }
+                                @if (about.AccountMemberId == Guid.Empty)
+                                {
+                                    <span class="badge badge--neutral">@L["People_NoSignIn"]</span>
+                                }
+                            </p>
+                        }
+                    }
+                </div>
             </div>
             <div class="page-header__actions">
                 @if (_screen.CanManage && _screen.Files?.IsRunning != true && _screen.Record is { } shown)
@@ -90,18 +118,20 @@
                 </div>
             }
 
-            <div id="staff-tabs" class="tabs" role="group" aria-label="@L["Staff_Record"]">
+            <div id="staff-tabs" class="tabs person-tabs" role="group" aria-label="@L["Staff_Record"]">
                 @foreach (StaffRecordTabs.Tab tab in StaffRecordTabs.All)
                 {
                     <button id="@("staff-tab-" + tab.Id)" type="button" aria-pressed="@(tab == Current ? "true" : "false")" @onclick="() => Nav.NavigateTo(TabAddress(tab.Key))">@L[tab.LabelKey]</button>
                 }
             </div>
 
-            <DynamicComponent @key="Current.Id" Type="Current.Component" Parameters="TabParameters" />
-            @if (Current.Key == StaffAddresses.PersonalTab)
-            {
-                <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
-            }
+            <div class="person-sections">
+                <DynamicComponent @key="Current.Id" Type="Current.Component" Parameters="TabParameters" />
+                @if (Current.Key == StaffAddresses.PersonalTab)
+                {
+                    <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
+                }
+            </div>
 
             @if (_screen.IsConfirmingUnlink)
             {
@@ -129,6 +159,7 @@
     private bool _gone;
     private string? _tab;
     private DotNetObjectReference<PersonPage>? _visibility;
+    private string? _inView;
 
     private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
 
@@ -165,7 +196,25 @@
             await Js.InvokeVoidAsync("nxVisibility.subscribe", _visibility);
         }
 
+        await ShowChosenTabAsync();
+
         await base.OnAfterRenderAsync(firstRender);
+    }
+
+    // On a phone the tabs are one row that scrolls sideways: the chosen one is brought into it.
+    private async Task ShowChosenTabAsync()
+    {
+        if (_screen?.Record is null || _inView == Current.Id)
+        {
+            return;
+        }
+
+        _inView = Current.Id;
+        await using IJSObjectReference? tab = await Js.InvokeAsync<IJSObjectReference?>("document.getElementById", "staff-tab-" + Current.Id);
+        if (tab is not null)
+        {
+            await tab.InvokeVoidAsync("scrollIntoView", new Dictionary<string, string> { ["block"] = "nearest", ["inline"] = "nearest" });
+        }
     }
 
     private string TabAddress(string tab) => AccountId != Guid.Empty

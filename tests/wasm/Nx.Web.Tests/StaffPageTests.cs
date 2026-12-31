@@ -116,6 +116,55 @@ public sealed class StaffPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task TheNameCell_HoldsTheNameAlone_WithPositionDepartmentAndAvatarBesideIt()
+    {
+        DomRenderer page = await this.OpenAsync<Members>(
+            [Read], "members", arrange: () =>
+            {
+                StaffRecordSnapshot record = this._staff.Records.Single();
+                this._staff[record.RecordId] = record with { Work = new StaffWork(Position: "Cashier") };
+            }).ConfigureAwait(true);
+
+        List<DomNode> cells = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.Tag == "td")];
+
+        Assert.Equal("Lan Nguyen", cells.Single(static c => c.HasClass("person-name")).Text.Trim());
+        Assert.Contains("Cashier", cells.Single(static c => c.HasClass("person-work")).Text, StringComparison.Ordinal);
+        Assert.NotEmpty(cells.Single(static c => c.HasClass("cell-portrait")).Text.Trim());
+    }
+
+    [Theory]
+    [InlineData(new[] { Read, Directory, Administer }, "person-sign-in")]
+    [InlineData(new[] { Directory, Administer }, "member-status")]
+    public async Task AnAccountInOrder_HasNoBadge(string[] nodes, string cell)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        long seen = this.Time.GetUtcNow().ToUnixTimeMilliseconds();
+        DomRenderer page = await this.OpenAsync<Members>(
+            nodes, "members", accounts: [Account(s_account, "Lan") with { LastSeenAtUnixMs = seen }]).ConfigureAwait(true);
+
+        DomNode sign = (await page.NodesAsync().ConfigureAwait(true)).Single(n => n.Tag == "td" && n.HasClass(cell));
+
+        Assert.Contains(sign.All(), static n => n.HasClass("last-seen"));
+        Assert.DoesNotContain(sign.All(), static n => n.HasClass("badge"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhoCannotBeChosen_HasADisabledBox_WhoseLabelIsTheReason(bool reader)
+    {
+        string[] nodes = reader ? [Read, Directory, Administer] : [Directory, Administer];
+        DomRenderer page = await this.OpenAsync<Members>(
+            [.. nodes, AdminPermissions.MemberDisable], "members", accounts: [Account(Me, "Owner")]).ConfigureAwait(true);
+
+        DomNode label = (await page.NodesAsync().ConfigureAwait(true)).Single(
+            static n => n.Tag == "label" && n.All().Any(static c => c.Tag == "input" && c.Has("disabled") && c.HasClass("act-select")));
+
+        Assert.Equal("Bulk_Block_Self", label.Attribute("title"));
+        Assert.Equal("Bulk_Block_Self", label.Text.Trim());
+    }
+
+    [Fact]
     public void ReadingRecordsBesideConversations_OpensNoScreenOfTheInbox()
     {
         NavItem[] items = NavItem.For(static node => node is AdminPermissions.ConversationRead or Read);
