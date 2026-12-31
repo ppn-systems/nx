@@ -271,6 +271,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [NotifyPropertyChangedFor(nameof(IsShowingClosedData))]
     [NotifyPropertyChangedFor(nameof(IsShowingWorkspace))]
     [NotifyPropertyChangedFor(nameof(IsUpdateBannerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsShowingSignInForm))]
+    [NotifyPropertyChangedFor(nameof(IsShowingStartScreen))]
     public partial bool IsShowingChooseServer { get; set; } = true;
 
     /// <summary>True when the workspace is locked manually or due to idle timeout.</summary>
@@ -371,7 +373,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "The registry owns the scope and disposes it on replacement, removal and shell disposal.")]
-    private async Task AttachAsync(IWorkspaceSession session, int? allowedAt)
+    // attached is run when the workspace stands, on the screen or on the rail, in the same turn as it is put there.
+    private async Task AttachAsync(IWorkspaceSession session, int? allowedAt, Action? attached = null)
     {
         if (session is ILocalDataWorkspaceSession { IsLocalDataOpen: false })
         {
@@ -427,9 +430,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _scopes.Set(scope);
         scope.Watch();
 
+        bool isFromStore;
         try
         {
-            await workspace.InitializeAsync().ConfigureAwait(true);
+            isFromStore = await workspace.LoadStoredAsync().ConfigureAwait(true);
+
+            // With nothing stored there is nothing to show before the server's lists, and a failure ends the scope.
+            if (!isFromStore)
+            {
+                await workspace.LoadServerAsync(renderedFromCache: false).ConfigureAwait(true);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && this.IsAbandoned(scope, claim))
         {
@@ -438,6 +448,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
         catch (Exception)
         {
+            this.EndStartScreen();
             await this.RemoveScopeAsync(scopeKey, signOut: false, endedByServer: false).ConfigureAwait(true);
             throw;
         }
@@ -448,11 +459,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         scope.IsLoading = false;
+        scope.IsReadingServer = isFromStore;
 
         // Asked after the load: the member may have signed in, out or elsewhere while it ran.
         if (allowedAt is { } actions && actions != _memberActions)
         {
             this.ShowOnRail(scopeKey);
+            if (isFromStore)
+            {
+                _ = this.ReadServerBehindAsync(scope);
+            }
+
+            attached?.Invoke();
             return;
         }
 
@@ -490,8 +508,36 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, SignInSlug(session.Account), session.Account.Email);
         _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
+        this.EndStartScreen();
         _ = this.TryOpenPushTargetAsync();
         this.GoOnRestoring();
+        if (isFromStore)
+        {
+            _ = this.ReadServerBehindAsync(scope);
+        }
+
+        attached?.Invoke();
+    }
+
+    // The server's lists behind a workspace that shows the stored ones. Nothing of it is thrown: the stored lists stay,
+    // and the next connection reads them again. A scope that was closed meanwhile is left to whoever closed it.
+    private async Task ReadServerBehindAsync(WorkspaceScope scope)
+    {
+        try
+        {
+            await scope.Workspace.LoadServerAsync(renderedFromCache: true).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The session went while it was read, or a list could not be had.
+        }
+
+        scope.IsReadingServer = false;
+        if (!_disposed && _scopes.IsAttached(scope))
+        {
+            // A tapped notification may have waited for these lists.
+            await this.TryOpenPushTargetAsync().ConfigureAwait(true);
+        }
     }
 
     private static string SignInSlug(ServerAccountDescriptor account)
@@ -639,6 +685,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [RelayCommand]
     private void ShowAddServer()
     {
+        this.EndStartScreen();
         this.ChooseServer.CanCancel = !this.HasNoAccount;
         _isAddingServer = !this.HasNoAccount;
         this.IsShowingChooseServer = true;
@@ -911,6 +958,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     // A session held for a new password covered the screen, so it counts as the one the user was looking at.
     private void OnHeldSessionEnded(ServerAccountDescriptor account)
     {
+        this.EndStartScreen();
         this.ForgetWaiting(account.ScopeKey);
         if (this.ActiveWorkspace is null)
         {
@@ -932,6 +980,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.TellWhoIsInView();
+        if (this.PrivacyNotice.IsBlocking)
+        {
+            this.EndStartScreen();
+        }
+
         this.GoOnRestoring();
         if (!this.PrivacyNotice.IsBlocking)
         {

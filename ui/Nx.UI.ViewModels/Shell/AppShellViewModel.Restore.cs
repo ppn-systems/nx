@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -32,6 +33,23 @@ public sealed partial class AppShellViewModel
     private bool _isRestoringAccounts;
     private bool _isServingWaiting;
 
+    /// <summary>
+    /// True from the start of the restore until the first account is settled: its workspace, its closed data, its privacy
+    /// notice or new password, or the need to sign in. Any act of the member ends it too.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShowingSignInForm))]
+    [NotifyPropertyChangedFor(nameof(IsShowingStartScreen))]
+    public partial bool IsStarting { get; private set; }
+
+    /// <summary>True when the start screen stands where the sign-in form would.</summary>
+    public bool IsShowingStartScreen => this.IsStarting && this.IsShowingChooseServer;
+
+    /// <summary>True when the sign-in form is drawn: <see cref="IsShowingChooseServer"/>, once the start is over.</summary>
+    public bool IsShowingSignInForm => this.IsShowingChooseServer && !this.IsStarting;
+
+    private void EndStartScreen() => this.IsStarting = false;
+
     // A sign-in, a sign-out, a switch or a restored account has settled what the screen shows.
     private bool IsScreenSettled => _memberActions > 0 || _hasShownRestored;
 
@@ -50,6 +68,7 @@ public sealed partial class AppShellViewModel
         IReadOnlyList<string> accounts = [];
         _isStartUpRestoreRunning = true;
         _isRestoringAccounts = true;
+        this.IsStarting = true;
         try
         {
             try
@@ -70,6 +89,7 @@ public sealed partial class AppShellViewModel
             finally
             {
                 _isStartUpRestoreRunning = false;
+                this.EndStartScreenUnlessHeld();
             }
 
             // A tapped notification waits for the first account only, and the other accounts do not wait for it.
@@ -87,6 +107,15 @@ public sealed partial class AppShellViewModel
         }
 
         await this.ServeWaitingAsync().ConfigureAwait(true);
+    }
+
+    // A held account whose notice is still being asked for is not settled: the notice, or the workspace, ends the start.
+    private void EndStartScreenUnlessHeld()
+    {
+        if (!_privacyGate.IsHolding || this.PrivacyNotice.IsBlocking || this.RequiredPassword.IsBlocking)
+        {
+            this.EndStartScreen();
+        }
     }
 
     private async Task<IReadOnlyList<string>> ListAccountsToRestoreAsync(ISessionRestoreGateway restore, CancellationToken ct)
@@ -337,6 +366,7 @@ public sealed partial class AppShellViewModel
     {
         string scopeKey = session.Account.ScopeKey;
         _memberActions++;
+        this.EndStartScreen();
         _ = _decidedByMember.Add(scopeKey);
         _isAddingServer = false;
         this.StopSigningOut(scopeKey);
@@ -357,6 +387,7 @@ public sealed partial class AppShellViewModel
 
     private void OnMemberSignedOut(string scopeKey)
     {
+        this.EndStartScreen();
         _ = _decidedByMember.Add(scopeKey);
         this.Settings.ForgetShownAccount(scopeKey);
         this.Settings.ForgetCustomerView(scopeKey);
@@ -380,6 +411,7 @@ public sealed partial class AppShellViewModel
     // The member chose this account, on the rail or by following a notification.
     private bool SwitchToScope(string scopeKey)
     {
+        this.EndStartScreen();
         if (!_scopes.Contains(scopeKey) && _closed.TryGetValue(scopeKey, out HeldAccount? closed))
         {
             closed.AllowedAt = ++_memberActions;

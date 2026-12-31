@@ -2,9 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -18,10 +21,16 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
 {
     private readonly IContactSocketClient _socket;
 
-    public ContactSessionService(IContactSocketClient socket)
+    private readonly ILocalWorkspaceStore? _store;
+
+    private readonly IWorkspaceSessionState? _state;
+
+    public ContactSessionService(IContactSocketClient socket, ILocalWorkspaceStore? store = null, IWorkspaceSessionState? state = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;
+        _store = store;
+        _state = state;
     }
 
     public event Action? ContactsChanged;
@@ -29,7 +38,33 @@ internal sealed class ContactSessionService : IContactWorkspaceSession
     public async Task<ContactsSnapshot> LoadContactsAsync(CancellationToken ct = default)
     {
         SyncContactsOutcome outcome = await _socket.SyncContactsAsync(ct).ConfigureAwait(false);
-        return outcome.IsOk ? WorkspaceModelMapper.MapContacts(outcome) : ContactsSnapshot.Empty;
+        if (!outcome.IsOk)
+        {
+            return ContactsSnapshot.Empty;
+        }
+
+        ContactsSnapshot snapshot = WorkspaceModelMapper.MapContacts(outcome);
+        await this.StoreStrangerFlagsAsync(snapshot.Friends, ct).ConfigureAwait(false);
+        return snapshot;
+    }
+
+    // Kept with the stored room, so that after a restart a stranger is out of the main list before the contacts answer.
+    private async Task StoreStrangerFlagsAsync(IReadOnlyList<FriendContactItem> friends, CancellationToken ct)
+    {
+        // A read that ends after the account was closed or signed out writes nothing.
+        if (_store is null || _state?.IsDisposed == true)
+        {
+            return;
+        }
+
+        try
+        {
+            await _store.SetStrangerFlagsAsync(friends.Select(static f => f.MemberId).ToHashSet(), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The store is a cache: the server's contacts are shown all the same.
+        }
     }
 
     public Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
