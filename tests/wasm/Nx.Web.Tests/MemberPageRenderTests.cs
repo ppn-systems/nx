@@ -164,6 +164,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
     {
         Assembly portal = typeof(Member).Assembly;
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);

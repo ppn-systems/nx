@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
+using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
@@ -55,6 +56,7 @@ public sealed class SettingsPageTests
         await admin.StartAsync().ConfigureAwait(true);
 
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);

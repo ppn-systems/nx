@@ -51,12 +51,27 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .back-link::before { content: ""; width: 7px; height: 7px; margin-left: 2px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .back-link:hover { text-decoration: underline; }
 .section-title { margin: var(--space-5) 0 var(--space-3); }
-.card { background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-card); }
+.card { background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: var(--space-5); margin-bottom: var(--space-4); box-shadow: var(--shadow-card); }
 .card h2 a { color: inherit; text-decoration: none; }
 .card h2 a::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: var(--space-3); border: solid var(--text-secondary); border-width: 2px 2px 0 0; transform: translateY(-2px) rotate(45deg); }
 .card h2 a:hover { color: var(--link); }
 .card h2 + p { margin-top: var(--space-2); }
 .card h2 + .table-wrap { margin-top: var(--space-3); }
+
+/* A part that folds: the title is the toggle, the count and the actions stand beside it. */
+.fold-all { display: flex; justify-content: flex-end; }
+.fold:not(.card) { margin-bottom: var(--space-4); }
+.fold > .card__head, .fold > .fold__head { flex-wrap: wrap; }
+.fold > .fold__head { margin: 0; }
+.fold > .card__head h2 { flex: 0 1 auto; }
+.fold__toggle { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold__toggle[aria-disabled="true"] { cursor: default; }
+.fold__arrow { flex: none; width: 8px; height: 8px; margin-inline-start: 2px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-dialog) ease-out; }
+.fold__toggle[aria-expanded="false"] .fold__arrow { transform: rotate(-45deg); }
+.fold__count { color: var(--text-secondary); font-size: var(--text-label); font-weight: 500; }
+.fold__actions { margin-left: auto; }
+.fold__body { display: flex; flex-direction: column; gap: inherit; }
+.fold__body[hidden] { display: none; }
 
 /* The facts about one thing: a label over each value, as many columns as fit. */
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-4); margin: 0; }
@@ -80,7 +95,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 
 @media (pointer: coarse) {
     /* A link that stands alone is a target of its own; the padding makes it tall enough without moving the line. */
-    .back-link { min-height: 44px; }
+    .back-link, .fold__toggle { min-height: 44px; }
     main h2 > a, main p > a { display: inline-block; padding-block: 12px; }
 }
 
@@ -89,6 +104,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
     /* A white logo on a forced white ground would be gone. */
     .brand-mark { forced-color-adjust: none; border: 1px solid CanvasText; }
     .back-link::before { border-color: LinkText; }
+    .fold__arrow { border-color: CanvasText; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -232,6 +232,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     {
         Assembly portal = typeof(Members).Assembly;
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);

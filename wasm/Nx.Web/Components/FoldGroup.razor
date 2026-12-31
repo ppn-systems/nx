@@ -1,0 +1,54 @@
+@implements IDisposable
+@inject PageFolds Folds
+@inject IStringLocalizer<Strings> L
+
+@* The parts of one page. With three or more, one button folds or opens them all. *@
+
+<CascadingValue Value="this" IsFixed="true">
+    @if (_parts.Count(static p => p.Foldable) >= 3)
+    {
+        <div class="fold-all">
+            <button type="button" class="btn btn--link btn--sm act-fold-all" @onclick="All">@L[AllFolded ? "Fold_OpenAll" : "Fold_CloseAll"]</button>
+        </div>
+    }
+    @ChildContent
+</CascadingValue>
+
+@code {
+    private readonly List<Fold> _parts = [];
+    private bool _disposed;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool AllFolded => _parts.Where(static p => p.Foldable).All(p => Folds.IsFolded(p.Kind, p.FoldedAtFirst));
+
+    internal void Add(Fold part)
+    {
+        _parts.Add(part);
+        Refresh();
+    }
+
+    internal void Remove(Fold part)
+    {
+        _ = _parts.Remove(part);
+        Refresh();
+    }
+
+    internal void Refresh()
+    {
+        if (!_disposed)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void All() => Folds.Set(!AllFolded, [.. _parts.Where(static p => p.Foldable).Select(static p => p.Kind)]);
+
+    protected override void OnInitialized() => Folds.Changed += Refresh;
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Folds.Changed -= Refresh;
+    }
+}

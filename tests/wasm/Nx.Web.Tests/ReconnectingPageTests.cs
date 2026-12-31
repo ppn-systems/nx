@@ -219,6 +219,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         CapturingActivator activator = new();
         Assembly portal = typeof(UnitMembers).Assembly;
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization(static options => options.ResourcesPath = "Resources");
         _ = services.AddSingleton(admin);

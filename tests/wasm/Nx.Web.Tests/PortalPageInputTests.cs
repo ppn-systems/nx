@@ -263,6 +263,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
     {
         Assembly portal = typeof(DataRequests).Assembly;
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);

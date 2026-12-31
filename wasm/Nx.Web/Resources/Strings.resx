@@ -2172,7 +2172,6 @@
   <data name="StaffFile_Kind_Decision" xml:space="preserve"><value>Quyết định</value></data>
   <data name="StaffFile_Kind_Health" xml:space="preserve"><value>Giấy khám sức khỏe</value></data>
   <data name="StaffFile_Kind_Other" xml:space="preserve"><value>Giấy tờ khác</value></data>
-  <data name="StaffFile_None" xml:space="preserve"><value>Chưa có</value></data>
   <data name="StaffFile_Several" xml:space="preserve"><value>Mục này dùng cho một tệp nhưng đang có nhiều tệp. Hãy giữ tệp đúng và xóa các tệp còn lại.</value></data>
   <data name="StaffFile_NoPreview" xml:space="preserve"><value>Loại tệp này không xem được ở đây; tải xuống để mở trên thiết bị của bạn.</value></data>
   <data name="StaffFile_View" xml:space="preserve"><value>Xem</value></data>
@@ -2255,4 +2254,10 @@
   <data name="Staff_NotLeft" xml:space="preserve"><value>Chưa ghi nghỉ việc.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Fold_More" xml:space="preserve"><value>Xem thêm {0} mục</value></data>
+  <data name="Fold_OpenAll" xml:space="preserve"><value>Mở tất cả</value></data>
+  <data name="Fold_CloseAll" xml:space="preserve"><value>Thu gọn tất cả</value></data>
+  <data name="Staff_MissingMore" xml:space="preserve"><value>và {0} mục khác</value></data>
+  <data name="StaffFile_NonePart" xml:space="preserve"><value>Chưa có tệp</value></data>
+  <data name="Storage_Total_Title" xml:space="preserve"><value>Dung lượng đã dùng</value></data>
 </root>
