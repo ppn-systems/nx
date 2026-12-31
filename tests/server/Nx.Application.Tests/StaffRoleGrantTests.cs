@@ -111,6 +111,51 @@ public sealed class StaffRoleGrantTests
         Assert.DoesNotContain(listed, r => r.IsSystem && r.Slug != SystemRoleCatalog.OwnerSlug && r.Permissions.Intersect(s_nodes).Any());
     }
 
+    // The file library rights are passed on like the staff record nodes: by a standing owner only.
+    [Theory]
+    [InlineData(Permissions.ComplianceFileRead)]
+    [InlineData(Permissions.ComplianceFileDelete)]
+    public async Task AnAdministrator_CannotPassOnAFileLibraryRight(string node)
+    {
+        World w = await World.CreateAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await w.SaveAsync(w.Owner, "files", [node]).ConfigureAwait(true));
+        RequestContext admin = await w.ContextAsync(SystemRoleCatalog.AdminSlug, "files").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, await w.SaveAsync(admin, "more", [node]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await w.SaveAsync(admin, "files", [Permissions.ChatMessagePost], existing: true).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await w.Rbac.SetMemberRolesAsync(admin, w.Plain, ["files"]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await w.ProvisionAsync(admin, "files@sr.vn", "files").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await w.Rbac.SetMemberRolesAsync(w.Owner, w.Plain, ["files"]).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(Permissions.ComplianceFileRead)]
+    [InlineData(Permissions.ComplianceFileDelete)]
+    public void AFileLibraryRight_IsHeldOnlyByTheRoleThatListsIt_AndByTheOwner(string node)
+    {
+        OrganizationId organization = OrganizationId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> system = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
+        OrganizationRoleDefinition Role(string slug, string[] permissions, params string[] inherits)
+            => system.Single(static r => r.Slug == SystemRoleCatalog.AdminSlug) with
+            {
+                Id = RoleId.NewVersion7(),
+                Slug = slug,
+                IsSystem = false,
+                Permissions = [.. permissions],
+                Inherits = [.. inherits],
+            };
+        bool Holds(params OrganizationRoleDefinition[] roles) => EffectivePermissionSet.FromDefinitions(roles).HasPermission(node);
+
+        Assert.True(Holds(Role("files", [node])));
+        Assert.True(Holds(system.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug)));
+        Assert.All(system.Where(static r => r.Slug != SystemRoleCatalog.OwnerSlug), r => Assert.False(Holds(r)));
+        Assert.False(Holds(Role("all", ["*", "compliance.*", "compliance.file.*"])));
+        Assert.DoesNotContain(
+            node,
+            RoleHierarchyCompiler.CompileCatalog([Role("files", [node]), Role("heir", [Permissions.ChatMessagePost], "files")])["heir"]
+                .ExactPermissions.ToArray());
+    }
+
     private sealed class World
     {
         public required InMemoryIdentityStore Store { get; init; }
