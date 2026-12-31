@@ -94,14 +94,30 @@
                         </div>
                     }
                     <div class="field">
-                        <label class="field__label" for="announcement-end">@L["Announcements_Field_End"]</label>
-                        <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" />
-                        <p id="announcement-end-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_End_Help"].Value, AnnouncementsScreen.MaxDurationDays)</p>
+                        <span class="field__label" id="announcement-duration-label">@L["Announcements_Field_Duration"]</span>
+                        <div class="segmented segmented--wrap" role="group" aria-labelledby="announcement-duration-label">
+                            @foreach ((AnnouncementEnd choice, string id, string key) in s_ends)
+                            {
+                                <button id="@("announcement-end-" + id)" type="button" aria-pressed="@(draft.End == choice ? "true" : "false")" @onclick="() => draft.End = choice">@L[key]</button>
+                            }
+                        </div>
                     </div>
+                    @if (draft.End == AnnouncementEnd.OwnDate)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="announcement-end">@L["Announcements_Field_End"]</label>
+                            <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" />
+                            <p id="announcement-end-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_End_Help"].Value, AnnouncementsScreen.MaxDurationDays)</p>
+                        </div>
+                    }
+                    @if (_screen.EndOf(draft) is { } ends)
+                    {
+                        <p id="announcement-ends" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Ends"].Value, Format(ends))</p>
+                    }
                 }
                 @if (_screen.EditorErrorKey is not null)
                 {
-                    <p id="announcement-error" class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                    <p id="announcement-error" class="error" role="alert">@(_screen.Preview is null && !_screen.IsBusy && _screen.EditorErrorKey is "Announcements_Error_Changed" ? L[_screen.EditorErrorKey].Value : string.Format(CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value))</p>
                 }
             </div>
             <div class="dialog__footer">
@@ -127,6 +143,14 @@
 }
 
 @code {
+    private static readonly (AnnouncementEnd End, string Id, string Key)[] s_ends =
+    [
+        (AnnouncementEnd.OneDay, "day", "Announcements_End_Day"),
+        (AnnouncementEnd.ThreeDays, "three-days", "Announcements_End_ThreeDays"),
+        (AnnouncementEnd.OneWeek, "week", "Announcements_End_Week"),
+        (AnnouncementEnd.OwnDate, "own", "Announcements_End_Own"),
+    ];
+
     private AnnouncementsScreen _screen = default!;
 
     protected override Task ReloadAsync() => _screen.LoadAsync();

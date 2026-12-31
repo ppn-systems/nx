@@ -44,6 +44,38 @@ public sealed class AnnouncementsScreenTests
         return screen;
     }
 
+    [Theory]
+    [InlineData(AnnouncementEnd.OneDay, 1)]
+    [InlineData(AnnouncementEnd.ThreeDays, 3)]
+    [InlineData(AnnouncementEnd.OneWeek, 7)]
+    public void EndOf_CountsTheChosenDaysFromTheStart(AnnouncementEnd end, int days)
+    {
+        using AnnouncementsScreen screen = this.Create();
+        screen.OpenCreate();
+        screen.Draft!.End = end;
+        screen.Draft.StartsNow = true;
+
+        Assert.Equal(s_now.AddDays(days), screen.EndOf(screen.Draft));
+
+        // 2026-12-26 08:00 in the reader's zone.
+        screen.Draft.StartsNow = false;
+        screen.Draft.StartText = "2026-12-26T08:00";
+        Assert.Equal(new DateTimeOffset(2026, 12, 26, 8, 0, 0, TimeSpan.FromHours(7)).AddDays(days), screen.EndOf(screen.Draft));
+    }
+
+    [Fact]
+    public void EndOf_AnOwnDate_IsThatDate_AndANewDraftLastsAWeek()
+    {
+        using AnnouncementsScreen screen = this.Create();
+        screen.OpenCreate();
+        Assert.Equal(AnnouncementEnd.OneWeek, screen.Draft!.End);
+
+        screen.Draft.EndText = "2026-12-30T17:00";
+
+        Assert.Equal(AnnouncementEnd.OwnDate, screen.Draft.End);
+        Assert.Equal(new DateTimeOffset(2026, 12, 30, 17, 0, 0, TimeSpan.FromHours(7)), screen.EndOf(screen.Draft));
+    }
+
     [Fact]
     public async Task Load_AsksOnce_AndSortsByState()
     {

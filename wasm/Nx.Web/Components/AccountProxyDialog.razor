@@ -16,7 +16,7 @@
                 <p class="field__help">@L["Channels_Proxy_Reconnects"]</p>
                 @if (Flow.ErrorKey is not null)
                 {
-                    <p class="error" role="alert">@L[Flow.ErrorKey]</p>
+                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[Flow.ErrorKey].Value)</p>
                 }
             </div>
             <div class="dialog__footer">

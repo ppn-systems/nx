@@ -11,7 +11,6 @@
         <button id="availability-refresh" type="button" class="btn btn--secondary" disabled="@_screen.IsOffline" @onclick="ReloadAsync">@L["Availability_Refresh"]</button>
     </div>
 </div>
-<p class="muted">@L["Availability_NowOnly"]</p>
 <p class="muted" id="availability-caveat">@L["Availability_Caveat"]</p>
 
 @if (!_screen.IsLoaded)
@@ -82,18 +81,29 @@ else
     }
     @if (_screen.ChangeErrorKey is not null)
     {
-        <p class="error" role="alert">@L[_screen.ChangeErrorKey]</p>
+        <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.ChangeErrorKey].Value)</p>
     }
 
     <div class="toolbar">
         <div class="field field--search">
-            <label class="field__label" for="availability-search">@L["Availability_Search"]</label>
-            <input id="availability-search" type="search" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+            <label class="field__label visually-hidden" for="availability-search">@L["Availability_Search"]</label>
+            <div class="search">
+                <input id="availability-search" type="search" placeholder="@L["Availability_Search"]" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+            </div>
         </div>
-        <div class="field field--grow">
+        <button id="availability-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="availability-filters" @onclick="() => _filtersOpen = !_filtersOpen">
+            @L["Filter_Button"]
+            @if (FiltersInUse.Count > 0)
+            {
+                <span class="filter-count">@FiltersInUse.Count</span>
+            }
+        </button>
+    </div>
+    <div id="availability-filters" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtersOpen)">
+        <div class="field">
             <label class="field__label" for="availability-state">@L["Availability_Col_State"]</label>
             <select id="availability-state" @onchange="OnStateFilter">
-                <option value="">@L["Availability_Filter_All"]</option>
+                <option value="" selected="@(_screen.StateFilter is null)">@L["Availability_Filter_All"]</option>
                 @foreach (AgentAvailability state in Enum.GetValues<AgentAvailability>())
                 {
                     <option value="@((byte)state)" selected="@(_screen.StateFilter == state)">@L["Availability_State_" + state]</option>
@@ -102,10 +112,10 @@ else
         </div>
         @if (_screen.Lists.Count > 0)
         {
-            <div class="field field--grow">
+            <div class="field">
                 <label class="field__label" for="availability-list">@L["Availability_Filter_List"]</label>
                 <select id="availability-list" @onchange="OnListFilter">
-                    <option value="">@L["Availability_Filter_All"]</option>
+                    <option value="" selected="@(_screen.ListFilter is null)">@L["Availability_Filter_All"]</option>
                     @foreach (AvailabilityList list in _screen.Lists)
                     {
                         <option value="@list.ChannelAccountId.ToString("D")" selected="@(_screen.ListFilter == list.ChannelAccountId)">@list.Name</option>
@@ -114,6 +124,19 @@ else
             </div>
         }
     </div>
+    @if (FiltersInUse.Count > 0)
+    {
+        <div id="availability-chips" class="chips">
+            @foreach ((string label, Action remove) in FiltersInUse)
+            {
+                <button type="button" class="chip" aria-label="@Format("Filter_Remove", label)" @onclick="remove">
+                    <span>@label</span>
+                    <span class="chip__cross" aria-hidden="true">×</span>
+                </button>
+            }
+            <button id="availability-clear" type="button" class="btn btn--link btn--sm" @onclick="ClearFilters">@L["Filter_Clear"]</button>
+        </div>
+    }
 
     @{ IReadOnlyList<AvailabilityRow> rows = _screen.VisibleRows; }
     <div class="table-wrap">
@@ -185,6 +208,34 @@ else
 
 @code {
     private AvailabilityScreen _screen = default!;
+    private bool _filtersOpen;
+
+    // Each filter in use, with its words and how it is taken off.
+    private List<(string Label, Action Remove)> FiltersInUse
+    {
+        get
+        {
+            List<(string, Action)> inUse = [];
+            if (_screen.StateFilter is { } state)
+            {
+                inUse.Add((L["Availability_State_" + state].Value, () => _screen.StateFilter = null));
+            }
+
+            if (_screen.ListFilter is { } listId)
+            {
+                string name = _screen.Lists.FirstOrDefault(l => l.ChannelAccountId == listId)?.Name ?? L["Availability_Filter_List"].Value;
+                inUse.Add((name, () => _screen.ListFilter = null));
+            }
+
+            return inUse;
+        }
+    }
+
+    private void ClearFilters()
+    {
+        _screen.StateFilter = null;
+        _screen.ListFilter = null;
+    }
 
     private string ReadTime => TimeZoneInfo.ConvertTime(_screen.ReadAt, Time.LocalTimeZone).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 

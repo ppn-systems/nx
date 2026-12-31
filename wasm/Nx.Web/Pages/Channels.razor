@@ -15,9 +15,20 @@
     @if (Screen.CanManage)
     {
         <div class="page-header__actions">
-            @foreach (ChannelPresentation platform in ChannelPresentationTable.All)
+            @if (Screen.Platforms.Count == 1)
             {
-                <button id="@("channels-add-" + platform.Kind)" class="@("btn btn--add" + (platform == ChannelPresentationTable.All[0] ? " btn--primary" : string.Empty))" type="button" @onclick="() => OpenAdd(platform.Kind)">@L[platform.AddLabelKey]</button>
+                ChannelPresentation only = Screen.Platforms[0];
+                <button id="@("channels-add-" + only.Kind)" class="btn btn--primary btn--add" type="button" @onclick="() => OpenAdd(only.Kind)">@L["Channels_Connect"]</button>
+            }
+            else
+            {
+                <button id="channels-add" class="btn btn--primary btn--add menu__trigger" type="button" popovertarget="channels-add-menu">@L["Channels_Connect"]</button>
+                <div id="channels-add-menu" class="menu" popover>
+                    @foreach (ChannelPresentation platform in Screen.Platforms)
+                    {
+                        <button id="@("channels-add-" + platform.Kind)" class="menu__item" type="button" @onclick="() => OpenAdd(platform.Kind)">@L[platform.AddLabelKey]</button>
+                    }
+                </div>
             }
         </div>
     }
@@ -69,16 +80,11 @@
                             {
                                 <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_None"]</span>
                             }
-                            @if (Screen.CanManage)
-                            {
-                                <button type="button" class="btn btn--link btn--sm act-manager" @onclick="() => OpenManager(row)">@(row.ManagerMemberId == Guid.Empty ? L["Channels_Manager_Appoint"] : L["Channels_Manager_Change"])</button>
-                            }
                         </div>
                         @if (Screen.CanManage && AccountProxyFlow.Supports(row))
                         {
                             <div class="manager-chip channel-proxy">
                                 <span class="manager-chip__name manager-chip__name--muted">@ProxyText(row)</span>
-                                <button type="button" class="btn btn--link btn--sm act-proxy" @onclick="() => Screen.ProxyChange.OpenAsync(row)">@L["Channels_Proxy_Change"]</button>
                             </div>
                         }
                     </td>
@@ -118,24 +124,29 @@
                         {
                             <button type="button" class="btn btn--primary btn--sm act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
                         }
-                        <a class="btn btn--secondary btn--sm act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
-                        @if (canReconnect || (canUpdateToken && !tokenIsUrgent) || canDisconnect)
-                        {
-                            <ActionMenu Id="@("channel-menu-" + row.ChannelAccountId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, row.DisplayName)">
-                                @if (canReconnect)
+                        <ActionMenu Id="@("channel-menu-" + row.ChannelAccountId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, row.DisplayName)">
+                            <a class="menu__item act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
+                            @if (Screen.CanManage)
+                            {
+                                <button type="button" class="menu__item act-manager" @onclick="() => OpenManager(row)">@L[row.ManagerMemberId == Guid.Empty ? "Channels_Manager_Appoint" : "Channels_Manager_Change"]</button>
+                                @if (AccountProxyFlow.Supports(row))
                                 {
-                                    <button type="button" class="menu__item act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
+                                    <button type="button" class="menu__item act-proxy" @onclick="() => Screen.ProxyChange.OpenAsync(row)">@L["Channels_Proxy_Change"]</button>
                                 }
-                                @if (canUpdateToken && !tokenIsUrgent)
-                                {
-                                    <button type="button" class="menu__item act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
-                                }
-                                @if (canDisconnect)
-                                {
-                                    <button type="button" class="menu__item menu__item--danger act-disconnect" disabled="@Screen.IsBusy" @onclick="() => _pendingDisconnect = row">@L["Channels_Disconnect"]</button>
-                                }
-                            </ActionMenu>
-                        }
+                            }
+                            @if (canReconnect)
+                            {
+                                <button type="button" class="menu__item act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
+                            }
+                            @if (canUpdateToken && !tokenIsUrgent)
+                            {
+                                <button type="button" class="menu__item act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
+                            }
+                            @if (canDisconnect)
+                            {
+                                <button type="button" class="menu__item menu__item--danger act-disconnect" disabled="@Screen.IsBusy" @onclick="() => _pendingDisconnect = row">@L["Channels_Disconnect"]</button>
+                            }
+                        </ActionMenu>
                     </td>
                 </tr>
             }

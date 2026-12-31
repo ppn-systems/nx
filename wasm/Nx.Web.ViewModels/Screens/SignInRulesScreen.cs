@@ -134,19 +134,28 @@ public sealed class SignInRulesScreen
     /// </summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
-        if (!this.IsChanged || this.IsBusy)
+        if (!this.IsChanged || this.IsBusy || !this.Prepare())
         {
             return false;
         }
 
+        return _warnings.Count == 0 && await this.SaveAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Checks the typed rules before anything is sent. False when they are out of range; true otherwise, with the
+    /// confirmation open when they are stricter than the stored ones.
+    /// </summary>
+    public bool Prepare()
+    {
         this.SaveErrorKey = null;
+        _warnings.Clear();
         if (!this.IsInRange())
         {
             this.SaveErrorKey = "SignInRules_Error_Range";
             return false;
         }
 
-        _warnings.Clear();
         if (this.SessionIdleDays < _stored.SessionIdleDays)
         {
             _warnings.Add(new("SignInRules_Warn_Idle", this.SessionIdleDays));
@@ -162,7 +171,18 @@ public sealed class SignInRulesScreen
             _warnings.Add(new("SignInRules_Warn_Devices", this.MaxDevices));
         }
 
-        return _warnings.Count == 0 && await this.SaveAsync(ct).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>Puts the stored values back and forgets why a save did not happen.</summary>
+    public void Revert()
+    {
+        this.MinPasswordLength = _stored.MinPasswordLength;
+        this.SessionIdleDays = _stored.SessionIdleDays;
+        this.SessionMaxDays = _stored.SessionMaxDays;
+        this.MaxDevices = _stored.MaxDevices;
+        this.SaveErrorKey = null;
+        _warnings.Clear();
     }
 
     /// <summary>Saves after the confirmation.</summary>

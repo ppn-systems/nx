@@ -147,12 +147,15 @@ public sealed class OverviewScreen
     /// (data requests, sign-ins, storage, what is due for employees) or both.
     /// </summary>
     public string InOrderKey
-        => !this.ShowsChannels ? "Overview_InOrder_System"
-            : this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown || this.ShowsReminders ? "Overview_InOrder_Both"
+        // With no channel account there is no channel to speak of.
+        => !this.ShowsChannels || this.ShowsStart ? "Overview_InOrder_System"
+            : this.ChecksSystem ? "Overview_InOrder_Both"
             : "Overview_InOrder_Channels";
 
     /// <summary>Gets a value indicating whether this is a first day: the channel list is loaded and empty.</summary>
     public bool ShowsStart => this.ShowsChannels && this.Channels.HasLoaded && this.Channels.Rows.Count == 0;
+
+    private bool ChecksSystem => this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown || this.ShowsReminders;
 
     /// <summary>
     /// Gets a value indicating whether adding employees is a first step still to do: the member may add them, and there is
@@ -296,7 +299,13 @@ public sealed class OverviewScreen
                 return OverviewVerdict.Checking;
             }
 
-            return this.IsIncomplete ? OverviewVerdict.Incomplete : OverviewVerdict.InOrder;
+            if (this.IsIncomplete)
+            {
+                return OverviewVerdict.Incomplete;
+            }
+
+            // Nothing was checked when there is no channel account and no other source: no line says all is well.
+            return this.ShowsStart && !this.ChecksSystem ? OverviewVerdict.None : OverviewVerdict.InOrder;
         }
     }
 

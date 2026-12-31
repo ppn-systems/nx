@@ -29,7 +29,7 @@ else
 {
     @if (_screen.SaveErrorKey is not null)
     {
-        <p class="error" role="alert">@L[_screen.SaveErrorKey]</p>
+        <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.SaveErrorKey].Value)</p>
     }
     @if (_screen.HasTooManyChanges)
     {

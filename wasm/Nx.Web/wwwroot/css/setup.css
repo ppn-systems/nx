@@ -2,6 +2,20 @@
 
 .settings-logo { width: 96px; height: 96px; object-fit: contain; }
 
+/* Settings of one page: what is not saved yet and its one button stay in view while the page scrolls. */
+.save-bar { position: sticky; bottom: var(--space-3); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-float); }
+.save-bar__text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.save-bar p { margin: 0; }
+.save-bar .error { flex: 1 0 100%; }
+/* A field that takes focus is scrolled clear of the bar. */
+html:has(.save-bar) { scroll-padding-bottom: 12rem; }
+
+/* What to do, in order. */
+.steps { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding-left: var(--space-5); }
+.steps__title { font-weight: 600; }
+
+.storage-sentence { margin: 0; font-size: var(--text-md); font-weight: 600; }
+
 /* Roles: a permission with its words, and the comparison of roles. */
 .perm-group { margin-bottom: var(--space-3); }
 .perm-group h3 { margin: var(--space-3) 0 var(--space-2); }
@@ -58,6 +72,10 @@ table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-pri
 }
 
 @media (max-width: 899.98px) {
+    .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
+    html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
+    /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */
+    table.grid td.quick-text { padding-right: 52px; }
     table.grid tr.audit-detail { padding-top: 0; }
     table.grid tbody tr.audit-day { padding: 0; }
     table.grid tbody tr.audit-day th { display: block; }

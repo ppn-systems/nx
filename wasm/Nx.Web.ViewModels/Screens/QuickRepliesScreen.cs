@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,12 @@ using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>One name a quick reply may leave to be filled in.</summary>
+/// <param name="Token">What stands in the text.</param>
+/// <param name="LabelKey">The words of its button.</param>
+/// <param name="ExampleKey">An invented value for the preview.</param>
+public sealed record QuickReplyPlaceholder(string Token, string LabelKey, string ExampleKey);
 
 /// <summary>
 /// State of the <c>/quick-replies</c> page: the organization's shared quick replies only. A personal quick reply of the
@@ -34,12 +41,12 @@ public sealed partial class QuickRepliesScreen : IDisposable
     /// <summary>Longest accepted text.</summary>
     public const int MaxBodyLength = 4000;
 
-    private static readonly (string Token, string TextKey)[] s_placeholderTexts =
+    private static readonly QuickReplyPlaceholder[] s_placeholderTexts =
     [
-        ("{{contact.name}}", "QuickReplies_Placeholder_ContactName"),
-        ("{{contact.first_name}}", "QuickReplies_Placeholder_ContactFirstName"),
-        ("{{agent.name}}", "QuickReplies_Placeholder_AgentName"),
-        ("{{account.name}}", "QuickReplies_Placeholder_AccountName"),
+        new("{{contact.name}}", "QuickReplies_Insert_ContactName", "QuickReplies_Example_ContactName"),
+        new("{{contact.first_name}}", "QuickReplies_Insert_ContactFirstName", "QuickReplies_Example_ContactFirstName"),
+        new("{{agent.name}}", "QuickReplies_Insert_AgentName", "QuickReplies_Example_AgentName"),
+        new("{{account.name}}", "QuickReplies_Insert_AccountName", "QuickReplies_Example_AccountName"),
     ];
 
     private static readonly string[] s_placeholders = [.. s_placeholderTexts.Select(static p => p.Token)];
@@ -68,8 +75,66 @@ public sealed partial class QuickRepliesScreen : IDisposable
     /// <summary>Raised after a change from somebody else was loaded.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets each placeholder with the text key that says what it stands for.</summary>
-    public static IReadOnlyList<(string Token, string TextKey)> PlaceholderTexts => s_placeholderTexts;
+    /// <summary>Gets each placeholder with the text keys of its button and of its invented example.</summary>
+    public static IReadOnlyList<QuickReplyPlaceholder> PlaceholderTexts => s_placeholderTexts;
+
+    /// <summary>Returns <paramref name="body"/> with each known placeholder replaced by what <paramref name="words"/> gives for it.</summary>
+    public static string Fill(string body, Func<QuickReplyPlaceholder, string> words)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(words);
+        foreach (QuickReplyPlaceholder placeholder in s_placeholderTexts)
+        {
+            if (body.Contains(placeholder.Token, StringComparison.Ordinal))
+            {
+                body = body.Replace(placeholder.Token, words(placeholder), StringComparison.Ordinal);
+            }
+        }
+
+        return body;
+    }
+
+    /// <summary>The short code a title gives: its letters and digits without marks, words joined by a hyphen.</summary>
+    public static string ShortcutFor(string? title)
+    {
+        StringBuilder code = new();
+        foreach (char c in VietnameseText.Fold(title))
+        {
+            if (c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_')
+            {
+                _ = code.Append(c);
+            }
+            else if (code.Length > 0 && code[^1] != '-')
+            {
+                _ = code.Append('-');
+            }
+        }
+
+        return code.ToString(0, Math.Min(code.Length, MaxShortcutLength)).Trim('-');
+    }
+
+    /// <summary>
+    /// Puts <paramref name="token"/> where the text is selected (from <paramref name="start"/> to <paramref name="end"/>)
+    /// and returns where the cursor then stands, or null when nothing was changed.
+    /// </summary>
+    public int? Insert(string token, int start, int end)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        if (this.Draft is not { } draft)
+        {
+            return null;
+        }
+
+        start = Math.Clamp(start, 0, draft.Body.Length);
+        end = Math.Clamp(end, start, draft.Body.Length);
+        if (draft.Body.Length - (end - start) + token.Length > MaxBodyLength)
+        {
+            return null;
+        }
+
+        draft.Body = string.Concat(draft.Body.AsSpan(0, start), token, draft.Body.AsSpan(end));
+        return start + token.Length;
+    }
 
     /// <summary>Gets the shared quick replies, in the server's order.</summary>
     public IReadOnlyList<QuickReplySnapshot> All => _replies;

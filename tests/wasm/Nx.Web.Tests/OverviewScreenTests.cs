@@ -358,7 +358,8 @@ public sealed class OverviewScreenTests
         Assert.Equal(members ? 1 : 0, f.Session.Members.ReceivedCalls().Count());
         Assert.Equal((requests ? 1 : 0) + (audit ? 2 : 0), f.Session.Compliance.ReceivedCalls().Count());
         Assert.Equal(channels ? 1 : 0, f.Omni.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IChannelAccountSocketClient.ListChannelAccountsAsync)));
-        Assert.Equal(requests || audit || channels ? OverviewVerdict.InOrder : OverviewVerdict.None, f.Screen.Verdict);
+        // The channel list of this fixture is empty: by itself it is nothing that could be in order.
+        Assert.Equal(requests || audit ? OverviewVerdict.InOrder : OverviewVerdict.None, f.Screen.Verdict);
         Assert.Equal(members || requests || audit || channels, f.Screen.HasBlocks);
         Assert.Equal(f.Screen.HasBlocks, OverviewScreen.CanOpen(new PermissionSet(permissions.Split(' ')).Has));
     }
@@ -736,11 +737,27 @@ public sealed class OverviewScreenTests
     {
         ArgumentNullException.ThrowIfNull(permissions);
         Fixture f = new(permissions.Split(' '));
+        f.SetAccounts(ChannelAccountState.Active);
 
         await f.Screen.LoadAsync().ConfigureAwait(true);
 
         Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);
         Assert.Equal(key, f.Screen.InOrderKey);
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.ChannelAccountManage + " " + AdminPermissions.AuditRead, OverviewVerdict.InOrder)]
+    [InlineData(AdminPermissions.ChannelAccountManage, OverviewVerdict.None)]
+    public async Task InOrder_WithNoChannelAccount_DoesNotSpeakOfChannels(string permissions, OverviewVerdict verdict)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        Fixture f = new(permissions.Split(' '));
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.True(f.Screen.ShowsStart);
+        Assert.Equal(verdict, f.Screen.Verdict);
+        Assert.Equal("Overview_InOrder_System", f.Screen.InOrderKey);
     }
 
     [Fact]

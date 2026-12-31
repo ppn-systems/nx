@@ -547,7 +547,6 @@
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Account created.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
   <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
-  <data name="Availability_NowOnly" xml:space="preserve"><value>This is how things stand now, not a duty schedule by hour or day.</value></data>
   <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
   <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} of them online. Read at {1}.</value></data>
@@ -667,14 +666,14 @@
   <data name="Routing_Title" xml:space="preserve"><value>Conversation routing</value></data>
   <data name="Routing_Back" xml:space="preserve"><value>Back to channels</value></data>
   <data name="Routing_Mode" xml:space="preserve"><value>How new conversations are assigned</value></data>
-  <data name="Routing_Mode_Manual" xml:space="preserve"><value>Manual</value></data>
-  <data name="Routing_Mode_Manual_Help" xml:space="preserve"><value>A manager assigns each conversation.</value></data>
-  <data name="Routing_Mode_SelfClaim" xml:space="preserve"><value>Agents claim</value></data>
-  <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Conversations wait in a queue and agents in the pool claim them.</value></data>
-  <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Round robin</value></data>
-  <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Assigned to each pool member in turn, by weight.</value></data>
-  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>To whoever is least busy (fewest unreplied conversations)</value></data>
-  <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Assigned to the member with the fewest unreplied conversations.</value></data>
+  <data name="Routing_Mode_Manual" xml:space="preserve"><value>Assign by hand</value></data>
+  <data name="Routing_Mode_Manual_Help" xml:space="preserve"><value>A manager gives each customer to someone.</value></data>
+  <data name="Routing_Mode_SelfClaim" xml:space="preserve"><value>Whoever takes it keeps it</value></data>
+  <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>New customers wait, and whoever takes one first looks after them.</value></data>
+  <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>One after another</value></data>
+  <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Each new customer goes to the next person on the list.</value></data>
+  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>Whoever is least busy</value></data>
+  <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Given to the person with the fewest customers waiting for a reply.</value></data>
   <data name="Routing_OnlinePolicy" xml:space="preserve"><value>Online agents</value></data>
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Ignore online status</value></data>
   <data name="Routing_Online_OnlineOnly" xml:space="preserve"><value>Only agents who are online</value></data>
@@ -686,7 +685,7 @@
   <data name="Routing_MaxUnreplied_Help" xml:space="preserve"><value>0 to 10000; 0 means no limit.</value></data>
   <data name="Routing_Pool" xml:space="preserve"><value>Agents who receive conversations</value></data>
   <data name="Routing_Pool_Member" xml:space="preserve"><value>Member</value></data>
-  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Weight (1–100)</value></data>
+  <data name="Routing_Pool_Weight" xml:space="preserve"><value>Gets more (1–100)</value></data>
   <data name="Routing_Pool_Empty" xml:space="preserve"><value>No agents in the pool yet.</value></data>
   <data name="Routing_MoveUp" xml:space="preserve"><value>Move up</value></data>
   <data name="Routing_MoveDown" xml:space="preserve"><value>Move down</value></data>
@@ -706,7 +705,7 @@
   <data name="Routing_Error_AccountGone" xml:space="preserve"><value>This channel account no longer exists.</value></data>
   <data name="Routing_Error_MaxUnreplied" xml:space="preserve"><value>The unreplied limit must be between 0 and 10000.</value></data>
   <data name="Routing_Error_TooManyAgents" xml:space="preserve"><value>The pool holds at most 200 agents.</value></data>
-  <data name="Routing_Error_Weight" xml:space="preserve"><value>Weights must be between 1 and 100.</value></data>
+  <data name="Routing_Error_Weight" xml:space="preserve"><value>“Gets more” must be from 1 to 100.</value></data>
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>A member can appear only once in the pool.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Routing settings saved.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
@@ -714,8 +713,8 @@
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>The code was scanned with a different Zalo account than the one to log in again. Use the right account and try again.</value></data>
   <data name="Channels_Manager_None" xml:space="preserve"><value>No manager yet</value></data>
   <data name="Channels_Manager_Unknown" xml:space="preserve"><value>Employee is no longer active</value></data>
-  <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Appoint</value></data>
-  <data name="Channels_Manager_Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Appoint a manager</value></data>
+  <data name="Channels_Manager_Change" xml:space="preserve"><value>Change the manager</value></data>
   <data name="Channels_Manager_Title" xml:space="preserve"><value>Manager — {0}</value></data>
   <data name="Channels_Manager_Help" xml:space="preserve"><value>This person can reassign conversations of this account to other employees. Everyone who may view still sees every conversation.</value></data>
   <data name="Channels_Manager_Search" xml:space="preserve"><value>Search employees</value></data>
@@ -730,11 +729,11 @@
   <data name="Audit_Name_19" xml:space="preserve"><value>Channel account connected</value></data>
   <data name="Audit_Name_20" xml:space="preserve"><value>Channel account disconnected</value></data>
   <data name="Audit_Name_21" xml:space="preserve"><value>Zalo account logged in again</value></data>
-  <data name="Audit_Name_22" xml:space="preserve"><value>Facebook Page token replaced</value></data>
+  <data name="Audit_Name_22" xml:space="preserve"><value>Facebook Page access code replaced</value></data>
   <data name="Audit_Sentence_19" xml:space="preserve"><value>connected a channel account</value></data>
   <data name="Audit_Sentence_20" xml:space="preserve"><value>disconnected a channel account</value></data>
   <data name="Audit_Sentence_21" xml:space="preserve"><value>logged a Zalo account in again</value></data>
-  <data name="Audit_Sentence_22" xml:space="preserve"><value>replaced the token of a Facebook Page</value></data>
+  <data name="Audit_Sentence_22" xml:space="preserve"><value>replaced the access code of a Facebook Page</value></data>
   <data name="Audit_Name_23" xml:space="preserve"><value>Sign-in failed</value></data>
   <data name="Audit_Sentence_23" xml:space="preserve"><value>failed to sign in</value></data>
   <data name="Audit_Name_24" xml:space="preserve"><value>Sign-in temporarily locked (too many attempts)</value></data>
@@ -750,32 +749,32 @@
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Manager appointed</value></data>
   <data name="Channels_AddFacebook" xml:space="preserve"><value>Add Facebook Page</value></data>
   <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Add a Facebook Page</value></data>
-  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>Update token for “{0}”</value></data>
-  <data name="Channels_Fb_Help" xml:space="preserve"><value>Paste a long-lived Page access token from Meta’s token tool. It is stored encrypted on the server and never shown again.</value></data>
+  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>New access code for “{0}”</value></data>
+  <data name="Channels_Fb_Help" xml:space="preserve"><value>Get a long-lived Page access code from Meta's developer tools. The code is stored encrypted on the server and never shown again.</value></data>
   <data name="Channels_Fb_PageId" xml:space="preserve"><value>Page ID</value></data>
   <data name="Channels_Fb_PageId_Help" xml:space="preserve"><value>Digits only, for example 123456789012345.</value></data>
   <data name="Channels_Fb_Name" xml:space="preserve"><value>Display name</value></data>
-  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>The name used in Nx. Leave empty when updating the token to keep the current name.</value></data>
-  <data name="Channels_Fb_Token" xml:space="preserve"><value>Page access token</value></data>
-  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx only checks the format; Facebook rejects a wrong token on the first send.</value></data>
+  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>The name used in Nx. When changing the code, leave empty to keep the current name.</value></data>
+  <data name="Channels_Fb_Token" xml:space="preserve"><value>Page access code</value></data>
+  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx only checks how it is written; Facebook refuses a wrong code when the first message is sent.</value></data>
   <data name="Channels_Fb_Submit" xml:space="preserve"><value>Save</value></data>
   <data name="Channels_Fb_Connected" xml:space="preserve"><value>Facebook Page connected.</value></data>
-  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Page token updated.</value></data>
-  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Update token</value></data>
-  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Paste a new Page token to receive messages again.</value></data>
-  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>For security, paste the token again and retry.</value></data>
-  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>The stored token is erased; connecting again needs a new token.</value></data>
+  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Page access code updated.</value></data>
+  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Paste a new access code</value></data>
+  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Paste a new Page access code to receive messages again.</value></data>
+  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>For security, paste the code again and retry.</value></data>
+  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>The stored code is deleted; connecting again needs a new one.</value></data>
   <data name="Channels_Fb_Err_PageId" xml:space="preserve"><value>The Page ID must be 1–32 digits.</value></data>
   <data name="Channels_Fb_Err_Name" xml:space="preserve"><value>The display name must be 1–100 characters without control characters.</value></data>
-  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>The token may only contain letters, digits and . _ ~ - (up to 512 characters).</value></data>
-  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>The Page ID or token is not valid. Check the format.</value></data>
+  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>An access code holds only letters, digits and . _ ~ - (up to 512 characters).</value></data>
+  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>The access code or the Page ID is not right. Check them.</value></data>
   <data name="Channels_Fb_Err_Conflict" xml:space="preserve"><value>This Page is already connected elsewhere.</value></data>
-  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>The server has no token encryption key configured, so Pages cannot be connected yet. Contact the system administrator.</value></data>
+  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>The server is not set up to store access codes, so a Page cannot be connected yet. Tell whoever runs the server.</value></data>
   <data name="Channels_Fb_Err_NoPermission" xml:space="preserve"><value>You do not have permission to manage channel accounts.</value></data>
   <data name="Channels_Fb_Err_NotFound" xml:space="preserve"><value>This channel account was not found.</value></data>
-  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook rejected the token. Paste a new Page token.</value></data>
-  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>No Page token is stored. Paste a new Page token.</value></data>
-  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page token cannot be read. Paste a new Page token.</value></data>
+  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook refused the access code. Paste a new Page access code.</value></data>
+  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>There is no Page access code. Paste a new one.</value></data>
+  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page access code cannot be read. Paste a new one.</value></data>
   <data name="Nav_Units" xml:space="preserve"><value>Staff groups</value></data>
   <data name="Units_New" xml:space="preserve"><value>New unit</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>New unit</value></data>
@@ -1016,25 +1015,18 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Prepared answers for the whole team. Personal ones are not shown here.</value></data>
-  <data name="QuickReplies_Count" xml:space="preserve"><value>{0} of {1} shared replies.</value></data>
+  <data name="QuickReplies_Intro" xml:space="preserve"><value>Ready-made replies for the whole team ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Edit quick reply</value></data>
-  <data name="QuickReplies_Search" xml:space="preserve"><value>Search shortcut, title or text</value></data>
+  <data name="QuickReplies_Search" xml:space="preserve"><value>Search by short code, title or text</value></data>
   <data name="QuickReplies_Empty" xml:space="preserve"><value>No shared quick replies yet</value></data>
   <data name="QuickReplies_NoMatch" xml:space="preserve"><value>Nothing matches</value></data>
-  <data name="QuickReplies_Shortcut" xml:space="preserve"><value>Shortcut</value></data>
+  <data name="QuickReplies_Shortcut" xml:space="preserve"><value>Short code</value></data>
   <data name="QuickReplies_Shortcut_Help" xml:space="preserve"><value>1 to 32 characters: letters without accents, digits, _ or -. Example: fees</value></data>
   <data name="QuickReplies_Name" xml:space="preserve"><value>Title</value></data>
   <data name="QuickReplies_Name_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
   <data name="QuickReplies_Body" xml:space="preserve"><value>Text</value></data>
-  <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
-  <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>You can insert the placeholders below; only these names are accepted inside {{ }}. Check the text before sending.</value></data>
   <data name="QuickReplies_Placeholders_Filled" xml:space="preserve"><value>The app fills the placeholders when a reply is inserted into a conversation. A placeholder with no name to fill it stays as it is, and a reply to a customer that still holds one is not sent (internal notes are not checked).</value></data>
-  <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>the customer’s full name</value></data>
-  <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>the customer’s given name (the last word of the name)</value></data>
-  <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>the name of the agent who sends</value></data>
-  <data name="QuickReplies_Placeholder_AccountName" xml:space="preserve"><value>the name of the channel account that sends</value></data>
   <data name="QuickReplies_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="QuickReplies_Files" xml:space="preserve"><value>{0} attached files</value></data>
   <data name="QuickReplies_Files_Kept" xml:space="preserve"><value>This reply has {0} attached files; editing here keeps them. Files cannot yet be added here or in the app, and the app does not send these.</value></data>
@@ -1047,17 +1039,17 @@
   <data name="QuickReplies_KeepAsNew" xml:space="preserve"><value>Save as a new one</value></data>
   <data name="QuickReplies_DeleteConfirm" xml:space="preserve"><value>Delete “{0}”? This cannot be undone.</value></data>
   <data name="QuickReplies_DeleteChanged" xml:space="preserve"><value>Someone else just changed this reply. Check it before deleting.</value></data>
-  <data name="QuickReplies_Error_Shortcut" xml:space="preserve"><value>A shortcut needs 1 to 32 characters: letters without accents, digits, _ or -.</value></data>
+  <data name="QuickReplies_Error_Shortcut" xml:space="preserve"><value>A short code is 1 to 32 characters: letters without marks, digits, _ or -.</value></data>
   <data name="QuickReplies_Error_Title" xml:space="preserve"><value>A title needs 1 to 80 characters.</value></data>
   <data name="QuickReplies_Error_Body" xml:space="preserve"><value>Enter the text, up to 4000 characters.</value></data>
-  <data name="QuickReplies_Error_Placeholder" xml:space="preserve"><value>A name inside {{ }} is not supported.</value></data>
-  <data name="QuickReplies_Error_Duplicate" xml:space="preserve"><value>Another reply already uses this shortcut.</value></data>
+  <data name="QuickReplies_Error_Placeholder" xml:space="preserve"><value>The text has a blank that cannot be filled. Insert blanks with the buttons below.</value></data>
+  <data name="QuickReplies_Error_Duplicate" xml:space="preserve"><value>Another reply already uses this short code.</value></data>
   <data name="QuickReplies_Error_Limit" xml:space="preserve"><value>There are already 500 shared replies. Delete some first.</value></data>
-  <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>The server refused it. Check the shortcut, title (up to 80), text (up to 4000) and the limit of 500 shared replies.</value></data>
+  <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>The server refused it. Check the short code, the title (up to 80), the text (up to 4000) and the limit of 500 shared replies.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Quick reply saved</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
   <data name="Nav_Rooms" xml:space="preserve"><value>Chat rooms</value></data>
-  <data name="Rooms_Intro" xml:space="preserve"><value>Manage the rooms of your school: owners, members and closing rooms no longer used. This page shows no messages and no direct messages.</value></data>
+  <data name="Rooms_Intro" xml:space="preserve"><value>Manage group leads and members; this page cannot read messages.</value></data>
   <data name="Rooms_Back" xml:space="preserve"><value>Back to the list</value></data>
   <data name="Rooms_Search" xml:space="preserve"><value>Search by room name</value></data>
   <data name="Rooms_Find" xml:space="preserve"><value>Search</value></data>
@@ -1180,7 +1172,7 @@
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Changed meanwhile</value></data>
   <data name="Nav_Proxies" xml:space="preserve"><value>Proxies</value></data>
-  <data name="Proxy_Intro" xml:space="preserve"><value>A proxy is a relay you have bought, so that a messaging account goes out from another address. It is optional. Add the proxy here, then choose it for an account on the Channel accounts page.</value></data>
+  <data name="Proxy_Intro" xml:space="preserve"><value>Optional: add a proxy you have bought, then pick it for each channel account.</value></data>
   <data name="Proxy_New" xml:space="preserve"><value>Add proxy</value></data>
   <data name="Proxy_EditTitle" xml:space="preserve"><value>Edit proxy</value></data>
   <data name="Proxy_Empty" xml:space="preserve"><value>No proxy yet</value></data>
@@ -1220,7 +1212,7 @@
   <data name="Proxy_Error_Port" xml:space="preserve"><value>The port is a number from 1 to 65535.</value></data>
   <data name="Proxy_Error_Credentials" xml:space="preserve"><value>Both a user name and a password are needed, at most 255 characters each. With HTTP the user name cannot contain a colon.</value></data>
   <data name="Proxy_Error_Retype" xml:space="preserve"><value>Type the user name and password again, or remove the password.</value></data>
-  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>The server has no NX_CHANNEL_PROXY_KEY, so it cannot store proxy passwords yet; tell the server administrator.</value></data>
+  <data name="Proxy_Error_NoKey" xml:space="preserve"><value>The server is not set up to keep proxy passwords; tell whoever runs the server.</value></data>
   <data name="Proxy_Error_Limit" xml:space="preserve"><value>You have 100 proxies. Delete one you do not use before adding another.</value></data>
   <data name="Proxy_Error_Changed" xml:space="preserve"><value>Someone else just changed this proxy, so nothing was saved. The boxes above now show the new values; check them and save again.</value></data>
   <data name="Proxy_Error_Gone" xml:space="preserve"><value>This proxy no longer exists.</value></data>
@@ -1428,7 +1420,7 @@
   <data name="Audit_Sentence_68" xml:space="preserve"><value>changed the organization's storage limit</value></data>
   <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Storage limit (0 is no limit)</value></data>
   <data name="Nav_Announcements" xml:space="preserve"><value>Announcements</value></data>
-  <data name="Announcements_Intro" xml:space="preserve"><value>A message to every member of the organization. It stays at the top of the app until the member closes it or it ends.</value></data>
+  <data name="Announcements_Intro" xml:space="preserve"><value>An announcement stays at the top of the app until a member closes it or it ends.</value></data>
   <data name="Announcements_New" xml:space="preserve"><value>New announcement</value></data>
   <data name="Announcements_EditTitle" xml:space="preserve"><value>Edit announcement</value></data>
   <data name="Announcements_PreviewTitle" xml:space="preserve"><value>Preview</value></data>
@@ -1444,7 +1436,7 @@
   <data name="Announcements_Field_StartNow" xml:space="preserve"><value>Show as soon as it is sent</value></data>
   <data name="Announcements_Field_Start" xml:space="preserve"><value>Starts at</value></data>
   <data name="Announcements_Field_End" xml:space="preserve"><value>Ends at</value></data>
-  <data name="Announcements_End_Help" xml:space="preserve"><value>Required, at most {0} days after the start.</value></data>
+  <data name="Announcements_End_Help" xml:space="preserve"><value>No more than {0} days after it starts.</value></data>
   <data name="Announcements_Preview" xml:space="preserve"><value>Preview</value></data>
   <data name="Announcements_Back" xml:space="preserve"><value>Back to editing</value></data>
   <data name="Announcements_Send" xml:space="preserve"><value>Send announcement</value></data>
@@ -1947,6 +1939,44 @@
   <data name="NotFound_Title" xml:space="preserve"><value>There is no such page</value></data>
   <data name="NotFound_ToOverview" xml:space="preserve"><value>Go to the overview</value></data>
   <data name="NotFound_ToStart" xml:space="preserve"><value>Go to the first page</value></data>
+  <data name="Channels_Connect" xml:space="preserve"><value>Connect account</value></data>
+  <data name="Common_SaveFailed" xml:space="preserve"><value>Not saved. {0}</value></data>
+  <data name="Common_More" xml:space="preserve"><value>More options</value></data>
+  <data name="Channels_Fb_Step_Get" xml:space="preserve"><value>Get the Page access code</value></data>
+  <data name="Channels_Fb_Step_Page" xml:space="preserve"><value>Say which Page</value></data>
+  <data name="Channels_Fb_Step_Code" xml:space="preserve"><value>Paste the code here</value></data>
+  <data name="Routing_Visibility" xml:space="preserve"><value>Who sees the conversations</value></data>
+  <data name="Routing_Visibility_All" xml:space="preserve"><value>The whole team sees all</value></data>
+  <data name="Routing_Visibility_Unassigned" xml:space="preserve"><value>Their own and those nobody has</value></data>
+  <data name="Routing_Visibility_Assigned" xml:space="preserve"><value>Only their own</value></data>
+  <data name="Routing_Visibility_Help" xml:space="preserve"><value>Members with Assign conversations always see all.</value></data>
+  <data name="Settings_Section_Identity" xml:space="preserve"><value>Name and logo</value></data>
+  <data name="Settings_Section_Chat" xml:space="preserve"><value>Internal messages</value></data>
+  <data name="Settings_Section_SignIn" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="Settings_Part_Name" xml:space="preserve"><value>Organization name</value></data>
+  <data name="Settings_Unsaved" xml:space="preserve"><value>Not saved yet: {0}</value></data>
+  <data name="Settings_Unsaved_Label" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Settings_Discard" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="Settings_Leave" xml:space="preserve"><value>There are unsaved changes. Leave the page and drop them?</value></data>
+  <data name="QuickReplies_Insert_Label" xml:space="preserve"><value>Insert into the reply</value></data>
+  <data name="QuickReplies_Insert_ContactName" xml:space="preserve"><value>Customer name</value></data>
+  <data name="QuickReplies_Insert_ContactFirstName" xml:space="preserve"><value>Customer first name</value></data>
+  <data name="QuickReplies_Insert_AgentName" xml:space="preserve"><value>Staff name</value></data>
+  <data name="QuickReplies_Insert_AccountName" xml:space="preserve"><value>Channel account name</value></data>
+  <data name="QuickReplies_Example_ContactName" xml:space="preserve"><value>Nguyen Thi Mai</value></data>
+  <data name="QuickReplies_Example_ContactFirstName" xml:space="preserve"><value>Mai</value></data>
+  <data name="QuickReplies_Example_AgentName" xml:space="preserve"><value>Tran Minh</value></data>
+  <data name="QuickReplies_Example_AccountName" xml:space="preserve"><value>Lotus Shop</value></data>
+  <data name="Storage_Total" xml:space="preserve"><value>Takes up {0}.</value></data>
+  <data name="Storage_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Storage_Choose" xml:space="preserve"><value>Show by</value></data>
+  <data name="Storage_Limit_Set" xml:space="preserve"><value>Set a limit</value></data>
+  <data name="Announcements_Field_Duration" xml:space="preserve"><value>How long it is shown</value></data>
+  <data name="Announcements_End_Day" xml:space="preserve"><value>1 day</value></data>
+  <data name="Announcements_End_ThreeDays" xml:space="preserve"><value>3 days</value></data>
+  <data name="Announcements_End_Week" xml:space="preserve"><value>1 week</value></data>
+  <data name="Announcements_End_Own" xml:space="preserve"><value>Pick a date</value></data>
+  <data name="Announcements_Ends" xml:space="preserve"><value>It will end at {0}.</value></data>
   <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Contracts</value></data>
   <data name="Staff_Tab_Pay" xml:space="preserve"><value>Pay and insurance</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>History</value></data>

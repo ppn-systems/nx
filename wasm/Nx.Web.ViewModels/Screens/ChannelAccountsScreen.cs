@@ -75,6 +75,9 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Raised after any observable state change.</summary>
     public event Action? Changed;
 
+    /// <summary>Gets the platforms an account can be connected for, as the portal offers them.</summary>
+    public IReadOnlyList<ChannelPresentation> Platforms { get; init; } = ChannelPresentationTable.All;
+
     /// <summary>Gets the QR login dialog state.</summary>
     public QrLoginFlow QrLogin { get; }
 
