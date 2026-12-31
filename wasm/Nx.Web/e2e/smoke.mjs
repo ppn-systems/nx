@@ -6144,6 +6144,8 @@ async function main() {
                 }
             }
             await otherShots(browser, site.base, dir, watch);
+            // Left behind, these files show up later in the file library.
+            clearStorage(pg);
         }
 
         // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,
