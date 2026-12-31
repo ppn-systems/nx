@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Retention;
@@ -28,6 +29,7 @@ public sealed class RetentionObjectQueueTests
     private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly IRetentionStore _retention = Substitute.For<IRetentionStore>();
     private readonly InMemoryStorageObjectStore _objects = new();
+    private readonly CapturingLogger _logger = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -76,19 +78,23 @@ public sealed class RetentionObjectQueueTests
     {
         List<StorageObjectId> first = this.QueueObjects(_organizationA, 250);
         List<StorageObjectId> second = this.QueueObjects(_organizationB, 250);
-        this.ListOrganizations(_organizationA, _organizationB);
+        OrganizationId third = OrganizationId.NewVersion7();
+        List<StorageObjectId> untouched = this.QueueObjects(third, 250);
+        this.ListOrganizations(_organizationA, _organizationB, third);
         SilentInspector inspector = new(_time);
         DateTimeOffset started = _time.GetUtcNow();
 
-        await this.Service(inspector).PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+        await this.Service(inspector, logger: _logger).PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
 
-        // Five failures in a row, and what was already side by side with the fifth.
-        Assert.Equal(8, inspector.Deletes);
-        Assert.Equal(1, inspector.Heads);
-        Assert.Equal(9 * s_callTime, _time.GetUtcNow() - started);
+        // Two groups of four for each of the two organizations it takes, and one probe for each; the third is not asked.
+        Assert.Equal(16, inspector.Deletes);
+        Assert.Equal(2, inspector.Heads);
+        Assert.Equal(18 * s_callTime, _time.GetUtcNow() - started);
         Assert.Equal(8, this.Attempted(_organizationA, first));
-        Assert.Equal(0, this.Attempted(_organizationB, second));
-        Assert.Equal(250, this.Remaining(_organizationB, second));
+        Assert.Equal(8, this.Attempted(_organizationB, second));
+        Assert.Equal(0, this.Attempted(third, untouched));
+        Assert.Equal(250, this.Remaining(third, untouched));
+        Assert.Contains(_logger.Messages, m => m.Contains("deferred", StringComparison.OrdinalIgnoreCase) && m.Contains(third.Value.ToString(), StringComparison.Ordinal) && m.Contains("100", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -105,8 +111,8 @@ public sealed class RetentionObjectQueueTests
 
         await this.Service(inspector).PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(RetentionPurgeService.FailuresInARow, inspector.Deletes);
-        Assert.Equal(1, inspector.Heads);
+        Assert.Equal(2 * RetentionPurgeService.FailuresInARow, inspector.Deletes);
+        Assert.Equal(2, inspector.Heads);
     }
 
     [Fact]
@@ -127,6 +133,39 @@ public sealed class RetentionObjectQueueTests
         Assert.Equal(30, this.Remaining(_organizationA, refused));
         Assert.Equal(0, this.Remaining(_organizationB, other));
         _ = Assert.Single(inspector.HeadKeys);
+    }
+
+    [Fact]
+    public async Task ObjectsOfOneOrganizationThatAlsoGetNoProbeAnswer_DoNotEndTheOthers()
+    {
+        List<StorageObjectId> broken = this.QueueObjects(_organizationA, 30, "broken");
+        List<StorageObjectId> other = this.QueueObjects(_organizationB, 30);
+        this.ListOrganizations(_organizationA, _organizationB);
+
+        await this.Service(new BrokenKeysInspector("broken")).PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(30, this.Remaining(_organizationA, broken));
+        Assert.Equal(0, this.Remaining(_organizationB, other));
+    }
+
+    [Fact]
+    public async Task HoldSetWhileABatchIsDeleted_KeepsTheFilesNotYetAskedFor()
+    {
+        RoomId room = new(Guid.CreateVersion7());
+        List<StorageObjectId> ids = this.QueueObjects(_organizationA, 20, room: room);
+        GatedInspector inspector = new();
+
+        Task<RetentionPassResult> pass = this.Service(inspector).PurgeOrganizationAsync(_organizationA, CancellationToken.None);
+        _objects.HoldRoom(_organizationA, room);
+        inspector.Release();
+        RetentionPassResult result = await pass.ConfigureAwait(true);
+
+        // The four that were already asked for go; the other sixteen stay.
+        Assert.Equal(4, inspector.Started);
+        Assert.Equal(4, result.ObjectsDeleted);
+        Assert.Equal(16, result.ObjectsDeferred);
+        Assert.Equal(16, this.Remaining(_organizationA, ids));
+        Assert.Equal(0, this.Attempted(_organizationA, ids));
     }
 
     [Fact]
@@ -185,13 +224,13 @@ public sealed class RetentionObjectQueueTests
         => _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
             .Returns([.. organizations.Select(static o => new OrganizationRetentionState(o, false))]);
 
-    private List<StorageObjectId> QueueObjects(OrganizationId organization, int count, string prefix = "key")
+    private List<StorageObjectId> QueueObjects(OrganizationId organization, int count, string prefix = "key", RoomId? room = null)
     {
         List<StorageObjectId> ids = [];
         for (int i = 0; i < count; i++)
         {
             StorageObjectId id = StorageObjectId.NewVersion7();
-            _ = this.Create(organization, Key(prefix, id), id);
+            _ = this.Create(organization, Key(prefix, id), id, room);
             _objects.QueueForDeletion(organization, id, _time.GetUtcNow());
             ids.Add(id);
         }
@@ -199,12 +238,13 @@ public sealed class RetentionObjectQueueTests
         return ids;
     }
 
-    private StorageObjectId Create(OrganizationId organization, string key, StorageObjectId id)
+    private StorageObjectId Create(OrganizationId organization, string key, StorageObjectId id, RoomId? room = null)
     {
         _objects.CreatePendingObjectAsync(organization, new StorageObjectRecord
         {
             OrganizationId = organization,
             Id = id,
+            RoomId = room,
             UploaderId = MemberId.NewVersion7(),
             ObjectKey = key,
             OriginalFileName = "f.bin",
@@ -222,15 +262,45 @@ public sealed class RetentionObjectQueueTests
     private int Attempted(OrganizationId organization, List<StorageObjectId> ids)
         => ids.Count(id => _objects.GetDeletionState(organization, id) is { Attempts: > 0 });
 
-    private RetentionPurgeService Service(IStoredObjectInspector inspector, int maxBatches = RetentionPurgeService.DefaultMaxBatchesPerCall)
+    private RetentionPurgeService Service(
+        IStoredObjectInspector inspector,
+        int maxBatches = RetentionPurgeService.DefaultMaxBatchesPerCall,
+        ILogger? logger = null)
         => new(
             _retention,
             _objects,
             inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
-            RetentionFailureLogger.Instance,
+            logger ?? RetentionFailureLogger.Instance,
             maxBatchesPerCall: maxBatches);
+
+    /// <summary>Keys with the prefix can be neither deleted nor probed; the others are fine.</summary>
+    private sealed class BrokenKeysInspector(string prefix) : IStoredObjectInspector
+    {
+        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+            => Task.FromResult(new StoredObjectProbe(
+                objectKey.StartsWith(prefix, StringComparison.Ordinal) ? StoredObjectProbeStatus.Unavailable : StoredObjectProbeStatus.Missing,
+                0,
+                string.Empty));
+
+        public Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+            => Task.FromResult(!objectKey.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private sealed class CapturingLogger : ILogger
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => this.Messages.Add(formatter(state, exception));
+    }
 
     /// <summary>Every call takes the whole call time and tells nothing.</summary>
     private sealed class SilentInspector(FakeTimeProvider time) : IStoredObjectInspector
