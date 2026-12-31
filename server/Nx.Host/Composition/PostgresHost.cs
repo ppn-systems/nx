@@ -216,6 +216,12 @@ internal static class PostgresHost
                     stores.Members,
                     options.ChannelPolls,
                     TimeProvider.System),
+                omniPollActionFactory: () => OmnichannelComposition.CreateChannelPollActionService(
+                    stores.Omnichannel,
+                    stores.Members,
+                    new PostgresIdentityAuditWriter(dataSource),
+                    options.ChannelPolls,
+                    TimeProvider.System),
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
                 careReportService: new CareReportService(stores.Members, new PostgresCareReportStore(dataSource)),
                 customerListService: new CustomerListService(new PostgresCustomerListStore(dataSource), stores.Members, TimeProvider.System),

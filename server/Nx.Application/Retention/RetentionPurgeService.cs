@@ -25,7 +25,7 @@ namespace Nx.Application.Retention;
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
 /// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 /// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
-/// <param name="ConnectorCommandsDeleted">Connector command rows removed.</param>
+/// <param name="ConnectorCommandsDeleted">Connector command rows and poll act rows removed.</param>
 /// <param name="PushDevicesDeleted">Invalidated push registration rows removed.</param>
 /// <param name="StepsFailed">Steps that threw; when above zero the other counts cover only the work that was committed.</param>
 public readonly record struct RetentionPassResult(
@@ -101,6 +101,9 @@ public sealed class RetentionPurgeService
     /// (<c>ChannelFriendRequestPolicy.LookupValidity</c>).
     /// </summary>
     internal static readonly TimeSpan ConnectorCommandRetention = TimeSpan.FromHours(24);
+
+    /// <summary>How long a row of the ledger of poll acts is kept.</summary>
+    internal static readonly TimeSpan PollActionRetention = TimeSpan.FromDays(90);
 
     /// <summary>
     /// How long a push registration is kept after it was invalidated. Nothing reads it, and a device that registers again needs no old
@@ -241,6 +244,16 @@ public sealed class RetentionPurgeService
         await this.RunStepAsync(organizationId, RetentionStep.ConnectorCommands, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeConnectorCommandsAsync(organizationId, commandCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            counts.CommandsDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
+
+        // The ledger of poll acts holds ids only; it is kept longer than the commands it wrote, for the questions about a warning
+        // from the provider.
+        DateTimeOffset pollActionCutoff = now - PollActionRetention;
+        await this.RunStepAsync(organizationId, RetentionStep.ConnectorCommands, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
+        {
+            int deleted = await _retention.PurgePollActionsAsync(organizationId, pollActionCutoff, RecordBatchSize, ct).ConfigureAwait(false);
             counts.CommandsDeleted += deleted;
             return deleted;
         }), ct).ConfigureAwait(false);

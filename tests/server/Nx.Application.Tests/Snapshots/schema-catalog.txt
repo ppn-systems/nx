@@ -480,6 +480,7 @@ column | omni_outbound_job.state smallint notnull=true gen= ident= default= coll
 column | omni_outbound_job.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_poll.closes_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_poll.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll.created_by_member_id uuid notnull=false gen= ident= default= collation=-
 column | omni_poll.is_anonymous boolean notnull=true gen= ident= default=false collation=-
 column | omni_poll.is_closed boolean notnull=true gen= ident= default=false collation=-
 column | omni_poll.is_multiple boolean notnull=true gen= ident= default=false collation=-
@@ -487,6 +488,8 @@ column | omni_poll.is_outdated boolean notnull=true gen= ident= default=false co
 column | omni_poll.is_own boolean notnull=true gen= ident= default=false collation=-
 column | omni_poll.is_result_hidden boolean notnull=true gen= ident= default=false collation=-
 column | omni_poll.last_event_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_poll.last_vote_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_poll.last_vote_member_id uuid notnull=false gen= ident= default= collation=-
 column | omni_poll.option_chosen boolean[] notnull=true gen= ident= default='{}'::boolean[] collation=-
 column | omni_poll.option_counts integer[] notnull=true gen= ident= default='{}'::integer[] collation=-
 column | omni_poll.option_ids bigint[] notnull=true gen= ident= default='{}'::bigint[] collation=-
@@ -497,6 +500,19 @@ column | omni_poll.provider_poll_id bigint notnull=true gen= ident= default= col
 column | omni_poll.refreshed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_poll.seq bigint notnull=true gen= ident= default= collation=-
 column | omni_poll.version integer notnull=true gen= ident= default=0 collation=-
+column | omni_poll_action.channel_account_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.client_request_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.conversation_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | omni_poll_action.id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.kind smallint notnull=true gen= ident= default= collation=-
+column | omni_poll_action.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.poll_seq bigint notnull=false gen= ident= default= collation=-
+column | omni_poll_action.provider_poll_id bigint notnull=false gen= ident= default= collation=-
+column | omni_poll_action.requested_by_member_id uuid notnull=true gen= ident= default= collation=-
+column | omni_poll_action.started_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | omni_poll_action.status smallint notnull=true gen= ident= default= collation=-
+column | omni_poll_action.updated_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | omni_quick_reply.attachment_object_ids uuid[] notnull=true gen= ident= default='{}'::uuid[] collation=-
 column | omni_quick_reply.body text notnull=true gen= ident= default= collation="default"
 column | omni_quick_reply.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -960,6 +976,14 @@ constraint | omni_poll omni_poll_organization_id_conversation_id_provider_poll_i
 constraint | omni_poll omni_poll_organization_id_conversation_id_seq_fkey FOREIGN KEY (organization_id, conversation_id, seq) REFERENCES omni_message(organization_id, conversation_id, seq) ON DELETE CASCADE deferrable=false validated=true
 constraint | omni_poll omni_poll_pkey PRIMARY KEY (organization_id, conversation_id, seq) deferrable=false validated=true
 constraint | omni_poll trg_omni_poll_change TRIGGER DEFERRABLE INITIALLY DEFERRED deferrable=true validated=true
+constraint | omni_poll_action ck_omni_poll_action_kind CHECK (((kind >= 1) AND (kind <= 3))) deferrable=false validated=true
+constraint | omni_poll_action ck_omni_poll_action_poll CHECK (((kind = 3) = (poll_seq IS NULL))) deferrable=false validated=true
+constraint | omni_poll_action ck_omni_poll_action_status CHECK (((status >= 0) AND (status <= 7))) deferrable=false validated=true
+constraint | omni_poll_action omni_poll_action_organization_id_channel_account_id_fkey FOREIGN KEY (organization_id, channel_account_id) REFERENCES omni_channel_account(organization_id, id) deferrable=false validated=true
+constraint | omni_poll_action omni_poll_action_organization_id_conversation_id_fkey FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) deferrable=false validated=true
+constraint | omni_poll_action omni_poll_action_organization_id_requested_by_member_id_cli_key UNIQUE (organization_id, requested_by_member_id, client_request_id) deferrable=false validated=true
+constraint | omni_poll_action omni_poll_action_organization_id_requested_by_member_id_fkey FOREIGN KEY (organization_id, requested_by_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | omni_poll_action omni_poll_action_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | omni_quick_reply ck_omni_quick_reply_scope CHECK ((((scope = 1) AND (owner_member_id IS NULL)) OR ((scope = 2) AND (owner_member_id IS NOT NULL)))) deferrable=false validated=true
 constraint | omni_quick_reply omni_quick_reply_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | omni_quick_reply omni_quick_reply_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -1694,6 +1718,18 @@ grant-table | omni_poll nx_app DELETE grantable=false
 grant-table | omni_poll nx_app INSERT grantable=false
 grant-table | omni_poll nx_app SELECT grantable=false
 grant-table | omni_poll nx_app UPDATE grantable=false
+grant-table | omni_poll_action <owner> DELETE grantable=false
+grant-table | omni_poll_action <owner> INSERT grantable=false
+grant-table | omni_poll_action <owner> MAINTAIN grantable=false
+grant-table | omni_poll_action <owner> REFERENCES grantable=false
+grant-table | omni_poll_action <owner> SELECT grantable=false
+grant-table | omni_poll_action <owner> TRIGGER grantable=false
+grant-table | omni_poll_action <owner> TRUNCATE grantable=false
+grant-table | omni_poll_action <owner> UPDATE grantable=false
+grant-table | omni_poll_action nx_app DELETE grantable=false
+grant-table | omni_poll_action nx_app INSERT grantable=false
+grant-table | omni_poll_action nx_app SELECT grantable=false
+grant-table | omni_poll_action nx_app UPDATE grantable=false
 grant-table | omni_quick_reply <owner> DELETE grantable=false
 grant-table | omni_quick_reply <owner> INSERT grantable=false
 grant-table | omni_quick_reply <owner> MAINTAIN grantable=false
@@ -2081,6 +2117,10 @@ index | CREATE INDEX ix_omni_message_change ON public.omni_message_change USING 
 index | CREATE INDEX ix_omni_message_mention_user ON public.omni_message_mention USING btree (organization_id, provider_user_id)
 index | CREATE INDEX ix_omni_outbound_job_claimed ON public.omni_outbound_job USING btree (organization_id, channel_account_id, claimed_at) WHERE (state = 2)
 index | CREATE INDEX ix_omni_outbound_job_pending ON public.omni_outbound_job USING btree (organization_id, channel_account_id, due_at) WHERE (state = 1)
+index | CREATE INDEX ix_omni_poll_action_account_window ON public.omni_poll_action USING btree (organization_id, channel_account_id, created_at)
+index | CREATE INDEX ix_omni_poll_action_age ON public.omni_poll_action USING btree (organization_id, created_at)
+index | CREATE INDEX ix_omni_poll_action_created_poll ON public.omni_poll_action USING btree (organization_id, conversation_id, provider_poll_id) WHERE (provider_poll_id IS NOT NULL)
+index | CREATE INDEX ix_omni_poll_action_pending ON public.omni_poll_action USING btree (organization_id, created_at) WHERE (status = 0)
 index | CREATE INDEX ix_omni_registry_kind ON public.omni_channel_account_registry USING btree (channel_kind)
 index | CREATE INDEX ix_organization_unit_member_by_member ON public.organization_unit_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_poll_vote_member ON public.poll_vote USING btree (organization_id, member_id)
@@ -2153,6 +2193,8 @@ index | CREATE UNIQUE INDEX omni_message_change_pkey ON public.omni_message_chan
 index | CREATE UNIQUE INDEX omni_message_mention_pkey ON public.omni_message_mention USING btree (organization_id, conversation_id, seq, ordinal)
 index | CREATE UNIQUE INDEX omni_message_pkey ON public.omni_message USING btree (organization_id, conversation_id, seq)
 index | CREATE UNIQUE INDEX omni_outbound_job_pkey ON public.omni_outbound_job USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX omni_poll_action_organization_id_requested_by_member_id_cli_key ON public.omni_poll_action USING btree (organization_id, requested_by_member_id, client_request_id)
+index | CREATE UNIQUE INDEX omni_poll_action_pkey ON public.omni_poll_action USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_poll_organization_id_conversation_id_provider_poll_id_key ON public.omni_poll USING btree (organization_id, conversation_id, provider_poll_id)
 index | CREATE UNIQUE INDEX omni_poll_pkey ON public.omni_poll USING btree (organization_id, conversation_id, seq)
 index | CREATE UNIQUE INDEX omni_quick_reply_pkey ON public.omni_quick_reply USING btree (organization_id, id)
@@ -2207,6 +2249,8 @@ index | CREATE UNIQUE INDEX ux_omni_message_client ON public.omni_message USING 
 index | CREATE UNIQUE INDEX ux_omni_message_id ON public.omni_message USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_omni_message_provider ON public.omni_message USING btree (organization_id, conversation_id, provider_message_id) WHERE (provider_message_id IS NOT NULL)
 index | CREATE UNIQUE INDEX ux_omni_outbound_job_send_part ON public.omni_outbound_job USING btree (organization_id, message_id, part) WHERE (kind = 1)
+index | CREATE UNIQUE INDEX ux_omni_poll_action_pending_create ON public.omni_poll_action USING btree (organization_id, conversation_id) WHERE ((status = 0) AND (kind = 3))
+index | CREATE UNIQUE INDEX ux_omni_poll_action_pending_poll ON public.omni_poll_action USING btree (organization_id, conversation_id, poll_seq) WHERE ((status = 0) AND (kind <> 3))
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_organization_shortcut ON public.omni_quick_reply USING btree (organization_id, shortcut_folded) WHERE (scope = 1)
 index | CREATE UNIQUE INDEX ux_omni_quick_reply_personal_shortcut ON public.omni_quick_reply USING btree (organization_id, owner_member_id, shortcut_folded) WHERE (scope = 2)
 index | CREATE UNIQUE INDEX ux_omni_registry_facebook_page ON public.omni_channel_account_registry USING btree (external_account_uid) WHERE ((channel_kind = 2) AND (external_account_uid IS NOT NULL))
@@ -2263,6 +2307,7 @@ policy | omni_message_change nx_omni_message_change_organization_isolation permi
 policy | omni_message_mention nx_omni_message_mention_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | omni_outbound_job nx_omni_outbound_job_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_poll nx_omni_poll_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | omni_poll_action nx_omni_poll_action_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_quick_reply nx_omni_quick_reply_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_agent nx_omni_routing_agent_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_routing_cycle nx_omni_routing_cycle_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -2337,6 +2382,7 @@ table | omni_message_change kind=r rls=true force=true opts= owner=<owner>
 table | omni_message_mention kind=r rls=true force=true opts= owner=<owner>
 table | omni_outbound_job kind=r rls=true force=true opts= owner=<owner>
 table | omni_poll kind=r rls=true force=true opts= owner=<owner>
+table | omni_poll_action kind=r rls=true force=true opts= owner=<owner>
 table | omni_quick_reply kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_agent kind=r rls=true force=true opts= owner=<owner>
 table | omni_routing_cycle kind=r rls=true force=true opts= owner=<owner>

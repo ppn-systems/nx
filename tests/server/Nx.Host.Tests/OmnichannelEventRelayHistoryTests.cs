@@ -95,7 +95,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             Substitute.For<IConversationMarkerStore>(),
             Substitute.For<IInboxQueryStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
-            NullLogger.Instance);
+            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
 
         await relay.OnNotificationAsync(
             OmnichannelEventRelay.CommandResultChannel,

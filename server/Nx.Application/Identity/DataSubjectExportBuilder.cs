@@ -31,7 +31,7 @@ public sealed class DataSubjectExportTooLargeException : Exception
 
 /// <summary>
 /// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls, board items, friend requests, conversation labels, reactions). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls, board items, friend requests, poll actions, conversation labels, reactions). Never writes the password hash, token hashes or file bytes.
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
@@ -227,6 +227,10 @@ public sealed class DataSubjectExportBuilder
             await WriteEntryAsync(zip, "friend-requests.json", w => WriteFriendRequests(w, friendRequests), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
 
+            IReadOnlyList<DataSubjectExportPollAction> pollActions = await _reader.ListExportPollActionsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "channel-poll-actions.json", w => WritePollActions(w, pollActions), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
             IReadOnlyList<DataSubjectExportConversationLabel> labels = await _reader.ListExportConversationLabelsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "conversation-labels.json", w => WriteConversationLabels(w, labels), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
@@ -267,6 +271,7 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "polls", polls.Count, null);
                     WriteSection(w, "boardItems", boardItems.Count, null);
                     WriteSection(w, "friendRequests", friendRequests.Count, null);
+                    WriteSection(w, "channelPollActions", pollActions.Count, null);
                     WriteSection(w, "conversationLabels", labels.Count, null);
                     WriteSection(w, "reactions", reactions.Count, null);
                     w.WriteEndObject();
@@ -562,6 +567,22 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("status", r.Status);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            EndRow(w);
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WritePollActions(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportPollAction> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportPollAction r = rows[i];
+            w.WriteStartObject();
+            w.WriteNumber("kind", r.Kind);
+            w.WriteNumber("status", r.Status);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
             EndRow(w);
         }
 

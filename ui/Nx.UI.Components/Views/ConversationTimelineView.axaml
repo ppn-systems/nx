@@ -3,14 +3,33 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
              xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ConversationTimelineView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.Surface}"
              DragDrop.AllowDrop="True">
+    <UserControl.Styles>
+        <!-- Held back under the placeholder, not hidden: the list is laid out and scrolled to its end meanwhile. -->
+        <Style Selector="parts|MessageListView.waiting">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
         <parts:TimelineHeaderView x:Name="Header" Grid.Row="0" />
         <parts:TimelineBannersView Grid.Row="1" />
-        <parts:MessageListView x:Name="Messages" Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}" />
+        <parts:MessageListView x:Name="Messages" Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}"
+                               Classes.waiting="{Binding Room.MessagesLoading.IsShown}" />
+        <controls:SkeletonRows x:Name="MessagesSkeleton" Grid.Row="2" Kind="MessageBubbles" Margin="16,12"
+                               IsTouch="{Binding Navigation.IsCompactLayout}"
+                               Fill="{DynamicResource Nx.Skeleton}"
+                               IsVisible="{Binding Room.MessagesLoading.IsShown}" />
+        <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
+        <TextBlock x:Name="MessagesLoadingText" Grid.Row="2" Opacity="0" IsHitTestVisible="False"
+                   VerticalAlignment="Bottom"
+                   Text="{Binding L.Loading}"
+                   IsVisible="{Binding Room.MessagesLoading.IsShown}"
+                   AutomationProperties.LiveSetting="Polite" />
         <parts:InboxErrorStripView Grid.Row="3" />
         <dock:ComposerView x:Name="Composer" Grid.Row="4" />
         <parts:MessageDialogsView Grid.RowSpan="5" ZIndex="50" />

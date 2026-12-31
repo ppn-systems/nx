@@ -21,7 +21,22 @@ public sealed record ChannelPollLabels(
     string Ended,
     string FailedFormat,
     string TooSoon,
-    string ShowMore)
+    string ShowMore,
+    string Send,
+    string TakeBack,
+    string VoteAsFormat,
+    string PendingFormat,
+    string VotedByFormat,
+    string CreatedByFormat,
+    string Changed,
+    string Busy,
+    string Limit,
+    string RefusedFormat,
+    string UnknownFormat,
+    string NotSentFormat,
+    string End,
+    string TooManyOptions,
+    string Marked)
 {
     internal static ChannelPollLabels Create(LocalizationService loc)
         => new(
@@ -38,5 +53,20 @@ public sealed record ChannelPollLabels(
             loc.Get("ChannelPollEnded"),
             loc.Get("ChannelPollFailed"),
             loc.Get("ChannelPollTooSoon"),
-            loc.Get("ChannelPollShowMore"));
+            loc.Get("ChannelPollShowMore"),
+            loc.Get("ChannelPollSend"),
+            loc.Get("ChannelPollTakeBack"),
+            loc.Get("ChannelPollVoteAs"),
+            loc.Get("ChannelPollPending"),
+            loc.Get("ChannelPollVotedBy"),
+            loc.Get("ChannelPollCreatedBy"),
+            loc.Get("ChannelPollChangedNotice"),
+            loc.Get("ChannelPollBusy"),
+            loc.Get("ChannelPollLimit"),
+            loc.Get("ChannelPollRefused"),
+            loc.Get("ChannelPollUnknown"),
+            loc.Get("ChannelPollNotSent"),
+            loc.Get("ChannelPollEnd"),
+            loc.Get("ChannelPollTooManyOptions"),
+            loc.Get("ChannelPollMarked"));
 }

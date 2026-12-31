@@ -59,7 +59,7 @@ public sealed class OmnichannelEventRelayQrLoginTests
             Substitute.For<IConversationMarkerStore>(),
             Substitute.For<IInboxQueryStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
-            NullLogger.Instance);
+            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
 
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{command.Id}"), CancellationToken.None);
 
