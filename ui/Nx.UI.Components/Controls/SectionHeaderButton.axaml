@@ -18,10 +18,19 @@
             <Binding Path="L.SectionCollapsedState" />
         </MultiBinding>
     </AutomationProperties.ItemStatus>
+    <!-- The size of the title is a style, so that the details panel of a narrow layout can raise it. -->
+    <Button.Styles>
+        <Style Selector="TextBlock#SectionTitle">
+            <Setter Property="FontSize" Value="13.5" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock#SectionTitle">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+    </Button.Styles>
     <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Grid.Column="0"
+        <TextBlock x:Name="SectionTitle"
+                   Grid.Column="0"
                    Text="{Binding $parent[controls:SectionHeaderButton].Title}"
-                   FontSize="13.5"
                    FontWeight="SemiBold"
                    VerticalAlignment="Center"
                    Foreground="{DynamicResource Nx.TextPrimary}" />

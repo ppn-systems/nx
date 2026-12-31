@@ -49,6 +49,9 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
             Assert.Contains(touched, static b => b.Name == "DetailsHeaderBackButton");
             Assert.Contains(touched, static b => b.Classes.Contains("quick"));
             Assert.All(touched.OfType<SectionHeaderButton>().Where(static b => b.Classes.Contains("section-header")), static b => Assert.True(b.Bounds.Height >= 48, $"{b.Title} is {b.Bounds.Height} high"));
+            Assert.All(
+                touched.OfType<SectionHeaderButton>().Where(static b => b.Classes.Contains("section-header")),
+                static b => Assert.Equal(16, Title(b).FontSize));
             Assert.All(touched, static b => Assert.True(
                 b.Bounds.Width >= 44 && b.Bounds.Height >= 44, $"{b.Name} [{string.Join(' ', b.Classes)}] is {b.Bounds.Size}"));
             Assert.All(
@@ -89,8 +92,14 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
             Assert.All(
                 details.GetVisualDescendants().OfType<Border>().Where(static b => b.Classes.Contains("quick-circle") && b.IsEffectivelyVisible),
                 static b => Assert.Equal(36, b.Bounds.Width));
+            SectionHeaderButton[] sections = [.. buttons.OfType<SectionHeaderButton>()];
+            Assert.NotEmpty(sections);
+            Assert.All(sections, static b => Assert.Equal(13.5, Title(b).FontSize));
             Assert.DoesNotContain(buttons, static b => b.Name is "DetailsHeaderEditButton" or "CompactMembersRow" or "CompactBoardRow");
         });
+
+    private static TextBlock Title(SectionHeaderButton header)
+        => header.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Name == "SectionTitle");
 
     private static bool IsTouched(Button b)
         => b.Name is "DetailsHeaderBackButton" or "DetailsHeaderEditButton" or "CompactMembersRow" or "CompactBoardRow"

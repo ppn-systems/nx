@@ -86,6 +86,36 @@ public sealed class PhonePhotoHeadlessTests
         }, width: 360).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData("prose")]
+    [InlineData("file")]
+    [InlineData("failed picture")]
+    public async Task OnAPhone_WhatIsNotAShownPicture_KeepsRoomForTheTime(string kind)
+    {
+        await ConversationViewHost.RunAsync(
+            () => kind == "failed picture" ? OpenAsync(Arrival.Failed, compact: true) : PhoneRoom.OpenAsync(PhoneRoom.Messages(kind)),
+            host =>
+            {
+                PhoneRoom.AddTheme(host.Window);
+                host.Pump();
+                Assert.All(Rows(host), row =>
+                {
+                    Border time = TimeLine(row);
+                    BubblePanel panel = (BubblePanel)time.GetVisualParent()!;
+                    Assert.False(BubblePanel.GetOnPicture(time));
+                    Assert.True(time.Bounds.Bottom <= panel.Bounds.Height + 0.5, $"The time ends at {time.Bounds.Bottom} of {panel.Bounds.Height}");
+                    // A text may share its last line with the time; a card never does.
+                    if (kind != "prose")
+                    {
+                        Control card = panel.Children.Last(c => c.IsVisible && c != time);
+                        Assert.True(time.Bounds.Top >= card.Bounds.Bottom, $"The time {time.Bounds} lies on {card.Bounds}");
+                    }
+                });
+                return Task.CompletedTask;
+            },
+            width: 360).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task OnADesktop_AShownPicture_KeepsItsFileCard_AndTheTimeBelow()
     {
