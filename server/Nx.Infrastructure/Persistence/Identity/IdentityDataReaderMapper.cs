@@ -21,7 +21,7 @@ using Nx.Domain.Identity.Sessions;
 namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>
-/// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Identity</c> records.
+/// Maps <see cref="NpgsqlDataReader"/> rows into records of <c>Nx.Domain.Identity</c> and its sub-namespaces.
 /// </summary>
 internal static class IdentityDataReaderMapper
 {
