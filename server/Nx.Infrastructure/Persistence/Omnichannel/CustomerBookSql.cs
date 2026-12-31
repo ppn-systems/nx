@@ -127,10 +127,6 @@ internal static class CustomerBookSql
             """;
     }
 
-    // For the transaction the list or count runs in. The planner prices a probe per contact as though every contact were
-    // read, far above where it compiles a plan, and compiling then takes many times what the statement itself does.
-    internal const string CompileNoPlan = "SELECT set_config('jit', 'off', true);";
-
     // $15 one more than the most that is counted.
     internal const string Count = $"""
         SELECT count(*)::integer

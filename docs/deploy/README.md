@@ -152,4 +152,5 @@ Chi tiết release/image: `packages.md`. App iPhone (workflow **iOS app**, chỉ
 - Compose đi kèm kết nối thẳng tới PostgreSQL, nên không cần thay đổi gì.
 - Nếu đặt PgBouncer hoặc pooler khác ở chế độ transaction phía trước PostgreSQL: đặt `NX_POSTGRES_MAX_AUTO_PREPARE=0` cho `Nx.Host`, và thêm `;Max Auto Prepare=0` vào `NX_POSTGRES_CONNECTION_STRING` của các satellite. Biến tùy chọn `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (2..1000) chỉnh ngưỡng prepare cho `Nx.Host`.
 - Khóa viết trong connection string luôn thắng biến môi trường.
+- Khi còn auto-prepare, kết nối khởi động với `Options=-c jit=off` (bật JIT thì một số truy vấn ngắn chậm gấp nhiều lần), trừ khi `Options` đã nêu `jit`. `Max Auto Prepare=0` không thêm tùy chọn nào vì pooler có thể từ chối; khi đó đặt trên PostgreSQL: `ALTER ROLE <role của Nx> SET jit = off;`.
 - Sau khi chạy migration schema, khởi động lại các satellite cùng với host để plan đã cache được tạo lại.

@@ -36,7 +36,6 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["RetentionSql.ListOrganizationRetentionState"] = "Global organization registry read returning ids and the hold flag only; organization has no organization_id column.",
         ["DataSubjectSql.GetOrganizationLegalHold"] = "Global organization table (no organization_id column): reads only the legal-hold flag of the caller's own organization id.",
         ["RetentionSql.PurgeAuditLog"] = "Calls the SECURITY DEFINER function that itself enforces organization_id equals the transaction GUC.",
-        ["CustomerBookSql.CompileNoPlan"] = "Transaction-local planner setting; reads and writes no tenant rows.",
         ["RetentionSql.SetStatementTimeout"] = "Transaction-local statement timeout; reads and writes no tenant rows.",
         ["OrganizationRoleSql.LockPermissionWrites"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",
         ["EgressProxySql.LockEgressProxyCreation"] = "Transaction-scoped advisory lock keyed by the organization id; it reads and writes no tenant rows.",

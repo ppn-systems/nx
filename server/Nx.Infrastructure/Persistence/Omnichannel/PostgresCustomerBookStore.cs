@@ -47,8 +47,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            _ = session.CreateFirstCommand(CustomerBookSql.CompileNoPlan);
-            NpgsqlBatchCommand command = session.AddToFirstBatch(StatementFor(query.Order, query.Ascending));
+            NpgsqlBatchCommand command = session.CreateFirstCommand(StatementFor(query.Order, query.Ascending));
             AddFilters(command, organizationId, scope, query);
             // One more than the page says whether another one follows.
             Add(command, limit + 1);
@@ -61,8 +60,6 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                // Past the setting to the page.
-                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     rows.Add(await ReadRowAsync(reader, ct).ConfigureAwait(false));
@@ -97,15 +94,13 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            _ = session.CreateFirstCommand(CustomerBookSql.CompileNoPlan);
-            NpgsqlBatchCommand command = session.AddToFirstBatch(CustomerBookSql.Count);
+            NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerBookSql.Count);
             AddFilters(command, organizationId, scope, query);
             Add(command, cap + 1);
             int counted;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 _ = await reader.ReadAsync(ct).ConfigureAwait(false);
                 counted = reader.GetInt32(0);
             }
