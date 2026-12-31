@@ -2,13 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Inbound;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -109,18 +108,5 @@ public sealed class ZaloContentShapeLogTests
         Assert.Contains("[]", line, StringComparison.Ordinal);
         Assert.DoesNotContain("a_key", line, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL", line, StringComparison.Ordinal);
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        public List<string> Lines { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => this.Lines.Add(formatter(state, exception));
     }
 }

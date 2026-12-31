@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,7 +64,7 @@ public sealed class ZaloOutboundTimeoutTests
     [Fact]
     public async Task CallTimeout_TextSend_NeverReturns_FailsAsOutcomeUnknown_AndIsNotResent()
     {
-        RecordingLogger logger = new();
+        CapturingLogger logger = new();
         ZaloOutboundSender sender = this.NewSender(logger);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -80,7 +79,7 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _ = Assert.Single(logger.Messages, static m => m.Contains("timed out", StringComparison.Ordinal));
+        _ = Assert.Single(logger.Lines, static m => m.Contains("timed out", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -250,20 +249,5 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", null));
         return job;
-    }
-
-    private sealed class RecordingLogger : ILogger
-    {
-        private readonly ConcurrentQueue<string> _messages = new();
-
-        public IReadOnlyCollection<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => _messages.Enqueue(formatter(state, exception));
     }
 }

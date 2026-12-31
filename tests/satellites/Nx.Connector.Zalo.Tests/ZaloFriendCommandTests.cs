@@ -7,7 +7,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -24,6 +23,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -152,7 +152,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.SendAsync(command, CancellationToken.None);
 
         Assert.Equal("provider_error", _friends.Row(command.Id).ErrorCode);
-        string line = Assert.Single(_logger.Messages, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
+        string line = Assert.Single(_logger.Lines, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
         Assert.DoesNotContain("connection reset", line, StringComparison.Ordinal);
         await _api.Received(1).SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
@@ -264,9 +264,9 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.FindAsync(refusedFind, CancellationToken.None);
 
         Assert.Equal(ChannelFriendRequestStatus.Failed, _friends.Row(failedFind.Id).Status);
-        Assert.Contains(_logger.Messages, m => m.Contains(refusedFind.Id.ToString(), StringComparison.Ordinal) && m.Contains("account_paused", StringComparison.Ordinal));
-        Assert.NotEmpty(_logger.Messages);
-        foreach (string message in _logger.Messages)
+        Assert.Contains(_logger.Lines, m => m.Contains(refusedFind.Id.ToString(), StringComparison.Ordinal) && m.Contains("account_paused", StringComparison.Ordinal));
+        Assert.NotEmpty(_logger.Lines);
+        foreach (string message in _logger.Lines)
         {
             Assert.DoesNotContain(Digits, message, StringComparison.Ordinal);
             Assert.DoesNotContain("912345678", message, StringComparison.Ordinal);
@@ -441,8 +441,8 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.UndoAsync(blocked, CancellationToken.None);
         await _handler.UndoAsync(paused, CancellationToken.None);
 
-        Assert.NotEmpty(_logger.Messages);
-        foreach (string message in _logger.Messages)
+        Assert.NotEmpty(_logger.Lines);
+        foreach (string message in _logger.Lines)
         {
             Assert.DoesNotContain(ProviderUid, message, StringComparison.Ordinal);
         }
@@ -896,25 +896,6 @@ public sealed class ZaloFriendCommandTests : IDisposable
 
             _rows[index] = _rows[index] with { Status = status, ProviderUserId = providerUserId ?? _rows[index].ProviderUserId, ErrorCode = errorCode, UpdatedAt = nowUtc };
             return Task.FromResult(true);
-        }
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            _messages.Add(formatter(state, exception) + exception);
         }
     }
 }

@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Runtime;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -27,7 +28,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     private readonly ConcurrentQueue<string> _handled = new();
     private readonly ZaloBackfillCoordinator _coordinator;
     private readonly ConcurrentQueue<string> _groupFetches = new();
-    private readonly RecordingLogger _logger = new();
+    private readonly CapturingLogger _logger = new();
     private Func<string, int, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroup;
     private int _fetches;
     private int _depth;
@@ -297,7 +298,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         for (int i = 0; i < 200; i++)
         {
-            RecordingLogger logger = new();
+            CapturingLogger logger = new();
 #pragma warning disable CA2000 // Disposed by the racing dispose task below; that disposal is the subject of the test.
             ZaloBackfillCoordinator racer = new(
                 Guid.CreateVersion7(),
@@ -606,32 +607,4 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
 
     private Task PassEndsAsync()
         => WaitForAsync(() => _coordinator.Current is not { IsCompleted: false });
-
-    private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger
-    {
-        private int _errors;
-
-        public int ErrorCount => Volatile.Read(ref _errors);
-
-        public ConcurrentQueue<string> Lines { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            Microsoft.Extensions.Logging.LogLevel logLevel,
-            Microsoft.Extensions.Logging.EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            this.Lines.Enqueue(formatter(state, exception) + exception);
-            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error)
-            {
-                _ = Interlocked.Increment(ref _errors);
-            }
-        }
-    }
 }

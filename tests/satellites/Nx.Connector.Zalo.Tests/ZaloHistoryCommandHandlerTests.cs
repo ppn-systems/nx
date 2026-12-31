@@ -8,7 +8,6 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -23,6 +22,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -183,7 +183,7 @@ public sealed class ZaloHistoryCommandHandlerTests
         (ConnectorCommandState state, string json) = this.Written();
         Assert.Equal(ConnectorCommandState.Failed, state);
         Assert.Contains("provider_error", json, StringComparison.Ordinal);
-        string line = Assert.Single(_logger.Messages, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
+        string line = Assert.Single(_logger.Lines, m => m.Contains("failed at the provider (HttpRequestException)", StringComparison.Ordinal));
         Assert.DoesNotContain("boom", line, StringComparison.Ordinal);
         _ = await _api.Received(1).GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
@@ -235,7 +235,7 @@ public sealed class ZaloHistoryCommandHandlerTests
         Assert.DoesNotContain("secret message text", json, StringComparison.Ordinal);
         Assert.DoesNotContain("Sender Name", json, StringComparison.Ordinal);
         Assert.DoesNotContain(Thread, json, StringComparison.Ordinal);
-        string logged = string.Join('\n', _logger.Messages);
+        string logged = string.Join('\n', _logger.Lines);
         Assert.Contains("loaded", logged, StringComparison.Ordinal);
         Assert.DoesNotContain("secret message text", logged, StringComparison.Ordinal);
         Assert.DoesNotContain("Sender Name", logged, StringComparison.Ordinal);
@@ -275,23 +275,4 @@ public sealed class ZaloHistoryCommandHandlerTests
             ResultJson = json,
             ExpiresAt = expiresAt ?? _time.GetUtcNow().AddSeconds(45),
         };
-
-    private sealed class CapturingLogger : ILogger
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            _messages.Add(formatter(state, exception));
-        }
-    }
 }
