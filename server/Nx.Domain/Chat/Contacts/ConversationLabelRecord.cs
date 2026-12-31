@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Contacts;
 
 /// <summary>
 /// Immutable domain entity representing a member's personal conversation label and its assigned rooms.

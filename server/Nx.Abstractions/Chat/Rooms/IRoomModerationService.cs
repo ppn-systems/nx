@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Segregated application service managing room member roster, role moderation, room profile/policies, and room archival.

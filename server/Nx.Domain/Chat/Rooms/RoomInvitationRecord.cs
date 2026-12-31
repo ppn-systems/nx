@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// Domain representation of a pending group or channel invitation.

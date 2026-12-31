@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;

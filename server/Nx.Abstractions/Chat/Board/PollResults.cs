@@ -2,12 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Board;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Board;
 
 /// <summary>Result of a vote.</summary>
 /// <param name="Status">Outcome.</param>

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Outcome of an edit or recall write against a stored message.

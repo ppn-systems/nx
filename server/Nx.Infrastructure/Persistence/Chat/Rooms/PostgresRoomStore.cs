@@ -7,12 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IRoomStore"/> using hand-written AOT-safe Npgsql commands and transaction-scoped row-level security via <see cref="OrganizationDbSession"/>.

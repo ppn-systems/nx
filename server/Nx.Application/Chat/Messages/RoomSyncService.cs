@@ -6,17 +6,21 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Messages;
 
 /// <summary>
 /// Serves room summary synchronization, delta timeline catch-up, and keyset history pagination.

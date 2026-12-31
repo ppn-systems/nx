@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat.Messages;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Xunit;
 

@@ -5,10 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>
 /// Keyset cursor for search paging: only rows strictly older than <c>(CreatedAtUtc, MessageId)</c> are returned.

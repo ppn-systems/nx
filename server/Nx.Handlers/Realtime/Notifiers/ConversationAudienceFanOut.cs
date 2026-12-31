@@ -18,7 +18,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Session;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class ConversationAudienceFanOut
 {

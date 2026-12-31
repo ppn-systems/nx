@@ -6,20 +6,21 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Rooms;
 
 /// <summary>Opens 1-1 direct rooms and creates channels.</summary>
 public sealed class RoomCreationService : IRoomCreationService

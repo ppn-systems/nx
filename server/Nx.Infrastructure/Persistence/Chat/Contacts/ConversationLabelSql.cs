@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Contacts;
 
 /// <summary>A member's conversation labels.</summary>
 internal static class ConversationLabelSql

@@ -17,7 +17,7 @@ using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class ContactRealtimeNotifier : IContactRealtimeNotifier
 {

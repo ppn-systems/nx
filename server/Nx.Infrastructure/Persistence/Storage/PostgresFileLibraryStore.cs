@@ -14,7 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>PostgreSQL implementation of <see cref="IFileLibraryStore"/> with per-organization isolation and RLS.</summary>
 public sealed class PostgresFileLibraryStore : IFileLibraryStore

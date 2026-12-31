@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Contacts;
 
 /// <summary>
 /// Domain representation of a pending intra-organization friend request.

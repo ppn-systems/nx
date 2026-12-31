@@ -3,8 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence.Chat;
-using Nx.Domain.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Realtime;

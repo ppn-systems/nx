@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>Room membership changes and reads, with the room counters they move.</summary>
 internal static class RoomMembershipSql

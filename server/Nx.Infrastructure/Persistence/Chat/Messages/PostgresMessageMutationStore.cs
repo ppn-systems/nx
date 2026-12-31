@@ -7,16 +7,18 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMessageMutationStore"/>. Lock order matches send and pin: room row (sequence allocation), then message row.

@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Coarse push notification trigger reason stored in <c>notification_outbox</c> (no message text).

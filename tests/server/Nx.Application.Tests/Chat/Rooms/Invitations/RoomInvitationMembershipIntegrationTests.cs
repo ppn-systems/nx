@@ -6,13 +6,13 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Xunit;
 

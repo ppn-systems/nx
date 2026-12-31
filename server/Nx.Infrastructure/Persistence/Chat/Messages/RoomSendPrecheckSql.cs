@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Checks made before a send takes the room lock.</summary>
 internal static class RoomSendPrecheckSql

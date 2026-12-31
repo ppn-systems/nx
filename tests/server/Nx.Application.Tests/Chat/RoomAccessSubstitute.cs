@@ -4,7 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

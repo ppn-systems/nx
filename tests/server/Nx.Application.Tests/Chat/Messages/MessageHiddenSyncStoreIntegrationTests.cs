@@ -7,13 +7,15 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
 using Npgsql;
+using Nx.Infrastructure.Persistence.Chat.Messages;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages;

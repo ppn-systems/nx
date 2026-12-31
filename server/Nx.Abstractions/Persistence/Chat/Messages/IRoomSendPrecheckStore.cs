@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>Organization-isolated read port that batches the advisory pre-send checks into one transaction.</summary>
 public interface IRoomSendPrecheckStore

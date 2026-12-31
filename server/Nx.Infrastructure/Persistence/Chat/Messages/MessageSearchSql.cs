@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Message search.</summary>
 internal static class MessageSearchSql

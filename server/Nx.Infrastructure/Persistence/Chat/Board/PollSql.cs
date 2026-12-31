@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Board;
 
 /// <summary>Polls and their votes. Who may see a poll is who may see its message, and every member-facing statement says so itself.</summary>
 internal static class PollSql

@@ -5,15 +5,16 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Rooms;
 
 /// <summary>
 /// Ephemeral typing fan-out and read-position queries. Holds no state: typing is never persisted and receivers expire entries themselves.

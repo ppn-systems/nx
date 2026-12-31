@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Internal;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class RoutingRealtimeNotifier : IRoutingRealtimeNotifier
 {

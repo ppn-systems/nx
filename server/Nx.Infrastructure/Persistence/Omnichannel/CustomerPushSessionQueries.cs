@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Roles;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;

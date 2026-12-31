@@ -7,12 +7,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Board;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Board;
 
 /// <summary>
 /// Pushes a voted poll's counts to its room at most once per <see cref="Interval"/>: the first vote marks the poll, and when the

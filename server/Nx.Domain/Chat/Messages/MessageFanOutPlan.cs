@@ -4,9 +4,10 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Pure domain decision of who a new room message mentions and who is notified about it, and why.

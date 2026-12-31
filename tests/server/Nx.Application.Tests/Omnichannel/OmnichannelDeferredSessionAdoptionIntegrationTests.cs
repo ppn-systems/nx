@@ -21,6 +21,7 @@ using Nx.Domain.Omnichannel.Tags;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Storage;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel;

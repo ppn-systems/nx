@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Identity.Members;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>
 /// What the caller room-access guard needs about one caller and one room, read together.

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>Message state the mutation policy decides on.</summary>
 /// <param name="SenderId">Message author.</param>

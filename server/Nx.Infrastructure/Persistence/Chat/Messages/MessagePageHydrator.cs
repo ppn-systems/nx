@@ -7,10 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Chat.Board;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Hydrates mentions, reaction chips and polls of one room message page in a single batched round trip.</summary>
 internal static class MessagePageHydrator

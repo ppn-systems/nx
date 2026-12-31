@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>
 /// The members of a room who may not see one message: their history is cleared up to it, or they removed it for themselves.

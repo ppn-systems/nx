@@ -6,12 +6,12 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IRoomPreferenceStore"/>.

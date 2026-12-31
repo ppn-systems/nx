@@ -6,7 +6,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// Authoritative room summary returned by <c>SyncRooms</c>.

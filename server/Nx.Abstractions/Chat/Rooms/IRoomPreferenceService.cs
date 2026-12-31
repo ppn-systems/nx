@@ -6,13 +6,14 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Segregated application service managing per-member room preferences, history clearing, pinning, search, and mutual groups.

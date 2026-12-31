@@ -7,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IMessageSearchStore"/>.

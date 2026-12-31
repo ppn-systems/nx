@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Setting and removing a member's reaction.</summary>
 internal static class MessageReactionSql

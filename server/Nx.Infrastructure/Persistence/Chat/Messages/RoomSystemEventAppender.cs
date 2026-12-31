@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Contracts.Chat.Messages;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Appends a <see cref="MessageKind.System"/> line to a room's timeline.</summary>
 internal static class RoomSystemEventAppender

@@ -4,7 +4,7 @@
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Pinned messages.</summary>
 internal static class MessagePinSql

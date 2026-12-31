@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>One member's catch-up of a room: the changed rows, and what that member no longer sees.</summary>
 /// <param name="Limited"><paramref name="Messages"/> is the newest page and the client replaces its local copy.</param>

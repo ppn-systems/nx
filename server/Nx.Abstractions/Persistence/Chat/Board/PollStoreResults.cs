@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Board;
 
 /// <summary>Outcome of a poll store operation.</summary>
 public enum PollStoreStatus

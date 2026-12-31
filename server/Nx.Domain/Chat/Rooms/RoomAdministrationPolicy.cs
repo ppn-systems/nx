@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// What an organization administrator holding <see cref="Permissions.ChatRoomAdminister"/> may do to a channel they

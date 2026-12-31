@@ -3,10 +3,10 @@
 
 using System;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Messages;
 
 /// <summary>
 /// Durable acknowledgement outcome of <see cref="IRoomMessagingService.SendMessageAsync"/>.

@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Board;
 
 /// <summary>
 /// Segregated application service managing shared notes and reminders on a room's board.

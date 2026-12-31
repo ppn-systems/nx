@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>
 /// Narrow persistence port for the shared caller room-access guard: reads a room and the caller's membership together.

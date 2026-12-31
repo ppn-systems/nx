@@ -4,10 +4,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>
 /// Segregated persistence port for editing and recalling room messages. Every effective mutation consumes exactly one room sequence and sets <c>mod_seq</c> to it.

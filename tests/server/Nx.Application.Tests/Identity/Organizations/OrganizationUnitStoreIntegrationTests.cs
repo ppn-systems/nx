@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Rooms;

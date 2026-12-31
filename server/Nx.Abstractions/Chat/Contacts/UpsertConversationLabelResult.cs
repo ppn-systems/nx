@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Contacts;
 
 /// <summary>
 /// Result of creating or updating a personal conversation label.

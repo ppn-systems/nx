@@ -4,7 +4,7 @@
 using Nx.Infrastructure.Persistence.Chat;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>The deletion of files of chat messages.</summary>
 internal static class FileDeletionSql

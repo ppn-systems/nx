@@ -3,10 +3,10 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>What one administration write did, for the caller to publish after the commit.</summary>
 public sealed record AdministeredRoomChange

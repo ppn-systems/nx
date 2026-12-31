@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Contacts;
 
 /// <summary>
 /// Pure validation and normalization rules for intra-organization contacts and friend requests.

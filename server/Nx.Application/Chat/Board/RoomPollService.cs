@@ -6,17 +6,19 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Board;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Board;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Board;
 
 /// <summary>
 /// Polls. A create is a send with a poll, so it takes every rule of a send. A vote needs membership only, takes no room sequence

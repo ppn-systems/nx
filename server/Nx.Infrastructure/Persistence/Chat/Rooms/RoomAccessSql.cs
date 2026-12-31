@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>A room read together with the caller's membership, for access checks.</summary>
 internal static class RoomAccessSql

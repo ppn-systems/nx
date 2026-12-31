@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Abstractions.Persistence.Chat;
 using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.OrganizationUnits;

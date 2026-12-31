@@ -5,7 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
@@ -14,7 +14,7 @@ using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Realtime;
+using Nx.Handlers.Realtime.Notifiers;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime;
@@ -74,7 +74,7 @@ public sealed class ChatRealtimeNotifierTests
         TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
-        Nx.Domain.Chat.MessageRecord reply = RealtimeHelpers.Message(organization, room, 3) with { QuotedSenderId = quoted };
+        Nx.Domain.Chat.Messages.MessageRecord reply = RealtimeHelpers.Message(organization, room, 3) with { QuotedSenderId = quoted };
 
         await notifier.PublishRoomMessageCreatedAsync(organization, reply, null, CancellationToken.None);
         await notifier.PublishRoomMessageChangedAsync(organization, reply with { ModSeq = 4 }, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
@@ -93,7 +93,7 @@ public sealed class ChatRealtimeNotifierTests
         TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
-        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 9, Body = "edited text" };
+        Nx.Domain.Chat.Messages.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 9, Body = "edited text" };
 
         await notifier.PublishRoomMessageChangedAsync(organization, record, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
 
@@ -113,7 +113,7 @@ public sealed class ChatRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
         // The committed recalled row has no body; even a row that still held text must be blanked by the wire mapper.
-        Nx.Domain.Chat.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
+        Nx.Domain.Chat.Messages.MessageRecord record = RealtimeHelpers.Message(organization, room, 3) with { ModSeq = 4, Body = Original, RecalledAt = DateTimeOffset.UtcNow };
 
         await notifier.PublishRoomMessageChangedAsync(organization, record, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageRecalled, null, CancellationToken.None);
 
@@ -211,7 +211,7 @@ public sealed class ChatRealtimeNotifierTests
         TestConnection other = _kit.Connect(organization, member);
         TestConnection foreign = _kit.Connect(RealtimeIds.NewOrganization(), member);
         await using ChatRealtimeNotifier notifier = this.Create();
-        Nx.Domain.Chat.PollRecord poll = new() { Options = ["a", "b"], Counts = [0, 1], VoterCount = 1 };
+        Nx.Domain.Chat.Board.PollRecord poll = new() { Options = ["a", "b"], Counts = [0, 1], VoterCount = 1 };
 
         await notifier.PublishOwnPollVoteAsync(organization, member, room, message, poll, voting.Id, CancellationToken.None);
 

@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Contacts;
 
 /// <summary>
 /// Command to create or update a member's personal conversation label.

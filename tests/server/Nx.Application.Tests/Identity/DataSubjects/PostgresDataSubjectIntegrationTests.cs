@@ -23,13 +23,13 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
@@ -769,16 +769,16 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
             ("i", Guid.CreateVersion7()),
             ("r", room),
             ("x", other)).ConfigureAwait(true);
-        Nx.Infrastructure.Persistence.Chat.PostgresMessageSearchStore search = new(_runtimeDataSource!);
+        Nx.Infrastructure.Persistence.Chat.Messages.PostgresMessageSearchStore search = new(_runtimeDataSource!);
 
-        IReadOnlyList<Nx.Domain.Chat.MessageRecord> before = await search.SearchMessagesAllRoomsAsync(organization, member, "hello", null, null, null, 50).ConfigureAwait(true);
+        IReadOnlyList<Nx.Domain.Chat.Messages.MessageRecord> before = await search.SearchMessagesAllRoomsAsync(organization, member, "hello", null, null, null, 50).ConfigureAwait(true);
         Assert.Equal(2, before.Count);
         Assert.All(before, static m => Assert.False(m.SenderErased));
 
         DataSubjectRequest request = await ClaimedAsync(store.DataSubjects.Requests, organization, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
         _ = await new DataSubjectErasureRunner(store.DataSubjects.Requests, store.DataSubjects.State, store.DataSubjects.Erasure, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
-        IReadOnlyList<Nx.Domain.Chat.MessageRecord> after = await search.SearchMessagesAllRoomsAsync(organization, member, "hello", null, null, null, 50).ConfigureAwait(true);
+        IReadOnlyList<Nx.Domain.Chat.Messages.MessageRecord> after = await search.SearchMessagesAllRoomsAsync(organization, member, "hello", null, null, null, 50).ConfigureAwait(true);
         Assert.Equal(2, after.Count);
         Assert.All(after, m => Assert.Equal(m.SenderId == member, m.SenderErased));
         Assert.Contains(after, static m => m.SenderErased);
@@ -790,7 +790,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(Nx.Infrastructure.Persistence.Chat.RoomTimelineSql.GetRoomHistoryBefore, conn);
+            using NpgsqlCommand cmd = new(Nx.Infrastructure.Persistence.Chat.Messages.RoomTimelineSql.GetRoomHistoryBefore, conn);
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = organization.Value });
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = room });
             _ = cmd.Parameters.Add(new NpgsqlParameter { Value = 100L });
@@ -802,7 +802,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
             {
                 while (await reader.ReadAsync().ConfigureAwait(false))
                 {
-                    Nx.Domain.Chat.MessageRecord row = await Nx.Infrastructure.Persistence.Chat.ChatDataReaderMapper.ReadMessageRowAsync(reader, CancellationToken.None).ConfigureAwait(false);
+                    Nx.Domain.Chat.Messages.MessageRecord row = await Nx.Infrastructure.Persistence.Chat.ChatDataReaderMapper.ReadMessageRowAsync(reader, CancellationToken.None).ConfigureAwait(false);
                     rows.Add((row.SenderId.Value, row.SenderErased, row.Body));
                 }
             }

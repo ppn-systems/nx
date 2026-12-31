@@ -12,7 +12,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 /// <summary>
 /// Ephemeral room presence fan-out (typing and read receipts) to the caller-organization room group. Best-effort; payloads carry ids only.

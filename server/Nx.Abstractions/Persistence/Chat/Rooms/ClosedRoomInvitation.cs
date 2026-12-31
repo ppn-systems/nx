@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>A pending room invitation that a membership write settled or cancelled, reported so its invitee's open list can drop it.</summary>
 /// <param name="InviteeId">The invited member.</param>

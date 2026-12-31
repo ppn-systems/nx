@@ -6,11 +6,13 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
-using Nx.Domain.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Chat.Board;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>
 /// Completes the snapshot of a changed message inside the batch of the write: its reaction chips, its mentions, its poll and the members

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Messages;
 
 /// <summary>
 /// Segregated application service serving room summaries, delta timeline sync, and keyset history pagination.

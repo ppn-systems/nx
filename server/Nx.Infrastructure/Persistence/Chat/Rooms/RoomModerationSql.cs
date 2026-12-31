@@ -1,10 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Chat.Messages;
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>Room profile, management settings, member roles and archiving.</summary>
 internal static class RoomModerationSql

@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Domain.Chat.Rooms;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Pure domain notification routing policy deciding whether a committed message triggers a notification outbox row.

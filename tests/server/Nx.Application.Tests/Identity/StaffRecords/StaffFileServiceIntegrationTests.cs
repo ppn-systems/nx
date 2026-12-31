@@ -30,6 +30,7 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;

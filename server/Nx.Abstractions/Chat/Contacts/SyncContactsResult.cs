@@ -3,9 +3,10 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Rooms;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Contacts;
 
 /// <summary>
 /// Result of synchronizing a member's intra-organization contacts, friend requests,

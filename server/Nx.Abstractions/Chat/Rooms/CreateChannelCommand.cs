@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Command to create a public or private channel inside the caller's organization.

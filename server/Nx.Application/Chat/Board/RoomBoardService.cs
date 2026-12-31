@@ -5,16 +5,20 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Board;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Board;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Board;
 
 /// <summary>
 /// Implements group board (notes, announcements, polls, reminders) operations.

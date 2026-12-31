@@ -5,11 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Board;
 
 /// <summary>Polls in internal rooms: create, vote, close, read and list voters.</summary>
 public interface IRoomPollService

@@ -11,7 +11,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Contracts.Identity.Audit;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

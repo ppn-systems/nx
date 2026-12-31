@@ -8,10 +8,10 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Administration of the organization's channels by a holder of <c>chat.room.administer</c>. It never returns a

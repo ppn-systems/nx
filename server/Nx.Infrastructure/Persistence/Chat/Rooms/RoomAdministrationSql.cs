@@ -4,7 +4,7 @@
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>
 /// Channel administration. No statement here selects a message body, a topic, a sender or a read position.

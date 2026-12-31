@@ -5,18 +5,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Messages;
 
 /// <summary>
 /// Handles per-member message reactions: validates the emoji, membership and permission, delegates the sequenced write to

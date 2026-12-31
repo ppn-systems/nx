@@ -7,17 +7,18 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Storage;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Identity;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IFileDeletionStore"/>. Lock order: organization (shared), room row, messages, stored

@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>
 /// The file library: the committed files of the organization, without those only a recalled, expired or cleared message holds.

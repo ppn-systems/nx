@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Segregated application service port binding an authenticated connection to its room timeline groups.

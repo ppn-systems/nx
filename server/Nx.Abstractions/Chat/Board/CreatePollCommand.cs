@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Board;
 
 /// <summary>Command to create a poll.</summary>
 public sealed record CreatePollCommand

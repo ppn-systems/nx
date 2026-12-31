@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>
 /// Domain record for a note or reminder on a room's shared board.

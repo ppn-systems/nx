@@ -5,10 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>What <see cref="IRoomInvitationStore.CreateRoomInvitationAsync"/> did.</summary>
 public enum RoomInvitationCreateStatus

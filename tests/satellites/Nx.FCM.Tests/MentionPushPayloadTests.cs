@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.FCM.Payload;
 using Xunit;
 

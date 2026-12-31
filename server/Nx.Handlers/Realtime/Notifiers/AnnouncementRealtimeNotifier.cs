@@ -12,7 +12,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Announcements.S2C;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class AnnouncementRealtimeNotifier : IAnnouncementRealtimeNotifier
 {

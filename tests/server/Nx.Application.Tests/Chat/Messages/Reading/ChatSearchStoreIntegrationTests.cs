@@ -10,15 +10,16 @@ using System.Text;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Server.TestDoubles;
 using Xunit;
 

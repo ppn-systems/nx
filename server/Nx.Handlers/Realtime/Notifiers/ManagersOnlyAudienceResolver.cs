@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 /// <summary>
 /// Used when no resolver is composed; the audience cannot be known, so only managers receive the push.

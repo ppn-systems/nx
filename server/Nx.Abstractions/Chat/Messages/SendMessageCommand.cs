@@ -3,10 +3,10 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Messages;
 
 /// <summary>
 /// Command to send a message (or inline quote-reply) to a room.

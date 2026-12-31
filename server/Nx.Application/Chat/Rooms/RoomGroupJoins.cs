@@ -4,11 +4,11 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Rooms;
 
 /// <summary>
 /// Room group joins that cannot outlive a removal. The caller opens the watch before it reads or writes the membership it

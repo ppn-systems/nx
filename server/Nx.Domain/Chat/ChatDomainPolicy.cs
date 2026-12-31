@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Text;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Chat;

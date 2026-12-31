@@ -4,7 +4,7 @@
 using System;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>A reminder whose time came and that has not fired: also the position a page of them is read after.</summary>
 public readonly record struct DueReminder(BoardItemId ItemId, RoomId RoomId, DateTimeOffset DueAt);

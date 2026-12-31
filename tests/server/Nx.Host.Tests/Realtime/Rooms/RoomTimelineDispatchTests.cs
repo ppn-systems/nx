@@ -10,11 +10,12 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Network.Connections;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Realtime;
+using Nx.Handlers.Realtime.Notifiers;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime.Rooms;

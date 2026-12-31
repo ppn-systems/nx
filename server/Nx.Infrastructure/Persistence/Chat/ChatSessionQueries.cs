@@ -7,9 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Chat;
-using Nx.Domain.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.Chat.Messages;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 

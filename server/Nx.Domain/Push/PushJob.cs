@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 
 namespace Nx.Domain.Push;
 

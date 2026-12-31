@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// Domain projection of a room member with display metadata.

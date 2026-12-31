@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identity;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// Pure domain RBAC evaluator combining organization <see cref="EffectivePermissionSet"/>

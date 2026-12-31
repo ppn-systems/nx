@@ -3,7 +3,7 @@
 
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>Storage sums and the organization's limit. Rows that share an object key are one stored file.</summary>
 internal static class StorageUsageSql

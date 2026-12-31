@@ -4,7 +4,7 @@
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Rooms;
 
 /// <summary>The read-only audited oversee path; every statement filters <c>organization_id</c>.</summary>
 internal static class RoomOverseeSql

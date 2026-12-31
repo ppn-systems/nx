@@ -4,17 +4,17 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 
-namespace Nx.Application.Chat;
+namespace Nx.Application.Chat.Messages;
 
 /// <summary>
 /// Outcome of resolving the attachment of a send: <see cref="Attachment"/> is meaningful only when <see cref="Status"/> is <see cref="OpStatus.Ok"/>.

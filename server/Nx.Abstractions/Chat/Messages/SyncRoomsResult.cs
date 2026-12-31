@@ -3,9 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Messages;
 
 /// <summary>
 /// Outcome of <see cref="IRoomSyncService.SyncRoomsAsync"/>.

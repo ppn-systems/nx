@@ -5,10 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Contacts;
 
 /// <summary>
 /// Organization-isolated persistence port for personal contacts and friend requests.

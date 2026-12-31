@@ -4,9 +4,10 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Domain representation of a committed message in a room timeline.

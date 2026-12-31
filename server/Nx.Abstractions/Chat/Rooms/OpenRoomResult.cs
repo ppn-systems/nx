@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Outcome of opening a direct room or creating a channel.

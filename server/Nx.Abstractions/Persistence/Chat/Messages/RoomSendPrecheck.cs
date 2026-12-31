@@ -3,10 +3,10 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Identity.Members;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>
 /// Everything <c>SendMessageAsync</c> needs to evaluate its pre-send checks, read in one transaction.

@@ -7,7 +7,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Contacts;
 
 /// <summary>
 /// Segregated application service managing intra-organization contacts, friend requests,

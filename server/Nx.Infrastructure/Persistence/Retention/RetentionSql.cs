@@ -152,7 +152,7 @@ internal static class RetentionSql
         """;
 
     // One predicate for recall and purge.
-    internal const string RecomputeMentionCounts = Chat.MessageMutationSql.RecomputeMentionCounts;
+    internal const string RecomputeMentionCounts = Chat.Messages.MessageMutationSql.RecomputeMentionCounts;
 
     // Promotes Recalled chat attachments whose grace has passed to the PendingDelete queue; the existing delete step then removes the blob and the
     // row only after IStoredObjectInspector confirms. $2 = recalled-before cutoff, $3 = now, $4 = limit.

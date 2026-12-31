@@ -5,11 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Domain.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Board;
 
 /// <summary>
 /// Votes and reads of polls. A poll is written with its message by <see cref="IRoomTimelineStore.AppendMessageAsync"/>.

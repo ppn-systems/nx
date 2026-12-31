@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Contacts;
 
 /// <summary>
 /// Domain representation of an accepted intra-organization friend contact.

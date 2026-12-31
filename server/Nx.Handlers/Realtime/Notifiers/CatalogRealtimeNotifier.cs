@@ -14,7 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Tags;
 using Nx.Handlers.Internal;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class CatalogRealtimeNotifier : ICatalogRealtimeNotifier
 {

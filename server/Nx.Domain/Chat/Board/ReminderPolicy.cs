@@ -4,9 +4,10 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>Pure rules of a reminder that fires.</summary>
 public static class ReminderPolicy

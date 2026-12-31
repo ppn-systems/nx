@@ -4,10 +4,10 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Messages;
 
 /// <summary>
 /// Input parameters for <see cref="IRoomTimelineStore.AppendMessageAsync"/>.

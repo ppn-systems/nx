@@ -4,7 +4,7 @@
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>
 /// The one predicate for which mentions count in <c>room_member.mention_count</c>, used by mark-read, recall, the retention purge,

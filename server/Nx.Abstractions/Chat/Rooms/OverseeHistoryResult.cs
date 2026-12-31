@@ -3,9 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>
 /// Outcome of <see cref="IRoomOverseeService.ReadOverseeRoomHistoryAsync"/>.

@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Contacts;
 
 /// <summary>
 /// Result of sending an intra-organization friend request.

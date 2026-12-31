@@ -19,7 +19,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNotifier
 {

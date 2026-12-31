@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Chat;
+namespace Nx.Abstractions.Chat.Rooms;
 
 /// <summary>Segregated application service that opens or creates rooms.</summary>
 public interface IRoomCreationService

@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>
 /// The state of one poll. It carries no other member's id: the anonymous rule then has one place, the voter list.

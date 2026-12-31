@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels;
@@ -18,12 +18,14 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.S2C;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtimeNotifier, IAsyncDisposable
 {

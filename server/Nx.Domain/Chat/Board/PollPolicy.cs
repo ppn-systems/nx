@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>Limits and rules of a poll.</summary>
 public static class PollPolicy

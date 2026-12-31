@@ -3,7 +3,7 @@
 
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>Result of atomically accepting a room invitation and joining the room.</summary>
 public sealed record RoomInvitationAcceptResult

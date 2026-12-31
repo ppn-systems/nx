@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Board;
 
 /// <summary>A validated poll waiting to be written with its message.</summary>
 /// <param name="Options">Trimmed option texts.</param>

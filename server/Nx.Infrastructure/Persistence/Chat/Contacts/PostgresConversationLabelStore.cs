@@ -7,12 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Contacts;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Contacts;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IConversationLabelStore"/>.

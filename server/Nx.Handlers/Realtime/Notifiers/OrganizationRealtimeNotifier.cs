@@ -13,7 +13,7 @@ using Nx.Contracts.Identity.Settings.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Handlers.Realtime;
+namespace Nx.Handlers.Realtime.Notifiers;
 
 internal sealed class OrganizationRealtimeNotifier : IOrganizationRealtimeNotifier
 {

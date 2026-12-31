@@ -4,7 +4,7 @@
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>
 /// Read-only projection of a channel an auditor may review in oversee mode.

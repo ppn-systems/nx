@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 
 namespace Nx.FCM.Payload;
 

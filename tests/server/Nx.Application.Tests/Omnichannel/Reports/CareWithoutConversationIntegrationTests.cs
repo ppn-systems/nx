@@ -13,7 +13,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FollowUps;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;

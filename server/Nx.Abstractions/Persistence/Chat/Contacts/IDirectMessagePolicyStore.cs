@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Contacts;
 
 /// <summary>
 /// Organization-isolated persistence port for stranger direct-messaging privacy preferences.

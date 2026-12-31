@@ -4,7 +4,7 @@
 using Nx.Infrastructure.Persistence.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
-namespace Nx.Infrastructure.Persistence.Chat;
+namespace Nx.Infrastructure.Persistence.Chat.Messages;
 
 /// <summary>Appending a message under the room lock, with its fan-out.</summary>
 internal static class RoomMessageAppendSql

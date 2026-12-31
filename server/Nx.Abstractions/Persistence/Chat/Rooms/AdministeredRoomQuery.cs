@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Administration;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence.Chat;
+namespace Nx.Abstractions.Persistence.Chat.Rooms;
 
 /// <summary>One page of the channel list for administration.</summary>
 /// <param name="NameQuery">Part of the name, matched without accents; empty for no name filter.</param>

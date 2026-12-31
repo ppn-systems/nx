@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Messages;
 
 /// <summary>
 /// Aggregated reaction chip of one emoji on a message.

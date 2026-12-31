@@ -7,9 +7,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Messages;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages.Reading;

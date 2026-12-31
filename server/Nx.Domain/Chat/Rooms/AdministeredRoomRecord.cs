@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Domain.Chat;
+namespace Nx.Domain.Chat.Rooms;
 
 /// <summary>One channel as an administrator sees it: facts about the room, nothing that was said in it.</summary>
 public sealed record AdministeredRoomRecord
