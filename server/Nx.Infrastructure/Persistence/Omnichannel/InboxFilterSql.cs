@@ -63,6 +63,13 @@ internal static class InboxFilterSql
               ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
             """;
 
+        // $3 apply visibility, $4 accounts: what Count counts among.
+        internal const string Countable = $"""
+            c.organization_id = $1
+            AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
+            AND ($4::uuid[] IS NULL OR c.channel_account_id = ANY($4::uuid[]))
+            """;
+
         internal const string Columns = $"""
             SELECT {ConversationSummarySqlColumns.Head}
             {ConversationSummarySqlColumns.MemberReadState}
@@ -124,14 +131,25 @@ internal static class InboxFilterSql
         ORDER BY c.waiting_since, c.id;
         """;
 
-    // $3 apply visibility, $4 accounts.
+    // $3 apply visibility, $4 accounts. Each figure is at most 100, because a badge shows "99+" above 99: every count stops
+    // there instead of reading the whole inbox. Unread walks the newest conversations first, where the unread ones mostly are,
+    // so that it stops after few looks into the messages.
     internal const string Count = $"""
-        SELECT (count(*) FILTER (WHERE {Conditions.Waiting}))::int,
-               (count(*) FILTER (WHERE {Conditions.Unread}))::int,
-               (count(*) FILTER (WHERE cardinality(c.assignee_member_ids) = 0))::int
-        {Conditions.From}
-        WHERE c.organization_id = $1
-          AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
-          AND ($4::uuid[] IS NULL OR c.channel_account_id = ANY($4::uuid[]));
+        SELECT (SELECT count(*)::int
+                FROM (SELECT 1
+                      {Conditions.From}
+                      WHERE {Conditions.Countable} AND {Conditions.Waiting}
+                      LIMIT 100) AS w),
+               (SELECT count(*)::int
+                FROM (SELECT 1
+                      {Conditions.From}
+                      WHERE {Conditions.Countable} AND {Conditions.Unread}
+                      ORDER BY c.last_message_at DESC NULLS LAST, c.id
+                      LIMIT 100) AS u),
+               (SELECT count(*)::int
+                FROM (SELECT 1
+                      {Conditions.From}
+                      WHERE {Conditions.Countable} AND cardinality(c.assignee_member_ids) = 0
+                      LIMIT 100) AS n);
         """;
 }

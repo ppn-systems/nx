@@ -327,6 +327,26 @@ public sealed class InboxFilterStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task EachCount_StopsAt100_InsideItsOrganization()
+    {
+        Tenant t = await this.SeedTenantAsync("capped").ConfigureAwait(true);
+        Tenant other = await this.SeedTenantAsync("uncapped").ConfigureAwait(true);
+        // Every row waits, is unread and is assigned to nobody.
+        await this.SeedManyAsync(t, 99).ConfigureAwait(true);
+        await this.SeedManyAsync(other, 5).ConfigureAwait(true);
+        // As the superuser, which row-level security does not bind: each count must filter by organization itself.
+        PostgresInboxFilterStore unbound = new(_admin!);
+        Task<InboxCounts> Count() => unbound.CountAsync(t.Id, new MemberId(t.Member), false, []);
+        Assert.Equal(new InboxCounts(99, 99, 99), await Count().ConfigureAwait(true));
+
+        await this.SeedManyAsync(t, 1).ConfigureAwait(true);
+        Assert.Equal(new InboxCounts(100, 100, 100), await Count().ConfigureAwait(true));
+
+        await this.SeedManyAsync(t, 1).ConfigureAwait(true);
+        Assert.Equal(new InboxCounts(100, 100, 100), await Count().ConfigureAwait(true));
+    }
+
     private static string Sql(DateTimeOffset? time)
         => time is { } value ? $"'{value.ToString("yyyy-MM-dd HH:mm:ss.ffffffK", CultureInfo.InvariantCulture)}'" : "NULL";
 
@@ -391,6 +411,14 @@ public sealed class InboxFilterStoreIntegrationTests : IAsyncLifetime
         Guid stage = Guid.CreateVersion7();
         await this.ExecAsync($"INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES ('{tenant.Id.Value}', '{stage}', '{stage:N}', now(), now())").ConfigureAwait(false);
         return stage;
+    }
+
+    private async Task SeedManyAsync(Tenant tenant, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            _ = await this.SeedAsync(tenant, new() { At = s_now, Waiting = s_now, Inbound = 1 }).ConfigureAwait(false);
+        }
     }
 
     // A contact with one conversation, and whatever the filters look at.
