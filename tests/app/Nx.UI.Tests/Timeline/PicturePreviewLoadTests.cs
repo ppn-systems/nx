@@ -101,7 +101,7 @@ public sealed class PicturePreviewLoadTests
             };
             scene.Page.Add(picture);
             scene.Push(picture);
-            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
 
             // Another picture arrives: its download shows that the rows were drawn and asked for again.
             await ArriveAsync().ConfigureAwait(true);
@@ -109,14 +109,14 @@ public sealed class PicturePreviewLoadTests
 
             // Still failing: the reconnect tries once, and no later rebuild tries again.
             scene.Reconnect();
-            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 2).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.DownloadsOf(picture) == 2).ConfigureAwait(true);
             await ArriveAsync().ConfigureAwait(true);
             Assert.Equal(2, scene.DownloadsOf(picture));
 
             works = true;
             scene.Reconnect();
 
-            await PictureScene.UntilAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
             Assert.Equal(3, scene.DownloadsOf(picture));
         }
 
@@ -125,7 +125,7 @@ public sealed class PicturePreviewLoadTests
             ChatMessageItem other = scene.Next(PictureScene.Picture());
             scene.Page.Add(other);
             scene.Push(other);
-            await PictureScene.UntilAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
         }
     }
 
@@ -138,18 +138,18 @@ public sealed class PicturePreviewLoadTests
         {
             scene.Download = static _ => Task.FromResult<byte[]?>(null);
             scene.Push(picture);
-            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
             ChatMessageItem other = scene.Next(PictureScene.Picture());
             scene.Download = id => Task.FromResult<byte[]?>(id == other.Attachment!.ObjectId ? [4, 2] : null);
             scene.Push(other);
-            await PictureScene.UntilAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
 
             scene.Download = static _ => Task.FromResult<byte[]?>([4, 2]);
             _ = scene.Session.LoadRoomsAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromException<IReadOnlyList<ConversationRoomItem>>(new TimeoutException()));
             scene.Reconnect();
 
-            await PictureScene.UntilAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
+            await scene.ArrivedAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
         }
     }
 

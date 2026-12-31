@@ -399,8 +399,38 @@ public sealed partial class ConversationListViewModel : ObservableObject
         _contacts.RebuildViews();
     }
 
+    private int _refreshHolds;
+    private bool _refreshHeld;
+
+    /// <summary>Makes one refresh of all that is asked for until the returned value is disposed.</summary>
+    internal RefreshHold HoldRefresh()
+    {
+        _refreshHolds++;
+        return new RefreshHold(this);
+    }
+
+    private void ReleaseRefresh()
+    {
+        if (--_refreshHolds == 0 && _refreshHeld)
+        {
+            _refreshHeld = false;
+            this.RefreshConversationList();
+        }
+    }
+
+    internal readonly struct RefreshHold(ConversationListViewModel list) : IDisposable
+    {
+        public void Dispose() => list.ReleaseRefresh();
+    }
+
     internal void RefreshConversationList()
     {
+        if (_refreshHolds > 0)
+        {
+            _refreshHeld = true;
+            return;
+        }
+
         DateTimeOffset now = _time.GetUtcNow();
         List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms = [];
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
@@ -89,16 +90,6 @@ public sealed record MessageRowModel(
             && this.Rights == other.Rights
             && this.Content with { BodySpans = other.Content.BodySpans } == other.Content
             && this.Content.BodySpans.SequenceEqual(other.Content.BodySpans)
-            && IsSameMessage(this.Message, other.Message);
+            && MessageCopies.IsSame(this.Message, other.Message);
     }
-
-    // Record equality compares lists by reference; a re-read message with equal lists is the same message.
-    private static bool IsSameMessage(ChatMessageItem a, ChatMessageItem b)
-        => ReferenceEquals(a, b)
-            || (a with { Reactions = b.Reactions, MentionedMemberIds = b.MentionedMemberIds } == b
-                && a.MentionedMemberIds.SequenceEqual(b.MentionedMemberIds)
-                && a.Reactions.Count == b.Reactions.Count
-                && a.Reactions.Zip(b.Reactions).All(static pair =>
-                    pair.First with { ReactorIds = pair.Second.ReactorIds } == pair.Second
-                    && pair.First.ReactorIds.SequenceEqual(pair.Second.ReactorIds)));
 }

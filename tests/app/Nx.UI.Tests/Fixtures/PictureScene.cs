@@ -37,8 +37,11 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public static readonly Guid ThirdRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f617");
 
+    private readonly FakeTimeProvider _time;
+
     private PictureScene(FakeTimeProvider time, PictureBudget? pictures, IUIDispatcher? ui = null)
     {
+        _time = time;
         this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ConversationRoomItem room = new()
         {
@@ -279,6 +282,22 @@ internal sealed class PictureScene : IAsyncDisposable
             await Task.Delay(5, timeout.Token).ConfigureAwait(true);
         }
     }
+
+    /// <summary>
+    /// <see cref="UntilAsync"/> while the clock moves on: pictures after the first are shown together when a short
+    /// wait of the workspace ends.
+    /// </summary>
+    public Task ArrivedAsync(Func<bool> condition)
+        => UntilAsync(() =>
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            _time.Advance(TimeSpan.FromMilliseconds(100));
+            return false;
+        });
 
     public ValueTask DisposeAsync() => this.Workspace.DisposeAsync();
 }

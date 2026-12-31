@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -275,6 +276,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.UnwatchFriendInvites();
         _expiry.Dispose();
         _pollEnds.Dispose();
+        this.StopPictureWait();
         _operations.Dispose();
         this.ReadMarker.Dispose();
         this.History.Dispose();
@@ -374,12 +376,16 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         if (_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages)
             && messages is not null
-            && messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null || m.FriendInvite is not null)
+            && OffersByConnection(messages)
             && _cache.FindRoom(_room.ActiveRoomId) is { } open)
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
         }
     }
+
+    // The connection decides what a poll or a friend request card offers, and nothing else in the rows.
+    private static bool OffersByConnection(List<ChatMessageItem> messages)
+        => messages.Exists(static m => m.Poll is not null || m.ChannelPoll is not null || m.FriendInvite is not null);
 
     private void ShowEndedPolls()
     {
@@ -476,6 +482,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _staleKeepsPlace = false;
         }
 
+        // This build shows the pictures that waited.
+        _waitingPictureRoomId = Guid.Empty;
+
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
             this.ClearRows();
@@ -490,6 +499,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.MessageDetails.Follow(seen);
         if (!isSameRoom)
         {
+            // The first picture of this room shows at once.
+            this.StopPictureWait();
             _rowActions.DropPollVoters();
             // A picture that did not load is asked for again when a room is opened.
             _picturesAsked.Clear();
@@ -526,7 +537,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.SharedMedia.Follow(room.RoomId);
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher) { DownloadFailed = this.OnPictureDownloadFailed };
-        _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady, _letGo);
+        _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnPictureArrived, _letGo);
         this.RowsBuilt?.Invoke();
         this.ScheduleTrim();
     }
@@ -593,11 +604,20 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
+    private void OnPictureArrived(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
+    {
+        if (this.TakePictureBytes(roomId, messageId, bytes, loadedFromDisk))
+        {
+            this.ShowArrivedPicture(roomId);
+        }
+    }
+
+    // Gives the held row the bytes; false when nothing held takes them.
+    private bool TakePictureBytes(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
     {
         if (_disposed || !_cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) || messages is null)
         {
-            return;
+            return false;
         }
 
         bool found = false;
@@ -620,7 +640,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         if (!found)
         {
-            return;
+            return false;
         }
 
         _ = _letGo.Remove(messageId);
@@ -632,7 +652,62 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _cache.MarkAttachmentLoaded(messageId);
         }
 
-        this.ScheduleRebuild(roomId);
+        return true;
+    }
+
+    // Downloads end at different moments: the first picture shows at once, those that follow within this time
+    // together at its end, and so on while more arrive.
+    private static readonly TimeSpan s_pictureWait = TimeSpan.FromMilliseconds(100);
+    private ITimer? _pictureWait;
+    private int _pictureWaits;
+    private Guid _waitingPictureRoomId;
+
+    // Never marks the rows as stale while it waits: what is pushed meanwhile shows in its own pass.
+    private void ShowArrivedPicture(Guid roomId)
+    {
+        if (_disposed || roomId == Guid.Empty || roomId != _room.ActiveRoomId)
+        {
+            return;
+        }
+
+        if (_pictureWait is null)
+        {
+            this.StartPictureWait();
+            this.ScheduleRebuild(roomId);
+        }
+        else if (roomId != _staleRoomId)
+        {
+            _waitingPictureRoomId = roomId;
+        }
+    }
+
+    private void StartPictureWait()
+    {
+        int wait = ++_pictureWaits;
+        _pictureWait = _time.CreateTimer(_ => _dispatcher.Post(() => this.EndPictureWait(wait)), null, s_pictureWait, Timeout.InfiniteTimeSpan);
+    }
+
+    private void StopPictureWait()
+    {
+        _pictureWait?.Dispose();
+        _pictureWait = null;
+        _waitingPictureRoomId = Guid.Empty;
+    }
+
+    private void EndPictureWait(int wait)
+    {
+        if (_pictureWait is null || wait != _pictureWaits)
+        {
+            return;
+        }
+
+        Guid waiting = _waitingPictureRoomId;
+        this.StopPictureWait();
+        if (waiting != Guid.Empty && waiting == _room.ActiveRoomId)
+        {
+            this.StartPictureWait();
+            this.ScheduleRebuild(waiting);
+        }
     }
 
     // The room whose rows on screen are behind what is held.
@@ -652,12 +727,23 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _staleRoomId = roomId;
         if (!posted)
         {
-            _dispatcher.Post(this.ShowStaleRows);
+            _dispatcher.Post(this.ShowPostedRows);
         }
     }
 
-    // Also called by whatever reads the rows before that pass. A room left since then is built when it is opened.
+    // For whatever reads the rows before that pass: they also get the pictures that wait.
     private void ShowStaleRows()
+    {
+        if (_staleRoomId == Guid.Empty && _waitingPictureRoomId == _room.ActiveRoomId)
+        {
+            _staleRoomId = _waitingPictureRoomId;
+        }
+
+        this.ShowPostedRows();
+    }
+
+    // A room left since the rows were marked is built when it is opened.
+    private void ShowPostedRows()
     {
         Guid roomId = _staleRoomId;
         bool keepPlace = _staleKeepsPlace;
@@ -698,6 +784,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // The rows go together with what they were built from, so that no message of a closed room is held.
     internal void ClearRows()
     {
+        this.StopPictureWait();
         this.FollowPollOverlays(Guid.Empty, []);
         this.TimelineEntries.Clear();
         _builtMessages = [];
@@ -722,7 +809,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             || this.TimelineEntries.Count == 0
             || !_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages)
             || messages is null
-            || !_builtMessages.SequenceEqual(messages)
+            || _builtMessages.Length != messages.Count
+            || !_builtMessages.Zip(messages).All(static pair => MessageCopies.IsSame(pair.First, pair.Second))
             || !_builtMembers.SetEquals(this.MemberFacts(room)))
         {
             this.RebuildTimeline(room);
@@ -741,7 +829,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         if (_picturesAsked.Add(objectId))
         {
-            _room.Avatars.Request(objectId, _ => this.ScheduleRebuild(_room.ActiveRoomId));
+            _room.Avatars.Request(objectId, _ => this.ShowArrivedPicture(_room.ActiveRoomId));
         }
 
         return null;
@@ -851,7 +939,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             }
 
             _cache.MarkAttachmentLoaded(messageId);
-            this.OnMessageMediaBytesReady(roomId, messageId, bytes, loadedFromDisk: false);
+            if (this.TakePictureBytes(roomId, messageId, bytes, loadedFromDisk: false))
+            {
+                // The member asked: it shows in its own pass.
+                this.ScheduleRebuild(roomId);
+            }
         }
         finally
         {
@@ -869,9 +961,21 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void RetryFailedMedia()
     {
         _mediaHydrator?.ForgetFailures();
-        if (_cache.FindRoom(_room.ActiveRoomId) is { } open)
+        if (_cache.FindRoom(_room.ActiveRoomId) is not { } open
+            || !_cache.TryGetRoomMessages(open.RoomId, out List<ChatMessageItem>? messages)
+            || messages is null)
+        {
+            return;
+        }
+
+        if (OffersByConnection(messages))
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+        }
+        else
+        {
+            // A failed picture keeps its mark until the bytes come: asking again needs no build.
+            _mediaHydrator?.Hydrate(open.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnPictureArrived, _letGo);
         }
     }
 
