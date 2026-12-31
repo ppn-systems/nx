@@ -7,7 +7,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 /// <summary>A room preview is cut between characters as a reader sees them, never inside one.</summary>
 public sealed class RoomPreviewRulesTests

@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// The jobs CI runs for a change, that the tests of a folder run when it changes, and what stands for the publishes it no longer runs on their own: the image builds

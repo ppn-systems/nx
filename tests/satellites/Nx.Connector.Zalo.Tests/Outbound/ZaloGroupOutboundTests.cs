@@ -18,7 +18,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Endpoints;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>A job addresses Zalo with the thread type of its conversation: group for a group, user for a direct conversation, never mixed.</summary>
 public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture

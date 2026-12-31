@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>The static legal pages are rendered and validated at deploy and need no HTTP callback endpoint.</summary>
 public sealed class PortalLegalPagesStructureTests

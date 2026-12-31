@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Guards the Sidecar HTTP surface, pooled body clearing and signature comparison.</summary>
 public sealed partial class SidecarWebhookStructureTests

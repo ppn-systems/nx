@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Shared detector for comparisons against a <c>ChannelKind</c> member, used by the architecture guards.</summary>
 internal static partial class ChannelKindUsageScanner

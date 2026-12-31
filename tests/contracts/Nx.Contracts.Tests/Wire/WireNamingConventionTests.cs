@@ -9,7 +9,7 @@ using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 public sealed class WireNamingConventionTests
 {

@@ -8,7 +8,7 @@ using System.Linq;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>Rules of the ink surfaces of the chat client that a contrast test of the palette cannot see in a view.</summary>
 public sealed class ClientInkButtonGuardTests

@@ -5,7 +5,7 @@ using Nx.Connector.Zalo.Media;
 using Nx.Satellites.Http;
 using Xunit;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Media;
 
 public sealed class ZaloMediaGuardTests
 {

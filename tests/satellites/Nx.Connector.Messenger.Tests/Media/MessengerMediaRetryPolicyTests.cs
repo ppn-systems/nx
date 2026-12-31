@@ -5,7 +5,7 @@ using System;
 using Nx.Connector.Messenger.Inbound;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Media;
 
 public sealed class MessengerMediaRetryPolicyTests
 {

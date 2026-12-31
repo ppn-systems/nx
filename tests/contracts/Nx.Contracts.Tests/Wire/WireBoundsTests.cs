@@ -6,7 +6,7 @@ using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Common.Wire;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 public sealed class WireBoundsTests
 {

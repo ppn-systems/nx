@@ -12,7 +12,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>A caption Zalo cannot carry with a PDF is two jobs; an image caption stays one native call.</summary>
 public sealed class ZaloOutboundPartsTests : ZaloOutboundFixture

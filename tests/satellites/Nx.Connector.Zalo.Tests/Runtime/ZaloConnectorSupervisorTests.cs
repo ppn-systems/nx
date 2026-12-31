@@ -24,7 +24,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 {

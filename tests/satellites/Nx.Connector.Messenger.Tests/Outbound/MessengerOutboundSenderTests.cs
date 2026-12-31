@@ -14,12 +14,13 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 public sealed class MessengerOutboundSenderTests : MessengerOutboundFixture
 {

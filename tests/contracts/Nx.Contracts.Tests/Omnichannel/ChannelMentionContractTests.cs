@@ -5,7 +5,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 public sealed class ChannelMentionContractTests
 {

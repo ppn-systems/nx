@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// A push to <c>master</c> runs no test that its pull requests already ran, and only when GitHub's records prove it.

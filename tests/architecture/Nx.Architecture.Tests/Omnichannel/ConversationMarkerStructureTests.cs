@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Zalo conversation marker sync has a kill switch (account-ban risk); only the connector composition applies the switch.</summary>
 public sealed class ConversationMarkerStructureTests

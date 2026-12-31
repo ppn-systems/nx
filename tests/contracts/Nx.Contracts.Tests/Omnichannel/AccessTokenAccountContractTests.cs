@@ -5,7 +5,7 @@ using System;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 /// <summary>Pins the audit values of channel accounts and keeps the access token off every S2C packet and wire DTO.</summary>
 public sealed class AccessTokenAccountContractTests

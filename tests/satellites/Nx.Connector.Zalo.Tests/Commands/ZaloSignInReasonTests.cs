@@ -25,7 +25,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>Each way a QR sign-in can fail ends with a result that says which, and nothing the provider wrote.</summary>
 public sealed class ZaloSignInReasonTests : IDisposable

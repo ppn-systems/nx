@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>Fails when a persistence-port method has no production caller.</summary>
 public sealed partial class StoreInterfaceCallerGuardTests

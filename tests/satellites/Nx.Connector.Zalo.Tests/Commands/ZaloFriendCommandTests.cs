@@ -25,7 +25,7 @@ using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.TestDoubles;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>Friend lookup and friend request commands: one provider call, never retried, no phone or provider id in any result or log.</summary>
 public sealed class ZaloFriendCommandTests : IDisposable

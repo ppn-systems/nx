@@ -22,7 +22,7 @@ using Xunit;
 using Zalo.Net;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 /// <summary>An account is active only while its listener reports so, and a listener that says nothing is not waited for.</summary>
 public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable

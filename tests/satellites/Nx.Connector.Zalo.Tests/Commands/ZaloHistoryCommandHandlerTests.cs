@@ -22,7 +22,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.TestDoubles;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>On-demand "load older" of a Zalo group: kill switch, capability, per-account rules, one provider call, newest-first ingestion.</summary>
 public sealed class ZaloHistoryCommandHandlerTests

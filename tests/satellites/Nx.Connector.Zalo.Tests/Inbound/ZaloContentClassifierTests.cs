@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 public sealed class ZaloContentClassifierTests
 {

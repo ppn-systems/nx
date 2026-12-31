@@ -17,7 +17,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 /// <summary>The message that a received message quotes: only its id leaves the frame, and nothing in a quote can cost the message.</summary>
 public sealed class ZaloQuoteTests

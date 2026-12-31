@@ -10,7 +10,7 @@ using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>The client offers conversation markers exactly where the server accepts them.</summary>
 public sealed class ThreadMarkerClientStructureTests

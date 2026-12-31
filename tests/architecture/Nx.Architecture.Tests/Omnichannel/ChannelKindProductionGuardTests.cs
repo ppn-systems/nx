@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Contracts.Omnichannel;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Keeps every production assembly that could name a platform free of kind branches, kind imports and stray platform literals.</summary>
 public sealed class ChannelKindProductionGuardTests

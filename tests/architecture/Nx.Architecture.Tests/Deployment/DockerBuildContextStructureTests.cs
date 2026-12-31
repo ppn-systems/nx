@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>
 /// Keeps the image Dockerfiles and <c>.dockerignore</c> consistent with the project graph, so a missing restore-layer

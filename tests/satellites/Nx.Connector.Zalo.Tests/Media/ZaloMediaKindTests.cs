@@ -22,7 +22,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Media;
 
 public sealed class ZaloMediaKindTests
 {

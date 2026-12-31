@@ -7,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>Pins that client interfaces declare no default (body-carrying) instance members.</summary>
 public sealed class ClientInterfaceNoDefaultMembersStructureTests

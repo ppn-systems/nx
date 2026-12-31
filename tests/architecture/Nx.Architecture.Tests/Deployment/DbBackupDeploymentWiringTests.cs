@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>Deterministic text guards for the encrypted off-site backup service and its deploy wiring.</summary>
 public sealed partial class DbBackupDeploymentWiringTests

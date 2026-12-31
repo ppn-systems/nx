@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 public sealed class ChannelCapabilitiesTableTests
 {

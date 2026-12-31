@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// CI runs test projects at once, some of them in parts, with <c>scripts/test-in-parts.py</c>. A test must not fall

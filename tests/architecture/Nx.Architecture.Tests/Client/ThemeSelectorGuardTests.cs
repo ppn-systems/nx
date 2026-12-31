@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
 /// A style of the whole app is tried on the controls its selector does not rule out by type. One that begins with

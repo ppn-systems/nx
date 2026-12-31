@@ -7,7 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
 /// Nx.UI.Tests has exactly one sanctioned way to get an Avalonia platform: the shared headless session declared in

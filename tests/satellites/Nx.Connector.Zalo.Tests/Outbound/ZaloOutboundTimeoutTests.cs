@@ -19,7 +19,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Endpoints;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
 {

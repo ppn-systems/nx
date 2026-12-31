@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Messages;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 /// <summary>Pins the timeline event kind and the emoji allowlist of internal chat reactions.</summary>
 public sealed class ChatReactionContractTests

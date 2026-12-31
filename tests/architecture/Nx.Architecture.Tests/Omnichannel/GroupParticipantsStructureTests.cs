@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Zalo groups: no roster sweep and no group administration (create, rename, members, roles).</summary>
 public sealed class GroupParticipantsStructureTests

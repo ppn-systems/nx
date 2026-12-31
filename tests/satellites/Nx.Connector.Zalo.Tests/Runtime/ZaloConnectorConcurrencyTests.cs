@@ -28,7 +28,7 @@ using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 public sealed class ZaloConnectorConcurrencyTests : IDisposable
 {

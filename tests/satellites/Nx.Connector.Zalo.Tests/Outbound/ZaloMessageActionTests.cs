@@ -23,7 +23,7 @@ using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Zalo.Net.Endpoints;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>Quote, reaction and seen reach the matching Zalo.Net calls (fake <see cref="IZaloSessionApi"/> seam).</summary>
 public sealed class ZaloMessageActionTests : IDisposable

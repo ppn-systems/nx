@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>
 /// Guards the direct-SSH deploy workflow: pinned host key, per-environment credentials, read-only registry permission,

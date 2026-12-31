@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// The container images the tests start are the ones CI pulls, with retries, before it runs them. An image missing

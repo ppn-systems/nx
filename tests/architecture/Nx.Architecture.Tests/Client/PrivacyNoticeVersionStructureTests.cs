@@ -6,7 +6,7 @@ using Nx.UI.Core.Models;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>The server, the app and the portal each carry the number of the notice text they know.</summary>
 public sealed class PrivacyNoticeVersionStructureTests

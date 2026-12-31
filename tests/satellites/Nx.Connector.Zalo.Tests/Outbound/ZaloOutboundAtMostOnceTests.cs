@@ -17,7 +17,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>After the send fence a job reaches Zalo at most once, unless Zalo itself refused it.</summary>
 public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture

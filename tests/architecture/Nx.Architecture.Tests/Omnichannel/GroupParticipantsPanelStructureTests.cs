@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Group participant names are personal data: the client never logs or persists them.</summary>
 public sealed class GroupParticipantsPanelStructureTests

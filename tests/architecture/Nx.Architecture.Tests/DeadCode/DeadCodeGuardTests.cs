@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>Locks the dead-code analyzers as build errors, forbids suppressing them, and fails on production declarations that nothing references.</summary>
 public sealed partial class DeadCodeGuardTests
@@ -22,16 +22,16 @@ public sealed partial class DeadCodeGuardTests
 
     private static readonly string[] s_guardFiles =
     [
-        "tests/architecture/Nx.Architecture.Tests/DeadCodeGuardTests.cs",
-        "tests/architecture/Nx.Architecture.Tests/DeadDeclarationScanner.cs",
-        "tests/architecture/Nx.Architecture.Tests/DeadMemberAllowList.cs",
+        "tests/architecture/Nx.Architecture.Tests/DeadCode/DeadCodeGuardTests.cs",
+        "tests/architecture/Nx.Architecture.Tests/DeadCode/DeadDeclarationScanner.cs",
+        "tests/architecture/Nx.Architecture.Tests/DeadCode/DeadMemberAllowList.cs",
     ];
 
     // Every entry needs a concrete reason.
     private static readonly Dictionary<string, string> s_suppressionAllowList = new(StringComparer.Ordinal)
     {
         ["app/Nx.Shell/Platform/Protection/LibsecretNative.cs"] = "InlineArray element is read by the runtime layout, not by code.",
-        ["tests/architecture/Nx.Architecture.Tests/DeadCodeGuardTests.cs"] = "This test file names the rule IDs.",
+        ["tests/architecture/Nx.Architecture.Tests/DeadCode/DeadCodeGuardTests.cs"] = "This test file names the rule IDs.",
     };
 
     // Key = relative/path.cs:Name, value = mandatory reason.

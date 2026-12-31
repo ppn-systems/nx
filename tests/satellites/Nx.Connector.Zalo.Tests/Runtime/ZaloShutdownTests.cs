@@ -25,7 +25,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 /// <summary>
 /// The stop signal and what the connector asks of Zalo besides sends: a started call may finish and is recorded, nothing

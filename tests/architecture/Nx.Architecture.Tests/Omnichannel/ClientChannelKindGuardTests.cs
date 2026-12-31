@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Keeps the Avalonia client from naming or switching on a platform.</summary>
 public sealed partial class ClientChannelKindGuardTests

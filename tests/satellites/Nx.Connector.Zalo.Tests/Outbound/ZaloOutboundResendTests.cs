@@ -21,7 +21,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>
 /// The sender calls the library once, so this runs the real <see cref="ZaloSessionApi"/> to pin that the library does not

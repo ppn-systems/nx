@@ -7,9 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Nx.Architecture.Tests.Deployment;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// The released APK is trimmed and compiled ahead of time, and it is released only after an APK published the same way

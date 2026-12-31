@@ -14,7 +14,7 @@ using Nx.Connector.Zalo.Runtime;
 using Zalo.Net.Contracts;
 using Nx.Connector.Zalo.Outbound;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>One account with a live session, the stores the Zalo sender reads, and a job that may be fenced for sending.</summary>
 public abstract class ZaloOutboundFixture

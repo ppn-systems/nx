@@ -14,7 +14,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>Claim recovery on the sender side: per-job fault barrier, fencing, release on cancel, reclaim before claim.</summary>
 public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel.Accounts;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 /// <summary>Wire guards for the channel account manager appointment (packet, wire field, audit values).</summary>
 public sealed class ChannelAccountManagerContractTests

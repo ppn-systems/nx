@@ -14,12 +14,13 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>A throttled Page waits and sends later: the sender and the shared loop over a small stateful queue.</summary>
 public sealed class MessengerThrottleTests : IDisposable

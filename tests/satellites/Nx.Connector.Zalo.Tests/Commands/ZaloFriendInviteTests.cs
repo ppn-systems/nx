@@ -27,7 +27,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>Received friend requests in the connector: what an event becomes, and the one call of an agent's answer.</summary>
 public sealed class ZaloFriendInviteTests : IDisposable

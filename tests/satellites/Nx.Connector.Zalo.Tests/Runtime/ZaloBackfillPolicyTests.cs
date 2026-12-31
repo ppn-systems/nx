@@ -11,7 +11,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 public sealed class ZaloBackfillPolicyTests
 {

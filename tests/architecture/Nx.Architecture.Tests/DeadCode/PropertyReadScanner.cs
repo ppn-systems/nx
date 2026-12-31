@@ -9,7 +9,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>
 /// Finds properties that no compiled production code reads. It reads the IL, so a property that is only written is found,

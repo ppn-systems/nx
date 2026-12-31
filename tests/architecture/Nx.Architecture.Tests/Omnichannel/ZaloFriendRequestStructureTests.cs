@@ -10,7 +10,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Zalo find-by-phone and friend requests stay manual and one at a time: no sweeps, no bulk parameters.</summary>
 public sealed partial class ZaloFriendRequestStructureTests

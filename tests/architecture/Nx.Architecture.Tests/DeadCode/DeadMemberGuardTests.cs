@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>Fails on a property that production never reads and on an enum member that production never names. A test is not a user.</summary>
 public sealed class DeadMemberGuardTests

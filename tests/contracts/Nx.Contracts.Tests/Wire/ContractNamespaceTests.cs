@@ -8,7 +8,7 @@ using System.Linq;
 using Nx.Contracts.Omnichannel;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 /// <summary>In Common, Identity, Chat and Omnichannel the namespace is the folder, and a packet's direction is its last segment.</summary>
 public sealed class ContractNamespaceTests

@@ -15,7 +15,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 /// <summary>
 /// Mechanical wire-protocol guards across all <c>Nx.Contracts.*</c> assemblies.

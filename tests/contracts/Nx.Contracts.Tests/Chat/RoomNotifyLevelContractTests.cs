@@ -4,7 +4,7 @@
 using Nx.Contracts.Chat.Rooms;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 /// <summary>Pins the <c>NotifyLevel</c> values and the default of <c>RoomSummaryWire.NotifyLevel</c>.</summary>
 public sealed class RoomNotifyLevelContractTests

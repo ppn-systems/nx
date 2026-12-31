@@ -6,7 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Keeps platform mention types inside their connector.</summary>
 public sealed partial class OutboundMentionStructureTests

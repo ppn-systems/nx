@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Keeps the shared connector runtime provider-neutral.</summary>
 public sealed class ConnectorRuntimeStructureTests

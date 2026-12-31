@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 public sealed class ChannelFriendRequestContractTests
 {

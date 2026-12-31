@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Keeps platform differences in the capability table and pins the shapes <see cref="ChannelKindUsageScanner"/> detects.</summary>
 public sealed class ChannelKindSwitchGuardTests

@@ -7,9 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Nx.Architecture.Tests.Deployment;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// A red daily run says so in one issue. The job's own script runs here with a <c>gh</c> that records what it is asked.

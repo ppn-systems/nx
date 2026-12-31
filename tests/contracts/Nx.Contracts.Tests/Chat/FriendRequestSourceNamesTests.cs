@@ -4,7 +4,7 @@
 using Nx.Contracts.Chat.Contacts;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 public sealed class FriendRequestSourceNamesTests
 {

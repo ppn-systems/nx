@@ -7,7 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
 /// Admin portal security invariants that no behaviour test reaches: no token logging or storage in the session layer,

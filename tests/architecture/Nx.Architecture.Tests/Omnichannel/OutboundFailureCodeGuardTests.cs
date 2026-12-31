@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>
 /// A connector records a failed send only with a constant of <c>OutboundFailureCodes</c>, and every constant has a row in the

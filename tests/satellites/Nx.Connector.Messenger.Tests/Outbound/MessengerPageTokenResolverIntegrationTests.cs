@@ -24,7 +24,7 @@ using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>The connector resolver reads and decrypts a token written by the Host-side store, through PostgreSQL as the runtime role.</summary>
 [Trait("Category", "Integration")]

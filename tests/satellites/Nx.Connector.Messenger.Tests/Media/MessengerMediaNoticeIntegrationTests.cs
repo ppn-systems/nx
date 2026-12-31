@@ -14,6 +14,7 @@ using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Migrations;
@@ -23,7 +24,7 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Media;
 
 /// <summary>Which stored events wake the connector, over the real trigger, listener and stores, as the runtime role.</summary>
 [Trait("Category", "Integration")]

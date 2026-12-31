@@ -26,7 +26,7 @@ using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 public sealed class ZaloInboundMapperTests
 {

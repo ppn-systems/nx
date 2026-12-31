@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units.C2S;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 public sealed class OrganizationUnitContractTests
 {

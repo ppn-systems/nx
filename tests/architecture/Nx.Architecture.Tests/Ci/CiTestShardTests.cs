@@ -8,9 +8,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Nx.Architecture.Tests.Deployment;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// CI splits the tests over Linux shards and Windows jobs to answer a pull request sooner. Each test project is run

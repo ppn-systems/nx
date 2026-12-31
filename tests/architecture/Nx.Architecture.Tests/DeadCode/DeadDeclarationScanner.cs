@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>Text-based finder of production type and method declarations whose name appears nowhere else in the repository sources (test-only; never referenced from production code).</summary>
 internal static partial class DeadDeclarationScanner

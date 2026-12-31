@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>Guards that a missing optional secret switches off only its own feature, never the whole deploy.</summary>
 public sealed partial class OptionalFeatureDeploymentTests

@@ -9,7 +9,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.TestDoubles;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 public sealed class ZaloContentShapeLogTests
 {

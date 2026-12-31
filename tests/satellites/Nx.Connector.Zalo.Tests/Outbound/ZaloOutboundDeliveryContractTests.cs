@@ -20,7 +20,7 @@ using Nx.Satellites.TestDoubles;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>The Liskov suite for the Zalo personal adapter (text jobs).</summary>
 public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContractTests

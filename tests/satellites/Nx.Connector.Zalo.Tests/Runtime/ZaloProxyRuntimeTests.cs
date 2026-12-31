@@ -29,7 +29,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 /// <summary>QR sign-in, listener and restart of accounts with an egress proxy, over real local proxies.</summary>
 public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable

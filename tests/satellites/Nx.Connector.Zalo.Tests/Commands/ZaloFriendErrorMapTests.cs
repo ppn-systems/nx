@@ -8,7 +8,7 @@ using Nx.Connector.Zalo.Commands;
 using Xunit;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 public sealed class ZaloFriendErrorMapTests
 {

@@ -23,7 +23,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.TestDoubles;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>Polls of a group: how a message is classified, what leaves the connector, and the read an agent asks for.</summary>
 public sealed class ZaloPollTests

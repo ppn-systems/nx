@@ -12,11 +12,12 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
 {

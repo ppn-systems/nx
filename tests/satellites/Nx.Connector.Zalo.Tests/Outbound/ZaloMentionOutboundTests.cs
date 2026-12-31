@@ -15,7 +15,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>A group text job with stored mentions is sent through the mention-capable call; every other job never reads them.</summary>
 public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture

@@ -8,7 +8,7 @@ using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>Stored outbound mentions reach Zalo.Net unchanged: same unit (UTF-16 chars), never an @all.</summary>
 public sealed class ZaloMentionMapTests

@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Zalo older-history loading has a kill switch; only the connector composition passes the switch to the handler.</summary>
 public sealed class ConversationHistoryLoadStructureTests

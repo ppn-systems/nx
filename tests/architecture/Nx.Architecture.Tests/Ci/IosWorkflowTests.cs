@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// GitHub's Macs are often busy, so one workflow asks for one, <c>ios.yml</c>, and nothing waits for it. A Mac in another

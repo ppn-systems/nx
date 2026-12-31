@@ -9,7 +9,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>Locks wire packet and field usage: no contract packet or server-to-client field may exist without a production consumer.</summary>
 public sealed class ContractUsageStructureTests

@@ -7,7 +7,7 @@ using Nx.Connector.Messenger.Media;
 using Xunit;
 using Nx.Satellites.Runtime;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Media;
 
 public sealed class MessengerMediaOptionsTests
 {

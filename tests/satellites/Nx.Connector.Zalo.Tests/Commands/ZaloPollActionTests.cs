@@ -22,7 +22,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Commands;
 
 /// <summary>A vote, an end and a create an agent asked for: the call that changes something leaves at most once.</summary>
 public sealed class ZaloPollActionTests

@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>
 /// Guards the Windows capture-exclusion affinity. Read as text on purpose: the value only reaches a Windows P/Invoke,

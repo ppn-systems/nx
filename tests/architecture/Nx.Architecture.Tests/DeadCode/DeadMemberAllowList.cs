@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.DeadCode;
 
 /// <summary>The members <see cref="DeadMemberGuardTests"/> lets stay, each one with the reason.</summary>
 internal static class DeadMemberAllowList

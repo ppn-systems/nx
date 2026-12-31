@@ -26,7 +26,7 @@ using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Media;
 
 public sealed class MessengerInboundMediaProcessorTests
 {

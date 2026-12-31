@@ -7,7 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>The services of <c>deploy/docker-compose.yml</c>, read as text.</summary>
 internal static partial class ComposeFile

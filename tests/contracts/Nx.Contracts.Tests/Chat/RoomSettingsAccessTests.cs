@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 /// <summary>Full truth table of the shared room-settings authorization rule.</summary>
 public sealed class RoomSettingsAccessTests

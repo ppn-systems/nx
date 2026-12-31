@@ -4,7 +4,7 @@
 using Nx.Connector.Messenger.Graph;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Graph;
 
 public sealed class MessengerGraphErrorMapTests
 {

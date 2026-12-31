@@ -26,7 +26,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 /// <summary>
 /// Every Zalo call ends in time. The doubles never answer and ignore their token, and the clock is fake: without a limit of

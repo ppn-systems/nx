@@ -17,7 +17,7 @@ using Nx.Connector.Messenger.Outbound;
 using Nx.Domain.Omnichannel;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>
 /// Which transport faults of the real <see cref="SocketsHttpHandler"/> leave a reply unsent: each stage against a listener on

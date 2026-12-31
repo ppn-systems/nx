@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Messages.C2S;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 public sealed class ChatSearchContractTests
 {

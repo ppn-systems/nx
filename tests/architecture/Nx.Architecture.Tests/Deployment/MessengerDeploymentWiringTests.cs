@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>Deterministic text guards for the Messenger webhook and connector deploy wiring.</summary>
 public sealed partial class MessengerDeploymentWiringTests

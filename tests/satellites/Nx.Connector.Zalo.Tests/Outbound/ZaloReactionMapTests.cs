@@ -5,7 +5,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Outbound;
 
 /// <summary>Pins the mapping of the six contract reactions to the Zalo reaction types.</summary>
 public sealed class ZaloReactionMapTests

@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>Polls of a Zalo group are read, voted, ended and created only when an agent asks, one at a time.</summary>
 public sealed partial class ZaloPollStructureTests

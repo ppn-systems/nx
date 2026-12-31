@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>
 /// Keeps the omnichannel inbound pipeline platform neutral: one payload and one applier serve every platform, so neither the

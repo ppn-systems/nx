@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>Guards the deployment file layout: compose files live under <c>deploy/</c>, never at the repository root.</summary>
 public sealed partial class DeploymentLayoutTests

@@ -9,13 +9,14 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>A caption Messenger cannot carry with a file is two jobs: each part is its own provider call under its own job id.</summary>
 public sealed class MessengerOutboundPartsTests : MessengerOutboundFixture

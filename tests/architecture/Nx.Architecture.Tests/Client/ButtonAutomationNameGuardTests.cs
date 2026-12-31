@@ -9,7 +9,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>A button without readable text has an automation name, so a screen reader can say what it does.</summary>
 public sealed class ButtonAutomationNameGuardTests

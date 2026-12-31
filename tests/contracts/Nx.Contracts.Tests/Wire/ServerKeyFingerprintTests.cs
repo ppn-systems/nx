@@ -4,7 +4,7 @@
 using Nx.Contracts.Common.Server;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 /// <summary>Pins the shared server-key fingerprint format used by the app and the admin portal.</summary>
 public sealed class ServerKeyFingerprintTests

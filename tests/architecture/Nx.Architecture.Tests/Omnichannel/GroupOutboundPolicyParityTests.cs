@@ -11,7 +11,7 @@ using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>The client group outbound policy must agree with the server <see cref="ConversationOutboundPolicy"/> for every action the client offers.</summary>
 public sealed class GroupOutboundPolicyParityTests

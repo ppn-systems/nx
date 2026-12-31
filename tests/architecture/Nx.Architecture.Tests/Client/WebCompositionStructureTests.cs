@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>The portal switches culture at run time, so its build must ship all globalization data.</summary>
 public sealed class WebCompositionStructureTests

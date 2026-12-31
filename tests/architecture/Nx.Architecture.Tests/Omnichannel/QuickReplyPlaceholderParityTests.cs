@@ -8,7 +8,7 @@ using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.UI.Core.Text;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>The server accepts, and the client fills in, the same quick-reply placeholders.</summary>
 public sealed class QuickReplyPlaceholderParityTests

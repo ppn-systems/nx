@@ -12,6 +12,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -19,7 +20,7 @@ using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>The Liskov suite for the Facebook Page adapter (text jobs).</summary>
 public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryContractTests

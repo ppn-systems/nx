@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Graph;
 
 /// <summary>One request seen by <see cref="FakeGraphHandler"/>; the body is captured before the request is disposed.</summary>
 internal sealed record RecordedRequest(HttpMethod Method, Uri? RequestUri, string? Authorization, string Body);

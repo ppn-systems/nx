@@ -7,10 +7,11 @@ using System.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Security;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>One Page with a stored token, a job that may be fenced for sending, and a Graph API that is a handler.</summary>
 public abstract class MessengerOutboundFixture : IDisposable

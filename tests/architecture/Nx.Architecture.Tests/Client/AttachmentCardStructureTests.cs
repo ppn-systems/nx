@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Client;
 
 /// <summary>Native launches happen only in the Shell platform layer, never in a UI project.</summary>
 public sealed class AttachmentCardStructureTests

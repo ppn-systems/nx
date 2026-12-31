@@ -9,7 +9,7 @@ using System.Xml.Linq;
 using Nx.Install.Application;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Deployment;
 
 /// <summary>
 /// The oldest Windows stands in two places, the installer and the MSI that carries it: an MSI with a lower floor would

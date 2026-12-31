@@ -4,7 +4,7 @@
 using Nx.Contracts.Common.Wire;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Omnichannel;
 
 /// <summary>
 /// Wire guards for channel account health: targeted Zalo re-login and the manager flag on the account list.

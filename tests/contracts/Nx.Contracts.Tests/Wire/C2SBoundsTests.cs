@@ -10,7 +10,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Wire;
 
 /// <summary>
 /// CI gate: every client-to-server <c>string</c> / <c>T[]</c> member must carry a wire bound constant

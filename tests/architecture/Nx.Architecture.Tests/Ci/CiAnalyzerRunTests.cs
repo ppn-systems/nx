@@ -7,9 +7,10 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Nx.Architecture.Tests.Deployment;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Ci;
 
 /// <summary>
 /// One CI run analyzes the code once: a test shard builds <c>tests/Nx.Tests.slnx</c> with analyzers and the other builds

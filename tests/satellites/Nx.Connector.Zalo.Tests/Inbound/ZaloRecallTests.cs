@@ -23,7 +23,7 @@ using Zalo.Net.Contracts;
 
 #pragma warning disable CA1001 // Test doubles whose semaphores end with the test.
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 public sealed class ZaloRecallTests : IAsyncLifetime
 {

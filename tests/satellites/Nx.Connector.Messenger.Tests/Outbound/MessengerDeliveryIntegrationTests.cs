@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Tests.Graph;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -29,7 +30,7 @@ using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Xunit;
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Connector.Messenger.Tests.Outbound;
 
 /// <summary>The Messenger sender over the real outbound queue and account stores, as the runtime role.</summary>
 [Trait("Category", "Integration")]

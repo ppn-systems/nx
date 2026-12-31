@@ -6,7 +6,7 @@ using System.Linq;
 using Nx.Contracts.Identity.Audit;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Contracts.Tests.Chat;
 
 public sealed class ChatOverseeContractTests
 {

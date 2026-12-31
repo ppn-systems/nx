@@ -26,7 +26,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Inbound;
 
 /// <summary>The profile check: whose messages queue it, what it hands to the store, and when it may run again.</summary>
 public sealed class ZaloContactProfileTests

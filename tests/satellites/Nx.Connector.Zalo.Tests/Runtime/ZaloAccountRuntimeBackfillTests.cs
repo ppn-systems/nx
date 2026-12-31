@@ -19,7 +19,7 @@ using Nx.Domain.Identifiers;
 using Xunit;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Tests;
+namespace Nx.Connector.Zalo.Tests.Runtime;
 
 public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
 {

@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Nx.Architecture.Tests;
+namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>The friend request client never logs or stores a phone number, and its constants match the server.</summary>
 public sealed partial class ChannelFriendRequestClientStructureTests
