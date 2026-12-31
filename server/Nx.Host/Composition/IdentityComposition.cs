@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;

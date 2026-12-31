@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Push;
 using Nx.FCM.Payload;
 using Nx.FCM.Providers;

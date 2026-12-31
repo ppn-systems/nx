@@ -1,0 +1,346 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Chat.Messages;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
+using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
+using Nx.Application.Internal;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
+using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
+
+namespace Nx.Application.Chat.Messages;
+
+/// <summary>
+/// Handles idempotent message submission, quote/mention validation, commit-then-fan-out, and read-cursor updates.
+/// </summary>
+public sealed class RoomMessagingService : IRoomMessagingService
+{
+    private readonly IRoomAccessStore _roomAccessStore;
+    private readonly IRoomTimelineStore _timelineStore;
+    private readonly IChatRealtimeNotifier _chatNotifier;
+    private readonly MessageAttachmentResolver _attachments;
+    private readonly IRoomSendPrecheckStore _sendPrecheckStore;
+    private readonly IRoomPresenceNotifier _presence;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+
+    /// <summary>Initializes a new <see cref="RoomMessagingService"/>.</summary>
+    public RoomMessagingService(
+        IRoomAccessStore roomAccessStore,
+        IRoomTimelineStore timelineStore,
+        IChatRealtimeNotifier chatNotifier,
+        TimeProvider time,
+        ILogger logger,
+        IStorageObjectStore storageStore,
+        IRoomSendPrecheckStore sendPrecheckStore,
+        IRoomPresenceNotifier presence)
+    {
+        ArgumentNullException.ThrowIfNull(roomAccessStore);
+        ArgumentNullException.ThrowIfNull(timelineStore);
+        ArgumentNullException.ThrowIfNull(chatNotifier);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(sendPrecheckStore);
+        ArgumentNullException.ThrowIfNull(storageStore);
+        ArgumentNullException.ThrowIfNull(presence);
+
+        _roomAccessStore = roomAccessStore;
+        _timelineStore = timelineStore;
+        _chatNotifier = chatNotifier;
+        _time = time;
+        _logger = logger;
+        _attachments = new MessageAttachmentResolver(roomAccessStore, storageStore, time);
+        _sendPrecheckStore = sendPrecheckStore;
+        _presence = presence;
+    }
+
+    /// <inheritdoc />
+    public async Task<SendMessageResult> SendMessageAsync(
+        RequestContext context,
+        SendMessageCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        bool hasAttachment = command.AttachmentObjectId is { IsEmpty: false };
+        if (command.RoomId.IsEmpty
+            || command.ClientMessageId == Guid.Empty
+            || !ChatDomainPolicy.IsValidMessagePayload(command.Body, hasAttachment)
+            || command.MentionIds.Count > ChatDomainPolicy.MaxMentionsPerMessage
+            || (command.ReplyToMessageId is { } replyId && replyId.IsEmpty))
+        {
+            return new SendMessageResult { Status = OpStatus.Invalid };
+        }
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        bool hasEmptyMention = false;
+        List<MemberId> mentionCandidates = new(command.MentionIds.Count);
+        for (int i = 0; i < command.MentionIds.Count; i++)
+        {
+            MemberId mentionId = command.MentionIds[i];
+            if (mentionId.IsEmpty)
+            {
+                hasEmptyMention = true;
+                continue;
+            }
+
+            mentionCandidates.Add(mentionId);
+        }
+
+        RoomSendPrecheck precheck = await _sendPrecheckStore
+            .GetSendPrecheckAsync(context.OrganizationId, command.RoomId, context.MemberId, mentionCandidates, ct)
+            .ConfigureAwait(false);
+
+        if (!precheck.MemberStatuses.TryGetValue(context.MemberId, out MemberStatus callerStatus)
+            || callerStatus != MemberStatus.Active)
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        // The send reads its room itself, not through the access guard: a deleted room does not exist here either.
+        RoomRecord? room = precheck.Room;
+        if (room is null || room.ArchivedAt is not null)
+        {
+            return new SendMessageResult { Status = OpStatus.NotFound };
+        }
+
+        RoomMemberRecord? membership = precheck.Membership;
+        if (membership is null)
+        {
+            return new SendMessageResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
+        }
+
+        if (room.ClosedAt is not null)
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        if (!RoomAuthorizer.CanPostMessage(context.Permissions, room, membership))
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        if (room.Kind == RoomKind.Direct && precheck.DirectMessageAllowed == false)
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        if (command.MentionAll)
+        {
+            if (room.Kind == RoomKind.Direct)
+            {
+                return new SendMessageResult { Status = OpStatus.Invalid };
+            }
+
+            if (!RoomAuthorizer.CanMentionAll(
+                context.Permissions,
+                context.Role,
+                membership,
+                room.MemberCount,
+                ChatDomainPolicy.LargeChannelMemberThreshold))
+            {
+                return new SendMessageResult { Status = OpStatus.Forbidden };
+            }
+        }
+
+        if (hasEmptyMention)
+        {
+            return new SendMessageResult { Status = OpStatus.Invalid };
+        }
+
+        List<MemberId> validatedMentions = [];
+        if (mentionCandidates.Count > 0)
+        {
+            (OpStatus mentionStatus, validatedMentions) = OrganizationMemberValidator.ValidateTargetMembers(
+                mentionCandidates,
+                precheck.MemberStatuses,
+                rejectInactiveTargets: false);
+            if (mentionStatus != OpStatus.Ok)
+            {
+                return new SendMessageResult { Status = mentionStatus };
+            }
+        }
+
+        MessageAttachmentResolution attachment = await _attachments.ResolveAsync(context, command, ct).ConfigureAwait(false);
+        if (attachment.Status != OpStatus.Ok)
+        {
+            return new SendMessageResult { Status = attachment.Status };
+        }
+
+        StorageObjectRecord? attachmentObj = attachment.Attachment;
+
+        string effectiveBody = string.IsNullOrWhiteSpace(command.Body) && attachmentObj is not null
+            ? attachmentObj.OriginalFileName
+            : (command.Body ?? string.Empty);
+
+        ChatStoreAppendRequest request = new()
+        {
+            RoomId = command.RoomId,
+            CandidateMessageId = MessageId.NewVersion7(),
+            SenderId = context.MemberId,
+            ClientMessageId = command.ClientMessageId,
+            Kind = MessageKind.User,
+            ReplyToMessageId = command.ReplyToMessageId,
+            Body = effectiveBody,
+            MentionIds = validatedMentions,
+            MentionAll = command.MentionAll,
+            NowUtc = _time.GetUtcNow(),
+            AttachmentObjectId = attachmentObj?.Id,
+            ForwardedObjectId = attachment.ForwardedObjectId,
+            AttachmentFileName = attachmentObj?.OriginalFileName ?? string.Empty,
+            AttachmentContentType = attachmentObj?.ContentType ?? string.Empty,
+            AttachmentSizeBytes = attachmentObj?.SizeBytes ?? 0L,
+            AttachmentWidth = attachmentObj?.ImageWidth ?? 0,
+            AttachmentHeight = attachmentObj?.ImageHeight ?? 0,
+            Poll = command.Poll,
+        };
+
+        ChatStoreAppendResult appendResult = await _timelineStore
+            .AppendMessageAsync(context.OrganizationId, request, ct)
+            .ConfigureAwait(false);
+
+        if (appendResult.Status != ChatStoreAppendStatus.Appended
+            && appendResult.Status != ChatStoreAppendStatus.Duplicate)
+        {
+            return new SendMessageResult { Status = MapAppendFailure(appendResult.Status, room.Kind) };
+        }
+
+        MessageRecord committed = appendResult.Message!;
+
+        // Commit-then-fan-out: only newly committed writes emit a live timeline push.
+        if (appendResult.Status == ChatStoreAppendStatus.Appended)
+        {
+            // A poll is shown from the push alone, so the connection that created it receives it too.
+            ulong? excludedKey = context.ConnectionKey == 0 || command.Poll is not null ? null : context.ConnectionKey;
+            await _chatNotifier.PublishRoomMessageCreatedAsync(
+                context.OrganizationId,
+                committed,
+                excludeConnectionKey: excludedKey,
+                ct: ct).ConfigureAwait(false);
+
+            _logger.MessageCommitted(
+                context.OrganizationId.Value,
+                committed.RoomId.Value,
+                committed.SenderId.Value,
+                committed.Id.Value,
+                committed.RoomSeq);
+        }
+
+        return new SendMessageResult
+        {
+            Status = OpStatus.Ok,
+            MessageId = committed.Id,
+            RoomSeq = committed.RoomSeq,
+            CreatedAtUtc = committed.CreatedAt,
+            Message = committed,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> MarkRoomReadAsync(
+        RequestContext context,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || upToRoomSeq < 0)
+        {
+            return OpStatus.Invalid;
+        }
+
+        RoomAccessCheck actor = await CallerRoomAccessGuard
+            .RequireRoomActorAsync(_roomAccessStore, context, roomId, ct)
+            .ConfigureAwait(false);
+        if (!actor.IsOk)
+        {
+            // An unauthenticated context is refused here as Forbidden, not Unauthorized.
+            return actor.Status == OpStatus.Unauthorized ? OpStatus.Forbidden : actor.Status;
+        }
+
+        RoomRecord room = actor.Room!;
+        if (actor.Membership is not { } prior)
+        {
+            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
+        }
+
+        (long LastReadSeq, int MentionCount)? updated = await _timelineStore
+            .MarkRoomReadAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
+            .ConfigureAwait(false);
+
+        if (updated is null)
+        {
+            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
+        }
+
+        await _chatNotifier.PublishRoomListChangedAsync(
+            context.OrganizationId,
+            context.MemberId,
+            roomId,
+            RoomListChangeKind.ReadStateUpdated,
+            lastReadSeq: updated.Value.LastReadSeq,
+            mentionCount: updated.Value.MentionCount,
+            ct: ct).ConfigureAwait(false);
+
+        if (updated.Value.LastReadSeq > prior.LastReadSeq)
+        {
+            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, actor.ChatReceiptsEnabled, ct).ConfigureAwait(false);
+        }
+
+        return OpStatus.Ok;
+    }
+
+    private static OpStatus MapAppendFailure(ChatStoreAppendStatus status, RoomKind roomKind)
+    {
+        // Appended and Duplicate never reach this switch (the caller's guard); the discard arm covers them and any future status.
+#pragma warning disable IDE0072
+        return status switch
+        {
+            ChatStoreAppendStatus.RoomNotFound => OpStatus.NotFound,
+            ChatStoreAppendStatus.NotMember => ChatDomainPolicy.ResolveNonMemberStatus(roomKind),
+            ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
+            ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
+            ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
+            ChatStoreAppendStatus.AttachmentUnavailable => OpStatus.Invalid,
+            ChatStoreAppendStatus.PollEndInPast => OpStatus.Invalid,
+            _ => OpStatus.Invalid,
+        };
+#pragma warning restore IDE0072
+    }
+
+    private static bool CanPublishReadReceipt(RoomRecord room)
+        => ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
+
+    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, bool receiptsEnabled, CancellationToken ct)
+    {
+        if (!CanPublishReadReceipt(room))
+        {
+            return;
+        }
+
+        if (receiptsEnabled)
+        {
+            await _presence
+                .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)
+                .ConfigureAwait(false);
+        }
+    }
+}

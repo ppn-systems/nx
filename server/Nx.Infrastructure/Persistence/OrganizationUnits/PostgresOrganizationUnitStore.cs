@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -16,6 +16,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.OrganizationUnits;

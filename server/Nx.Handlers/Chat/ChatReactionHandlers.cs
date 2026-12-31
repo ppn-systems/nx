@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Domain.Identifiers;

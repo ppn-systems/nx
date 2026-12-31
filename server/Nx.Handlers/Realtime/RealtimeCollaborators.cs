@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Networking;
 using Nx.Abstractions.Omnichannel;
+using Nx.Handlers.Realtime.Notifiers;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;

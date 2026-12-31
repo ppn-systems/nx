@@ -3,8 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Abstractions.Chat;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Chat.Board;
+using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Messages;
+using Nx.Abstractions.Chat.Rooms;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Labels;
@@ -17,7 +20,10 @@ using Nx.Contracts.Chat.Polls;
 using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Handlers.Internal;

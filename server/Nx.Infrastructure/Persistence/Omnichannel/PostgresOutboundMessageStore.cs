@@ -10,6 +10,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Persistence.Storage;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
