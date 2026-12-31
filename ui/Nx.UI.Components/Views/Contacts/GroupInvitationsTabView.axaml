@@ -3,6 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
              x:Class="Nx.UI.Components.Views.Contacts.GroupInvitationsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -59,13 +60,16 @@
         <StackPanel x:Name="InvitationsRoot" Spacing="16" Classes.touch="{Binding Navigation.IsCompactLayout}">
             <!-- A phone says the tab's name above, so not again here. -->
             <TextBlock IsVisible="{Binding !Navigation.IsCompactLayout}"
-                       Text="{Binding Contacts.Requests.GroupInvitationsHeaderText}"
+                       Text="{Binding Contacts.GroupInvitationsHeading}"
                        FontSize="13.5"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
+            <parts:ContactsLoadStateView IsLoading="{Binding Contacts.ShowsInvitationsLoading}"
+                                         IsFailed="{Binding Contacts.IsLoadFailed}" />
+
             <TextBlock Text="{Binding L.ContactsGroupInvitesEmpty}"
-                       IsVisible="{Binding Contacts.Requests.HasNoGroupInvitations}"
+                       IsVisible="{Binding Contacts.SaysNoGroupInvitations}"
                        FontSize="13"
                        Margin="0,16"
                        Foreground="{DynamicResource Nx.TextMuted}" />

@@ -139,6 +139,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _session,
             _loc,
             _time,
+            _dispatcher.Post,
             () => _cache.Rooms,
             () => [.. _labels.Items.Select(static option => new ConversationLabelItem
             {
@@ -619,6 +620,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
+        this.Contacts.Close();
         this.BrowseGroupsModal.CloseCommand.Execute(null);
         // A search still pending or running must not ask the server, or show anything, after sign-out.
         this.ConversationList.MessageSearch.Reset();
