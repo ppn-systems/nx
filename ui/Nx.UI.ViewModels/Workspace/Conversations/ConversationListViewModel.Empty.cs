@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Common;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 
@@ -52,6 +53,10 @@ public sealed partial class ConversationListViewModel
     [ObservableProperty]
     public partial bool IsChannelAccountMissing { get; private set; }
 
+    /// <summary>The blocks that stand where rows will, while the list has nothing and is loading.</summary>
+    public LoadingPlaceholder Placeholder { get; }
+
+    private WorkspaceSection _placeholderSection;
     private FirstLoadState _chatLoad;
     private FirstLoadState _inboxLoad;
 
@@ -87,8 +92,34 @@ public sealed partial class ConversationListViewModel
 
     internal void RefreshEmptyState()
     {
-        this.EmptyState = this.ComputeEmptyState();
+        this.EmptyState = this.TimePlaceholder(this.ComputeEmptyState());
         this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.HasNoChannelAccount;
+    }
+
+    // While the placeholder stands the list is still loading to the member, whatever has arrived by now.
+    private ConversationListEmptyState TimePlaceholder(ConversationListEmptyState state)
+    {
+        // What one section waited for says nothing about the other.
+        if (_placeholderSection != _navigation.ActiveSection)
+        {
+            _placeholderSection = _navigation.ActiveSection;
+            this.Placeholder.Stop();
+        }
+
+        if (state == ConversationListEmptyState.Loading)
+        {
+            this.Placeholder.Begin();
+        }
+        else if (state == ConversationListEmptyState.LoadFailed || this.MessageSearch.IsActive)
+        {
+            this.Placeholder.Stop();
+        }
+        else
+        {
+            this.Placeholder.End();
+        }
+
+        return this.Placeholder.IsShown ? ConversationListEmptyState.Loading : state;
     }
 
     private ConversationListEmptyState ComputeEmptyState()

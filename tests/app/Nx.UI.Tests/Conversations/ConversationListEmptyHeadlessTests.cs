@@ -55,7 +55,7 @@ public sealed class ConversationListEmptyHeadlessTests
             Task loading = vm.InitializeAsync();
 
             AssertShows(view, "EmptyListLoading");
-            Assert.Equal("Đang tải hội thoại…", Part<TextBlock>(view, "EmptyListLoading").Text);
+            Assert.Equal("Đang tải…", Part<TextBlock>(view, "EmptyListLoading").Text);
 
             answer.SetResult([EmptyListSession.Chat()]);
             await loading.ConfigureAwait(true);

@@ -2415,8 +2415,8 @@ public sealed partial class LocalizationService
     /// <summary>Asks for the devices again.</summary>
     public string SettingsDevicesRetry => this.Get(nameof(this.SettingsDevicesRetry));
 
-    /// <summary>Shown while the first load of the list runs.</summary>
-    public string ConversationListLoading => this.Get(nameof(this.ConversationListLoading));
+    /// <summary>Said while a placeholder stands where rows are being loaded.</summary>
+    public string Loading => this.Get(nameof(this.Loading));
 
     /// <summary>The list could not be loaded.</summary>
     public string ConversationListLoadFailed => this.Get(nameof(this.ConversationListLoadFailed));

@@ -96,6 +96,11 @@ internal sealed class RoomOpener : IDisposable
             _timeline.InChatSearch.Reset();
         }
 
+        if (!isAlreadyOpen)
+        {
+            _room.MessagesLoading.Stop();
+        }
+
         _room.ShowIdentity(room);
 
         // Now, not after the load: an answer about the room that was open must not be shown in this one.
@@ -181,6 +186,12 @@ internal sealed class RoomOpener : IDisposable
                     return;
                 }
 
+                // Nothing of the conversation is here to read meanwhile.
+                if (cachedMessages.Count == 0 && !_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
+                {
+                    _room.MessagesLoading.Begin();
+                }
+
                 IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
                 if (load.IsVoid)
                 {
@@ -200,6 +211,11 @@ internal sealed class RoomOpener : IDisposable
             finally
             {
                 _timeline.ReadMarker.EndLoading(roomId, brought ?? shown, failed: brought is null);
+                // Failed, or no longer wanted. Of a room left meanwhile the placeholder is another room's by now.
+                if (brought is null && _room.ActiveRoomId == roomId)
+                {
+                    _room.MessagesLoading.Stop();
+                }
             }
         }
         else
@@ -222,7 +238,20 @@ internal sealed class RoomOpener : IDisposable
             }
         }
 
-        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        IReadOnlyList<ConversationMemberItem>? read = null;
+        try
+        {
+            read = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (read is null && _room.ActiveRoomId == roomId)
+            {
+                _room.MessagesLoading.Stop();
+            }
+        }
+
+        IReadOnlyList<ConversationMemberItem> members = read;
         if (_room.ActiveRoomId != roomId)
         {
             return;
@@ -239,6 +268,9 @@ internal sealed class RoomOpener : IDisposable
         {
             _timeline.RebuildIfBehind(room);
         }
+
+        // The rows are built: they show now, or once the placeholder has had its time.
+        _room.MessagesLoading.End();
 
         _ = _timeline.RefreshShownPollsAsync();
         // Once for an opening: a member who has scrolled up since is not taken back down.
@@ -277,6 +309,12 @@ internal sealed class RoomOpener : IDisposable
         ConversationRoomItem current;
         IReadOnlyList<ConversationMemberItem> members;
         _timeline.ReadMarker.BeginLoading(roomId);
+        // The open that the disk read started is a first load still; a refresh or a reconnect shows no placeholder.
+        if (_openedFromCacheOnly == roomId && held.Count == 0)
+        {
+            _room.MessagesLoading.Begin();
+        }
+
         try
         {
             IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
@@ -301,6 +339,17 @@ internal sealed class RoomOpener : IDisposable
         finally
         {
             _timeline.ReadMarker.EndLoading(roomId, brought ?? held, failed: brought is null);
+            if (_room.ActiveRoomId == roomId)
+            {
+                if (brought is null)
+                {
+                    _room.MessagesLoading.Stop();
+                }
+                else
+                {
+                    _room.MessagesLoading.End();
+                }
+            }
         }
 
         await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
