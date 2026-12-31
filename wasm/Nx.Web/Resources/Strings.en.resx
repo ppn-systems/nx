@@ -2137,7 +2137,7 @@
   <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Paper expires on {0}, days left: {1}</value></data>
   <data name="Reminders_Paper_Today" xml:space="preserve"><value>Paper expires today ({0})</value></data>
   <data name="Reminders_Paper_Over" xml:space="preserve"><value>Paper expired on {0}, days since: {1}</value></data>
-  <data name="Reminders_Retention" xml:space="preserve"><value>The period for keeping these staff details ended on {0}</value></data>
+  <data name="Reminders_Retention" xml:space="preserve"><value>The period for keeping these staff details has been over since {0}</value></data>
   <data name="Reminders_Retention_Note" xml:space="preserve"><value>Your organization decides whether to delete; Nx deletes nothing by itself.</value></data>
   <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>An administrator of the organization has to decide.</value></data>
   <data name="Reminders_Hide" xml:space="preserve"><value>Hide until {0}</value></data>

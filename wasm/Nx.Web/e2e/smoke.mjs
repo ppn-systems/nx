@@ -1799,17 +1799,32 @@ async function staffRemindersFlow(browser, base, watch, pg) {
     await follow(page, page.locator('.strip a[href="staff-reminders"]'));
     const rows = page.locator('#reminders-table tbody tr');
     await rows.first().waitFor({ timeout: 30000 });
+    check('the reminders page does not repeat itself in a notice, and counts nothing hidden',
+        (await page.locator('#reminder-notice').count()) === 0 && (await page.locator('#reminders-hidden-count').count()) === 0);
     check('the reminders page lists both, the one that ended first',
         (await rows.count()) === 2 && (await rows.first().innerText()).includes('đã qua 3 ngày'), await page.innerText('#reminders-table'));
     await reminderPictures(page, 'page');
 
     await page.locator('#reminders-table tr[data-kind="Contract"] .act-hide').click();
     await counted(1);
-    await page.waitForSelector('#reminder-notice', { state: 'detached', timeout: 30000 });
+    await page.waitForSelector('#reminders-hidden-count', { timeout: 30000 });
+    await follow(page, page.locator('.strip a[href="members"]'));
+    await page.waitForSelector('#people-table tbody tr');
+    check('a hidden item raises no notice elsewhere', (await page.locator('#reminder-notice').count()) === 0);
+    await follow(page, page.locator('.strip a[href="staff-reminders"]'));
+    await rows.first().waitFor({ timeout: 30000 });
     check('a hidden item leaves the list', (await rows.count()) === 1);
     await follow(page, page.locator('.areas a[href="overview"]'));
     await page.waitForFunction(() => document.querySelectorAll('#overview-verdict a[href="staff-reminders"]').length === 1, null, { timeout: 30000 });
     check('hiding takes the number, the notice and the line without a reload', true);
+
+    // A newer contract takes the place of the one that ended, and the number falls without a reload.
+    await addPerson('Vũ Văn Mới');
+    await addContract('HD-CU-02', day(-400), day(-3));
+    await counted(2);
+    await addContract('HD-MOI-02', day(-2), day(400));
+    await counted(1);
+    check('a newer contract saved on the tab lowers the number', (await page.locator('#reminder-notice').count()) === 0);
     await checkNothingKept(page, 'the reminders');
     check('the address, title and storage hold no name of the reminders',
         !(await everythingShown(page)).includes('Phạm Thị Nhắc'));

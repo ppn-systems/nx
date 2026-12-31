@@ -2137,7 +2137,7 @@
   <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
   <data name="Reminders_Paper_Today" xml:space="preserve"><value>Giấy tờ hết hạn hôm nay ({0})</value></data>
   <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
-  <data name="Reminders_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên từ sau ngày {0}</value></data>
+  <data name="Reminders_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên từ ngày {0}</value></data>
   <data name="Reminders_Retention_Note" xml:space="preserve"><value>Tổ chức quyết định xóa hay giữ; Nx không tự xóa gì.</value></data>
   <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>Cần quản trị viên tổ chức quyết định.</value></data>
   <data name="Reminders_Hide" xml:space="preserve"><value>Tạm ẩn đến ngày {0}</value></data>

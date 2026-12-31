@@ -31,7 +31,7 @@
                 <input id="reminders-hidden" type="checkbox" checked="@_screen.HiddenOnly" @onchange="e => _screen.ShowHiddenAsync(e.Value is true)" />
                 <span>@L["Reminders_ShowHidden"]</span>
             </label>
-            @if (Watch.Summary is not null)
+            @if (Watch.Hidden > 0)
             {
                 <span id="reminders-hidden-count" class="muted">@Format("Reminders_HiddenCount", Watch.Hidden)</span>
             }

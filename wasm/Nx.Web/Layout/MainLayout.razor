@@ -132,7 +132,7 @@
                         <a href="channels">@L["Layout_ChannelNotice_Action"]</a>
                     </div>
                 }
-                @if (Reminders.Over > 0 && path != "overview")
+                @if (Reminders.Over > 0 && path != "overview" && path != "staff-reminders")
                 {
                     <div id="reminder-notice" class="notice notice--warning" role="alert">
                         <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReminderNotice"].Value, Reminders.Over)</span>

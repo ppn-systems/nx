@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -108,6 +109,45 @@ public sealed class StaffReminderPortalTests : CrmHarness
     }
 
     [Theory]
+    [InlineData("vi-VN", "Đã hết thời hạn lưu thông tin nhân viên từ ngày {0}")]
+    [InlineData("en-US", "has been over since {0}")]
+    public async Task ARowOfATermThatIsOver_NamesTheFirstDayOfDeleting(string name, string sentence)
+    {
+        // The due date is already the first day on which the record may be deleted, so no "after" it.
+        CultureInfo culture = CultureInfo.GetCultureInfo(name);
+        (CultureInfo format, CultureInfo words) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        try
+        {
+            this.Translated = true;
+            DomRenderer page = await this.OpenAsync<StaffReminders>(
+                [Read], "staff-reminders", static staff => staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Retention, 20261201)).ConfigureAwait(true);
+
+            string text = (await page.ByIdAsync("reminders-table").ConfigureAwait(true)).Text;
+
+            Assert.Contains(string.Format(culture, sentence, new DateOnly(2026, 12, 1).ToString("d", culture)), text, StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = format;
+            CultureInfo.CurrentUICulture = words;
+        }
+    }
+
+    [Theory]
+    [InlineData("members", true)]
+    [InlineData("staff-reminders", false)]
+    [InlineData("overview", false)]
+    public async Task TheNotice_IsNotShownWhereItWouldSayTheSameAgain(string path, bool noticed)
+    {
+        DomRenderer page = await this.OpenAsync<MainLayout>(
+            [Read, Manage], path, static staff => staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261201)).ConfigureAwait(true);
+
+        Assert.Equal(noticed, await page.FindAsync(static n => n.Attribute("id") == "reminder-notice").ConfigureAwait(true) is not null);
+    }
+
+    [Theory]
     [InlineData(StaffReminderSilence.None, null)]
     [InlineData(StaffReminderSilence.NoTerm, "reminders-no-term")]
     [InlineData(StaffReminderSilence.LegalHold, "reminders-legal-hold")]
@@ -154,6 +194,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
             [Read, Manage], "staff-reminders", static staff => staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261201)).ConfigureAwait(true);
         StaffReminderWatch watch = (StaffReminderWatch)this.Provider.GetService(typeof(StaffReminderWatch))!;
         Assert.Equal(1, watch.Count);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "reminders-hidden-count").ConfigureAwait(true));
         this.Session.StaffRecords.ClearReceivedCalls();
 
         DomNode hide = (await page.NodesAsync().ConfigureAwait(true)).Single(static n => n.HasClass("act-hide"));
@@ -161,6 +202,8 @@ public sealed class StaffReminderPortalTests : CrmHarness
 
         Assert.Equal(0, watch.Count);
         Assert.Equal(1, watch.Hidden);
+        _ = await page.ByIdAsync("reminders-hidden-count").ConfigureAwait(true);
+        _ = await page.ByIdAsync("reminders-hidden").ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.HasClass("act-open")).ConfigureAwait(true));
         _ = this.Session.StaffRecords.Received(1).CountRemindersAsync(Arg.Any<CancellationToken>());
     }
