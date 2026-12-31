@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
+using Nx.Contracts.Tests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -229,7 +230,7 @@ public sealed class ComposerLimitsTests
         Assert.Equal(254, ComposerLimits.Email);
         Assert.Equal(256, ComposerLimits.Password);
 
-        string views = Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components", "Views");
+        string views = RepositoryFiles.PathOf("ui/Nx.UI.Components/Views");
         (string File, string Binding, string Const)[] bound =
         [
             ("EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),

@@ -21,4 +21,11 @@ public interface IInboundMessageStore
     /// identity; it renames a merged contact only while that contact's name is the thread id of one of its identities.
     /// </remarks>
     Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default);
+
+    /// <summary>Applies one friend event of a channel account in one transaction: the card, its message and the stranger mark.</summary>
+    /// <remarks>
+    /// Only a request of the other person can create a contact and a conversation; every other event changes what is there
+    /// and nothing for a person nobody knows. A request a card already stands for stores nothing.
+    /// </remarks>
+    Task<ApplyInboundResult> ApplyFriendEventAsync(OrganizationId organizationId, InboundFriendEventInput input, CancellationToken ct = default);
 }

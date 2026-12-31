@@ -637,7 +637,7 @@
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Log in “{0}” again</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>You are logging in a personal Zalo account with a QR code. Zalo offers no official interface for this.</value></data>
-  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Using a personal account for business, including finding people by phone number, sending friend requests, group chat and polls in groups, may break the Zalo terms of service and the account may be locked for it.</value></data>
+  <data name="Channels_Login_Warning_2" xml:space="preserve"><value>Using a personal account for business, including finding people by phone number, sending, accepting and declining friend requests, group chat and polls in groups, may break the Zalo terms of service and the account may be locked for it.</value></data>
   <data name="Channels_Login_Warning_3" xml:space="preserve"><value>Use an account dedicated to work, not an important personal account.</value></data>
   <data name="Channels_Login_Ack" xml:space="preserve"><value>I understand the risk and accept it</value></data>
   <data name="Channels_Login_Start" xml:space="preserve"><value>Create QR code</value></data>
@@ -2235,6 +2235,12 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>asked to create a group poll</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Poll request refused</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>had a poll request refused by a limit or a pause</value></data>
+  <data name="Audit_Name_100" xml:space="preserve"><value>Friend request accepted</value></data>
+  <data name="Audit_Sentence_100" xml:space="preserve"><value>asked to accept a friend request</value></data>
+  <data name="Audit_Name_101" xml:space="preserve"><value>Friend request declined</value></data>
+  <data name="Audit_Sentence_101" xml:space="preserve"><value>asked to decline a friend request</value></data>
+  <data name="Audit_Name_102" xml:space="preserve"><value>Friend request card closed</value></data>
+  <data name="Audit_Sentence_102" xml:space="preserve"><value>closed a friend request card that was no longer open</value></data>
   <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Conversation id</value></data>
   <data name="Audit_Detail_messageId" xml:space="preserve"><value>Message id</value></data>
   <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Poll act</value></data>

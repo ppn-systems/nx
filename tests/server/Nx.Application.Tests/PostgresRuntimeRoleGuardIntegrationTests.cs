@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Containers;
 using Npgsql;
+using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
@@ -214,18 +215,5 @@ public sealed class PostgresRuntimeRoleGuardIntegrationTests : IAsyncLifetime
     }
 
     private static string FindRoleScript()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "AGENTS.md")) && Directory.Exists(Path.Combine(dir.FullName, "deploy")))
-            {
-                return Path.Combine(dir.FullName, "deploy", "postgres", "runtime-role.sql");
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new FileNotFoundException("Repository root (AGENTS.md + deploy/) not found.");
-    }
+        => RepositoryFiles.PathOf("deploy/postgres/runtime-role.sql");
 }

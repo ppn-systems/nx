@@ -68,6 +68,19 @@ internal sealed class InboundEventApplier
             return InboundHandling.DeadLetter(error);
         }
 
+        if (payload.Friend is not null)
+        {
+            // The capability table says which platforms have such events; any other row is not one of them.
+            if (!ChannelCapabilitiesTable.For(inbound.ChannelKind).ReceivedFriendRequests)
+            {
+                return InboundHandling.DeadLetter(InboundEventProcessor.UnsupportedChannelKindError);
+            }
+
+            InboundFriendEventInput friend = InboundMessageMapper.MapFriend(inbound.ChannelAccountId, payload);
+            return InboundHandling.Applied(
+                await _inboundMessages.ApplyFriendEventAsync(organizationId, friend, ct).ConfigureAwait(false));
+        }
+
         if (payload.Attachments?.Any(static a => !string.IsNullOrEmpty(a.SourceUrl)) == true)
         {
             _logger.InboundMediaHoldExpired(inbound.Id);

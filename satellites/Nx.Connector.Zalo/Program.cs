@@ -105,7 +105,7 @@ public static class Program
                 ZaloPollTurns pollTurns = new();
                 ZaloPollCommandHandler polls = new(connectorCommands, pollStore, services.SessionApi, registry, providerThrottle, options.CallTimeout, TimeProvider.System, logger, pollTurns);
                 ZaloPollActionCommandHandler pollActions = new(connectorCommands, pollStore, new PostgresOmniPollActionStore(dataSource), services.SessionApi, registry, providerThrottle, pollTurns, options.CallTimeout, TimeProvider.System, logger);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls, pollActions);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls, pollActions, new PostgresChannelFriendInviteStore(dataSource));
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;

@@ -58,6 +58,13 @@ Decided on 2026-12-31, being built, not yet in a release: this section says what
 - **Retention of acts:** 90 days, by the retention purge. A legal hold keeps them.
 - **Export and erasure of acts:** a member's export lists that member's acts (kind, status, time). Erasing a member keeps the rows, which then point to the anonymised member.
 
+## Friend requests a Zalo account receives
+
+- **Purpose** (owner decision 2026-12-31): an agent sees that a person asked the connected account to be a friend, and accepts or declines. Stored: the greeting the person wrote, as a message of their conversation; the card's state and times; the provider's request id; and the person as a contact, marked a stranger.
+- **Retention:** as long as the message. A legal hold keeps it.
+- **Erasure and export:** erasing the contact closes an open card, clears the mark and the request id, blanks the greeting with the other messages and removes the person's id from the friend-request ledger. A contact's export holds the state and times of the cards; the greeting is among the messages.
+- Logs, audit rows, push payloads and command results carry ids and codes only, never the person's id, name or greeting. An inbound event is keyed by the request's id or a random one.
+
 ## Connector commands
 
 - **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids.

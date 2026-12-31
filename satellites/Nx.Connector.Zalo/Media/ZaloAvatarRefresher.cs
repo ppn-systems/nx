@@ -48,6 +48,8 @@ internal sealed class ZaloAvatarRefresher
 
     // After a failure that can pass by itself: how long until the next check may run, by the number of such failures in a row.
     private static readonly TimeSpan[] s_failureDelays = [TimeSpan.FromMinutes(10), TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24)];
+    // The profile of a person who is not a friend may be refused: it is read a few more times, then left.
+    private static readonly TimeSpan[] s_strangerRetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(15), TimeSpan.FromHours(2)];
     private static readonly TimeSpan[] s_contactRetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
 
     private readonly IContactAvatarStore _avatars;
@@ -85,7 +87,11 @@ internal sealed class ZaloAvatarRefresher
     }
 
     /// <summary>Queues a check unless the contact's last one is too recent; never blocks and drops when the queue is full.</summary>
-    public bool Enqueue(OrganizationId organizationId, Guid channelAccountId, string providerUserId, ZaloSession session)
+    /// <remarks>
+    /// <paramref name="stranger"/> marks the person of a friend request: a refused profile read is tried again on a bounded
+    /// schedule and does not count towards the account's pause.
+    /// </remarks>
+    public bool Enqueue(OrganizationId organizationId, Guid channelAccountId, string providerUserId, ZaloSession session, bool stranger = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(providerUserId);
         ArgumentNullException.ThrowIfNull(session);
@@ -94,7 +100,7 @@ internal sealed class ZaloAvatarRefresher
             return false;
         }
 
-        return _queue.Writer.TryWrite(AvatarJob.ForContact(organizationId, channelAccountId, providerUserId, session));
+        return _queue.Writer.TryWrite(AvatarJob.ForContact(organizationId, channelAccountId, providerUserId, session) with { Stranger = stranger });
     }
 
     /// <summary>
@@ -199,7 +205,12 @@ internal sealed class ZaloAvatarRefresher
             outcome = FailedStorage;
         }
 
-        if (outcome != "retry")
+        if (outcome == "retry_profile")
+        {
+            // No stamp: the next try, or the person's first message, asks again.
+            this.ScheduleProfileRetry(job);
+        }
+        else if (outcome != "retry")
         {
             // A refused host, size or type would be refused again, so it waits as long as a success.
             int failures = outcome is not (FailedProvider or FailedDownload or FailedStorage) ? 0
@@ -250,7 +261,7 @@ internal sealed class ZaloAvatarRefresher
             ZaloUserProfile? profile = await this.ReadProfileAsync(job, ct).ConfigureAwait(false);
             if (profile is null)
             {
-                return FailedProvider;
+                return job.Stranger && job.ProfileAttempt < s_strangerRetryDelays.Length ? "retry_profile" : FailedProvider;
             }
 
             await this.WriteNameAsync(job, state.ContactId, profile.DisplayName, ct).ConfigureAwait(false);
@@ -305,7 +316,7 @@ internal sealed class ZaloAvatarRefresher
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             _logger.AvatarStoreFailed(job.ChannelAccountId, ErrorDescription.Of(ex));
-            if (++calls.Failures >= ProviderFailuresBeforePause)
+            if (!job.Stranger && ++calls.Failures >= ProviderFailuresBeforePause)
             {
                 calls.Failures = 0;
                 calls.PausedUntil = _time.GetUtcNow() + s_providerPause;
@@ -369,6 +380,17 @@ internal sealed class ZaloAvatarRefresher
         });
     }
 
+    private void ScheduleProfileRetry(AvatarJob job)
+    {
+        TimeSpan delay = s_strangerRetryDelays[job.ProfileAttempt];
+        AvatarJob next = job with { ProfileAttempt = job.ProfileAttempt + 1 };
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(delay, _time).ConfigureAwait(false);
+            _ = _queue.Writer.TryWrite(next);
+        });
+    }
+
     // Written only by the lane of its account.
     private sealed class ProfileCalls
     {
@@ -383,6 +405,12 @@ internal sealed class ZaloAvatarRefresher
 
     internal sealed record AvatarJob(OrganizationId OrganizationId, Guid ChannelAccountId, string IdentityKey, string? KnownAvatarUrl, ZaloSession? Session, int Attempt)
     {
+        /// <summary>Whether the job is for the person of a friend request.</summary>
+        public bool Stranger { get; init; }
+
+        /// <summary>How often the refused profile of such a person was read again.</summary>
+        public int ProfileAttempt { get; init; }
+
         public static AvatarJob ForContact(OrganizationId organizationId, Guid channelAccountId, string providerUserId, ZaloSession session)
             => new(organizationId, channelAccountId, providerUserId, null, session, 0);
 

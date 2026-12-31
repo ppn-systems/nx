@@ -102,6 +102,9 @@ public static class AuditText
         AuditAction.ChannelPollEnded,
         AuditAction.ChannelPollCreated,
         AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted,
+        AuditAction.FriendInviteDeclined,
+        AuditAction.FriendInviteDismissed,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -143,6 +146,7 @@ public static class AuditText
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
         AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
         AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted, AuditAction.FriendInviteDeclined, AuditAction.FriendInviteDismissed,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>

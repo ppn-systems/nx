@@ -42,7 +42,7 @@ public sealed class CiPushProofTests : IDisposable
 
         """;
 
-    private static readonly string[] s_everything = ["code", "client", "server", "smoke", "satellite_smoke", "android_apk", "installer"];
+    private static readonly string[] s_everything = ["code", "client", "server", "smoke", "satellite_smoke", "android_apk", "installer", "windows_client"];
 
     private readonly string _folder = Directory.CreateTempSubdirectory("nx-proof-").FullName;
     private readonly Dictionary<string, object> _answers = new(StringComparer.Ordinal);
