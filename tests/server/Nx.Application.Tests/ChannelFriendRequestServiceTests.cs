@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -213,6 +214,20 @@ public sealed class ChannelFriendRequestServiceTests
             Assert.Equal(ChannelFriendRequestRefusal.LookupMissing, result.Refusal);
         }
 
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task Send_ToAPersonWhoseRequestIsOpen_IsRefused_AndQueuesNothing()
+    {
+        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
+        _ = _invites.HasOpenCardAsync(s_organizationA, s_zalo, "uid-open", Arg.Any<CancellationToken>()).Returns(true);
+        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-open", _time.GetUtcNow());
+
+        ChannelFriendRequestStarted result = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, result.Status);
+        Assert.Equal(ChannelFriendRequestRefusal.FriendRequestOpen, result.Refusal);
         Assert.Empty(_store.Commands);
     }
 
