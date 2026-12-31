@@ -93,15 +93,18 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal((path, installer), (path, flags["installer"]));
     }
 
-    /// <summary>The head is compiled once: by the emulator job when it runs, else by the compile-only leg.</summary>
+    /// <summary>
+    /// The head is compiled once: by the emulator job when it runs, else by the compile-only job. A run by hand needs no
+    /// Mac: the iOS head is built by a workflow of its own.
+    /// </summary>
     [Theory]
-    [InlineData("pull_request", "ui/Nx.UI.Components/A.axaml", "false", """[{"name":"android","os":"ubuntu-latest"}]""")]
-    [InlineData("pull_request", "app/Nx.Android/A.cs", "true", "[]")]
-    [InlineData("pull_request", "server/Nx.Host/A.cs", "false", "[]")]
-    [InlineData("push", "server/Nx.Host/A.cs", "true", "[]")]
-    [InlineData("workflow_dispatch", "server/Nx.Host/A.cs", "true", """[{"name":"ios","os":"macos-26"}]""")]
-    [InlineData("schedule", "server/Nx.Host/A.cs", "true", "[]")]
-    public async Task AndroidIsCompiledOnce(string eventName, string path, string apk, string heads)
+    [InlineData("pull_request", "ui/Nx.UI.Components/A.axaml", "false", "true")]
+    [InlineData("pull_request", "app/Nx.Android/A.cs", "true", "false")]
+    [InlineData("pull_request", "server/Nx.Host/A.cs", "false", "false")]
+    [InlineData("push", "server/Nx.Host/A.cs", "true", "false")]
+    [InlineData("workflow_dispatch", "server/Nx.Host/A.cs", "true", "false")]
+    [InlineData("schedule", "server/Nx.Host/A.cs", "true", "false")]
+    public async Task AndroidIsCompiledOnce(string eventName, string path, string apk, string mobile)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -111,8 +114,8 @@ public sealed partial class CiChangeFlagTests
         Dictionary<string, string> flags = await DetectAsync(eventName, path).ConfigureAwait(true);
 
         Assert.Equal(apk, flags["android_apk"]);
-        Assert.Equal(heads, flags["mobile_heads"]);
-        Assert.Equal(heads == "[]" ? "false" : "true", flags["mobile"]);
+        Assert.Equal(mobile, flags["mobile"]);
+        Assert.DoesNotContain("mobile_heads", flags.Keys);
     }
 
     /// <summary>
@@ -159,6 +162,9 @@ public sealed partial class CiChangeFlagTests
     [InlineData("docs/assets/logo-transparent.png", false, false, false)]
     [InlineData("docs/a.md", false, false, false)]
     [InlineData(".github/workflows/deploy.yml", false, false, false)]
+    [InlineData(".github/workflows/ios.yml", true, false, false)]
+    [InlineData("scripts/ios.sh", true, false, false)]
+    [InlineData("scripts/ios.test.sh", true, false, false)]
     public async Task APullRequestRunsTheTestsItCanBreak(string path, bool code, bool client, bool server)
     {
         if (OperatingSystem.IsWindows())
@@ -178,10 +184,10 @@ public sealed partial class CiChangeFlagTests
     /// here because GitHub does not answer, runs the same without that job.
     /// </summary>
     [Theory]
-    [InlineData("schedule", "true", "false")]
-    [InlineData("workflow_dispatch", "true", "true")]
-    [InlineData("push", "false", "false")]
-    public async Task EveryOtherRunRunsEverything(string eventName, string windowsAll, string ios)
+    [InlineData("schedule", "true")]
+    [InlineData("workflow_dispatch", "true")]
+    [InlineData("push", "false")]
+    public async Task EveryOtherRunRunsEverything(string eventName, string windowsAll)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -194,9 +200,8 @@ public sealed partial class CiChangeFlagTests
             ["code", "client", "server", "android", "smoke", "satellite_smoke", "android_apk", "installer"],
             name => Assert.Equal((name, "true"), (name, flags[name])));
         Assert.Equal(windowsAll, flags["windows_all"]);
-        // The emulator job publishes the Android head, so the only head of its own is iOS, by hand.
-        Assert.Equal(ios, flags["mobile"]);
-        Assert.Equal(ios == "true" ? """[{"name":"ios","os":"macos-26"}]""" : "[]", flags["mobile_heads"]);
+        // The emulator job publishes the Android head, so no head is compiled on its own.
+        Assert.Equal("false", flags["mobile"]);
     }
 
     /// <summary>

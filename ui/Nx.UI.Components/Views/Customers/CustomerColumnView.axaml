@@ -4,6 +4,7 @@
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              x:Class="Nx.UI.Components.Views.Customers.CustomerColumnView"
              x:DataType="customers:CustomerColumnViewModel">
     <UserControl.Styles>
@@ -19,19 +20,6 @@
         </Style>
         <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
             <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <!-- A wide list has room for the step with the name of its pipeline. -->
-        <Style Selector="StackPanel.stepName">
-            <Setter Property="MaxWidth" Value="120" />
-        </Style>
-        <Style Selector="StackPanel.stepName > TextBlock">
-            <Setter Property="MaxWidth" Value="108" />
-        </Style>
-        <Style Selector=":is(UserControl).wide StackPanel.stepName">
-            <Setter Property="MaxWidth" Value="372" />
-        </Style>
-        <Style Selector=":is(UserControl).wide StackPanel.stepName > TextBlock">
-            <Setter Property="MaxWidth" Value="360" />
         </Style>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="Transparent" />
@@ -101,15 +89,24 @@
                                                                      Initials="{Binding AssigneeInitials}" ColorIndex="{Binding AssigneeColorIndex}"
                                                                      AvatarSize="18" InitialsFontSize="8" />
                                     </Grid>
-                                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <!-- The task keeps its width; the step has the rest of the line. -->
+                                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <Panel Classes="step">
-                                        <StackPanel Classes="stepName" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
-                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                        <customerViews:StepNamePanel Background="Transparent" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
+                                            <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center"
                                                      Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                            <TextBlock x:Name="CustomerStep" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw"
+                                            <TextBlock x:Name="CustomerStepPipeline" Text="{Binding PipelineName}" AutomationProperties.AccessibilityView="Raw"
+                                                       FontSize="12" TextTrimming="CharacterEllipsis" ClipToBounds="True"
+                                                       IsVisible="{Binding PipelineName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="·" Margin="3,0" AutomationProperties.AccessibilityView="Raw"
+                                                       FontSize="12" ClipToBounds="True"
+                                                       IsVisible="{Binding PipelineName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock x:Name="CustomerStep" Text="{Binding StageName}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="12" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        </StackPanel>
+                                        </customerViews:StepNamePanel>
                                         </Panel>
                                         <TextBlock x:Name="CustomerTask" Grid.Column="1" Classes="task" Classes.overdue="{Binding IsOverdue}"
                                                    Text="{Binding TaskText}" AutomationProperties.AccessibilityView="Raw"

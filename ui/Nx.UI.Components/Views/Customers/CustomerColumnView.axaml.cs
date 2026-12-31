@@ -51,6 +51,17 @@ public partial class CustomerColumnView : UserControl
         set => this.SetValue(ShowsStepProperty, value);
     }
 
+    /// <summary>True where a line above already names the step, so the column does not say it again.</summary>
+    public static readonly StyledProperty<bool> HidesHeaderProperty =
+        AvaloniaProperty.Register<CustomerColumnView, bool>(nameof(HidesHeader));
+
+    /// <summary>True where a line above already names the step, so the column does not say it again.</summary>
+    public bool HidesHeader
+    {
+        get => this.GetValue(HidesHeaderProperty);
+        set => this.SetValue(HidesHeaderProperty, value);
+    }
+
     /// <summary>The menu last opened for a card.</summary>
     public ContextMenu? RowMenu { get; private set; }
 
@@ -64,9 +75,9 @@ public partial class CustomerColumnView : UserControl
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == ShowsStepProperty)
+        if (change.Property == ShowsStepProperty || change.Property == HidesHeaderProperty)
         {
-            ColumnHeader.IsVisible = this.ShowsStep;
+            ColumnHeader.IsVisible = this.ShowsStep && !this.HidesHeader;
         }
     }
 
