@@ -32,7 +32,7 @@ public interface IPortraitScript
     /// Fetches the picture behind <paramref name="url"/>, keeps a small copy under <paramref name="picture"/> and draws it
     /// into the circle. Also says how many bytes were read.
     /// </summary>
-    Task<(PortraitLoad Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url);
+    Task<(PortraitLoadResult Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url);
 
     /// <summary>Takes the picture off a circle.</summary>
     Task HideAsync(int key);
@@ -50,7 +50,7 @@ public interface IPortraitScript
 public readonly record struct PortraitSighting(int Key, Guid Member, Guid? Picture, bool Head, bool Shown);
 
 /// <summary>How fetching a picture ended.</summary>
-public enum PortraitLoad
+public enum PortraitLoadResult
 {
     /// <summary>A copy is kept.</summary>
     Drawn,

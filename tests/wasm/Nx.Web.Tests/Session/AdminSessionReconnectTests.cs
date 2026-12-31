@@ -216,7 +216,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 0)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion, 0)));
         this.Factory.Enqueue(session);
         AdminSession admin = this.Create();
         await admin.StartAsync();

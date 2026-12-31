@@ -15,6 +15,6 @@ public sealed class PrivacyNoticeVersionStructureTests
     public void ServerAppAndPortal_AgreeOnTheNoticeVersion()
     {
         Assert.Equal(PrivacyNoticePolicy.CurrentVersion, PrivacyNoticeContent.CurrentVersion);
-        Assert.Equal(PrivacyNoticePolicy.CurrentVersion, PrivacyNoticeText.Version);
+        Assert.Equal(PrivacyNoticePolicy.CurrentVersion, PrivacyNoticeText.CurrentVersion);
     }
 }

@@ -154,7 +154,7 @@ public sealed class CustomerExport
                 {
                     page = await client.ExportAsync(exportId, _filter, abort.Token).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (RateLimitPause.Refused(ex) && waits < RateLimitPause.MaxWaits)
+                catch (Exception ex) when (RateLimitPause.IsRateLimited(ex) && waits < RateLimitPause.MaxWaits)
                 {
                 }
 

@@ -188,7 +188,7 @@ public sealed class PortraitLoaderTests : IDisposable
     public async Task AfterTheBudget_OnlyTheHeadStillLoads()
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
-        _script.Answer = static _ => (PortraitLoad.Drawn, PortraitLoader.Budget);
+        _script.Answer = static _ => (PortraitLoadResult.Drawn, PortraitLoader.Budget);
         _ = this.Show(1);
         this.Wait();
 
@@ -277,9 +277,9 @@ public sealed class PortraitLoaderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(PortraitLoad.ForeignOrigin, 1)]
-    [InlineData(PortraitLoad.Failed, 3)]
-    public async Task AStoreThatGivesNoUsableAnswer_IsNotAskedForEveryRow(PortraitLoad result, int transfers)
+    [InlineData(PortraitLoadResult.ForeignOrigin, 1)]
+    [InlineData(PortraitLoadResult.Failed, 3)]
+    public async Task AStoreThatGivesNoUsableAnswer_IsNotAskedForEveryRow(PortraitLoadResult result, int transfers)
     {
         PortraitLoader loader = await this.CreateAsync().ConfigureAwait(true);
         _script.Answer = _ => (result, 0);
@@ -299,10 +299,10 @@ public sealed class PortraitLoaderTests : IDisposable
     public async Task ThreeUnreadablePictures_StopNothing_AndAreNotLoadedAgain()
     {
         PortraitLoader loader = await this.CreateAsync().ConfigureAwait(true);
-        _script.Answer = static _ => (PortraitLoad.Unreadable, 10);
+        _script.Answer = static _ => (PortraitLoadResult.Unreadable, 10);
         _ = this.Show(3);
         this.Wait();
-        _script.Answer = static _ => (PortraitLoad.Drawn, 10);
+        _script.Answer = static _ => (PortraitLoadResult.Drawn, 10);
 
         _ = this.Show(1);
         this.Wait();

@@ -38,7 +38,7 @@ internal static class Program
             WebSocketUrl = configuration["Server:WebSocketUrl"] ?? string.Empty,
             PublicKeyHex = configuration["Server:PublicKeyHex"] ?? string.Empty,
             OrganizationSlug = configuration["Server:OrganizationSlug"] ?? string.Empty,
-            Unavailable = string.Equals(configuration["Server:Unavailable"], "true", StringComparison.Ordinal),
+            IsUnavailable = string.Equals(configuration["Server:Unavailable"], "true", StringComparison.Ordinal),
         };
 
         BuildInfo build = new();
@@ -47,7 +47,7 @@ internal static class Program
         _ = builder.Services.AddSingleton(new StorageOptions
         {
             Origin = configuration["Storage:Origin"] ?? string.Empty,
-            Unknown = server.Unavailable,
+            IsUnavailable = server.IsUnavailable,
         });
         _ = builder.Services.AddScoped<IFileTransfer>(static sp => new BrowserFileTransfer(sp.GetRequiredService<IJSRuntime>(), sp.GetRequiredService<StorageOptions>()));
         _ = builder.Services.AddSingleton(build);

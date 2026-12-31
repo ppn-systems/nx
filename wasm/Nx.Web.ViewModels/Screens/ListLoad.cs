@@ -61,7 +61,7 @@ internal sealed class ListLoad
             ct);
 
     /// <summary>Records that the whole list arrived without being asked for.</summary>
-    public void Arrived()
+    public void MarkLoaded()
     {
         this.IsLoaded = true;
         this.ErrorKey = null;

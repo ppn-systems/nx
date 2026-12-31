@@ -216,7 +216,7 @@ public sealed class CustomerImport
                         response = null;
                     }
                 }
-                catch (Exception ex) when (RateLimitPause.Refused(ex) && waits < RateLimitPause.MaxWaits)
+                catch (Exception ex) when (RateLimitPause.IsRateLimited(ex) && waits < RateLimitPause.MaxWaits)
                 {
                 }
                 catch (Exception ex) when (ScreenErrors.IsTransport(ex, abort.Token))

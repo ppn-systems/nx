@@ -711,7 +711,7 @@ public sealed class StaffFilesScreenTests
         Assert.Equal((0, 0), (_server.Opened, _server.Downloaded));
         Assert.False(_files.CanUpload);
         Assert.False(_files.IsAddressUnknown);
-        _storage = new StorageOptions { Unknown = true };
+        _storage = new StorageOptions { IsUnavailable = true };
         await this.OpenAsync().ConfigureAwait(true);
         Assert.True(_files.IsAddressUnknown);
     }

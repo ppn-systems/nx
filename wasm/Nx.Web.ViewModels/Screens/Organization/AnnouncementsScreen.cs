@@ -96,7 +96,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public bool CanManage => _can(AdminPermissions.AnnouncementManage);
 
     /// <summary>Gets the open editor, or null.</summary>
-    public AnnouncementDraftForm? Draft { get; private set; }
+    public AnnouncementDraft? Draft { get; private set; }
 
     /// <summary>Gets what is shown before sending, or null while the editor shows its fields.</summary>
     public AnnouncementText? Preview { get; private set; }
@@ -108,7 +108,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public ManagedAnnouncementSnapshot? Pending { get; private set; }
 
     /// <summary>Gets a value indicating whether <see cref="Pending"/> is to be withdrawn rather than ended.</summary>
-    public bool PendingWithdraw { get; private set; }
+    public bool IsPendingWithdrawal { get; private set; }
 
     /// <summary>Gets the localization key of why it was not ended or withdrawn, or null.</summary>
     public string? PendingErrorKey { get; private set; }
@@ -163,7 +163,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public void OpenCreate()
     {
         DateTimeOffset now = _time.GetUtcNow();
-        this.Open(new AnnouncementDraftForm
+        this.Open(new AnnouncementDraft
         {
             StartText = this.ToInput(now.AddHours(1)),
             // A week ahead, so that choosing an own date starts from there.
@@ -176,7 +176,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public void OpenEdit(ManagedAnnouncementSnapshot announcement)
     {
         ArgumentNullException.ThrowIfNull(announcement);
-        this.Open(new AnnouncementDraftForm
+        this.Open(new AnnouncementDraft
         {
             Original = announcement,
             Title = announcement.Title,
@@ -189,7 +189,7 @@ public sealed class AnnouncementsScreen : IDisposable
     }
 
     /// <summary>Gets when the draft would end if it were sent now, or null while that cannot be told.</summary>
-    public DateTimeOffset? EndOf(AnnouncementDraftForm draft)
+    public DateTimeOffset? EndOf(AnnouncementDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (draft.End == AnnouncementEnd.OwnDate)
@@ -248,7 +248,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public async Task<bool> SendAsync(CancellationToken ct = default)
     {
         IAnnouncementSocketClient? client = _client();
-        AnnouncementDraftForm? draft = this.Draft;
+        AnnouncementDraft? draft = this.Draft;
         if (client is null || draft is null || this.Preview is null || this.IsBusy)
         {
             return false;
@@ -311,7 +311,7 @@ public sealed class AnnouncementsScreen : IDisposable
             return false;
         }
 
-        bool withdraw = this.PendingWithdraw;
+        bool withdraw = this.IsPendingWithdrawal;
         OpStatus answered = OpStatus.Ok;
         bool done = await _command.RunAsync(
             async () => answered = withdraw
@@ -342,7 +342,7 @@ public sealed class AnnouncementsScreen : IDisposable
             : ScreenErrors.ForStatus(status);
 
     // Still planned: somebody else corrected it. The typed text stays, and sending it again is a decision to replace theirs.
-    private void Rebase(AnnouncementDraftForm draft)
+    private void Rebase(AnnouncementDraft draft)
     {
         if (draft.Original is { } seen
             && _items.FirstOrDefault(a => a.AnnouncementId == seen.AnnouncementId) is { State: AnnouncementState.Planned } now
@@ -356,7 +356,7 @@ public sealed class AnnouncementsScreen : IDisposable
     private IReadOnlyList<ManagedAnnouncementSnapshot> In(AnnouncementState state)
         => [.. _items.Where(a => a.State == state).OrderBy(static a => a.StartsAt)];
 
-    private void Open(AnnouncementDraftForm draft)
+    private void Open(AnnouncementDraft draft)
     {
         this.Draft = draft;
         this.Preview = null;
@@ -367,11 +367,11 @@ public sealed class AnnouncementsScreen : IDisposable
     {
         ArgumentNullException.ThrowIfNull(announcement);
         this.Pending = announcement;
-        this.PendingWithdraw = withdraw;
+        this.IsPendingWithdrawal = withdraw;
         this.PendingErrorKey = null;
     }
 
-    private AnnouncementText? Check(AnnouncementDraftForm draft, out string? errorKey)
+    private AnnouncementText? Check(AnnouncementDraft draft, out string? errorKey)
     {
         string title = draft.Title.Trim();
         string body = draft.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();

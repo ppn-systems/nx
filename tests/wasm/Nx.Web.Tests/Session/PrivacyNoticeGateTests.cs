@@ -37,7 +37,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
 
         Assert.True(result.IsOk);
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Equal(PrivacyNoticeText.Version, admin.PrivacyNoticeVersion);
+        Assert.Equal(PrivacyNoticeText.CurrentVersion, admin.PrivacyNoticeVersion);
         Assert.Null(this.Vault.Local);
         Assert.Null(this.Vault.SessionStore);
     }
@@ -45,7 +45,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     [Fact]
     public async Task SignIn_NoticeAcknowledged_GoesStraightToSignedIn()
     {
-        _ = this.QueueSignIn(mustChange: false, acknowledged: PrivacyNoticeText.Version);
+        _ = this.QueueSignIn(mustChange: false, acknowledged: PrivacyNoticeText.CurrentVersion);
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -69,7 +69,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal("nxs_signin", this.Vault.Local!.Token);
-        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.Version, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.CurrentVersion, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -173,19 +173,19 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
                 ["*"])));
         // This member never acknowledged the current version.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 0)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion, 0)));
         this.Factory.Enqueue(session);
 
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
         Assert.Equal(AdminState.PrivacyNoticeRequired, admin.State);
-        Assert.Equal(PrivacyNoticeText.Version, admin.PrivacyNoticeVersion);
+        Assert.Equal(PrivacyNoticeText.CurrentVersion, admin.PrivacyNoticeVersion);
 
         OpStatus status = await admin.AcknowledgePrivacyNoticeAsync();
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
-        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.Version, Arg.Any<CancellationToken>());
+        _ = session.Compliance.Received(1).AcknowledgePrivacyNoticeAsync(PrivacyNoticeText.CurrentVersion, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -195,7 +195,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + offset, 0)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion + offset, 0)));
         AdminSession admin = this.Create();
         await admin.StartAsync();
         _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
@@ -227,7 +227,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
                 "Owner",
                 ["*"])));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + 1, PrivacyNoticeText.Version)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion + 1, PrivacyNoticeText.CurrentVersion)));
         this.Factory.Enqueue(session);
         AdminSession admin = this.Create();
         await admin.StartAsync();
@@ -245,7 +245,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     {
         ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + offset, 0)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion + offset, 0)));
         AdminSession admin = this.Create();
         await admin.StartAsync();
         _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
@@ -275,7 +275,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     {
         ISocketSession session = this.QueueSignIn(mustChange);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, acknowledged)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion, acknowledged)));
         return session;
     }
 }

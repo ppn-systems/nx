@@ -77,7 +77,7 @@ else if (_screen is not null)
                 <label class="check"><input id="routing-first-replier" type="checkbox" checked="@_screen.AutoAssignFirstReplier" @onchange="e => _screen.AutoAssignFirstReplier = e.Value is true" /><span>@L["Routing_AutoFirstReplier"]</span></label>
             }
 
-            @if (_screen.SharesByItself)
+            @if (_screen.AssignsAutomatically)
             {
                 <div class="field">
                     <label class="field__label" for="routing-online">@L["Routing_OnlinePolicy"]</label>
@@ -109,7 +109,7 @@ else if (_screen is not null)
             }
         </section>
 
-        @if (_screen.SharesByItself)
+        @if (_screen.AssignsAutomatically)
         {
         <section class="card stack">
             <h2>@L["Routing_Pool"]</h2>

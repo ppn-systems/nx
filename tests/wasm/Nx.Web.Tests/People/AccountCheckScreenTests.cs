@@ -275,6 +275,6 @@ public sealed class AccountCheckScreenTests
         ReturnAddress link = new();
         link.Remember("members?check=unseen-90");
 
-        Assert.Equal("members?check=unseen-90", link.SignedIn());
+        Assert.Equal("members?check=unseen-90", link.TakeAfterSignIn());
     }
 }

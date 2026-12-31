@@ -360,7 +360,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     public async Task UnavailableConfiguration_StaysOfflineAndNeverConnects()
     {
         this.Vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
-        ServerOptions unavailable = new() { Unavailable = true };
+        ServerOptions unavailable = new() { IsUnavailable = true };
         AdminSession admin = this.Create(unavailable);
 
         await admin.StartAsync();
@@ -658,7 +658,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     {
         ISocketSession session = this.QueueSignIn(mustChange: false);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version, 0)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.CurrentVersion, 0)));
         _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         AdminSession admin = this.Create();

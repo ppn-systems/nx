@@ -259,7 +259,7 @@ public sealed class PortraitLoader : IDisposable
             }
         }
 
-        if (context.Offline || _options.Unknown || _options.Origin.Length == 0 || _stopped)
+        if (context.Offline || _options.IsUnavailable || _options.Origin.Length == 0 || _stopped)
         {
             return;
         }
@@ -392,7 +392,7 @@ public sealed class PortraitLoader : IDisposable
             }
 
             // A server of before this request does not answer it: one try, not one per row.
-            if (RateLimitPause.Refused(ex))
+            if (RateLimitPause.IsRateLimited(ex))
             {
                 _pausedAt = _time.GetTimestamp();
             }
@@ -450,7 +450,7 @@ public sealed class PortraitLoader : IDisposable
             }
             else
             {
-                (PortraitLoad result, long bytes) = await _script.LoadAsync(item.Key, item.Member, picture, link.Url).ConfigureAwait(false);
+                (PortraitLoadResult result, long bytes) = await _script.LoadAsync(item.Key, item.Member, picture, link.Url).ConfigureAwait(false);
                 if (session != _session)
                 {
                     return;
@@ -459,21 +459,21 @@ public sealed class PortraitLoader : IDisposable
                 _bytes += bytes;
                 switch (result)
                 {
-                    case PortraitLoad.Drawn:
+                    case PortraitLoadResult.Drawn:
                         _storeFailures = 0;
                         this.DrawTheSame(item, picture);
                         break;
-                    case PortraitLoad.Unreadable:
+                    case PortraitLoadResult.Unreadable:
                         _storeFailures = 0;
                         _ = _unreadable.Add(picture);
                         break;
-                    case PortraitLoad.ForeignOrigin:
+                    case PortraitLoadResult.ForeignOrigin:
                         _stopped = true;
                         break;
-                    case PortraitLoad.Failed:
+                    case PortraitLoadResult.Failed:
                         this.StoreFailed();
                         break;
-                    case PortraitLoad.Stopped:
+                    case PortraitLoadResult.Stopped:
                     default:
                         break;
                 }
@@ -486,7 +486,7 @@ public sealed class PortraitLoader : IDisposable
                 return;
             }
 
-            if (RateLimitPause.Refused(ex))
+            if (RateLimitPause.IsRateLimited(ex))
             {
                 _pausedAt = _time.GetTimestamp();
                 after = Step.Waiting;

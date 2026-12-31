@@ -272,7 +272,7 @@ public sealed class TagsScreen : IDisposable
     {
         _pushes++;
         _tags = tags;
-        _list.Arrived();
+        _list.MarkLoaded();
         this.Changed?.Invoke();
     }
 }

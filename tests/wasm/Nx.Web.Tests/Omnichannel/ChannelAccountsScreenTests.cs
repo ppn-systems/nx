@@ -641,7 +641,7 @@ public sealed class ChannelAccountsScreenTests
         current = second;
         await screen.SyncAsync();
 
-        Assert.Equal(ConnectPhase.Editing, screen.TokenConnect.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, screen.TokenConnect.Phase);
         Assert.Equal("Error_Network", screen.TokenConnect.ErrorKey);
         gate.SetResult(OpStatus.Ok);
         _ = await pending.ConfigureAwait(true);

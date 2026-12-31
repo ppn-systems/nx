@@ -79,7 +79,7 @@ public sealed class ServerOptionsTests
     [Fact]
     public void Validate_UnavailableConfig_IsReportedBeforeAnythingElse()
     {
-        ServerOptions options = new() { Unavailable = true };
+        ServerOptions options = new() { IsUnavailable = true };
 
         Assert.Equal(ServerConfigStatus.Unavailable, options.Validate("admin.example.com"));
     }
