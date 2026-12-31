@@ -224,7 +224,10 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
 
         Assert.Equal([Batch], batches);
         Assert.True(store.Trimming.IsCompletedSuccessfully);
-        Assert.Equal("1000", Assert.Single(this.Column("SELECT CAST(count(*) AS TEXT) FROM messages")));
+        // One block up to the newest: the batch took the oldest rows and left no hole.
+        Assert.Equal(
+            Enumerable.Range(Batch + 1, 1500 - Batch).Select(static i => i.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            this.Column("SELECT CAST(room_seq AS TEXT) FROM messages ORDER BY room_seq"));
         Assert.Equal("ok", Assert.Single(this.Column("PRAGMA integrity_check")));
 
         SqliteLocalWorkspaceStore next = await this.OpenAsync().ConfigureAwait(true);
@@ -292,6 +295,33 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
 
         Assert.Contains(details, d => d.Contains("ix_messages_room_seq", StringComparison.Ordinal));
         Assert.DoesNotContain(details, d => d.Contains("TEMP B-TREE", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TrimBatch_TakesTheOldestRows_WhateverOrderTheEngineWouldChoose()
+    {
+        Guid room = await this.SeedRoomAsync(10).ConfigureAwait(true);
+
+        // With this pragma SQLite walks a select that asks for no order backwards.
+        using SqliteConnection raw = new($"Data Source={this.DbPath};Pooling=False");
+        await raw.OpenAsync().ConfigureAwait(true);
+        using SqliteCommand cmd = raw.CreateCommand();
+        cmd.CommandText = "PRAGMA reverse_unordered_selects = ON; SELECT room_seq FROM messages WHERE message_id IN ("
+            + SqliteLocalWorkspaceStore.TrimIdsSql + ") ORDER BY room_seq";
+        _ = cmd.Parameters.AddWithValue("$room", room.ToString("D"));
+        _ = cmd.Parameters.AddWithValue("$floor", 8L);
+        _ = cmd.Parameters.AddWithValue("$now", 1L);
+        _ = cmd.Parameters.AddWithValue("$limit", 3);
+        List<long> taken = [];
+        using (SqliteDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true))
+        {
+            while (await reader.ReadAsync().ConfigureAwait(true))
+            {
+                taken.Add(reader.GetInt64(0));
+            }
+        }
+
+        Assert.Equal([1L, 2L, 3L], taken);
     }
 
     private async Task<Guid> SeedRoomAsync(int count)

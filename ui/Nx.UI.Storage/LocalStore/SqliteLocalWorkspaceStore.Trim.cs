@@ -39,11 +39,14 @@ public sealed partial class SqliteLocalWorkspaceStore
         ORDER BY room_seq DESC LIMIT 1 OFFSET $keep - 1
         """;
 
-    /// <summary>One batch of the rows below the floor. An expired row is left to the purge, which has its own rules.</summary>
+    /// <summary>
+    /// One batch of the rows below the floor, the oldest first, so that a trim cut short leaves the newer rows in one
+    /// block. An expired row is left to the purge, which has its own rules.
+    /// </summary>
     internal const string TrimIdsSql = """
         SELECT message_id FROM messages
         WHERE room_id = $room AND room_seq > 0 AND room_seq < $floor AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
-        LIMIT $limit
+        ORDER BY room_seq LIMIT $limit
         """;
 
     private readonly CancellationTokenSource _trimStop = new();
