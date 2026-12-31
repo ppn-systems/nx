@@ -106,7 +106,7 @@ public sealed class RowBuildHeadlessTests
 
     [Fact]
     public Task ScrollingThroughTwoHundredFriends_BuildsNoMenu()
-        => RowCostScene.RunAsync(390, 844, async (workspace, window, _) =>
+        => RowCostScene.RunAsync(390, 844, async (workspace, window, view) =>
         {
             ListBox list = await RowCostScene.ContactsAsync(workspace, window).ConfigureAwait(true);
             ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
