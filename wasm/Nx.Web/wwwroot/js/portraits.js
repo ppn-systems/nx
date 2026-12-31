@@ -290,7 +290,10 @@
                 if (typeof chunks === 'string') { return [chunks, '0']; }
                 var size = String(chunks.reduce(function (sum, chunk) { return sum + chunk.length; }, 0));
                 var turn = decoding.then(function () {
-                    return started === epoch ? copyOf(chunks).catch(function () { return null; }) : null;
+                    return started === epoch ? copyOf(chunks) : null;
+                }).catch(function () {
+                    // Whatever goes wrong, the next picture is still decoded.
+                    return null;
                 }).then(function (copy) {
                     // The bytes go before the next picture is decoded.
                     chunks.length = 0;
