@@ -55,8 +55,9 @@ public sealed partial class ZaloFriendRequestStructureTests
                 sites++;
             }
 
-            // The command processor is the one caller of the handler's answers: no inbound, runtime or timer code.
-            if (relative != "Commands/ZaloCommandProcessor.cs")
+            // Outside the two call sites above, neither the provider call nor the handler's answer is started by anything but
+            // the command processor: no inbound, runtime or timer code.
+            if (relative != "Commands/ZaloCommandProcessor.cs" && !s_answerCallSites.Contains(relative))
             {
                 Assert.False(AnswerStart().IsMatch(text), relative + " starts an answer to a friend request");
             }
@@ -76,7 +77,7 @@ public sealed partial class ZaloFriendRequestStructureTests
         }
     }
 
-    [GeneratedRegex(@"\.\s*(?:AcceptAsync|DeclineAsync)\s*\(")]
+    [GeneratedRegex(@"\.\s*(?:AcceptFriendRequestAsync|RejectFriendRequestAsync|AcceptAsync|DeclineAsync)\s*\(")]
     private static partial Regex AnswerStart();
 
     [Fact]

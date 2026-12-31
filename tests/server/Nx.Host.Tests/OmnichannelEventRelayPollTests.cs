@@ -137,6 +137,21 @@ public sealed class OmnichannelEventRelayPollTests
         Assert.Equal(2, _realtime.ReceivedCalls().Count());
     }
 
+    [Fact]
+    public async Task FriendInviteNotificationOfAnotherOrganization_NamingThisCard_PublishesNothing()
+    {
+        ChannelMessageRecord message = this.Stored(null) with { FriendInvite = new ChannelFriendInviteRecord(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, DateTimeOffset.UnixEpoch) };
+        _ = _messages.GetMessageBySeqAsync(_organization, _conversation, 4, Arg.Any<CancellationToken>()).Returns(message);
+
+        await this.Relay().OnNotificationAsync(
+            OmnichannelEventRelay.FriendInviteChannel,
+            string.Create(CultureInfo.InvariantCulture, $"{OrganizationId.NewVersion7().Value}:{_conversation}:4"),
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Empty(_realtime.ReceivedCalls());
+        Assert.Empty(_inbox.ReceivedCalls());
+    }
+
     private static ChannelPollRecord Poll()
         => new() { ProviderPollId = 5_550_001, OptionTexts = ["OPTION"], OptionCounts = [1], OptionChosen = [false] };
 

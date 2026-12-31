@@ -266,6 +266,29 @@ public sealed class PostgresChannelFriendInviteIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, (await this.Service().AnswerAsync(this.Agent(_agent), second.Conversation, second.Message, ChannelFriendInviteAnswer.Accept).ConfigureAwait(true)).Status);
     }
 
+    [Theory]
+    [InlineData(ChannelFriendInvitePolicy.DailyCap - 1, 1, ChannelFriendRequestRefusal.None)]
+    [InlineData(ChannelFriendInvitePolicy.DailyCap, 1, ChannelFriendRequestRefusal.DailyCapReached)]
+    [InlineData(ChannelFriendInvitePolicy.DailyCap, 25, ChannelFriendRequestRefusal.None)]
+    public async Task Reserve_CountsTheAnswersOfTheAccountInADay_AndNoOlderOnes(int answers, int hoursOld, ChannelFriendRequestRefusal refusal)
+    {
+        Card card = await this.SeedCardAsync().ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_channel_friend_request
+                (organization_id, id, channel_account_id, kind, status, requested_by_member_id, created_at, updated_at, conversation_id, seq)
+            SELECT '{_organization.Value}', gen_random_uuid(), '{_account}', {(int)ChannelFriendRequestKind.Accept}, {(int)ChannelFriendRequestStatus.Sent},
+                   '{_agent.Value}', at, at, '{Guid.CreateVersion7()}', 1
+            FROM (SELECT timestamptz '{s_start.AddHours(-hoursOld):O}' AS at FROM generate_series(1, {answers})) AS old;
+            """).ConfigureAwait(true);
+
+        ChannelFriendAnswerResult result = await this.Service()
+            .AnswerAsync(this.Agent(_agent), card.Conversation, card.Message, ChannelFriendInviteAnswer.Accept)
+            .ConfigureAwait(true);
+
+        Assert.Equal(refusal, result.Refusal);
+    }
+
     [Fact]
     public async Task Reserve_AfterANote_WaitsTenMinutes_AndAllowsThreeAttemptsADay()
     {

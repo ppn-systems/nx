@@ -327,6 +327,11 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
                 "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at) VALUES (@o, @v, 1, 1, 'ctl', now())",
                 ("o", owner.Organization.Value),
                 ("v", thread)).ConfigureAwait(true);
+            await this.AddMessageAsync(owner, thread, 2, 1, "lan truoc").ConfigureAwait(true);
+            await this.ExecAsync(
+                "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at, closed_at) VALUES (@o, @v, 2, 5, 'ctl-old', now(), now())",
+                ("o", owner.Organization.Value),
+                ("v", thread)).ConfigureAwait(true);
             await this.ExecAsync("UPDATE omni_conversation SET is_stranger = true WHERE organization_id = @o", ("o", owner.Organization.Value)).ConfigureAwait(true);
         }
 
@@ -336,8 +341,11 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             .ConfigureAwait(true);
         await ds.Erasure.ScrubContactAsync(seed.Organization, seed.Contact, s_now).ConfigureAwait(true);
 
-        Assert.Equal(conversation, Assert.Single(exported).ConversationId);
-        const string Card = "SELECT concat_ws('|', i.state, i.control_id IS NULL, i.answer_request_id IS NULL, c.is_stranger) FROM omni_friend_invite i JOIN omni_conversation c ON c.organization_id = i.organization_id AND c.id = i.conversation_id WHERE i.organization_id = @o";
+        Assert.Equal([conversation, conversation], exported.Select(e => e.ConversationId));
+        const string ControlIds = "SELECT count(control_id) FROM omni_friend_invite WHERE organization_id = @o";
+        Assert.Equal(0L, await this.ScalarAsync<long>(ControlIds, ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(2L, await this.ScalarAsync<long>(ControlIds, ("o", other.Organization.Value)).ConfigureAwait(true));
+        const string Card = "SELECT concat_ws('|', i.state, i.control_id IS NULL, i.answer_request_id IS NULL, c.is_stranger) FROM omni_friend_invite i JOIN omni_conversation c ON c.organization_id = i.organization_id AND c.id = i.conversation_id WHERE i.organization_id = @o AND i.seq = 1";
         Assert.Equal("6|t|t|f", await this.ScalarAsync<string>(Card, ("o", seed.Organization.Value)).ConfigureAwait(true));
         Assert.Equal("1|f|t|t", await this.ScalarAsync<string>(Card, ("o", other.Organization.Value)).ConfigureAwait(true));
     }
