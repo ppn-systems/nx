@@ -101,8 +101,12 @@ public sealed partial class PortalViewModelStructureTests
             yield return Path.Combine(ViewModels, file);
         }
 
-        yield return Path.Combine(ViewModels, "Screens", "MemberDialogGate.cs");
-        foreach (string path in Directory.EnumerateFiles(Path.Combine(ViewModels, "Screens"), "Member*Dialog.cs"))
+        string dialogs = Path.Combine(ViewModels, "Screens", "People", "Dialogs");
+        yield return Path.Combine(dialogs, "MemberDialogGate.cs");
+
+        string[] memberDialogs = Directory.GetFiles(dialogs, "Member*Dialog.cs");
+        Assert.NotEmpty(memberDialogs);
+        foreach (string path in memberDialogs)
         {
             yield return path;
         }

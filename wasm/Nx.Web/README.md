@@ -239,7 +239,7 @@ asked, its size and until when it can be downloaded. The server lists newest fir
 
 ## Adding a page
 
-1. Add the route page under `Pages/`, a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route, at its place, to an
+1. Add the route page under `Pages/`, in the folder of its feature (`Crm`, `Omnichannel`, `Organization`, `People`); its view model and its tests go in folders of the same feature name. Add a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route, at its place, to an
    area in `NavArea.cs`. Its title is the same `Nav_*` word. A new area needs an `img/nav-*.svg` file and its `.area--<key>` rule in `layout.css`.
 2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers. Put
    at most two buttons in a table row; the rest go in an `ActionMenu`.
