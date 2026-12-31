@@ -25,7 +25,7 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     // The shortest time from the start of one quiet read to the start of the next.
     private static readonly TimeSpan s_rereadGap = TimeSpan.FromSeconds(10);
 
-    private readonly IGroupParticipantClient? _client;
+    private readonly IGroupParticipantClient _client;
     private readonly TimeProvider _time;
     private readonly HashSet<Guid> _senders = [];
     private readonly LocalizationService _loc;
@@ -44,9 +44,10 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     private bool _stale;
     private long? _rereadAt;
 
-    /// <summary>Creates the panel; a <see langword="null"/> <paramref name="client"/> keeps it hidden.</summary>
-    public GroupParticipantsViewModel(IGroupParticipantClient? client, LocalizationService localization, Func<bool> isDetailsOpen, TimeProvider time)
+    /// <summary>Creates the panel.</summary>
+    public GroupParticipantsViewModel(IGroupParticipantClient client, LocalizationService localization, Func<bool> isDetailsOpen, TimeProvider time)
     {
+        ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(isDetailsOpen);
         ArgumentNullException.ThrowIfNull(time);
@@ -87,8 +88,8 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     [ObservableProperty]
     public partial bool IsPartial { get; set; }
 
-    /// <summary>True when the section applies: a client exists and the active conversation is a group.</summary>
-    public bool IsVisible => _client is not null && _conversationId != Guid.Empty && _isGroup;
+    /// <summary>True when the section applies: the active conversation is a group.</summary>
+    public bool IsVisible => _conversationId != Guid.Empty && _isGroup;
 
     /// <summary>Localized section header.</summary>
     public string HeaderText => _loc.GroupParticipantsHeader;
@@ -135,7 +136,7 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     /// <summary>Loads the participants of the active conversation when the section is visible and the details are open.</summary>
     public async Task RefreshAsync()
     {
-        if (_client is null || !this.IsVisible || !_isDetailsOpen() || _cts is not null || _loaded)
+        if (!this.IsVisible || !_isDetailsOpen() || _cts is not null || _loaded)
         {
             return;
         }
@@ -201,7 +202,7 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     /// </summary>
     public void ReadAgain()
     {
-        if (_client is null || !this.IsVisible || !_isDetailsOpen())
+        if (!this.IsVisible || !_isDetailsOpen())
         {
             return;
         }
@@ -291,7 +292,7 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     {
         try
         {
-            GroupParticipantList list = await _client!.GetAsync(_conversationId, ct).ConfigureAwait(true);
+            GroupParticipantList list = await _client.GetAsync(_conversationId, ct).ConfigureAwait(true);
             if (!ct.IsCancellationRequested && list.Status == OpStatus.Ok)
             {
                 this.Apply(list);

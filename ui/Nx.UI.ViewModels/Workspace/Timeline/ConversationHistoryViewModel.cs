@@ -71,7 +71,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     /// <summary>How long the action stays disabled after a throttled or failed attempt.</summary>
     public static readonly TimeSpan RetryCooldown = TimeSpan.FromSeconds(30);
 
-    private readonly IConversationHistoryClient? _client;
+    private readonly IConversationHistoryClient _client;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<Guid, long?> _oldestSequencedSeq;
@@ -89,7 +89,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     private bool _cooling;
 
     internal ConversationHistoryViewModel(
-        IConversationHistoryClient? client,
+        IConversationHistoryClient client,
         LocalizationService loc,
         TimeProvider time,
         Func<Guid, long?> oldestSequencedSeq,
@@ -99,6 +99,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         Func<Guid, RoomLoad>? beginLoad = null,
         Func<Guid, RoomCoverage?>? coverage = null)
     {
+        ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(oldestSequencedSeq);
@@ -114,9 +115,9 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         _coverage = coverage;
     }
 
-    /// <summary>Creates the strip state of channel conversations; a <see langword="null"/> <paramref name="client"/> keeps it hidden.</summary>
+    /// <summary>Creates the strip state of channel conversations.</summary>
     public ConversationHistoryViewModel(
-        IConversationHistoryClient? client,
+        IConversationHistoryClient client,
         LocalizationService loc,
         TimeProvider time,
         Func<Guid, long?> oldestSequencedSeq,
@@ -142,14 +143,14 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     private bool ReadsStored
         => _room is { IsOverseeReadOnly: false }
             && !this.MayFetch
-            && (_room.ExternalChannel is null ? _roomHistory is not null : _client is not null);
+            && (_room.ExternalChannel is not null || _roomHistory is not null);
 
     /// <summary>Gets the current state of the strip.</summary>
     [ObservableProperty]
     public partial ConversationHistoryStripState State { get; private set; }
 
     /// <summary>Gets a value indicating whether the strip applies to the active conversation.</summary>
-    public bool IsVisible => (_client is not null && this.MayFetch)
+    public bool IsVisible => this.MayFetch
         || (this.ReadsStored
             && (_stalled
                 || this.State is ConversationHistoryStripState.Failed or ConversationHistoryStripState.Throttled
@@ -230,11 +231,6 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
             await this.LoadStoredAsync(room, gap: null, forward: false).ConfigureAwait(true);
             _retrying = false;
             this.RaiseDerived();
-            return;
-        }
-
-        if (_client is null)
-        {
             return;
         }
 
@@ -479,7 +475,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
             return shown || ended ? StoredStep.Done : StoredStep.Nothing;
         }
 
-        ConversationHistoryPage stored = await _client!.LoadOlderAsync(roomId, high, PageLimit, cts.Token).ConfigureAwait(true);
+        ConversationHistoryPage stored = await _client.LoadOlderAsync(roomId, high, PageLimit, cts.Token).ConfigureAwait(true);
         if (this.IsStale(roomId, cts))
         {
             return StoredStep.Stale;
@@ -522,7 +518,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
             return;
         }
 
-        if (outcome == ConversationHistoryFetchOutcome.Loaded && _client is not null)
+        if (outcome == ConversationHistoryFetchOutcome.Loaded)
         {
             // The connector enqueued rows; the inbound worker may not have stored them yet, so re-read a bounded number of times.
             for (int attempt = 0; attempt < LoadedRecheckAttempts; attempt++)

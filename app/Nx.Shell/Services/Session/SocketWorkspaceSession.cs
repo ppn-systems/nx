@@ -203,13 +203,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public IAgentAvailabilityClient AgentAvailabilityClient { get; }
 
     /// <inheritdoc />
-    public IChannelFriendRequestClient? FriendRequestClient { get; }
+    public IChannelFriendRequestClient FriendRequestClient { get; }
 
     /// <inheritdoc />
-    public IGroupParticipantClient? GroupParticipantClient { get; }
+    public IGroupParticipantClient GroupParticipantClient { get; }
 
     /// <inheritdoc />
-    public IConversationHistoryClient? ConversationHistoryClient { get; }
+    public IConversationHistoryClient ConversationHistoryClient { get; }
 
     /// <inheritdoc />
     public ICustomerCareClient CustomerCareClient { get; }

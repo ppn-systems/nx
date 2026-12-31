@@ -57,14 +57,11 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         _dispatcher = dispatcher;
     }
 
-    /// <summary>Gets a value indicating whether the session offers availability at all.</summary>
-    public bool IsSupported => _session.AgentAvailabilityClient is not null;
-
     /// <summary>Gets a value indicating whether the member may see and change the own status.</summary>
-    public bool CanUse => this.IsSupported && this.Permissions.CanRead;
+    public bool CanUse => this.Permissions.CanRead;
 
     /// <summary>Gets a value indicating whether the member may see the team list.</summary>
-    public bool CanViewTeam => this.IsSupported && this.Permissions.CanAssign;
+    public bool CanViewTeam => this.Permissions.CanAssign;
 
     /// <summary>Gets a value indicating whether the own status may be changed now.</summary>
     public bool CanChangeOwn => this.CanUse && !this.IsOwnLocked && !this.IsBusy;
@@ -117,7 +114,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     [RelayCommand]
     public async Task StartAsync()
     {
-        if (_disposed || _listening || !this.IsSupported)
+        if (_disposed || _listening)
         {
             return;
         }
@@ -139,8 +136,8 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     /// <summary>Reloads the own status and, for assign holders, the team. Only the latest call applies.</summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
-        IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;
-        if (_disposed || client is null || !this.CanUse)
+        IAgentAvailabilityClient client = _session.AgentAvailabilityClient;
+        if (_disposed || !this.CanUse)
         {
             return;
         }
@@ -182,8 +179,8 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 
     private Task BeginAsync()
     {
-        IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;
-        if (_started || _disposed || client is null)
+        IAgentAvailabilityClient client = _session.AgentAvailabilityClient;
+        if (_started || _disposed)
         {
             return Task.CompletedTask;
         }
@@ -251,8 +248,8 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 
     private async Task SetOwnAsync(AgentAvailability target)
     {
-        IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;
-        if (client is null || !this.CanChangeOwn || target == this.OwnAvailability)
+        IAgentAvailabilityClient client = _session.AgentAvailabilityClient;
+        if (!this.CanChangeOwn || target == this.OwnAvailability)
         {
             return;
         }

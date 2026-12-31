@@ -23,10 +23,10 @@ public static class FriendRequestAvailability
     public const int MaxPhoneChars = FindChannelFriendByPhone.MaxPhone;
 
     /// <summary>Returns whether the entry is offered for <paramref name="room"/>.</summary>
-    public static bool CanOffer(ConversationRoomItem? room, OmnichannelPermissionSet permissions, bool hasClient)
+    public static bool CanOffer(ConversationRoomItem? room, OmnichannelPermissionSet permissions)
     {
         System.ArgumentNullException.ThrowIfNull(permissions);
-        if (!hasClient || room is null || room.ChannelAccountId == System.Guid.Empty || !permissions.CanSendFriendRequests)
+        if (room is null || room.ChannelAccountId == System.Guid.Empty || !permissions.CanSendFriendRequests)
         {
             return false;
         }
@@ -38,13 +38,13 @@ public static class FriendRequestAvailability
     /// Returns the channel accounts a request can be started from without a conversation: those of the customer
     /// conversations in <paramref name="rooms"/> that offer the entry, each once, the oldest account first.
     /// </summary>
-    public static IReadOnlyList<System.Guid> Accounts(IReadOnlyList<ConversationRoomItem> rooms, OmnichannelPermissionSet permissions, bool hasClient)
+    public static IReadOnlyList<System.Guid> Accounts(IReadOnlyList<ConversationRoomItem> rooms, OmnichannelPermissionSet permissions)
     {
         System.ArgumentNullException.ThrowIfNull(rooms);
         System.ArgumentNullException.ThrowIfNull(permissions);
         return
         [
-            .. rooms.Where(room => room.Section == WorkspaceSection.Omnichannel && CanOffer(room, permissions, hasClient))
+            .. rooms.Where(room => room.Section == WorkspaceSection.Omnichannel && CanOffer(room, permissions))
                 .Select(static room => room.ChannelAccountId)
                 .Distinct()
                 .Order(),

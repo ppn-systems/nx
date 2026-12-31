@@ -54,7 +54,7 @@ public sealed class ChannelMentionPickerViewModelTests
 
     private sealed class Rig
     {
-        public Rig(FakeClient? client, ChannelKind kind = ChannelKind.ZaloPersonal, bool group = true)
+        public Rig(FakeClient client, ChannelKind kind = ChannelKind.ZaloPersonal, bool group = true)
         {
             this.Client = client;
             this.Room = new ConversationRoomItem
@@ -70,7 +70,7 @@ public sealed class ChannelMentionPickerViewModelTests
             this.Picker.SetConversation(s_conversation);
         }
 
-        public FakeClient? Client { get; }
+        public FakeClient Client { get; }
 
         public ConversationRoomItem Room { get; set; }
 
@@ -171,7 +171,7 @@ public sealed class ChannelMentionPickerViewModelTests
     public void LoadsOnceLazily_AndNotWhenTheDetailsAreClosed()
     {
         Rig rig = Loaded(("u1", "Lan", 1));
-        Assert.Equal(0, rig.Client!.CallCount);
+        Assert.Equal(0, rig.Client.CallCount);
 
         rig.Type("hello");
         Assert.Equal(0, rig.Client.CallCount);
@@ -250,12 +250,8 @@ public sealed class ChannelMentionPickerViewModelTests
     }
 
     [Fact]
-    public void UnavailableWithoutClient_ForAFacebookGroup_ForNote_ForQuote()
+    public void UnavailableForAFacebookGroup_ForNote_ForQuote()
     {
-        Rig noClient = new(null);
-        noClient.Type("@");
-        Assert.False(noClient.Picker.IsOpen);
-
         foreach (ChannelKind kind in Enum.GetValues<ChannelKind>())
         {
             if (ChannelCapabilitiesTable.For(kind).Mentions)

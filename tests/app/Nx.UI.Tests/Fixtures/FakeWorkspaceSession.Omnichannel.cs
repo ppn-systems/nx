@@ -45,20 +45,16 @@ public sealed partial class FakeWorkspaceSession
     public IInboxClient InboxClient => _inbox ??= new FakeWorkspaceInboxClient(_rooms, _messages, _omnichannelLabels);
 
     /// <inheritdoc />
-    /// <remarks>Always null: the offline showcase simulates no friend requests, so the entry stays hidden.</remarks>
-    public IChannelFriendRequestClient? FriendRequestClient => null;
+    public IChannelFriendRequestClient FriendRequestClient { get; } = new FakeWorkspaceFriendRequestClient();
 
     /// <inheritdoc />
-    /// <remarks>Always null: the offline showcase has no group participants, so the section stays hidden.</remarks>
-    public IGroupParticipantClient? GroupParticipantClient => null;
+    public IGroupParticipantClient GroupParticipantClient { get; } = new FakeWorkspaceGroupParticipantClient();
 
     /// <inheritdoc />
-    /// <remarks>Always null: the offline showcase has no provider history, so the strip stays hidden.</remarks>
-    public IConversationHistoryClient? ConversationHistoryClient => null;
+    public IConversationHistoryClient ConversationHistoryClient { get; } = new FakeWorkspaceHistoryClient();
 
     /// <inheritdoc />
-    /// <remarks>Always null: the offline showcase has no agent availability service, so the feature stays hidden.</remarks>
-    public IAgentAvailabilityClient? AgentAvailabilityClient => null;
+    public IAgentAvailabilityClient AgentAvailabilityClient { get; } = new FakeWorkspaceAvailabilityClient();
 
     /// <inheritdoc />
     /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>

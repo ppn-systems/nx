@@ -392,7 +392,7 @@ public sealed class ChannelMentionPopupHeadlessTests
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
-        IGroupParticipantClient client = h.Session.GroupParticipantClient!;
+        IGroupParticipantClient client = h.Session.GroupParticipantClient;
         List<GroupParticipantItem> items =
         [
             new("uid-1", Lan, DateTimeOffset.UnixEpoch.AddMinutes(0)),

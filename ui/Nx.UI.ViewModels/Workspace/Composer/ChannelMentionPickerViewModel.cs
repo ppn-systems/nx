@@ -26,7 +26,7 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
     private const int MaxVisible = 8;
     private const int MaxQueryLength = 30;
 
-    private readonly IGroupParticipantClient? _client;
+    private readonly IGroupParticipantClient _client;
     private readonly LocalizationService _loc;
     private readonly Func<ConversationRoomItem?> _activeRoom;
     private readonly Func<bool> _composerAllowsMentions;
@@ -41,13 +41,14 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
     private int _dismissedAt = -1;
     private string? _dismissedPrefix;
 
-    /// <summary>Creates the picker; a <see langword="null"/> <paramref name="client"/> keeps it unavailable.</summary>
+    /// <summary>Creates the picker.</summary>
     public ChannelMentionPickerViewModel(
-        IGroupParticipantClient? client,
+        IGroupParticipantClient client,
         LocalizationService localization,
         Func<ConversationRoomItem?> activeRoom,
         Func<bool> composerAllowsMentions)
     {
+        ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(activeRoom);
         ArgumentNullException.ThrowIfNull(composerAllowsMentions);
@@ -284,7 +285,7 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
 
     private bool IsAvailable()
     {
-        if (_client is null || _conversationId == Guid.Empty || !_composerAllowsMentions())
+        if (_conversationId == Guid.Empty || !_composerAllowsMentions())
         {
             return false;
         }
@@ -309,12 +310,6 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
 
     private async Task LoadAsync()
     {
-        IGroupParticipantClient? client = _client;
-        if (client is null)
-        {
-            return;
-        }
-
         Guid conversationId = _conversationId;
         CancellationTokenSource cts = new();
         _cts = cts;
@@ -322,7 +317,7 @@ public sealed partial class ChannelMentionPickerViewModel : ObservableObject, ID
         this.IsLoading = true;
         try
         {
-            GroupParticipantList list = await client.GetAsync(conversationId, cts.Token).ConfigureAwait(true);
+            GroupParticipantList list = await _client.GetAsync(conversationId, cts.Token).ConfigureAwait(true);
             if (!ReferenceEquals(_cts, cts) || cts.IsCancellationRequested || conversationId != _conversationId)
             {
                 return;

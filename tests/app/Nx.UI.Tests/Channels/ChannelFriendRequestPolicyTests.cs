@@ -63,13 +63,12 @@ public sealed class ChannelFriendRequestPolicyTests
         OmnichannelPermissionSet allowed = OmnichannelPermissionSet.Create(OmnichannelPermissions.FriendRequestSend);
         ConversationRoomItem zalo = Room(ChannelKind.ZaloPersonal, account);
 
-        Assert.True(FriendRequestAvailability.CanOffer(zalo, allowed, hasClient: true));
-        Assert.False(FriendRequestAvailability.CanOffer(zalo, allowed, hasClient: false));
-        Assert.False(FriendRequestAvailability.CanOffer(zalo, OmnichannelPermissionSet.Empty, hasClient: true));
-        Assert.False(FriendRequestAvailability.CanOffer(null, allowed, hasClient: true));
-        Assert.False(FriendRequestAvailability.CanOffer(Room(ChannelKind.ZaloPersonal, Guid.Empty), allowed, hasClient: true));
-        Assert.False(FriendRequestAvailability.CanOffer(Room(null, account), allowed, hasClient: true));
-        Assert.False(FriendRequestAvailability.CanOffer(Room(ChannelKind.FacebookPage, account), allowed, hasClient: true));
+        Assert.True(FriendRequestAvailability.CanOffer(zalo, allowed));
+        Assert.False(FriendRequestAvailability.CanOffer(zalo, OmnichannelPermissionSet.Empty));
+        Assert.False(FriendRequestAvailability.CanOffer(null, allowed));
+        Assert.False(FriendRequestAvailability.CanOffer(Room(ChannelKind.ZaloPersonal, Guid.Empty), allowed));
+        Assert.False(FriendRequestAvailability.CanOffer(Room(null, account), allowed));
+        Assert.False(FriendRequestAvailability.CanOffer(Room(ChannelKind.FacebookPage, account), allowed));
     }
 
     [Theory]
