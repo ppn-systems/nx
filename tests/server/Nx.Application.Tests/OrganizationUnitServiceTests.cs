@@ -171,6 +171,9 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 
     internal bool FailPublish { get; set; }
 
+    /// <summary>Runs after each room-list event: what happens to the request while the fan-out is under way.</summary>
+    internal Action? OnRoomListChanged { get; set; }
+
     internal IReadOnlyList<(OrganizationId Organization, MemberId Member, RoomId Room, RoomListChangeKind Kind)> Events
     {
         get
@@ -253,10 +256,14 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
             throw new InvalidOperationException("push failed");
         }
 
+        ct.ThrowIfCancellationRequested();
+
         lock (this._gate)
         {
             this._events.Add((organizationId, memberId, roomId, changeKind));
         }
+
+        this.OnRoomListChanged?.Invoke();
 
         return Task.CompletedTask;
     }
@@ -409,6 +416,27 @@ public sealed class OrganizationUnitServiceTests
         (OpStatus listStatus, IReadOnlyList<MemberId> ids) = await this._h.Service.ListUnitMembersAsync(this.AdminCtx, unitId).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, listStatus);
         Assert.Equal(2, ids.Count);
+    }
+
+    [Fact]
+    public async Task RequestCancelledAfterTheCommit_StillTellsEveryMember()
+    {
+        (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+
+        using CancellationTokenSource adding = new();
+        this._h.Realtime.OnRoomListChanged = adding.Cancel;
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], [], adding.Token).ConfigureAwait(true);
+
+        using CancellationTokenSource renaming = new();
+        this._h.Realtime.OnRoomListChanged = renaming.Cancel;
+        _ = await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2", renaming.Token).ConfigureAwait(true);
+
+        foreach (RoomListChangeKind kind in new[] { RoomListChangeKind.Joined, RoomListChangeKind.MetadataUpdated })
+        {
+            Assert.Equal(
+                new HashSet<MemberId> { this._a, this._b },
+                [.. this._h.Realtime.Events.Where(e => e.Kind == kind).Select(e => e.Member)]);
+        }
     }
 
     [Fact]

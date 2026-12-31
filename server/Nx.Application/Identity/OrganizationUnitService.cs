@@ -126,7 +126,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     renamed.RoomId,
                     RoomListChangeKind.MetadataUpdated,
                     ct: token),
-                ct).ConfigureAwait(false);
+                CancellationToken.None).ConfigureAwait(false);
         }
 
         return (OpStatus.Ok, renamed.UnitId, renamed.RoomId);
@@ -242,7 +242,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 return (outcome.Status, 0, 0);
             }
 
-            // Removals first: they must run even when the request is cancelled after the commit.
+            // Removals first. Like all fan-out after the commit, they run even when the request is cancelled.
             foreach (MemberId memberId in outcome.RoomRemovedMemberIds)
             {
                 await this.SafeAsync(
@@ -295,7 +295,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             RoomListChangeKind.Joined,
                             ct: token).ConfigureAwait(false);
                     },
-                    ct).ConfigureAwait(false);
+                    CancellationToken.None).ConfigureAwait(false);
             }
 
             // One event however many members the command moved.
